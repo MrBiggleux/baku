@@ -1,0 +1,374 @@
+//! Language servers (issues #24–#26): the manager of `baku_core::lsp` with the starters of
+//! each language, the tools downloaded on first use (`baku_core::tools`, manifest
+//! `tools.json` compiled in), and the commands of the Monaco bridge (src/editor/lsp.ts).
+//! Events go to the UI on `baku://lsp`.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
+
+use baku_core::lsp::{roslyn, EventSink, LspEvent, LspManager, ServerState, Starter, TextChange};
+use baku_core::tools::{InstallProgress, Manifest, ToolStatus, ToolStore};
+use baku_core::{Error, ErrorCode};
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::dotnet_host::DotnetHosts;
+
+/// Pinned tools (ADR 0003): versions, URLs and SHA-256 digests.
+const MANIFEST: &str = include_str!("../tools.json");
+
+/// Methods the UI may send (requests about documents, completion resolution).
+fn allowed(method: &str) -> bool {
+    method.starts_with("textDocument/") || method == "completionItem/resolve"
+}
+
+#[derive(Default)]
+pub struct LanguageServers {
+    manifest: OnceLock<Manifest>,
+    store: OnceLock<ToolStore>,
+    manager: OnceLock<LspManager>,
+    /// Cancellation flags of the requests in flight, by id given by the UI.
+    requests: Mutex<HashMap<u64, Arc<AtomicBool>>>,
+}
+
+fn internal(e: impl std::fmt::Display) -> Error {
+    Error::new(ErrorCode::Internal).detail(e)
+}
+
+impl LanguageServers {
+    fn manifest(&self) -> &Manifest {
+        self.manifest.get_or_init(|| {
+            Manifest::parse(MANIFEST).unwrap_or_else(|e| {
+                log::error!("invalid tools.json: {e}");
+                Manifest { tools: Vec::new() }
+            })
+        })
+    }
+
+    /// `<app data>/tools`.
+    fn store(&self, app: &AppHandle) -> &ToolStore {
+        self.store.get_or_init(|| {
+            let root = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
+                .join("tools");
+            ToolStore::new(root)
+        })
+    }
+
+    fn manager(&self, app: &AppHandle) -> &LspManager {
+        self.manager.get_or_init(|| {
+            let emitter = app.clone();
+            let sink: EventSink = Arc::new(move |event: LspEvent| {
+                let _ = emitter.emit("baku://lsp", event);
+            });
+            let starters = HashMap::from([("csharp".to_owned(), roslyn_starter(app.clone()))]);
+            LspManager::new(starters, sink)
+        })
+    }
+
+    /// Stops every server (Baku exits).
+    pub fn stop_all(&self) {
+        if let Some(manager) = self.manager.get() {
+            manager.stop_all();
+        }
+    }
+}
+
+/// C#: a `dotnet` with an SDK and the runtime Roslyn LS needs, then Roslyn LS itself
+/// (downloaded on first use, progress in the status bar).
+fn roslyn_starter(app: AppHandle) -> Starter {
+    Arc::new(move |request, sink| {
+        let state = app.state::<LanguageServers>();
+        let spec = state
+            .manifest()
+            .get(roslyn::TOOL)
+            .ok_or_else(|| Error::new(ErrorCode::ToolUnavailable).subject(roslyn::TOOL))?
+            .clone();
+        let dotnet = app
+            .state::<DotnetHosts>()
+            .install()
+            .filter(|i| !i.sdks.is_empty())
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        // Checked before the download: no 60 MB for a server that cannot run.
+        if let Some(runtime) = &spec.dotnet_runtime {
+            if !dotnet.runs(runtime) {
+                return Err(Error::new(ErrorCode::DotnetRuntimeMissing)
+                    .subject(runtime)
+                    .detail(dotnet.runtimes().join(", ")));
+            }
+        }
+        let store = state.store(&app);
+        let entry = match store.installed(&spec) {
+            Some(entry) => entry,
+            None => {
+                let emit = |download: Option<InstallProgress>| {
+                    sink(LspEvent::State {
+                        tab_id: request.tab_id.clone(),
+                        language: request.language.clone(),
+                        state: ServerState::Downloading,
+                        server: spec.display_name.clone(),
+                        error: None,
+                        restarted: false,
+                        download,
+                    })
+                };
+                emit(None);
+                // At most one event every 150 ms, and the phase changes.
+                let mut last: Option<(Instant, InstallProgress)> = None;
+                store.ensure(
+                    &spec,
+                    &mut |progress| {
+                        let due = last.as_ref().is_none_or(|(t, p)| {
+                            t.elapsed().as_millis() >= 150 || p.phase != progress.phase
+                        });
+                        if due {
+                            emit(Some(progress.clone()));
+                            last = Some((Instant::now(), progress));
+                        }
+                    },
+                    &request.cancel,
+                )?
+            }
+        };
+        let logs = app
+            .path()
+            .app_log_dir()
+            .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
+            .join("roslyn");
+        Ok(roslyn::config(
+            &dotnet,
+            &entry,
+            &request.root,
+            &request.workspace,
+            &logs,
+        ))
+    })
+}
+
+/// Runs blocking work of the language servers off the async runtime.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, Error> + Send + 'static,
+) -> Result<T, Error> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(internal)?
+}
+
+/// Opens a document of a tab in the server of its language, started (and downloaded) if
+/// needed: may take long the first time; the editor does not wait for it.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn lsp_open(
+    app: AppHandle,
+    tab_id: String,
+    language: String,
+    root: String,
+    workspace: String,
+    path: String,
+    version: i32,
+    text: String,
+) -> Result<(), Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        state.manager(&app).open(
+            &tab_id,
+            &language,
+            &PathBuf::from(root),
+            &PathBuf::from(workspace),
+            &path,
+            version,
+            &text,
+        )
+    })
+    .await
+}
+
+/// Incremental changes of an open document (batched per frame by the UI).
+#[tauri::command]
+pub async fn lsp_change(
+    app: AppHandle,
+    tab_id: String,
+    language: String,
+    path: String,
+    version: i32,
+    changes: Vec<TextChange>,
+) -> Result<(), Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        state
+            .manager(&app)
+            .change(&tab_id, &language, &path, version, &changes)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn lsp_saved(
+    app: AppHandle,
+    tab_id: String,
+    language: String,
+    path: String,
+) -> Result<(), Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        state.manager(&app).saved(&tab_id, &language, &path)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn lsp_close(
+    app: AppHandle,
+    tab_id: String,
+    language: String,
+    path: String,
+) -> Result<(), Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        state.manager(&app).close(&tab_id, &language, &path)
+    })
+    .await
+}
+
+/// A request to the server of a tab (`null` while it is not running); `request_id` lets the
+/// UI cancel it (`lsp_cancel`).
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn lsp_request(
+    app: AppHandle,
+    tab_id: String,
+    language: String,
+    path: Option<String>,
+    version: Option<i32>,
+    method: String,
+    params: Value,
+    request_id: u64,
+) -> Result<Value, Error> {
+    if !allowed(&method) {
+        return Err(Error::new(ErrorCode::Internal).subject(method));
+    }
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        let cancel = Arc::new(AtomicBool::new(false));
+        state
+            .requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(request_id, cancel.clone());
+        let result = state.manager(&app).request(
+            &tab_id,
+            &language,
+            path.as_deref(),
+            version,
+            &method,
+            params,
+            &cancel,
+        );
+        state
+            .requests
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&request_id);
+        result
+    })
+    .await
+}
+
+/// Cancels a request in flight (Monaco cancelled it: the user typed on).
+#[tauri::command]
+pub fn lsp_cancel(state: tauri::State<'_, LanguageServers>, request_id: u64) {
+    if let Some(flag) = state
+        .requests
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&request_id)
+    {
+        flag.store(true, Ordering::SeqCst);
+    }
+}
+
+/// Capabilities of the running server (`null` when there is none): trigger characters,
+/// semantic tokens legend.
+#[tauri::command]
+pub async fn lsp_capabilities(
+    app: AppHandle,
+    tab_id: String,
+    language: String,
+) -> Result<Value, Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        Ok(state.manager(&app).capabilities(&tab_id, &language))
+    })
+    .await
+}
+
+/// Stops the server of a tab and language and forgets its failure (the UI opens its
+/// documents again, which starts it).
+#[tauri::command]
+pub async fn lsp_restart(app: AppHandle, tab_id: String, language: String) -> Result<(), Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        state.manager(&app).restart(&tab_id, &language);
+        Ok(())
+    })
+    .await
+}
+
+/// Cancels the download that starts a server.
+#[tauri::command]
+pub fn lsp_cancel_start(
+    app: AppHandle,
+    state: tauri::State<'_, LanguageServers>,
+    tab_id: String,
+    language: String,
+) {
+    state.manager(&app).cancel_start(&tab_id, &language);
+}
+
+/// Stops the servers of a tab (closed).
+#[tauri::command]
+pub async fn lsp_stop(app: AppHandle, tab_id: String) -> Result<(), Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        state.manager(&app).stop_tab(&tab_id);
+        Ok(())
+    })
+    .await
+}
+
+/// Tools of the manifest and whether they are installed.
+#[tauri::command]
+pub async fn tools_status(app: AppHandle) -> Result<Vec<ToolStatus>, Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        let store = state.store(&app);
+        Ok(state
+            .manifest()
+            .tools
+            .iter()
+            .map(|t| store.status(t))
+            .collect())
+    })
+    .await
+}
+
+/// Installs the tools of an offline bundle (`npm run tools:bundle`); returns their names.
+#[tauri::command]
+pub async fn tools_import(app: AppHandle, path: String) -> Result<Vec<String>, Error> {
+    blocking(move || {
+        let state = app.state::<LanguageServers>();
+        state.store(&app).import_bundle(
+            state.manifest(),
+            &PathBuf::from(path),
+            &mut |_, _| {},
+            &AtomicBool::new(false),
+        )
+    })
+    .await
+}

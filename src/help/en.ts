@@ -249,6 +249,53 @@ export const en: HelpContent = {
         },
       ],
     },
+    intelligence: {
+      title: 'Code assistance (C#)',
+      summary:
+        'Completion, hovers, signatures, navigation and diagnostics of the C# language server.',
+      keywords:
+        'intellisense completion suggestion hover tooltip signature parameters definition implementation references symbols diagnostic error warning roslyn language server lsp download offline',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The first C# file of a tab starts the Roslyn **language server** (VS Code’s, MIT licence) for that tab. It loads the opened solution or project, then completion, hovers and diagnostics come; the status bar shows how far it is.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Completion** as you type, or {key:triggerSuggest}; {key:triggerSuggest} again shows the documentation of the selected item.',
+            '**Parameters** of a method when the parenthesis opens, or {key:parameterHints}.',
+            '**Hover**: pointing at a symbol shows its declaration and documentation.',
+            '**Go to definition**: {key:goToDefinition} or {key:mod}+click, even in another file; {key:peekDefinition} shows it in a peek.',
+            '**Implementations**: {key:goToImplementation}; **references**: {key:findReferences}, in a peek from which each file opens.',
+            '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
+            'Types, methods, parameters and properties recognised by the server take the colours of the palette.',
+          ],
+        },
+        { type: 'h', text: 'First use' },
+        {
+          type: 'p',
+          text: 'The server (about 65 MB) is downloaded once from nuget.org, checked (SHA-256 digest) and installed in Baku’s data. The editor stays usable meanwhile; the cross in the status bar cancels the download.',
+        },
+        {
+          type: 'tip',
+          text: 'Roslyn needs the **.NET 10 SDK** (its runtime at least): without it, the status bar says so and the editor keeps highlighting only. Projects may target an older .NET.',
+        },
+        { type: 'h', text: 'Without internet access' },
+        {
+          type: 'steps',
+          items: [
+            'On a connected machine, in Baku’s sources: `npm run tools:bundle -- --platform win-x64` (or `linux-x64`, `osx-arm64`).',
+            'Copy the resulting `baku-tools-….zip` file to the offline machine.',
+            'In the [command palette](#commands), choose **Import language servers (offline bundle)…** then the file.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'A failed server: click its status bar item, or **Restart the language server** in the palette. The servers of a tab stop with it.',
+        },
+      ],
+    },
     markdown: {
       title: 'Markdown preview',
       summary: 'The formatted document next to its source, or alone to read it.',

@@ -1,14 +1,14 @@
 // The one module that loads Monaco (ADR 0001), always through a lazy chunk (the editor area is
 // `React.lazy`): the core API and a chosen set of editor features, without Monaco's own
 // languages (Monarch tokenisers, TypeScript / JSON / CSS / HTML services and their workers).
-// Highlighting comes from TextMate grammars (textmate.ts); language features will come from
-// the language servers through Baku's LSP bridge (M3).
+// Highlighting comes from TextMate grammars (textmate.ts); language features from the language
+// servers through Baku's LSP bridge (lsp.ts).
 import * as monaco from 'monaco-editor/editor/editor.api.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 
 // Editor features (a subset of `features/register.all`): editing, navigation and find. Left
-// out until a provider exists: suggestions, code actions, rename, symbols, formatting,
-// inlay hints, code lens; and Monaco's command palette (F1 is the help of Baku).
+// out until a provider exists: code actions, rename, formatting, inlay hints, code lens; and
+// Monaco's command palette (F1 is the help of Baku).
 import 'monaco-editor/editor/browser/coreCommands.js';
 import 'monaco-editor/features/codeEditor/register.js';
 import 'monaco-editor/features/codicon/register.js';
@@ -37,6 +37,22 @@ import 'monaco-editor/features/unicodeHighlighter/register.js';
 import 'monaco-editor/features/wordHighlighter/register.js';
 import 'monaco-editor/features/wordOperations/register.js';
 import 'monaco-editor/features/wordPartOperations/register.js';
+// Language features of the LSP bridge (lsp.ts, issue #25): suggestions (and their snippets),
+// signature help, go to definition / implementation and references (peek), symbols, markers
+// navigation, semantic tokens.
+import 'monaco-editor/features/suggest/register.js';
+// The suggest widget itself: `features/suggest` only registers its inline variant (the full
+// set gets it through inline completions, not loaded here).
+import 'monaco-editor/editor/contrib/suggest/browser/suggestController.js';
+import 'monaco-editor/features/snippet/register.js';
+import 'monaco-editor/features/parameterHints/register.js';
+import 'monaco-editor/features/gotoSymbol/register.js';
+import 'monaco-editor/features/referenceSearch/register.js';
+import 'monaco-editor/features/documentSymbols/register.js';
+import 'monaco-editor/features/gotoError/register.js';
+import 'monaco-editor/features/semanticTokens/register.js';
+// Whole-document semantic tokens (`features/semanticTokens` only has the viewport ones).
+import 'monaco-editor/editor/contrib/semanticTokens/browser/documentSemanticTokens.js';
 
 // One worker only, the editor's own (links, Unicode highlighting, diffs later): no language
 // service runs in a Monaco worker.

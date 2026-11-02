@@ -120,6 +120,17 @@ export function buildTheme(read: ReadVariable, base: ThemeBase): editor.IStandal
   set('list.activeSelectionForeground', text);
   set('list.highlightForeground', color('--accent'));
   set('editor.foldBackground', color('--editor-selection', 0.25));
+  // Peek views of the language servers (references, definition preview).
+  set('peekView.border', color('--accent'));
+  set('peekViewTitle.background', color('--bg-elev-2'));
+  set('peekViewTitleLabel.foreground', text);
+  set('peekViewTitleDescription.foreground', color('--text-muted'));
+  set('peekViewEditor.background', color('--bg-elev'));
+  set('peekViewEditorGutter.background', color('--bg-elev'));
+  set('peekViewResult.background', color('--bg-elev'));
+  set('peekViewResult.selectionBackground', color('--accent', 0.3));
+  set('peekViewEditor.matchHighlightBackground', color('--highlight', 0.35));
+  set('peekViewResult.matchHighlightBackground', color('--highlight', 0.35));
 
   const rules: editor.ITokenThemeRule[] = [{ token: '', foreground: text.slice(1, 7) }];
   for (const [token, style] of Object.entries(TOKEN_STYLES)) {

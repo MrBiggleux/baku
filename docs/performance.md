@@ -153,3 +153,33 @@ the explorer. The explorer shows the Rust stage first (0.7 ms for 100 projects, 
 evaluates after start-up, fills the tree batch by batch (a first batch of 8, then 32: each
 request re-parses the SDK's imports in its own `ProjectCollection`, so very small batches cost
 more in total), and serves later openings from the disk cache (4 ms for 100 projects).
+
+## C# language server (Roslyn LS, issue #26)
+
+```bash
+# Roslyn LS unpacked somewhere (or BAKU_TOOLS_DIR=<app data>/tools), a .NET 10 runtime:
+BAKU_ROSLYN_DLL=<dir>/Microsoft.CodeAnalysis.LanguageServer.dll \
+  cargo test -p baku-core --test roslyn -- --nocapture
+```
+
+The integration test opens a temporary solution (one SDK-style console project, `net8.0`)
+through the LSP manager as Baku does: start and `initialize`, `solution/open`, wait for
+`workspace/projectInitializationComplete`, completion after `Console.`, definition and hover of
+a local method, an error typed through an incremental change until its diagnostic is pulled.
+
+2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz), `roslyn-language-server` 5.13.0-1.26514.10 on
+the .NET 10.0.14 runtime, projects evaluated with the .NET SDK 8.0.133; three runs (the first
+one after unpacking had cold disk caches):
+
+| Step                                                          | Time        |
+| ------------------------------------------------------------- | ----------- |
+| Process start + `initialize` answered                         | 1.10–1.12 s |
+| Solution loaded (`projectInitializationComplete`), from start | 3.63–3.86 s |
+| First completion after the load (JIT of the providers)        | 0.98–1.23 s |
+| Diagnostic of a typed error (300 ms pause included)           | 1.61–1.81 s |
+| `shutdown` + `exit`                                           | 0.76–0.92 s |
+
+After the first load the server restores the project itself (`Restore` progress, about 1 s
+here) and loads it again: `projectInitializationComplete` comes a second time, and Baku pulls
+the diagnostics of the open documents again. Installing the pinned package from its nupkg
+(66 MB, SHA-256, unpacking 125 files / 154 MB) takes about 5 s in a debug build.

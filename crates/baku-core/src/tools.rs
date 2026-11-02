@@ -1,0 +1,829 @@
+//! Tools downloaded on first use (ADR 0003): language servers, later debug adapters. The
+//! manifest (`src-tauri/tools.json`, compiled into Baku) pins each tool: version, and per
+//! platform the URL, size and SHA-256 of its archive. A tool is installed under
+//! `<app data>/tools/<name>/<version>/`:
+//!
+//! 1. the archive is streamed to a temporary file while its SHA-256 is computed (progress,
+//!    cancellation between chunks);
+//! 2. size and digest are checked against the manifest (`tool-checksum` otherwise);
+//! 3. it is unpacked into a temporary folder next to the final one (zip, nupkg or tar.gz; only
+//!    the `root` subfolder of the archive, paths leaving the folder refused), a marker file
+//!    written last;
+//! 4. the folder is renamed to `<version>`: a tool folder is either complete or absent.
+//!
+//! An **offline bundle** (`npm run tools:bundle`) is a zip of the original archives, named
+//! `<name>-<version>-<platform>.<ext>`: importing it goes through the same checks, so that a
+//! bundle can never install anything the manifest does not pin.
+
+use std::collections::{BTreeMap, HashMap};
+use std::fs::{self, File};
+use std::io::{self, BufReader, Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::{Error, ErrorCode};
+
+/// Written last in a tool folder: its presence means "complete".
+const MARKER: &str = ".baku-tool.json";
+
+/// The tools Baku may download (`src-tauri/tools.json`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct Manifest {
+    pub tools: Vec<ToolSpec>,
+}
+
+impl Manifest {
+    pub fn parse(json: &str) -> Result<Self, Error> {
+        serde_json::from_str(json).map_err(|e| Error::new(ErrorCode::InvalidData).detail(e))
+    }
+
+    pub fn get(&self, name: &str) -> Option<&ToolSpec> {
+        self.tools.iter().find(|t| t.name == name)
+    }
+}
+
+/// A pinned tool.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolSpec {
+    /// Folder name and identifier (`roslyn`).
+    pub name: String,
+    /// Shown in the status bar (`Roslyn Language Server`).
+    pub display_name: String,
+    pub version: String,
+    /// SPDX expression, as checked in docs/licenses.md.
+    pub license: String,
+    /// Where the archives come from (`nuget.org`).
+    #[serde(default)]
+    pub source: String,
+    /// File to launch, relative to the tool folder.
+    pub entry: String,
+    /// Major.minor of the .NET runtime it needs (`10.0`), if any.
+    #[serde(default)]
+    pub dotnet_runtime: Option<String>,
+    /// Archive per platform (`linux-x64`, `win-x64`, `osx-arm64`…).
+    pub platforms: BTreeMap<String, ToolPackage>,
+}
+
+impl ToolSpec {
+    /// Package for the platform Baku runs on.
+    pub fn package(&self) -> Result<&ToolPackage, Error> {
+        self.platforms
+            .get(current_platform())
+            .ok_or_else(|| Error::new(ErrorCode::ToolUnavailable).subject(&self.name))
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolPackage {
+    pub url: String,
+    /// Lowercase hexadecimal SHA-256 of the archive.
+    pub sha256: String,
+    /// Size of the archive in bytes.
+    pub size: u64,
+    pub archive: ArchiveKind,
+    /// Folder of the archive to install (`tools/net10.0/linux-x64`); empty: everything.
+    #[serde(default)]
+    pub root: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ArchiveKind {
+    Zip,
+    /// A NuGet package (a zip with packaging metadata).
+    Nupkg,
+    TarGz,
+}
+
+impl ArchiveKind {
+    pub fn extension(self) -> &'static str {
+        match self {
+            ArchiveKind::Zip => "zip",
+            ArchiveKind::Nupkg => "nupkg",
+            ArchiveKind::TarGz => "tar.gz",
+        }
+    }
+}
+
+/// Platform identifier of the manifest (.NET runtime identifiers).
+pub fn current_platform() -> &'static str {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "aarch64") => "win-arm64",
+        ("windows", _) => "win-x64",
+        ("macos", "aarch64") => "osx-arm64",
+        ("macos", _) => "osx-x64",
+        ("linux", "aarch64") => "linux-arm64",
+        _ => "linux-x64",
+    }
+}
+
+/// Name of an archive in an offline bundle.
+pub fn bundle_file_name(spec: &ToolSpec, platform: &str, kind: ArchiveKind) -> String {
+    format!(
+        "{}-{}-{platform}.{}",
+        spec.name,
+        spec.version,
+        kind.extension()
+    )
+}
+
+/// Step of an installation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum InstallPhase {
+    Download,
+    Unpack,
+}
+
+/// Progress of an installation, for the status bar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallProgress {
+    pub phase: InstallPhase,
+    pub received: u64,
+    pub total: u64,
+}
+
+/// What is installed of a tool (`tools_status`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolStatus {
+    pub name: String,
+    pub display_name: String,
+    pub version: String,
+    pub license: String,
+    pub installed: bool,
+    /// An archive exists for this platform.
+    pub available: bool,
+    /// Size of the download, in bytes.
+    pub size: u64,
+}
+
+/// The tools folder of Baku.
+pub struct ToolStore {
+    root: PathBuf,
+    /// One installation of a tool at a time (two tabs opening C# files together).
+    locks: Mutex<HashMap<String, Arc<Mutex<()>>>>,
+}
+
+impl ToolStore {
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self {
+            root: root.into(),
+            locks: Mutex::default(),
+        }
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Folder of a version of a tool (installed or not).
+    pub fn dir(&self, spec: &ToolSpec) -> PathBuf {
+        self.root.join(&spec.name).join(&spec.version)
+    }
+
+    /// Entry point of the tool if it is installed completely.
+    pub fn installed(&self, spec: &ToolSpec) -> Option<PathBuf> {
+        let dir = self.dir(spec);
+        dir.join(MARKER).is_file().then(|| dir.join(&spec.entry))
+    }
+
+    pub fn status(&self, spec: &ToolSpec) -> ToolStatus {
+        let package = spec.package().ok();
+        ToolStatus {
+            name: spec.name.clone(),
+            display_name: spec.display_name.clone(),
+            version: spec.version.clone(),
+            license: spec.license.clone(),
+            installed: self.installed(spec).is_some(),
+            available: package.is_some(),
+            size: package.map_or(0, |p| p.size),
+        }
+    }
+
+    fn lock(&self, name: &str) -> Arc<Mutex<()>> {
+        self.locks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .entry(name.to_owned())
+            .or_default()
+            .clone()
+    }
+
+    /// Installs a tool from its official source unless it is installed; returns its entry
+    /// point. `progress` is called after each chunk (the caller throttles).
+    pub fn ensure(
+        &self,
+        spec: &ToolSpec,
+        progress: &mut dyn FnMut(InstallProgress),
+        cancel: &AtomicBool,
+    ) -> Result<PathBuf, Error> {
+        if let Some(entry) = self.installed(spec) {
+            return Ok(entry);
+        }
+        let lock = self.lock(&spec.name);
+        let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+        // Installed by another caller meanwhile.
+        if let Some(entry) = self.installed(spec) {
+            return Ok(entry);
+        }
+        let package = spec.package()?;
+        let response = download(&package.url)?;
+        self.install_from_reader(spec, package, response, progress, cancel)
+    }
+
+    /// Installs a tool from an archive read from `reader` (download or offline bundle):
+    /// digest check, unpacking into a temporary folder, rename. Returns the entry point.
+    pub fn install_from_reader(
+        &self,
+        spec: &ToolSpec,
+        package: &ToolPackage,
+        mut reader: impl Read,
+        progress: &mut dyn FnMut(InstallProgress),
+        cancel: &AtomicBool,
+    ) -> Result<PathBuf, Error> {
+        let tool_dir = self.root.join(&spec.name);
+        fs::create_dir_all(&tool_dir)?;
+        let unique = format!(
+            "{}-{}-{}",
+            spec.version,
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or_default()
+        );
+        let archive_path = tool_dir.join(format!(".download-{unique}"));
+        let unpack_dir = tool_dir.join(format!(".unpack-{unique}"));
+        let result = (|| {
+            // 1. Download (or copy) while hashing.
+            let mut file = File::create(&archive_path)?;
+            let mut hasher = Sha256::new();
+            let mut buffer = vec![0; 64 * 1024];
+            let mut received = 0u64;
+            loop {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(Error::new(ErrorCode::Cancelled).subject(&spec.name));
+                }
+                let n = match reader.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(n) => n,
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) => {
+                        return Err(Error::new(ErrorCode::Network)
+                            .subject(host_of(&package.url))
+                            .detail(e))
+                    }
+                };
+                received += n as u64;
+                // A larger stream than announced is not the pinned archive: stop early.
+                if received > package.size {
+                    return Err(Error::new(ErrorCode::ToolChecksum)
+                        .subject(&spec.name)
+                        .detail(format!("more than {} bytes", package.size)));
+                }
+                hasher.update(&buffer[..n]);
+                file.write_all(&buffer[..n])?;
+                progress(InstallProgress {
+                    phase: InstallPhase::Download,
+                    received,
+                    total: package.size,
+                });
+            }
+            file.sync_all()?;
+            drop(file);
+            let digest = hex(&hasher.finalize());
+            if received != package.size || !digest.eq_ignore_ascii_case(&package.sha256) {
+                return Err(Error::new(ErrorCode::ToolChecksum)
+                    .subject(&spec.name)
+                    .detail(format!("{received} bytes, SHA-256 {digest}")));
+            }
+
+            // 2. Unpack next to the final folder (same volume: the rename is atomic).
+            progress(InstallProgress {
+                phase: InstallPhase::Unpack,
+                received,
+                total: package.size,
+            });
+            fs::create_dir_all(&unpack_dir)?;
+            unpack(
+                &archive_path,
+                package.archive,
+                &package.root,
+                &unpack_dir,
+                cancel,
+            )?;
+            if !unpack_dir.join(&spec.entry).is_file() {
+                return Err(Error::new(ErrorCode::InvalidData)
+                    .subject(&spec.name)
+                    .detail(format!("{} missing from the archive", spec.entry)));
+            }
+            let marker = serde_json::json!({
+                "name": spec.name,
+                "version": spec.version,
+                "sha256": package.sha256,
+            });
+            fs::write(unpack_dir.join(MARKER), marker.to_string())?;
+
+            // 3. Publish: an incomplete folder of an earlier attempt is replaced.
+            let dir = self.dir(spec);
+            if dir.exists() && !dir.join(MARKER).is_file() {
+                fs::remove_dir_all(&dir)?;
+            }
+            match fs::rename(&unpack_dir, &dir) {
+                Ok(()) => {}
+                // Installed by another process meanwhile.
+                Err(_) if dir.join(MARKER).is_file() => {}
+                Err(e) => return Err(e.into()),
+            }
+            Ok(dir.join(&spec.entry))
+        })();
+        let _ = fs::remove_file(&archive_path);
+        if unpack_dir.exists() {
+            let _ = fs::remove_dir_all(&unpack_dir);
+        }
+        result
+    }
+
+    /// Installs the tools found in an offline bundle (a zip of archives, or a folder of
+    /// them) for this platform; returns the names installed (already installed ones
+    /// included). `tool-unavailable` when the bundle has none of them.
+    pub fn import_bundle(
+        &self,
+        manifest: &Manifest,
+        bundle: &Path,
+        progress: &mut dyn FnMut(&str, InstallProgress),
+        cancel: &AtomicBool,
+    ) -> Result<Vec<String>, Error> {
+        let platform = current_platform();
+        let mut installed = Vec::new();
+        let mut zip = if bundle.is_dir() {
+            None
+        } else {
+            Some(
+                zip::ZipArchive::new(BufReader::new(File::open(bundle)?))
+                    .map_err(|e| Error::new(ErrorCode::InvalidData).detail(e))?,
+            )
+        };
+        for spec in &manifest.tools {
+            let Some(package) = spec.platforms.get(platform) else {
+                continue;
+            };
+            let name = bundle_file_name(spec, platform, package.archive);
+            let mut report = |p: InstallProgress| progress(&spec.name, p);
+            match zip.as_mut() {
+                None => {
+                    let path = bundle.join(&name);
+                    if !path.is_file() {
+                        continue;
+                    }
+                    if self.installed(spec).is_none() {
+                        let file = BufReader::new(File::open(path)?);
+                        self.install_from_reader(spec, package, file, &mut report, cancel)?;
+                    }
+                }
+                Some(zip) => {
+                    // Anywhere in the zip: the file name is what matters.
+                    let Some(index) = (0..zip.len()).find(|&i| {
+                        zip.name_for_index(i)
+                            .is_some_and(|n| n.rsplit('/').next() == Some(name.as_str()))
+                    }) else {
+                        continue;
+                    };
+                    if self.installed(spec).is_none() {
+                        let entry = zip
+                            .by_index(index)
+                            .map_err(|e| Error::new(ErrorCode::InvalidData).detail(e))?;
+                        self.install_from_reader(spec, package, entry, &mut report, cancel)?;
+                    }
+                }
+            }
+            installed.push(spec.name.clone());
+        }
+        if installed.is_empty() {
+            return Err(Error::new(ErrorCode::ToolUnavailable)
+                .subject(bundle.display().to_string())
+                .detail(platform));
+        }
+        Ok(installed)
+    }
+}
+
+/// Host of a URL, for error messages.
+fn host_of(url: &str) -> String {
+    url.split("://")
+        .nth(1)
+        .and_then(|rest| rest.split('/').next())
+        .unwrap_or(url)
+        .to_owned()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Starts the download of an archive (redirects followed, as NuGet's CDN needs).
+fn download(url: &str) -> Result<reqwest::blocking::Response, Error> {
+    let network = |e: &dyn std::fmt::Display| {
+        Error::new(ErrorCode::Network)
+            .subject(host_of(url))
+            .detail(e)
+    };
+    let client = reqwest::blocking::Client::builder()
+        .user_agent(concat!("Baku/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(Duration::from_secs(20))
+        // No limit for the whole download (it can be cancelled from the status bar).
+        .timeout(None)
+        .build()
+        .map_err(|e| network(&e))?;
+    let response = client.get(url).send().map_err(|e| {
+        if e.is_timeout() {
+            Error::new(ErrorCode::Timeout).subject(host_of(url))
+        } else {
+            network(&e)
+        }
+    })?;
+    if !response.status().is_success() {
+        return Err(network(&format!("HTTP {}", response.status())));
+    }
+    Ok(response)
+}
+
+/// Relative path of an archive entry inside `root` (`/` separators), without `.` / `..` /
+/// absolute parts; `None` for entries outside `root` or unsafe ones.
+fn inside(name: &str, root: &str) -> Option<PathBuf> {
+    let name = name.replace('\\', "/");
+    let root = root.trim_matches('/');
+    let rest = if root.is_empty() {
+        name.as_str()
+    } else {
+        name.strip_prefix(root)?.strip_prefix('/')?
+    };
+    let path = Path::new(rest);
+    let mut out = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => out.push(part),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    (!out.as_os_str().is_empty()).then_some(out)
+}
+
+/// NuGet packaging metadata, never installed.
+fn is_package_metadata(name: &str) -> bool {
+    name == "[Content_Types].xml"
+        || name.starts_with("_rels/")
+        || name.starts_with("package/")
+        || name == ".signature.p7s"
+        || (!name.contains('/') && name.ends_with(".nuspec"))
+}
+
+fn unpack(
+    archive: &Path,
+    kind: ArchiveKind,
+    root: &str,
+    dest: &Path,
+    cancel: &AtomicBool,
+) -> Result<(), Error> {
+    let invalid = |e: &dyn std::fmt::Display| Error::new(ErrorCode::InvalidData).detail(e);
+    let cancelled = || Error::new(ErrorCode::Cancelled);
+    match kind {
+        ArchiveKind::Zip | ArchiveKind::Nupkg => {
+            let mut zip = zip::ZipArchive::new(BufReader::new(File::open(archive)?))
+                .map_err(|e| invalid(&e))?;
+            for i in 0..zip.len() {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(cancelled());
+                }
+                let mut entry = zip.by_index(i).map_err(|e| invalid(&e))?;
+                let name = entry.name().to_owned();
+                if kind == ArchiveKind::Nupkg && is_package_metadata(&name) {
+                    continue;
+                }
+                let Some(relative) = inside(&name, root) else {
+                    continue;
+                };
+                let target = dest.join(relative);
+                if entry.is_dir() {
+                    fs::create_dir_all(&target)?;
+                    continue;
+                }
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                let mut out = File::create(&target)?;
+                io::copy(&mut entry, &mut out)?;
+                #[cfg(unix)]
+                if let Some(mode) = entry.unix_mode() {
+                    use std::os::unix::fs::PermissionsExt;
+                    fs::set_permissions(&target, fs::Permissions::from_mode(mode & 0o755))?;
+                }
+            }
+        }
+        ArchiveKind::TarGz => {
+            let gz = flate2::read::GzDecoder::new(BufReader::new(File::open(archive)?));
+            let mut tar = tar::Archive::new(gz);
+            for entry in tar.entries().map_err(|e| invalid(&e))? {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(cancelled());
+                }
+                let mut entry = entry.map_err(|e| invalid(&e))?;
+                let kind = entry.header().entry_type();
+                // Files and folders only: no links that could point outside the folder.
+                if !(kind.is_file() || kind.is_dir()) {
+                    continue;
+                }
+                let name = entry.path().map_err(|e| invalid(&e))?;
+                let Some(relative) = inside(&name.to_string_lossy(), root) else {
+                    continue;
+                };
+                let target = dest.join(relative);
+                if kind.is_dir() {
+                    fs::create_dir_all(&target)?;
+                    continue;
+                }
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                entry.unpack(&target).map_err(|e| invalid(&e))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn zip_bytes(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut out = Cursor::new(Vec::new());
+        let mut zip = zip::ZipWriter::new(&mut out);
+        for (name, data) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(data).unwrap();
+        }
+        zip.finish().unwrap();
+        out.into_inner()
+    }
+
+    fn sha(data: &[u8]) -> String {
+        hex(&Sha256::digest(data))
+    }
+
+    fn spec(data: &[u8], kind: ArchiveKind, root: &str) -> ToolSpec {
+        let mut platforms = BTreeMap::new();
+        platforms.insert(
+            current_platform().to_owned(),
+            ToolPackage {
+                url: "https://example.org/tool".into(),
+                sha256: sha(data),
+                size: data.len() as u64,
+                archive: kind,
+                root: root.into(),
+            },
+        );
+        ToolSpec {
+            name: "demo".into(),
+            display_name: "Demo".into(),
+            version: "1.2.3".into(),
+            license: "MIT".into(),
+            source: String::new(),
+            entry: "bin/Demo.dll".into(),
+            dotnet_runtime: None,
+            platforms,
+        }
+    }
+
+    fn install(store: &ToolStore, spec: &ToolSpec, data: &[u8]) -> Result<PathBuf, Error> {
+        let cancel = AtomicBool::new(false);
+        store.install_from_reader(
+            spec,
+            spec.package().unwrap(),
+            Cursor::new(data.to_vec()),
+            &mut |_| {},
+            &cancel,
+        )
+    }
+
+    #[test]
+    fn installs_the_root_of_a_nupkg_atomically() {
+        let data = zip_bytes(&[
+            ("[Content_Types].xml", b"x"),
+            ("_rels/.rels", b"x"),
+            ("demo.nuspec", b"x"),
+            ("tools/net10.0/any/bin/Demo.dll", b"dll"),
+            ("tools/net10.0/any/bin/Demo.deps.json", b"{}"),
+            ("tools/net10.0/other/ignored.txt", b"no"),
+        ]);
+        let spec = spec(&data, ArchiveKind::Nupkg, "tools/net10.0/any");
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        assert!(store.installed(&spec).is_none());
+        let mut seen = Vec::new();
+        let entry = store
+            .install_from_reader(
+                &spec,
+                spec.package().unwrap(),
+                Cursor::new(data.clone()),
+                &mut |p| seen.push(p.phase),
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        assert_eq!(entry, temp.path().join("demo/1.2.3/bin/Demo.dll"));
+        assert_eq!(fs::read(&entry).unwrap(), b"dll");
+        assert!(temp.path().join("demo/1.2.3/bin/Demo.deps.json").is_file());
+        assert!(!temp.path().join("demo/1.2.3/ignored.txt").exists());
+        assert!(seen.contains(&InstallPhase::Download) && seen.contains(&InstallPhase::Unpack));
+        assert_eq!(store.installed(&spec), Some(entry));
+        // Nothing temporary left.
+        let names: Vec<_> = fs::read_dir(temp.path().join("demo"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(names, ["1.2.3"]);
+        assert!(store.status(&spec).installed);
+    }
+
+    #[test]
+    fn refuses_a_wrong_digest_and_leaves_nothing() {
+        let data = zip_bytes(&[("bin/Demo.dll", b"dll")]);
+        let mut spec = spec(&data, ArchiveKind::Zip, "");
+        let package = spec.platforms.values_mut().next().unwrap();
+        package.sha256 = "00".repeat(32);
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let error = install(&store, &spec, &data).unwrap_err();
+        assert_eq!(error.code, ErrorCode::ToolChecksum);
+        assert_eq!(fs::read_dir(temp.path().join("demo")).unwrap().count(), 0);
+
+        // Longer than announced: stopped as soon as it is.
+        let spec = self::spec(&data, ArchiveKind::Zip, "");
+        let mut longer = data.clone();
+        longer.push(0);
+        assert_eq!(
+            install(&store, &spec, &longer).unwrap_err().code,
+            ErrorCode::ToolChecksum
+        );
+    }
+
+    #[test]
+    fn can_be_cancelled() {
+        let data = zip_bytes(&[("bin/Demo.dll", b"dll")]);
+        let spec = spec(&data, ArchiveKind::Zip, "");
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let error = store
+            .install_from_reader(
+                &spec,
+                spec.package().unwrap(),
+                Cursor::new(data),
+                &mut |_| {},
+                &AtomicBool::new(true),
+            )
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::Cancelled);
+        assert!(store.installed(&spec).is_none());
+    }
+
+    #[test]
+    fn refuses_archives_without_the_entry_point_or_with_paths_leaving_the_folder() {
+        let data = zip_bytes(&[("../evil.dll", b"x"), ("bin/Other.dll", b"x")]);
+        let spec = spec(&data, ArchiveKind::Zip, "");
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path().join("tools"));
+        assert_eq!(
+            install(&store, &spec, &data).unwrap_err().code,
+            ErrorCode::InvalidData
+        );
+        assert!(!temp.path().join("evil.dll").exists());
+        assert_eq!(inside("a/../b", ""), None);
+        assert_eq!(inside("/etc/passwd", ""), None);
+        assert_eq!(inside("root/x/y", "root"), Some(PathBuf::from("x/y")));
+        assert_eq!(inside("rooted/x", "root"), None);
+    }
+
+    #[test]
+    fn unpacks_tar_gz() {
+        let mut tar_data = Vec::new();
+        {
+            let gz = flate2::write::GzEncoder::new(&mut tar_data, flate2::Compression::fast());
+            let mut builder = tar::Builder::new(gz);
+            let mut header = tar::Header::new_gnu();
+            header.set_size(3);
+            header.set_mode(0o755);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "pkg/bin/Demo.dll", &b"dll"[..])
+                .unwrap();
+            builder.into_inner().unwrap().finish().unwrap();
+        }
+        let spec = spec(&tar_data, ArchiveKind::TarGz, "pkg");
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let entry = install(&store, &spec, &tar_data).unwrap();
+        assert_eq!(fs::read(entry).unwrap(), b"dll");
+    }
+
+    #[test]
+    fn imports_an_offline_bundle() {
+        let data = zip_bytes(&[("bin/Demo.dll", b"dll")]);
+        let spec = spec(&data, ArchiveKind::Zip, "");
+        let manifest = Manifest {
+            tools: vec![spec.clone()],
+        };
+        let name = bundle_file_name(&spec, current_platform(), ArchiveKind::Zip);
+        let bundle = zip_bytes(&[(&format!("baku-tools/{name}"), &data)]);
+        let temp = tempfile::tempdir().unwrap();
+        let bundle_path = temp.path().join("bundle.zip");
+        fs::write(&bundle_path, bundle).unwrap();
+        let store = ToolStore::new(temp.path().join("tools"));
+        let names = store
+            .import_bundle(
+                &manifest,
+                &bundle_path,
+                &mut |_, _| {},
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        assert_eq!(names, ["demo"]);
+        assert!(store.installed(&spec).is_some());
+
+        // A folder works too; an empty one has nothing for this platform.
+        let empty = temp.path().join("empty");
+        fs::create_dir(&empty).unwrap();
+        assert_eq!(
+            store
+                .import_bundle(&manifest, &empty, &mut |_, _| {}, &AtomicBool::new(false))
+                .unwrap_err()
+                .code,
+            ErrorCode::ToolUnavailable
+        );
+    }
+
+    #[test]
+    fn parses_the_manifest_of_the_app() {
+        let manifest =
+            Manifest::parse(include_str!("../../../src-tauri/tools.json")).expect("tools.json");
+        let roslyn = manifest.get("roslyn").expect("roslyn");
+        for platform in ["linux-x64", "win-x64", "osx-arm64"] {
+            let package = &roslyn.platforms[platform];
+            assert_eq!(package.sha256.len(), 64, "{platform}");
+            assert!(package.url.starts_with("https://"), "{platform}");
+            assert!(package.root.ends_with(platform), "{platform}");
+        }
+    }
+
+    /// Real installation of the pinned Roslyn LS from a local copy of its nupkg:
+    /// `BAKU_ROSLYN_NUPKG=<file> cargo test -p baku-core -- --ignored installs_roslyn`.
+    #[test]
+    #[ignore = "needs the Roslyn LS nupkg (BAKU_ROSLYN_NUPKG)"]
+    fn installs_roslyn_from_a_local_nupkg() {
+        let Some(path) = std::env::var_os("BAKU_ROSLYN_NUPKG") else {
+            return;
+        };
+        let manifest = Manifest::parse(include_str!("../../../src-tauri/tools.json")).unwrap();
+        let spec = manifest.get("roslyn").unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let file = BufReader::new(File::open(path).unwrap());
+        let entry = store
+            .install_from_reader(
+                spec,
+                spec.package().unwrap(),
+                file,
+                &mut |_| {},
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        assert!(entry.is_file());
+
+        // And from an offline bundle (`npm run tools:bundle`), if one is given.
+        if let Some(bundle) = std::env::var_os("BAKU_TOOLS_BUNDLE") {
+            let other = tempfile::tempdir().unwrap();
+            let store = ToolStore::new(other.path());
+            let names = store
+                .import_bundle(
+                    &manifest,
+                    Path::new(&bundle),
+                    &mut |_, _| {},
+                    &AtomicBool::new(false),
+                )
+                .unwrap();
+            assert_eq!(names, ["roslyn"]);
+            assert!(store.installed(spec).is_some_and(|e| e.is_file()));
+        }
+    }
+}

@@ -1,0 +1,600 @@
+// LSP bridge (ADR 0001): Monaco providers backed by the language servers of the Rust core
+// (`baku_core::lsp`), never by `monaco-languageclient`. Loaded with the editor (never on the
+// start-up path); the facade (index.ts) attaches the documents of the languages listed in
+// `LSP_LANGUAGES`.
+//
+// - Documents: `didOpen` when attached (the server starts on the first one of its tab),
+//   changes sent incrementally, batched per animation frame, one call after the other;
+//   `didClose` when the document closes. A server that restarts (crash, "Restart") gets its
+//   documents again with their current text.
+// - Requests carry the version of the document they were made on, so the engine never answers
+//   on an older text; Monaco's cancellation becomes `$/cancelRequest`.
+// - Diagnostics (pulled by the engine after each change) become markers; semantic tokens are
+//   mapped onto Baku's token types (semantic.ts) so that they take the palette's colours.
+// - Attached folders (issue #38): the server runs in the main root of the tab; a document of
+//   an attached folder (`@<id>/…`) is sent by its absolute path (`serverPath`), and absolute
+//   paths of the answers and diagnostics come back as locations (`fromServerPath`).
+import { backend } from '../lib/backend';
+import { fromServerPath, onDisk, serverPath } from '../lib/locations';
+import { openLocation } from '../lib/navigation';
+import type { LspEvent } from '../lib/types';
+import { useEditors } from '../store/editors';
+import { useOutline } from '../store/outline';
+import { useWorkspace } from '../store/workspace';
+import {
+  completionItems,
+  isRelative,
+  outlineOf,
+  resolveInto,
+  toCompletionItem,
+  toMarkdown,
+  toMarker,
+  toPlaces,
+  toPosition,
+  toRange,
+  toSignatureHelp,
+  toSymbols,
+  toTextChanges,
+  type CompletionItem,
+  type LspDiagnostic,
+  type Place,
+} from './lspConvert';
+import { monaco } from './monaco';
+import { applyTokenEdits, BAKU_LEGEND, mapTokens, type ServerLegend } from './semantic';
+
+/** Languages with a language server, and what their providers need before it runs. */
+const LANGUAGES: Record<
+  string,
+  { completion: string[]; signature: string[]; retrigger: string[] }
+> = {
+  // Roslyn's trigger characters (its `initialize` answer), without `\`.
+  csharp: {
+    completion: ['.', '<', '"', ':', '#', '>', '~', ' ', '(', '[', '{'],
+    signature: ['(', ',', '[', '<', '{'],
+    retrigger: [')', ']', '>', '}'],
+  },
+};
+
+export const LSP_LANGUAGES: ReadonlySet<string> = new Set(Object.keys(LANGUAGES));
+
+interface Doc {
+  tabId: string;
+  root: string;
+  /** Location of the document (`src/A.cs`, `@<id>/…` in an attached folder). */
+  path: string;
+  /** Its path for the engine: the location, or absolute in an attached folder. */
+  server: string;
+  language: string;
+  model: monaco.editor.ITextModel;
+  /** `didOpen` answered: changes may be sent. */
+  opened: boolean;
+  /** Version of the text the server has. */
+  sent: number;
+  pending: ReturnType<typeof toTextChanges>;
+  frame: number;
+  /** Calls of this document, one after the other. */
+  chain: Promise<unknown>;
+  outlineTimer: number;
+  listeners: monaco.IDisposable[];
+}
+
+/** Attached documents, by model URI. */
+const docs = new Map<string, Doc>();
+/** Diagnostics received for documents not (yet) loaded, by `tab\npath`. */
+const pendingMarkers = new Map<string, LspDiagnostic[]>();
+/** Server capabilities by `tab\nlanguage` (semantic tokens legend). */
+const capabilities = new Map<string, Promise<Record<string, unknown> | null>>();
+/** Last semantic tokens of the server (its legend, before mapping), by model URI. */
+const lastTokens = new Map<string, { resultId: string; data: number[] }>();
+let nextRequest = 1;
+
+const docKey = (tabId: string, path: string) => `${tabId}\n${path}`;
+const uriOf = (tabId: string, path: string) =>
+  monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` });
+
+function docOf(model: monaco.editor.ITextModel): Doc | undefined {
+  return docs.get(model.uri.toString());
+}
+
+/** Workspace of a tab: its root folder and what it opened (folder, solution or project). */
+function workspaceOf(tabId: string) {
+  return useWorkspace.getState().tabs.find((t) => t.id === tabId)?.workspace;
+}
+
+function open(doc: Doc) {
+  const workspace = workspaceOf(doc.tabId);
+  doc.opened = false;
+  const version = doc.model.getVersionId();
+  doc.chain = doc.chain
+    .then(() =>
+      backend.lspOpen(
+        doc.tabId,
+        doc.language,
+        doc.root,
+        workspace?.path ?? doc.root,
+        doc.server,
+        version,
+        doc.model.getValue(),
+      ),
+    )
+    .then(
+      () => {
+        if (doc.model.isDisposed() || !docs.has(doc.model.uri.toString())) return;
+        doc.opened = true;
+        doc.sent = version;
+        doc.pending = [];
+        // Edited while the server started: the changes were not sent, open again.
+        if (doc.model.getVersionId() !== version) open(doc);
+        else scheduleOutline(doc, 0);
+      },
+      // Failed (no .NET, download refused…): the status bar says why.
+      () => {},
+    );
+}
+
+/** Sends the changes of the frame (or before a request). */
+function flush(doc: Doc) {
+  cancelAnimationFrame(doc.frame);
+  doc.frame = 0;
+  if (!doc.pending.length) return;
+  const changes = doc.pending;
+  doc.pending = [];
+  if (!doc.opened) return;
+  const version = doc.model.getVersionId();
+  doc.sent = version;
+  doc.chain = doc.chain
+    .then(() => backend.lspChange(doc.tabId, doc.language, doc.server, version, changes))
+    .catch(() => {});
+}
+
+/** Attaches a document of a main tab to the server of its language (no-op for others). */
+export function attachDocument(
+  tabId: string,
+  root: string,
+  path: string,
+  model: monaco.editor.ITextModel,
+) {
+  const language = model.getLanguageId();
+  if (!LSP_LANGUAGES.has(language) || docs.has(model.uri.toString())) return;
+  registerLanguage(language);
+  const doc: Doc = {
+    tabId,
+    root,
+    path,
+    server: serverPath(path),
+    language,
+    model,
+    opened: false,
+    sent: 0,
+    pending: [],
+    frame: 0,
+    chain: Promise.resolve(),
+    outlineTimer: 0,
+    listeners: [],
+  };
+  doc.listeners.push(
+    model.onDidChangeContent((e) => {
+      doc.pending.push(...toTextChanges(e.changes));
+      if (!doc.frame) doc.frame = requestAnimationFrame(() => flush(doc));
+      scheduleOutline(doc);
+    }),
+  );
+  docs.set(model.uri.toString(), doc);
+  const markers = pendingMarkers.get(docKey(tabId, path));
+  if (markers) setMarkers(doc.model, markers);
+  open(doc);
+}
+
+/** Closes a document in its server (the model is about to be disposed). */
+export function detachDocument(model: monaco.editor.ITextModel) {
+  const doc = docOf(model);
+  if (!doc) return;
+  docs.delete(model.uri.toString());
+  lastTokens.delete(model.uri.toString());
+  cancelAnimationFrame(doc.frame);
+  clearTimeout(doc.outlineTimer);
+  doc.listeners.forEach((l) => l.dispose());
+  useOutline.getState().clear(doc.tabId, doc.path);
+  pendingMarkers.delete(docKey(doc.tabId, doc.path));
+  void doc.chain.then(() => backend.lspClose(doc.tabId, doc.language, doc.server)).catch(() => {});
+}
+
+/** Tells the server that a document was saved. */
+export function documentSaved(model: monaco.editor.ITextModel) {
+  const doc = docOf(model);
+  if (doc?.opened) void backend.lspSaved(doc.tabId, doc.language, doc.server).catch(() => {});
+}
+
+/**
+ * A request about a document, on the text the server has (pending changes sent first);
+ * `null` when the server is not ready or the request failed or was cancelled.
+ */
+async function request<T = unknown>(
+  model: monaco.editor.ITextModel,
+  method: string,
+  params: Record<string, unknown>,
+  token?: monaco.CancellationToken,
+): Promise<T | null> {
+  const doc = docOf(model);
+  if (!doc?.opened) return null;
+  flush(doc);
+  // After the changes sent before it (the engine also waits for the version: two calls may
+  // overtake each other on the way).
+  await doc.chain;
+  if (token?.isCancellationRequested) return null;
+  const id = nextRequest++;
+  const cancel = token?.onCancellationRequested(() => void backend.lspCancel(id));
+  try {
+    return (await backend.lspRequest(
+      doc.tabId,
+      doc.language,
+      doc.server,
+      doc.sent,
+      method,
+      params,
+      id,
+    )) as T | null;
+  } catch {
+    return null;
+  } finally {
+    cancel?.dispose();
+  }
+}
+
+const at = (position: monaco.Position) => ({
+  position: toPosition(position.lineNumber, position.column),
+});
+
+/** Capabilities of the server of a document's tab, asked once it runs. */
+function capabilitiesOf(doc: Doc) {
+  const key = `${doc.tabId}\n${doc.language}`;
+  let found = capabilities.get(key);
+  if (!found) {
+    found = backend
+      .lspCapabilities(doc.tabId, doc.language)
+      .then((c) => (c as Record<string, unknown> | null) ?? null)
+      .catch(() => null);
+    capabilities.set(key, found);
+    // Not running yet: asked again next time.
+    void found.then((c) => {
+      if (!c) capabilities.delete(key);
+    });
+  }
+  return found;
+}
+
+// --- Navigation ---------------------------------------------------------------------------
+
+/** Read-only models of files shown in a peek (references) without being open. */
+const peekModels = new Set<string>();
+const MAX_PEEK_MODELS = 40;
+
+/**
+ * Monaco shows a place in a peek (references, definition preview) only if its file has a
+ * model: the files not open in the tab are read once for that.
+ */
+async function ensureModels(doc: Doc, places: Place[]) {
+  const missing = [
+    ...new Set(places.map((p) => p.path).filter((p) => isRelative(p) && p !== doc.path)),
+  ].filter((path) => !monaco.editor.getModel(uriOf(doc.tabId, path)));
+  await Promise.all(
+    missing.map(async (path) => {
+      try {
+        const { text } = await backend.readFile(...onDisk(doc.root, path));
+        const uri = uriOf(doc.tabId, path);
+        if (monaco.editor.getModel(uri)) return;
+        monaco.editor.createModel(text, doc.language, uri);
+        peekModels.add(uri.toString());
+      } catch {
+        // Unreadable: Monaco shows the place without its text.
+      }
+    }),
+  );
+  // Oldest first: a Set keeps the order of insertion.
+  while (peekModels.size > MAX_PEEK_MODELS) {
+    const oldest = peekModels.values().next().value as string;
+    peekModels.delete(oldest);
+    const model = monaco.editor.getModel(monaco.Uri.parse(oldest));
+    if (model && !docs.has(oldest)) model.dispose();
+  }
+}
+
+/** Disposes the peek model of a file that is now opened for real (facade). */
+export function releasePeekModel(uri: monaco.Uri) {
+  const key = uri.toString();
+  if (!peekModels.delete(key)) return;
+  monaco.editor.getModel(uri)?.dispose();
+}
+
+async function locations(
+  model: monaco.editor.ITextModel,
+  method: string,
+  params: Record<string, unknown>,
+  token: monaco.CancellationToken,
+): Promise<monaco.languages.Location[] | null> {
+  const doc = docOf(model);
+  const answer = await request(model, method, params, token);
+  if (!doc || !answer) return null;
+  const places = toPlaces(answer)
+    .map((p) => ({ ...p, path: fromServerPath(p.path) }))
+    .filter((p) => isRelative(p.path));
+  await ensureModels(doc, places);
+  return places.map((p) => ({ uri: uriOf(doc.tabId, p.path), range: p.range }));
+}
+
+// Go to definition of a file that is not the one shown: opened in the tab like a search result.
+monaco.editor.registerEditorOpener({
+  openCodeEditor(_source, resource, selection) {
+    if (resource.scheme !== 'baku') return false;
+    const path = resource.path.slice(1);
+    const position =
+      selection && 'startLineNumber' in selection
+        ? { line: selection.startLineNumber, column: selection.startColumn }
+        : selection
+          ? { line: selection.lineNumber, column: selection.column }
+          : { line: 1, column: 1 };
+    openLocation(resource.authority, path, position.line, position.column);
+    return true;
+  },
+});
+
+// --- Outline ------------------------------------------------------------------------------
+
+/** Publishes the symbols of the active document of a tab (store/outline.ts). */
+function scheduleOutline(doc: Doc, delay = 1200) {
+  clearTimeout(doc.outlineTimer);
+  doc.outlineTimer = window.setTimeout(async () => {
+    if (useEditors.getState().of(doc.tabId).active !== doc.path) return;
+    const answer = await request(doc.model, 'textDocument/documentSymbol', {});
+    if (!answer || !docs.has(doc.model.uri.toString())) return;
+    const items = outlineOf(toSymbols(answer)).map((i) => ({ ...i, anchor: '' }));
+    useOutline.getState().publish(doc.tabId, { path: doc.path, items });
+  }, delay);
+}
+
+// The outline follows the active document.
+useEditors.subscribe((state, previous) => {
+  for (const [tabId, tab] of Object.entries(state.tabs)) {
+    if (tab.active === previous.tabs[tabId]?.active || !tab.active) continue;
+    const doc = docs.get(uriOf(tabId, tab.active).toString());
+    if (doc?.opened) scheduleOutline(doc, 0);
+  }
+});
+
+// --- Diagnostics and server events ----------------------------------------------------------
+
+function setMarkers(model: monaco.editor.ITextModel, diagnostics: LspDiagnostic[]) {
+  monaco.editor.setModelMarkers(
+    model,
+    'lsp',
+    diagnostics.map((d) => {
+      const marker = toMarker(d);
+      const href = d.codeDescription?.href;
+      return {
+        ...marker,
+        code:
+          marker.code && href
+            ? { value: marker.code, target: monaco.Uri.parse(href) }
+            : marker.code,
+      };
+    }),
+  );
+}
+
+/** Semantic tokens providers, to refresh when a server asks for it. */
+const tokenRefresh = new monaco.Emitter<void>();
+
+function onEvent(event: LspEvent) {
+  switch (event.kind) {
+    case 'diagnostics': {
+      const diagnostics = event.diagnostics as LspDiagnostic[];
+      const path = fromServerPath(event.path);
+      const model = monaco.editor.getModel(uriOf(event.tabId, path));
+      if (model && docs.has(model.uri.toString())) setMarkers(model, diagnostics);
+      else pendingMarkers.set(docKey(event.tabId, path), diagnostics);
+      break;
+    }
+    case 'refresh':
+      if (event.what === 'semantic-tokens') tokenRefresh.fire();
+      break;
+    case 'state': {
+      const key = `${event.tabId}\n${event.language}`;
+      const mine = [...docs.values()].filter(
+        (d) => d.tabId === event.tabId && d.language === event.language,
+      );
+      if (event.state === 'failed' || event.state === 'restarting') {
+        capabilities.delete(key);
+        for (const doc of mine) doc.opened = false;
+      } else if (
+        event.state === 'stopped' ||
+        (event.restarted && (event.state === 'loading' || event.state === 'ready'))
+      ) {
+        // A new process (restart, crash): it gets the documents of the tab again.
+        capabilities.delete(key);
+        for (const doc of mine) open(doc);
+        if (event.state === 'ready') tokenRefresh.fire();
+      } else if (event.state === 'ready') {
+        // Projects loaded: the colours of the symbols are now known.
+        tokenRefresh.fire();
+      }
+      break;
+    }
+  }
+}
+
+backend.onLspEvent(onEvent);
+
+// --- Providers ----------------------------------------------------------------------------
+
+const registered = new Set<string>();
+
+/** Registers the Monaco providers of a language, once. */
+function registerLanguage(language: string) {
+  if (registered.has(language)) return;
+  registered.add(language);
+  const triggers = LANGUAGES[language];
+
+  monaco.languages.registerCompletionItemProvider(language, {
+    triggerCharacters: triggers.completion,
+    async provideCompletionItems(model, position, context, token) {
+      const answer = await request(
+        model,
+        'textDocument/completion',
+        {
+          ...at(position),
+          context:
+            context.triggerKind === monaco.languages.CompletionTriggerKind.TriggerCharacter
+              ? { triggerKind: 2, triggerCharacter: context.triggerCharacter }
+              : {
+                  triggerKind:
+                    context.triggerKind ===
+                    monaco.languages.CompletionTriggerKind.TriggerForIncompleteCompletions
+                      ? 3
+                      : 1,
+                },
+        },
+        token,
+      );
+      if (!answer) return null;
+      const { items, incomplete, editRange } = completionItems(answer);
+      const word = model.getWordUntilPosition(position);
+      const defaultRange = editRange
+        ? 'insert' in editRange
+          ? { insert: toRange(editRange.insert), replace: toRange(editRange.replace) }
+          : toRange(editRange)
+        : {
+            startLineNumber: position.lineNumber,
+            startColumn: word.startColumn,
+            endLineNumber: position.lineNumber,
+            endColumn: word.endColumn,
+          };
+      const document = model.uri.toString();
+      return {
+        suggestions: items.map(
+          (item) =>
+            ({
+              ...toCompletionItem(item, defaultRange),
+              document,
+            }) as unknown as monaco.languages.CompletionItem,
+        ),
+        incomplete,
+      };
+    },
+    async resolveCompletionItem(item, token) {
+      const converted = item as unknown as CompletionItem & { document?: string };
+      const model = converted.document ? docs.get(converted.document)?.model : undefined;
+      if (!model || !converted.lsp) return item;
+      const resolved = await request<CompletionItem['lsp']>(
+        model,
+        'completionItem/resolve',
+        converted.lsp as unknown as Record<string, unknown>,
+        token,
+      );
+      return resolved
+        ? (resolveInto(converted, resolved) as unknown as monaco.languages.CompletionItem)
+        : item;
+    },
+  });
+
+  monaco.languages.registerHoverProvider(language, {
+    async provideHover(model, position, token) {
+      const answer = await request<{ contents: unknown; range?: Parameters<typeof toRange>[0] }>(
+        model,
+        'textDocument/hover',
+        at(position),
+        token,
+      );
+      const contents = toMarkdown(answer?.contents);
+      if (!answer || !contents.length) return null;
+      return { contents, range: answer.range ? toRange(answer.range) : undefined };
+    },
+  });
+
+  monaco.languages.registerSignatureHelpProvider(language, {
+    signatureHelpTriggerCharacters: triggers.signature,
+    signatureHelpRetriggerCharacters: triggers.retrigger,
+    async provideSignatureHelp(model, position, token, context) {
+      const answer = await request(
+        model,
+        'textDocument/signatureHelp',
+        {
+          ...at(position),
+          context: {
+            triggerKind: context.triggerKind,
+            triggerCharacter: context.triggerCharacter,
+            isRetrigger: context.isRetrigger,
+          },
+        },
+        token,
+      );
+      const value = toSignatureHelp(answer);
+      return value ? { value, dispose() {} } : null;
+    },
+  });
+
+  monaco.languages.registerDefinitionProvider(language, {
+    provideDefinition: (model, position, token) =>
+      locations(model, 'textDocument/definition', at(position), token),
+  });
+  monaco.languages.registerImplementationProvider(language, {
+    provideImplementation: (model, position, token) =>
+      locations(model, 'textDocument/implementation', at(position), token),
+  });
+  monaco.languages.registerTypeDefinitionProvider(language, {
+    provideTypeDefinition: (model, position, token) =>
+      locations(model, 'textDocument/typeDefinition', at(position), token),
+  });
+  monaco.languages.registerReferenceProvider(language, {
+    provideReferences: (model, position, context, token) =>
+      locations(
+        model,
+        'textDocument/references',
+        { ...at(position), context: { includeDeclaration: context.includeDeclaration } },
+        token,
+      ),
+  });
+
+  monaco.languages.registerDocumentSymbolProvider(language, {
+    async provideDocumentSymbols(model, token) {
+      const answer = await request(model, 'textDocument/documentSymbol', {}, token);
+      return answer ? (toSymbols(answer) as monaco.languages.DocumentSymbol[]) : null;
+    },
+  });
+
+  // Full + delta: the bridge keeps the server's last data per document (`lastTokens`) and
+  // gives Monaco the whole mapped array each time (mapping changes the length: no delta).
+  monaco.languages.registerDocumentSemanticTokensProvider(language, {
+    onDidChange: tokenRefresh.event,
+    getLegend: () => BAKU_LEGEND,
+    async provideDocumentSemanticTokens(model, _lastResultId, token) {
+      const doc = docOf(model);
+      if (!doc?.opened) return null;
+      const caps = await capabilitiesOf(doc);
+      const provider = caps?.semanticTokensProvider as
+        { legend: ServerLegend; full?: boolean | { delta?: boolean } } | undefined;
+      if (!provider?.legend) return null;
+      const key = model.uri.toString();
+      const previous = lastTokens.get(key);
+      const delta = !!previous && typeof provider.full === 'object' && !!provider.full.delta;
+      const answer = await request<{
+        resultId?: string;
+        data?: number[];
+        edits?: Parameters<typeof applyTokenEdits>[1];
+      }>(
+        model,
+        delta ? 'textDocument/semanticTokens/full/delta' : 'textDocument/semanticTokens/full',
+        delta ? { previousResultId: previous!.resultId } : {},
+        token,
+      );
+      if (!answer) return null;
+      const data =
+        answer.data ??
+        (previous && answer.edits ? applyTokenEdits(previous.data, answer.edits) : null);
+      if (!data) return null;
+      if (answer.resultId) lastTokens.set(key, { resultId: answer.resultId, data });
+      else lastTokens.delete(key);
+      return { data: mapTokens(data, provider.legend) };
+    },
+    releaseDocumentSemanticTokens() {},
+  });
+}

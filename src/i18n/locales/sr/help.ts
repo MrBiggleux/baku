@@ -42,6 +42,13 @@ export const help: Messages['help'] = {
     cutFile: 'Pregledač: iseci',
     copyFile: 'Pregledač: kopiraj',
     pasteFile: 'Pregledač: nalepi',
+    triggerSuggest: 'Predlozi dovršavanja',
+    parameterHints: 'Parametri metode',
+    goToDefinition: 'Idi na definiciju',
+    peekDefinition: 'Pregled definicije',
+    goToImplementation: 'Idi na implementaciju',
+    findReferences: 'Reference',
+    nextProblem: 'Sledeći problem',
   },
   releases: {
     installed: 'Instalirana',

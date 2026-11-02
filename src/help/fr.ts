@@ -251,6 +251,53 @@ export const fr: HelpContent = {
         },
       ],
     },
+    intelligence: {
+      title: 'Aide à la saisie (C#)',
+      summary:
+        'Complétion, infobulles, signatures, navigation et diagnostics du serveur de langage C#.',
+      keywords:
+        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références symboles diagnostic erreur avertissement roslyn serveur de langage lsp téléchargement hors ligne',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le premier fichier C# d’un onglet démarre le **serveur de langage** Roslyn (celui de VS Code, licence MIT) pour cet onglet. Il charge la solution ou le projet ouvert, puis la complétion, les infobulles et les diagnostics arrivent ; la barre d’état montre où il en est.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Complétion** pendant la frappe, ou {key:triggerSuggest} ; {key:triggerSuggest} à nouveau montre la documentation de l’élément choisi.',
+            '**Paramètres** d’une méthode à l’ouverture de la parenthèse, ou {key:parameterHints}.',
+            '**Infobulle** : survoler un symbole montre sa déclaration et sa documentation.',
+            '**Aller à la définition** : {key:goToDefinition} ou {key:mod}+clic, même dans un autre fichier ; {key:peekDefinition} l’affiche dans un aperçu.',
+            '**Implémentations** : {key:goToImplementation} ; **références** : {key:findReferences}, dans un aperçu d’où l’on ouvre chaque fichier.',
+            '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
+            'Les types, méthodes, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette.',
+          ],
+        },
+        { type: 'h', text: 'Première utilisation' },
+        {
+          type: 'p',
+          text: 'Le serveur (environ 65 Mo) est téléchargé une seule fois depuis nuget.org, vérifié (empreinte SHA-256) puis installé dans les données de Baku. L’éditeur reste utilisable pendant ce temps ; la croix de la barre d’état annule le téléchargement.',
+        },
+        {
+          type: 'tip',
+          text: 'Roslyn demande le **SDK .NET 10** (au moins son runtime) : sans lui, la barre d’état le signale et l’éditeur garde la coloration seule. Les projets peuvent viser une version plus ancienne de .NET.',
+        },
+        { type: 'h', text: 'Sans accès à internet' },
+        {
+          type: 'steps',
+          items: [
+            'Sur une machine connectée, dans les sources de Baku : `npm run tools:bundle -- --platform win-x64` (ou `linux-x64`, `osx-arm64`).',
+            'Copier le fichier `baku-tools-….zip` obtenu sur la machine hors ligne.',
+            'Dans la [palette de commandes](#commands), choisir **Importer les serveurs de langage (paquet hors ligne)…** puis le fichier.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Un serveur en échec : cliquer sur son élément de la barre d’état, ou **Redémarrer le serveur de langage** dans la palette. Les serveurs d’un onglet s’arrêtent avec lui.',
+        },
+      ],
+    },
     markdown: {
       title: 'Aperçu Markdown',
       summary: 'Le document mis en forme à côté du source, ou seul pour le lire.',

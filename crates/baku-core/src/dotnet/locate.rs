@@ -30,6 +30,42 @@ impl DotnetInstall {
     pub fn sdk_dir(&self) -> PathBuf {
         self.root.join("sdk")
     }
+
+    /// Versions of the .NET runtime (`Microsoft.NETCore.App`) installed with this `dotnet`,
+    /// read from its folders (no process started).
+    pub fn runtimes(&self) -> Vec<String> {
+        let dir = self.root.join("shared").join("Microsoft.NETCore.App");
+        let mut versions: Vec<String> = std::fs::read_dir(dir)
+            .map(|entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .filter_map(|e| e.file_name().into_string().ok())
+                    .filter(|v| v.chars().next().is_some_and(|c| c.is_ascii_digit()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        versions.sort_by_key(|v| version_key(v));
+        versions
+    }
+
+    /// A runtime can run an application built for `required` (`10.0`) with the
+    /// `rollForward: Major` policy: same or newer version.
+    pub fn runs(&self, required: &str) -> bool {
+        let required = version_key(required);
+        self.runtimes()
+            .iter()
+            .any(|v| version_key(v)[..2] >= required[..2])
+    }
+}
+
+/// `10.0.14-preview.1` → `[10, 0, 14]`, for comparisons.
+fn version_key(version: &str) -> [u32; 3] {
+    let mut key = [0; 3];
+    let numbers = version.split(['-', '+']).next().unwrap_or_default();
+    for (slot, part) in key.iter_mut().zip(numbers.split('.')) {
+        *slot = part.parse().unwrap_or(0);
+    }
+    key
 }
 
 /// Environment of every `dotnet` process Baku starts: no telemetry, no banner.
@@ -160,6 +196,23 @@ mod tests {
             parse_sdk_list(text),
             vec!["8.0.133", "10.0.100-rc.2.25502.107"]
         );
+    }
+
+    #[test]
+    fn lists_runtimes_from_the_folders() {
+        let temp = tempfile::tempdir().unwrap();
+        let shared = temp.path().join("shared").join("Microsoft.NETCore.App");
+        for version in ["10.0.14", "8.0.33", "9.0.0-rc.1"] {
+            std::fs::create_dir_all(shared.join(version)).unwrap();
+        }
+        let install = DotnetInstall {
+            executable: temp.path().join(EXECUTABLE),
+            root: temp.path().to_owned(),
+            sdks: vec![],
+        };
+        assert_eq!(install.runtimes(), ["8.0.33", "9.0.0-rc.1", "10.0.14"]);
+        assert!(install.runs("8.0") && install.runs("10.0"));
+        assert!(!install.runs("11.0"));
     }
 
     #[test]

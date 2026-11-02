@@ -6,10 +6,12 @@
 pub mod dotnet;
 pub mod error;
 pub mod files;
+pub mod lsp;
 pub mod process;
 pub mod search;
 pub mod shells;
 pub mod tasks;
+pub mod tools;
 pub mod watch;
 pub mod workspace;
 

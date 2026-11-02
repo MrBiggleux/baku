@@ -27,6 +27,13 @@ bestiaire-logparse.workspace = true
 # Delete to the system trash from the explorer (Recycle Bin, macOS Trash, freedesktop trash;
 # MIT).
 trash = "5.2"
+# Tools downloaded on first use (tools.rs, ADR 0003): HTTP download (rustls, as the updater),
+# SHA-256 check, zip / nupkg and tar.gz archives (MIT / Apache-2.0).
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots", "http2"] }
+sha2 = "0.10"
+zip = { version = "6", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"
+tar = "0.4"
 
 [target.'cfg(unix)'.dependencies]
 # Signals to the process group of a stopped task (kill tree, process.rs).

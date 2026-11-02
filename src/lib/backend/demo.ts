@@ -13,6 +13,7 @@ import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDo
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
+import { demoLsp } from './demoLsp';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -201,4 +202,22 @@ export const demoBackend: Backend = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   },
+  // Simulated C# language server (demoLsp.ts).
+  lspOpen: (tabId, language, root, _workspace, path, _version, text) =>
+    demoLsp.open(tabId, language, root, path, text),
+  lspChange: (tabId, language, path, _version, changes) =>
+    demoLsp.change(tabId, language, path, changes),
+  lspSaved: async () => {},
+  lspClose: (tabId, _language, path) => demoLsp.close(tabId, path),
+  lspRequest: async (tabId, _language, path, _version, method, params) =>
+    structuredClone(await demoLsp.request(tabId, path, method, params)),
+  lspCancel: async () => {},
+  lspCapabilities: async (tabId, language) => demoLsp.capabilities(tabId, language),
+  lspRestart: demoLsp.restart,
+  lspCancelStart: async () => {},
+  lspStop: demoLsp.stop,
+  onLspEvent: (listener) => demoLsp.listen(listener),
+  toolsStatus: demoLsp.toolsStatus,
+  pickToolsBundle: async () => null,
+  importTools: async () => [],
 };

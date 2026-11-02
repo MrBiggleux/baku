@@ -6,6 +6,7 @@ import { useActiveTab } from '../../store/workspace';
 import { DotnetStatus } from './DotnetStatus';
 import { BuildStatus } from '../build/BuildStatus';
 import '../../styles/output.css';
+import { LanguageServerStatus } from './LanguageServerStatus';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
@@ -48,6 +49,8 @@ export function StatusBar() {
       <span className="grow" />
       {/* Active editor: position and language (issue #17). */}
       <EditorStatus tabId={tab.id} />
+      {/* Language servers of the tab (issues #24–#26). */}
+      <LanguageServerStatus tabId={tab.id} />
       {workspace && workspace.kind !== 'folder' && <DotnetStatus tabId={tab.id} />}
       {/* Build configuration and state of the last build (issue #23). */}
       {workspace && workspace.kind !== 'folder' && (

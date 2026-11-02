@@ -118,6 +118,37 @@ export function relocate(like: string, relative: string): string {
 /** Path relative to its own root (`@ui/src/a.ts` → `src/a.ts`): "copy relative path". */
 export const relativePath = (location: string) => locate('', location).path;
 
+// ── Language servers (src/editor/lsp.ts) ───────────────────────────────────────────────────
+// A server runs in the main root of its tab; the engine takes a path relative to that root,
+// or an absolute one (`LanguageServer::uri`), and answers the same way (`relative_path`).
+
+/** Path of a location for a language server: absolute in an attached folder, else unchanged. */
+export function serverPath(location: string): string {
+  const folder = attachedFolderOf(location);
+  if (!folder) return location;
+  const rest = location.slice(folder.id.length + 2);
+  const base = folder.path.replace(/[\\/]+$/, '');
+  return rest ? `${base}/${rest}` : base;
+}
+
+/**
+ * Location of a path a language server returned: an absolute path inside a known attached
+ * folder becomes `@<id>/…`; relative paths (main root) and other absolute ones are unchanged.
+ */
+export function fromServerPath(path: string): string {
+  if (!/^(\/|[a-z]:)/i.test(path)) return path;
+  const normal = path.replace(/\\/g, '/');
+  for (const folder of known.values()) {
+    const base = folder.path.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (normal.length <= base.length || normal[base.length] !== '/') continue;
+    const head = normal.slice(0, base.length);
+    // Drive letters (Windows): case-insensitive, the engine writes the drive in upper case.
+    const same = /^[a-z]:/i.test(base) ? head.toLowerCase() === base.toLowerCase() : head === base;
+    if (same) return inAttached(folder.id, normal.slice(base.length + 1));
+  }
+  return path;
+}
+
 /** Path for people: the label of the attached folder instead of its id (`UI/src/a.ts`). */
 export function displayPath(location: string): string {
   const folder = attachedFolderOf(location);

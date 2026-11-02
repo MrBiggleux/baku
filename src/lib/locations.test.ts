@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   attachedFolderOf,
   displayPath,
+  fromServerPath,
   inAttached,
   markedId,
   newAttachedId,
@@ -12,6 +13,7 @@ import {
   resolveLocation,
   sameRoot,
   searchRoots,
+  serverPath,
   setKnownFolders,
   workspaceRoots,
 } from './locations';
@@ -23,6 +25,21 @@ const workspace = { root: '/work/shop', attached: [UI, DOCS] };
 
 describe('locations of attached folders', () => {
   afterEach(() => setKnownFolders([]));
+
+  it('gives language servers absolute paths for attached folders, and maps them back', () => {
+    setKnownFolders([UI, DOCS]);
+    expect(serverPath('src/App.cs')).toBe('src/App.cs');
+    expect(serverPath('@ui/src/Api.cs')).toBe('/work/shop-ui/src/Api.cs');
+    expect(serverPath('@d-2/a.cs')).toBe('C:\\work\\docs/a.cs');
+    expect(fromServerPath('src/App.cs')).toBe('src/App.cs');
+    expect(fromServerPath('/work/shop-ui/src/Api.cs')).toBe('@ui/src/Api.cs');
+    // The engine writes `/` separators and an upper-case drive letter.
+    expect(fromServerPath('C:/work/docs/a.cs')).toBe('@d-2/a.cs');
+    expect(fromServerPath('c:\\work\\docs\\b\\c.cs')).toBe('@d-2/b/c.cs');
+    // Outside every root, or a sibling with the same prefix: unchanged.
+    expect(fromServerPath('/usr/lib/dotnet/x.cs')).toBe('/usr/lib/dotnet/x.cs');
+    expect(fromServerPath('/work/shop-ui2/a.cs')).toBe('/work/shop-ui2/a.cs');
+  });
 
   it('writes and reads the `@<id>/` prefix', () => {
     expect(inAttached('ui', 'src/app.ts')).toBe('@ui/src/app.ts');

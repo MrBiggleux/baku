@@ -42,6 +42,13 @@ export const help: Messages['help'] = {
     cutFile: 'Explorer: cut',
     copyFile: 'Explorer: copy',
     pasteFile: 'Explorer: paste',
+    triggerSuggest: 'Completion suggestions',
+    parameterHints: 'Method parameters',
+    goToDefinition: 'Go to definition',
+    peekDefinition: 'Peek definition',
+    goToImplementation: 'Go to implementation',
+    findReferences: 'References',
+    nextProblem: 'Next problem',
   },
   releases: {
     installed: 'Installed',

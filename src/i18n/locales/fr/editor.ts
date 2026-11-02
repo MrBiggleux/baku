@@ -69,4 +69,24 @@ export const editor = {
       caution: 'Prudence',
     },
   },
+  /** Language servers (issues #24–#26): status bar and commands. */
+  lsp: {
+    downloading: '{language} · téléchargement {percent} %',
+    unpacking: '{language} · installation…',
+    downloadingTip:
+      'Téléchargement de {server} (première utilisation du langage) ; l’éditeur reste utilisable.',
+    cancelDownload: 'Annuler le téléchargement',
+    starting: '{language} · démarrage…',
+    loading: '{language} · chargement des projets…',
+    loadingTip: '{server} charge la solution : l’aide à la saisie arrive ensuite.',
+    readyTip: '{server} : complétion, infobulles, définitions et diagnostics actifs',
+    restarting: '{language} · redémarrage…',
+    restartingTip: 'Le serveur de langage s’est arrêté : il redémarre.',
+    failed: '{language} · indisponible',
+    failedTip: 'Serveur de langage {language} indisponible ; cliquez pour réessayer.',
+    restart: 'Redémarrer le serveur de langage',
+    importBundle: 'Importer les serveurs de langage (paquet hors ligne)…',
+    imported: 'Serveurs de langage importés : {names}.',
+    importFailed: 'Import du paquet hors ligne impossible',
+  },
 };

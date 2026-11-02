@@ -360,3 +360,72 @@ export interface CustomTask {
 
 /** What a .NET build does (`dotnet_build`). */
 export type BuildAction = 'build' | 'rebuild' | 'clean';
+
+/** Life of a language server (`baku_core::lsp::ServerState`). */
+export type LspServerState =
+  'downloading' | 'starting' | 'loading' | 'ready' | 'restarting' | 'failed' | 'stopped';
+
+/** Progress of a tool installation (`baku_core::tools::InstallProgress`). */
+export interface InstallProgress {
+  phase: 'download' | 'unpack';
+  received: number;
+  total: number;
+}
+
+/** Events of the language servers (`baku://lsp`, `baku_core::lsp::LspEvent`). */
+export type LspEvent =
+  | {
+      kind: 'state';
+      tabId: string;
+      language: string;
+      state: LspServerState;
+      /** `Roslyn`, or the tool being downloaded; empty when unknown. */
+      server: string;
+      /** Engine error of `failed`. */
+      error?: unknown;
+      /** A new process replaces a crashed one: its documents must be opened again. */
+      restarted: boolean;
+      download?: InstallProgress;
+    }
+  | {
+      /** Work done progress of the server (`$/progress`: loading projects, restore…). */
+      kind: 'progress';
+      tabId: string;
+      language: string;
+      token: string;
+      title: string;
+      message?: string;
+      percentage?: number;
+      done: boolean;
+    }
+  | {
+      /** LSP `Diagnostic[]` of a document, `path` relative to the workspace root. */
+      kind: 'diagnostics';
+      tabId: string;
+      language: string;
+      path: string;
+      diagnostics: unknown[];
+    }
+  | { kind: 'refresh'; tabId: string; language: string; what: string };
+
+/** Incremental change of a document: 0-based lines and UTF-16 columns (LSP). */
+export interface LspTextChange {
+  startLine: number;
+  startCharacter: number;
+  endLine: number;
+  endCharacter: number;
+  text: string;
+}
+
+/** A tool downloaded on first use (`tools_status`). */
+export interface ToolStatus {
+  name: string;
+  displayName: string;
+  version: string;
+  license: string;
+  installed: boolean;
+  /** An archive exists for this platform. */
+  available: boolean;
+  /** Download size, in bytes. */
+  size: number;
+}
