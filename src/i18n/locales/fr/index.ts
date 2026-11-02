@@ -1,6 +1,7 @@
 import { common } from './common';
 import { dock } from './dock';
 import { errors } from './errors';
+import { explorer } from './explorer';
 import { settings } from './settings';
 import { shell } from './shell';
 import { ui } from './ui';
@@ -10,6 +11,7 @@ export const fr = {
   common,
   dock,
   errors,
+  explorer,
   settings,
   shell,
   ui,

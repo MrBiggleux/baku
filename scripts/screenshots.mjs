@@ -15,9 +15,12 @@ let server;
 let url = process.env.BAKU_URL;
 if (!url) {
   url = 'http://localhost:1420/';
+  // Its own process group (detached), killed as a whole at the end: an orphan server would keep
+  // serving an outdated list of public files to the next runs.
   server = spawn('npx', ['vite', '--port', '1420', '--strictPort'], {
     stdio: 'ignore',
     shell: process.platform === 'win32',
+    detached: process.platform !== 'win32',
   });
   for (let i = 0; i < 60; i++) {
     try {
@@ -45,7 +48,11 @@ async function session(colorScheme, locale = 'fr-FR') {
   return page;
 }
 
-const shot = (page, name) => page.screenshot({ path: `${out}${name}.png` });
+/** Screenshot once every image (file icons…) is loaded. */
+async function shot(page, name) {
+  await page.waitForFunction(() => [...document.images].every((img) => img.complete));
+  await page.screenshot({ path: `${out}${name}.png` });
+}
 
 const scenarios = {
   // IDE shell: main tabs (one per workspace), dock panels, status bar (dark and light).
@@ -80,12 +87,43 @@ scenarios.settings = async () => {
   await page.close();
 };
 
+// Explorer: Solution view of a .NET + Angular solution, Files view with ignored files.
+scenarios.explorer = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    for (const name of ['src', 'Contoso.Shop.Api', 'Controllers', 'Contoso.Shop.Domain', 'Orders'])
+      await item(name).click();
+    await page.waitForTimeout(150);
+    await item('tests').click();
+    await item('Contoso.Shop.Tests').click();
+    await item('OrderTests.cs').click();
+    await page.waitForTimeout(300);
+    await shot(page, `explorer-solution-${scheme}`);
+    if (scheme === 'dark') {
+      await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+      await page.getByRole('button', { name: 'Afficher les fichiers ignorés par Git' }).click();
+      await page.waitForTimeout(200);
+      for (const name of ['src', 'Contoso.Shop.Api', 'shop-web', 'src'])
+        await page.getByRole('treeitem', { name, exact: true }).last().click();
+      await page.waitForTimeout(300);
+      await shot(page, 'explorer-files-dark');
+    }
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))
     if (!wanted.length || wanted.includes(name)) await run();
 } finally {
   await browser.close();
-  server?.kill();
+  if (server?.pid) {
+    if (process.platform === 'win32') server.kill();
+    else process.kill(-server.pid);
+  }
 }
 console.log(`Screenshots in ${out}`);

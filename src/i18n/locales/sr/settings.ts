@@ -14,7 +14,8 @@ export const settings: Messages['settings'] = {
     'Otvaranje rešenja ili fascikle otvara ga u novoj glavnoj kartici, kao Rider na macOS-u. Isključeno: zamenjuje radni prostor tekuće kartice, a ostale kartice se zatvaraju.',
   display: 'Prikaz',
   aboutLicence: 'Slobodan softver pod MIT licencom, deo paketa Bestiaire.',
-  aboutIcons: 'Komponente trećih strana i licence: docs/licenses.md.',
+  aboutIcons:
+    'Ikone fajlova: Material Icon Theme (MIT licenca). Komponente trećih strana i licence: docs/licenses.md.',
   language: 'Jezik',
   languageDesc: 'Jezik interfejsa; promena je trenutna.',
   theme: 'Tema',

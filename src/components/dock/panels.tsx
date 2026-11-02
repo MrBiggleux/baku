@@ -14,6 +14,7 @@ import type { ComponentType } from 'react';
 import type { MessageKey } from '../../i18n';
 import type { Zone } from '../../lib/docking';
 import type { PanelId } from '../../lib/panels';
+import { ExplorerPanel } from '../explorer/ExplorerPanel';
 
 /** Props of a panel component. */
 export interface PanelProps {
@@ -37,7 +38,7 @@ export interface PanelDefinition {
  * panels (terminal…) will be loaded with `React.lazy`.
  */
 export const PANELS: Record<PanelId, PanelDefinition> = {
-  explorer: { titleKey: 'dock.panels.explorer', icon: FolderTree, milestone: 'M1' },
+  explorer: { titleKey: 'dock.panels.explorer', icon: FolderTree, component: ExplorerPanel },
   search: { titleKey: 'dock.panels.search', icon: Search, milestone: 'M2' },
   outline: { titleKey: 'dock.panels.outline', icon: ListTree, milestone: 'M3' },
   output: { titleKey: 'dock.panels.output', icon: ScrollText, milestone: 'M2' },

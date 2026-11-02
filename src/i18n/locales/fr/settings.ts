@@ -13,7 +13,8 @@ export const settings = {
     'Ouvrir une solution ou un dossier l’ouvre dans un nouvel onglet principal, comme Rider sur macOS. Désactivé : il remplace celui de l’onglet en cours, et les autres onglets sont fermés.',
   display: 'Affichage',
   aboutLicence: 'Logiciel libre sous licence MIT, membre de la suite Bestiaire.',
-  aboutIcons: 'Composants tiers et licences : docs/licenses.md.',
+  aboutIcons:
+    'Icônes de fichiers : Material Icon Theme (licence MIT). Composants tiers et licences : docs/licenses.md.',
   language: 'Langue',
   languageDesc: 'Langue de l’interface ; le changement est immédiat.',
   theme: 'Thème',

@@ -32,7 +32,12 @@ export const demoBackend: Backend = {
       if (!name || exclusions.includes(name)) continue;
       const ignored = !!file.ignored;
       if (ignored && !showIgnored) continue;
-      names.set(name, { isDir: rest.length > 0 || names.get(name)?.isDir === true, ignored });
+      // A folder is ignored only if everything in it is (`bin/`, `node_modules/`).
+      const known = names.get(name);
+      names.set(name, {
+        isDir: rest.length > 0 || known?.isDir === true,
+        ignored: known ? known.ignored && ignored : ignored,
+      });
     }
     return [...names]
       .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
