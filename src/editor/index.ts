@@ -18,9 +18,10 @@ import {
   LSP_LANGUAGES,
   releasePeekModel,
 } from './lsp';
+import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
 import { monaco } from './monaco';
-import { registerLanguages, tokenizeSnippet, type CodeToken } from './textmate';
+import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
 
 export type { LanguageDef } from './languages';
@@ -82,6 +83,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       // A file shown in a references peek before being opened: its read-only model goes.
       releasePeekModel(uri);
       const model = monaco.editor.createModel(file.text, language.id, uri);
+      ignoreSemanticTokenChanges(model);
       const entry: Entry = {
         tabId,
         path,
@@ -345,6 +347,21 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   };
   editor.onDidChangeCursorSelection(schedule);
 
+  // Visible lines, tokenised first by the TextMate worker (textmate.ts), at most once a frame.
+  let viewportFrame = 0;
+  const sendViewport = () => {
+    viewportFrame = 0;
+    const model = editor.getModel();
+    const ranges = editor.getVisibleRanges();
+    if (!model || !ranges.length) return;
+    setViewport(model, ranges[0].startLineNumber, ranges[ranges.length - 1].endLineNumber);
+  };
+  const scheduleViewport = () => {
+    if (!viewportFrame) viewportFrame = requestAnimationFrame(sendViewport);
+  };
+  editor.onDidScrollChange(scheduleViewport);
+  editor.onDidLayoutChange(scheduleViewport);
+
   // Lines ↔ scroll position: `getTopForLineNumber` takes folded regions and view zones into
   // account, so a binary search on it is exact where `scrollTop / lineHeight` is not.
   const lineCount = () => editor.getModel()?.getLineCount() ?? 0;
@@ -379,6 +396,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       editor.setModel(entry.model);
       if (entry.viewState) editor.restoreViewState(entry.viewState);
       schedule();
+      scheduleViewport();
     },
     focus: () => editor.focus(),
     reveal(line, column, length = 0) {
@@ -423,6 +441,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     topLine: lineAtTop,
     dispose() {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(viewportFrame);
       if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
       editor.dispose();
       useCursorStatus.setState({ status: null });

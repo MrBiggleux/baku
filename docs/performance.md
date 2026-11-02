@@ -59,37 +59,83 @@ first runs on `main` replace it with a runner's artifact (`node scripts/bench-co
 bench-results.json --update`, then commit `docs/bench-baseline.json`).
 
 2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz, shared), headless Chromium 153, production
-build (`docs/bench-baseline.json`):
+build (`docs/bench-baseline.json`), after issue #41 (TextMate in a worker; before it in
+brackets):
 
-| Metric                                          | Value           | Target (§11)                    |
-| ----------------------------------------------- | --------------- | ------------------------------- |
-| First contentful paint                          | 72 ms           |                                 |
-| Cold start → start page painted                 | 236 ms          | < 1 s                           |
-| First file opened → highlighted (Monaco loaded) | 585 ms          | (start-up + this: 0.82 s < 1 s) |
-| 50 000-line file opened                         | 1.28 s          |                                 |
-| Keystroke-to-paint p50 / p95                    | 20 / 104 ms     | < 16 ms                         |
-| Frame work per key p95                          | 19 ms           | < 16 ms                         |
-| Long tasks while typing 200 keys                | 22 (≈ 100 ms)   |                                 |
-| Explorer of a 100-project solution              | 84 ms (42 rows) | < 2 s                           |
-| Scrolling the 50 000-line file: frame p50 / p95 | 16.7 / 16.8 ms  | 60 fps                          |
-| Engine: 100 / 1 000 projects (fast stage)       | 0.5 / 5.8 ms    | < 2 s (with the UI)             |
-| Engine: list 100 project folders / 5 000 files  | 3.7 / 8.7 ms    |                                 |
-| Engine: search 20 000 files (common / rare)     | 17 / 56 ms      |                                 |
-| Engine: regex / no match, ignored included      | 33 / 53 ms      |                                 |
+| Metric                                          | Value                   | Target (§11)                    |
+| ----------------------------------------------- | ----------------------- | ------------------------------- |
+| First contentful paint                          | 76 ms                   |                                 |
+| Cold start → start page painted                 | 232 ms                  | < 1 s                           |
+| First file opened → highlighted (Monaco loaded) | 611 ms (585)            | (start-up + this: 0.84 s < 1 s) |
+| 50 000-line file opened                         | 1.25 s (1.28)           |                                 |
+| Keystroke-to-paint p50 / p95                    | 16.6 / 26 ms (20 / 104) | < 16 ms                         |
+| Frame work per key p95                          | 5.7 ms (19)             | < 16 ms                         |
+| Long tasks while typing 200 keys                | 0 (22, ≈ 100 ms each)   |                                 |
+| Explorer of a 100-project solution              | 76 ms (42 rows)         | < 2 s                           |
+| Scrolling the 50 000-line file: frame p50 / p95 | 16.7 / 16.7 ms          | 60 fps                          |
+| Engine: 100 / 1 000 projects (fast stage)       | 0.5 / 5.8 ms            | < 2 s (with the UI)             |
+| Engine: list 100 project folders / 5 000 files  | 3.7 / 8.7 ms            |                                 |
+| Engine: search 20 000 files (common / rare)     | 17 / 56 ms              |                                 |
+| Engine: regex / no match, ignored included      | 33 / 53 ms              |                                 |
 
 Findings:
 
 - Start-up, the explorer and scrolling are far within their budgets; the first file costs
-  0.6 s because Monaco (3.6 MB), the grammar and Oniguruma load then, on purpose.
-- Typing in the 50 000-line file is the one target missed here: p50 is one display refresh,
-  but the TextMate background tokenisation after each edit (Oniguruma in WebAssembly, on the
-  main thread) makes long tasks of about 100 ms, so p95 is 104 ms. The morning measure of the
-  editor spike (below) had none; the profile now shows the tokeniser alone. To look at:
-  tokenising in a worker, or a time budget per idle slice (issue #13 notes).
+  0.6 s because Monaco (3.6 MB) loads then, on purpose, and the TextMate worker (started with
+  the editor chunk) loads Oniguruma and the grammar meanwhile.
+- Typing in the 50 000-line file (issue #41): see "TextMate in a worker" below. No long task
+  is left; p50 is one display refresh and p95 1.5 of them.
 - Measuring this found two stalls of the demo's simulated C# server on the 50 000-line file
   (a position search from the start of the text for each symbol: 20 s per change; completion
   scanning the whole text before the cursor: 100 ms per key). Both are fixed; they were demo
   code only.
+
+### TextMate in a worker (issue #41)
+
+The 100 ms long tasks while typing had two causes, found with a CPU profile of the typing
+(Chrome DevTools protocol, `Profiler`):
+
+1. **TextMate on the UI thread.** Monaco's background tokenizer ran vscode-textmate in idle
+   slices, and forced the tokenisation of every line up to the cursor when it needed a token
+   type at once (auto-closing pairs, indentation). Tokenising is now done by
+   `src/editor/tokenizer/textmate.worker.ts`: the grammars and the Oniguruma WASM load there
+   only (`scripts/check-bundle.mjs` checks that no chunk of the page contains vscode-textmate).
+   `src/editor/textmate.ts` gives Monaco a tokenization support with its own background
+   tokenizer (`createBackgroundTokenizer`, as VS Code's `TextMateWorkerTokenizerController`):
+   the text, then each change, go to the worker, which keeps the lines and their end states
+   (`tokenizer/session.ts`), tokenises the visible lines first (provisional tokens from a
+   guessed state while the first pass is above them), then the stale lines in order, stops at
+   the first line that ends in its previous state, works in 6 ms slices and takes newer edits
+   between two slices (stale work is never finished: a later edit marks its lines stale
+   again). Its answers carry the version of the text: tokens computed before a later edit
+   are moved to their new lines or dropped (`mapLine`). On the UI thread every line ends in
+   one shared state, so Monaco never re-tokenises the lines after an edit itself; when it
+   asks for the tokens of an edited line at once, it gets the ones it shows (shifted by the
+   edit), never a computation. A worker answer costs 0.1–0.3 ms on the UI thread.
+2. **Bracket pair colourisation re-parsing the whole file.** Monaco reports each change of the
+   semantic tokens as a token change of every line, and its bracket pair tree re-parses the
+   brackets of the lines whose tokens changed: about 90 ms for this file, several times a
+   second while typing (the request for semantic tokens follows every pause). Semantic tokens
+   never change whether a bracket is in a string or a comment: `src/editor/bracketPairs.ts`
+   keeps those changes from the bracket pairs. This one was not TextMate at all, and real
+   language servers send semantic tokens on every file.
+
+What remains on the UI thread for a key (CPU profile of 96 keys, after the first pass of the
+worker): Monaco's handling of the key and the edit (about 1.5 ms: cursor, edit, view events),
+the frame (rendering of the changed line, decorations, the incremental bracket pair parse,
+the minimap: 3–6 ms, `keystroke_frame_work_p95_ms`), and the worker's answer for the edited
+line (0.1–0.3 ms). While the worker's first pass over the file is still running (about 3.5 s
+for these 50 000 lines: vscode-textmate tokenises about 13 000 lines a second here, in Node
+too), its answers also cost the bracket pair parse of the lines they colour, a few ms per
+frame.
+
+**The < 16 ms p95 target is below what this measure can show.** The keystroke-to-paint
+measure ends with the frame produced after the key; the same measure on a bare `<div>` of
+headless Chromium (nothing to render) gives p50 1.6 ms but p95 16.3 ms, since some keys wait
+for the next display refresh. Monaco's frame always waits for a refresh (p50 16.6 ms), so its
+p95 is 1.5 refresh intervals. Lower would need frames not aligned on the display, which is
+the browser's choice; the frame work itself (p95 5.7 ms) is a third of the budget. The target
+is kept as the reference for the desktop WebViews, checked by hand before each release.
 
 ## Engine benchmarks
 
@@ -158,26 +204,28 @@ BENCH_CPU=4 node scripts/bench-editor.mjs --preview        # CPU slowed down 4×
 | 2026-11-02 | same (second and third runs)        | same                                       | production  | ×1  | 1.09 s    | 18.7–19.0 / 26.3–27.8 / 65 ms      | 5.0 / 6.6–6.9 ms     | 0          |
 | 2026-11-02 | same                                | same                                       | development | ×1  | 1.4–2.3 s | 20.4 / 29.9 / 87 ms                | 5.6 / 11.9 ms        | 0–1        |
 | 2026-11-02 | same, CPU slowed down 4× (DevTools) | same                                       | production  | ×4  | 3.1 s     | 46.8 / 204 / 477 ms                | 16.8 / 153 ms        | 13         |
+| 2026-11-02 | same, TextMate in a worker (#41)    | same                                       | production  | ×1  | 1.14 s    | 16.1 / 25.4 / 70 ms                | 3.5 / 5.4 ms         | 1          |
 
 Findings:
 
 - On this machine the frame work stays far below a frame (p95 7 ms): Monaco with a TextMate
   tokens provider keeps up with typing in a 50 000-line file. The end-to-end p50 of 18 ms is
   essentially one refresh interval of headless Chromium.
-- With the CPU slowed down 4× (a low-end laptop), typing queues up behind long tasks: the
-  background tokenisation of the rest of the file after an edit and Monaco's rendering share
-  the main thread. To look at before M1 ends: tokenising in a worker (vscode-textmate runs in
-  workers) or a time budget per idle slice, and a lighter minimap.
+- With the CPU slowed down 4× (a low-end laptop), typing queued up behind long tasks: the
+  background tokenisation of the rest of the file after an edit and Monaco's rendering shared
+  the main thread. Issue #41 moved tokenising to a worker and removed the bracket pair
+  re-parses (above, "TextMate in a worker").
 - **Not yet measured where it matters**: these numbers are Chromium on Linux, not WebView2
   (Windows), WKWebView (macOS) or WebKitGTK (Linux), which ADR 0001 requires. The same script
   runs against the desktop app once a WebDriver session is wired (`tauri-driver` on Windows
   and Linux); WKWebView needs a manual Safari Web Inspector timeline.
 
-Bundle (production build): Monaco (core, the chosen editor features, marked, DOMPurify) and
-vscode-textmate in one lazy chunk `monaco-*.js` of 3.45 MB (870 kB gzip) plus 152 kB of CSS
-and the 153 kB codicon font; the editor worker 304 kB; Oniguruma WASM 473 kB; the editor area
-25 kB; each grammar its own chunk (C# 91 kB, TypeScript 181 kB, JSON 3 kB…). None of them is
-loaded at start-up (checked by `scripts/check-bundle.mjs`).
+Bundle (production build): Monaco (core, the chosen editor features, marked, DOMPurify) in
+one lazy chunk `monaco-*.js` of 3.56 MB (900 kB gzip) plus 167 kB of CSS and the 153 kB codicon
+font; the editor worker 304 kB; the TextMate worker 91 kB (27 kB gzip: vscode-textmate,
+Oniguruma's loader), the Oniguruma WASM 473 kB and each grammar its own chunk of the worker
+(C# 91 kB, TypeScript 181 kB, JSON 3 kB…); the editor area 42 kB. None of them is loaded at
+start-up (checked by `scripts/check-bundle.mjs`).
 
 ## Markdown preview (issue #18)
 

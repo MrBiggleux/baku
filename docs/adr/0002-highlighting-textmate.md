@@ -6,9 +6,10 @@
 ## Decision
 
 - **Lexical layer**: TextMate grammars run by `vscode-textmate` + `vscode-oniguruma` (WASM),
-  tokenising in Monaco through a tokens provider. Grammars are taken from MIT-licensed
-  sources (VS Code built-ins, dotnet/razor, vscode-csharp, Angular) and each one is recorded
-  in [licenses.md](../licenses.md).
+  tokenising in a Web Worker (issue #41: `src/editor/tokenizer/`, plugged into Monaco as its
+  background tokenizer, as VS Code does; the UI thread never runs a grammar). Grammars are
+  taken from MIT-licensed sources (VS Code built-ins, dotnet/razor, vscode-csharp, Angular)
+  and each one is recorded in [licenses.md](../licenses.md).
 - **Semantic layer**: LSP semantic tokens (Roslyn LS, tsserver) on top.
 - Language detection by extension, shebang, modeline and content sniffing in `src/editor/languages/`.
 - Every Bestiaire theme defines TextMate scope colours and semantic token colours through

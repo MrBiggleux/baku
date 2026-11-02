@@ -89,6 +89,9 @@ export default defineConfig({
     watch: { ignored: ['**/src-tauri/**', '**/target/**', '**/vendor/bestiaire/target/**'] },
   },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
+  // The TextMate worker (src/editor/tokenizer/textmate.worker.ts, issue #41) loads each grammar
+  // with an `import()`: an ES module worker, so that it can be split into chunks.
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     sourcemap: !!process.env.TAURI_ENV_DEBUG,

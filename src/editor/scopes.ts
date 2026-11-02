@@ -155,3 +155,14 @@ export const TOKEN_STYLES: Record<string, { color: string; fontStyle?: string }>
   invalid: { color: 'regexp', fontStyle: 'underline' },
   punctuation: { color: 'punctuation' },
 };
+
+/**
+ * Token types by index, as the TextMate worker sends them (issue #41): `0` is plain text, then
+ * the types of `TOKEN_STYLES`. The editor turns each index into Monaco's metadata of the theme.
+ */
+export const TOKEN_TYPES: readonly string[] = ['', ...Object.keys(TOKEN_STYLES)];
+
+const TYPE_INDEX = new Map(TOKEN_TYPES.map((type, i) => [type, i]));
+
+/** Index in `TOKEN_TYPES` of a token type (`0`, plain text, for an unknown one). */
+export const typeIndex = (type: string) => TYPE_INDEX.get(type) ?? 0;

@@ -56,7 +56,9 @@ if (!entry) {
   problems++;
 } else {
   for (const chunk of reachable(entry))
-    if (/^(monaco|EditorArea|editor\.worker|MarkdownPreview|mermaid)[-.]/.test(chunk)) {
+    if (
+      /^(monaco|EditorArea|editor\.worker|textmate\.worker|MarkdownPreview|mermaid)[-.]/.test(chunk)
+    ) {
       console.error(`check-bundle: the start-up chunk "${entry}" loads "${chunk}" statically.`);
       problems++;
     }
@@ -81,7 +83,14 @@ if (!editorArea || !preview) {
       problems++;
     }
 }
+// TextMate tokenises in its worker (issue #41): vscode-textmate and Oniguruma are in no chunk of
+// the page (the worker's own chunks, its grammars, are only imported by it).
+for (const [chunk, code] of chunks)
+  if (!chunk.startsWith('textmate.worker') && code.includes('Grammar pushed the same rule')) {
+    console.error(`check-bundle: "${chunk}" contains vscode-textmate (it belongs to the worker).`);
+    problems++;
+  }
 if (problems) process.exit(1);
 console.log(
-  'check-bundle: engine split is correct, the editor, the Markdown preview and Mermaid are out of the start-up path',
+  'check-bundle: engine split is correct, the editor, the Markdown preview and Mermaid are out of the start-up path, TextMate only in its worker',
 );
