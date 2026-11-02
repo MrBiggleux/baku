@@ -27,4 +27,6 @@ tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 # Size, position and state of the window, restored at launch.
 tauri-plugin-window-state = "2"
+# Pseudo-terminals of the integrated terminal (ConPTY on Windows; wezterm, MIT).
+portable-pty = "0.9"
 log = "0.4"
