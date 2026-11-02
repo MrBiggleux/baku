@@ -199,6 +199,54 @@ export const sr: HelpContent = {
         },
       ],
     },
+    markdown: {
+      title: 'Markdown pregled',
+      summary: 'Formatiran dokument pored izvora, ili sam, za čitanje.',
+      keywords:
+        'markdown md readme pregled jedno pored drugog čitanje mermaid dijagram tabela zadaci fusnota upozorenje emoji link slika struktura',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Fajl `.md` ili `.markdown` otvoren u [editoru](#editor) nudi tri prikaza, desno od njegovih kartica: **Izvor**, **Jedno pored drugog** i **Pregled**. Baku pamti izbor za svaki fajl.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Jedno pored drugog**: pregled prati kucanje (trenutak posle poslednjeg tastera), a obe strane se pomeraju zajedno, u oba smera.',
+            '**Pregled**: samo dokument, za čitanje. Tab mu daje fokus; strelice i Page Down ga pomeraju.',
+            'Sa tastature, strelice levo i desno prelaze s jednog prikaza na drugi; [paleta komandi](#commands) nudi **Markdown: pregled sa strane** i druga dva.',
+          ],
+        },
+        { type: 'h', text: 'Šta pregled prikazuje' },
+        {
+          type: 'list',
+          items: [
+            'GitHub Markdown: tabele, liste zadataka, fusnote, emoji (`:rocket:`), naslovi sa svojim sidrima.',
+            'Upozorenja: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` i `[!CAUTION]`, u boji.',
+            'Blokovi koda istaknuti kao u editoru (`cs`, `ts`, `bash`, `json`…).',
+            '**Mermaid** dijagrami (blok `mermaid`), u bojama teme; kod greške se prikazuju poruka i izvor.',
+            'HTML dokumenta se čisti: bez skripti, stilova i formulara.',
+          ],
+        },
+        {
+          type: 'code',
+          title: 'README.md',
+          code: '> [!TIP]\n> `dotnet watch` ponovo učitava API pri svakom čuvanju.\n\n```mermaid\nflowchart LR\n  Web --> Api --> Db\n```',
+        },
+        { type: 'h', text: 'Linkovi i slike' },
+        {
+          type: 'list',
+          items: [
+            'Link ka fajlu radnog prostora (`docs/architecture.md`) otvara ga u editoru; `#sidro` pomera pregled; web adresa se otvara u pregledaču.',
+            'Slike: web slike i SVG fajlovi radnog prostora se prikazuju; ostali fajlovi slika su za sada zamenjeni svojom putanjom.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Pregled prikazuje trenutni tekst, uključujući nesačuvane izmene. Fajl prevelik za isticanje sintakse nema pregled.',
+        },
+      ],
+    },
     panels: {
       title: 'Paneli',
       summary:

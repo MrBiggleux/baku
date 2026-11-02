@@ -202,6 +202,54 @@ export const fr: HelpContent = {
         },
       ],
     },
+    markdown: {
+      title: 'Aperçu Markdown',
+      summary: 'Le document mis en forme à côté du source, ou seul pour le lire.',
+      keywords:
+        'markdown md readme aperçu prévisualisation côte à côte lecture mermaid diagramme tableau tâches note de bas de page alerte emoji lien image plan',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Un fichier `.md` ou `.markdown` ouvert dans l’[éditeur](#editor) propose trois affichages, à droite de ses onglets : **Source**, **Côte à côte** et **Aperçu**. Baku retient le choix de chaque fichier.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Côte à côte** : l’aperçu suit la frappe (un instant après la dernière touche) et les deux côtés défilent ensemble, dans les deux sens.',
+            '**Aperçu** : le document seul, pour le lire. Il prend le focus avec Tab ; les flèches et Page suivante le font défiler.',
+            'Au clavier, les flèches gauche et droite passent d’un affichage à l’autre ; la [palette de commandes](#commands) propose **Markdown : aperçu à côté** et les deux autres.',
+          ],
+        },
+        { type: 'h', text: 'Ce que l’aperçu affiche' },
+        {
+          type: 'list',
+          items: [
+            'Markdown de GitHub : tableaux, listes de tâches, notes de bas de page, emoji (`:rocket:`), titres avec leurs ancres.',
+            'Alertes : `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` et `[!CAUTION]`, en couleur.',
+            'Blocs de code colorés comme dans l’éditeur (`cs`, `ts`, `bash`, `json`…).',
+            'Diagrammes **Mermaid** (bloc `mermaid`), aux couleurs de l’interface ; en cas d’erreur, le message et le source s’affichent.',
+            'Le HTML du document est nettoyé : ni script, ni style, ni formulaire.',
+          ],
+        },
+        {
+          type: 'code',
+          title: 'README.md',
+          code: '> [!TIP]\n> `dotnet watch` recharge l’API à chaque enregistrement.\n\n```mermaid\nflowchart LR\n  Web --> Api --> Db\n```',
+        },
+        { type: 'h', text: 'Liens et images' },
+        {
+          type: 'list',
+          items: [
+            'Un lien vers un fichier de l’espace de travail (`docs/architecture.md`) l’ouvre dans l’éditeur ; `#ancre` fait défiler l’aperçu ; une adresse web s’ouvre dans le navigateur.',
+            'Images : celles du web et les fichiers SVG de l’espace de travail s’affichent ; les autres fichiers d’image sont remplacés par leur chemin pour l’instant.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'L’aperçu montre le texte en cours, modifications non enregistrées comprises. Un fichier trop volumineux pour la coloration n’a pas d’aperçu.',
+        },
+      ],
+    },
     panels: {
       title: 'Panneaux',
       summary:

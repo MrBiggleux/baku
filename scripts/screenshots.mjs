@@ -237,6 +237,51 @@ scenarios.editor = async () => {
   }
 };
 
+// Markdown preview (issue #18): README.md side by side with its preview (table, alerts,
+// highlighted C#, task list), then docs/architecture.md with its Mermaid flowchart and
+// sequence diagram, in both colour schemes.
+scenarios.markdown = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    await item('README.md').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    const split = page.getByRole('radio', { name: 'Côte à côte' });
+    await split.click();
+    // A lower bottom zone: more room for the document.
+    const handle = await page.locator('.dock-resizer-bottom').boundingBox();
+    if (handle) {
+      const x = handle.x + handle.width / 2;
+      await page.mouse.move(x, handle.y + handle.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x, 860, { steps: 8 });
+      await page.mouse.up();
+    }
+    await page.mouse.move(700, 600);
+    await page.locator('.md-body pre.md-code[data-highlighted]').first().waitFor();
+    if (scheme === 'dark') {
+      // The architecture table, the C# block and the warning; the editor follows the preview.
+      await page
+        .locator('.md-preview')
+        .evaluate((el) => (el.scrollTop = el.querySelector('#architecture').offsetTop - 16));
+      await page.waitForTimeout(800);
+      await shot(page, 'markdown-readme-dark');
+    }
+    await item('docs').click();
+    await item('architecture.md').dblclick();
+    await split.click();
+    await page.mouse.move(700, 600);
+    // Mermaid is loaded with the first diagram: wait for both diagrams.
+    await page.locator('.md-mermaid[data-state="drawn"]').nth(1).waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    await shot(page, `markdown-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

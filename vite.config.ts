@@ -1,7 +1,9 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Version shown in "About": the one of package.json (also Tauri's).
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
@@ -16,8 +18,60 @@ const host = process.env.TAURI_DEV_HOST;
 const ENGINE_DEPENDENCIES =
   /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts)|i18n[\\/]errors\.ts)/;
 
+/**
+ * Directories of the installed packages `names` and of all their dependencies (as resolved in
+ * node_modules, nested copies included), `/` separators.
+ */
+function packageDirs(names: string[]): Set<string> {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const dirs = new Set<string>();
+  const visit = (name: string, from: string) => {
+    for (let dir = from; ; dir = dirname(dir)) {
+      const manifest = join(dir, 'node_modules', name, 'package.json');
+      if (existsSync(manifest)) {
+        const pkg = dirname(manifest);
+        const key = pkg.replace(/\\/g, '/');
+        if (dirs.has(key)) return;
+        dirs.add(key);
+        const { dependencies = {} } = JSON.parse(readFileSync(manifest, 'utf8'));
+        for (const dependency of Object.keys(dependencies)) visit(dependency, pkg);
+        return;
+      }
+      if (dirname(dir) === dir || !dir.startsWith(root)) return;
+    }
+  };
+  for (const name of names) visit(name, root);
+  return dirs;
+}
+const inside = (dirs: Set<string>) => (id: string) => {
+  const path = id.replace(/\\/g, '/');
+  for (const dir of dirs) if (path.startsWith(`${dir}/`)) return true;
+  return false;
+};
+
+// Markdown preview (issue #18): markdown-it and its plugins go with the preview chunk, Mermaid
+// and its dependencies in the chunks of its own dynamic imports (one per kind of diagram).
+// DOMPurify, shared with Monaco, stays in the editor chunk.
+const MONACO =
+  /node_modules[\\/](monaco-editor|vscode-textmate|vscode-oniguruma|marked|dompurify)[\\/]/;
+const isMarkdown = inside(
+  packageDirs(['markdown-it', 'markdown-it-footnote', 'markdown-it-emoji']),
+);
+const isMermaid = inside(
+  new Set([...packageDirs(['mermaid'])].filter((dir) => !/\/node_modules\/dompurify$/.test(dir))),
+);
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: [
+      // Mermaid's ELK layout (elkjs, EPL-2.0) is not shipped: a stub that fails cleanly (the
+      // preview then shows the source of a diagram asking for `layout: elk`), docs/licenses.md.
+      {
+        find: /^elkjs\/lib\/elk\.bundled\.js$/,
+        replacement: fileURLToPath(new URL('./src/markdown/elkStub.ts', import.meta.url)),
+      },
+    ],
+  },
   define: { __APP_VERSION__: JSON.stringify(version) },
   clearScreen: false,
   server: {
@@ -49,14 +103,19 @@ export default defineConfig({
             // loaded with the editor area, never at start-up.
             {
               name: 'monaco',
-              test: /node_modules[\\/](monaco-editor|vscode-textmate|vscode-oniguruma|marked|dompurify)[\\/]/,
+              test: (id: string) => MONACO.test(id) && !isMermaid(id),
               priority: 4,
             },
-            // Everything else from node_modules, except the editor, the TextMate grammars and xterm.js
-            // (one lazy chunk each, src/editor/grammars.ts).
+            // Everything else from node_modules, except the editor, the TextMate grammars,
+            // xterm.js (one lazy chunk each, src/editor/grammars.ts), Markdown and Mermaid.
             {
               name: 'vendor',
-              test: /node_modules[\\/](?!(monaco-editor|vscode-textmate|vscode-oniguruma|marked|dompurify|tm-grammars|@xterm)[\\/])/,
+              test: (id: string) =>
+                /node_modules[\\/](?!(monaco-editor|vscode-textmate|vscode-oniguruma|marked|dompurify|tm-grammars|@xterm)[\\/])/.test(
+                  id,
+                ) &&
+                !isMarkdown(id) &&
+                !isMermaid(id),
               priority: 2,
             },
             {
@@ -72,7 +131,8 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
-    // Palettes read by lib/themes.test.ts (contrast); other styles are ignored.
-    css: { include: /themes\.css/ },
+    // Palettes read by lib/themes.test.ts (contrast) and token colours of the Markdown preview
+    // (markdown/markdown.test.ts); other styles are ignored.
+    css: { include: /(themes|markdown)\.css/ },
   },
 });
