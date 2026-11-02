@@ -452,7 +452,7 @@ export const sr: HelpContent = {
       summary:
         'Izgradite, ponovo izgradite ili očistite rešenje ili projekat pomoću .NET SDK-a i pronađite greške u listi grešaka.',
       keywords:
-        'build izgradnja izgradi rebuild clean očisti dotnet msbuild konfiguracija debug release greška greške upozorenje lista grešaka projekat rešenje sdk',
+        'build izgradnja izgradi rebuild clean očisti dotnet msbuild konfiguracija debug release greška greške upozorenje lista grešaka projekat rešenje sdk sortiraj grupiši kolona širina',
       blocks: [
         {
           type: 'p',
@@ -473,7 +473,11 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Kao u Visual Studiju: dugmad **greške**, **upozorenja** i **poruke** prikazuju ili skrivaju svaku ozbiljnost, sa brojem; polje filtrira po tekstu.',
-            'Kolone: kod (`CS0246`, `CA1848`…), opis, projekat, datoteka, linija. Greške su prve; svaka se pojavljuje jednom, čak i kada je ponovljena u rezimeu MSBuilda.',
+            'Kolone: ozbiljnost, kod (`CS0246`, `CA1848`…), opis, projekat, datoteka, linija. Greške su prve; svaka se pojavljuje jednom, čak i kada je ponovljena u rezimeu MSBuilda.',
+            '**Sortiranje**: klik (ili **Enter**, **Space**) na zaglavlje kolone sortira listu, drugi klik obrće redosled; strelica pokazuje sortiranu kolonu. Pri jednakim vrednostima redosled određuju ozbiljnost, pa datoteka i linija.',
+            '**Grupisanje**: lista **Grupiši** na traci alata raspoređuje greške po projektu, datoteci, kodu ili ozbiljnosti. Svaka grupa prikazuje broj stavki i njihove ozbiljnosti; klik, **Enter** ili strelice **→** i **←** je proširuju ili skupljaju, a dva dugmeta proširuju ili skupljaju sve.',
+            '**Širina kolona**: prevucite razdelnik između dva zaglavlja (ili strelice **←** **→** kada ima fokus); dvostruki klik prilagođava kolonu sadržaju. Opis zauzima preostali prostor.',
+            'Sortiranje, grupisanje i širine se čuvaju od jedne sesije do druge.',
             '**Klik** (ili **Enter**) otvara datoteku na liniji i koloni greške; strelice se kreću kroz listu.',
             'U istraživaču svaki projekat prikazuje broj svojih grešaka i upozorenja iz poslednjeg builda. Lista se sama prikazuje kada build ne uspe.',
           ],

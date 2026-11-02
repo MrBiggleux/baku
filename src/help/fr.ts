@@ -455,7 +455,7 @@ export const fr: HelpContent = {
       summary:
         'Générer, regénérer ou nettoyer la solution ou un projet avec le SDK .NET, et retrouver les erreurs dans la liste d’erreurs.',
       keywords:
-        'générer génération build rebuild regénérer clean nettoyer dotnet msbuild configuration debug release erreur erreurs avertissement liste d’erreurs projet solution sdk',
+        'générer génération build rebuild regénérer clean nettoyer dotnet msbuild configuration debug release erreur erreurs avertissement liste d’erreurs projet solution sdk trier tri regrouper groupe colonne largeur',
       blocks: [
         {
           type: 'p',
@@ -476,7 +476,11 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Comme dans Visual Studio : les boutons **erreurs**, **avertissements** et **messages** affichent ou masquent chaque gravité, avec leur nombre ; le champ filtre par texte.',
-            'Colonnes : code (`CS0246`, `CA1848`…), description, projet, fichier, ligne. Les erreurs viennent d’abord ; chacune n’apparaît qu’une fois, même répétée dans le résumé de MSBuild.',
+            'Colonnes : gravité, code (`CS0246`, `CA1848`…), description, projet, fichier, ligne. Les erreurs viennent d’abord ; chacune n’apparaît qu’une fois, même répétée dans le résumé de MSBuild.',
+            '**Trier** : un clic (ou **Entrée**, **Espace**) sur l’en-tête d’une colonne trie la liste, un second clic inverse l’ordre ; une flèche montre la colonne triée. À valeur égale, la gravité puis le fichier et la ligne départagent.',
+            '**Regrouper** : la liste **Regrouper** de la barre d’outils range les erreurs par projet, fichier, code ou gravité. Chaque groupe montre son nombre d’éléments et ses gravités ; un clic, **Entrée**, ou les flèches **→** et **←** le développent ou le réduisent, et deux boutons développent ou réduisent tout.',
+            '**Largeur des colonnes** : faites glisser le séparateur entre deux en-têtes (ou flèches **←** **→** quand il a le focus) ; un double clic ajuste la colonne à son contenu. La description prend la place restante.',
+            'Le tri, le regroupement et les largeurs sont gardés d’une session à l’autre.',
             'Un **clic** (ou **Entrée**) ouvre le fichier à la ligne et à la colonne de l’erreur ; les flèches parcourent la liste.',
             'Dans l’explorateur, chaque projet porte le nombre de ses erreurs et avertissements de la dernière génération. La liste s’affiche d’elle-même quand une génération échoue.',
           ],

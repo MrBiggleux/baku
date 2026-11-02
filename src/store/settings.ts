@@ -4,6 +4,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
+import {
+  DEFAULT_COLUMNS,
+  DEFAULT_SORT,
+  validColumns,
+  type ErrorListColumns,
+  type ErrorListSort,
+  type GroupBy,
+} from '../lib/errorList';
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -56,6 +64,12 @@ export interface SettingsState {
   solutionSort: 'name' | 'file';
   /** Shell of the new terminals (id of `Shell`); empty: the detected default one. */
   defaultShell: string;
+  /** Error List (issue #40): column sorted and its direction. */
+  errorListSort: ErrorListSort;
+  /** Error List: grouping of the diagnostics. */
+  errorListGroup: GroupBy;
+  /** Error List: widths of the columns in px (the description takes the rest). */
+  errorListColumns: ErrorListColumns;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -79,6 +93,9 @@ export const useSettings = create<SettingsState>()(
       workspaceTabs: true,
       solutionSort: 'name',
       defaultShell: '',
+      errorListSort: DEFAULT_SORT,
+      errorListGroup: 'none',
+      errorListColumns: DEFAULT_COLUMNS,
       set: (patch) => set(patch),
     }),
     {
@@ -86,6 +103,12 @@ export const useSettings = create<SettingsState>()(
       // Bump it and add a step to `migrate` when a saved field changes meaning.
       version: 1,
       migrate: (state) => state as SettingsState,
+      // Saved widths repaired (hand-edited or from an older column set); new fields take
+      // their default through the shallow merge of `persist`.
+      merge: (saved, current) => {
+        const state = { ...current, ...(saved as Partial<SettingsState>) };
+        return { ...state, errorListColumns: validColumns(state.errorListColumns) };
+      },
     },
   ),
 );

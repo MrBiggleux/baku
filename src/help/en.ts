@@ -453,7 +453,7 @@ export const en: HelpContent = {
       summary:
         'Build, rebuild or clean the solution or a project with the .NET SDK, and find the errors in the Error List.',
       keywords:
-        'build building rebuild clean dotnet msbuild configuration debug release error errors warning error list project solution sdk',
+        'build building rebuild clean dotnet msbuild configuration debug release error errors warning error list project solution sdk sort group column width',
       blocks: [
         {
           type: 'p',
@@ -474,7 +474,11 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'As in Visual Studio: the **errors**, **warnings** and **messages** buttons show or hide each severity, with their count; the field filters by text.',
-            'Columns: code (`CS0246`, `CA1848`…), description, project, file, line. Errors come first; each one appears once, even when repeated in the summary of MSBuild.',
+            'Columns: severity, code (`CS0246`, `CA1848`…), description, project, file, line. Errors come first; each one appears once, even when repeated in the summary of MSBuild.',
+            '**Sort**: a click (or **Enter**, **Space**) on a column header sorts the list, a second click reverses the order; an arrow shows the sorted column. Equal values are ordered by severity, then file and line.',
+            '**Group**: the **Group by** list of the toolbar arranges the errors by project, file, code or severity. Each group shows its number of items and its severities; a click, **Enter**, or the **→** and **←** arrows expand or collapse it, and two buttons expand or collapse all.',
+            '**Column widths**: drag the separator between two headers (or the **←** **→** arrows when it has the focus); a double click fits the column to its content. The description takes the remaining space.',
+            'Sorting, grouping and widths are kept from one session to the next.',
             'A **click** (or **Enter**) opens the file at the line and column of the error; the arrows move through the list.',
             'In the Explorer, each project shows the number of its errors and warnings in the last build. The list comes forward by itself when a build fails.',
           ],
