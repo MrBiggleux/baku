@@ -217,3 +217,45 @@ export function detectLanguage(path: string, firstLine = ''): LanguageDef {
   }
   return PLAIN_TEXT;
 }
+
+/** Info strings of Markdown code fences that are neither an id, a name nor an extension. */
+const FENCE_ALIASES: Record<string, string> = {
+  'c#': 'csharp',
+  cshtml: 'razor',
+  ts: 'typescript',
+  js: 'javascript',
+  node: 'javascript',
+  sh: 'shellscript',
+  bash: 'shellscript',
+  shell: 'shellscript',
+  zsh: 'shellscript',
+  console: 'shellscript',
+  ps: 'powershell',
+  ps1: 'powershell',
+  pwsh: 'powershell',
+  yml: 'yaml',
+  docker: 'dockerfile',
+  md: 'markdown',
+  xaml: 'xml',
+  svg: 'xml',
+  json5: 'jsonc',
+};
+
+/**
+ * Language of a Markdown code fence from its info string (` ```cs `, ` ```C# title="x" `):
+ * alias, language id, displayed name, then file extension; `undefined` when unknown.
+ */
+export function languageOfFence(info: string): LanguageDef | undefined {
+  const word = info
+    .trim()
+    .split(/\s+/)[0]
+    ?.replace(/^\{|\}$/g, '')
+    .toLowerCase();
+  if (!word) return undefined;
+  const id = FENCE_ALIASES[word] ?? word;
+  return (
+    LANGUAGES.find((l) => l.id === id) ??
+    LANGUAGES.find((l) => l.name.toLowerCase() === word) ??
+    BY_EXTENSION.get(word)
+  );
+}

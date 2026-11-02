@@ -69,6 +69,41 @@ function tokensProvider(grammar: IGrammar): monaco.languages.TokensProvider {
   };
 }
 
+/** A run of code of one token type (`''`: plain text), for highlighting outside Monaco. */
+export interface CodeToken {
+  text: string;
+  /** Baku token type (scopes.ts): `keyword`, `string`…, coloured by `--syn-<colour>`. */
+  type: string;
+}
+
+/** Shorter time per line than in the editor: a code block of a preview is never worth more. */
+const SNIPPET_LINE_LIMIT_MS = 50;
+
+/**
+ * Tokenises a snippet (Markdown code blocks) with the grammar of `scope`, loaded on first use
+ * like the editor's: one array of tokens per line; `null` when the grammar is not shipped.
+ */
+export async function tokenizeSnippet(code: string, scope: string): Promise<CodeToken[][] | null> {
+  const grammar = await getRegistry().loadGrammar(scope);
+  if (!grammar) return null;
+  let stack = INITIAL;
+  return code.split('\n').map((line) => {
+    const result = grammar.tokenizeLine(line, stack, SNIPPET_LINE_LIMIT_MS);
+    stack = result.ruleStack;
+    const tokens: CodeToken[] = [];
+    for (let i = 0; i < result.tokens.length; i++) {
+      const token = result.tokens[i];
+      const text = line.slice(token.startIndex, result.tokens[i + 1]?.startIndex ?? line.length);
+      if (!text) continue;
+      const type = tokenOfScopes(token.scopes);
+      const last = tokens[tokens.length - 1];
+      if (last?.type === type) last.text += text;
+      else tokens.push({ text, type });
+    }
+    return tokens;
+  });
+}
+
 let registered = false;
 
 /**

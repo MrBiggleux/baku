@@ -1,9 +1,11 @@
 // Editor area of a workspace tab (issue #17): the tab strip of the open documents and the
 // Monaco editor (through the facade of src/editor/, ADR 0001). Loaded with `React.lazy` by
 // WorkspaceCenter: Monaco is never on the start-up path.
-import { Circle, X } from 'lucide-react';
+import { BookOpen, Circle, Code2, Columns2, X } from 'lucide-react';
 import {
+  lazy,
   memo,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -15,7 +17,10 @@ import {
   applyTheme,
   codeFontFamily,
   createView,
+  documentText,
+  highlightCode,
   loadDocument,
+  onDocumentChange,
   remeasureFonts,
   saveDocument,
   type DocumentInfo,
@@ -29,12 +34,20 @@ import { absolutePath, closeDocuments, fileName } from '../../lib/editorActions'
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { isHighContrast } from '../../lib/themes';
 import { useEditors, type EditorDoc, type EditorTabState } from '../../store/editors';
+import { isMarkdownPath, useMarkdownView, type MarkdownMode } from '../../store/markdownView';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import type { WorkspaceTab } from '../../store/workspace';
 import { useWorkspace } from '../../store/workspace';
 import '../../styles/editor.css';
 import { DiskChangeNotice } from './DiskChangeNotice';
+import { Segmented } from '../ui';
+
+// Markdown preview (issue #18): its own lazy chunk (markdown-it, styles), loaded with the first
+// Markdown document; Mermaid only with the first diagram.
+const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
+/** The editor facade as the preview uses it (a constant: stable prop). */
+const PREVIEW_ACCESS = { documentText, onDocumentChange, highlightCode };
 
 const NO_DOCS: EditorTabState = { docs: [], active: null, focusRequest: 0 };
 
@@ -140,7 +153,37 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     const group = (tr: typeof translate) => tr('editor.group');
     const current = () => useEditors.getState().of(tabId);
     const isActiveTab = () => useWorkspace.getState().activeId === tabId;
+    const markdownGroup = (tr: typeof translate) => tr('editor.markdown.group');
+    const markdownActive = () => {
+      const path = current().active;
+      return isActiveTab() && !!path && isMarkdownPath(path);
+    };
+    const showMode = (mode: MarkdownMode) => {
+      const path = current().active;
+      if (path) useMarkdownView.getState().setMode(absolutePath(root, path), mode);
+    };
     return registerCommands(
+      {
+        id: 'markdown.showEditor',
+        label: (tr) => tr('editor.markdown.showEditor'),
+        group: markdownGroup,
+        enabled: markdownActive,
+        run: () => showMode('editor'),
+      },
+      {
+        id: 'markdown.showSplit',
+        label: (tr) => tr('editor.markdown.showSplit'),
+        group: markdownGroup,
+        enabled: markdownActive,
+        run: () => showMode('split'),
+      },
+      {
+        id: 'markdown.showPreview',
+        label: (tr) => tr('editor.markdown.showPreview'),
+        group: markdownGroup,
+        enabled: markdownActive,
+        run: () => showMode('preview'),
+      },
       {
         id: 'file.save',
         label: (tr) => tr('editor.save'),
@@ -182,9 +225,25 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
 
   const shown = active ? loaded[active] : undefined;
   const info = shown && 'info' in shown ? shown.info : undefined;
+  // Markdown document: view mode remembered per file (editor, side by side, preview only).
+  const markdown = !!active && isMarkdownPath(active);
+  const modeKey = markdown ? absolutePath(root, active) : '';
+  const storedMode = useMarkdownView((s) => (modeKey ? s.modes[modeKey] : undefined));
+  const previewable = markdown && !!info && !info.tooLarge;
+  const mode: MarkdownMode = previewable ? (storedMode ?? 'editor') : 'editor';
   return (
     <div className="editor-area">
-      <EditorTabs tabId={tabId} root={root} docs={state.docs} active={active} />
+      <div className="editor-tabbar">
+        <EditorTabs tabId={tabId} root={root} docs={state.docs} active={active} />
+        {previewable && (
+          <div className="editor-tools">
+            <MarkdownModes
+              value={mode}
+              onChange={(m) => useMarkdownView.getState().setMode(modeKey, m)}
+            />
+          </div>
+        )}
+      </div>
       <div
         className="editor-body"
         role="tabpanel"
@@ -197,7 +256,21 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
           </p>
         )}
         {active && <DiskChangeNotice tabId={tabId} root={root} path={active} />}
-        <div ref={host} className="editor-host" />
+        <div className={`editor-panes ${mode}`}>
+          <div ref={host} className="editor-host" />
+          {previewable && (
+            <Suspense fallback={null}>
+              <MarkdownPreview
+                editor={PREVIEW_ACCESS}
+                tabId={tabId}
+                root={root}
+                path={active}
+                mode={mode}
+                view={view}
+              />
+            </Suspense>
+          )}
+        </div>
         {active && !shown && (
           <p className="editor-overlay faint" aria-live="polite">
             {t('editor.opening', { name: fileName(active) })}
@@ -211,6 +284,58 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Segmented control of the Markdown view modes, in the tab bar (keyboard: ←/→). */
+function MarkdownModes({
+  value,
+  onChange,
+}: {
+  value: MarkdownMode;
+  onChange: (mode: MarkdownMode) => void;
+}) {
+  const t = useT();
+  const options = useMemo(
+    () =>
+      [
+        {
+          value: 'editor',
+          icon: Code2,
+          label: t('editor.markdown.editor'),
+          title: t('editor.markdown.editorTip'),
+        },
+        {
+          value: 'split',
+          icon: Columns2,
+          label: t('editor.markdown.split'),
+          title: t('editor.markdown.splitTip'),
+        },
+        {
+          value: 'preview',
+          icon: BookOpen,
+          label: t('editor.markdown.preview'),
+          title: t('editor.markdown.previewTip'),
+        },
+      ].map((o) => ({
+        value: o.value as MarkdownMode,
+        title: o.title,
+        label: (
+          <>
+            <o.icon size={13} aria-hidden />
+            {o.label}
+          </>
+        ),
+      })),
+    [t],
+  );
+  return (
+    <Segmented
+      value={value}
+      options={options}
+      onChange={onChange}
+      aria-label={t('editor.markdown.modes')}
+    />
   );
 }
 

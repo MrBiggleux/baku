@@ -204,6 +204,54 @@ export const en: HelpContent = {
         },
       ],
     },
+    markdown: {
+      title: 'Markdown preview',
+      summary: 'The formatted document next to its source, or alone to read it.',
+      keywords:
+        'markdown md readme preview side by side reading mermaid diagram table task footnote alert emoji link image outline',
+      blocks: [
+        {
+          type: 'p',
+          text: 'A `.md` or `.markdown` file open in the [editor](#editor) offers three views, right of its tabs: **Source**, **Side by side** and **Preview**. Baku remembers the choice of each file.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Side by side**: the preview follows your typing (a moment after the last key) and both sides scroll together, both ways.',
+            '**Preview**: the document alone, to read it. Tab gives it the focus; the arrows and Page Down scroll it.',
+            'With the keyboard, the left and right arrows move from one view to another; the [command palette](#commands) offers **Markdown: preview to the side** and the two others.',
+          ],
+        },
+        { type: 'h', text: 'What the preview shows' },
+        {
+          type: 'list',
+          items: [
+            'GitHub Markdown: tables, task lists, footnotes, emoji (`:rocket:`), headings with their anchors.',
+            'Alerts: `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` and `[!CAUTION]`, in colour.',
+            'Code blocks highlighted as in the editor (`cs`, `ts`, `bash`, `json`…).',
+            '**Mermaid** diagrams (a `mermaid` block), in the colours of the theme; on an error, the message and the source are shown.',
+            'The HTML of the document is cleaned: no script, no style, no form.',
+          ],
+        },
+        {
+          type: 'code',
+          title: 'README.md',
+          code: '> [!TIP]\n> `dotnet watch` reloads the API on every save.\n\n```mermaid\nflowchart LR\n  Web --> Api --> Db\n```',
+        },
+        { type: 'h', text: 'Links and images' },
+        {
+          type: 'list',
+          items: [
+            'A link to a file of the workspace (`docs/architecture.md`) opens it in the editor; `#anchor` scrolls the preview; a web address opens in the browser.',
+            'Images: web images and SVG files of the workspace are shown; other image files are replaced by their path for now.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The preview shows the current text, unsaved changes included. A file too large for highlighting has no preview.',
+        },
+      ],
+    },
     panels: {
       title: 'Panels',
       summary:

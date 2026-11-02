@@ -145,6 +145,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     { path: 'src/shop-web/node_modules/.package-lock.json', ignored: true },
     // Generated 50 000-line file of the editor benchmark (demoFiles.ts, issue #13).
     { path: 'src/Generated/Huge.cs', ignored: true },
+    // Generated 5 000-line Markdown document of the preview measurement (issue #18).
+    { path: 'docs/generated/Large.md', ignored: true },
   ],
   '/demo/fabrikam-logging': [
     'Fabrikam.Logging.slnx',

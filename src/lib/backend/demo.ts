@@ -43,6 +43,8 @@ async function demoContent(root: string, path: string): Promise<string | undefin
   // Loaded on the first opening only: the start-up of the demo stays light.
   const files = await import('./demoFiles');
   if (root === files.HUGE_FILE.root && path === files.HUGE_FILE.path) return files.hugeCSharp();
+  if (root === files.LARGE_MARKDOWN.root && path === files.LARGE_MARKDOWN.path)
+    return files.largeMarkdown();
   return files.DEMO_CONTENTS[root]?.[path];
 }
 

@@ -90,6 +90,39 @@ and the 153 kB codicon font; the editor worker 304 kB; Oniguruma WASM 473 kB; th
 25 kB; each grammar its own chunk (C# 91 kB, TypeScript 181 kB, JSON 3 kB…). None of them is
 loaded at start-up (checked by `scripts/check-bundle.mjs`).
 
+## Markdown preview (issue #18)
+
+```bash
+npm run build && node scripts/bench-markdown.mjs --preview   # production build
+node scripts/bench-markdown.mjs                              # Vite dev server
+```
+
+The generated `docs/generated/Large.md` of the demo (5 000 lines, 1 580 top-level blocks:
+headings, paragraphs, task lists, tables, C# code blocks, alerts) opened side by side, then
+typed into at line 2 500: a burst of keys, then keys 250 ms apart. A rendering is
+`markdown:render` (markdown-it parse, render per block, sanitising and patch of the changed
+blocks), done 150 ms after the last key, never on the keystroke itself.
+
+| Date       | Machine                                               | Build      | First rendering | Rendering while typing (p50, range) | Long tasks while typing |
+| ---------- | ----------------------------------------------------- | ---------- | --------------- | ----------------------------------- | ----------------------- |
+| 2026-11-02 | Linux cloud VM, 4 vCPU, shared (load 2–4.5), Chromium | production | 190–370 ms      | 30 ms (22–98 ms)                    | 50–100 ms, one per stop |
+| 2026-11-02 | same                                                  | dev        | 122 ms          | 24 ms (23–27 ms)                    | 51 ms                   |
+
+- In Node, markdown-it alone takes 25 ms to parse these 5 000 lines and 33 ms to parse and
+  render them: the parse is most of a rendering; the patch only rebuilds the changed block
+  (one sanitising call, highlighting and diagrams kept). The rest of a long task is the style
+  and layout of the 1 580-block page.
+- Typing stays at the editor's latency (the preview only restarts a 150 ms timer); a rendering
+  lands once per pause. The demo README renders in 9 ms (first) and 2–3 ms after.
+- Tried and dropped: `content-visibility: auto` on the blocks; it saves layout while typing but
+  the scroll synchronisation then forces the layout of the whole page (1.1–1.4 s opening).
+- Bundle: the preview chunk `MarkdownPreview-*.js` is 160 kB (65 kB gzip: markdown-it, its
+  plugins, emoji table, preview code), loaded with the first Markdown document. Mermaid is
+  loaded with the first diagram only: its core (19 chunks, 570 kB) and one chunk per kind of
+  diagram (flowchart, sequence… ). Its ELK layout (elkjs, 1.6 MB, EPL-2.0) is not shipped
+  (`src/markdown/elkStub.ts`). `scripts/check-bundle.mjs` checks that neither the start-up
+  nor the editor area loads them.
+
 ## MSBuild evaluation through the .NET workspace host
 
 ```bash

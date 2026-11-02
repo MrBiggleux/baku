@@ -481,10 +481,13 @@ const LAUNCH_SETTINGS_JSON = `{
 }
 `;
 
-const README_MD = `# Contoso.Shop
+const README_MD = `# Contoso.Shop :shopping_cart:
 
 Online shop of Contoso: an ASP.NET Core API (\`src/Contoso.Shop.Api\`) and an Angular front end
 (\`src/shop-web\`).
+
+> [!NOTE]
+> The API needs **SQL Server**; the front end works against the in-memory demo data.
 
 ## Getting started
 
@@ -502,36 +505,121 @@ Online shop of Contoso: an ASP.NET Core API (\`src/Contoso.Shop.Api\`) and an An
    cd src/shop-web && npm start
    \`\`\`
 
+> [!TIP]
+> \`dotnet watch\` reloads the API on every save.
+
 ## Architecture
 
-| Project | Role |
-| --- | --- |
-| \`Contoso.Shop.Domain\` | Orders, products, rules — no dependencies |
-| \`Contoso.Shop.Infrastructure\` | EF Core, SQL Server |
-| \`Contoso.Shop.Api\` | HTTP endpoints |
+| Project | Role | Depends on |
+| --- | --- | :-: |
+| \`Contoso.Shop.Domain\` | Orders, products, rules — no dependencies | – |
+| \`Contoso.Shop.Infrastructure\` | EF Core, SQL Server | Domain |
+| \`Contoso.Shop.Api\` | HTTP endpoints | Domain, Infrastructure |
+| \`shop-web\` | Angular front end | API (HTTP) |
 
-See [docs/architecture.md](docs/architecture.md) and the [decisions](docs/adr/).
+See [the architecture](docs/architecture.md), the [first decision](docs/adr/0001-modular-monolith.md)
+and the [roadmap](#roadmap) below.
 
+## Placing an order
+
+An order is placed through the domain, never by writing to the database directly[^rules]:
+
+\`\`\`cs
+var order = Order.Create(customerId);
+order.AddLine(productId, quantity: 2, unitPrice: 19.90m);
+order.Place(clock.UtcNow);          // Draft → Placed
+await repository.AddAsync(order, cancellationToken);
+\`\`\`
+
+> [!WARNING]
 > Orders are *never* deleted: they are cancelled.
+
+## Roadmap
+
+- [x] Orders and products :package:
+- [x] Angular front end
+- [ ] Payments with Stripe
+- [ ] Shipping labels :truck:
+
+![Architecture overview](docs/images/overview.png)
+
+[^rules]: The rules of an order (lines, totals, states) live in \`Order.cs\`, see \`Contoso.Shop.Domain\`.
 `;
 
 const ARCHITECTURE_MD = `# Architecture
 
-A modular monolith: one deployable API, modules separated by namespaces and by project.
+A modular monolith: one deployable API, modules separated by namespaces and by project
+([ADR 0001](adr/0001-modular-monolith.md)).
+
+\`\`\`mermaid
+flowchart TD
+  web[shop-web<br/>Angular] -->|HTTP / JSON| api[Contoso.Shop.Api]
+  api --> domain[Contoso.Shop.Domain]
+  api --> infra[Contoso.Shop.Infrastructure]
+  infra --> domain
+  infra --> db[(SQL Server)]
+\`\`\`
 
 - The **domain** knows nothing about the database.
 - The **infrastructure** implements the repositories with EF Core.
 - The **API** only maps HTTP to the domain.
+
+## Placing an order
+
+\`\`\`mermaid
+sequenceDiagram
+  actor Customer
+  participant Web as shop-web
+  participant Api as Orders API
+  participant Domain as Order
+  participant Db as SQL Server
+  Customer->>Web: Checkout
+  Web->>Api: POST /api/orders
+  Api->>Domain: Order.Create + Place
+  Domain-->>Api: OrderPlaced
+  Api->>Db: SaveChangesAsync
+  Api-->>Web: 201 Created
+  Web-->>Customer: Order confirmed
+\`\`\`
+
+| Layer | Allowed references |
+| --- | --- |
+| Domain | none |
+| Infrastructure | Domain |
+| Api | Domain, Infrastructure |
+
+> [!IMPORTANT]
+> A reference from the domain to EF Core fails the build (\`Directory.Build.props\`).
 `;
 
 const ADR_MD = `# 0001. Modular monolith
 
 - Status: accepted (2026-10-12)
+- Deciders: the shop team :busts_in_silhouette:
+
+## Context
+
+The team is small (four developers) and the load is known: about 2 000 orders a day[^load].
 
 ## Decision
 
-One API, split into modules, rather than micro-services: the team is small and the load is
-known.
+One API, split into modules, rather than micro-services.
+
+| Option | Deployments | Operations | Chosen |
+| --- | :-: | --- | :-: |
+| Micro-services | many | Kubernetes, tracing | |
+| Modular monolith | one | App Service | :white_check_mark: |
+
+## Consequences
+
+- [x] One pipeline, one deployment
+- [x] Modules separated by projects ([architecture](../architecture.md))
+- [ ] Revisit if a module needs to scale on its own
+
+> [!CAUTION]
+> A module never reads the tables of another one: go through its API.
+
+[^load]: Measured over October 2026, peaks at 300 orders an hour.
 `;
 
 const CI_YML = `name: CI
@@ -985,6 +1073,40 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'diagrams/flow.md': FLOW_MD,
   },
 };
+
+/** Generated Markdown document of the preview measurement (docs/performance.md, issue #18). */
+export const LARGE_MARKDOWN = { root: '/demo/contoso-shop', path: 'docs/generated/Large.md' };
+
+/**
+ * A long README (5 000 lines by default): sections of headings, paragraphs, lists, tables,
+ * code blocks and alerts, as long documentation pages look.
+ */
+export function largeMarkdown(lines = 5_000): string {
+  const out = ['# Large document', ''];
+  for (let i = 1; out.length < lines; i++)
+    out.push(
+      `## Section ${i}`,
+      '',
+      `Paragraph ${i} with **bold**, *italic*, \`code\` and a [link](#section-${i + 1}). :sparkles:`,
+      'It continues on a second line, as wrapped prose does in a README.',
+      '',
+      `- [x] Item ${i}.1`,
+      `- [ ] Item ${i}.2 with \`inline code\``,
+      '',
+      '| Column | Value |',
+      '| --- | --- |',
+      `| Order | ${i} |`,
+      '',
+      '```cs',
+      `var total${i} = order.Lines.Sum(l => l.Quantity * l.UnitPrice);`,
+      '```',
+      '',
+      `> [!NOTE]`,
+      `> Note number ${i}.`,
+      '',
+    );
+  return out.slice(0, lines).join('\n') + '\n';
+}
 
 /** Generated file of the editor benchmark (scripts/bench-editor.mjs, issue #13). */
 export const HUGE_FILE = { root: '/demo/contoso-shop', path: 'src/Generated/Huge.cs' };

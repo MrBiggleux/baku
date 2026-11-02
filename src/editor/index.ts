@@ -9,12 +9,14 @@ import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChang
 import type { TextEncoding } from '../lib/types';
 import { useCursorStatus, useEditors } from '../store/editors';
 import { onFilesChanged } from '../store/fsWatch';
-import { detectLanguage, PLAIN_TEXT, type LanguageDef } from './languages';
+import { detectLanguage, languageOfFence, PLAIN_TEXT, type LanguageDef } from './languages';
 import { monaco } from './monaco';
-import { registerLanguages } from './textmate';
+import { registerLanguages, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
 
 export type { LanguageDef } from './languages';
+export type { CodeToken } from './textmate';
+export { TOKEN_STYLES } from './scopes';
 
 /** What the editor area shows about a document besides its text. */
 export interface DocumentInfo {
@@ -206,6 +208,37 @@ export function keepMine(tabId: string, path: string) {
   useEditors.getState().setDiskChanged(tabId, path, false);
 }
 
+/** Current text of a loaded document (unsaved changes included); `undefined` if not loaded. */
+export function documentText(tabId: string, path: string): string | undefined {
+  const entry = entries.get(keyOf(tabId, path));
+  return entry && !entry.model.isDisposed() ? entry.model.getValue() : undefined;
+}
+
+/**
+ * Calls `listener` after each change of a loaded document's text (the Markdown preview
+ * debounces it). Returns the function that stops listening.
+ */
+export function onDocumentChange(tabId: string, path: string, listener: () => void): () => void {
+  const entry = entries.get(keyOf(tabId, path));
+  if (!entry) return () => {};
+  const subscription = entry.model.onDidChangeContent(listener);
+  return () => subscription.dispose();
+}
+
+/** Longest code block highlighted in a preview (characters): beyond, it stays plain. */
+const MAX_SNIPPET = 200_000;
+
+/**
+ * Highlights a code snippet with the TextMate grammar of a Markdown fence language (`cs`,
+ * `ts`, `bash`…), loaded lazily like the editor's: one array of tokens per line, each token
+ * typed for the `--syn-*` colours (`TOKEN_STYLES`). `null`: unknown language or too long.
+ */
+export async function highlightCode(code: string, fence: string): Promise<CodeToken[][] | null> {
+  const scope = languageOfFence(fence)?.scope;
+  if (!scope || code.length > MAX_SNIPPET) return null;
+  return tokenizeSnippet(code, scope);
+}
+
 // Documents closed in the store (tab closed, main tab closed): their models are disposed.
 useEditors.subscribe((state) => {
   for (const [key, entry] of entries) {
@@ -233,6 +266,15 @@ export interface EditorView {
   /** Moves the cursor to a 1-based line and column of the shown document and centres it. */
   reveal(line: number, column: number, length?: number): void;
   setOptions(options: ViewOptions): void;
+  /**
+   * Follows the scrolling: `listener` receives the line at the top of the viewport, 0-based
+   * and fractional (12.5: half of line 13 hidden), as the Markdown preview maps it.
+   */
+  onScroll(listener: (line: number) => void): () => void;
+  /** Scrolls at once so that the 0-based fractional `line` is at the top of the viewport. */
+  scrollToLine(line: number): void;
+  /** Line at the top of the viewport (0-based, fractional), as `onScroll` gives it. */
+  topLine(): number;
   dispose(): void;
 }
 
@@ -284,6 +326,25 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   };
   editor.onDidChangeCursorSelection(schedule);
 
+  // Lines ↔ scroll position: `getTopForLineNumber` takes folded regions and view zones into
+  // account, so a binary search on it is exact where `scrollTop / lineHeight` is not.
+  const lineCount = () => editor.getModel()?.getLineCount() ?? 0;
+  const lineAtTop = () => {
+    const count = lineCount();
+    if (!count) return 0;
+    const top = editor.getScrollTop();
+    let low = 1;
+    let high = count;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (editor.getTopForLineNumber(mid) <= top) low = mid;
+      else high = mid - 1;
+    }
+    const start = editor.getTopForLineNumber(low);
+    const end = low < count ? editor.getTopForLineNumber(low + 1) : start + 1;
+    return low - 1 + Math.min(1, Math.max(0, (top - start) / Math.max(1, end - start)));
+  };
+
   return {
     show(tabId, path) {
       const entry = entries.get(keyOf(tabId, path));
@@ -321,6 +382,24 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
         cursorSmoothCaretAnimation: next.animations ? 'explicit' : 'off',
       });
     },
+    onScroll(listener) {
+      const subscription = editor.onDidScrollChange((e) => {
+        if (e.scrollTopChanged) listener(lineAtTop());
+      });
+      return () => subscription.dispose();
+    },
+    scrollToLine(line) {
+      const count = lineCount();
+      if (!count) return;
+      const whole = Math.min(count, Math.max(1, Math.floor(line) + 1));
+      const start = editor.getTopForLineNumber(whole);
+      const end = whole < count ? editor.getTopForLineNumber(whole + 1) : start;
+      editor.setScrollTop(
+        start + (end - start) * Math.max(0, line + 1 - whole),
+        monaco.editor.ScrollType.Immediate,
+      );
+    },
+    topLine: lineAtTop,
     dispose() {
       cancelAnimationFrame(frame);
       if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();

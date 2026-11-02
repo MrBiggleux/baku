@@ -56,10 +56,32 @@ if (!entry) {
   problems++;
 } else {
   for (const chunk of reachable(entry))
-    if (/^(monaco|EditorArea|editor\.worker)-/.test(chunk)) {
+    if (/^(monaco|EditorArea|editor\.worker|MarkdownPreview|mermaid)[-.]/.test(chunk)) {
       console.error(`check-bundle: the start-up chunk "${entry}" loads "${chunk}" statically.`);
       problems++;
     }
 }
+// The Markdown preview (markdown-it) is loaded with the first Markdown document, and Mermaid
+// with the first diagram (issue #18): the editor area loads neither of them statically.
+const editorArea = [...chunks.keys()].find((f) => f.startsWith('EditorArea-'));
+const preview = [...chunks.keys()].find((f) => f.startsWith('MarkdownPreview-'));
+const markdownIt = (file) => chunks.get(file).includes('footnote_block_open');
+if (!editorArea || !preview) {
+  console.error('check-bundle: chunk "EditorArea" or "MarkdownPreview" not found');
+  problems++;
+} else {
+  for (const chunk of reachable(editorArea))
+    if (chunk === preview || /^mermaid[-.]/.test(chunk) || markdownIt(chunk)) {
+      console.error(`check-bundle: the editor area loads "${chunk}" statically.`);
+      problems++;
+    }
+  for (const chunk of reachable(preview))
+    if (/^mermaid[-.]/.test(chunk) || chunks.get(chunk).includes('securityLevel')) {
+      console.error(`check-bundle: the Markdown preview loads Mermaid ("${chunk}") statically.`);
+      problems++;
+    }
+}
 if (problems) process.exit(1);
-console.log('check-bundle: engine split is correct, the editor is out of the start-up path');
+console.log(
+  'check-bundle: engine split is correct, the editor, the Markdown preview and Mermaid are out of the start-up path',
+);
