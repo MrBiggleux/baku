@@ -327,7 +327,8 @@ Debugging (.NET + JS/browser, compound sessions), run configurations,
 structured log rendering (Loggy engine), Jira, Confluence (reading), GitHub and
 Webhooks through the shared connectors package (from Inkoi), rename,
 code actions, search everywhere, keymap presets, tests runner, Angular language
-server, AI chat panel, Bestiaire integrations (Gitsune first).
+server, AI chat panel, Bestiaire integrations (Gitsune first), project properties window
+and solution editing (projects, solution folders; decided 2026-11-02, #33, #34).
 
 **v1.x**
 Markdown → Confluence publishing, .NET live counters.
