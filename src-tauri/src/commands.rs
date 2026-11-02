@@ -112,3 +112,80 @@ pub async fn files_write(root: String, path: String, text: String) -> Result<(),
     .await
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
+
+/// Runs a file operation of the core on the blocking pool (never on the UI or async threads).
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, baku_core::Error> + Send + 'static,
+) -> Result<T, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+// File operations of the explorer (issue #31). Paths are relative to `root` and checked by the
+// core: nothing is created, moved or deleted outside the workspace. The file watcher reports
+// the changes to the views.
+
+/// Creates a file with its content (template of the "New file" dialog); never replaces one.
+#[tauri::command]
+pub async fn files_create(
+    root: String,
+    path: String,
+    text: String,
+) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::create_file(std::path::Path::new(&root), &path, &text)).await
+}
+
+/// Creates a folder.
+#[tauri::command]
+pub async fn files_create_dir(root: String, path: String) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::create_dir(std::path::Path::new(&root), &path)).await
+}
+
+/// Renames or moves a file or folder to an exact path (inline rename).
+#[tauri::command]
+pub async fn files_rename(root: String, from: String, to: String) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::rename(std::path::Path::new(&root), &from, &to)).await
+}
+
+/// Moves or copies entries into a folder (paste, drop), with free names on conflicts.
+#[tauri::command]
+pub async fn files_transfer(
+    root: String,
+    sources: Vec<String>,
+    dir: String,
+    copy: bool,
+) -> Result<Vec<String>, baku_core::Error> {
+    blocking(move || baku_core::files::transfer(std::path::Path::new(&root), &sources, &dir, copy))
+        .await
+}
+
+/// Moves entries to the system trash (`trash-failed` when there is none for them).
+#[tauri::command]
+pub async fn files_trash(root: String, paths: Vec<String>) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::trash(std::path::Path::new(&root), &paths)).await
+}
+
+/// Deletes entries permanently (asked by the user after a `trash-failed`).
+#[tauri::command]
+pub async fn files_delete(root: String, paths: Vec<String>) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::delete(std::path::Path::new(&root), &paths)).await
+}
+
+/// Shows a file or folder of the workspace (`''`: the root) in the file manager of the system,
+/// selected (Explorer, Finder, the default file manager on Linux).
+#[tauri::command]
+pub async fn files_reveal(root: String, path: String) -> Result<(), baku_core::Error> {
+    blocking(move || {
+        let target = baku_core::files::plain_path(baku_core::files::existing(
+            std::path::Path::new(&root),
+            &path,
+        )?);
+        tauri_plugin_opener::reveal_item_in_dir(&target).map_err(|e| {
+            baku_core::Error::new(baku_core::ErrorCode::Io)
+                .subject(path)
+                .detail(e)
+        })
+    })
+    .await
+}

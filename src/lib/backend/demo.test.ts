@@ -96,3 +96,45 @@ describe('demo file contents', () => {
     expect(text.length).toBeLessThan(5 * 1024 * 1024);
   });
 });
+
+describe('demo file operations', () => {
+  const root = '/demo/team-notes';
+  const names = async (dir: string) =>
+    (await demoBackend.listFiles(root, dir, [], false)).map((e) => e.name);
+
+  it('creates, renames, copies, moves and deletes in memory', async () => {
+    await demoBackend.createFolder(root, 'drafts');
+    expect(await names('')).toContain('drafts');
+    await expect(demoBackend.createFolder(root, 'drafts')).rejects.toMatchObject({
+      code: 'already-exists',
+    });
+    await demoBackend.createFile(root, 'drafts/idea.md', '# Idea\n');
+    expect(await names('drafts')).toEqual(['idea.md']);
+    await expect(demoBackend.createFile(root, 'drafts/a:b.md', '')).rejects.toMatchObject({
+      code: 'invalid-name',
+    });
+
+    await demoBackend.renameFile(root, 'drafts/idea.md', 'drafts/Plan.md');
+    expect((await demoBackend.readFile(root, 'drafts/Plan.md')).text).toBe('# Idea\n');
+    await expect(demoBackend.readFile(root, 'drafts/idea.md')).rejects.toMatchObject({
+      code: 'not-found',
+    });
+
+    expect(await demoBackend.transferFiles(root, ['drafts/Plan.md'], 'drafts', true)).toEqual([
+      'drafts/Plan (2).md',
+    ]);
+    expect(await demoBackend.transferFiles(root, ['drafts'], 'meetings', false)).toEqual([
+      'meetings/drafts',
+    ]);
+    expect(await names('meetings/drafts')).toEqual(['Plan (2).md', 'Plan.md']);
+    await expect(
+      demoBackend.transferFiles(root, ['meetings'], 'meetings/drafts', false),
+    ).rejects.toMatchObject({ code: 'into-itself' });
+
+    await demoBackend.trashFiles(root, ['meetings/drafts']);
+    expect(await names('meetings')).toEqual(['2026-10-28.md']);
+    await expect(demoBackend.trashFiles(root, ['../x'])).rejects.toMatchObject({
+      code: 'outside-workspace',
+    });
+  });
+});

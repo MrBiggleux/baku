@@ -24,6 +24,9 @@ log = "0.4"
 notify = "8"
 # Output of tasks and builds: bytes to entries, ANSI colours, MSBuild / npm / tsc profiles.
 bestiaire-logparse.workspace = true
+# Delete to the system trash from the explorer (Recycle Bin, macOS Trash, freedesktop trash;
+# MIT).
+trash = "5.2"
 
 [target.'cfg(unix)'.dependencies]
 # Signals to the process group of a stopped task (kill tree, process.rs).

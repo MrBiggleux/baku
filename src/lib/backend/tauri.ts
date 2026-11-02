@@ -77,6 +77,16 @@ export const tauriBackend: Backend = {
   startSearch,
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
   writeFile: (root, path, text) => invoke<void>('files_write', { root, path, text }),
+  // File operations of the explorer (`commands.rs`, issue #31).
+  createFile: (root, path, text) => invoke<void>('files_create', { root, path, text }),
+  createFolder: (root, path) => invoke<void>('files_create_dir', { root, path }),
+  renameFile: (root, from, to) => invoke<void>('files_rename', { root, from, to }),
+  transferFiles: (root, sources, dir, copy) =>
+    invoke<string[]>('files_transfer', { root, sources, dir, copy }),
+  trashFiles: (root, paths) => invoke<void>('files_trash', { root, paths }),
+  deleteFiles: (root, paths) => invoke<void>('files_delete', { root, paths }),
+  // Revealed by the engine (path checked inside the root), not by the opener's JS API.
+  revealFile: (root, path) => invoke<void>('files_reveal', { root, path }),
   dotnetStatus: (tabId) => invoke<DotnetStatus>('dotnet_status', { tabId }),
   evaluateProjects: (tabId, solutionPath, projectPaths, configuration) =>
     invoke<DotnetEvaluation>('dotnet_evaluate_projects', {

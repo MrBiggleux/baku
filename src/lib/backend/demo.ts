@@ -12,6 +12,7 @@ import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
+import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -28,34 +29,13 @@ const DEMO_UPDATE_NOTES = `### Features
 ### Bug fixes
 
 * **shell:** the window opens at its last size and position`;
-/** Files saved during the session (kept in memory only), by `root\npath`. */
-const written = new Map<string, string>();
-
-/** Same rule as `baku_core::files::resolve_inside`: no absolute path, no `..`. */
-function checkInside(path: string) {
-  if (!path || path.startsWith('/') || /^[a-z]:/i.test(path) || path.split(/[\\/]/).includes('..'))
-    throw { code: 'outside-workspace', subject: path };
-}
-
-/** Content of a demo file: saved in this session, else written in demoFiles.ts (loaded once). */
-async function demoContent(root: string, path: string): Promise<string | undefined> {
-  const saved = written.get(`${root}\n${path}`);
-  if (saved !== undefined) return saved;
-  // Loaded on the first opening only: the start-up of the demo stays light.
-  const files = await import('./demoFiles');
-  if (root === files.HUGE_FILE.root && path === files.HUGE_FILE.path) return files.hugeCSharp();
-  if (root === files.LARGE_MARKDOWN.root && path === files.LARGE_MARKDOWN.path)
-    return files.largeMarkdown();
-  return files.DEMO_CONTENTS[root]?.[path];
-}
-
 /**
  * Another program writes a file of a demo workspace: kept in memory, then reported by the
  * simulated watcher (an open document reloads, or shows the "changed on disk" notice).
  */
 export function demoExternalWrite(root: string, path: string, text: string) {
   checkInside(path);
-  written.set(`${root}\n${path}`, text);
+  setContent(root, path, text);
   demoFilesChanged(root, [path]);
 }
 
@@ -94,6 +74,10 @@ export const demoBackend: Backend = {
         ignored: known ? known.ignored && ignored : ignored,
       });
     }
+    // Folders created empty in this session (explorer, issue #31).
+    for (const name of emptyDirsIn(root, relative))
+      if (!names.has(name) && !exclusions.includes(name))
+        names.set(name, { isDir: true, ignored: false });
     return [...names]
       .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
       .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
@@ -148,11 +132,21 @@ export const demoBackend: Backend = {
   },
   writeFile: async (root, path, text) => {
     checkInside(path);
-    if (!(DEMO_FILES[root] ?? []).some((f) => f.path === path))
-      throw { code: 'not-found', subject: path };
-    written.set(`${root}\n${path}`, text);
+    if (!isFile(root, path)) throw { code: 'not-found', subject: path };
+    setContent(root, path, text);
     // As on a real disk, the watcher reports the save too.
     demoFilesChanged(root, [path]);
+  },
+  // File operations of the explorer on the simulated disk (demoFs.ts, issue #31).
+  createFile: demoFs.createFile,
+  createFolder: demoFs.createFolder,
+  renameFile: demoFs.rename,
+  transferFiles: demoFs.transfer,
+  trashFiles: demoFs.delete,
+  deleteFiles: demoFs.delete,
+  // No file manager in the browser.
+  revealFile: async (_root, path) => {
+    if (path) checkInside(path);
   },
   // Simulated .NET workspace host (demoDotnet.ts).
   dotnetStatus: demoDotnetStatus,

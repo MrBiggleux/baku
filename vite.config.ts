@@ -20,7 +20,7 @@ const host = process.env.TAURI_DEV_HOST;
 // if an engine depended on the chunk waiting for it, both would wait for each other and the
 // UI would never start (checked by scripts/check-bundle.mjs).
 const ENGINE_DEPENDENCIES =
-  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts)|i18n[\\/]errors\.ts)/;
+  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts)|i18n[\\/]errors\.ts)/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in
@@ -101,8 +101,13 @@ export default defineConfig({
         // small file and start-up loads dozens of them.
         codeSplitting: {
           groups: [
-            // Types and constants of the contract, shared by the engines and the views.
-            { name: 'contract', test: /[\\/]src[\\/]lib[\\/]types\.ts/, priority: 3 },
+            // Types and constants of the contract, shared by the engines and the views, with the
+            // name rules of the file operations (lib/fileOps.ts, also applied by the demo engine).
+            {
+              name: 'contract',
+              test: /[\\/]src[\\/]lib[\\/](types|fileOps)\.ts/,
+              priority: 3,
+            },
             // Vite's preload helper of the `import()` calls: on its own, otherwise the bundler
             // may place it in a lazy chunk (Monaco) that start-up would then load.
             { name: 'preload', test: /vite[\\/]preload-helper/, priority: 5 },

@@ -22,6 +22,16 @@ pub enum ErrorCode {
     OutsideWorkspace,
     /// File too large to be opened in the editor.
     TooLarge,
+    /// A file or folder of that name already exists; `subject` is its path.
+    AlreadyExists,
+    /// Name refused by at least one system (`/ \ : * ? " < > |`, reserved Windows names, final
+    /// dot or space); `subject` is the name.
+    InvalidName,
+    /// A folder moved or copied into itself or one of its sub-folders; `subject` is the folder.
+    IntoItself,
+    /// The system trash is unavailable (network drive, no trash on this volume…); `detail` says
+    /// why. The UI then offers to delete permanently.
+    TrashFailed,
     /// Any other input / output failure.
     Io,
     /// Unexpected failure; `detail` says more.

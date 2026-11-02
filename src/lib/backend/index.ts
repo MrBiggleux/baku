@@ -103,6 +103,32 @@ export interface Backend {
   readFile(root: string, path: string): Promise<TextFile>;
   /** Saves a text file of the workspace (atomic write, encoding of the existing file kept). */
   writeFile(root: string, path: string, text: string): Promise<void>;
+
+  /* File operations of the explorer (issue #31): paths relative to `root`, `/` separators,
+     refused outside it (`outside-workspace`). The file watcher reports the changes. */
+  /**
+   * Creates a file with its content, and its missing parent folders; never replaces one
+   * (`already-exists`); a name refused by a system is `invalid-name`.
+   */
+  createFile(root: string, path: string, text: string): Promise<void>;
+  /** Creates a folder (and its missing parents). */
+  createFolder(root: string, path: string): Promise<void>;
+  /**
+   * Renames or moves a file or folder to the exact path `to`: `already-exists` when taken
+   * (except a change of case), `into-itself` for a folder moved into itself.
+   */
+  renameFile(root: string, from: string, to: string): Promise<void>;
+  /**
+   * Moves (`copy` false) or copies entries into the folder `dir` ('' = root), as a paste or a
+   * drop: a conflict gets a free name (`Order (2).cs`). Returns the new paths, in order.
+   */
+  transferFiles(root: string, sources: string[], dir: string, copy: boolean): Promise<string[]>;
+  /** Moves entries to the system trash; `trash-failed` when the system has none for them. */
+  trashFiles(root: string, paths: string[]): Promise<void>;
+  /** Deletes entries permanently (only after `trash-failed`, with the user's consent). */
+  deleteFiles(root: string, paths: string[]): Promise<void>;
+  /** Shows an entry ('' = the root) selected in the file manager of the system. */
+  revealFile(root: string, path: string): Promise<void>;
   /** .NET SDK, workspace host and MSBuild of a main tab; never starts the host. */
   dotnetStatus(tabId: string): Promise<DotnetStatus>;
   /**
