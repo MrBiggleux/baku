@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod search;
 
 use tauri::Manager;
 use tauri_plugin_window_state::StateFlags;
@@ -30,6 +31,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Find in files: cancellation flags of the running searches.
+        .manage(search::Searches::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             show_main(app.handle());
@@ -38,7 +41,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::workspace_open,
-            commands::files_list
+            commands::files_list,
+            search::search_start,
+            search::search_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running Baku");

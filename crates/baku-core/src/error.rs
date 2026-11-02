@@ -16,6 +16,8 @@ pub enum ErrorCode {
     InvalidData,
     /// Operation cancelled by the user.
     Cancelled,
+    /// Invalid search pattern: regular expression or glob (`detail`: why).
+    InvalidPattern,
     /// Any other input / output failure.
     Io,
     /// Unexpected failure; `detail` says more.

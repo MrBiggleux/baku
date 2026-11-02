@@ -5,6 +5,7 @@
 
 pub mod error;
 pub mod files;
+pub mod search;
 pub mod workspace;
 
 pub use error::{Error, ErrorCode};

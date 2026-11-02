@@ -15,6 +15,10 @@ thiserror.workspace = true
 roxmltree = "0.20"
 # .gitignore-aware directory listing (ripgrep crate, MIT / Unlicense).
 ignore = "0.4"
+# Find in files (ripgrep crates, MIT / Unlicense): regex matcher and line searcher.
+grep-matcher = "0.1.9"
+grep-regex = "0.1.14"
+grep-searcher = "0.1.17"
 
 [dev-dependencies]
 tempfile.workspace = true
