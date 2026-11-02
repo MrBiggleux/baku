@@ -99,11 +99,15 @@ export const en: HelpContent = {
       summary:
         'The solution and its projects, or the files of the folder, with an icon per file type.',
       keywords:
-        'explorer solution project files folder icons tree ignored git bin obj node_modules dependencies packages nuget frameworks references msbuild sdk',
+        'explorer solution project files folder icons tree ignored git bin obj node_modules dependencies packages nuget frameworks references msbuild sdk disk changed reload sync watch',
       blocks: [
         {
           type: 'p',
           text: 'The **Explorer** panel shows the workspace of the active tab. Each tab keeps its own tree (expanded folders, selection).',
+        },
+        {
+          type: 'p',
+          text: 'The explorer follows the disk: what another program creates, renames or deletes appears at once, an open file changed elsewhere is reloaded, and if you modified it, the editor asks which version to keep.',
         },
         { type: 'h', text: 'Two views' },
         {

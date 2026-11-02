@@ -40,6 +40,8 @@ export interface SearchTabState {
   collapsed: ReadonlySet<string>;
   /** Key of the selected row (`f:…`, `m:…`). */
   selected: string | null;
+  /** Files changed on disk since the search ran (file watcher): results may be outdated. */
+  outdated: boolean;
 }
 
 /** Delay between the last key typed and the search. */
@@ -64,6 +66,7 @@ const initial = (): SearchTabState => ({
   root: null,
   collapsed: new Set(),
   selected: null,
+  outdated: false,
 });
 
 interface SearchState {
@@ -86,6 +89,8 @@ interface SearchState {
   /** Collapses every file (or expands them all when `open`). */
   collapseAll(tabId: string, open?: boolean): void;
   select(tabId: string, key: string | null): void;
+  /** Files changed on disk (file watcher): shown results are flagged as possibly outdated. */
+  markOutdated(tabId: string): void;
 }
 
 // Runtime state of the searches, outside the store (not data to render).
@@ -132,6 +137,7 @@ export const useSearch = create<SearchState>()((set, get) => {
         stats: null,
         root,
         selected: null,
+        outdated: false,
       }));
       return;
     }
@@ -144,6 +150,7 @@ export const useSearch = create<SearchState>()((set, get) => {
       root,
       collapsed: new Set(),
       selected: null,
+      outdated: false,
     }));
     const fresh = () => generations.get(tabId) === generation;
     const onUpdate = (u: SearchUpdate) => {
@@ -226,6 +233,12 @@ export const useSearch = create<SearchState>()((set, get) => {
           : s.selected,
       })),
     select: (tabId, key) => update(tabId, () => ({ selected: key })),
+    markOutdated(tabId) {
+      const s = get().tabs[tabId];
+      // Written once: later batches change nothing until the next search.
+      if (!s || s.outdated || !s.query || (s.status !== 'done' && s.status !== 'running')) return;
+      update(tabId, () => ({ outdated: true }));
+    },
   };
 });
 

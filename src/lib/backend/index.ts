@@ -4,6 +4,7 @@ import type {
   DotnetStatus,
   DownloadProgress,
   FileEntry,
+  FsEvent,
   InstallOutcome,
   SearchOptions,
   SearchUpdate,
@@ -112,6 +113,16 @@ export interface Backend {
   ): Promise<DotnetEvaluation>;
   /** Stops the workspace host of a tab (the tab was closed). */
   dotnetStop(tabId: string): Promise<void>;
+  /**
+   * Watches the workspace of a main tab (issues #14, #16): changes on disk come through
+   * `onFsEvent`, in batches (300 ms of quiet, 2 s at most). No effect if the tab already
+   * watches this root; another root replaces the previous watch.
+   */
+  watchWorkspace(tabId: string, root: string): Promise<void>;
+  /** Stops watching the workspace of a main tab (the tab was closed). */
+  unwatchWorkspace(tabId: string): Promise<void>;
+  /** Changes on disk of every watched workspace. Returns the function that stops listening. */
+  onFsEvent(listener: (event: FsEvent) => void): () => void;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

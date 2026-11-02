@@ -16,6 +16,12 @@ export const editor = {
     'Fichier volumineux ({size} Mo) : ouvert en lecture seule, sans coloration syntaxique.',
   save: 'Enregistrer',
   saveFailed: 'Impossible d’enregistrer {name}',
+  disk: {
+    changed: '{name} a été modifié sur le disque.',
+    reload: 'Recharger',
+    keepMine: 'Garder mes modifications',
+    reloadFailed: 'Impossible de recharger {name}',
+  },
   closeEditor: 'Fermer l’éditeur',
   closeAllEditors: 'Fermer tous les éditeurs',
   group: 'Éditeur',

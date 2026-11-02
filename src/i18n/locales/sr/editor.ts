@@ -16,6 +16,12 @@ export const editor: Messages['editor'] = {
   largeFile: 'Veliki fajl ({size} MB): otvoren samo za čitanje, bez isticanja sintakse.',
   save: 'Sačuvaj',
   saveFailed: 'Nije moguće sačuvati {name}',
+  disk: {
+    changed: '{name} je izmenjen na disku.',
+    reload: 'Ponovo učitaj',
+    keepMine: 'Zadrži moje izmene',
+    reloadFailed: 'Nije moguće ponovo učitati {name}',
+  },
   closeEditor: 'Zatvori editor',
   closeAllEditors: 'Zatvori sve editore',
   group: 'Editor',

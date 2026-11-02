@@ -34,6 +34,7 @@ import { notify } from '../../store/toasts';
 import type { WorkspaceTab } from '../../store/workspace';
 import { useWorkspace } from '../../store/workspace';
 import '../../styles/editor.css';
+import { DiskChangeNotice } from './DiskChangeNotice';
 
 const NO_DOCS: EditorTabState = { docs: [], active: null, focusRequest: 0 };
 
@@ -195,6 +196,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             {t('editor.largeFile', { size: (info.size / 1_048_576).toFixed(1) })}
           </p>
         )}
+        {active && <DiskChangeNotice tabId={tabId} root={root} path={active} />}
         <div ref={host} className="editor-host" />
         {active && !shown && (
           <p className="editor-overlay faint" aria-live="polite">

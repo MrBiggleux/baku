@@ -15,6 +15,11 @@ export interface EditorDoc {
   preview: boolean;
   /** Unsaved changes. */
   dirty: boolean;
+  /**
+   * The file changed on disk while the document had unsaved changes (file watcher): the editor
+   * area asks which version to keep (reload, or keep the edits).
+   */
+  diskChanged?: boolean;
 }
 
 export interface EditorTabState {
@@ -55,6 +60,8 @@ interface EditorsState {
   pin(tabId: string, path: string): void;
   /** Modified flag, written only when it changes; editing a preview keeps it open. */
   setDirty(tabId: string, path: string, dirty: boolean): void;
+  /** "Changed on disk" notice of a modified document, written only when it changes. */
+  setDiskChanged(tabId: string, path: string, changed: boolean): void;
   /** Closes documents without asking (see `closeDocuments` in lib/editorActions.ts). */
   close(tabId: string, paths: readonly string[]): void;
   /** Moves a document tab to another index. */
@@ -146,6 +153,15 @@ export const useEditors = create<EditorsState>()((set, get) => {
         docs: s.docs.map((d) =>
           d.path === path ? { ...d, dirty, preview: dirty ? false : d.preview } : d,
         ),
+      }));
+    },
+    setDiskChanged(tabId, path, changed) {
+      const doc = get()
+        .of(tabId)
+        .docs.find((d) => d.path === path);
+      if (!doc || !!doc.diskChanged === changed) return;
+      update(tabId, (s) => ({
+        docs: s.docs.map((d) => (d.path === path ? { ...d, diskChanged: changed } : d)),
       }));
     },
     close: (tabId, paths) => update(tabId, (s) => closeDocs(s, paths)),

@@ -19,6 +19,8 @@ export const search: Messages['search'] = {
   cancelled: 'Search stopped.',
   stop: 'Stop the search',
   rerun: 'Search again',
+  outdated: 'Files changed: search again',
+  outdatedTip: 'Files changed on disk since this search: the results may be outdated.',
   clear: 'Clear the search',
   collapseAll: 'Collapse all',
   expandAll: 'Expand all',

@@ -7,6 +7,7 @@ export const explorer = {
   hideIgnored: 'Masquer les fichiers ignorés par Git',
   collapseAll: 'Tout replier',
   refresh: 'Actualiser',
+  watchFailed: 'Suivi des fichiers indisponible : actualisez l’explorateur à la main.',
   /** Dependencies node of a project (MSBuild evaluation by the .NET workspace host). */
   dependencies: {
     dependencies: 'Dépendances',

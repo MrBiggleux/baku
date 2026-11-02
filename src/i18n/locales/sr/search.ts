@@ -19,6 +19,8 @@ export const search: Messages['search'] = {
   cancelled: 'Pretraga je prekinuta.',
   stop: 'Zaustavi pretragu',
   rerun: 'Ponovi pretragu',
+  outdated: 'Datoteke su izmenjene: ponovi pretragu',
+  outdatedTip: 'Datoteke su izmenjene na disku posle ove pretrage: rezultati možda nisu ažurni.',
   clear: 'Obriši pretragu',
   collapseAll: 'Skupi sve',
   expandAll: 'Raširi sve',

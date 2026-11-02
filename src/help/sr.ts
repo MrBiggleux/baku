@@ -98,11 +98,15 @@ export const sr: HelpContent = {
       title: 'Pregledač',
       summary: 'Rešenje i njegovi projekti, ili fajlovi fascikle, sa ikonom za svaku vrstu fajla.',
       keywords:
-        'pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules zavisnosti paketi nuget frejmvorci reference msbuild sdk',
+        'pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules zavisnosti paketi nuget frejmvorci reference msbuild sdk disk izmenjen ponovo učitaj praćenje',
       blocks: [
         {
           type: 'p',
           text: 'Panel **Pregledač** prikazuje radni prostor aktivne kartice. Svaka kartica čuva svoje stablo (otvorene fascikle, izbor).',
+        },
+        {
+          type: 'p',
+          text: 'Pregledač prati disk: ono što drugi program napravi, preimenuje ili obriše odmah se pojavljuje, otvorena datoteka izmenjena negde drugde se ponovo učitava, a ako ste je izmenili, uređivač pita koju verziju da zadrži.',
         },
         { type: 'h', text: 'Dva prikaza' },
         {

@@ -100,11 +100,15 @@ export const fr: HelpContent = {
       summary:
         'La solution et ses projets, ou les fichiers du dossier, avec une icône par type de fichier.',
       keywords:
-        'explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules dépendances paquets nuget frameworks références msbuild sdk',
+        'explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules dépendances paquets nuget frameworks références msbuild sdk disque modifié recharger synchronisation',
       blocks: [
         {
           type: 'p',
           text: 'Le panneau **Explorateur** montre l’espace de travail de l’onglet actif. Chaque onglet garde son propre arbre (dossiers dépliés, sélection).',
+        },
+        {
+          type: 'p',
+          text: 'L’explorateur suit le disque : ce qu’un autre programme crée, renomme ou supprime apparaît aussitôt, un fichier ouvert modifié ailleurs est rechargé et, si vous l’avez modifié, l’éditeur demande quelle version garder.',
         },
         { type: 'h', text: 'Deux vues' },
         {

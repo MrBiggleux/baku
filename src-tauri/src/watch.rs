@@ -1,0 +1,127 @@
+//! Live sync with the file system (issues #14 and #16): one `baku_core::watch` watcher per main
+//! tab (ADR 0009), started by `watch_start` once the tab's workspace is loaded, stopped by
+//! `watch_stop` when the tab closes and when Baku exits. Each batch of changes is sent as a
+//! `baku://fs` event `{ tabId, dirs, files }`. Mirrored in `src/lib/backend/*.ts`
+//! (`watchWorkspace`, `unwatchWorkspace`, `onFsEvent`).
+//!
+//! From Gitsune ae9906a (`src-tauri/src/watch.rs`, its `Watchers`); differences: keyed by main
+//! tab rather than by repository path, a tab whose workspace changes gets a new watcher, the
+//! watcher itself lives in `baku-core`, comments in English.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use baku_core::watch::{Changes, WorkspaceWatcher};
+use baku_core::{Error, ErrorCode};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+/// Event carrying the changes of a workspace.
+pub const FS_EVENT: &str = "baku://fs";
+
+/// Payload of `baku://fs`; `dirs` / `files` are `null` when everything may have changed.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FsEvent<'a> {
+    tab_id: &'a str,
+    #[serde(flatten)]
+    changes: Changes,
+}
+
+/// Watcher of a tab; `None` while it starts.
+struct Entry {
+    root: String,
+    /// Identifies this start: a watcher finished after a stop or a newer start is dropped.
+    token: u64,
+    watcher: Option<WorkspaceWatcher>,
+}
+
+/// Watchers of the open main tabs.
+#[derive(Default)]
+pub struct Watchers {
+    next: AtomicU64,
+    tabs: Mutex<HashMap<String, Entry>>,
+}
+
+impl Watchers {
+    fn tabs(&self) -> std::sync::MutexGuard<'_, HashMap<String, Entry>> {
+        self.tabs.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Watches the workspace of a tab (no effect if it already watches this root).
+    fn watch(&self, app: &AppHandle, tab_id: &str, root: &str) -> Result<(), Error> {
+        let token = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        {
+            let mut tabs = self.tabs();
+            if tabs.get(tab_id).is_some_and(|e| e.root == root) {
+                return Ok(());
+            }
+            // A previous workspace of the tab stops here (dropped).
+            tabs.insert(
+                tab_id.to_owned(),
+                Entry {
+                    root: root.to_owned(),
+                    token,
+                    watcher: None,
+                },
+            );
+        }
+        // Set up outside the lock: on a very large workspace it walks many folders, and
+        // stopping another tab must not wait for it.
+        let (app, key) = (app.clone(), tab_id.to_owned());
+        let started = WorkspaceWatcher::start(Path::new(root), move |changes| {
+            let _ = app.emit(
+                FS_EVENT,
+                FsEvent {
+                    tab_id: &key,
+                    changes,
+                },
+            );
+        });
+        let mut tabs = self.tabs();
+        match started {
+            Ok(watcher) => {
+                // Still wanted (not stopped nor restarted meanwhile)? Otherwise dropped.
+                if let Some(entry) = tabs.get_mut(tab_id).filter(|e| e.token == token) {
+                    entry.watcher = Some(watcher);
+                }
+                Ok(())
+            }
+            Err(error) => {
+                if tabs.get(tab_id).is_some_and(|e| e.token == token) {
+                    tabs.remove(tab_id);
+                }
+                Err(error)
+            }
+        }
+    }
+
+    fn unwatch(&self, tab_id: &str) {
+        let entry = self.tabs().remove(tab_id);
+        drop(entry);
+    }
+
+    /// Stops every watcher (Baku exits).
+    pub fn stop_all(&self) {
+        let entries: Vec<Entry> = self.tabs().drain().map(|(_, e)| e).collect();
+        drop(entries);
+    }
+}
+
+/// Starts watching the workspace of a main tab; changes come as `baku://fs` events.
+#[tauri::command]
+pub async fn watch_start(app: AppHandle, tab_id: String, root: String) -> Result<(), Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Watchers>().watch(&app, &tab_id, &root)
+    })
+    .await
+    .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
+}
+
+/// Stops watching the workspace of a main tab (the tab was closed).
+#[tauri::command]
+pub fn watch_stop(watchers: State<'_, Watchers>, tab_id: String) {
+    watchers.unwatch(&tab_id);
+}

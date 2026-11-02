@@ -16,6 +16,12 @@ export const editor: Messages['editor'] = {
   largeFile: 'Large file ({size} MB): opened read-only, without syntax highlighting.',
   save: 'Save',
   saveFailed: 'Cannot save {name}',
+  disk: {
+    changed: '{name} changed on disk.',
+    reload: 'Reload',
+    keepMine: 'Keep mine',
+    reloadFailed: 'Cannot reload {name}',
+  },
   closeEditor: 'Close editor',
   closeAllEditors: 'Close all editors',
   group: 'Editor',

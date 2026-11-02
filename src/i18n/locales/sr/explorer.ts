@@ -8,6 +8,7 @@ export const explorer: Messages['explorer'] = {
   hideIgnored: 'Sakrij fajlove koje Git ignoriše',
   collapseAll: 'Skupi sve',
   refresh: 'Osveži',
+  watchFailed: 'Praćenje datoteka nije dostupno: osvežite Pregledač ručno.',
   dependencies: {
     dependencies: 'Zavisnosti',
     frameworks: 'Frejmvorci',

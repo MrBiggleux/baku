@@ -229,6 +229,18 @@ function Summary({ tabId, state }: { tabId: string; state: SearchTabState }) {
         {state.stats?.limitHit && (
           <span className="search-limit">{t('search.limit', { count: state.matchCount })}</span>
         )}
+        {state.outdated && (
+          // Files changed on disk since the search (file watcher): a hint, never an automatic
+          // search that would move the results under the user's eyes.
+          <button
+            type="button"
+            className="search-outdated"
+            data-tip={t('search.outdatedTip')}
+            onClick={() => s.run(tabId)}
+          >
+            <RefreshCw size={12} aria-hidden /> {t('search.outdated')}
+          </button>
+        )}
       </p>
       {running ? (
         <button

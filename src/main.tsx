@@ -8,12 +8,15 @@ import './styles/dock.css';
 import './styles/shell.css';
 import './styles/settings.css';
 import './styles/updates.css';
+import { startFsWatch } from './store/fsWatch';
 import { restoreTabs, seedDemoRecent } from './store/workspace';
 
 // Demo mode (browser): the simulated workspaces appear as recent ones.
 void seedDemoRecent();
 // Workspaces of the tabs left open in the last session.
 restoreTabs();
+// Live sync with the file system: one watcher per workspace tab.
+startFsWatch();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -19,6 +19,9 @@ ignore = "0.4"
 grep-matcher = "0.1.9"
 grep-regex = "0.1.14"
 grep-searcher = "0.1.17"
+log = "0.4"
+# File watcher of the workspaces (inotify, FSEvents, ReadDirectoryChangesW; CC0-1.0).
+notify = "8"
 
 [dev-dependencies]
 tempfile.workspace = true

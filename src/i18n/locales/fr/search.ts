@@ -18,6 +18,9 @@ export const search = {
   cancelled: 'Recherche interrompue.',
   stop: 'Arrêter la recherche',
   rerun: 'Relancer la recherche',
+  outdated: 'Des fichiers ont changé : relancer la recherche',
+  outdatedTip:
+    'Des fichiers ont été modifiés sur le disque depuis cette recherche : les résultats peuvent être dépassés.',
   clear: 'Effacer la recherche',
   collapseAll: 'Tout replier',
   expandAll: 'Tout déplier',

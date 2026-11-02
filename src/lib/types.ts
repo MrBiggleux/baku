@@ -174,6 +174,19 @@ export interface TextFile {
   tooLarge?: boolean;
 }
 
+/**
+ * A batch of changes on the disk of a main tab's workspace (`baku://fs`, `src-tauri/src/watch.rs`).
+ * Paths are relative to the workspace root, with `/`; `null` means "too many": everything may
+ * have changed.
+ */
+export interface FsEvent {
+  tabId: string;
+  /** Directories whose listing changed (`''` is the root). */
+  dirs: string[] | null;
+  /** Files and folders created, deleted, renamed or written. */
+  files: string[] | null;
+}
+
 // ── .NET workspace host (MSBuild evaluation, `src-tauri/src/dotnet_host.rs`) ──────────────
 
 /** MSBuild found by the host in the installed .NET SDK. */

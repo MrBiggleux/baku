@@ -10,6 +10,7 @@ import type {
   DownloadProgress,
   FileEntry,
   FileMatches,
+  FsEvent,
   InstallOutcome,
   SearchOptions,
   SearchStats,
@@ -82,6 +83,13 @@ export const tauriBackend: Backend = {
       configuration: configuration ?? null,
     }),
   dotnetStop: (tabId) => invoke<void>('dotnet_stop', { tabId }),
+  // File watchers, one per main tab (`src-tauri/src/watch.rs`).
+  watchWorkspace: (tabId, root) => invoke<void>('watch_start', { tabId, root }),
+  unwatchWorkspace: (tabId) => invoke<void>('watch_stop', { tabId }),
+  onFsEvent: (listener) => {
+    const stop = listen<FsEvent>('baku://fs', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

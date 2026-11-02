@@ -143,6 +143,12 @@
   border-radius: 50%;
   background: var(--warn);
 }
+.editor-disk-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
 .editor-overlay {
   position: absolute;
   inset: 0;

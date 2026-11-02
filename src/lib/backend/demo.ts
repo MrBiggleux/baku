@@ -10,6 +10,7 @@ import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import { demoTerminal } from './demoTerminal';
 import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
+import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -44,6 +45,23 @@ async function demoContent(root: string, path: string): Promise<string | undefin
   if (root === files.HUGE_FILE.root && path === files.HUGE_FILE.path) return files.hugeCSharp();
   return files.DEMO_CONTENTS[root]?.[path];
 }
+
+/**
+ * Another program writes a file of a demo workspace: kept in memory, then reported by the
+ * simulated watcher (an open document reloads, or shows the "changed on disk" notice).
+ */
+export function demoExternalWrite(root: string, path: string, text: string) {
+  checkInside(path);
+  written.set(`${root}\n${path}`, text);
+  demoFilesChanged(root, [path]);
+}
+
+// Test hook for the browser console and screenshot scripts (Playwright): simulated changes on
+// disk, e.g. `bakuDemo.writeFile('/demo/contoso-shop', 'README.md', '# Changed')`.
+if (typeof window !== 'undefined')
+  Object.assign(window, {
+    bakuDemo: { emitFsEvent: emitDemoFsEvent, writeFile: demoExternalWrite },
+  });
 
 export const demoBackend: Backend = {
   appInfo: async () => structuredClone(info),
@@ -130,10 +148,16 @@ export const demoBackend: Backend = {
     if (!(DEMO_FILES[root] ?? []).some((f) => f.path === path))
       throw { code: 'not-found', subject: path };
     written.set(`${root}\n${path}`, text);
+    // As on a real disk, the watcher reports the save too.
+    demoFilesChanged(root, [path]);
   },
   // Simulated .NET workspace host (demoDotnet.ts).
   dotnetStatus: demoDotnetStatus,
   evaluateProjects: (tabId, solutionPath, projectPaths) =>
     demoEvaluateProjects(tabId, solutionPath, projectPaths),
   dotnetStop: demoDotnetStop,
+  // Simulated file watcher (demoWatch.ts).
+  watchWorkspace: demoWatch.watch,
+  unwatchWorkspace: demoWatch.unwatch,
+  onFsEvent: (listener) => demoWatch.listen(listener),
 };

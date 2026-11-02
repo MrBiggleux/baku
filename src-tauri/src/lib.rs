@@ -6,6 +6,7 @@ mod dotnet_host;
 mod search;
 mod terminal;
 mod updater;
+mod watch;
 
 use tauri::Manager;
 use tauri_plugin_window_state::StateFlags;
@@ -40,6 +41,8 @@ pub fn run() {
         .manage(search::Searches::default())
         // .NET workspace hosts, one per main tab (dotnet_host.rs).
         .manage(dotnet_host::DotnetHosts::default())
+        // File watchers, one per main tab (watch.rs).
+        .manage(watch::Watchers::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             show_main(app.handle());
@@ -65,7 +68,9 @@ pub fn run() {
             commands::files_write,
             dotnet_host::dotnet_status,
             dotnet_host::dotnet_evaluate_projects,
-            dotnet_host::dotnet_stop
+            dotnet_host::dotnet_stop,
+            watch::watch_start,
+            watch::watch_stop
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")
@@ -74,6 +79,7 @@ pub fn run() {
             // goodbye properly.
             if let tauri::RunEvent::Exit = event {
                 app.state::<dotnet_host::DotnetHosts>().stop_all();
+                app.state::<watch::Watchers>().stop_all();
             }
         });
 }

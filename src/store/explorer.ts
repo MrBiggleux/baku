@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
 import type { DirListings, ExplorerView } from '../lib/explorerTree';
+import { listingsToReload, sameListing } from '../lib/fsChanges';
 import { useWorkspace } from './workspace';
 
 export interface ExplorerTabState {
@@ -33,8 +34,13 @@ interface ExplorerState {
   setShowIgnored(tabId: string, show: boolean): void;
   /** Loads the listings not loaded yet (one request per directory, never twice). */
   load(tabId: string, root: string, dirs: string[]): void;
-  /** Reloads every listing of the tab (refresh button, file watcher later). */
+  /** Reloads every listing of the tab (refresh button). */
   refresh(tabId: string): void;
+  /**
+   * Changes on disk (file watcher): reads again the loaded listings of the changed directories
+   * (`null`: all of them), in place, without showing them as loading.
+   */
+  reloadChanged(tabId: string, root: string, dirs: readonly string[] | null): void;
 }
 
 export const useExplorer = create<ExplorerState>()((set, get) => {
@@ -72,6 +78,32 @@ export const useExplorer = create<ExplorerState>()((set, get) => {
         );
     },
     refresh: (tabId) => update(tabId, () => ({ dirs: {} })),
+    reloadChanged(tabId, root, changed) {
+      const state = get().tabs[tabId];
+      if (!state) return;
+      const { showIgnored } = state;
+      for (const dir of listingsToReload(state.dirs, changed))
+        void backend.listFiles(root, dir, [], showIgnored).then(
+          (entries) => {
+            const now = get().tabs[tabId];
+            // Hidden files toggled or refreshed meanwhile: that newer listing wins.
+            if (!now || now.showIgnored !== showIgnored) return;
+            const current = now.dirs[dir];
+            if (!Array.isArray(current) || sameListing(current, entries)) return;
+            update(tabId, (s) => ({ dirs: { ...s.dirs, [dir]: entries } }));
+          },
+          // Deleted directory: forgotten (read again if it comes back and is expanded).
+          () => {
+            const current = get().tabs[tabId]?.dirs[dir];
+            if (!Array.isArray(current)) return;
+            update(tabId, (s) => {
+              const dirs = { ...s.dirs };
+              delete dirs[dir];
+              return { dirs };
+            });
+          },
+        );
+    },
   };
 });
 

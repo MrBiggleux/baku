@@ -81,6 +81,21 @@
   display: block;
   color: var(--warn);
 }
+.search-outdated {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--info);
+  font: inherit;
+  cursor: pointer;
+}
+.search-outdated:hover {
+  text-decoration: underline;
+}
 .search-error {
   color: var(--error);
 }

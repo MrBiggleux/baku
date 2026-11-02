@@ -8,6 +8,7 @@ export const explorer: Messages['explorer'] = {
   hideIgnored: 'Hide files ignored by Git',
   collapseAll: 'Collapse all',
   refresh: 'Refresh',
+  watchFailed: 'File watching unavailable: refresh the explorer by hand.',
   dependencies: {
     dependencies: 'Dependencies',
     frameworks: 'Frameworks',

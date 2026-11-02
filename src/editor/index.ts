@@ -5,8 +5,10 @@
 // The open documents themselves are listed in the editors store (store/editors.ts): this module
 // follows it, and disposes the model of a document as soon as the store no longer lists it.
 import { backend } from '../lib/backend';
+import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
 import type { TextEncoding } from '../lib/types';
 import { useCursorStatus, useEditors } from '../store/editors';
+import { onFilesChanged } from '../store/fsWatch';
 import { detectLanguage, PLAIN_TEXT, type LanguageDef } from './languages';
 import { monaco } from './monaco';
 import { registerLanguages } from './textmate';
@@ -33,6 +35,14 @@ interface Entry {
   savedVersion: number;
   dirty: boolean;
   viewState: monaco.editor.ICodeEditorViewState | null;
+  /** Fingerprint of the text last read from or written to the disk (`hashText`). */
+  diskHash: number;
+  /** Fingerprint of the disk text that raised the "changed on disk" notice. */
+  pendingHash?: number;
+  /** Incremented on each check against the disk: an older read finishing late is dropped. */
+  diskCheck: number;
+  /** The text is being replaced by the disk's: not an edit of the user. */
+  syncing: boolean;
 }
 
 const entries = new Map<string, Entry>();
@@ -67,9 +77,13 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         savedVersion: model.getAlternativeVersionId(),
         dirty: false,
         viewState: null,
+        diskHash: hashText(file.text),
+        diskCheck: 0,
+        syncing: false,
       };
       // Only a change of the "modified" flag reaches the store, never every keystroke.
       model.onDidChangeContent(() => {
+        if (entry.syncing) return;
         const dirty = model.getAlternativeVersionId() !== entry.savedVersion;
         if (dirty === entry.dirty) return;
         entry.dirty = dirty;
@@ -88,11 +102,108 @@ export async function saveDocument(tabId: string, root: string, path: string): P
   const entry = entries.get(keyOf(tabId, path));
   if (!entry || entry.info.tooLarge) return;
   const version = entry.model.getAlternativeVersionId();
-  await backend.writeFile(root, path, entry.model.getValue());
+  const text = entry.model.getValue();
+  await backend.writeFile(root, path, text);
   entry.savedVersion = version;
+  // The watcher reports this save too: the disk then holds what the editor knows.
+  entry.diskHash = hashText(text);
+  entry.pendingHash = undefined;
+  useEditors.getState().setDiskChanged(tabId, path, false);
   const dirty = entry.model.getAlternativeVersionId() !== version;
   entry.dirty = dirty;
   useEditors.getState().setDirty(tabId, path, dirty);
+}
+
+/**
+ * Replaces the text of a document by the disk's, as the smallest edit (the cursor and the
+ * scroll stay put, undo can go back to the previous text); the document is then unmodified.
+ */
+function applyDiskText(entry: Entry, text: string) {
+  const edit = minimalEdit(entry.model.getValue(), text);
+  entry.syncing = true;
+  try {
+    if (edit) {
+      const start = entry.model.getPositionAt(edit.start);
+      const end = entry.model.getPositionAt(edit.end);
+      entry.model.pushEditOperations(
+        [],
+        [
+          {
+            range: {
+              startLineNumber: start.lineNumber,
+              startColumn: start.column,
+              endLineNumber: end.lineNumber,
+              endColumn: end.column,
+            },
+            text: edit.text,
+          },
+        ],
+        () => null,
+      );
+      entry.model.pushStackElement();
+    }
+  } finally {
+    entry.syncing = false;
+  }
+  entry.savedVersion = entry.model.getAlternativeVersionId();
+  entry.diskHash = hashText(text);
+  entry.pendingHash = undefined;
+  entry.info.size = text.length;
+  entry.dirty = false;
+  useEditors.getState().setDirty(entry.tabId, entry.path, false);
+  useEditors.getState().setDiskChanged(entry.tabId, entry.path, false);
+}
+
+/**
+ * Checks an open document against the disk after a change reported by the file watcher:
+ * unmodified, it is reloaded silently; modified, the editor area shows the "changed on disk"
+ * notice. A deleted or unreadable file leaves the document as it is.
+ */
+async function checkDisk(entry: Entry, root: string) {
+  const check = ++entry.diskCheck;
+  let text: string;
+  try {
+    text = (await backend.readFile(root, entry.path)).text;
+  } catch {
+    return;
+  }
+  if (check !== entry.diskCheck || entry.model.isDisposed()) return;
+  const hash = hashText(text);
+  switch (diskChangeAction(entry.dirty, entry.diskHash, hash)) {
+    case 'reload':
+      applyDiskText(entry, text);
+      break;
+    case 'conflict':
+      entry.pendingHash = hash;
+      useEditors.getState().setDiskChanged(entry.tabId, entry.path, true);
+      break;
+  }
+}
+
+onFilesChanged((tabId, root, files) => {
+  for (const entry of entries.values())
+    if (entry.tabId === tabId && touches(files, entry.path)) void checkDisk(entry, root);
+});
+
+/** "Reload" of the "changed on disk" notice: the disk's text replaces the edits. */
+export async function reloadFromDisk(tabId: string, root: string, path: string): Promise<void> {
+  const entry = entries.get(keyOf(tabId, path));
+  if (!entry) return;
+  const check = ++entry.diskCheck;
+  const { text } = await backend.readFile(root, path);
+  if (check === entry.diskCheck && !entry.model.isDisposed()) applyDiskText(entry, text);
+}
+
+/**
+ * "Keep mine" of the "changed on disk" notice: the edits stay (saving overwrites the disk);
+ * the same disk version does not ask again.
+ */
+export function keepMine(tabId: string, path: string) {
+  const entry = entries.get(keyOf(tabId, path));
+  if (!entry) return;
+  if (entry.pendingHash !== undefined) entry.diskHash = entry.pendingHash;
+  entry.pendingHash = undefined;
+  useEditors.getState().setDiskChanged(tabId, path, false);
 }
 
 // Documents closed in the store (tab closed, main tab closed): their models are disposed.
