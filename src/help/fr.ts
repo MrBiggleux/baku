@@ -230,6 +230,37 @@ export const fr: HelpContent = {
         },
       ],
     },
+    projects: {
+      title: 'Propriétés du projet',
+      summary:
+        'Propriétés d’un projet, comme dans Rider : application, génération, paquet et références.',
+      keywords:
+        'propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Clic droit sur un projet C#, F# ou Visual Basic de la vue **Solution**, **Propriétés** (aussi « Projet : propriétés… » dans la palette, {key:commandPalette}) : la fenêtre des propriétés du projet s’ouvre, comme dans Rider.',
+        },
+        { type: 'h', text: 'Propriétés du projet' },
+        {
+          type: 'list',
+          items: [
+            '**Application** : nom de l’assembly, espace de noms racine, type de sortie, objet de démarrage.',
+            '**Génération** : frameworks cibles (plusieurs : multi-ciblage), configurations, types référence nullables, usings implicites, version du langage, avertissements en erreur, symboles de compilation, optimisation.',
+            '**Paquet** : identifiant, version, auteurs, description, licence, dépôt, création du paquet à chaque génération.',
+            '**Références** : les projets référencés (ajouter un projet de la solution, retirer) et la liste des paquets NuGet avec leur version.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Chaque valeur vient de MSBuild (le SDK .NET installé) et dit d’où elle vient : **Fichier projet**, un fichier importé comme `Directory.Build.props` (cliquer sur l’étiquette l’ouvre), **Défaut du SDK** ou **Non défini**. Les symboles de compilation, l’optimisation et les avertissements se règlent pour **toutes** les configurations ou pour une seule (Debug, Release).',
+        },
+        {
+          type: 'tip',
+          text: 'Enregistrer écrit la valeur là où elle est définie : dans `Directory.Build.props`, elle change pour tous les projets en dessous. Le bouton **Écrire dans le projet** la garde pour ce projet seul. Les fichiers gardent leur mise en forme et leurs commentaires ; les projets classiques (sans SDK, avec `packages.config`) se modifient aussi.',
+        },
+      ],
+    },
     editor: {
       title: 'Éditeur',
       summary:

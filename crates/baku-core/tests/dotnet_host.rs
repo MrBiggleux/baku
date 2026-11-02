@@ -124,6 +124,28 @@ fn evaluates_projects_with_the_real_host() {
         .any(|i| i.ends_with("Directory.Build.props")));
     assert_eq!(result.projects[1].nullable.as_deref(), Some("enable"));
 
+    // Properties window (issue #33): origin of a value, then a write in the project file.
+    let domain = root.join("src/Shop.Domain/Shop.Domain.csproj");
+    let props = host.project_properties(&domain, None).unwrap();
+    let nullable = props["properties"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "Nullable")
+        .unwrap();
+    assert_eq!(nullable["origin"]["kind"], "import");
+    let written = host
+        .set_project_properties(
+            &domain,
+            None,
+            &serde_json::json!({ "changes": [{ "name": "RootNamespace", "value": "Shop" }] }),
+        )
+        .unwrap();
+    assert_eq!(written["written"].as_array().unwrap().len(), 1);
+    assert!(std::fs::read_to_string(&domain)
+        .unwrap()
+        .contains("<RootNamespace>Shop</RootNamespace>"));
+
     // The cache then serves the same evaluation without the host.
     let cache = EvaluationCache::new(root.join(".cache"), Some(dotnet.sdk_dir()));
     let project = root.join("src/Shop.Api/Shop.Api.csproj");

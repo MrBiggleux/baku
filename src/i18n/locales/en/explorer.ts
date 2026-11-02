@@ -42,7 +42,6 @@ export const explorer: Messages['explorer'] = {
     copyRelativePath: 'Copy relative path',
     copyName: 'Copy name',
     properties: 'Properties',
-    propertiesSoon: 'Coming in v1 (issue #33).',
   },
   newFolderName: 'NewFolder',
   renameLabel: 'New name of {name}',

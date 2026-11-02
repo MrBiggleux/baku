@@ -2,6 +2,7 @@ import { build } from './build';
 import { common } from './common';
 import { debug } from './debug';
 import { dock } from './dock';
+import { dotnet } from './dotnet';
 import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
@@ -21,6 +22,7 @@ export const fr = {
   common,
   debug,
   dock,
+  dotnet,
   editor,
   errors,
   explorer,

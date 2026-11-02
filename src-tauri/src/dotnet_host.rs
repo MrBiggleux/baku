@@ -253,3 +253,64 @@ pub async fn dotnet_stop(app: tauri::AppHandle, tab_id: String) -> Result<(), Er
         .await
         .map_err(internal)
 }
+
+/// Root of a workspace (directory of the solution or project file) and the solution, if it is one.
+fn workspace_of(solution_path: &str) -> (PathBuf, PathBuf, bool) {
+    let solution = PathBuf::from(solution_path);
+    let root = solution.parent().map(Path::to_owned).unwrap_or_default();
+    let is_solution = solution
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("sln") || e.eq_ignore_ascii_case("slnx"));
+    (root, solution, is_solution)
+}
+
+/// Host of a tab for the workspace of `solution_path`, started if needed.
+fn host_for(app: &tauri::AppHandle, tab_id: &str, root: &Path) -> Result<Arc<HostProcess>, Error> {
+    app.state::<DotnetHosts>()
+        .host(tab_id, root, &host_dll(app))
+}
+
+/// Properties of a project (path relative to the workspace root) with where each value comes
+/// from (issue #33): the properties window.
+#[tauri::command]
+pub async fn dotnet_project_properties(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_path: String,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        let host = host_for(&app, &tab_id, &root)?;
+        host.project_properties(
+            &root.join(&project_path),
+            is_solution.then_some(solution.as_path()),
+        )
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Writes properties and project references of a project (`edit`: `changes`, `addReferences`,
+/// `removeReferences`); answers the files written and the properties evaluated again. The
+/// evaluation cache sees the new modification times; the file watcher reports the files.
+#[tauri::command]
+pub async fn dotnet_set_project_properties(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_path: String,
+    edit: serde_json::Value,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        let host = host_for(&app, &tab_id, &root)?;
+        host.set_project_properties(
+            &root.join(&project_path),
+            is_solution.then_some(solution.as_path()),
+            &edit,
+        )
+    })
+    .await
+    .map_err(internal)?
+}

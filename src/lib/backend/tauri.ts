@@ -11,6 +11,8 @@ import type {
   DotnetEvaluation,
   DotnetStatus,
   DownloadProgress,
+  ProjectEditResult,
+  ProjectProperties,
   FileEntry,
   FileMatches,
   FindFilesResult,
@@ -105,6 +107,16 @@ export const tauriBackend: Backend = {
       configuration: configuration ?? null,
     }),
   dotnetStop: (tabId) => invoke<void>('dotnet_stop', { tabId }),
+  // Properties window (issue #33), by the workspace host.
+  projectProperties: (tabId, solutionPath, projectPath) =>
+    invoke<ProjectProperties>('dotnet_project_properties', { tabId, solutionPath, projectPath }),
+  setProjectProperties: (tabId, solutionPath, projectPath, edit) =>
+    invoke<ProjectEditResult>('dotnet_set_project_properties', {
+      tabId,
+      solutionPath,
+      projectPath,
+      edit,
+    }),
   // File watchers, one per main tab (`src-tauri/src/watch.rs`).
   watchWorkspace: (tabId, root) => invoke<void>('watch_start', { tabId, root }),
   unwatchWorkspace: (tabId) => invoke<void>('watch_stop', { tabId }),

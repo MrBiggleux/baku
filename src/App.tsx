@@ -16,10 +16,12 @@ import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
 import { registerDebugCommands } from './lib/debugCommands';
+import { registerProjectCommands } from './lib/projectCommands';
 import { useBreakpoints } from './store/breakpoints';
 import { useDebug } from './store/debug';
 import { useHelp } from './store/help';
 import { useNewFile } from './store/newFile';
+import { useProjectDialogs } from './store/projectDialogs';
 import { useRename } from './store/rename';
 import { useSettings } from './store/settings';
 import { useSettingsDialog } from './store/settingsDialog';
@@ -31,6 +33,8 @@ const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog')
 // "New file" of the explorer (issue #31): templates and their dialog, on first use.
 const NewFileDialog = lazy(() => import('./components/explorer/NewFileDialog'));
 // Rename symbol (issue #41): its preview dialog, on the first rename.
+// Project properties (issue #33): its window, on first use.
+const ProjectDialogs = lazy(() => import('./components/dotnet/ProjectDialogs'));
 const RenameDialog = lazy(() => import('./components/editor/RenameDialog'));
 // Debugging (issue #42): the breakpoint editor and the process picker, on first use.
 const BreakpointDialog = lazy(() => import('./components/debug/BreakpointDialog'));
@@ -52,6 +56,7 @@ export function App() {
   const helpLoaded = useHelp((s) => s.loaded);
   const newFileLoaded = useNewFile((s) => s.loaded);
   const renameLoaded = useRename((s) => s.loaded);
+  const projectDialogsLoaded = useProjectDialogs((s) => s.loaded);
   const editingBreakpoint = useBreakpoints((s) => s.editing !== null);
   const attaching = useDebug((s) => s.attachTab !== null);
 
@@ -59,6 +64,8 @@ export function App() {
   useEffect(registerShellCommands, []);
   // Debugging commands: start, stop, steps, breakpoints (F5, F9, F10… of the keymap).
   useEffect(registerDebugCommands, []);
+  // .NET projects: properties of the current project.
+  useEffect(registerProjectCommands, []);
   // Help commands (F1), and the release notes after an update.
   useEffect(startHelp, []);
 
@@ -94,6 +101,11 @@ export function App() {
       {newFileLoaded && (
         <Suspense fallback={null}>
           <NewFileDialog />
+        </Suspense>
+      )}
+      {projectDialogsLoaded && (
+        <Suspense fallback={null}>
+          <ProjectDialogs />
         </Suspense>
       )}
       {renameLoaded && (

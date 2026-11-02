@@ -43,7 +43,6 @@ export const explorer = {
     copyRelativePath: 'Copier le chemin relatif',
     copyName: 'Copier le nom',
     properties: 'Propriétés',
-    propertiesSoon: 'Arrive en v1 (issue #33).',
   },
   /** Name of a new folder, renamed at once in the tree. */
   newFolderName: 'NouveauDossier',

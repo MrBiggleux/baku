@@ -6,7 +6,8 @@
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import { inAttached, workspaceRoots } from '../lib/locations';
-import type { FsEvent } from '../lib/types';
+import type { FsEvent, Workspace } from '../lib/types';
+import { useDotnet } from './dotnet';
 import { useExplorer } from './explorer';
 import { useSearch } from './search';
 import { errorText, notify } from './toasts';
@@ -100,6 +101,23 @@ export function dispatchFsEvent(event: FsEvent) {
   useSearch.getState().markOutdated(tabId);
   const files = locations(folderId, event.files);
   for (const listener of fileListeners) listener(tabId, workspace.root, files);
+  if (folderId === null) followDotnetFiles(tabId, workspace, event.files);
+}
+
+/** Files whose change can change an MSBuild evaluation (projects, imports, central versions). */
+export const isMsbuildFile = (path: string) =>
+  /\.(cs|fs|vb|es)proj$|\.(props|targets)$/i.test(path);
+
+/**
+ * Edits outside Baku, or by the properties window (issue #33): the projects evaluated again
+ * (the disk cache keeps what did not change).
+ */
+function followDotnetFiles(tabId: string, workspace: Workspace, files: string[] | null) {
+  if (workspace.kind === 'folder') return;
+  if (files === null || files.some(isMsbuildFile)) {
+    const current = useWorkspace.getState().tabs.find((t) => t.id === tabId)?.workspace;
+    if (current) useDotnet.getState().evaluate(tabId, current, true);
+  }
 }
 
 let started = false;

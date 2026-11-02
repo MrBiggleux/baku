@@ -293,6 +293,96 @@ export interface DotnetEvaluation {
   durationMs: number;
 }
 
+// ── Properties window (issue #33): the workspace host's `project/properties` and
+// `project/setProperties` (dotnet/Baku.WorkspaceHost/Model.cs)
+
+/**
+ * Where a property's value comes from: the project file, a file of the workspace it imports
+ * (`Directory.Build.props`…), the SDK (a default), a global or environment property, or nowhere.
+ */
+export type PropertyOriginKind = 'project' | 'import' | 'sdk' | 'global' | 'environment' | 'none';
+
+export interface PropertyOrigin {
+  kind: PropertyOriginKind;
+  /** Absolute path of the defining file. */
+  file?: string;
+  /** 1-based line of the definition. */
+  line?: number;
+  /** Conditions of the definition (element and property group). */
+  condition?: string;
+}
+
+/** A property in one configuration. */
+export interface PropertyValue {
+  /** Evaluated value. */
+  value?: string;
+  /** Text written in the defining file of the workspace (`$(DefineConstants);FOO`): what is edited. */
+  raw?: string;
+  origin: PropertyOrigin;
+}
+
+/** A property of the window; `configurations` for those that depend on the build type. */
+export interface ProjectProperty extends PropertyValue {
+  name: string;
+  configurations?: Record<string, PropertyValue>;
+}
+
+export interface ProjectReferenceInfo {
+  /** Relative to the project directory, `/` separators. */
+  path: string;
+  /** Written in the project file (removable), not in an import. */
+  inProject: boolean;
+}
+
+export interface ProjectPackage {
+  name: string;
+  version?: string;
+  central: boolean;
+  implicit: boolean;
+}
+
+/** Properties of a project (`dotnet_project_properties`). */
+export interface ProjectProperties {
+  /** Absolute path of the project file. */
+  path: string;
+  /** SDK-style project; a legacy one (`packages.config`…) is edited too. */
+  sdkStyle: boolean;
+  sdk?: string;
+  /** Build types (`Debug`, `Release`…). */
+  configurations: string[];
+  properties: ProjectProperty[];
+  projectReferences: ProjectReferenceInfo[];
+  packages: ProjectPackage[];
+  /** Packages read from `packages.config`. */
+  packagesConfig: boolean;
+  /** Files of the workspace imported by the project, absolute. */
+  imports: string[];
+  durationMs: number;
+}
+
+/** One property to write: `value` null removes it; `configuration`: that build type only. */
+export interface PropertyChange {
+  name: string;
+  value: string | null;
+  configuration?: string;
+  /** File to write to (absolute: the project or one of its imports); where it is defined when absent. */
+  file?: string;
+}
+
+/** What the window saves (`dotnet_set_project_properties`). */
+export interface ProjectEdit {
+  changes: PropertyChange[];
+  /** Project references to add / remove, relative to the project directory. */
+  addReferences: string[];
+  removeReferences: string[];
+}
+
+/** Answer of a save: files written (absolute) and the properties evaluated again. */
+export interface ProjectEditResult {
+  written: string[];
+  properties: ProjectProperties;
+}
+
 // ── Tasks, builds and output (issues #21, #22, #23, `baku_core::process`, `baku_core::tasks`) ──
 
 /** Colours of a part of an output line (UTF-16 units): `AnsiSpan` of `@bestiaire/log-render`. */

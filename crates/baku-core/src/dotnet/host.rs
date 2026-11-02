@@ -200,6 +200,40 @@ impl HostProcess {
         )
     }
 
+    /// Properties of a project with their origin (`project/properties`, issue #33); passed to
+    /// the UI as they are (shapes: `Model.cs`, `src/lib/types.ts` `ProjectProperties`).
+    pub fn project_properties(
+        &self,
+        project: &Path,
+        solution_path: Option<&Path>,
+    ) -> Result<Value, Error> {
+        self.call(
+            "project/properties",
+            json!({ "path": project, "solutionPath": solution_path }),
+            Duration::from_secs(90),
+        )
+    }
+
+    /// Writes properties and project references (`project/setProperties`); `edit` holds
+    /// `changes`, `addReferences`, `removeReferences`. Answers the files written and the
+    /// properties evaluated again.
+    pub fn set_project_properties(
+        &self,
+        project: &Path,
+        solution_path: Option<&Path>,
+        edit: &Value,
+    ) -> Result<Value, Error> {
+        let mut params = json!({ "path": project, "solutionPath": solution_path });
+        if let (Some(target), Some(source)) = (params.as_object_mut(), edit.as_object()) {
+            for key in ["changes", "addReferences", "removeReferences"] {
+                if let Some(value) = source.get(key) {
+                    target.insert(key.to_owned(), value.clone());
+                }
+            }
+        }
+        self.call("project/setProperties", params, Duration::from_secs(90))
+    }
+
     /// Asks the host to stop (`shutdown`, `exit`), then kills it if it is still there after
     /// two seconds. Called when the tab closes, when Baku exits, and on drop.
     pub fn stop(&self) {

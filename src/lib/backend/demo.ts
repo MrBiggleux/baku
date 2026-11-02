@@ -11,6 +11,7 @@ import { generatedSolution } from './demoGenerated';
 import { demoTerminal } from './demoTerminal';
 import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
+import { demoProjectProperties, demoSetProjectProperties } from './demoProjects';
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
@@ -188,6 +189,11 @@ export const demoBackend: Backend = {
   evaluateProjects: (tabId, solutionPath, projectPaths) =>
     demoEvaluateProjects(tabId, solutionPath, projectPaths),
   dotnetStop: demoDotnetStop,
+  // Properties window (demoProjects.ts).
+  projectProperties: (_tabId, solutionPath, projectPath) =>
+    demoProjectProperties(solutionPath, projectPath),
+  setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
+    demoSetProjectProperties(solutionPath, projectPath, edit),
   // Simulated file watcher (demoWatch.ts).
   watchWorkspace: demoWatch.watch,
   unwatchWorkspace: demoWatch.unwatch,

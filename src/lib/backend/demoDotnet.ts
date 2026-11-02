@@ -173,3 +173,18 @@ export async function demoEvaluateProjects(
 export async function demoDotnetStop(tabId: string): Promise<void> {
   running.delete(tabId);
 }
+
+/** The simulated evaluation of a project, for its properties window (demoProjects.ts). */
+export function demoEvaluationOf(root: string, path: string): EvaluatedProject | undefined {
+  return (
+    EVALUATIONS[root]?.[path] ??
+    (root === GENERATED_ROOT ? project(path, { targetFrameworks: ['net9.0'] }) : undefined)
+  );
+}
+
+/** A project changed by the demo (properties saved, new project): its next evaluations follow. */
+export function patchDemoEvaluation(root: string, path: string, patch: Partial<EvaluatedProject>) {
+  const projects = (EVALUATIONS[root] ??= {});
+  const current = projects[path] ?? project(path, { targetFrameworks: ['net9.0'] });
+  projects[path] = { ...current, ...patch };
+}

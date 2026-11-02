@@ -1,0 +1,428 @@
+/*
+ * Demo engine: the properties window (issue #33) of the simulated .NET workspace host. Properties are read from the demo project files and
+ * `Directory.Build.props` (their property groups, with the SDK's defaults behind), and saving
+ * edits those texts as the host would (the watcher reports them, an open `.csproj` reloads).
+ */
+import type {
+  ProjectEdit,
+  ProjectEditResult,
+  ProjectProperties,
+  ProjectProperty,
+  PropertyOriginKind,
+  PropertyValue,
+} from '../types';
+import { DEMO_FILES } from './demoData';
+import { demoEvaluationOf, patchDemoEvaluation } from './demoDotnet';
+import { demoContent, setContent } from './demoFs';
+import { demoFilesChanged } from './demoWatch';
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Properties of the window (as `ProjectProperties.DefaultNames` of the host). */
+const NAMES = [
+  'AssemblyName',
+  'RootNamespace',
+  'OutputType',
+  'StartupObject',
+  'TargetFramework',
+  'TargetFrameworks',
+  'Configurations',
+  'Nullable',
+  'ImplicitUsings',
+  'LangVersion',
+  'TreatWarningsAsErrors',
+  'WarningsAsErrors',
+  'NoWarn',
+  'DefineConstants',
+  'Optimize',
+  'PackageId',
+  'Version',
+  'Authors',
+  'Description',
+  'PackageLicenseExpression',
+  'RepositoryUrl',
+  'GeneratePackageOnBuild',
+];
+const PER_CONFIGURATION = new Set([
+  'DefineConstants',
+  'Optimize',
+  'TreatWarningsAsErrors',
+  'WarningsAsErrors',
+  'NoWarn',
+]);
+const PROPS = 'Directory.Build.props';
+
+// ── The property groups of a project file ─────────────────────────────────────────────────
+
+interface Group {
+  /** Index of `<PropertyGroup`, of the start of its content, and of `</PropertyGroup>`. */
+  start: number;
+  body: number;
+  end: number;
+  /** Build type of a `'$(Configuration)' == 'X'` condition, '' unconditioned, null any other. */
+  configuration: string | null;
+}
+
+/** Configuration of a condition, as the host's `ConfigurationOf`. */
+function configurationOf(condition: string | undefined): string | null {
+  if (!condition) return '';
+  const match =
+    /^\s*'\s*\$\(Configuration\)\s*(\|\s*\$\(Platform\)\s*)?'\s*==\s*'([^'|]+)(\|[^']*)?'\s*$/i.exec(
+      condition,
+    );
+  return match ? match[2].trim() : null;
+}
+
+function groups(text: string): Group[] {
+  const out: Group[] = [];
+  const pattern = /<PropertyGroup(?:\s+Condition="([^"]*)")?\s*>/g;
+  for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
+    const end = text.indexOf('</PropertyGroup>', m.index);
+    if (end < 0) break;
+    out.push({
+      start: m.index,
+      body: m.index + m[0].length,
+      end,
+      configuration: configurationOf(m[1]),
+    });
+  }
+  return out;
+}
+
+const lineAt = (text: string, index: number) => text.slice(0, index).split('\n').length;
+
+/** Definitions of a property in a file: value, line, configuration ('' for all). */
+function definitions(text: string, name: string) {
+  const out: { raw: string; line: number; configuration: string }[] = [];
+  for (const group of groups(text)) {
+    if (group.configuration === null) continue;
+    const pattern = new RegExp(`<${name}>([^<]*)</${name}>`, 'g');
+    const body = text.slice(group.body, group.end);
+    for (let m = pattern.exec(body); m; m = pattern.exec(body))
+      out.push({
+        raw: unescape(m[1]),
+        line: lineAt(text, group.body + m.index),
+        configuration: group.configuration,
+      });
+  }
+  return out;
+}
+
+const escape = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const unescape = (value: string) =>
+  value.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+/** Sets, or removes (`value` null), a property in a file: every configuration or one. */
+function setProperty(
+  text: string,
+  name: string,
+  value: string | null,
+  configuration?: string,
+): string {
+  const element = new RegExp(`\\n[ \\t]*<${name}>[^<]*</${name}>[^\\n]*`);
+  const wanted = (g: Group) =>
+    configuration === undefined ? g.configuration !== null : g.configuration === configuration;
+  // From the end, so that the indices of the groups before stay right.
+  let found = false;
+  for (const group of groups(text).reverse()) {
+    if (!wanted(group)) continue;
+    const body = text.slice(group.body, group.end);
+    if (!element.test(body)) continue;
+    found ||= group.configuration === (configuration ?? '');
+    const next =
+      value === null
+        ? body.replace(element, '')
+        : body.replace(
+            new RegExp(`<${name}>[^<]*</${name}>`),
+            `<${name}>${escape(value)}</${name}>`,
+          );
+    text = text.slice(0, group.body) + next + text.slice(group.end);
+  }
+  text = dropEmptyGroups(text);
+  if (found || value === null) return text;
+  const target = groups(text).find((g) => g.configuration === (configuration ?? ''));
+  const line = `    <${name}>${escape(value)}</${name}>\n  `;
+  if (target) {
+    const before = text.slice(0, target.end).replace(/[ \t]*$/, '');
+    return `${before}${line}${text.slice(target.end)}`;
+  }
+  // A new group after the last one (first in the file if there is none).
+  const condition = configuration ? ` Condition="'$(Configuration)' == '${configuration}'"` : '';
+  const block = `\n  <PropertyGroup${condition}>\n${line}</PropertyGroup>`;
+  const last = groups(text).at(-1);
+  const at = last ? last.end + '</PropertyGroup>'.length : text.indexOf('>') + 1;
+  return text.slice(0, at) + block + text.slice(at);
+}
+
+function dropEmptyGroups(text: string): string {
+  return text.replace(/\n[ \t]*<PropertyGroup[^>]*>\s*<\/PropertyGroup>/g, '');
+}
+
+/** Renames the unconditioned `from` element (single ↔ multi-targeting), as the host. */
+function rename(text: string, from: string, to: string): string {
+  if (definitions(text, to).some((d) => d.configuration === '')) return text;
+  return text.replace(new RegExp(`<${from}>([^<]*)</${from}>`), `<${to}>$1</${to}>`);
+}
+
+/** `..\X\X.csproj` items of a project file, `/` separators. */
+function references(text: string): string[] {
+  return [...text.matchAll(/<ProjectReference\s+Include="([^"]+)"/g)].map((m) =>
+    m[1].replace(/\\/g, '/'),
+  );
+}
+
+function addReference(text: string, reference: string): string {
+  const include = reference.replace(/\//g, '\\');
+  const line = `    <ProjectReference Include="${include}" />\n  `;
+  const existing =
+    /<ItemGroup>(?:(?!<\/ItemGroup>)[\s\S])*<ProjectReference[\s\S]*?(<\/ItemGroup>)/.exec(text);
+  if (existing) {
+    const end = existing.index + existing[0].length - '</ItemGroup>'.length;
+    return `${text.slice(0, end).replace(/[ \t]*$/, '')}${line}${text.slice(end)}`;
+  }
+  const end = text.lastIndexOf('</Project>');
+  return `${text.slice(0, end)}  <ItemGroup>\n${line}</ItemGroup>\n${text.slice(end)}`;
+}
+
+function removeReference(text: string, reference: string): string {
+  const same = (include: string) =>
+    include.replace(/\\/g, '/').toLowerCase() === reference.replace(/\\/g, '/').toLowerCase();
+  const next = text.replace(
+    /\n[ \t]*<ProjectReference\s+Include="([^"]+)"\s*\/>/g,
+    (line, include: string) => (same(include) ? '' : line),
+  );
+  return next.replace(/\n[ \t]*<ItemGroup>\s*<\/ItemGroup>/g, '');
+}
+
+// ── Values and origins ────────────────────────────────────────────────────────────────────
+
+const nameOf = (path: string) =>
+  path
+    .split('/')
+    .pop()!
+    .replace(/\.\w+proj$/, '');
+
+/** What the SDK defines when the files do not. */
+function sdkDefault(
+  name: string,
+  project: string,
+  sdk: string,
+  configuration: string,
+): string | undefined {
+  switch (name) {
+    case 'AssemblyName':
+    case 'RootNamespace':
+    case 'PackageId':
+    case 'Authors':
+      return nameOf(project);
+    case 'OutputType':
+      return sdk.endsWith('.Web') ? 'Exe' : 'Library';
+    case 'Configurations':
+      return 'Debug;Release';
+    case 'Version':
+      return '1.0.0';
+    case 'Optimize':
+      return configuration === 'Release' ? 'true' : 'false';
+    case 'DefineConstants':
+      return `TRACE;${configuration.toUpperCase()};NET;NET9_0;NETCOREAPP`;
+    case 'NoWarn':
+      return '1701;1702';
+    case 'GeneratePackageOnBuild':
+      return 'false';
+    case 'LangVersion':
+      return '13.0';
+    default:
+      return undefined;
+  }
+}
+
+interface Files {
+  root: string;
+  project: string;
+  projectText: string;
+  props?: string;
+}
+
+/** A property in one configuration: the project, then `Directory.Build.props`, then the SDK. */
+function describe(files: Files, sdk: string, name: string, configuration: string): PropertyValue {
+  const layers: { kind: PropertyOriginKind; path: string; text: string | undefined }[] = [
+    { kind: 'project', path: files.project, text: files.projectText },
+    { kind: 'import', path: PROPS, text: files.props },
+  ];
+  const fallback = sdkDefault(name, files.project, sdk, configuration);
+  const resolve = (index: number): PropertyValue => {
+    for (let i = index; i < layers.length; i++) {
+      const { kind, path, text } = layers[i];
+      if (!text) continue;
+      const found = definitions(text, name).filter(
+        (d) => d.configuration === '' || d.configuration === configuration,
+      );
+      const definition = found.find((d) => d.configuration === configuration) ?? found.at(-1);
+      if (!definition) continue;
+      const below = resolve(i + 1).value ?? '';
+      const value = definition.raw
+        .replace(new RegExp(`\\$\\(${name}\\)`, 'gi'), below)
+        .replace(/^;+/, '');
+      return {
+        value: value || undefined,
+        raw: definition.raw,
+        origin: {
+          kind,
+          file: `${files.root}/${path}`,
+          line: definition.line,
+          ...(definition.configuration
+            ? { condition: `'$(Configuration)' == '${definition.configuration}'` }
+            : {}),
+        },
+      };
+    }
+    return fallback === undefined
+      ? { origin: { kind: 'none' } }
+      : {
+          value: fallback,
+          origin: {
+            kind: 'sdk',
+            file: '/usr/share/dotnet/sdk/9.0.306/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.Sdk.targets',
+          },
+        };
+  };
+  return resolve(0);
+}
+
+async function filesOf(root: string, project: string): Promise<Files> {
+  const projectText = await demoContent(root, project);
+  if (projectText === undefined) throw { code: 'not-found', subject: project };
+  const props = DEMO_FILES[root]?.some((f) => f.path === PROPS)
+    ? await demoContent(root, PROPS)
+    : undefined;
+  return { root, project, projectText, props };
+}
+
+function read(files: Files): ProjectProperties {
+  const sdk = /<Project\s+Sdk="([^"]+)"/.exec(files.projectText)?.[1];
+  const configurations = ['Debug', 'Release'];
+  const properties: ProjectProperty[] = NAMES.map((name) => {
+    const main = describe(files, sdk ?? '', name, 'Debug');
+    return {
+      name,
+      ...main,
+      ...(PER_CONFIGURATION.has(name)
+        ? {
+            configurations: Object.fromEntries(
+              configurations.map((c) => [c, describe(files, sdk ?? '', name, c)]),
+            ),
+          }
+        : {}),
+    };
+  });
+  const evaluation = demoEvaluationOf(files.root, files.project);
+  return {
+    path: `${files.root}/${files.project}`,
+    sdkStyle: !!sdk,
+    sdk,
+    configurations,
+    properties,
+    projectReferences: references(files.projectText).map((path) => ({ path, inProject: true })),
+    packages: (evaluation?.packageReferences ?? []).map((p) => ({ ...p })),
+    packagesConfig: false,
+    imports: files.props ? [`${files.root}/${PROPS}`] : [],
+    durationMs: 180,
+  };
+}
+
+const rootOf = (solutionPath: string) => solutionPath.split('/').slice(0, -1).join('/');
+
+export async function demoProjectProperties(
+  solutionPath: string,
+  project: string,
+): Promise<ProjectProperties> {
+  await sleep(350);
+  return read(await filesOf(rootOf(solutionPath), project));
+}
+
+export async function demoSetProjectProperties(
+  solutionPath: string,
+  project: string,
+  edit: ProjectEdit,
+): Promise<ProjectEditResult> {
+  await sleep(300);
+  const root = rootOf(solutionPath);
+  const files = await filesOf(root, project);
+  const texts = new Map<string, string>([[project, files.projectText]]);
+  if (files.props !== undefined) texts.set(PROPS, files.props);
+  const relative = (file: string) =>
+    file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
+  // Where each change goes: the file asked, where it is defined (for its configuration), the project.
+  const target = (name: string, configuration: string | undefined, file: string | undefined) => {
+    if (file) {
+      const path = relative(file);
+      if (!texts.has(path))
+        throw {
+          code: 'dotnet-host-failed',
+          subject: 'project/setProperties',
+          detail: `not a file of this project: ${file}`,
+        };
+      return path;
+    }
+    const origin = describe(files, '', name, configuration ?? 'Debug').origin;
+    if (origin.kind !== 'import') return project;
+    return configuration && !origin.condition ? project : PROPS;
+  };
+  const planned = edit.changes.map((c) => ({
+    ...c,
+    path: target(c.name, c.configuration, c.file),
+  }));
+  for (const change of planned) {
+    const counterpart =
+      change.name === 'TargetFramework'
+        ? 'TargetFrameworks'
+        : change.name === 'TargetFrameworks'
+          ? 'TargetFramework'
+          : null;
+    if (
+      counterpart &&
+      change.value !== null &&
+      planned.some((o) => o.name === counterpart && o.value === null && o.path === change.path)
+    )
+      texts.set(change.path, rename(texts.get(change.path)!, counterpart, change.name));
+  }
+  for (const change of planned)
+    texts.set(
+      change.path,
+      setProperty(texts.get(change.path)!, change.name, change.value, change.configuration),
+    );
+  let projectText = texts.get(project)!;
+  for (const reference of edit.removeReferences)
+    projectText = removeReference(projectText, reference);
+  for (const reference of edit.addReferences)
+    if (!references(projectText).some((r) => r.toLowerCase() === reference.toLowerCase()))
+      projectText = addReference(projectText, reference);
+  texts.set(project, projectText);
+
+  const written: string[] = [];
+  for (const [path, text] of texts) {
+    const before = path === project ? files.projectText : files.props;
+    if (text === before) continue;
+    setContent(root, path, text);
+    written.push(`${root}/${path}`);
+  }
+  demoFilesChanged(root, written.map(relative));
+  const properties = read({ ...files, projectText, props: texts.get(PROPS) });
+  // The explorer's Dependencies node and frameworks follow at the next evaluation.
+  const value = (name: string) => properties.properties.find((p) => p.name === name)?.value;
+  const frameworks = (value('TargetFrameworks') ?? value('TargetFramework') ?? '')
+    .split(';')
+    .filter(Boolean);
+  patchDemoEvaluation(root, project, {
+    targetFrameworks: frameworks,
+    targetFramework: frameworks.length === 1 ? frameworks[0] : undefined,
+    projectReferences: properties.projectReferences.map((r) => r.path),
+    assemblyName: value('AssemblyName'),
+    rootNamespace: value('RootNamespace'),
+    outputType: value('OutputType'),
+    langVersion: value('LangVersion'),
+    nullable: value('Nullable'),
+  });
+  return { written, properties };
+}

@@ -227,6 +227,36 @@ export const sr: HelpContent = {
         },
       ],
     },
+    projects: {
+      title: 'Svojstva projekta',
+      summary: 'Svojstva projekta, kao u Rideru: aplikacija, bildovanje, paket i reference.',
+      keywords:
+        'svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Desni klik na C#, F# ili Visual Basic projekat u prikazu **Rešenje**, **Svojstva** (i „Projekat: svojstva…“ u paleti, {key:commandPalette}): otvara se prozor svojstava projekta, kao u Rideru.',
+        },
+        { type: 'h', text: 'Svojstva projekta' },
+        {
+          type: 'list',
+          items: [
+            '**Aplikacija**: ime asemblija, korenski imenski prostor, tip izlaza, početni objekat.',
+            '**Bildovanje**: ciljni frejmvorci (više njih: višestruko ciljanje), konfiguracije, nullable referentni tipovi, implicitni using-i, verzija jezika, upozorenja kao greške, simboli prevođenja, optimizacija.',
+            '**Paket**: identifikator, verzija, autori, opis, licenca, repozitorijum, pravljenje paketa pri bildovanju.',
+            '**Reference**: referencirani projekti (dodaj projekat rešenja, ukloni) i spisak NuGet paketa sa verzijama.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Svaka vrednost dolazi iz MSBuild-a (instaliranog .NET SDK-a) i kaže odakle potiče: **Fajl projekta**, uvezeni fajl kao `Directory.Build.props` (klik na oznaku ga otvara), **Podrazumevano (SDK)** ili **Nije postavljeno**. Simboli prevođenja, optimizacija i upozorenja podešavaju se za **sve** konfiguracije ili za jednu (Debug, Release).',
+        },
+        {
+          type: 'tip',
+          text: 'Čuvanje upisuje vrednost tamo gde je definisana: u `Directory.Build.props` se menja za sve projekte ispod njega. Dugme **Upiši u projekat** je zadržava samo za ovaj projekat. Fajlovi zadržavaju formatiranje i komentare; menjaju se i klasični projekti (bez SDK-a, sa `packages.config`).',
+        },
+      ],
+    },
     editor: {
       title: 'Uređivač',
       summary: 'Kartice fajlova, pregled, isticanje, čuvanje, idi na fajl, nazad i napred.',

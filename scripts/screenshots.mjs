@@ -675,6 +675,25 @@ scenarios.debug = async () => {
   await page.close();
 };
 
+// Project properties (issue #33): the Build section of Contoso.Shop.Api, values with their
+// origin (project file, Directory.Build.props, SDK default), per configuration.
+scenarios.properties = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Api').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Propriétés' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.getByRole('tab', { name: 'Génération' }).waitFor({ timeout: 10000 });
+  await page.getByRole('tab', { name: 'Génération' }).click();
+  await page.getByRole('radio', { name: 'Release' }).click();
+  await page.waitForTimeout(500);
+  await shot(page, 'properties-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

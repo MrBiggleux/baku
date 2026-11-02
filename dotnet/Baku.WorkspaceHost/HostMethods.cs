@@ -6,7 +6,8 @@ namespace Baku.WorkspaceHost;
 
 /// <summary>
 /// Methods of the workspace host (docs/ARCHITECTURE.md, ".NET workspace host"):
-/// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>;
+/// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>,
+/// <c>project/properties</c> and <c>project/setProperties</c> (issue #33);
 /// <c>shutdown</c>, <c>exit</c> and <c>$/cancelRequest</c> are handled by <see cref="JsonRpcServer"/>.
 /// </summary>
 internal static class HostMethods
@@ -36,6 +37,10 @@ internal static class HostMethods
         },
         ["project/evaluateMany"] = async (parameters, cancellationToken) =>
             await ProjectEvaluator.EvaluateManyAsync(Parse<EvaluateManyParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        ["project/properties"] = async (parameters, cancellationToken) =>
+            await ProjectProperties.ReadAsync(Parse<PropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        ["project/setProperties"] = async (parameters, cancellationToken) =>
+            await ProjectProperties.WriteAsync(Parse<SetPropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
     };
 
     internal static InitializeResult Initialize()

@@ -228,6 +228,36 @@ export const en: HelpContent = {
         },
       ],
     },
+    projects: {
+      title: 'Project properties',
+      summary: 'Properties of a project, as in Rider: application, build, package and references.',
+      keywords:
+        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Right click on a C#, F# or Visual Basic project of the **Solution** view, **Properties** (also “Project: properties…” in the palette, {key:commandPalette}): the properties window of the project opens, as in Rider.',
+        },
+        { type: 'h', text: 'Project properties' },
+        {
+          type: 'list',
+          items: [
+            '**Application**: assembly name, root namespace, output type, startup object.',
+            '**Build**: target frameworks (several: multi-targeting), configurations, nullable reference types, implicit usings, language version, warnings as errors, compilation symbols, optimization.',
+            '**Package**: id, version, authors, description, license, repository, package generated on build.',
+            '**References**: the referenced projects (add a project of the solution, remove) and the list of NuGet packages with their versions.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Each value comes from MSBuild (the installed .NET SDK) and says where it comes from: **Project file**, an imported file such as `Directory.Build.props` (clicking the badge opens it), **SDK default** or **Not set**. Compilation symbols, optimization and warnings are set for **all** configurations or for one (Debug, Release).',
+        },
+        {
+          type: 'tip',
+          text: 'Saving writes the value where it is defined: in `Directory.Build.props`, it changes for every project below it. The **Write in the project** button keeps it for this project only. Files keep their formatting and comments; classic projects (without SDK, with `packages.config`) are edited too.',
+        },
+      ],
+    },
     editor: {
       title: 'Editor',
       summary: 'File tabs, preview, highlighting, saving, go to file and back / forward.',

@@ -9,6 +9,9 @@ import type {
   DotnetEvaluation,
   DotnetStatus,
   DownloadProgress,
+  ProjectEdit,
+  ProjectEditResult,
+  ProjectProperties,
   FileEntry,
   FindFilesResult,
   FsEvent,
@@ -163,6 +166,27 @@ export interface Backend {
   ): Promise<DotnetEvaluation>;
   /** Stops the workspace host of a tab (the tab was closed). */
   dotnetStop(tabId: string): Promise<void>;
+  /**
+   * Properties of a project (path relative to the workspace root) for its properties window
+   * (issue #33): evaluated values and where each one is defined, per configuration for those
+   * that depend on it. Starts the host of the tab if needed.
+   */
+  projectProperties(
+    tabId: string,
+    solutionPath: string,
+    projectPath: string,
+  ): Promise<ProjectProperties>;
+  /**
+   * Writes properties and project references with MSBuild's construction API (formatting and
+   * comments kept), where each property is defined or in the project; answers the properties
+   * evaluated again. The watcher reports the files written.
+   */
+  setProjectProperties(
+    tabId: string,
+    solutionPath: string,
+    projectPath: string,
+    edit: ProjectEdit,
+  ): Promise<ProjectEditResult>;
   /**
    * Watches the workspace of a main tab (issues #14, #16): changes on disk come through
    * `onFsEvent`, in batches (300 ms of quiet, 2 s at most). No effect if the tab already

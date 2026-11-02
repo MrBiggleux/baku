@@ -46,6 +46,7 @@ import { useEditors } from '../../store/editors';
 import { recordNavigation } from '../../store/navigationHistory';
 import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
+import { useProjectDialogs } from '../../store/projectDialogs';
 
 const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
   build: Hammer,
@@ -264,12 +265,12 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         '-',
         ...paths(path),
         '-',
-        {
-          label: t('explorer.menu.properties'),
-          icon: <Settings2 size={ICON} />,
-          disabled: true,
-          tip: t('explorer.menu.propertiesSoon'),
-        },
+        row.projectKind &&
+          isEvaluable(row.projectKind) && {
+            label: t('explorer.menu.properties'),
+            icon: <Settings2 size={ICON} />,
+            onClick: () => useProjectDialogs.getState().openProperties({ tabId, project: path }),
+          },
       ];
     }
     case 'folder':

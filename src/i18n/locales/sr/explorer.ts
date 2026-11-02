@@ -43,7 +43,6 @@ export const explorer: Messages['explorer'] = {
     copyRelativePath: 'Kopiraj relativnu putanju',
     copyName: 'Kopiraj ime',
     properties: 'Svojstva',
-    propertiesSoon: 'Stiže u v1 (issue #33).',
   },
   newFolderName: 'NovaFascikla',
   renameLabel: 'Novo ime za {name}',

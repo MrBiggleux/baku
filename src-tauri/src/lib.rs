@@ -89,6 +89,9 @@ pub fn run() {
             dotnet_host::dotnet_status,
             dotnet_host::dotnet_evaluate_projects,
             dotnet_host::dotnet_stop,
+            // Properties window (issue #33).
+            dotnet_host::dotnet_project_properties,
+            dotnet_host::dotnet_set_project_properties,
             watch::watch_start,
             watch::watch_stop,
             watch::files_find,

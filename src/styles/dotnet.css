@@ -1,0 +1,227 @@
+/* Properties window of a project (issue #33). */
+
+.project-properties .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: min(560px, calc(var(--modal-h, 640px) - 120px));
+}
+.props-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.props-top .select {
+  min-width: 280px;
+}
+.props-sdk {
+  font-size: 12px;
+}
+.props-note {
+  margin: 0;
+}
+.props-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 4px;
+}
+.props-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 14px;
+}
+.props-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+.props-tab {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.props-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.props-tab.selected {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.props-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.props-panel {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.props-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.props-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.props-label {
+  display: flex;
+  flex-direction: column;
+  padding-top: 5px;
+}
+.props-name {
+  font-size: 11px;
+}
+.props-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.props-control > .input,
+.props-control > .select {
+  width: 100%;
+}
+.props-control > .switch {
+  margin-top: 5px;
+}
+.props-hint {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.props-origin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-top: 4px;
+}
+.origin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 200px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.origin-badge {
+  cursor: pointer;
+}
+button.origin-badge:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.origin-badge.import {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.origin-badge.project {
+  color: var(--text);
+}
+.origin-badge.none,
+.origin-badge.sdk {
+  border-style: dashed;
+}
+.origin-badge:focus-visible,
+.props-target:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.props-target {
+  font-size: 11px;
+}
+.props-target.active {
+  color: var(--accent);
+}
+.frameworks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.frameworks-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.framework-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  font-size: 12px;
+}
+.frameworks-add,
+.props-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.frameworks-add > :first-child {
+  flex: 1;
+}
+.props-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+.props-heading:first-child {
+  margin-top: 0;
+}
+.props-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.props-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.props-list li.ignored {
+  opacity: 0.6;
+}
+.props-list .strong {
+  font-weight: 600;
+}
+.props-add {
+  margin-bottom: 8px;
+}
+.props-add .select {
+  min-width: 260px;
+}

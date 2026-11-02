@@ -94,3 +94,81 @@ internal sealed record EvaluatedProject(
     ItemCounts? Items = null,
     IReadOnlyList<string>? Imports = null,
     long DurationMs = 0);
+
+// ── Project properties (issue #33): `project/properties`, `project/setProperties` ──────────
+
+/// <summary>Parameters of <c>project/properties</c>.</summary>
+/// <param name="Path">Project file: absolute, or relative to the solution directory (or the working directory).</param>
+/// <param name="Names">Properties to read; the properties of the window when absent.</param>
+internal sealed record PropertiesParams(string Path, string? SolutionPath = null, IReadOnlyList<string>? Names = null);
+
+/// <summary>Where the value of a property comes from.</summary>
+/// <param name="Kind"><c>project</c> (the project file), <c>import</c> (a file of the workspace:
+/// <c>Directory.Build.props</c>…), <c>sdk</c> (the SDK, MSBuild or a NuGet package: a default),
+/// <c>global</c> (a global property), <c>environment</c>, <c>none</c> (not defined).</param>
+/// <param name="File">Absolute path of the file that defines it (<c>project</c>, <c>import</c>, <c>sdk</c>).</param>
+/// <param name="Line">Line of the definition in <paramref name="File"/>, 1-based.</param>
+/// <param name="Condition">Conditions of the definition (element and property group), joined with <c>and</c>.</param>
+internal sealed record PropertyOrigin(string Kind, string? File = null, int? Line = null, string? Condition = null);
+
+/// <summary>A property in one configuration.</summary>
+/// <param name="Value">Evaluated value; absent when empty.</param>
+/// <param name="Raw">Text written in the defining file (<c>$(DefineConstants);FOO</c>), for a
+/// definition in a file of the workspace (project or import); what the window edits.</param>
+internal sealed record PropertyValue(string? Value, string? Raw, PropertyOrigin Origin);
+
+/// <summary>A property of the window: its value in the default configuration, and per
+/// configuration for those that usually depend on it (<c>DefineConstants</c>, <c>Optimize</c>…).</summary>
+internal sealed record PropertyInfo(
+    string Name,
+    string? Value,
+    string? Raw,
+    PropertyOrigin Origin,
+    IReadOnlyDictionary<string, PropertyValue>? Configurations = null);
+
+/// <summary>A project reference.</summary>
+/// <param name="Path">Relative to the project directory, <c>/</c> separators, as written.</param>
+/// <param name="InProject">Written in the project file (removable there), not in an import.</param>
+internal sealed record ReferenceInfo(string Path, bool InProject);
+
+/// <summary>A package of a legacy project's <c>packages.config</c>, or a <c>PackageReference</c>.</summary>
+internal sealed record PackageInfo(string Name, string? Version, bool Central = false, bool Implicit = false);
+
+/// <summary>Result of <c>project/properties</c>.</summary>
+/// <param name="SdkStyle">An SDK-style project (<c>&lt;Project Sdk="…"&gt;</c>); legacy projects too can be edited.</param>
+/// <param name="Configurations">Build types of the project (<c>Configurations</c>, or those its conditions name).</param>
+/// <param name="Imports">Files of the workspace imported by the project (where a value may come from), absolute.</param>
+/// <param name="PackagesConfig">Packages come from <c>packages.config</c> (legacy project).</param>
+internal sealed record ProjectPropertiesResult(
+    string Path,
+    bool SdkStyle,
+    string? Sdk,
+    IReadOnlyList<string> Configurations,
+    IReadOnlyList<PropertyInfo> Properties,
+    IReadOnlyList<ReferenceInfo> ProjectReferences,
+    IReadOnlyList<PackageInfo> Packages,
+    bool PackagesConfig,
+    IReadOnlyList<string> Imports,
+    long DurationMs);
+
+/// <summary>One property to write.</summary>
+/// <param name="Value">New text (MSBuild syntax, as written in the file); <c>null</c> removes the definition.</param>
+/// <param name="Configuration">Only for this build type (a conditioned property group); every
+/// configuration when absent (the unconditioned definition, and those conditioned on a configuration).</param>
+/// <param name="File">File to write to (the project or one of its imports); where the property is
+/// defined (in the workspace) when absent, else the project file.</param>
+internal sealed record PropertyChange(string Name, string? Value, string? Configuration = null, string? File = null);
+
+/// <summary>Parameters of <c>project/setProperties</c>.</summary>
+/// <param name="AddReferences">Project references to add: paths relative to the project directory, or absolute.</param>
+/// <param name="RemoveReferences">Project references to remove (as in <see cref="ReferenceInfo.Path"/>).</param>
+internal sealed record SetPropertiesParams(
+    string Path,
+    IReadOnlyList<PropertyChange>? Changes = null,
+    IReadOnlyList<string>? AddReferences = null,
+    IReadOnlyList<string>? RemoveReferences = null,
+    string? SolutionPath = null);
+
+/// <summary>Result of <c>project/setProperties</c>: the files written, and the properties evaluated again.</summary>
+internal sealed record SetPropertiesResult(IReadOnlyList<string> Written, ProjectPropertiesResult Properties);
+
