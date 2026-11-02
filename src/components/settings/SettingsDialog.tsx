@@ -41,6 +41,7 @@ import { useSettingsDialog, type SettingsSection } from '../../store/settingsDia
 import { Modal } from '../Modal';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
+import { UpdateSettings } from '../updates/UpdateSettings';
 
 const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'general', icon: <SlidersHorizontal size={16} /> },
@@ -469,6 +470,7 @@ function About() {
       {info && <p className="faint">{t('common.version', { version: info.version })}</p>}
       <p className="faint">{t('settings.aboutLicence')}</p>
       <p className="faint">{t('settings.aboutIcons')}</p>
+      <UpdateSettings />
     </div>
   );
 }

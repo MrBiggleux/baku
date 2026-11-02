@@ -20,6 +20,16 @@ pub enum ErrorCode {
     Io,
     /// Unexpected failure; `detail` says more.
     Internal,
+    /// Network failure (connection, HTTP status); `subject` is the host.
+    Network,
+    /// The server did not answer in time; `subject` is the host.
+    Timeout,
+    /// Update impossible (manifest, download, installer launch); `detail` says more.
+    UpdateFailed,
+    /// Downloaded installer whose size or SHA-256 differs from the manifest; `subject` is its name.
+    UpdateChecksum,
+    /// Update signature missing or invalid while a public key is compiled in.
+    UpdateSignature,
 }
 
 /// Error returned by the engine and sent as is to the UI.

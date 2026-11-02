@@ -9,6 +9,11 @@ export const errors: Messages['errors'] = {
   cancelled: 'Operacija otkazana ({subject}).',
   io: 'Čitanje ili pisanje nije moguće: {subject}.',
   internal: 'Interna greška ({subject}).',
+  network: 'Mrežna greška ({subject}).',
+  timeout: '{subject} ne odgovara (isteklo vreme).',
+  'update-failed': 'Ažuriranje nije uspelo ({subject}).',
+  'update-checksum': 'Preuzeti fajl ({subject}) ne odgovara objavljenom: nije instaliran.',
+  'update-signature': 'Potpis ažuriranja nedostaje ili nije ispravan ({subject}).',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -16,5 +21,10 @@ export const errors: Messages['errors'] = {
     cancelled: 'Operacija otkazana.',
     io: 'Greška pri čitanju ili pisanju.',
     internal: 'Interna greška.',
+    network: 'Mrežna greška.',
+    timeout: 'Server ne odgovara (isteklo vreme).',
+    'update-failed': 'Ažuriranje nije uspelo.',
+    'update-checksum': 'Preuzeti fajl ne odgovara objavljenom: nije instaliran.',
+    'update-signature': 'Potpis ažuriranja nedostaje ili nije ispravan: nije instalirano.',
   },
 };

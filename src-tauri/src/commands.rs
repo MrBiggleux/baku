@@ -51,3 +51,41 @@ pub async fn files_list(
     .await
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
+
+/// Newer Baku version on the downloads website (`None`: up to date); prereleases if asked.
+#[tauri::command]
+pub async fn update_check(
+    prerelease: bool,
+) -> Result<Option<crate::updater::UpdateInfo>, baku_core::Error> {
+    crate::updater::check(prerelease).await
+}
+
+/// Downloads and checks (digest, signature) the installer of `version`; progress is sent on
+/// the `on_progress` channel.
+#[tauri::command]
+pub async fn update_download(
+    version: String,
+    on_progress: tauri::ipc::Channel<crate::updater::DownloadProgress>,
+) -> Result<(), baku_core::Error> {
+    // At most one message every 100 ms (a chunk is a few kilobytes), and always the last one.
+    // (A mutex rather than a `Cell`: the command's future must be `Send`.)
+    let last = std::sync::Mutex::new(None::<std::time::Instant>);
+    crate::updater::download(&version, |received, total| {
+        let now = std::time::Instant::now();
+        let Ok(mut last) = last.lock() else { return };
+        let due = last.is_none_or(|t| now.duration_since(t).as_millis() >= 100);
+        if due || received >= total {
+            *last = Some(now);
+            let _ = on_progress.send(crate::updater::DownloadProgress { received, total });
+        }
+    })
+    .await
+}
+
+/// Launches the downloaded installer (Baku closes then restarts), or opens it.
+#[tauri::command]
+pub fn update_install(
+    app: tauri::AppHandle,
+) -> Result<crate::updater::InstallOutcome, baku_core::Error> {
+    crate::updater::install(&app)
+}

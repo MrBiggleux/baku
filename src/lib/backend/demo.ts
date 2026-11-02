@@ -11,6 +11,19 @@ import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Demo: size and notes of the version "published" on the downloads website. */
+const DEMO_UPDATE_SIZE = 38_412_288;
+const DEMO_UPDATE_NOTES = `### Features
+
+* **explorer:** solution explorer with the projects of a .sln or .slnx
+* **app:** automatic updates from the Bestiaire website
+
+### Bug fixes
+
+* **shell:** the window opens at its last size and position`;
+
 export const demoBackend: Backend = {
   appInfo: async () => structuredClone(info),
   // No-op in the browser: the browser's own zoom (Ctrl +) plays that role.
@@ -37,5 +50,36 @@ export const demoBackend: Backend = {
     return [...names]
       .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
       .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
+  },
+  // Demo (as Gitsune's): a newer version is always published (a prerelease if asked), so that
+  // the badge, the dialog and the download progress can be seen and captured.
+  checkUpdate: async (prerelease) => {
+    await sleep(700);
+    const version = prerelease ? '0.2.0-beta.1' : '0.2.0';
+    return {
+      current: __APP_VERSION__,
+      version,
+      date: '2026-11-16',
+      notes: DEMO_UPDATE_NOTES,
+      prerelease,
+      file: { name: `Baku_${version}_x64-setup.exe`, size: DEMO_UPDATE_SIZE },
+      signed: true,
+      installs: true,
+      pageUrl: 'https://bestiaire-apps.runasp.net/#/',
+    };
+  },
+  downloadUpdate: async (_version, onProgress) => {
+    for (let i = 1; i <= 20; i++) {
+      await sleep(120);
+      onProgress({ received: Math.round((DEMO_UPDATE_SIZE * i) / 20), total: DEMO_UPDATE_SIZE });
+    }
+  },
+  // Demo: nothing is installed; a real installation would close Baku.
+  installUpdate: async () => {
+    await sleep(400);
+    return 'opened';
+  },
+  openUrl: async (url) => {
+    window.open(url, '_blank', 'noopener');
   },
 };

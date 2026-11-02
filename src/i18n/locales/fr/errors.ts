@@ -8,6 +8,12 @@ export const errors = {
   cancelled: 'Opération annulée ({subject}).',
   io: 'Lecture ou écriture impossible : {subject}.',
   internal: 'Erreur interne ({subject}).',
+  network: 'Erreur réseau ({subject}).',
+  timeout: '{subject} ne répond pas (délai dépassé).',
+  'update-failed': 'La mise à jour a échoué ({subject}).',
+  'update-checksum':
+    'Le fichier téléchargé ({subject}) ne correspond pas à celui publié : il n’a pas été installé.',
+  'update-signature': 'La signature de la mise à jour manque ou n’est pas valide ({subject}).',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -16,5 +22,12 @@ export const errors = {
     cancelled: 'Opération annulée.',
     io: 'Erreur de lecture ou d’écriture.',
     internal: 'Erreur interne.',
+    network: 'Erreur réseau.',
+    timeout: 'Le serveur ne répond pas (délai dépassé).',
+    'update-failed': 'La mise à jour a échoué.',
+    'update-checksum':
+      'Le fichier téléchargé ne correspond pas à celui publié : il n’a pas été installé.',
+    'update-signature':
+      'La signature de la mise à jour manque ou n’est pas valide : elle n’a pas été installée.',
   },
 };

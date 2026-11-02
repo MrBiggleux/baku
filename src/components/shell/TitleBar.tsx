@@ -2,6 +2,7 @@ import { FileCode2, FolderOpen, Settings } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useSettingsDialog } from '../../store/settingsDialog';
 import { PanelsMenu } from '../dock/PanelsMenu';
+import { UpdateBadge } from '../updates/UpdateBadge';
 import { openWorkspaceWithDialog } from './openWorkspace';
 import { WorkspaceTabs } from './WorkspaceTabs';
 
@@ -31,6 +32,7 @@ export function TitleBar() {
         <FileCode2 size={16} />
       </button>
       <PanelsMenu />
+      <UpdateBadge />
       <button
         type="button"
         className="icon-btn"

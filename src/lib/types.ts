@@ -47,3 +47,30 @@ export interface FileEntry {
   /** Excluded by `.gitignore` (listed only when ignored files are shown). */
   ignored: boolean;
 }
+
+/** Newer Baku version published on the downloads website (Bestiaire), `update_check`. */
+export interface UpdateInfo {
+  current: string;
+  version: string;
+  date: string | null;
+  /** Release notes (Markdown). */
+  notes: string;
+  prerelease: boolean;
+  /** Installer for this system; `null`: nothing to download here (website page). */
+  file: { name: string; size: number } | null;
+  /** The installer will be checked by signature (on top of its SHA-256 digest). */
+  signed: boolean;
+  /** In-place installation then restart (Windows, AppImage); otherwise the file is opened. */
+  installs: boolean;
+  pageUrl: string;
+}
+
+/** Download progress of an update (`update_download` channel), in bytes. */
+export interface DownloadProgress {
+  received: number;
+  /** 0 when unknown. */
+  total: number;
+}
+
+/** Outcome of the installation: restart, or file opened by the system. */
+export type InstallOutcome = 'restarting' | 'opened';

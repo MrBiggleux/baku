@@ -1,4 +1,11 @@
-import type { AppInfo, FileEntry, Workspace } from '../types';
+import type {
+  AppInfo,
+  DownloadProgress,
+  FileEntry,
+  InstallOutcome,
+  UpdateInfo,
+  Workspace,
+} from '../types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -29,6 +36,14 @@ export interface Backend {
     exclusions: string[],
     showIgnored: boolean,
   ): Promise<FileEntry[]>;
+  /** Newer Baku version on the Bestiaire website (`null`: up to date); prereleases if asked. */
+  checkUpdate(prerelease: boolean): Promise<UpdateInfo | null>;
+  /** Downloads and checks (digest, signature) the installer of `version` found by the last check. */
+  downloadUpdate(version: string, onProgress: (progress: DownloadProgress) => void): Promise<void>;
+  /** Launches the downloaded installer (Baku closes and restarts), or opens it. */
+  installUpdate(): Promise<InstallOutcome>;
+  /** Opens an `https://` address in the default browser. */
+  openUrl(url: string): Promise<void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

@@ -80,6 +80,18 @@ scenarios.settings = async () => {
   await page.close();
 };
 
+// Updates: title bar badge (the demo always publishes a newer version, found 20 s after launch)
+// and the update window.
+scenarios.updates = async () => {
+  const page = await session('dark');
+  const badge = page.locator('.update-badge');
+  await badge.waitFor({ timeout: 30_000 });
+  await badge.click();
+  await page.waitForTimeout(600);
+  await shot(page, 'updates');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

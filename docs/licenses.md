@@ -25,6 +25,9 @@ Status legend: ✅ allowed · ⚠️ allowed with conditions · ⛔ excluded · 
 | Mermaid                                    | Diagrams                              | MIT              | ✅     |                                                                                                         |
 | Microsoft.VisualStudio.SolutionPersistence | sln / slnx in the sidecar             | MIT              | ✅     |                                                                                                         |
 | Microsoft.Build.Locator                    | MSBuild from the installed SDK        | MIT              | ✅     | MSBuild itself is not redistributed                                                                     |
+| reqwest (rustls)                           | Updates: manifest and download        | MIT / Apache-2.0 | ✅     | rustls: Apache-2.0 / ISC / MIT                                                                          |
+| semver, sha2, base64                       | Updates: versions, SHA-256 digest     | MIT / Apache-2.0 | ✅     |                                                                                                         |
+| minisign-verify                            | Updates: installer signature          | MIT              | ✅     |                                                                                                         |
 
 ## Downloaded on first use (ADR 0003)
 
