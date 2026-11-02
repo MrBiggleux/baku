@@ -1,5 +1,5 @@
 import { MotionConfig } from 'motion/react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { ConfirmHost } from './components/ConfirmHost';
 import { DragGhost } from './components/DragGhost';
@@ -11,11 +11,18 @@ import { Dock } from './components/dock/Dock';
 import { StatusBar } from './components/shell/StatusBar';
 import { TitleBar } from './components/shell/TitleBar';
 import { WorkspaceHome } from './components/shell/WorkspaceHome';
+import { startHelp } from './help/commands';
 import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
+import { useHelp } from './store/help';
 import { useSettings } from './store/settings';
 import { useActiveTab } from './store/workspace';
+
+// React tip: `lazy` loads the help (dialog and texts) on its first opening, not at start-up.
+const HelpDialog = lazy(() =>
+  import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
+);
 
 /** Application shell: title bar, dock panels around the centre (start page until the editor), status bar. */
 export function App() {
@@ -26,9 +33,12 @@ export function App() {
   const animations = useAnimations();
   const language = useSettings((s) => s.language);
   const tab = useActiveTab();
+  const helpLoaded = useHelp((s) => s.loaded);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
+  // Help commands (F1), and the release notes after an update.
+  useEffect(startHelp, []);
 
   // The document language follows the UI language (screen readers, hyphenation).
   useEffect(() => {
@@ -54,6 +64,11 @@ export function App() {
       <ContextMenu />
       <CommandPalette />
       <TooltipLayer />
+      {helpLoaded && (
+        <Suspense fallback={null}>
+          <HelpDialog />
+        </Suspense>
+      )}
     </MotionConfig>
   );
 }

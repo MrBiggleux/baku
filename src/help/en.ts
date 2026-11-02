@@ -1,0 +1,257 @@
+import type { HelpContent } from './types';
+
+/** Help in English (same topics and same blocks as fr.ts, the reference). */
+export const en: HelpContent = {
+  gestures: [
+    ['Close a workspace tab', 'middle click, or Del on the tab'],
+    ['Move from tab to tab (workspaces, panels)', 'left and right arrows'],
+    ['Menu of a tab or a panel', 'right click, Menu key or Shift+F10'],
+    ['Resize a zone or a group of panels', 'drag the handle, or its arrows'],
+    ['Default size of a zone', 'double-click on the handle'],
+    ['Close a window, a menu or the palette', 'Esc'],
+  ],
+  topics: {
+    start: {
+      title: 'Getting started',
+      summary: 'Open a folder, a solution or a project, and find your way around the start page.',
+      keywords:
+        'open folder solution sln slnx csproj project start page recent start-up demo status bar',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku is a free, fast and local development environment for **.NET** and the **web**. Everything stays on your machine: your workspaces, your settings and your panel layout.',
+        },
+        { type: 'h', text: 'Open a workspace' },
+        {
+          type: 'steps',
+          items: [
+            'Click **Open folder** to work on any folder, or **Open solution or project** to pick a `.sln`, `.slnx` or `.csproj` file. Both buttons are on the start page and in the title bar.',
+            'The workspace opens in its own [tab](#tabs): its name, its path and useful shortcuts are shown in the centre.',
+            'The **status bar**, at the bottom, shows the kind of workspace (folder, solution, project), its name, the number of projects and the build configuration.',
+          ],
+        },
+        { type: 'h', text: 'Start page' },
+        {
+          type: 'list',
+          items: [
+            'It is shown in an empty tab: at the first start, or after {key:newWorkspaceTab}.',
+            '**Recent**: the last workspaces opened, with their path and opening date. A click reopens one; the cross removes it from the list (nothing is deleted on disk).',
+            'The installed version is shown under the name of Baku; what is new is in the [release notes](#releases).',
+          ],
+        },
+        { type: 'h', text: 'Demo mode' },
+        {
+          type: 'p',
+          text: 'Run in a browser rather than as an application, Baku works in **demo mode**: the workspaces are simulated (Contoso.Shop, Fabrikam.Logging…) and the open buttons are disabled. Open a workspace from the **Recent** list to discover the interface.',
+        },
+        {
+          type: 'tip',
+          text: 'The code editor comes in a later version: for now, the centre of the window presents the open workspace. Every action is also in the [command palette](#commands) ({key:commandPalette}).',
+        },
+      ],
+    },
+    tabs: {
+      title: 'Workspace tabs',
+      summary: 'One tab per workspace, at the top of the window, reopened at start-up.',
+      keywords:
+        'tab tabs new close next previous reorder drag middle click restore start-up solution',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Each workspace (folder, solution or project) has its **tab** in the title bar, like projects in Rider. Opening a workspace that is already open simply brings back its tab: never two tabs for the same solution.',
+        },
+        { type: 'h', text: 'Open and close' },
+        {
+          type: 'list',
+          items: [
+            '**New tab**: the **+** button right of the tabs, or {key:newWorkspaceTab}. It shows the [start page](#start); the workspace you open there takes its place.',
+            '**Close**: the cross of the tab, a **middle click**, or {key:closeWorkspaceTab} for the active tab. Closing the last tab leaves the start page.',
+            '**Right click** on a tab: new tab, close this tab, close the others.',
+            '**Next tab**: {key:nextWorkspaceTab}; **previous**: {key:previousWorkspaceTab}.',
+          ],
+        },
+        { type: 'h', text: 'Reorder' },
+        {
+          type: 'p',
+          text: '**Drag** a tab to the left or the right: a marker shows where it will be dropped.',
+        },
+        { type: 'h', text: 'With the keyboard' },
+        {
+          type: 'list',
+          items: [
+            'The **left and right arrows** move from tab to tab when one of them has the focus.',
+            '**Del** closes the focused tab; the **Menu key** or **Shift+F10** opens its menu.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Open tabs are **reopened at start-up**, in the same order, with the same active tab; each workspace is read again to take into account the files changed meanwhile.',
+        },
+      ],
+    },
+    panels: {
+      title: 'Panels',
+      summary:
+        'Explorer, Search, Output, Terminal…: dockable panels around the centre, arranged the way you like.',
+      keywords:
+        'panel panels dock docking layout zone group drag guides resize collapse explorer search outline output errors error list terminal tasks reset',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The tools of Baku are **panels** docked around the centre: on the left, on the right, at the bottom (under the centre) or at the very bottom (full width). Several panels of a zone share a group of tabs, or several groups side by side or stacked, as in Visual Studio.',
+        },
+        {
+          type: 'table',
+          head: ['Panel', 'Default place', 'Available'],
+          rows: [
+            ['Explorer', 'left', 'milestone M1'],
+            ['Search', 'left', 'milestone M2'],
+            ['Outline', 'right (closed)', 'milestone M3'],
+            ['Output', 'bottom', 'milestone M2'],
+            ['Error List', 'bottom', 'milestone M2'],
+            ['Terminal', 'bottom', 'milestone M2'],
+            ['Tasks', 'bottom', 'milestone M2'],
+          ],
+        },
+        {
+          type: 'p',
+          text: 'The panels are already in place and can be arranged freely; until their content is ready, they show the milestone that brings it.',
+        },
+        { type: 'h', text: 'Show or close' },
+        {
+          type: 'list',
+          items: [
+            'The **Panels** button, on the right of the title bar, lists every panel: a check mark for the open ones, and their zone. The menu stays open to toggle several of them.',
+            'Shortcuts: Explorer {key:toggleSidebar}, Output {key:togglePanel}, Search {key:findInFiles}, Terminal {key:newTerminal}. A shortcut shows the panel, or closes it when it is already on screen.',
+            'The [command palette](#commands) offers **Show panel** for each of them.',
+          ],
+        },
+        { type: 'h', text: 'Move a panel' },
+        {
+          type: 'steps',
+          items: [
+            '**Drag** the tab of the panel: **guides** appear on the edges of the window and in the middle of each group.',
+            'Drop it on an edge guide to dock it in that zone, or on a group guide to **add it as a tab** or create a **new group** on the left, the right, above or below.',
+            'Without dragging: **right click** on the tab (or **Shift+F10**) to dock it elsewhere, show it apart, close it or collapse its zone.',
+          ],
+        },
+        { type: 'h', text: 'Resize' },
+        {
+          type: 'list',
+          items: [
+            'Drag the **handle** between a zone and the centre, or between two groups; with the keyboard, focus it and use the arrows.',
+            'Double-click on a handle: default size of the zone, or half-and-half between two groups.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The layout is kept from one session to the next. **Default layout**, at the bottom of the Panels menu or in the palette, puts every panel back in its place.',
+        },
+      ],
+    },
+    commands: {
+      title: 'Command palette',
+      summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',
+      keywords: 'palette command commands search action shortcut keyboard',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **command palette** gathers the actions of Baku: open a workspace, manage the tabs, show a panel, open the help… Each command shows its shortcut when it has one.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Open it with {key:commandPalette} (the same shortcut closes it).',
+            'Type a few letters: they need not follow each other, accents and case are ignored, and word starts count more ("sp" finds **Show panel**).',
+            'Pick with the arrows, then **Enter**; **Esc** closes the palette.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Without a query, the commands are sorted by group: Workspace, View, Help.',
+            'A command that is not available (for example **Next tab** with a single tab) is not offered.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Every shortcut is listed in [Keyboard shortcuts](#shortcuts).',
+        },
+      ],
+    },
+    appearance: {
+      title: 'Appearance and language',
+      summary:
+        'Light and dark themes, accent colour, density, text size, animations and interface language.',
+      keywords:
+        'theme themes dark light system darcula one dark nord solarized github visual studio intellij high contrast accent colour color density font size text zoom focus animations motion language french english serbian settings',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The appearance is set in the **Settings** ({key:settings}), **Appearance** and **Accessibility** sections. Every change applies at once.',
+        },
+        { type: 'h', text: 'Themes' },
+        {
+          type: 'list',
+          items: [
+            '**Mode**: System (follows the light or dark setting of your system), Dark or Light. A theme is chosen for each mode.',
+            '**Dark themes**: Baku dark, Darcula, One Dark, Nord, Solarized dark, GitHub dark, Visual Studio dark, High contrast dark.',
+            '**Light themes**: Baku light, IntelliJ light, GitHub light, Solarized light, Visual Studio light, High contrast light.',
+            '**System high contrast**: when macOS or Windows asks for more contrast, the high contrast theme replaces the chosen one.',
+          ],
+        },
+        { type: 'h', text: 'Colours and comfort' },
+        {
+          type: 'list',
+          items: [
+            '**Accent colour**: the theme’s own or a custom colour, for buttons, selection and focus. High contrast themes keep theirs.',
+            '**Density**: row height in trees and lists (compact, normal or comfortable).',
+            '**Code font and size**: for the editor, the terminal and the diffs.',
+            '**Text size**: enlarges the whole interface, text, icons and spacing.',
+          ],
+        },
+        { type: 'h', text: 'Accessibility' },
+        {
+          type: 'list',
+          items: [
+            'Everything works with the keyboard; **Stronger focus** draws a thick outline around the active element.',
+            '**Animations**: turn them off here; they are also off when the system asks to reduce motion.',
+          ],
+        },
+        { type: 'h', text: 'Language' },
+        {
+          type: 'p',
+          text: 'Baku speaks **French**, **English** and **Serbian** (Latin). At the first start, it takes the system language when available, otherwise English; changing it in the Settings is immediate, help included.',
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Keyboard shortcuts',
+      summary: 'The shortcuts of Baku, with the keys of your system.',
+      keywords: 'shortcut shortcuts keyboard keys combination gesture keybinding',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Shortcuts are shown with the keys of your system: Ctrl on Windows and Linux, ⌘ on macOS.',
+        },
+        { type: 'shortcuts' },
+        {
+          type: 'tip',
+          text: 'Some shortcuts are reserved for features to come (save, close a file, go to file): they have no effect yet.',
+        },
+      ],
+    },
+    releases: {
+      title: 'Release notes',
+      summary: 'The new features and fixes of each version of Baku.',
+      keywords: 'version versions new features fixes changes update changelog what’s new',
+      blocks: [
+        {
+          type: 'p',
+          text: 'After an update, Baku shows these notes once at start-up; **Close and don’t show again** skips them for the next versions. They remain available here.',
+        },
+        { type: 'releases' },
+      ],
+    },
+  },
+};

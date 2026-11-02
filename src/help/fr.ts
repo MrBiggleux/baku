@@ -1,0 +1,258 @@
+import type { HelpContent } from './types';
+
+/** Help in French (reference language: same topics and same blocks in en.ts and sr.ts). */
+export const fr: HelpContent = {
+  gestures: [
+    ['Fermer un onglet d’espace de travail', 'clic du milieu, ou Suppr sur l’onglet'],
+    ['Passer d’un onglet à l’autre (espaces de travail, panneaux)', 'flèches gauche et droite'],
+    ['Menu d’un onglet ou d’un panneau', 'clic droit, touche Menu ou Maj+F10'],
+    ['Redimensionner une zone ou un groupe de panneaux', 'glisser la poignée, ou ses flèches'],
+    ['Taille d’origine d’une zone', 'double-clic sur la poignée'],
+    ['Fermer une fenêtre, un menu ou la palette', 'Échap'],
+  ],
+  topics: {
+    start: {
+      title: 'Premiers pas',
+      summary:
+        'Ouvrir un dossier, une solution ou un projet, et se repérer dans la page d’accueil.',
+      keywords:
+        'ouvrir dossier solution sln slnx csproj projet accueil récents démarrage démonstration démo barre d’état',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku est un environnement de développement libre, rapide et local pour **.NET** et le **Web**. Tout reste sur votre machine : vos espaces de travail, vos réglages et votre disposition des panneaux.',
+        },
+        { type: 'h', text: 'Ouvrir un espace de travail' },
+        {
+          type: 'steps',
+          items: [
+            'Cliquez sur **Ouvrir un dossier** pour travailler sur un dossier quelconque, ou sur **Ouvrir une solution ou un projet** pour choisir un fichier `.sln`, `.slnx` ou `.csproj`. Les deux boutons sont sur la page d’accueil et dans la barre de titre.',
+            'L’espace de travail s’ouvre dans son propre [onglet](#tabs) : son nom, son chemin et les raccourcis utiles s’affichent au centre.',
+            'La **barre d’état**, en bas, rappelle le type d’espace (dossier, solution, projet), son nom, le nombre de projets et la configuration de build.',
+          ],
+        },
+        { type: 'h', text: 'Page d’accueil' },
+        {
+          type: 'list',
+          items: [
+            'Elle s’affiche dans un onglet vide : au premier démarrage, ou après {key:newWorkspaceTab}.',
+            '**Récents** : les derniers espaces de travail ouverts, avec leur chemin et la date d’ouverture. Un clic les rouvre ; la croix les retire de la liste (sans rien supprimer sur le disque).',
+            'La version installée est indiquée sous le nom de Baku ; ses nouveautés sont dans les [notes de version](#releases).',
+          ],
+        },
+        { type: 'h', text: 'Mode démonstration' },
+        {
+          type: 'p',
+          text: 'Lancé dans un navigateur plutôt que comme application, Baku fonctionne en **mode démonstration** : les espaces de travail sont simulés (Contoso.Shop, Fabrikam.Logging…) et les boutons d’ouverture sont désactivés. Ouvrez un espace de la liste **Récents** pour découvrir l’interface.',
+        },
+        {
+          type: 'tip',
+          text: 'L’éditeur de code arrive dans une prochaine version : pour l’instant, le centre de la fenêtre présente l’espace de travail ouvert. Toutes les actions sont aussi dans la [palette de commandes](#commands) ({key:commandPalette}).',
+        },
+      ],
+    },
+    tabs: {
+      title: 'Onglets des espaces de travail',
+      summary: 'Un onglet par espace de travail, en haut de la fenêtre, rouverts au démarrage.',
+      keywords:
+        'onglet onglets nouvel fermer suivant précédent réordonner glisser clic du milieu restaurer démarrage solution',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Chaque espace de travail (dossier, solution ou projet) a son **onglet** dans la barre de titre, comme les projets dans Rider. Ouvrir un espace déjà ouvert ramène simplement à son onglet : jamais deux onglets pour la même solution.',
+        },
+        { type: 'h', text: 'Ouvrir et fermer' },
+        {
+          type: 'list',
+          items: [
+            '**Nouvel onglet** : le bouton **+** à droite des onglets, ou {key:newWorkspaceTab}. Il affiche la [page d’accueil](#start) ; l’espace que vous y ouvrez prend sa place.',
+            '**Fermer** : la croix de l’onglet, un **clic du milieu**, ou {key:closeWorkspaceTab} pour l’onglet actif. Fermer le dernier onglet laisse la page d’accueil.',
+            '**Clic droit** sur un onglet : nouvel onglet, fermer cet onglet, fermer les autres.',
+            '**Onglet suivant** : {key:nextWorkspaceTab} ; **précédent** : {key:previousWorkspaceTab}.',
+          ],
+        },
+        { type: 'h', text: 'Réorganiser' },
+        {
+          type: 'p',
+          text: '**Glissez** un onglet vers la gauche ou la droite : un repère montre où il sera déposé.',
+        },
+        { type: 'h', text: 'Au clavier' },
+        {
+          type: 'list',
+          items: [
+            'Les **flèches gauche et droite** passent d’un onglet à l’autre quand l’un d’eux a le focus.',
+            '**Suppr** ferme l’onglet qui a le focus ; la **touche Menu** ou **Maj+F10** ouvre son menu.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les onglets ouverts sont **rouverts au démarrage**, dans le même ordre, avec le même onglet actif ; chaque espace de travail est relu pour tenir compte des fichiers modifiés entre-temps.',
+        },
+      ],
+    },
+    panels: {
+      title: 'Panneaux',
+      summary:
+        'Explorateur, Recherche, Sortie, Terminal… : des panneaux ancrables autour du centre, à disposer à votre goût.',
+      keywords:
+        'panneau panneaux ancrer ancrage disposition zone groupe glisser guides redimensionner replier explorateur recherche structure sortie erreurs terminal tâches réinitialiser',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les outils de Baku sont des **panneaux** ancrés autour du centre : à gauche, à droite, en bas (sous le centre) ou tout en bas (sur toute la largeur). Plusieurs panneaux d’une zone se partagent un groupe d’onglets, ou plusieurs groupes côte à côte ou superposés, comme dans Visual Studio.',
+        },
+        {
+          type: 'table',
+          head: ['Panneau', 'Place d’origine', 'Disponible'],
+          rows: [
+            ['Explorateur', 'à gauche', 'jalon M1'],
+            ['Recherche', 'à gauche', 'jalon M2'],
+            ['Structure', 'à droite (fermé)', 'jalon M3'],
+            ['Sortie', 'en bas', 'jalon M2'],
+            ['Liste d’erreurs', 'en bas', 'jalon M2'],
+            ['Terminal', 'en bas', 'jalon M2'],
+            ['Tâches', 'en bas', 'jalon M2'],
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Les panneaux sont déjà en place et se disposent librement ; tant que leur contenu n’est pas prêt, ils indiquent le jalon qui l’apporte.',
+        },
+        { type: 'h', text: 'Afficher ou fermer' },
+        {
+          type: 'list',
+          items: [
+            'Le bouton **Panneaux**, à droite de la barre de titre, liste tous les panneaux : une coche pour ceux qui sont ouverts, et leur zone. Le menu reste ouvert pour en basculer plusieurs.',
+            'Raccourcis : Explorateur {key:toggleSidebar}, Sortie {key:togglePanel}, Recherche {key:findInFiles}, Terminal {key:newTerminal}. Un raccourci affiche le panneau, ou le ferme s’il est déjà à l’écran.',
+            'La [palette de commandes](#commands) propose **Afficher le panneau** pour chacun.',
+          ],
+        },
+        { type: 'h', text: 'Déplacer un panneau' },
+        {
+          type: 'steps',
+          items: [
+            '**Glissez** l’onglet du panneau : des **guides** apparaissent sur les bords de la fenêtre et au centre de chaque groupe.',
+            'Lâchez-le sur un guide de bord pour l’ancrer dans cette zone, ou sur un guide de groupe pour l’**ajouter en onglet** ou créer un **nouveau groupe** à gauche, à droite, au-dessus ou en dessous.',
+            'Sans glisser : **clic droit** sur l’onglet (ou **Maj+F10**) pour l’ancrer ailleurs, l’afficher à part, le fermer ou replier sa zone.',
+          ],
+        },
+        { type: 'h', text: 'Redimensionner' },
+        {
+          type: 'list',
+          items: [
+            'Glissez la **poignée** entre une zone et le centre, ou entre deux groupes ; au clavier, donnez-lui le focus et utilisez les flèches.',
+            'Double-clic sur une poignée : taille d’origine de la zone, ou partage moitié-moitié entre deux groupes.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'La disposition est gardée d’une session à l’autre. **Disposition d’origine**, en bas du menu Panneaux ou dans la palette, remet chaque panneau à sa place.',
+        },
+      ],
+    },
+    commands: {
+      title: 'Palette de commandes',
+      summary: 'Toutes les actions de Baku, à portée de clavier : {key:commandPalette}.',
+      keywords: 'palette commande commandes recherche action raccourci clavier',
+      blocks: [
+        {
+          type: 'p',
+          text: 'La **palette de commandes** réunit les actions de Baku : ouvrir un espace de travail, gérer les onglets, afficher un panneau, ouvrir l’aide… Chaque commande indique son raccourci quand elle en a un.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Ouvrez-la avec {key:commandPalette} (le même raccourci la referme).',
+            'Tapez quelques lettres : elles n’ont pas besoin de se suivre, les accents et les majuscules sont ignorés, et les débuts de mots comptent davantage (« ap » trouve **Afficher le panneau**).',
+            'Choisissez avec les flèches, puis **Entrée** ; **Échap** ferme la palette.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Sans recherche, les commandes sont rangées par groupe : Espace de travail, Affichage, Aide.',
+            'Une commande indisponible (par exemple **Onglet suivant** avec un seul onglet) n’est pas proposée.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Tous les raccourcis sont listés dans [Raccourcis clavier](#shortcuts).',
+        },
+      ],
+    },
+    appearance: {
+      title: 'Apparence et langue',
+      summary:
+        'Thèmes clairs et sombres, couleur d’accent, densité, taille du texte, animations et langue de l’interface.',
+      keywords:
+        'thème thèmes sombre clair système darcula one dark nord solarized github visual studio intellij contraste élevé accent couleur densité police taille texte zoom focus animations mouvement langue français anglais serbe réglages',
+      blocks: [
+        {
+          type: 'p',
+          text: 'L’apparence se règle dans les **Réglages** ({key:settings}), sections **Apparence** et **Accessibilité**. Chaque changement s’applique aussitôt.',
+        },
+        { type: 'h', text: 'Thèmes' },
+        {
+          type: 'list',
+          items: [
+            '**Mode** : Système (suit le réglage clair ou sombre de votre système), Sombre ou Clair. Un thème est choisi pour chaque mode.',
+            '**Thèmes sombres** : Baku sombre, Darcula, One Dark, Nord, Solarized sombre, GitHub sombre, Visual Studio sombre, Contraste élevé sombre.',
+            '**Thèmes clairs** : Baku clair, IntelliJ clair, GitHub clair, Solarized clair, Visual Studio clair, Contraste élevé clair.',
+            '**Contraste élevé du système** : quand macOS ou Windows demande plus de contraste, le thème à contraste élevé remplace celui choisi.',
+          ],
+        },
+        { type: 'h', text: 'Couleurs et confort' },
+        {
+          type: 'list',
+          items: [
+            '**Couleur d’accent** : celle du thème ou une couleur personnalisée, pour les boutons, la sélection et le focus. Les thèmes à contraste élevé gardent la leur.',
+            '**Densité** : hauteur des lignes des arborescences et des listes (compacte, normale ou aérée).',
+            '**Police et taille du code** : pour l’éditeur, le terminal et les différences.',
+            '**Taille du texte** : agrandit toute l’interface, texte, icônes et espacements.',
+          ],
+        },
+        { type: 'h', text: 'Accessibilité' },
+        {
+          type: 'list',
+          items: [
+            'Tout se fait au clavier ; **Focus renforcé** entoure d’un contour épais l’élément actif.',
+            '**Animations** : désactivez-les ici ; elles le sont aussi d’office quand le système demande de réduire les animations.',
+          ],
+        },
+        { type: 'h', text: 'Langue' },
+        {
+          type: 'p',
+          text: 'Baku parle **français**, **anglais** et **serbe** (latin). Au premier démarrage, il prend la langue du système si elle est disponible, sinon l’anglais ; le changement dans les Réglages est immédiat, aide comprise.',
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Raccourcis clavier',
+      summary: 'Les raccourcis de Baku, avec les touches de votre système.',
+      keywords: 'raccourci raccourcis clavier touches combinaison geste',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les raccourcis s’affichent avec les touches de votre système : Ctrl sous Windows et Linux, ⌘ sous macOS.',
+        },
+        { type: 'shortcuts' },
+        {
+          type: 'tip',
+          text: 'Certains raccourcis sont réservés aux fonctions à venir (enregistrer, fermer un fichier, aller au fichier) : ils n’ont pas encore d’effet.',
+        },
+      ],
+    },
+    releases: {
+      title: 'Notes de version',
+      summary: 'Les nouveautés et corrections de chaque version de Baku.',
+      keywords: 'version versions nouveautés corrections changements mise à jour journal changelog',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Après une mise à jour, Baku affiche ces notes une fois au démarrage ; **Fermer et ne plus montrer** l’en dispense pour les versions suivantes. Elles restent consultables ici.',
+        },
+        { type: 'releases' },
+      ],
+    },
+  },
+};

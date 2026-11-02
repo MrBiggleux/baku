@@ -1,0 +1,257 @@
+import type { HelpContent } from './types';
+
+/** Help in Serbian, Latin script (same topics and same blocks as fr.ts, the reference). */
+export const sr: HelpContent = {
+  gestures: [
+    ['Zatvaranje kartice radnog prostora', 'srednji klik, ili Del na kartici'],
+    ['Prelazak sa kartice na karticu (radni prostori, paneli)', 'strelice levo i desno'],
+    ['Meni kartice ili panela', 'desni klik, taster Meni ili Shift+F10'],
+    ['Promena veličine oblasti ili grupe panela', 'prevlačenje ručice, ili njene strelice'],
+    ['Početna veličina oblasti', 'dvoklik na ručicu'],
+    ['Zatvaranje prozora, menija ili palete', 'Esc'],
+  ],
+  topics: {
+    start: {
+      title: 'Prvi koraci',
+      summary: 'Otvaranje fascikle, rešenja ili projekta, i snalaženje na početnoj stranici.',
+      keywords:
+        'otvori otvaranje fascikla rešenje sln slnx csproj projekat početna nedavno pokretanje demo statusna traka',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku je besplatno, brzo i lokalno razvojno okruženje za **.NET** i **veb**. Sve ostaje na vašem računaru: radni prostori, podešavanja i raspored panela.',
+        },
+        { type: 'h', text: 'Otvaranje radnog prostora' },
+        {
+          type: 'steps',
+          items: [
+            'Kliknite na **Otvori fasciklu** da biste radili na bilo kojoj fascikli, ili na **Otvori rešenje ili projekat** da biste izabrali fajl `.sln`, `.slnx` ili `.csproj`. Oba dugmeta su na početnoj stranici i na naslovnoj traci.',
+            'Radni prostor se otvara u sopstvenoj [kartici](#tabs): u sredini se prikazuju njegovo ime, putanja i korisne prečice.',
+            '**Statusna traka**, na dnu, prikazuje vrstu radnog prostora (fascikla, rešenje, projekat), njegovo ime, broj projekata i konfiguraciju builda.',
+          ],
+        },
+        { type: 'h', text: 'Početna stranica' },
+        {
+          type: 'list',
+          items: [
+            'Prikazuje se u praznoj kartici: pri prvom pokretanju, ili posle {key:newWorkspaceTab}.',
+            '**Nedavno**: poslednji otvoreni radni prostori, sa putanjom i datumom otvaranja. Klik ponovo otvara jedan od njih; krstić ga uklanja sa liste (ništa se ne briše sa diska).',
+            'Instalirana verzija je navedena ispod imena Baku; novine su u [beleškama o izdanju](#releases).',
+          ],
+        },
+        { type: 'h', text: 'Demo režim' },
+        {
+          type: 'p',
+          text: 'Pokrenut u pregledaču umesto kao aplikacija, Baku radi u **demo režimu**: radni prostori su simulirani (Contoso.Shop, Fabrikam.Logging…), a dugmad za otvaranje su onemogućena. Otvorite radni prostor sa liste **Nedavno** da biste upoznali interfejs.',
+        },
+        {
+          type: 'tip',
+          text: 'Editor koda stiže u jednoj od sledećih verzija: za sada sredina prozora predstavlja otvoreni radni prostor. Sve radnje su i u [paleti komandi](#commands) ({key:commandPalette}).',
+        },
+      ],
+    },
+    tabs: {
+      title: 'Kartice radnih prostora',
+      summary: 'Jedna kartica po radnom prostoru, na vrhu prozora, ponovo otvorene pri pokretanju.',
+      keywords:
+        'kartica kartice nova zatvori sledeća prethodna redosled prevlačenje srednji klik vraćanje pokretanje rešenje',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Svaki radni prostor (fascikla, rešenje ili projekat) ima svoju **karticu** na naslovnoj traci, kao projekti u Rideru. Otvaranje radnog prostora koji je već otvoren samo vraća njegovu karticu: nikad dve kartice za isto rešenje.',
+        },
+        { type: 'h', text: 'Otvaranje i zatvaranje' },
+        {
+          type: 'list',
+          items: [
+            '**Nova kartica**: dugme **+** desno od kartica, ili {key:newWorkspaceTab}. Prikazuje [početnu stranicu](#start); radni prostor koji tu otvorite zauzima njeno mesto.',
+            '**Zatvaranje**: krstić na kartici, **srednji klik**, ili {key:closeWorkspaceTab} za aktivnu karticu. Zatvaranje poslednje kartice ostavlja početnu stranicu.',
+            '**Desni klik** na karticu: nova kartica, zatvori ovu karticu, zatvori ostale.',
+            '**Sledeća kartica**: {key:nextWorkspaceTab}; **prethodna**: {key:previousWorkspaceTab}.',
+          ],
+        },
+        { type: 'h', text: 'Promena redosleda' },
+        {
+          type: 'p',
+          text: '**Prevucite** karticu ulevo ili udesno: oznaka pokazuje gde će biti spuštena.',
+        },
+        { type: 'h', text: 'Tastaturom' },
+        {
+          type: 'list',
+          items: [
+            '**Strelice levo i desno** prelaze sa kartice na karticu kada je jedna od njih u fokusu.',
+            '**Del** zatvara karticu u fokusu; **taster Meni** ili **Shift+F10** otvara njen meni.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Otvorene kartice se **ponovo otvaraju pri pokretanju**, istim redosledom i sa istom aktivnom karticom; svaki radni prostor se ponovo čita da bi se uzeli u obzir fajlovi izmenjeni u međuvremenu.',
+        },
+      ],
+    },
+    panels: {
+      title: 'Paneli',
+      summary:
+        'Pregledač, Pretraga, Izlaz, Terminal…: paneli usidreni oko sredine, raspoređeni po vašoj želji.',
+      keywords:
+        'panel paneli usidri sidrenje raspored oblast grupa prevlačenje vodiči veličina skupi pregledač pretraga struktura izlaz greške lista grešaka terminal zadaci početni',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Alati Bakua su **paneli** usidreni oko sredine: levo, desno, dole (ispod sredine) ili sasvim dole (celom širinom). Više panela jedne oblasti deli grupu kartica, ili više grupa jednu pored druge ili jednu iznad druge, kao u Visual Studiju.',
+        },
+        {
+          type: 'table',
+          head: ['Panel', 'Početno mesto', 'Dostupno'],
+          rows: [
+            ['Pregledač', 'levo', 'etapa M1'],
+            ['Pretraga', 'levo', 'etapa M2'],
+            ['Struktura', 'desno (zatvoren)', 'etapa M3'],
+            ['Izlaz', 'dole', 'etapa M2'],
+            ['Lista grešaka', 'dole', 'etapa M2'],
+            ['Terminal', 'dole', 'etapa M2'],
+            ['Zadaci', 'dole', 'etapa M2'],
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Paneli su već na mestu i slobodno se raspoređuju; dok njihov sadržaj nije spreman, prikazuju etapu koja ga donosi.',
+        },
+        { type: 'h', text: 'Prikazivanje i zatvaranje' },
+        {
+          type: 'list',
+          items: [
+            'Dugme **Paneli**, desno na naslovnoj traci, navodi sve panele: kvačica za otvorene i njihova oblast. Meni ostaje otvoren da biste uključili ili isključili više njih.',
+            'Prečice: Pregledač {key:toggleSidebar}, Izlaz {key:togglePanel}, Pretraga {key:findInFiles}, Terminal {key:newTerminal}. Prečica prikazuje panel, ili ga zatvara ako je već na ekranu.',
+            '[Paleta komandi](#commands) nudi **Prikaži panel** za svaki od njih.',
+          ],
+        },
+        { type: 'h', text: 'Premeštanje panela' },
+        {
+          type: 'steps',
+          items: [
+            '**Prevucite** karticu panela: **vodiči** se pojavljuju na ivicama prozora i u sredini svake grupe.',
+            'Spustite je na vodič ivice da biste je usidrili u toj oblasti, ili na vodič grupe da biste je **dodali kao karticu** ili napravili **novu grupu** levo, desno, iznad ili ispod.',
+            'Bez prevlačenja: **desni klik** na karticu (ili **Shift+F10**) da biste je usidrili drugde, prikazali zasebno, zatvorili ili skupili njenu oblast.',
+          ],
+        },
+        { type: 'h', text: 'Promena veličine' },
+        {
+          type: 'list',
+          items: [
+            'Prevucite **ručicu** između oblasti i sredine, ili između dve grupe; tastaturom, stavite je u fokus i koristite strelice.',
+            'Dvoklik na ručicu: početna veličina oblasti, ili pola-pola između dve grupe.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Raspored se čuva od jedne sesije do druge. **Početni raspored**, na dnu menija Paneli ili u paleti, vraća svaki panel na njegovo mesto.',
+        },
+      ],
+    },
+    commands: {
+      title: 'Paleta komandi',
+      summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',
+      keywords: 'paleta komanda komande pretraga radnja prečica tastatura',
+      blocks: [
+        {
+          type: 'p',
+          text: '**Paleta komandi** okuplja radnje Bakua: otvaranje radnog prostora, upravljanje karticama, prikaz panela, otvaranje pomoći… Svaka komanda prikazuje svoju prečicu kada je ima.',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Otvorite je pomoću {key:commandPalette} (ista prečica je zatvara).',
+            'Ukucajte nekoliko slova: ne moraju da idu jedno za drugim, akcenti i velika slova se zanemaruju, a počeci reči se više računaju („pp” pronalazi **Prikaži panel**).',
+            'Izaberite strelicama, pa **Enter**; **Esc** zatvara paletu.',
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Bez pretrage, komande su razvrstane po grupama: Radni prostor, Prikaz, Pomoć.',
+            'Komanda koja nije dostupna (na primer **Sledeća kartica** sa samo jednom karticom) se ne nudi.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Sve prečice su navedene u [Prečicama tastature](#shortcuts).',
+        },
+      ],
+    },
+    appearance: {
+      title: 'Izgled i jezik',
+      summary:
+        'Svetle i tamne teme, boja naglaska, gustina, veličina teksta, animacije i jezik interfejsa.',
+      keywords:
+        'tema teme tamna svetla sistemski darcula one dark nord solarized github visual studio intellij visok kontrast naglasak boja gustina font veličina tekst zum fokus animacije pokret jezik francuski engleski srpski podešavanja',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Izgled se podešava u **Podešavanjima** ({key:settings}), odeljci **Izgled** i **Pristupačnost**. Svaka promena se odmah primenjuje.',
+        },
+        { type: 'h', text: 'Teme' },
+        {
+          type: 'list',
+          items: [
+            '**Režim**: Sistemski (prati svetlo ili tamno podešavanje sistema), Tamni ili Svetli. Za svaki režim se bira jedna tema.',
+            '**Tamne teme**: Baku tamna, Darcula, One Dark, Nord, Solarized tamna, GitHub tamna, Visual Studio tamna, Visok kontrast, tamna.',
+            '**Svetle teme**: Baku svetla, IntelliJ svetla, GitHub svetla, Solarized svetla, Visual Studio svetla, Visok kontrast, svetla.',
+            '**Sistemski visoki kontrast**: kada macOS ili Windows zatraži veći kontrast, tema visokog kontrasta zamenjuje izabranu.',
+          ],
+        },
+        { type: 'h', text: 'Boje i udobnost' },
+        {
+          type: 'list',
+          items: [
+            '**Boja naglaska**: boja teme ili prilagođena boja, za dugmad, izbor i fokus. Teme visokog kontrasta zadržavaju svoju.',
+            '**Gustina**: visina redova u stablima i listama (zbijeno, normalno ili prozračno).',
+            '**Font i veličina koda**: za editor, terminal i razlike.',
+            '**Veličina teksta**: uvećava ceo interfejs, tekst, ikone i razmake.',
+          ],
+        },
+        { type: 'h', text: 'Pristupačnost' },
+        {
+          type: 'list',
+          items: [
+            'Sve radi tastaturom; **Pojačan fokus** iscrtava debeo okvir oko aktivnog elementa.',
+            '**Animacije**: isključite ih ovde; isključene su i kada sistem traži smanjenje pokreta.',
+          ],
+        },
+        { type: 'h', text: 'Jezik' },
+        {
+          type: 'p',
+          text: 'Baku govori **francuski**, **engleski** i **srpski** (latinica). Pri prvom pokretanju uzima jezik sistema ako je dostupan, inače engleski; promena u Podešavanjima je trenutna, uključujući pomoć.',
+        },
+      ],
+    },
+    shortcuts: {
+      title: 'Prečice tastature',
+      summary: 'Prečice Bakua, sa tasterima vašeg sistema.',
+      keywords: 'prečica prečice tastatura tasteri kombinacija pokret',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Prečice se prikazuju sa tasterima vašeg sistema: Ctrl na Windowsu i Linuxu, ⌘ na macOS-u.',
+        },
+        { type: 'shortcuts' },
+        {
+          type: 'tip',
+          text: 'Neke prečice su rezervisane za funkcije koje tek dolaze (čuvanje, zatvaranje fajla, odlazak na fajl): još nemaju efekta.',
+        },
+      ],
+    },
+    releases: {
+      title: 'Beleške o izdanju',
+      summary: 'Novine i ispravke svake verzije Bakua.',
+      keywords: 'verzija verzije novine ispravke izmene ažuriranje dnevnik changelog',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Posle ažuriranja, Baku jednom pri pokretanju prikazuje ove beleške; **Zatvori i ne prikazuj više** ih preskače za sledeće verzije. I dalje su dostupne ovde.',
+        },
+        { type: 'releases' },
+      ],
+    },
+  },
+};
