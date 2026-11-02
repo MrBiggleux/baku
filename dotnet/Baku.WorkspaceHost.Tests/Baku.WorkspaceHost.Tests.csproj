@@ -3,8 +3,8 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RollForward>LatestMajor</RollForward>
-    <!-- Test names use underscores; xUnit test classes are public. -->
-    <NoWarn>$(NoWarn);CA1707;CA1515</NoWarn>
+    <!-- Test names use underscores; xUnit test classes are public; inline arrays in assertions. -->
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -17,4 +17,5 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <Import Project="../NuGetPlugin.targets" />
 </Project>

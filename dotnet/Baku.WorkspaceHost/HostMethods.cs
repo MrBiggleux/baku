@@ -8,7 +8,7 @@ namespace Baku.WorkspaceHost;
 /// Methods of the workspace host (docs/ARCHITECTURE.md, ".NET workspace host"):
 /// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>,
 /// <c>project/properties</c> and <c>project/setProperties</c> (issue #33), <c>solution/edit</c> and
-/// <c>solution/migrate</c> (issue #34);
+/// <c>solution/migrate</c> (issue #34), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
 /// <c>shutdown</c>, <c>exit</c> and <c>$/cancelRequest</c> are handled by <see cref="JsonRpcServer"/>.
 /// </summary>
 internal static class HostMethods
@@ -17,7 +17,16 @@ internal static class HostMethods
         (typeof(HostMethods).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0")
         .Split('+')[0];
 
-    public static IReadOnlyDictionary<string, RpcMethod> Create() => new Dictionary<string, RpcMethod>
+    public static IReadOnlyDictionary<string, RpcMethod> Create()
+    {
+        var methods = Core();
+        // NuGet package manager (issue #35), in its own load context (NuGetPlugin.cs).
+        foreach (var method in NuGetPlugin.Methods)
+            methods[method] = (parameters, cancellationToken) => NuGetPlugin.InvokeAsync(method, parameters, cancellationToken);
+        return methods;
+    }
+
+    private static Dictionary<string, RpcMethod> Core() => new()
     {
         ["initialize"] = (_, _) => Task.FromResult<object?>(Initialize()),
         ["solution/load"] = async (parameters, cancellationToken) =>

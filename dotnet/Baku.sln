@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Baku.WorkspaceHost", "Baku.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Baku.WorkspaceHost.Tests", "Baku.WorkspaceHost.Tests\Baku.WorkspaceHost.Tests.csproj", "{9E2BF979-A0F6-49EB-9658-7AC66C4C0DF5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Baku.WorkspaceHost.NuGet", "Baku.WorkspaceHost.NuGet\Baku.WorkspaceHost.NuGet.csproj", "{29764122-00C8-4B05-80AD-58120BA3164C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{9E2BF979-A0F6-49EB-9658-7AC66C4C0DF5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9E2BF979-A0F6-49EB-9658-7AC66C4C0DF5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9E2BF979-A0F6-49EB-9658-7AC66C4C0DF5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{29764122-00C8-4B05-80AD-58120BA3164C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{29764122-00C8-4B05-80AD-58120BA3164C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{29764122-00C8-4B05-80AD-58120BA3164C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{29764122-00C8-4B05-80AD-58120BA3164C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

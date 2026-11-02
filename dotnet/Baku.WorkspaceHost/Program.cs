@@ -11,6 +11,10 @@ if (args is ["--version"])
     return 0;
 }
 
+// `restore-packages-config …`: a command line run by Baku as a task (issue #35), not the server.
+if (args is ["restore-packages-config", .. var rest])
+    return await NuGetPlugin.RestorePackagesConfigAsync(rest).ConfigureAwait(false);
+
 var output = Console.OpenStandardOutput();
 var input = Console.OpenStandardInput();
 Console.SetOut(Console.Error);

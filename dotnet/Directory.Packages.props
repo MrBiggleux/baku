@@ -12,6 +12,12 @@
     <PackageVersion Include="Microsoft.Build.Framework" Version="17.8.43" />
     <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2" />
     <PackageVersion Include="Microsoft.VisualStudio.SolutionPersistence" Version="1.0.52" />
+    <!-- NuGet client libraries (Apache-2.0, issue #35): feeds, nuget.config, packages.config.
+         NuGet.Protocol brings NuGet.Packaging, NuGet.Configuration, NuGet.Versioning,
+         NuGet.Frameworks and NuGet.Common (same version), Newtonsoft.Json and two
+         System.Security.Cryptography packages (MIT). -->
+    <PackageVersion Include="NuGet.Protocol" Version="7.9.0" />
+    <PackageVersion Include="NuGet.Credentials" Version="7.9.0" />
     <!-- Tests only, never shipped (MIT, Apache-2.0). -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
