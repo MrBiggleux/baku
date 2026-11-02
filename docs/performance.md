@@ -18,3 +18,49 @@ cargo run --release -p baku-core --example perf -- path/to/App.sln
 
 The fast stage of the explorer is far below the 2 s budget for a 100-project solution; the
 budget is left to the UI (tree rendering) and to the cold start of the window.
+
+## Editor (spike #13, ADR 0001)
+
+Keystroke-to-paint in Monaco with TextMate highlighting, on a generated 50 000-line C# file
+(`src/Generated/Huge.cs` of the demo engine, about 2 MB, under the 5 MB large-file threshold
+so that it is highlighted). The script opens the file, goes to line 25 000 and types 200
+characters, 40 ms apart.
+
+```bash
+npm run build && node scripts/bench-editor.mjs --preview   # production build
+node scripts/bench-editor.mjs                              # Vite dev server
+BENCH_CPU=4 node scripts/bench-editor.mjs --preview        # CPU slowed down 4×
+```
+
+- **Keystroke-to-paint**: from the `keydown` timestamp to the frame produced (animation frame,
+  then a message). It includes the wait for the next display refresh (0–16.7 ms at 60 Hz), so
+  a perfectly idle editor measures about 8–17 ms.
+- **Frame work**: the part spent producing that frame (Monaco's rendering, style, layout,
+  paint): the budget that must stay well under 16 ms.
+
+| Date       | Machine                             | Browser                                    | Build       | CPU | Open file | Keystroke-to-paint p50 / p95 / max | Frame work p50 / p95 | Long tasks |
+| ---------- | ----------------------------------- | ------------------------------------------ | ----------- | --- | --------- | ---------------------------------- | -------------------- | ---------- |
+| 2026-11-02 | Linux cloud VM, 4 vCPU Xeon 2.1 GHz | Headless Chromium 153 (Playwright), no GPU | production  | ×1  | 1.06 s    | 18.0 / 25.9 / 48 ms                | 4.7 / 7.1 ms         | 0          |
+| 2026-11-02 | same (second and third runs)        | same                                       | production  | ×1  | 1.09 s    | 18.7–19.0 / 26.3–27.8 / 65 ms      | 5.0 / 6.6–6.9 ms     | 0          |
+| 2026-11-02 | same                                | same                                       | development | ×1  | 1.4–2.3 s | 20.4 / 29.9 / 87 ms                | 5.6 / 11.9 ms        | 0–1        |
+| 2026-11-02 | same, CPU slowed down 4× (DevTools) | same                                       | production  | ×4  | 3.1 s     | 46.8 / 204 / 477 ms                | 16.8 / 153 ms        | 13         |
+
+Findings:
+
+- On this machine the frame work stays far below a frame (p95 7 ms): Monaco with a TextMate
+  tokens provider keeps up with typing in a 50 000-line file. The end-to-end p50 of 18 ms is
+  essentially one refresh interval of headless Chromium.
+- With the CPU slowed down 4× (a low-end laptop), typing queues up behind long tasks: the
+  background tokenisation of the rest of the file after an edit and Monaco's rendering share
+  the main thread. To look at before M1 ends: tokenising in a worker (vscode-textmate runs in
+  workers) or a time budget per idle slice, and a lighter minimap.
+- **Not yet measured where it matters**: these numbers are Chromium on Linux, not WebView2
+  (Windows), WKWebView (macOS) or WebKitGTK (Linux), which ADR 0001 requires. The same script
+  runs against the desktop app once a WebDriver session is wired (`tauri-driver` on Windows
+  and Linux); WKWebView needs a manual Safari Web Inspector timeline.
+
+Bundle (production build): Monaco (core, the chosen editor features, marked, DOMPurify) and
+vscode-textmate in one lazy chunk `monaco-*.js` of 3.45 MB (870 kB gzip) plus 152 kB of CSS
+and the 153 kB codicon font; the editor worker 304 kB; Oniguruma WASM 473 kB; the editor area
+25 kB; each grammar its own chunk (C# 91 kB, TypeScript 181 kB, JSON 3 kB…). None of them is
+loaded at start-up (checked by `scripts/check-bundle.mjs`).
