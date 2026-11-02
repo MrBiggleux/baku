@@ -1,0 +1,220 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Baku.WorkspaceHost.Protocol;
+using Microsoft.Build.Construction;
+using Microsoft.Build.Definition;
+using Microsoft.Build.Evaluation;
+using Microsoft.Build.Evaluation.Context;
+using Microsoft.Build.Exceptions;
+
+namespace Baku.WorkspaceHost;
+
+/// <summary>
+/// MSBuild evaluation of project files (no build, no restore): properties, references and item
+/// counts after conditions, imports and <c>Directory.*.props</c>. This is the second, slower
+/// stage of the explorer (ADR 0008); Baku caches its results on disk.
+/// </summary>
+internal static class ProjectEvaluator
+{
+    /// <summary>Evaluates a batch of projects in parallel, one result per project, in order.</summary>
+    /// <param name="baseDirectory">Directory of relative paths when the batch has no solution.</param>
+    public static Task<EvaluateManyResult> EvaluateManyAsync(EvaluateManyParams request, string baseDirectory, CancellationToken cancellationToken)
+    {
+        if (request.Projects is null)
+            throw new RpcException(RpcErrorCodes.InvalidParams, "missing projects");
+        // MSBuild must be registered before any of its types is loaded: the evaluation itself is
+        // in another class, compiled only after this check.
+        if (MsBuildLocation.EnsureRegistered() is null)
+            throw new RpcException(RpcErrorCodes.MsBuildUnavailable, MsBuildLocation.Error ?? "MSBuild not found");
+        return MsBuildEvaluator.EvaluateManyAsync(request, baseDirectory, cancellationToken);
+    }
+}
+
+/// <summary>The only class touching MSBuild types (see <see cref="MsBuildLocation"/>).</summary>
+internal static class MsBuildEvaluator
+{
+    private const ProjectLoadSettings LoadSettings =
+        ProjectLoadSettings.IgnoreMissingImports
+        | ProjectLoadSettings.IgnoreInvalidImports
+        | ProjectLoadSettings.IgnoreEmptyImports
+        | ProjectLoadSettings.RecordDuplicateButNotCircularImports;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static async Task<EvaluateManyResult> EvaluateManyAsync(EvaluateManyParams request, string baseDirectory, CancellationToken cancellationToken)
+    {
+        var watch = Stopwatch.StartNew();
+        var results = new EvaluatedProject[request.Projects.Count];
+        // One collection per request: its XML cache shares the imports (Directory.Build.props,
+        // the SDK's targets) between the projects of the batch, and nothing outlives the request.
+        // The shared evaluation context also caches file system lookups and SDK resolution.
+        using var collection = new ProjectCollection();
+        var context = EvaluationContext.Create(EvaluationContext.SharingPolicy.Shared);
+        var options = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = Math.Max(1, Math.Min(Environment.ProcessorCount, 8)),
+            CancellationToken = cancellationToken,
+        };
+        try
+        {
+            await Parallel.ForEachAsync(Enumerable.Range(0, results.Length), options, (index, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                results[index] = Evaluate(collection, context, request, request.Projects[index], baseDirectory);
+                return ValueTask.CompletedTask;
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            collection.UnloadAllProjects();
+        }
+        return new EvaluateManyResult(results, watch.ElapsedMilliseconds);
+    }
+
+    private static EvaluatedProject Evaluate(ProjectCollection collection, EvaluationContext context, EvaluateManyParams batch, EvaluateParams item, string baseDirectory)
+    {
+        var watch = Stopwatch.StartNew();
+        var solution = item.SolutionPath ?? batch.SolutionPath;
+        var root = solution is null ? baseDirectory : Path.GetDirectoryName(Path.GetFullPath(solution)) ?? baseDirectory;
+        var full = Path.GetFullPath(Path.IsPathRooted(item.Path) ? item.Path : Path.Combine(root, item.Path));
+        if (!File.Exists(full))
+            return new EvaluatedProject(item.Path, Error: $"project not found: {full}");
+
+        var global = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        void Set(string name, string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                global[name] = value;
+        }
+        Set("Configuration", item.Configuration ?? batch.Configuration);
+        Set("Platform", item.Platform ?? batch.Platform);
+        Set("TargetFramework", item.TargetFramework);
+        if (solution is not null)
+        {
+            // As Visual Studio and `dotnet build x.sln` do: some projects depend on them.
+            var solutionFull = Path.GetFullPath(solution);
+            Set("SolutionPath", solutionFull);
+            Set("SolutionDir", Path.GetDirectoryName(solutionFull) + Path.DirectorySeparatorChar);
+            Set("SolutionFileName", Path.GetFileName(solutionFull));
+            Set("SolutionName", Path.GetFileNameWithoutExtension(solutionFull));
+            Set("SolutionExt", Path.GetExtension(solutionFull));
+        }
+
+        try
+        {
+            var project = Project.FromFile(full, new ProjectOptions
+            {
+                ProjectCollection = collection,
+                GlobalProperties = global,
+                LoadSettings = LoadSettings,
+                EvaluationContext = context,
+            });
+            return Describe(item.Path, project, watch);
+        }
+        catch (InvalidProjectFileException e)
+        {
+            return new EvaluatedProject(item.Path, Error: e.BaseMessage, DurationMs: watch.ElapsedMilliseconds);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            return new EvaluatedProject(item.Path, Error: e.Message, DurationMs: watch.ElapsedMilliseconds);
+        }
+    }
+
+    private static EvaluatedProject Describe(string requested, Project project, Stopwatch watch)
+    {
+        string? Property(string name)
+        {
+            var value = project.GetPropertyValue(name).Trim();
+            return value.Length == 0 ? null : value;
+        }
+
+        var targetFramework = Property("TargetFramework");
+        var frameworks = (Property("TargetFrameworks") ?? targetFramework ?? "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var central = string.Equals(Property("ManagePackageVersionsCentrally"), "true", StringComparison.OrdinalIgnoreCase);
+        var centralVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var version in project.GetItems("PackageVersion"))
+            centralVersions[version.EvaluatedInclude] = version.GetMetadataValue("Version");
+
+        var packages = new List<EvaluatedPackage>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var package in project.GetItems("PackageReference"))
+        {
+            var name = package.EvaluatedInclude;
+            if (!seen.Add(name))
+                continue;
+            var overridden = NonEmpty(package.GetMetadataValue("VersionOverride"));
+            var own = NonEmpty(package.GetMetadataValue("Version"));
+            var fromCentral = overridden is null && own is null && central && centralVersions.ContainsKey(name);
+            var version = overridden ?? own ?? (fromCentral ? NonEmpty(centralVersions[name]) : null);
+            var isImplicit = string.Equals(package.GetMetadataValue("IsImplicitlyDefined"), "true", StringComparison.OrdinalIgnoreCase);
+            packages.Add(new EvaluatedPackage(name, version, fromCentral, isImplicit));
+        }
+
+        var references = project.GetItems("ProjectReference")
+            .Select(r => SolutionLoader.Normalize(r.EvaluatedInclude))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        // Outer evaluation of a multi-targeted project: default items are not defined there.
+        var outer = targetFramework is null && frameworks.Count > 1;
+        var items = outer
+            ? null
+            : new ItemCounts(
+                project.GetItems("Compile").Count,
+                project.GetItems("None").Count,
+                project.GetItems("Content").Count);
+
+        return new EvaluatedProject(
+            requested,
+            Sdk: NonEmpty(project.Xml.Sdk) ?? project.Xml.Children.OfType<ProjectSdkElement>().FirstOrDefault()?.Name,
+            TargetFramework: targetFramework,
+            TargetFrameworks: frameworks,
+            OutputType: Property("OutputType"),
+            AssemblyName: Property("AssemblyName"),
+            RootNamespace: Property("RootNamespace"),
+            LangVersion: Property("LangVersion"),
+            Nullable: Property("Nullable"),
+            PackageReferences: packages,
+            ProjectReferences: references,
+            Items: items,
+            Imports: UserImports(project),
+            DurationMs: watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Imported files that belong to the workspace (<c>Directory.Build.props</c>,
+    /// <c>Directory.Packages.props</c>, <c>obj/*.nuget.g.props</c>…): not those of the SDK, of
+    /// MSBuild or of the NuGet cache. Baku watches them to invalidate its cache.
+    /// </summary>
+    private static List<string> UserImports(Project project)
+    {
+        var excluded = new List<string>();
+        void Exclude(string? directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory))
+                return;
+            var full = Path.GetFullPath(directory);
+            excluded.Add(full.EndsWith(Path.DirectorySeparatorChar) ? full : full + Path.DirectorySeparatorChar);
+        }
+        // <dotnet>/sdk/<version>/ → <dotnet>/ (sdk, packs, sdk-manifests…).
+        var tools = project.GetPropertyValue("MSBuildToolsPath");
+        if (!string.IsNullOrEmpty(tools))
+            Exclude(Directory.GetParent(Path.GetFullPath(tools).TrimEnd(Path.DirectorySeparatorChar))?.Parent?.FullName ?? tools);
+        Exclude(project.GetPropertyValue("MSBuildExtensionsPath"));
+        Exclude(project.GetPropertyValue("MSBuildSDKsPath"));
+        Exclude(project.GetPropertyValue("NuGetPackageRoot"));
+
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        return project.Imports
+            .Select(i => i.ImportedProject.FullPath)
+            .Where(path => !string.IsNullOrEmpty(path) && !excluded.Any(prefix => path.StartsWith(prefix, comparison)))
+            .Distinct(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

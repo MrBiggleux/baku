@@ -5,6 +5,12 @@ target/
 src-tauri/gen/schemas/
 *.local
 
+# .NET workspace host: build output, and its copy in the app resources (npm run dotnet:build)
+dotnet/**/bin/
+dotnet/**/obj/
+src-tauri/resources/dotnet/*
+!src-tauri/resources/dotnet/README.md
+
 # Editors / OS
 .vscode/*
 !.vscode/extensions.json

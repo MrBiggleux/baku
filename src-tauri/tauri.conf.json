@@ -32,6 +32,9 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
+    "resources": {
+      "resources/dotnet/": "dotnet/"
+    },
     "shortDescription": "IDE for .NET and web development",
     "longDescription": "Baku is a free, fast, local-first IDE for .NET and web development: solution explorer, editor with language intelligence, search, terminal, build and tasks. Member of the Bestiaire suite.",
     "icon": [

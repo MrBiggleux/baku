@@ -65,6 +65,10 @@
           "path": "Cargo.toml"
         },
         {
+          "type": "generic",
+          "path": "dotnet/Directory.Build.props"
+        },
+        {
           "type": "toml",
           "path": "Cargo.lock",
           "jsonpath": "$.package[?(@.name.value == 'baku')].version"

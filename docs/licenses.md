@@ -23,8 +23,8 @@ Status legend: ✅ allowed · ⚠️ allowed with conditions · ⛔ excluded · 
 | grep, ignore, globset (ripgrep crates)                       | Search                                | MIT / Unlicense  | ✅     |                                                                                                         |
 | markdown-it or micromark + GFM                               | Markdown preview                      | MIT              | ✅     |                                                                                                         |
 | Mermaid                                                      | Diagrams                              | MIT              | ✅     |                                                                                                         |
-| Microsoft.VisualStudio.SolutionPersistence                   | sln / slnx in the sidecar             | MIT              | ✅     |                                                                                                         |
-| Microsoft.Build.Locator                                      | MSBuild from the installed SDK        | MIT              | ✅     | MSBuild itself is not redistributed                                                                     |
+| Microsoft.VisualStudio.SolutionPersistence 1.0.52            | sln / slnx in the sidecar             | MIT              | ✅     | NuGet; in `dotnet/Directory.Packages.props`                                                             |
+| Microsoft.Build.Locator 1.11.2                               | MSBuild from the installed SDK        | MIT              | ✅     | MSBuild itself is not redistributed                                                                     |
 | Component                                                    | Use                                   | Licence          | Status | Notes                                                                                                   |
 | ------------------------------------------                   | ------------------------------------- | ---------------- | ------ | ------------------------------------------------------------------------------------------------------- |
 | Tauri 2                                                      | Shell                                 | MIT / Apache-2.0 | ✅     |                                                                                                         |
@@ -39,11 +39,21 @@ Status legend: ✅ allowed · ⚠️ allowed with conditions · ⛔ excluded · 
 | grep, ignore, globset (ripgrep crates)                       | Search                                | MIT / Unlicense  | ✅     |                                                                                                         |
 | markdown-it or micromark + GFM                               | Markdown preview                      | MIT              | ✅     |                                                                                                         |
 | Mermaid                                                      | Diagrams                              | MIT              | ✅     |                                                                                                         |
-| Microsoft.VisualStudio.SolutionPersistence                   | sln / slnx in the sidecar             | MIT              | ✅     |                                                                                                         |
-| Microsoft.Build.Locator                                      | MSBuild from the installed SDK        | MIT              | ✅     | MSBuild itself is not redistributed                                                                     |
+| Microsoft.VisualStudio.SolutionPersistence 1.0.52            | sln / slnx in the sidecar             | MIT              | ✅     | NuGet; in `dotnet/Directory.Packages.props`                                                             |
+| Microsoft.Build.Locator 1.11.2                               | MSBuild from the installed SDK        | MIT              | ✅     | MSBuild itself is not redistributed                                                                     |
 | reqwest (rustls)                                             | Updates: manifest and download        | MIT / Apache-2.0 | ✅     | rustls: Apache-2.0 / ISC / MIT                                                                          |
 | semver, sha2, base64                                         | Updates: versions, SHA-256 digest     | MIT / Apache-2.0 | ✅     |                                                                                                         |
 | minisign-verify                                              | Updates: installer signature          | MIT              | ✅     |                                                                                                         |
+
+## Build and tests only (never shipped)
+
+| Component                                          | Use                                   | Licence    | Status | Notes                                                                                                 |
+| -------------------------------------------------- | ------------------------------------- | ---------- | ------ | ----------------------------------------------------------------------------------------------------- |
+| Microsoft.Build, Microsoft.Build.Framework 17.8.43 | Compile-time reference of the sidecar | MIT        | ✅     | `ExcludeAssets="runtime"`: the SDK's own MSBuild is loaded at run time, never copied next to the host |
+| xunit 2.9.3, xunit.runner.visualstudio 3.1.5       | Tests of the sidecar                  | Apache-2.0 | ✅     |                                                                                                       |
+| Microsoft.NET.Test.Sdk 18.0.1                      | Tests of the sidecar                  | MIT        | ✅     |                                                                                                       |
+
+The sidecar's JSON-RPC layer is hand-written (no StreamJsonRpc, Newtonsoft.Json or MessagePack).
 
 ## Downloaded on first use (ADR 0003)
 
