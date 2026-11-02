@@ -72,7 +72,7 @@ describe('layout store', () => {
     // Panels unknown to the saved layout: at their default place, outline closed.
     expect(zoneOf(merged.docking, 'explorer')).toBe('left');
     expect(zoneOf(merged.docking, 'output')).toBe('bottom');
-    expect(merged.docking.hidden).toEqual(['outline']);
+    expect(merged.docking.hidden).toEqual(DEFAULT_DOCKING.hidden);
     // Nothing saved: the defaults.
     expect(mergeLayout(undefined, state(), DEFAULT_DOCKING, PANEL_IDS).docking).toBe(
       DEFAULT_DOCKING,

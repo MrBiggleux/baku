@@ -568,6 +568,66 @@ export const sr: HelpContent = {
         },
       ],
     },
+    debug: {
+      title: 'Debagovanje .NET aplikacije',
+      summary:
+        'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg.',
+      keywords:
+        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings početni f5 f9 f10 f11',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku debaguje .NET aplikacije (konzolne, ASP.NET Core) pomoću **netcoredbg**, slobodnog debagera (MIT) koji se preuzima pri prvoj upotrebi (3,5 MB, otisak proveren). Debager Visual Studija (vsdbg) ne sme da se koristi van Microsoftovih proizvoda.',
+        },
+        { type: 'h', text: 'Pokretanje' },
+        {
+          type: 'steps',
+          items: [
+            'Izaberite **početni projekat** u naslovnoj traci (podrazumevano prvi izvršni, pamti se po radnom prostoru) i, ako ih ima više, njegov **profil pokretanja** (`Properties/launchSettings.json`: URL-ovi, promenljive okruženja, argumenti).',
+            '**Pokreni debagovanje**: {key:debugStart} ili dugme ▶. Baku prvo izgrađuje projekat ([izgradnja](#build)); ako izgradnja ne uspe, nudi pokretanje poslednje izgradnje.',
+            'Program se pokreće kao sa `dotnet run`: `applicationUrl` postaje `ASPNETCORE_URLS`, fascikla projekta je radna fascikla. Njegov izlaz se prikazuje u kanalu **Debagovanje** panela Izlaz.',
+            '**Poveži se sa procesom** (dugme naslovne trake ili paleta): izaberite pokrenut .NET proces; zaustavljanje debagera ga odvaja bez gašenja.',
+          ],
+        },
+        { type: 'h', text: 'Tačke prekida' },
+        {
+          type: 'list',
+          items: [
+            '**Klik** na marginu levo od brojeva redova, ili {key:toggleBreakpoint} u uređivaču: dodaje ili uklanja tačku prekida. Desni klik na marginu otvara njen meni; **Shift + klik** otvara njena podešavanja.',
+            '**Uslovna**: C# izraz (`order.Total > 100`); **broj prolaza**: jednak, najmanje, umnožak; **tačka beleženja**: poruka upisana u konzolu debagovanja bez zaustavljanja, `{expression}` zamenjen vrednošću.',
+            'Panel **Tačke prekida** ih navodi, sa **tačkama prekida funkcija** (`Prostor.Klasa.Metoda`) i **izuzecima**: bačenim, ili neobrađenim u vašem kodu. **Razmak** uključuje ili isključuje, **Enter** menja, **Delete** uklanja.',
+            'Šuplja tačka prekida još nije vezana (nema koda u tom redu, ili modul nije učitan). Tačke prekida prate izmene datoteke i Baku ih čuva za svaki radni prostor.',
+          ],
+        },
+        { type: 'h', text: 'Kada se program zaustavi' },
+        {
+          type: 'table',
+          head: ['Radnja', 'Prečica'],
+          rows: [
+            ['Nastavi', '{key:debugStart}'],
+            ['Korak preko', '{key:stepOver}'],
+            ['Korak u', '{key:stepInto}'],
+            ['Korak napolje', '{key:stepOut}'],
+            ['Prekini program koji radi', '{key:debugPause}'],
+            ['Ponovo pokreni', '{key:debugRestart}'],
+            ['Zaustavi debagovanje', '{key:debugStop}'],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Trenutna naredba je istaknuta u uređivaču. Pređite mišem preko promenljive ili izraza (`order.Total`) da vidite vrednost.',
+            '**Stek poziva**: zaustavljena nit (lista je menja), njeni okviri; kod okruženja je grupisan kao **[Spoljni kod]**. Klik na okvir otvara njegov red; promenljive ga prate.',
+            '**Promenljive**: lokalne promenljive okvira, otvaraju se na zahtev; vrednost promenjena od prethodnog zaustavljanja je crvena. Desni klik: kopiraj, ili dodaj u praćenje.',
+            '**Praćenje**: izrazi ponovo izračunati pri svakom zaustavljanju. **Konzola debagovanja**: izračunajte izraz u izabranom okviru (**↑** / **↓** vraćaju prethodne).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Prečice prate podešavanje tastature ([prečice](#shortcuts)): uz Rider, {key:debugStart} nastavlja, {key:stepOver} i {key:stepInto} idu korak po korak, {key:toggleBreakpoint} postavlja tačku prekida.',
+        },
+      ],
+    },
     commands: {
       title: 'Paleta komandi',
       summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',

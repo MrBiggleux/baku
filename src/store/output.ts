@@ -17,7 +17,7 @@ export interface OutputChannel {
   /** Task key (`npm:<package.json>:<script>`, `custom:<id>`, `build`), unique in the tab. */
   key: string;
   tabId: string;
-  kind: 'task' | 'build';
+  kind: 'task' | 'build' | 'debug';
   label: string;
   /** Folder of the process: relative locations of its output are resolved against it. */
   cwd: string;
@@ -42,7 +42,7 @@ const EMPTY: TabOutput = { channels: [], active: null };
 export interface RunRequest {
   tabId: string;
   key: string;
-  kind: 'task' | 'build';
+  kind: 'task' | 'build' | 'debug';
   label: string;
   cwd: string;
   /** Starts the process; returns its engine id. */
@@ -50,6 +50,13 @@ export interface RunRequest {
   onEntries?: (entries: OutputEntry[]) => void;
   /** End of the run, or `null` when it could not start. */
   onExit?: (exit: ExitInfo | null) => void;
+  /**
+   * Stops the run instead of stopping its engine process (a debug session: its output comes
+   * as a process's, the session id as process id).
+   */
+  stop?: () => void;
+  /** Starts the run again instead of restarting its engine process. */
+  restart?: () => Promise<void>;
 }
 
 const channelId = (tabId: string, key: string) => `${tabId}\n${key}`;
@@ -195,12 +202,18 @@ export const useOutput = create<OutputState>()((set, get) => {
     },
     stop(tabId, key) {
       const channel = find(tabId, key);
-      if (channel?.engineId) void backend.stopProcess(channel.engineId).catch(() => {});
+      const own = requests.get(channelId(tabId, key))?.stop;
+      if (channel?.engineId && own) own();
+      else if (channel?.engineId) void backend.stopProcess(channel.engineId).catch(() => {});
     },
     async restart(tabId, key) {
       const channel = find(tabId, key);
       const request = requests.get(channelId(tabId, key));
       if (!channel || !request) return;
+      if (request.restart) {
+        await request.restart();
+        return;
+      }
       if (!channel.engineId) {
         await get().run(request);
         return;
@@ -226,7 +239,9 @@ export const useOutput = create<OutputState>()((set, get) => {
     close(tabId, key) {
       const channel = find(tabId, key);
       if (!channel) return;
-      if (channel.engineId) void backend.stopProcess(channel.engineId).catch(() => {});
+      const own = requests.get(channelId(tabId, key))?.stop;
+      if (channel.engineId && own) own();
+      else if (channel.engineId) void backend.stopProcess(channel.engineId).catch(() => {});
       detach(channel);
       requests.delete(channelId(tabId, key));
       update(tabId, (t) => {

@@ -6,6 +6,7 @@
 import { LogLines, type PathLocation } from '@bestiaire/log-render';
 import {
   ArrowDownToLine,
+  Bug,
   Copy,
   Download,
   Eraser,
@@ -144,7 +145,14 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
   const options = channels.map((c) => ({
     value: c.key,
     label: c.label,
-    icon: c.kind === 'build' ? <Hammer size={13} /> : <ListTodo size={13} />,
+    icon:
+      c.kind === 'build' ? (
+        <Hammer size={13} />
+      ) : c.kind === 'debug' ? (
+        <Bug size={13} />
+      ) : (
+        <ListTodo size={13} />
+      ),
     hint: c.status === 'failed' ? t('output.status.failedNoCode') : t(`output.status.${c.status}`),
   }));
 

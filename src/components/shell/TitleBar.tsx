@@ -4,6 +4,7 @@ import { useSettingsDialog } from '../../store/settingsDialog';
 import { withShortcut } from '../../lib/shortcuts';
 import { useHelp } from '../../store/help';
 import { PanelsMenu } from '../dock/PanelsMenu';
+import { DebugToolbar } from '../debug/DebugToolbar';
 import { UpdateBadge } from '../updates/UpdateBadge';
 import { openWorkspaceWithDialog } from './openWorkspace';
 import { WorkspaceTabs } from './WorkspaceTabs';
@@ -15,6 +16,8 @@ export function TitleBar() {
     <header className="titlebar">
       <img className="titlebar-logo" src="/baku.svg" alt="Baku" width={20} height={20} />
       <WorkspaceTabs />
+      {/* Startup project and "start debugging", or the controls of the running session. */}
+      <DebugToolbar />
       <button
         type="button"
         className="icon-btn"

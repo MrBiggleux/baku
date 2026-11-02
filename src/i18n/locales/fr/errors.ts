@@ -32,6 +32,7 @@ export const errors = {
   'lsp-failed': 'Le serveur de langage {subject} a échoué.',
   'node-missing':
     'Le serveur TypeScript / JavaScript demande Node.js {subject} ou plus récent : installez-le (nodejs.org) puis redémarrez le serveur.',
+  'debug-failed': 'Le débogueur a échoué ({subject}).',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -65,5 +66,6 @@ export const errors = {
     'tool-unavailable': 'Outil indisponible pour ce système.',
     'lsp-failed': 'Le serveur de langage a échoué.',
     'node-missing': 'Node.js introuvable ou trop ancien : installez la version LTS (nodejs.org).',
+    'debug-failed': 'Le débogueur a échoué.',
   },
 };

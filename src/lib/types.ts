@@ -450,3 +450,157 @@ export interface ToolStatus {
   /** Download size, in bytes. */
   size: number;
 }
+
+// ── Debugging (issue #42, `baku_core::dap`) ──────────────────────────────────────────────────
+
+/** A line breakpoint as the engine takes it (`baku_core::dap::SourceBreakpoint`), 1-based. */
+export interface SourceBreakpointSpec {
+  line: number;
+  column?: number;
+  condition?: string;
+  /** `5` (the fifth hit), `>= 5`, `% 5` (every fifth): done by Baku when the adapter cannot. */
+  hitCondition?: string;
+  /** Logpoint: `total = {total}` printed instead of stopping. */
+  logMessage?: string;
+}
+
+/** What to debug (`baku_core::dap::DebugConfig`); paths absolute. */
+export interface DebugConfig {
+  /** Profile or process name, shown in the UI. */
+  name: string;
+  request: 'launch' | 'attach';
+  /** Launch: the program; an `.dll` is started by `dotnet`. */
+  program?: string;
+  args?: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+  /** Attach: the process. */
+  processId?: number;
+  stopAtEntry?: boolean;
+  justMyCode?: boolean;
+  breakpoints: { path: string; breakpoints: SourceBreakpointSpec[] }[];
+  functionBreakpoints: { name: string; condition?: string }[];
+  /** netcoredbg: `all` (thrown), `user-unhandled`. */
+  exceptionFilters: string[];
+}
+
+/** A launch profile of a project (`Properties/launchSettings.json`). */
+export interface LaunchProfile {
+  name: string;
+  /** `Project`, `Executable`, `IISExpress`, `Docker`…: Baku launches the first two. */
+  commandName: string;
+  commandLineArgs?: string;
+  environmentVariables: Record<string, string>;
+  /** `https://localhost:7043;http://localhost:5043`. */
+  applicationUrl?: string;
+  workingDirectory?: string;
+  executablePath?: string;
+  launchBrowser: boolean;
+  launchUrl?: string;
+}
+
+/** A process of the machine, for "attach to a process". */
+export interface ProcessInfo {
+  pid: number;
+  name: string;
+  commandLine: string;
+  /** `dotnet`, a `.dll` started by it, or (Linux) a process with the CoreCLR loaded. */
+  dotnet: boolean;
+}
+
+/** DAP `Source`: `path` absolute. */
+export interface DapSource {
+  name?: string;
+  path?: string;
+}
+
+/** DAP `StackFrame` (frame ids start at 0 with netcoredbg). */
+export interface DapStackFrame {
+  id: number;
+  name: string;
+  source?: DapSource;
+  line: number;
+  column: number;
+  endLine?: number;
+  endColumn?: number;
+  presentationHint?: 'normal' | 'label' | 'subtle';
+}
+
+export interface DapThread {
+  id: number;
+  name: string;
+}
+
+export interface DapScope {
+  name: string;
+  variablesReference: number;
+  expensive?: boolean;
+  namedVariables?: number;
+}
+
+/** DAP `Variable`: `variablesReference` > 0 has children. */
+export interface DapVariable {
+  name: string;
+  value: string;
+  type?: string;
+  variablesReference: number;
+  evaluateName?: string;
+  namedVariables?: number;
+  indexedVariables?: number;
+}
+
+/** Answer of `evaluate`. */
+export interface DapEvaluation {
+  result: string;
+  type?: string;
+  variablesReference: number;
+}
+
+/** DAP `Breakpoint` (answer of `setBreakpoints`, `breakpoint` events). */
+export interface DapBreakpoint {
+  id?: number;
+  verified: boolean;
+  line?: number;
+  message?: string;
+  source?: DapSource;
+}
+
+/** Events of the debug sessions (`baku://debug`, `baku_core::dap::DebugEvent`). */
+export type DebugEvent =
+  | { kind: 'download'; tabId: string; progress?: InstallProgress }
+  | { kind: 'started'; sessionId: string; tabId: string; capabilities: Record<string, unknown> }
+  | {
+      kind: 'stopped';
+      sessionId: string;
+      tabId: string;
+      /** `breakpoint`, `step`, `exception`, `pause`, `entry`… */
+      reason: string;
+      threadId?: number;
+      allThreadsStopped: boolean;
+      description?: string;
+      text?: string;
+    }
+  | {
+      kind: 'continued';
+      sessionId: string;
+      tabId: string;
+      threadId?: number;
+      allThreadsContinued: boolean;
+    }
+  | {
+      /** Debug console: adapter messages (`console`, `important`) and logpoints (`logpoint`). */
+      kind: 'output';
+      sessionId: string;
+      tabId: string;
+      category: string;
+      output: string;
+    }
+  | {
+      kind: 'breakpoint';
+      sessionId: string;
+      tabId: string;
+      reason: string;
+      breakpoint: DapBreakpoint;
+    }
+  | { kind: 'thread'; sessionId: string; tabId: string; reason: string; threadId: number }
+  | { kind: 'ended'; sessionId: string; tabId: string; exitCode?: number; error?: unknown };

@@ -1,6 +1,7 @@
 import type { Messages } from '../../index';
 import { build } from './build';
 import { common } from './common';
+import { debug } from './debug';
 import { dock } from './dock';
 import { editor } from './editor';
 import { errors } from './errors';
@@ -18,6 +19,7 @@ import { updates } from './updates';
 export const sr: Messages = {
   build,
   common,
+  debug,
   dock,
   editor,
   errors,

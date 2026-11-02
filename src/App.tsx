@@ -15,6 +15,9 @@ import { startHelp } from './help/commands';
 import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
+import { registerDebugCommands } from './lib/debugCommands';
+import { useBreakpoints } from './store/breakpoints';
+import { useDebug } from './store/debug';
 import { useHelp } from './store/help';
 import { useNewFile } from './store/newFile';
 import { useRename } from './store/rename';
@@ -29,6 +32,9 @@ const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog')
 const NewFileDialog = lazy(() => import('./components/explorer/NewFileDialog'));
 // Rename symbol (issue #41): its preview dialog, on the first rename.
 const RenameDialog = lazy(() => import('./components/editor/RenameDialog'));
+// Debugging (issue #42): the breakpoint editor and the process picker, on first use.
+const BreakpointDialog = lazy(() => import('./components/debug/BreakpointDialog'));
+const AttachDialog = lazy(() => import('./components/debug/AttachDialog'));
 const HelpDialog = lazy(() =>
   import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
 );
@@ -46,9 +52,13 @@ export function App() {
   const helpLoaded = useHelp((s) => s.loaded);
   const newFileLoaded = useNewFile((s) => s.loaded);
   const renameLoaded = useRename((s) => s.loaded);
+  const editingBreakpoint = useBreakpoints((s) => s.editing !== null);
+  const attaching = useDebug((s) => s.attachTab !== null);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
+  // Debugging commands: start, stop, steps, breakpoints (F5, F9, F10… of the keymap).
+  useEffect(registerDebugCommands, []);
   // Help commands (F1), and the release notes after an update.
   useEffect(startHelp, []);
 
@@ -89,6 +99,16 @@ export function App() {
       {renameLoaded && (
         <Suspense fallback={null}>
           <RenameDialog />
+        </Suspense>
+      )}
+      {editingBreakpoint && (
+        <Suspense fallback={null}>
+          <BreakpointDialog />
+        </Suspense>
+      )}
+      {attaching && (
+        <Suspense fallback={null}>
+          <AttachDialog />
         </Suspense>
       )}
       {helpLoaded && (

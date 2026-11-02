@@ -31,6 +31,7 @@ export const errors: Messages['errors'] = {
   'lsp-failed': 'Jezički server {subject} nije uspeo.',
   'node-missing':
     'TypeScript / JavaScript server traži Node.js {subject} ili noviji: instalirajte ga (nodejs.org), pa ponovo pokrenite server.',
+  'debug-failed': 'Debager nije uspeo ({subject}).',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -60,5 +61,6 @@ export const errors: Messages['errors'] = {
     'tool-unavailable': 'Alat nije dostupan za ovaj sistem.',
     'lsp-failed': 'Jezički server nije uspeo.',
     'node-missing': 'Node.js nije pronađen ili je prestar: instalirajte LTS verziju (nodejs.org).',
+    'debug-failed': 'Debager nije uspeo.',
   },
 };

@@ -16,6 +16,7 @@ import { demoProcess } from './demoProcess';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
 import { demoLsp } from './demoLsp';
+import { demoDebug } from './demoDebug';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -241,4 +242,19 @@ export const demoBackend: Backend = {
   toolsStatus: demoLsp.toolsStatus,
   pickToolsBundle: async () => null,
   importTools: async () => [],
+  // Simulated debug session on Contoso.Shop (demoDebug.ts).
+  debugStart: demoDebug.start,
+  debugCancelStart: async () => {},
+  debugStop: demoDebug.stop,
+  debugStopTab: demoDebug.stopTab,
+  debugRequest: async (sessionId, command, args) =>
+    structuredClone(
+      await demoDebug.request(sessionId, command, (args ?? {}) as Record<string, unknown>),
+    ),
+  debugCancel: async () => {},
+  debugSetBreakpoints: async (sessionId, path, breakpoints) =>
+    structuredClone(await demoDebug.setBreakpoints(sessionId, path, breakpoints)),
+  launchProfiles: demoDebug.launchProfiles,
+  listProcesses: demoDebug.processes,
+  onDebugEvent: (listener) => demoDebug.listen(listener),
 };

@@ -195,6 +195,22 @@ describe('docking', () => {
     expect(d.collapsed).toEqual(['left']);
     expect(normalizeDocking(undefined, DEFAULTS, IDS)).toBe(DEFAULTS);
     expect(normalizeDocking({ zones: 3 }, DEFAULTS, IDS)).toBe(DEFAULTS);
+    // A panel of a second default group of its zone: in that group, not in the first one.
+    const twoGroups: Docking<Id> = {
+      ...DEFAULTS,
+      zones: {
+        ...DEFAULTS.zones,
+        bottom: [
+          dockGroup('bottom', ['output', 'problems']),
+          dockGroup('more', ['terminal', 'watches']),
+        ],
+      },
+    };
+    const saved = { zones: { bottom: [{ id: 'bottom', panels: ['output', 'problems'] }] } };
+    expect(panelsOf(normalizeDocking(saved, twoGroups, IDS), 'bottom')).toEqual([
+      ['output', 'problems'],
+      ['terminal', 'watches'],
+    ]);
     // Layout with groups: read back as it is.
     const split = movePanel(DEFAULTS, 'problems', { group: 'bottom', split: 'after' });
     expect(normalizeDocking(JSON.parse(JSON.stringify(split)), DEFAULTS, IDS)).toEqual(split);

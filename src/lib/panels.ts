@@ -13,6 +13,12 @@ export const PANEL_IDS = [
   'errors',
   'terminal',
   'tasks',
+  // Debugging (issue #42).
+  'variables',
+  'watch',
+  'callStack',
+  'breakpoints',
+  'debugConsole',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -23,10 +29,17 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [dockGroup('left', ['explorer', 'search'])],
     right: [dockGroup('right', ['outline'])],
-    bottom: [dockGroup('bottom', ['output', 'errors', 'terminal', 'tasks'])],
+    bottom: [
+      dockGroup('bottom', ['output', 'errors', 'terminal', 'tasks', 'debugConsole']),
+      // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
+      // right, next to the output (closed until a session needs them).
+      dockGroup('debug-values', ['variables', 'watch']),
+      dockGroup('debug-stack', ['callStack', 'breakpoints']),
+    ],
     footer: [],
   },
-  // Outline: closed until it is asked for (the right zone stays hidden).
-  hidden: ['outline'],
+  // Outline and the debugging panels: closed until they are asked for (the right zone stays
+  // hidden; the debug groups appear when the program first stops).
+  hidden: ['outline', 'variables', 'watch', 'callStack', 'breakpoints', 'debugConsole'],
   collapsed: [],
 };

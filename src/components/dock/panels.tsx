@@ -1,7 +1,12 @@
 // From Loginu d1cbe0a `src/components/dock/panels.tsx` (registry pattern); differences: English
 // comments, Baku panels, `component` optional (a placeholder until each panel is built).
 import {
+  CircleDot,
   CircleX,
+  Eye,
+  Layers,
+  SquareChevronRight,
+  Variable,
   FolderTree,
   ListTodo,
   ListTree,
@@ -10,7 +15,7 @@ import {
   SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
-import type { ComponentType } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import type { MessageKey } from '../../i18n';
 import type { Zone } from '../../lib/docking';
 import type { PanelId } from '../../lib/panels';
@@ -20,6 +25,37 @@ import { SearchPanel } from '../search/SearchPanel';
 import { OutputPanel } from '../output/OutputPanel';
 import { ErrorListPanel } from '../build/ErrorListPanel';
 import { TasksPanel } from '../tasks/TasksPanel';
+
+/** A panel loaded on first display (React tip: `lazy` + `Suspense`: not on the start-up path). */
+function lazyPanel(
+  load: () => Promise<{ default: ComponentType<PanelProps> }>,
+): ComponentType<PanelProps> {
+  const Panel = lazy(load);
+  return function LazyPanel(props: PanelProps) {
+    return (
+      <Suspense fallback={null}>
+        <Panel {...props} />
+      </Suspense>
+    );
+  };
+}
+
+// Debugging panels (issue #42), loaded with the first one shown.
+const VariablesPanel = lazyPanel(() =>
+  import('../debug/VariablesPanel').then((m) => ({ default: m.VariablesPanel })),
+);
+const WatchPanel = lazyPanel(() =>
+  import('../debug/WatchPanel').then((m) => ({ default: m.WatchPanel })),
+);
+const CallStackPanel = lazyPanel(() =>
+  import('../debug/CallStackPanel').then((m) => ({ default: m.CallStackPanel })),
+);
+const BreakpointsPanel = lazyPanel(() =>
+  import('../debug/BreakpointsPanel').then((m) => ({ default: m.BreakpointsPanel })),
+);
+const DebugConsolePanel = lazyPanel(() =>
+  import('../debug/DebugConsolePanel').then((m) => ({ default: m.DebugConsolePanel })),
+);
 
 /** Props of a panel component. */
 export interface PanelProps {
@@ -52,4 +88,17 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   // Light shell: xterm.js is only loaded with the first terminal (TerminalView, `React.lazy`).
   terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, component: TerminalPanel },
   tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, component: TasksPanel },
+  variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
+  watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },
+  callStack: { titleKey: 'dock.panels.callStack', icon: Layers, component: CallStackPanel },
+  breakpoints: {
+    titleKey: 'dock.panels.breakpoints',
+    icon: CircleDot,
+    component: BreakpointsPanel,
+  },
+  debugConsole: {
+    titleKey: 'dock.panels.debugConsole',
+    icon: SquareChevronRight,
+    component: DebugConsolePanel,
+  },
 };

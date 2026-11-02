@@ -569,6 +569,66 @@ export const en: HelpContent = {
         },
       ],
     },
+    debug: {
+      title: 'Debug a .NET application',
+      summary:
+        'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg.',
+      keywords:
+        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings startup f5 f9 f10 f11',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku debugs .NET applications (console, ASP.NET Core) with **netcoredbg**, a free debugger (MIT) downloaded on first use (3.5 MB, digest checked). Visual Studio’s debugger (vsdbg) may not be used outside Microsoft’s products.',
+        },
+        { type: 'h', text: 'Start' },
+        {
+          type: 'steps',
+          items: [
+            'Choose the **startup project** in the title bar (the first executable by default, remembered per workspace) and, when it has several, its **launch profile** (`Properties/launchSettings.json`: URLs, environment variables, arguments).',
+            '**Start debugging**: {key:debugStart} or the ▶ button. Baku builds the project first ([build](#build)); when the build fails, it offers to launch the last build.',
+            'The program starts as with `dotnet run`: `applicationUrl` becomes `ASPNETCORE_URLS`, the project’s folder is the working directory. Its output shows in the **Debug** channel of the Output panel.',
+            '**Attach to a process** (button of the title bar, or the palette): choose a running .NET process; stopping the debugger detaches it without ending it.',
+          ],
+        },
+        { type: 'h', text: 'Breakpoints' },
+        {
+          type: 'list',
+          items: [
+            '**Click** in the margin left of the line numbers, or {key:toggleBreakpoint} in the editor: adds or removes a breakpoint. A right click in the margin opens its menu; **Shift + click** opens its settings.',
+            '**Conditional**: a C# expression (`order.Total > 100`); **hit count**: equal to, at least, multiple of; **logpoint**: a message written to the debug console without stopping, `{expression}` replaced by its value.',
+            'The **Breakpoints** panel lists them, with the **function breakpoints** (`Namespace.Class.Method`) and the **exceptions**: thrown, or not handled by your code. **Space** enables or disables, **Enter** edits, **Delete** removes.',
+            'A hollow breakpoint is not bound yet (no code on that line, or its module is not loaded). Breakpoints follow the edits of their file and are kept by Baku for each workspace.',
+          ],
+        },
+        { type: 'h', text: 'When the program stops' },
+        {
+          type: 'table',
+          head: ['Action', 'Shortcut'],
+          rows: [
+            ['Continue', '{key:debugStart}'],
+            ['Step over', '{key:stepOver}'],
+            ['Step into', '{key:stepInto}'],
+            ['Step out', '{key:stepOut}'],
+            ['Break a running program', '{key:debugPause}'],
+            ['Restart', '{key:debugRestart}'],
+            ['Stop debugging', '{key:debugStop}'],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'The current statement is highlighted in the editor. Hover a variable or an expression (`order.Total`) to see its value.',
+            '**Call Stack**: the stopped thread (the list changes it), its frames; the framework’s code is grouped as **[External code]**. A click on a frame opens its line; the variables follow.',
+            '**Variables**: the locals of the frame, expanded on demand; a value changed since the previous stop is in red. Right click: copy, or add to the watch.',
+            '**Watch**: expressions evaluated again at each stop. **Debug Console**: evaluate an expression in the selected frame (**↑** / **↓** recall the previous ones).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The shortcuts follow the keymap preset ([shortcuts](#shortcuts)): with Rider, {key:debugStart} continues, {key:stepOver} and {key:stepInto} step, {key:toggleBreakpoint} sets a breakpoint.',
+        },
+      ],
+    },
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

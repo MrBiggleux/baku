@@ -3,6 +3,9 @@ import type {
   AttachedFolder,
   BuildAction,
   CustomTask,
+  DapBreakpoint,
+  DebugConfig,
+  DebugEvent,
   DotnetEvaluation,
   DotnetStatus,
   DownloadProgress,
@@ -10,14 +13,17 @@ import type {
   FindFilesResult,
   FsEvent,
   InstallOutcome,
+  LaunchProfile,
   LspEvent,
   LspTextChange,
   PackageTasks,
   ProcessEvent,
+  ProcessInfo,
   ProcessSpec,
   SearchOptions,
   SearchUpdate,
   Shell,
+  SourceBreakpointSpec,
   TerminalEvent,
   TextFile,
   ToolStatus,
@@ -265,6 +271,44 @@ export interface Backend {
   pickToolsBundle(): Promise<string | null>;
   /** Installs the tools of an offline bundle; returns their names. */
   importTools(path: string): Promise<string[]>;
+
+  /* Debugging (issue #42, `src-tauri/src/debug.rs`), driven by store/debug.ts. */
+  /**
+   * Starts a debug session for a main tab (netcoredbg downloaded on first use, progress through
+   * `download` events); resolves with its id once the program runs. The program's output comes
+   * through `onProcessEvent` with the session id as process id.
+   */
+  debugStart(tabId: string, config: DebugConfig): Promise<string>;
+  /** Cancels the download of the debug adapter for a tab. */
+  debugCancelStart(tabId: string): Promise<void>;
+  /** Stops a session (a launched program ends, an attached one is detached); `ended` follows. */
+  debugStop(sessionId: string): Promise<void>;
+  /** Stops the sessions of a tab (closed). */
+  debugStopTab(tabId: string): Promise<void>;
+  /**
+   * A DAP request to a session (`stackTrace`, `scopes`, `variables`, `evaluate`, `continue`,
+   * `next`, `stepIn`, `stepOut`, `pause`, `threads`, `exceptionInfo`…): its body as it is, paths
+   * absolute. `requestId` (unique) is what `debugCancel` takes.
+   */
+  debugRequest(
+    sessionId: string,
+    command: string,
+    args: unknown,
+    requestId: number,
+  ): Promise<unknown>;
+  debugCancel(requestId: number): Promise<void>;
+  /** Replaces the breakpoints of a file (absolute path) in a running session. */
+  debugSetBreakpoints(
+    sessionId: string,
+    path: string,
+    breakpoints: SourceBreakpointSpec[],
+  ): Promise<{ breakpoints: DapBreakpoint[] }>;
+  /** Launch profiles of a project (absolute path of its project file). */
+  launchProfiles(project: string): Promise<LaunchProfile[]>;
+  /** Processes of the machine, .NET ones first, for "attach to a process". */
+  listProcesses(): Promise<ProcessInfo[]>;
+  /** Events of every debug session. Returns the function that stops listening. */
+  onDebugEvent(listener: (event: DebugEvent) => void): () => void;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

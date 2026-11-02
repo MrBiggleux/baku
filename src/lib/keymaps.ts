@@ -41,6 +41,15 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   newTerminal: 'global',
   findInFiles: 'global',
   build: 'global',
+  debugStart: 'global',
+  debugStop: 'global',
+  debugRestart: 'global',
+  debugPause: 'global',
+  stepOver: 'global',
+  stepInto: 'global',
+  stepOut: 'global',
+  // The line of the editor's cursor.
+  toggleBreakpoint: 'editor',
   save: 'global',
   closeTab: 'global',
   newWorkspaceTab: 'global',
@@ -98,6 +107,7 @@ export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
   goToImplementation: 'editor.action.goToImplementation',
   findReferences: 'editor.action.goToReferences',
   rename: 'baku.rename',
+  toggleBreakpoint: 'baku.toggleBreakpoint',
   nextProblem: 'editor.action.marker.nextInFiles',
   goToLine: 'editor.action.gotoLine',
   goToSymbol: 'editor.action.quickOutline',
@@ -147,6 +157,15 @@ export const KEYMAPS: Record<KeymapId, ShortcutOverrides> = {
     },
     newTerminal: { alt: true, key: 'F12' },
     build: { mod: true, key: 'F9' }, // Build Solution
+    // Debugging: Resume Program (F9, which also starts here), Stop, Rerun, Step Over / Into / Out,
+    // Toggle Line Breakpoint.
+    debugStart: { key: 'F9', mac: F('R', { mod: true, alt: true }) },
+    debugStop: { mod: true, key: 'F2' },
+    debugRestart: { mod: true, key: 'F5' },
+    stepOver: { key: 'F8' },
+    stepInto: { key: 'F7' },
+    stepOut: { shift: true, key: 'F8' },
+    toggleBreakpoint: { mod: true, key: 'F8' },
     closeTab: { ctrl: true, key: 'F4', mac: F('W', { mod: true }) },
     closeWorkspaceTab: {
       ctrl: true,
@@ -200,6 +219,7 @@ export const KEYMAPS: Record<KeymapId, ShortcutOverrides> = {
     toggleSidebar: { mod: true, alt: true, key: 'L' }, // Solution Explorer
     togglePanel: { mod: true, alt: true, key: 'O' }, // Output
     newTerminal: { ctrl: true, key: '`', code: 'Backquote' }, // View.Terminal
+    debugPause: { mod: true, alt: true, key: 'Pause' }, // Debug.BreakAll
     closeTab: { ctrl: true, key: 'F4', mac: F('W', { mod: true }) },
     closeWorkspaceTab: {
       ctrl: true,

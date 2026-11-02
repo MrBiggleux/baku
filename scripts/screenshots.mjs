@@ -573,6 +573,108 @@ scenarios.rename = async () => {
   await page.close();
 };
 
+// Debugging (issue #42, simulated session): breakpoints in OrdersController.Create (one plain,
+// one logpoint), F5 on Contoso.Shop (its build fails in the demo: "launch anyway"), the stop at
+// the breakpoint, two steps over: current statement in the editor, the debug toolbar in the
+// title bar, Variables with `order` expanded (changed values), Call Stack with the external
+// code grouped, the program's output. Then the breakpoint editor of the logpoint.
+scenarios.debug = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+  await item('OrdersController.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(600);
+  // Down to `Create`, then a click in the glyph margin of two of its lines.
+  await page.locator('.monaco-editor .view-line', { hasText: 'MaxPageSize = 100' }).click();
+  await page.keyboard.press('Control+G');
+  await page.keyboard.type('38');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  const margin = await page.locator('.monaco-editor .glyph-margin').first().boundingBox();
+  const gutter = async (text, button = 'left') => {
+    const line = await page
+      .locator('.monaco-editor .view-line', { hasText: text })
+      .first()
+      .boundingBox();
+    await page.mouse.click(margin.x + margin.width / 2, line.y + line.height / 2, { button });
+  };
+  await gutter('var order = Order.Create(');
+  await gutter('logger.LogInformation(', 'right');
+  await page.getByRole('menuitem', { name: 'Ajouter un point de journalisation…' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.keyboard.type('Order {order.Id}: {order.Total}');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await tallBottom(page, 540);
+  await page.keyboard.press('F5');
+  await page.getByRole('button', { name: 'Lancer quand même' }).click({ timeout: 20000 });
+  await page.locator('.monaco-editor .debug-current-line').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(500);
+  await page.keyboard.press('F10');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('F10');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('F10');
+  await page.locator('.monaco-editor .debug-current-line').waitFor();
+  await page.waitForTimeout(500);
+  await page
+    .locator('.value-row', { hasText: /^order/ })
+    .first()
+    .click();
+  await page.waitForTimeout(400);
+  await page
+    .locator('.value-row', { hasText: /^Lines/ })
+    .first()
+    .click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(870, 160);
+  await page.waitForTimeout(300);
+  await shot(page, 'debug-dark');
+  // The other panels, through the palette: Watch (two expressions), Breakpoints, and the
+  // Debug Console with the logpoint's message and an evaluation.
+  const showPanel = async (name) => {
+    await page.keyboard.press('Control+Shift+P');
+    // The palette closed just before is still fading out: the new one is the last.
+    await page.locator('.palette [role="combobox"]').last().fill(`>${name}`);
+    await page.locator('.palette [role="option"]', { hasText: name }).last().click();
+    await page.waitForTimeout(500);
+  };
+  // Continue: the logpoint writes its message, the next request stops at the breakpoint again.
+  await page.keyboard.press('F5');
+  await page.waitForTimeout(2600);
+  await page.locator('.monaco-editor .debug-current-line').waitFor();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('F10');
+    await page.waitForTimeout(350);
+  }
+  await showPanel('panneau : Espion');
+  for (const expression of ['order.Total', 'request.Lines[1].UnitPrice']) {
+    await page.getByPlaceholder('Ajouter une expression à espionner…').fill(expression);
+    await page.keyboard.press('Enter');
+  }
+  await showPanel('panneau : Points d’arrêt');
+  await showPanel('panneau : Console de débogage');
+  await page.getByPlaceholder('Évaluer une expression dans le cadre sélectionné…').waitFor();
+  await page.waitForTimeout(300);
+  await page
+    .getByPlaceholder('Évaluer une expression dans le cadre sélectionné…')
+    .fill('order.Lines.Count');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  await page.mouse.move(870, 160);
+  await shot(page, 'debug-panels-dark');
+  // The breakpoint editor of the logpoint (right click in the margin, then "edit").
+  await gutter('logger.LogInformation(', 'right');
+  await page.getByRole('menuitem', { name: 'Modifier le point d’arrêt…' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.waitForTimeout(500);
+  await shot(page, 'debug-breakpoint');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

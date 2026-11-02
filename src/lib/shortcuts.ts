@@ -72,6 +72,16 @@ export const SHORTCUTS = {
   findInFiles: { mod: true, shift: true, key: 'F' },
   // Build the solution (Visual Studio, VS Code: the default build task).
   build: { mod: true, shift: true, key: 'B' },
+  // Debugging (issue #42): the keys of VS Code and Visual Studio. F5 starts, or continues a
+  // paused program.
+  debugStart: { key: 'F5' },
+  debugStop: { shift: true, key: 'F5' },
+  debugRestart: { mod: true, shift: true, key: 'F5' },
+  debugPause: { key: 'F6' },
+  stepOver: { key: 'F10' },
+  stepInto: { key: 'F11' },
+  stepOut: { shift: true, key: 'F11' },
+  toggleBreakpoint: { key: 'F9' },
   save: { mod: true, key: 'S' },
   closeTab: { mod: true, key: 'W' },
   // Main tabs (workspaces, ADR 0009).

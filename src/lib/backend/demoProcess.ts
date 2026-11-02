@@ -549,6 +549,14 @@ function emit(event: ProcessEvent) {
   for (const listener of listeners) listener(event);
 }
 
+/**
+ * Output of a program that is not a demo process (the program of a simulated debug session,
+ * demoDebug.ts): its events go to the same listeners.
+ */
+export const emitDemoProcessEvent = emit;
+/** An output line from coloured parts (palette indexes), for the other simulations. */
+export const demoLine = line;
+
 function finish(id: string, code: number | null, killed: boolean) {
   const process = running.get(id);
   if (!process) return;

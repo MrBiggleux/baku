@@ -3,7 +3,8 @@
 // live in `lib/panels.ts`) so the module can move to the shared Bestiaire kit as is;
 // `balanced` and `groupShare` from Makeneko; `closeGroup`, `togglePanel` closing the group,
 // `panelShown` checking `hidden` and `normalizeDocking` without duplicates in `hidden` from
-// Loginu; no legacy formats (Makeneko's one list per zone, Loginu's `fromLegacyAreas`), since
+// Loginu; panels unknown to a saved layout whose default group is not their zone's first open
+// in that group (`normalizeDocking`, Baku's debug groups); no legacy formats (Makeneko's one list per zone, Loginu's `fromLegacyAreas`), since
 // Baku never saved them.
 
 /**
@@ -327,7 +328,12 @@ export function normalizeDocking<P extends string>(
   for (const panel of ids) {
     if (seen.has(panel)) continue;
     const home = locate(defaults, panel);
-    const existing = zones[home.zone].find((g) => g.id === home.group.id) ?? zones[home.zone][0];
+    // The zone's first group by default joins the first saved one; another default group of
+    // the zone (a group added by a newer version, the debug groups) is created apart.
+    const first = defaults.zones[home.zone][0]?.id === home.group.id;
+    const existing =
+      zones[home.zone].find((g) => g.id === home.group.id) ??
+      (first ? zones[home.zone][0] : undefined);
     if (existing) existing.panels.push(panel);
     else zones[home.zone].push(dockGroup(home.group.id, [panel]));
     if (defaults.hidden.includes(panel) && !hidden.includes(panel)) hidden.push(panel);

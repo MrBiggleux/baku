@@ -33,6 +33,7 @@ export const errors: Messages['errors'] = {
   'lsp-failed': 'The {subject} language server failed.',
   'node-missing':
     'The TypeScript / JavaScript server needs Node.js {subject} or newer: install it (nodejs.org), then restart the server.',
+  'debug-failed': 'The debugger failed ({subject}).',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -64,5 +65,6 @@ export const errors: Messages['errors'] = {
     'tool-unavailable': 'Tool not available for this system.',
     'lsp-failed': 'The language server failed.',
     'node-missing': 'Node.js not found or too old: install the LTS version (nodejs.org).',
+    'debug-failed': 'The debugger failed.',
   },
 };

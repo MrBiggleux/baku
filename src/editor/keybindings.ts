@@ -5,6 +5,7 @@
 import { EDITOR_COMMANDS, editorRules, type MonacoStroke } from '../lib/keymaps';
 import { isMac, useShortcutBindings } from '../lib/shortcuts';
 import { monaco } from './monaco';
+import { TOGGLE_BREAKPOINT_ACTION } from './debug';
 import { RENAME_ACTION } from './rename';
 
 /**
@@ -18,6 +19,7 @@ const GOTO_COMMANDS = [
   'editor.action.goToImplementation',
   'editor.action.goToReferences',
   RENAME_ACTION,
+  TOGGLE_BREAKPOINT_ACTION,
 ];
 
 let installed = false;

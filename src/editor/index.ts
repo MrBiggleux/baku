@@ -23,6 +23,7 @@ import {
 import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
+import { installDebugGutter } from './debug';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -325,8 +326,11 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     suggest: { showWords: false, preview: false },
     accessibilitySupport: 'auto',
     fixedOverflowWidgets: true,
+    // Breakpoints and the current statement of the debugger (debug.ts, issue #42).
+    glyphMargin: true,
   });
   installEditorKeymap(editor);
+  installDebugGutter(editor);
   let current: Entry | undefined;
 
   // Status bar: position and selection, at most once per frame.

@@ -572,6 +572,66 @@ export const fr: HelpContent = {
         },
       ],
     },
+    debug: {
+      title: 'Déboguer une application .NET',
+      summary:
+        'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg.',
+      keywords:
+        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings démarrage f5 f9 f10 f11',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku débogue les applications .NET (console, ASP.NET Core) avec **netcoredbg**, un débogueur libre (MIT) téléchargé au premier usage (3,5 Mo, empreinte vérifiée). Le débogueur de Visual Studio (vsdbg) n’est pas utilisable hors des produits Microsoft.',
+        },
+        { type: 'h', text: 'Démarrer' },
+        {
+          type: 'steps',
+          items: [
+            'Choisissez le **projet de démarrage** dans la barre de titre (le premier exécutable par défaut, mémorisé par espace de travail) et, s’il en a plusieurs, son **profil de lancement** (`Properties/launchSettings.json` : URL, variables d’environnement, arguments).',
+            '**Démarrer le débogage** : {key:debugStart} ou le bouton ▶. Baku génère d’abord le projet ([génération](#build)) ; si elle échoue, il propose de lancer la dernière version générée.',
+            'Le programme démarre comme avec `dotnet run` : `applicationUrl` devient `ASPNETCORE_URLS`, le dossier du projet est le dossier de travail. Sa sortie s’affiche dans le canal **Débogage** du panneau Sortie.',
+            '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : choisissez un processus .NET déjà lancé ; l’arrêt du débogage le détache sans le terminer.',
+          ],
+        },
+        { type: 'h', text: 'Points d’arrêt' },
+        {
+          type: 'list',
+          items: [
+            '**Clic** dans la marge à gauche des numéros de ligne, ou {key:toggleBreakpoint} dans l’éditeur : ajoute ou retire un point d’arrêt. Un clic droit dans la marge ouvre son menu ; **Maj + clic** ouvre ses réglages.',
+            '**Conditionnel** : une expression C# (`order.Total > 100`) ; **nombre de passages** : égal à, au moins, multiple de ; **point de journalisation** : un message écrit dans la console de débogage sans arrêter, `{expression}` remplacée par sa valeur.',
+            'Le panneau **Points d’arrêt** les liste, avec les **points d’arrêt de fonction** (`Espace.Classe.Méthode`) et les **exceptions** : levées, ou non gérées par votre code. **Espace** active ou désactive, **Entrée** modifie, **Suppr** supprime.',
+            'Un point d’arrêt creux n’est pas encore lié (pas de code à cette ligne, ou module non chargé). Les points d’arrêt suivent les modifications du fichier et sont gardés par Baku pour chaque espace de travail.',
+          ],
+        },
+        { type: 'h', text: 'Quand le programme s’arrête' },
+        {
+          type: 'table',
+          head: ['Action', 'Raccourci'],
+          rows: [
+            ['Continuer', '{key:debugStart}'],
+            ['Pas à pas principal', '{key:stepOver}'],
+            ['Pas à pas détaillé', '{key:stepInto}'],
+            ['Pas à pas sortant', '{key:stepOut}'],
+            ['Interrompre un programme en cours', '{key:debugPause}'],
+            ['Redémarrer', '{key:debugRestart}'],
+            ['Arrêter le débogage', '{key:debugStop}'],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'L’instruction en cours est surlignée dans l’éditeur. Survolez une variable ou une expression (`order.Total`) pour voir sa valeur.',
+            '**Pile des appels** : le thread arrêté (la liste en change), ses cadres ; le code du framework est regroupé en **[Code externe]**. Un clic sur un cadre ouvre sa ligne ; les variables suivent.',
+            '**Variables** : les variables locales du cadre, développées à la demande ; une valeur changée depuis l’arrêt précédent est en rouge. Clic droit : copier, ou ajouter aux espions.',
+            '**Espion** : des expressions réévaluées à chaque arrêt. **Console de débogage** : évaluez une expression dans le cadre sélectionné (**↑** / **↓** rappellent les précédentes).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les raccourcis suivent le préréglage du clavier ([raccourcis](#shortcuts)) : avec Rider, {key:debugStart} continue, {key:stepOver} et {key:stepInto} avancent, {key:toggleBreakpoint} pose un point d’arrêt.',
+        },
+      ],
+    },
     commands: {
       title: 'Palette de commandes',
       summary: 'Toutes les actions de Baku, à portée de clavier : {key:commandPalette}.',

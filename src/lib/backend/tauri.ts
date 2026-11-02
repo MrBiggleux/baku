@@ -6,6 +6,8 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
   CustomTask,
+  DapBreakpoint,
+  DebugEvent,
   DotnetEvaluation,
   DotnetStatus,
   DownloadProgress,
@@ -14,9 +16,11 @@ import type {
   FindFilesResult,
   FsEvent,
   InstallOutcome,
+  LaunchProfile,
   LspEvent,
   PackageTasks,
   ProcessEvent,
+  ProcessInfo,
   SearchOptions,
   SearchStats,
   SearchUpdate,
@@ -163,6 +167,26 @@ export const tauriBackend: Backend = {
     return typeof picked === 'string' ? picked : null;
   },
   importTools: (path) => invoke<string[]>('tools_import', { path }),
+  // Debugging (`src-tauri/src/debug.rs`).
+  debugStart: (tabId, config) => invoke<string>('debug_start', { tabId, config }),
+  debugCancelStart: (tabId) => invoke<void>('debug_cancel_start', { tabId }),
+  debugStop: (sessionId) => invoke<void>('debug_stop', { sessionId }),
+  debugStopTab: (tabId) => invoke<void>('debug_stop_tab', { tabId }),
+  debugRequest: (sessionId, command, args, requestId) =>
+    invoke<unknown>('debug_request', { sessionId, command, arguments: args ?? {}, requestId }),
+  debugCancel: (requestId) => invoke<void>('debug_cancel', { requestId }),
+  debugSetBreakpoints: (sessionId, path, breakpoints) =>
+    invoke<{ breakpoints: DapBreakpoint[] }>('debug_set_breakpoints', {
+      sessionId,
+      path,
+      breakpoints,
+    }),
+  launchProfiles: (project) => invoke<LaunchProfile[]>('debug_launch_profiles', { project }),
+  listProcesses: () => invoke<ProcessInfo[]>('debug_processes'),
+  onDebugEvent: (listener) => {
+    const stop = listen<DebugEvent>('baku://debug', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

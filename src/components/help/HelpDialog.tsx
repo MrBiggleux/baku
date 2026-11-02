@@ -3,6 +3,7 @@
 // zone, shortcut table built with `<Keys>` (names in `help.shortcutNames`), labelled table of
 // contents, pager with tooltips.
 import {
+  Bug,
   AppWindow,
   ArrowLeft,
   ArrowRight,
@@ -61,6 +62,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   terminal: SquareTerminal,
   tasks: ListTodo,
   build: Hammer,
+  debug: Bug,
   commands: Command,
   appearance: Palette,
   shortcuts: Keyboard,

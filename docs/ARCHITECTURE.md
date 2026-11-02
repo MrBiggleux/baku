@@ -73,6 +73,15 @@ src-tauri/src/lsp.rs lsp_* and tools_* commands, starters, `baku://lsp` events
 src/editor/lsp.ts    Monaco bridge: providers, markers, semantic tokens (semantic.ts),
                      conversions (lspConvert.ts); src/store/lsp.ts: status bar state
 scripts/tools-bundle.mjs  offline bundle (`npm run tools:bundle`)
+crates/baku-core/src/dap/  debugging (DAP): client (client.rs), sessions with Baku's hit counts
+                     and logpoints (session.rs), sessions per tab (manager.rs), launch profiles
+                     (launch.rs), process list for attach (processes.rs)
+src-tauri/src/debug.rs  debug_* commands, netcoredbg downloaded on first use, `baku://debug`
+src/store/debug.ts   sessions per tab: build, launch, events, stack; store/breakpoints.ts
+src/editor/debug.ts  glyph margin (breakpoints, current statement), hover evaluation, F9
+src/components/debug/  toolbar of the title bar, Variables, Watch, Call Stack, Breakpoints,
+                     Debug Console panels, breakpoint editor, process picker
+src/lib/debug/       launch configuration, breakpoints, trees of values (pure, tested)
 ```
 
 ## Attached folders (issue #38)
@@ -294,6 +303,54 @@ Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `b
 - **Demo** (`lib/backend/demoProcess.ts`): `ng build` with a warning, `ng serve` that keeps
   running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
   error and two warnings located in real demo files.
+
+## Debugging (issue #42)
+
+Debugging goes through the **Debug Adapter Protocol**: Baku is the client, a debug adapter per
+session drives the program. For .NET the adapter is **netcoredbg** (MIT, Samsung), pinned in
+`src-tauri/tools.json` and downloaded on first use like the language servers (ADR 0003); never
+vsdbg, licensed only for Microsoft's products. JavaScript debugging (vscode-js-debug, #43) will
+use the same client.
+
+- **Client** (`crates/baku-core/src/dap/client.rs`): DAP frames its messages like LSP
+  (`Content-Length`, `dotnet::rpc::{read_frame, write_frame}`) but has its own shapes (`seq`,
+  `request` / `response` with `request_seq` and `success`, `event`). A reader thread answers the
+  waiting callers and sends the events to a channel; the adapter's own requests
+  (`runInTerminal`) are refused. A request that times out, or that the UI cancels (a hover left
+  early), is forgotten and cancelled on the adapter when it supports `cancel`.
+- **Session** (`session.rs`): netcoredbg runs as `netcoredbg --interpreter=vscode` in its own
+  process group. Start: `initialize`, `launch` (an `.dll` is started by the `dotnet` Baku found)
+  or `attach`, the `initialized` event, `setBreakpoints` per file, `setFunctionBreakpoints`,
+  `setExceptionBreakpoints` (`all` = thrown, `user-unhandled`), `configurationDone`, then the
+  answer of `launch`. An event pump (its own thread: handling an event may need a request) turns
+  the adapter's events into `DebugEvent`s (`baku://debug`); the program's `stdout` / `stderr`
+  are decoded by the log engine (`process::OutputDecoder`) and sent as `ProcessEvent`s whose id
+  is the session id, so the UI shows them in an Output channel like a task. Stop:
+  `disconnect` (`terminateDebuggee` for a launch, a detach for an attach), then the adapter's
+  process tree (netcoredbg does not exit by itself). Sessions belong to a main tab and stop
+  with it (ADR 0009), and with Baku.
+- **Hit counts and logpoints by Baku**: netcoredbg 3.2 supports conditions but neither
+  `hitCondition` nor `logMessage`. The session keeps them: at a stop on such a breakpoint it
+  reads the top frame (`stackTrace`, one level), counts the hit, evaluates the `{expressions}`
+  of a log message, then continues silently (the `continued` event of that resume is not
+  shown). An adapter that supports them gets them as they are.
+- **Launch** (UI, `src/store/debug.ts`, `src/lib/debug/launch.ts`): the startup project of the
+  tab (remembered per workspace) is built with the build store, its launch profile read
+  (`Properties/launchSettings.json`, comments accepted, order kept: `launch.rs`), its program is
+  MSBuild's `TargetPath` (evaluated by the workspace host, a new field of `EvaluatedProject`)
+  or `bin/<Configuration>/<tfm>/<AssemblyName>.dll`. As `dotnet run`: `applicationUrl` becomes
+  `ASPNETCORE_URLS`, the project folder is the working directory, `DOTNET_LAUNCH_PROFILE` is set.
+  A failed build asks before launching the last one (as Visual Studio).
+- **Breakpoints** (`src/store/breakpoints.ts`): kept by Baku per workspace path (never in the
+  solution), by location (lib/locations.ts) and line; the editor's decorations follow the edits
+  and write the moved lines back. Changes while a session runs are sent per file (only the files
+  that changed, 150 ms after the last edit); the answers mark them verified or not.
+- **Paths**: the engine gives the adapter's answers as they are, with absolute paths; the UI maps
+  a frame's `source.path` to a location of the workspace or an attached folder
+  (`toWorkspacePath`), frames outside them being the framework's ("[External code]").
+- **Demo** (`src/lib/backend/demoDebug.ts`): a simulated session on Contoso.Shop (an ASP.NET Core
+  host, requests reaching `OrdersController.Create`, steps, variables that follow them).
+- Timings of a real session: docs/performance.md.
 
 ## Provenance
 
