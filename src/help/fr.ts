@@ -110,6 +110,10 @@ export const fr: HelpContent = {
           type: 'p',
           text: 'L’explorateur suit le disque : ce qu’un autre programme crée, renomme ou supprime apparaît aussitôt, un fichier ouvert modifié ailleurs est rechargé et, si vous l’avez modifié, l’éditeur demande quelle version garder.',
         },
+        {
+          type: 'p',
+          text: 'Dans la vue **Solution**, les éléments sont triés par nom : dossiers de solution, puis projets, puis éléments de solution. Le bouton **A→Z** de la barre de l’explorateur revient à l’ordre du fichier `.sln`.',
+        },
         { type: 'h', text: 'Deux vues' },
         {
           type: 'list',

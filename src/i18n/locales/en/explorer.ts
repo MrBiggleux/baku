@@ -7,6 +7,9 @@ export const explorer: Messages['explorer'] = {
   showIgnored: 'Show files ignored by Git',
   hideIgnored: 'Hide files ignored by Git',
   collapseAll: 'Collapse all',
+  sortByName: 'Sort by name',
+  sortedByName: 'Sorted by name (folders, then projects, then items). Click: solution file order.',
+  sortedAsFile: 'Solution file order. Click: sort by name.',
   refresh: 'Refresh',
   watchFailed: 'File watching unavailable: refresh the explorer by hand.',
   dependencies: {

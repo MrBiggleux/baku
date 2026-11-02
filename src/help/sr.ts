@@ -108,6 +108,10 @@ export const sr: HelpContent = {
           type: 'p',
           text: 'Pregledač prati disk: ono što drugi program napravi, preimenuje ili obriše odmah se pojavljuje, otvorena datoteka izmenjena negde drugde se ponovo učitava, a ako ste je izmenili, uređivač pita koju verziju da zadrži.',
         },
+        {
+          type: 'p',
+          text: 'U prikazu **Rešenje** stavke su sortirane po imenu: fascikle rešenja, pa projekti, pa stavke rešenja. Dugme **A→Z** na traci pregledača vraća redosled iz fajla `.sln`.',
+        },
         { type: 'h', text: 'Dva prikaza' },
         {
           type: 'list',

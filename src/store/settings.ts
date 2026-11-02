@@ -52,6 +52,8 @@ export interface SettingsState {
    * the workspace of the current tab, as a single window.
    */
   workspaceTabs: boolean;
+  /** Order of the explorer's Solution view: by name (default) or as in the solution file. */
+  solutionSort: 'name' | 'file';
   /** Shell of the new terminals (id of `Shell`); empty: the detected default one. */
   defaultShell: string;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
@@ -75,6 +77,7 @@ export const useSettings = create<SettingsState>()(
       strongFocus: false,
       animations: true,
       workspaceTabs: true,
+      solutionSort: 'name',
       defaultShell: '',
       set: (patch) => set(patch),
     }),

@@ -5,6 +5,7 @@
 // MSBuild evaluation of the .NET workspace host afterwards (store/dotnet.ts, ADR 0008).
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
+  ArrowDownAZ,
   ChevronRight,
   ChevronsDownUp,
   Eye,
@@ -110,6 +111,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
   const view: ExplorerView = isFolder ? 'files' : state.view;
   const light = useThemeKind() === 'light';
   const rowHeight = ROW_HEIGHTS[useSettings((s) => s.density)];
+  const solutionSort = useSettings((s) => s.solutionSort);
 
   // Second stage: MSBuild evaluations of this tab's projects (narrow selector, as above).
   const dotnet = useDotnet((s) => s.tabs[tabId]);
@@ -137,8 +139,8 @@ function ExplorerTree({ tabId }: { tabId: string }) {
   );
 
   const rows = useMemo(
-    () => explorerRows(workspace, view, state.dirs, state.expanded, deps),
-    [workspace, view, state.dirs, state.expanded, deps],
+    () => explorerRows(workspace, view, state.dirs, state.expanded, deps, solutionSort),
+    [workspace, view, state.dirs, state.expanded, deps, solutionSort],
   );
 
   // Listings needed by the visible rows (expanded projects and folders), loaded on demand.
@@ -231,6 +233,24 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           />
         )}
         <span className="grow" />
+        {view === 'solution' && (
+          <button
+            type="button"
+            className={`icon-btn small${solutionSort === 'name' ? ' active' : ''}`}
+            aria-pressed={solutionSort === 'name'}
+            aria-label={t('explorer.sortByName')}
+            data-tip={t(
+              solutionSort === 'name' ? 'explorer.sortedByName' : 'explorer.sortedAsFile',
+            )}
+            onClick={() =>
+              useSettings
+                .getState()
+                .set({ solutionSort: solutionSort === 'name' ? 'file' : 'name' })
+            }
+          >
+            <ArrowDownAZ size={14} />
+          </button>
+        )}
         <button
           type="button"
           className={`icon-btn small${state.showIgnored ? ' active' : ''}`}

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_WORKSPACES } from './backend/demoData';
 import {
+  sortSolutionNodes,
   explorerRows,
   joinPath,
   neededDirs,
   type DependencyInfo,
   type DirListings,
 } from './explorerTree';
-import type { EvaluatedProject } from './types';
+import type { EvaluatedProject, SolutionNode } from './types';
 
 const shop = DEMO_WORKSPACES[0];
 const labels = (rows: { label: string; depth: number }[]) =>
@@ -157,5 +158,61 @@ describe('dependencies (MSBuild evaluation)', () => {
     );
     // Keys stay unique.
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+  });
+});
+
+describe('solution order', () => {
+  it('sorts folders, then projects, then items, by natural name at every level', () => {
+    const nodes = [
+      { type: 'file' as const, path: 'b.md' },
+      {
+        type: 'project' as const,
+        name: 'Project10',
+        path: 'p10/Project10.csproj',
+        kind: 'c-sharp' as const,
+      },
+      { type: 'folder' as const, name: 'tests', children: [] },
+      {
+        type: 'project' as const,
+        name: 'project2',
+        path: 'p2/project2.csproj',
+        kind: 'c-sharp' as const,
+      },
+      {
+        type: 'folder' as const,
+        name: 'Src',
+        children: [
+          {
+            type: 'project' as const,
+            name: 'Zeta',
+            path: 'z/Zeta.csproj',
+            kind: 'c-sharp' as const,
+          },
+          {
+            type: 'project' as const,
+            name: 'alpha',
+            path: 'a/alpha.csproj',
+            kind: 'c-sharp' as const,
+          },
+        ],
+      },
+      { type: 'file' as const, path: 'docs/A.md' },
+    ];
+    const sorted: SolutionNode[] = sortSolutionNodes(nodes);
+    const names = (list: SolutionNode[]): string[] =>
+      list.map((n) => (n.type === 'file' ? n.path : n.name));
+    expect(names(sorted)).toEqual(['Src', 'tests', 'project2', 'Project10', 'docs/A.md', 'b.md']);
+    const src = sorted[0];
+    expect(
+      src.type === 'folder' && src.children.map((c) => (c.type === 'file' ? c.path : c.name)),
+    ).toEqual(['alpha', 'Zeta']);
+    // Cached: the same array gives the same result; the original is left untouched.
+    expect(sortSolutionNodes(nodes)).toBe(sorted);
+    expect(names(nodes)[0]).toBe('b.md');
+  });
+
+  it('keeps the solution file order on request', () => {
+    const rows = explorerRows(shop, 'solution', {}, new Set(['sln:']), undefined, 'file');
+    expect(rows.slice(1).map((r) => r.label)).toEqual(['Solution Items', 'src', 'tests']);
   });
 });

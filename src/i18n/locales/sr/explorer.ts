@@ -7,6 +7,10 @@ export const explorer: Messages['explorer'] = {
   showIgnored: 'Prikaži fajlove koje Git ignoriše',
   hideIgnored: 'Sakrij fajlove koje Git ignoriše',
   collapseAll: 'Skupi sve',
+  sortByName: 'Sortiraj po imenu',
+  sortedByName:
+    'Sortirano po imenu (fascikle, pa projekti, pa stavke). Klik: redosled iz fajla rešenja.',
+  sortedAsFile: 'Redosled iz fajla rešenja. Klik: sortiraj po imenu.',
   refresh: 'Osveži',
   watchFailed: 'Praćenje datoteka nije dostupno: osvežite Pregledač ručno.',
   dependencies: {

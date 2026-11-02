@@ -6,6 +6,10 @@ export const explorer = {
   showIgnored: 'Afficher les fichiers ignorés par Git',
   hideIgnored: 'Masquer les fichiers ignorés par Git',
   collapseAll: 'Tout replier',
+  sortByName: 'Trier par nom',
+  sortedByName:
+    'Trié par nom (dossiers, puis projets, puis éléments). Cliquer : ordre du fichier de solution.',
+  sortedAsFile: 'Ordre du fichier de solution. Cliquer : trier par nom.',
   refresh: 'Actualiser',
   watchFailed: 'Suivi des fichiers indisponible : actualisez l’explorateur à la main.',
   /** Dependencies node of a project (MSBuild evaluation by the .NET workspace host). */

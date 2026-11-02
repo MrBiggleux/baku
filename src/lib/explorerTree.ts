@@ -298,12 +298,44 @@ function solutionRows(
  * content is their Dependencies node when `deps` is given, then the files of their directory);
  * a folder workspace has no solution, so it always uses the Files view.
  */
+/** Order of the Solution view: by name (as Rider and Visual Studio), or as in the solution file. */
+export type SolutionSort = 'name' | 'file';
+
+// Natural, case-insensitive comparison: `Project2` before `Project10`, accents ignored.
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** Name a node is sorted by: folder or project name, file name of a solution item. */
+const sortName = (node: SolutionNode) => (node.type === 'file' ? baseName(node.path) : node.name);
+
+/** Rank of a node kind: solution folders first, then projects, then solution items. */
+const KIND_RANK: Record<SolutionNode['type'], number> = { folder: 0, project: 1, file: 2 };
+
+// Sorted trees, cached by the original array: the workspace object only changes when it is
+// reloaded, so sorting runs once per workspace, not on every render.
+const sortedCache = new WeakMap<SolutionNode[], SolutionNode[]>();
+
+/** Solution tree sorted at every level: folders, then projects, then items, each by name. */
+export function sortSolutionNodes(nodes: SolutionNode[]): SolutionNode[] {
+  const cached = sortedCache.get(nodes);
+  if (cached) return cached;
+  const sorted = nodes
+    .map((node) =>
+      node.type === 'folder' ? { ...node, children: sortSolutionNodes(node.children) } : node,
+    )
+    .sort(
+      (a, b) => KIND_RANK[a.type] - KIND_RANK[b.type] || collator.compare(sortName(a), sortName(b)),
+    );
+  sortedCache.set(nodes, sorted);
+  return sorted;
+}
+
 export function explorerRows(
   workspace: Workspace,
   view: ExplorerView,
   dirs: DirListings,
   expanded: ReadonlySet<string>,
   deps?: DependencyInfo,
+  sort: SolutionSort = 'name',
 ): ExplorerRow[] {
   const out: ExplorerRow[] = [];
   if (view === 'files' || workspace.kind === 'folder') {
@@ -320,7 +352,11 @@ export function explorerRows(
     expanded: open,
     path: baseName(workspace.path),
   });
-  if (open) solutionRows(workspace.solution.nodes, 1, '', dirs, expanded, out, deps);
+  if (open) {
+    const nodes =
+      sort === 'name' ? sortSolutionNodes(workspace.solution.nodes) : workspace.solution.nodes;
+    solutionRows(nodes, 1, '', dirs, expanded, out, deps);
+  }
   return out;
 }
 

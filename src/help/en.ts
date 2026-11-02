@@ -109,6 +109,10 @@ export const en: HelpContent = {
           type: 'p',
           text: 'The explorer follows the disk: what another program creates, renames or deletes appears at once, an open file changed elsewhere is reloaded, and if you modified it, the editor asks which version to keep.',
         },
+        {
+          type: 'p',
+          text: 'In the **Solution** view, items are sorted by name: solution folders, then projects, then solution items. The **A→Z** button of the explorer toolbar switches back to the order of the `.sln` file.',
+        },
         { type: 'h', text: 'Two views' },
         {
           type: 'list',
