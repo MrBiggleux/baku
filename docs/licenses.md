@@ -137,6 +137,8 @@ The sidecar's JSON-RPC layer is hand-written (no StreamJsonRpc, Newtonsoft.Json 
 | vscode-js-debug (`js-debug-dap`) | Node / browser debugging (v1) | MIT | ✅ | |
 | dotnet-counters, dotnet-trace, dotnet-gcdump | Profiling (v1.x / v2) | MIT | ✅ | |
 
+| NuGet client libraries (NuGet.Protocol, NuGet.PackageManagement…) | NuGet manager in the .NET host (v1, #35) | Apache-2.0 | ✅ | To pin and record when #35 starts |
+
 ## Used if installed, never redistributed
 
 | Component                                                      | Use                       | Status | Notes                                                                 |

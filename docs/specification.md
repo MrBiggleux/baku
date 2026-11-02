@@ -328,14 +328,16 @@ structured log rendering (Loggy engine), Jira, Confluence (reading), GitHub and
 Webhooks through the shared connectors package (from Inkoi), rename,
 code actions, search everywhere, keymap presets, tests runner, Angular language
 server, AI chat panel, Bestiaire integrations (Gitsune first), project properties window
-and solution editing (projects, solution folders; decided 2026-11-02, #33, #34).
+and solution editing (projects, solution folders; decided 2026-11-02, #33, #34), NuGet
+package manager for .NET and .NET Framework (moved from v2, #35), framework retargeting of
+the whole solution (#36).
 
 **v1.x**
 Markdown → Confluence publishing, .NET live counters.
 
 **v2**
 Full profiling (CPU flame graphs, memory snapshots, Node profiles), Hot Reload,
-inline AI completions, decompilation, NuGet package manager UI, multi-window,
+inline AI completions, decompilation, multi-window,
 refactorings beyond LSP, additional connectors.
 
 ## 13. Open decisions
