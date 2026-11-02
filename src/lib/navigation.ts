@@ -1,7 +1,8 @@
-// Navigation to a place in the workspace of a main tab (results of find in files, later the
-// error list, go to definition…).
+// Navigation to a place in the workspace of a main tab (results of find in files, the error
+// list, go to definition, go to file…), recorded in the navigation history (issue #41).
 import { useEditors } from '../store/editors';
 import { useExplorer } from '../store/explorer';
+import { recordNavigation } from '../store/navigationHistory';
 import { useWorkspace } from '../store/workspace';
 import { markedId } from './locations';
 import type { SolutionNode } from './types';
@@ -103,6 +104,7 @@ export function openLocation(
   column: number,
   length = 0,
 ) {
+  recordNavigation(tabId);
   revealInExplorer(tabId, path);
   useEditors.getState().open(tabId, path, { at: { line, column, length } });
 }
@@ -116,6 +118,7 @@ export function goToFile(
   path: string,
   at?: { line: number; column: number; length?: number },
 ) {
+  recordNavigation(tabId);
   revealInExplorer(tabId, path);
   useEditors.getState().open(tabId, path, { pin: true, focus: true, at });
 }

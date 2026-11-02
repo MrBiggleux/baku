@@ -8,7 +8,9 @@ import { backend } from '../lib/backend';
 import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
 import { onDisk } from '../lib/locations';
 import type { TextEncoding } from '../lib/types';
+import { NEAR_LINES, type Place } from '../lib/navigationHistory';
 import { useCursorStatus, useEditors } from '../store/editors';
+import { recordJump } from '../store/navigationHistory';
 import { onFilesChanged } from '../store/fsWatch';
 import { detectLanguage, languageOfFence, PLAIN_TEXT, type LanguageDef } from './languages';
 import {
@@ -347,6 +349,27 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   };
   editor.onDidChangeCursorSelection(schedule);
 
+  // Navigation history (issue #41): a jump of more lines than `NEAR_LINES` that the user did
+  // not type (go to definition in the file, go to line or symbol, a click far away) records
+  // the place it left. Edits, undo and paste move the cursor too, but are not jumps.
+  let last: { tabId: string; place: Place } | null = null;
+  editor.onDidChangeCursorPosition((e) => {
+    if (!current) return;
+    const place = { path: current.path, line: e.position.lineNumber, column: e.position.column };
+    const jump =
+      e.source !== 'keyboard' &&
+      (e.reason === monaco.editor.CursorChangeReason.Explicit ||
+        e.reason === monaco.editor.CursorChangeReason.NotSet);
+    if (
+      jump &&
+      last?.tabId === current.tabId &&
+      last.place.path === place.path &&
+      Math.abs(last.place.line - place.line) >= NEAR_LINES
+    )
+      recordJump(current.tabId, last.place);
+    last = { tabId: current.tabId, place };
+  });
+
   // Visible lines, tokenised first by the TextMate worker (textmate.ts), at most once a frame.
   let viewportFrame = 0;
   const sendViewport = () => {
@@ -387,6 +410,8 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       if (!entry || entry === current) return;
       if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
       current = entry;
+      // Another document: its first cursor position is not a jump (opening records it).
+      last = null;
       const lsp = !entry.info.tooLarge && LSP_LANGUAGES.has(entry.info.language.id);
       editor.updateOptions({
         readOnly: entry.info.tooLarge,

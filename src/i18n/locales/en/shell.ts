@@ -45,7 +45,11 @@ export const shell: Messages['shell'] = {
     slnx: 'Solution (slnx)',
     project: 'Project',
   },
-  groups: { workspace: 'Workspace', view: 'View' },
+  groups: { workspace: 'Workspace', view: 'View', go: 'Go' },
+  navigation: {
+    back: 'Go back to the previous position',
+    forward: 'Go forward to the next position',
+  },
   showPanel: 'Show panel: {panel}',
   status: {
     noWorkspace: 'No workspace',

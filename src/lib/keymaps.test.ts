@@ -90,10 +90,12 @@ describe('keymap presets', () => {
     expect(rules).toContainEqual({ command: '-editor.action.addCommentLine', strokes: [] });
     const comment = rules.find((r) => r.command === 'editor.action.addCommentLine');
     expect(comment?.strokes.map((s) => s.keyCode)).toEqual(['KeyK', 'KeyC']);
-    const back = rules.find((r) => r.command === 'cursorUndo');
-    expect(back?.strokes).toEqual([
-      { ctrlCmd: true, winCtrl: false, shift: false, alt: false, keyCode: 'Minus' },
+    const duplicate = rules.find((r) => r.command === 'editor.action.duplicateSelection');
+    expect(duplicate?.strokes).toEqual([
+      { ctrlCmd: true, winCtrl: false, shift: false, alt: false, keyCode: 'KeyD' },
     ]);
+    // Back and forward are commands of the window, not of Monaco.
+    expect(rules.some((r) => r.command.startsWith('cursorUndo'))).toBe(false);
     // An unbound shortcut only removes Monaco's own keys.
     const rider = editorRules(KEYMAPS.rider, false, () => true);
     expect(rider.filter((r) => r.command.endsWith('addCommentLine'))).toEqual([

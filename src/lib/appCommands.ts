@@ -1,6 +1,8 @@
 // Commands of the shell (workspace, panels), offered by the command palette and run by their
 // shortcuts. Features register their own commands where they are mounted.
 import {
+  ArrowLeft,
+  ArrowRight,
   Brush,
   CircleX,
   FolderOpen,
@@ -24,6 +26,7 @@ import { attachFolder } from './attachActions';
 import { buildActive, isBuildable, useBuild } from '../store/build';
 import { useLayout } from '../store/layout';
 import { useLsp } from '../store/lsp';
+import { canStep, stepHistory } from '../store/navigationHistory';
 import { focusSearch } from '../store/search';
 import { useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
@@ -132,6 +135,17 @@ export function registerShellCommands(): () => void {
       // A shortcut toggles its panel (shown, or closed when on screen); the palette shows it.
       // Find in files always shows its panel and focuses its query field (as in VS Code).
       run: panel === 'search' ? focusSearch : () => useLayout.getState().toggle(panel),
+    })),
+    // Navigation history across files (issue #41): Alt+← / Alt+→ (Visual Studio: Ctrl+- /
+    // Ctrl+Shift+-), from the editor or anywhere else in the window.
+    ...([-1, 1] as const).map((direction): Command => ({
+      id: direction < 0 ? 'navigation.back' : 'navigation.forward',
+      label: (t) => t(direction < 0 ? 'shell.navigation.back' : 'shell.navigation.forward'),
+      group: (t) => t('shell.groups.go'),
+      icon: icon(direction < 0 ? ArrowLeft : ArrowRight),
+      shortcut: direction < 0 ? 'navigateBack' : 'navigateForward',
+      enabled: () => canStep(useWorkspace.getState().activeId, direction),
+      run: () => stepHistory(useWorkspace.getState().activeId, direction),
     })),
     {
       // Integrated terminal: a new one in the active tab, panel shown (store/terminal.ts).

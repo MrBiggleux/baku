@@ -42,6 +42,7 @@ import { useDotnet } from '../../store/dotnet';
 import { ROOT_KEYS, useExplorer } from '../../store/explorer';
 import { useFileClipboard } from '../../store/fileClipboard';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
+import { recordNavigation } from '../../store/navigationHistory';
 import { useActiveTab } from '../../store/workspace';
 import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
@@ -54,8 +55,11 @@ import '../../styles/output.css';
  * tab with the focus on a double click or Enter.
  */
 function openRow(tabId: string, row: ExplorerRow, pin: boolean) {
-  if (row.kind === 'file' && row.path)
+  if (row.kind === 'file' && row.path) {
+    // Back (Alt+←) returns to the place left (issue #41).
+    if (useEditors.getState().of(tabId).active !== row.path) recordNavigation(tabId);
     useEditors.getState().open(tabId, row.path, { pin, focus: pin });
+  }
 }
 
 const PROJECT_ICONS: Record<ProjectKind, string> = {

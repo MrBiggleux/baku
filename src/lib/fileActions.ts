@@ -5,6 +5,7 @@
 // at once, without its 300 ms batching delay.
 import { isEngineError, t } from '../i18n';
 import { useEditors } from '../store/editors';
+import { followMoveInHistory } from '../store/navigationHistory';
 import { useExplorer } from '../store/explorer';
 import { useFileClipboard } from '../store/fileClipboard';
 import { focusSearch, useSearch } from '../store/search';
@@ -99,6 +100,7 @@ export async function renameEntry(tabId: string, path: string, name: string): Pr
   if (!done) return false;
   useExplorer.getState().movePath(tabId, path, to);
   useEditors.getState().followMove(tabId, path, to);
+  followMoveInHistory(tabId, path, to);
   reload(tabId, [parentOf(path)]);
   return true;
 }
@@ -174,6 +176,7 @@ async function transfer(tabId: string, paths: string[], dir: string, copy: boole
       if (targets[i] === from) return;
       useExplorer.getState().movePath(tabId, from, targets[i]);
       useEditors.getState().followMove(tabId, from, targets[i]);
+      followMoveInHistory(tabId, from, targets[i]);
     });
   const last = targets.at(-1);
   useExplorer.getState().revealPath(tabId, [dir]);

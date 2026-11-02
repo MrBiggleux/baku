@@ -44,7 +44,8 @@ export const shell = {
     slnx: 'Solution (slnx)',
     project: 'Projet',
   },
-  groups: { workspace: 'Espace de travail', view: 'Affichage' },
+  groups: { workspace: 'Espace de travail', view: 'Affichage', go: 'Atteindre' },
+  navigation: { back: 'Revenir à la position précédente', forward: 'Aller à la position suivante' },
   showPanel: 'Afficher le panneau : {panel}',
   status: {
     noWorkspace: 'Aucun espace de travail',

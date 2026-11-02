@@ -43,6 +43,7 @@ import { markedId } from '../../lib/locations';
 import type { BuildAction } from '../../lib/types';
 import { useBuild } from '../../store/build';
 import { useEditors } from '../../store/editors';
+import { recordNavigation } from '../../store/navigationHistory';
 import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
 
@@ -287,7 +288,10 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         {
           label: t('explorer.menu.open'),
           icon: <FileText size={ICON} />,
-          onClick: () => useEditors.getState().open(tabId, path, { pin: true, focus: true }),
+          onClick: () => {
+            recordNavigation(tabId);
+            useEditors.getState().open(tabId, path, { pin: true, focus: true });
+          },
         },
         '-',
         ...editing(row, path),

@@ -25,6 +25,7 @@ import { linkTarget } from '../../markdown/links';
 import { markdownHeadings, renderMarkdown, type AlertKind } from '../../markdown/render';
 import { lineOfTop, normalizeAnchors, topOfLine, type LineAnchor } from '../../markdown/scrollSync';
 import { useEditors } from '../../store/editors';
+import { recordNavigation } from '../../store/navigationHistory';
 import type { MarkdownMode } from '../../store/markdownView';
 import { useOutline } from '../../store/outline';
 import { useSettings } from '../../store/settings';
@@ -241,6 +242,7 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
     else if (target.kind === 'external') void backend.openUrl(target.url);
     else if (target.kind === 'file') {
       if (target.anchor) pendingAnchors.set(`${tabId}\n${target.path}`, target.anchor);
+      recordNavigation(tabId);
       useEditors.getState().open(tabId, target.path, { pin: true });
     }
   };

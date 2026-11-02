@@ -64,8 +64,8 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   nextProblem: 'editor',
   goToLine: 'editor',
   goToSymbol: 'editor',
-  navigateBack: 'editor',
-  navigateForward: 'editor',
+  navigateBack: 'global',
+  navigateForward: 'global',
   find: 'editor',
   replace: 'editor',
   toggleLineComment: 'editor',
@@ -85,9 +85,8 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
 };
 
 /**
- * Monaco command run by each editor shortcut. Back and forward move through the cursor
- * positions of the file (Monaco's cursor undo) until a navigation history across files exists.
- * A command missing from the loaded editor features (rename, until a language server provides
+ * Monaco command run by each editor shortcut (back and forward, the navigation history across
+ * files, are commands of the window: lib/appCommands.ts). A command missing from the loaded editor features (rename, until a language server provides
  * it) keeps its keys in the table but is not bound.
  */
 export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
@@ -101,8 +100,6 @@ export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
   nextProblem: 'editor.action.marker.nextInFiles',
   goToLine: 'editor.action.gotoLine',
   goToSymbol: 'editor.action.quickOutline',
-  navigateBack: 'cursorUndo',
-  navigateForward: 'cursorRedo',
   find: 'actions.find',
   replace: 'editor.action.startFindReplaceAction',
   toggleLineComment: 'editor.action.commentLine',

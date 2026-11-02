@@ -45,7 +45,8 @@ export const shell: Messages['shell'] = {
     slnx: 'Rešenje (slnx)',
     project: 'Projekat',
   },
-  groups: { workspace: 'Radni prostor', view: 'Prikaz' },
+  groups: { workspace: 'Radni prostor', view: 'Prikaz', go: 'Idi' },
+  navigation: { back: 'Vrati se na prethodnu poziciju', forward: 'Idi na sledeću poziciju' },
   showPanel: 'Prikaži panel: {panel}',
   status: {
     noWorkspace: 'Nema radnog prostora',

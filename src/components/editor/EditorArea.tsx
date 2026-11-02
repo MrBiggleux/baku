@@ -146,8 +146,11 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     if (!reveal || !shownReveal || !('info' in shownReveal) || revealed.current === reveal.seq)
       return;
     revealed.current = reveal.seq;
+    // A document already loaded is shown at once (the effect above shows it a microtask
+    // later): the place must not go to the previous one (back / forward, issue #41).
+    view.current?.show(tabId, reveal.path);
     view.current?.reveal(reveal.line, reveal.column, reveal.length);
-  }, [reveal, shownReveal]);
+  }, [tabId, reveal, shownReveal]);
 
   // Commands of the editor (palette and shortcuts), registered while the area is mounted.
   useEffect(() => {
