@@ -26,6 +26,7 @@ src/                 React UI (zustand stores, components, lib)
   store/toasts.ts    notify, attempt, withProgress; history in store/notifications.ts
 crates/baku-core/    Rust engine, no Tauri: workspace, solution parsing, search, tasks
 src-tauri/           Tauri commands, plugins, window
+scripts/publication.mjs  local publication (shared by the suite, kept identical, in French)
 vendor/bestiaire/    shared Bestiaire packages (git submodule, ADR 0004) — to come
 dotnet/              .NET workspace host (sidecar) — to come (#15)
 ```
@@ -70,3 +71,4 @@ shared packages).
 | `src/lib/shortcuts.ts` (+ test)                                                                                                                  | Makeneko `08ae795`                                                                     | Baku shortcuts; overrides for presets (#28); physical key `code`                                                                                                                                            |
 | `src/components/CommandPalette.tsx`, `src/lib/commands.ts` (`fuzzyScore`, + test)                                                                | Gitsune `ae9906a`                                                                      | Generic command registry instead of built-in Git actions; accents and camelCase humps in the scoring                                                                                                        |
 | `src/styles/kit.css`                                                                                                                             | Gitsune `ae9906a`, Loginu `d1cbe0a`, Inkoi `d5ddf2a`                                   | Theme variables only (`--scrim` added to the families for backdrops)                                                                                                                                        |
+| `scripts/publication.mjs`, `scripts/lib/publication.mjs` (+ test)                                                                                | Gitsune `ae9906a` (shared by the six apps of the suite)                                | **Unchanged**, French comments included: the one exception to the English rule (identical in all apps); settings in package.json                                                                            |

@@ -18,7 +18,12 @@
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "publication": "node scripts/publication.mjs"
+  },
+  "publication": {
+    "application": "baku",
+    "clePublique": "BAKU_UPDATE_PUBKEY"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.21",
