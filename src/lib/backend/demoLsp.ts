@@ -8,6 +8,8 @@
  * Only depends on types (ENGINE_DEPENDENCIES, vite.config.ts).
  */
 import type { LspEvent, LspTextChange, ToolStatus } from '../types';
+import { DEMO_FILES } from './demoData';
+import { demoContent } from './demoFs';
 import {
   tsCompletion,
   tsDeclarations,
@@ -33,6 +35,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Open documents by `tab\nkey\npath`; servers by `tab\nkey`. */
 const docs = new Map<string, { text: string; root: string; typescript: boolean }>();
 const servers = new Map<string, Promise<void>>();
+/** Root of each server (`tab\nkey`): `workspace/symbol` and rename read its other files. */
+const serverRoots = new Map<string, string>();
 const listeners = new Set<(event: LspEvent) => void>();
 const downloaded = new Set<string>();
 
@@ -640,6 +644,86 @@ async function typescriptRequest(
   }
 }
 
+// --- Rename and workspace symbols (issue #41) ------------------------------------------------
+
+const KEYWORDS = new Set(
+  'abstract as async await base bool break case catch class const continue decimal default delegate do double else enum event explicit export extends false finally fixed float for foreach from function get if implements implicit import in init int interface internal is let lock long namespace new null object operator out override params private protected public readonly record ref return sealed set short static string struct switch this throw true try type typeof uint ulong using var virtual void volatile while yield'.split(
+    ' ',
+  ),
+);
+
+/** Source files of a server's root (C# or TypeScript), with their current text. */
+async function sourcesOf(tabId: string, key: string, root: string) {
+  const typescript = languageOf(key) === 'typescript';
+  const extension = typescript ? /\.(ts|tsx|js|jsx)$/ : /\.cs$/;
+  const files = (DEMO_FILES[root] ?? []).filter((f) => !f.ignored && extension.test(f.path));
+  return Promise.all(
+    files.map(async (f) => ({
+      path: f.path,
+      text: docs.get(docKey(tabId, key, f.path))?.text ?? (await demoContent(root, f.path)) ?? '',
+    })),
+  );
+}
+
+/** Every occurrence of `word` in the sources of the server: a simulated rename. */
+async function renameEdits(
+  tabId: string,
+  key: string,
+  root: string,
+  word: string,
+  newName: string,
+) {
+  const documentChanges = [];
+  for (const { path, text } of await sourcesOf(tabId, key, root)) {
+    if (text.length > DEMO_MAX_TEXT) continue;
+    const edits = [...text.matchAll(new RegExp(`\\b${word}\\b`, 'g'))].map((m) => ({
+      range: rangeOf(text, m.index, word.length),
+      newText: newName,
+    }));
+    if (edits.length)
+      documentChanges.push({
+        textDocument: { uri: `file://${root}/${path}`, path, version: null },
+        edits,
+      });
+  }
+  return { documentChanges };
+}
+
+/** Symbols of the sources of the server whose name contains the letters of `query`. */
+async function workspaceSymbols(tabId: string, key: string, root: string, query: string) {
+  const q = query.toLowerCase();
+  const matches = (name: string) => {
+    let at = 0;
+    for (const c of name.toLowerCase()) if (c === q[at]) at++;
+    return at === q.length;
+  };
+  const typescript = languageOf(key) === 'typescript';
+  const out: {
+    name: string;
+    kind: number;
+    containerName: string;
+    location: { uri: string; path: string; range: Range };
+  }[] = [];
+  for (const { path, text } of await sourcesOf(tabId, key, root)) {
+    if (text.length > DEMO_MAX_TEXT) continue;
+    type Sym = { name: string; kind: number; range: Range; children?: unknown[] };
+    const visit = (symbols: Sym[], container: string) => {
+      for (const s of symbols) {
+        if (matches(s.name))
+          out.push({
+            name: s.name,
+            kind: s.kind,
+            containerName: container,
+            location: { uri: `file://${root}/${path}`, path, range: s.range },
+          });
+        visit((s.children ?? []) as Sym[], s.name);
+      }
+    };
+    visit((typescript ? tsSymbols(text) : demoSymbols(text)) as Sym[], '');
+  }
+  return out.slice(0, 100);
+}
+
 export const demoLsp = {
   async open(
     tabId: string,
@@ -655,6 +739,7 @@ export const demoLsp = {
     // measure the editor, not the simulation (a full analysis on each key: 100 ms).
     if (text.length > DEMO_MAX_TEXT) return;
     docs.set(docKey(tabId, language, path), { text, root, typescript });
+    serverRoots.set(`${tabId}\n${language}`, root);
     await startServer(tabId, language);
     scheduleDiagnostics(tabId, language, path);
   },
@@ -688,8 +773,21 @@ export const demoLsp = {
         documentation: doc ? { kind: 'markdown', value: doc } : undefined,
       };
     }
+    if (method === 'workspace/symbol') {
+      const root = serverRoots.get(`${tabId}\n${language}`);
+      const query = (params as { query?: string })?.query ?? '';
+      return root ? workspaceSymbols(tabId, language, root, query) : null;
+    }
     if (!doc || !path) return null;
     const offset = p.position ? offsetAt(doc.text, p.position) : 0;
+    if (method === 'textDocument/prepareRename' || method === 'textDocument/rename') {
+      const { word, start } = wordAt(doc.text, offset);
+      if (!word || KEYWORDS.has(word) || /^\d/.test(word)) return null;
+      if (method === 'textDocument/prepareRename')
+        return { range: rangeOf(doc.text, start, word.length), placeholder: word };
+      const newName = (params as { newName?: string }).newName ?? word;
+      return renameEdits(tabId, language, doc.root, word, newName);
+    }
     if (doc.typescript) return typescriptRequest(doc, path, method, offset);
     switch (method) {
       case 'textDocument/completion':
@@ -748,6 +846,8 @@ export const demoLsp = {
         implementationProvider: true,
         referencesProvider: true,
         documentSymbolProvider: true,
+        workspaceSymbolProvider: true,
+        renameProvider: { prepareProvider: true },
         semanticTokensProvider: { legend: TS_LEGEND, full: true, range: true },
       };
     if (language !== 'csharp') return null;
@@ -759,6 +859,8 @@ export const demoLsp = {
       implementationProvider: true,
       referencesProvider: true,
       documentSymbolProvider: true,
+      workspaceSymbolProvider: true,
+      renameProvider: { prepareProvider: true },
       semanticTokensProvider: {
         legend: { tokenTypes: TOKEN_TYPES, tokenModifiers: ['static', 'deprecated'] },
         full: { delta: true },

@@ -232,8 +232,10 @@ export const fr: HelpContent = {
     },
     editor: {
       title: 'Éditeur',
-      summary: 'Onglets de fichiers, aperçu, coloration syntaxique et enregistrement.',
-      keywords: 'éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco',
+      summary:
+        'Onglets de fichiers, aperçu, coloration, enregistrement, aller au fichier, revenir et avancer.',
+      keywords:
+        'éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco aller au fichier ouverture rapide symbole revenir avancer historique navigation',
       blocks: [
         {
           type: 'p',
@@ -249,6 +251,15 @@ export const fr: HelpContent = {
             'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
           ],
         },
+        { type: 'h', text: 'Aller au fichier, au symbole, revenir et avancer' },
+        {
+          type: 'list',
+          items: [
+            '**Aller au fichier** : {key:quickOpen}, puis quelques lettres de son nom ou de son chemin, mots dans n’importe quel ordre : le nom du fichier compte plus que ses dossiers, les débuts de mots et les majuscules (`oc` pour `OrdersController.cs`) plus que les lettres au milieu d’un mot. Les fichiers des dossiers rattachés en font partie ; ce que `.gitignore` exclut, non.',
+            'Dans le même champ, `@` liste les **symboles du fichier ouvert** et `#` cherche les **symboles de l’espace de travail** (fournis par les serveurs de langage) ; `>` repasse aux commandes.',
+            '**Revenir** ({key:navigateBack}) et **avancer** ({key:navigateForward}) ramènent aux endroits quittés par un saut : aller à la définition, un résultat de recherche, la liste d’erreurs, aller au fichier ou au symbole, un fichier ouvert depuis l’explorateur, ou un déplacement de plus de dix lignes que vous n’avez pas tapé.',
+          ],
+        },
       ],
     },
     intelligence: {
@@ -256,7 +267,7 @@ export const fr: HelpContent = {
       summary:
         'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C# et TypeScript / JavaScript.',
       keywords:
-        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne',
+        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne',
       blocks: [
         {
           type: 'p',
@@ -271,6 +282,7 @@ export const fr: HelpContent = {
             '**Aller à la définition** : {key:goToDefinition} ou {key:mod}+clic, même dans un autre fichier ; {key:peekDefinition} l’affiche dans un aperçu.',
             '**Implémentations** : {key:goToImplementation} ; **références** : {key:findReferences}, dans un aperçu d’où l’on ouvre chaque fichier.',
             '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
+            '**Renommer** : {key:rename} sur un symbole (aussi dans le menu du clic droit), puis le nouveau nom : l’aperçu liste chaque modification, fichier par fichier, avant et après ; décochez un fichier pour le laisser tel quel. Les fichiers ouverts changent dans leur éditeur (y annuler défait le renommage), les autres sont écrits sur le disque.',
             'Les types, fonctions, méthodes, variables, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette ; les **déclarations** sont en gras et les symboles en **lecture seule** (`const`, `readonly`) ont leur propre couleur.',
           ],
         },
@@ -581,6 +593,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Sans recherche, les commandes sont rangées par groupe : Espace de travail, Affichage, Aide.',
+            'La palette trouve aussi les fichiers : {key:quickOpen} l’ouvre sur les fichiers de l’espace de travail, et `>` tapé en premier revient aux commandes ([Aller au fichier](#editor)).',
             'Une commande indisponible (par exemple **Onglet suivant** avec un seul onglet) n’est pas proposée.',
           ],
         },
@@ -672,7 +685,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Vos raccourcis restent quand vous changez de jeu. Certains sont réservés aux fonctions à venir (aller au fichier, renommer un symbole) ; position précédente et suivante parcourent pour l’instant les positions du curseur dans le fichier.',
+          text: 'Vos raccourcis restent quand vous changez de jeu. Position précédente et suivante fonctionnent partout dans la fenêtre, pas seulement dans l’éditeur.',
         },
       ],
     },

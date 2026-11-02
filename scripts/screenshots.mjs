@@ -515,6 +515,64 @@ scenarios.typescript = async () => {
   }
 };
 
+// Go to file (issue #41): the palette on the files of the workspace and of its attached folder,
+// matched letters highlighted; then `@`, the symbols of the open C# file (light theme).
+scenarios.gotofile = async () => {
+  let page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type('ordcon', { delay: 40 });
+  await page.locator('.palette-item').first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'gotofile-dark');
+  await page.close();
+
+  page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type('OrdersController', { delay: 30 });
+  await page.locator('.palette-item').first().waitFor();
+  await page.keyboard.press('Enter');
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type('@', { delay: 30 });
+  await page.locator('.palette-item').first().waitFor();
+  await page.waitForTimeout(500);
+  await shot(page, 'gotofile-symbols-light');
+  await page.close();
+};
+
+// Rename symbol (issue #41, simulated server): F2 on the `orders` repository of the
+// controller, a new name, and the preview of the edits in the open file and the closed ones.
+scenarios.rename = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+  await item('OrdersController.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+  await page.waitForTimeout(800);
+  // `orders` of `orders.ListAsync(…)`: the cursor on the word, then F2.
+  await page
+    .locator('.monaco-editor .view-line span span', { hasText: /^orders$/ })
+    .first()
+    .click();
+  await page.keyboard.press('F2');
+  await page.locator('.rename-form input').first().waitFor();
+  await page.keyboard.type('repository', { delay: 30 });
+  await page.keyboard.press('Enter');
+  await page.locator('.rename-file').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'rename-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

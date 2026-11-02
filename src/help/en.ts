@@ -230,8 +230,9 @@ export const en: HelpContent = {
     },
     editor: {
       title: 'Editor',
-      summary: 'File tabs, preview, syntax highlighting and saving.',
-      keywords: 'editor file tab preview pin save modified highlighting monaco',
+      summary: 'File tabs, preview, highlighting, saving, go to file and back / forward.',
+      keywords:
+        'editor file tab preview pin save modified highlighting monaco go to file quick open fuzzy symbol back forward history navigation',
       blocks: [
         {
           type: 'p',
@@ -247,6 +248,15 @@ export const en: HelpContent = {
             'A very large file opens read-only, without highlighting, to stay fluid.',
           ],
         },
+        { type: 'h', text: 'Go to file, symbol, back and forward' },
+        {
+          type: 'list',
+          items: [
+            '**Go to file**: {key:quickOpen}, then a few letters of its name or path, in any order of words: the file name counts more than its folders, word starts and capitals (`oc` for `OrdersController.cs`) more than letters inside a word. The files of the attached folders are included; what `.gitignore` excludes is not.',
+            'In the same field, `@` lists the **symbols of the open file** and `#` searches the **symbols of the workspace** (from the language servers); `>` switches to the commands.',
+            '**Back** ({key:navigateBack}) and **forward** ({key:navigateForward}) return to the places you left by a jump: go to definition, a search result, the Error List, go to file or symbol, a file opened from the explorer, or a move of more than ten lines that you did not type.',
+          ],
+        },
       ],
     },
     intelligence: {
@@ -254,7 +264,7 @@ export const en: HelpContent = {
       summary:
         'Completion, hovers, signatures, navigation, diagnostics and colours of the C# and TypeScript / JavaScript language servers.',
       keywords:
-        'intellisense completion suggestion hover tooltip signature parameters definition implementation references symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline',
+        'intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline',
       blocks: [
         {
           type: 'p',
@@ -269,6 +279,7 @@ export const en: HelpContent = {
             '**Go to definition**: {key:goToDefinition} or {key:mod}+click, even in another file; {key:peekDefinition} shows it in a peek.',
             '**Implementations**: {key:goToImplementation}; **references**: {key:findReferences}, in a peek from which each file opens.',
             '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
+            '**Rename**: {key:rename} on a symbol (also in the right-click menu), type the new name: the preview lists every change, file by file, before and after; uncheck a file to leave it as it is. Open files change in their editor (undo there takes the rename back), the others are written to the disk.',
             'Types, functions, methods, variables, parameters and properties recognised by the server take the colours of the palette; **declarations** are in bold, and **read-only** symbols (`const`, `readonly`) take their own colour.',
           ],
         },
@@ -579,6 +590,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'Without a query, the commands are sorted by group: Workspace, View, Help.',
+            'The palette also finds files: {key:quickOpen} opens it on the files of the workspace, and `>` typed first in it comes back to the commands ([Go to file](#editor)).',
             'A command that is not available (for example **Next tab** with a single tab) is not offered.',
           ],
         },
@@ -670,7 +682,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Your shortcuts stay when you change keymaps. Some are reserved for features to come (go to file, rename a symbol); previous and next position move through the cursor positions of the file for now.',
+          text: 'Your shortcuts stay when you change keymaps. Previous and next position work anywhere in the window, not only in the editor.',
         },
       ],
     },

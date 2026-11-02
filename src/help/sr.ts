@@ -229,8 +229,9 @@ export const sr: HelpContent = {
     },
     editor: {
       title: 'Uređivač',
-      summary: 'Kartice fajlova, pregled, isticanje sintakse i čuvanje.',
-      keywords: 'uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco',
+      summary: 'Kartice fajlova, pregled, isticanje, čuvanje, idi na fajl, nazad i napred.',
+      keywords:
+        'uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija',
       blocks: [
         {
           type: 'p',
@@ -246,6 +247,15 @@ export const sr: HelpContent = {
             'Veoma veliki fajl se otvara samo za čitanje, bez isticanja, da bi ostao brz.',
           ],
         },
+        { type: 'h', text: 'Idi na fajl, na simbol, nazad i napred' },
+        {
+          type: 'list',
+          items: [
+            '**Idi na fajl**: {key:quickOpen}, pa nekoliko slova njegovog imena ili putanje, reči bilo kojim redom: ime fajla vredi više od njegovih fascikli, počeci reči i velika slova (`oc` za `OrdersController.cs`) više od slova usred reči. Fajlovi priključenih fascikli su uključeni; ono što `.gitignore` isključuje nije.',
+            'U istom polju, `@` navodi **simbole otvorenog fajla**, a `#` traži **simbole radnog prostora** (od jezičkih servera); `>` se vraća na komande.',
+            '**Nazad** ({key:navigateBack}) i **napred** ({key:navigateForward}) vraćaju na mesta koja ste napustili skokom: idi na definiciju, rezultat pretrage, lista grešaka, idi na fajl ili simbol, fajl otvoren iz pregledača, ili pomeranje veće od deset redova koje niste otkucali.',
+          ],
+        },
       ],
     },
     intelligence: {
@@ -253,7 +263,7 @@ export const sr: HelpContent = {
       summary:
         'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C# i TypeScript / JavaScript jezičkih servera.',
       keywords:
-        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže',
+        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže',
       blocks: [
         {
           type: 'p',
@@ -268,6 +278,7 @@ export const sr: HelpContent = {
             '**Idi na definiciju**: {key:goToDefinition} ili {key:mod}+klik, i u drugom fajlu; {key:peekDefinition} je prikazuje u pregledu.',
             '**Implementacije**: {key:goToImplementation}; **reference**: {key:findReferences}, u pregledu iz kog se otvara svaki fajl.',
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
+            '**Preimenuj**: {key:rename} na simbolu (i u meniju desnog klika), pa novo ime: pregled navodi svaku izmenu, fajl po fajl, pre i posle; poništite izbor fajla da ga ostavite kakav jeste. Otvoreni fajlovi se menjaju u svom editoru (poništavanje tamo vraća preimenovanje), ostali se upisuju na disk.',
             'Tipovi, funkcije, metode, promenljive, parametri i svojstva koje server prepozna dobijaju boje palete; **deklaracije** su podebljane, a simboli **samo za čitanje** (`const`, `readonly`) imaju svoju boju.',
           ],
         },
@@ -578,6 +589,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Bez pretrage, komande su razvrstane po grupama: Radni prostor, Prikaz, Pomoć.',
+            'Paleta pronalazi i fajlove: {key:quickOpen} je otvara na fajlovima radnog prostora, a `>` otkucan na početku vraća na komande ([Idi na fajl](#editor)).',
             'Komanda koja nije dostupna (na primer **Sledeća kartica** sa samo jednom karticom) se ne nudi.',
           ],
         },
@@ -669,7 +681,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Vaše prečice ostaju kada promenite skup. Neke su rezervisane za funkcije koje tek dolaze (idi na fajl, preimenuj simbol); prethodna i sledeća pozicija za sada prolaze kroz pozicije kursora u fajlu.',
+          text: 'Vaše prečice ostaju kada promenite skup. Prethodna i sledeća pozicija rade bilo gde u prozoru, ne samo u editoru.',
         },
       ],
     },
