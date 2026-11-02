@@ -24,6 +24,8 @@ export const shell = {
     slnx: 'Solution (slnx)',
     project: 'Projet',
   },
+  groups: { workspace: 'Espace de travail', view: 'Affichage' },
+  showPanel: 'Afficher le panneau : {panel}',
   status: {
     noWorkspace: 'Aucun espace de travail',
     projects: { one: '{count} projet', other: '{count} projets' },

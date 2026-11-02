@@ -3,6 +3,7 @@ import { dock } from './dock';
 import { errors } from './errors';
 import { settings } from './settings';
 import { shell } from './shell';
+import { ui } from './ui';
 
 /** Reference of the translations: its type defines the keys (see i18n/index.ts). */
 export const fr = {
@@ -11,4 +12,5 @@ export const fr = {
   errors,
   settings,
   shell,
+  ui,
 };

@@ -25,6 +25,8 @@ export const shell: Messages['shell'] = {
     slnx: 'Solution (slnx)',
     project: 'Project',
   },
+  groups: { workspace: 'Workspace', view: 'View' },
+  showPanel: 'Show panel: {panel}',
   status: {
     noWorkspace: 'No workspace',
     projects: { one: '{count} project', other: '{count} projects' },

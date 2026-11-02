@@ -25,6 +25,8 @@ export const shell: Messages['shell'] = {
     slnx: 'Rešenje (slnx)',
     project: 'Projekat',
   },
+  groups: { workspace: 'Radni prostor', view: 'Prikaz' },
+  showPanel: 'Prikaži panel: {panel}',
   status: {
     noWorkspace: 'Nema radnog prostora',
     projects: { one: '{count} projekat', few: '{count} projekta', other: '{count} projekata' },

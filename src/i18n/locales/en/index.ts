@@ -4,6 +4,7 @@ import { dock } from './dock';
 import { errors } from './errors';
 import { settings } from './settings';
 import { shell } from './shell';
+import { ui } from './ui';
 
 export const en: Messages = {
   common,
@@ -11,4 +12,5 @@ export const en: Messages = {
   errors,
   settings,
   shell,
+  ui,
 };

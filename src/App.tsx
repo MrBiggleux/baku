@@ -1,17 +1,31 @@
+import { MotionConfig } from 'motion/react';
 import { useEffect } from 'react';
+import { CommandPalette } from './components/CommandPalette';
+import { ConfirmHost } from './components/ConfirmHost';
 import { DragGhost } from './components/DragGhost';
+import { ContextMenu } from './components/Menu';
 import { StartPage } from './components/StartPage';
+import { Toasts } from './components/Toasts';
+import { TooltipLayer } from './components/TooltipLayer';
 import { Dock } from './components/dock/Dock';
 import { StatusBar } from './components/shell/StatusBar';
 import { TitleBar } from './components/shell/TitleBar';
-import { useTheme } from './hooks/useTheme';
+import { useCommandShortcuts } from './hooks/useCommandShortcuts';
+import { useAnimations, useTheme } from './hooks/useTheme';
+import { registerShellCommands } from './lib/appCommands';
 import { useSettings } from './store/settings';
 
-/** Application shell: the dock panels around the centre (start page until the editor). */
+/** Application shell: title bar, dock panels around the centre (start page until the editor), status bar. */
 export function App() {
   // Applies the theme, accessibility settings and text size on <html>.
   useTheme();
+  // Keyboard shortcuts of the registered commands (lib/commands.ts).
+  useCommandShortcuts();
+  const animations = useAnimations();
   const language = useSettings((s) => s.language);
+
+  // React tip: the effect returns the unregister function, called when the shell unmounts.
+  useEffect(registerShellCommands, []);
 
   // The document language follows the UI language (screen readers, hyphenation).
   useEffect(() => {
@@ -19,7 +33,9 @@ export function App() {
   }, [language]);
 
   return (
-    <>
+    // React tip: `MotionConfig` sets every `motion` animation of the tree below: none when the
+    // animations are off (setting, or "reduce motion" of the system).
+    <MotionConfig reducedMotion={animations ? 'never' : 'always'}>
       <div className="shell">
         <TitleBar />
         <div className="shell-body">
@@ -28,6 +44,13 @@ export function App() {
         <StatusBar />
       </div>
       <DragGhost />
-    </>
+      {/* Hosts of the UI kit: invisible until something shows a toast, a menu, a confirmation,
+          a tooltip or the command palette. */}
+      <Toasts />
+      <ConfirmHost />
+      <ContextMenu />
+      <CommandPalette />
+      <TooltipLayer />
+    </MotionConfig>
   );
 }
