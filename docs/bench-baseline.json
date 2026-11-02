@@ -30,7 +30,11 @@
     "search_common_literal_ms": 16.652,
     "search_rare_literal_ms": 56.055,
     "search_regex_ms": 33.163,
-    "search_no_match_all_files_ms": 53.196
+    "search_no_match_all_files_ms": 53.196,
+    "file_index_20000_files_ms": 41.78,
+    "file_query_one_letter_ms": 4.89,
+    "file_query_word_ms": 2.87,
+    "file_query_path_ms": 2.36
   },
   "noise": {
     "ui.keystroke_p95_ms": 8,
@@ -39,6 +43,7 @@
     "ui.editor_first_open_ms": 100,
     "ui.startup_start_page_ms": 60,
     "engine.search_rare_literal_ms": 10,
-    "engine.search_no_match_all_files_ms": 10
+    "engine.search_no_match_all_files_ms": 10,
+    "engine.file_index_20000_files_ms": 10
   }
 }

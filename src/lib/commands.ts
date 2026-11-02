@@ -178,13 +178,20 @@ export function rankCommands(
 
 interface PaletteState {
   open: boolean;
-  show: () => void;
+  /**
+   * Text the palette opens with: `>` for the commands, `''` for "Go to file", `@` / `#` for
+   * the symbols (lib/quickOpen.ts, issue #41).
+   */
+  initial: string;
+  /** Opens the palette on the commands (`>`), or with `initial`. */
+  show: (initial?: string) => void;
   hide: () => void;
 }
 
 /** Open state of the command palette. */
 export const usePalette = create<PaletteState>()((set) => ({
   open: false,
-  show: () => set({ open: true }),
+  initial: '>',
+  show: (initial = '>') => set({ open: true, initial }),
   hide: () => set({ open: false }),
 }));

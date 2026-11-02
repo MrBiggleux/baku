@@ -137,6 +137,8 @@ fn client_capabilities() -> Value {
             "configuration": true,
             "workspaceFolders": true,
             "applyEdit": false,
+            // Go to symbol in workspace (issue #41).
+            "symbol": { "symbolKind": { "valueSet": (1..=26).collect::<Vec<_>>() } },
             "diagnostics": { "refreshSupport": true },
             "semanticTokens": { "refreshSupport": true },
         },

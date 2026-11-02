@@ -88,6 +88,7 @@ pub fn run() {
             dotnet_host::dotnet_stop,
             watch::watch_start,
             watch::watch_stop,
+            watch::files_find,
             // Tasks, builds and output channels (process.rs).
             process::process_start,
             process::process_stop,

@@ -27,11 +27,14 @@ import {
   serverPath,
 } from '../lib/locations';
 import { openLocation } from '../lib/navigation';
+import type { SymbolEntry } from '../lib/quickOpen';
+import { setEditorBridge } from '../lib/symbols';
 import type { LspEvent } from '../lib/types';
 import { useEditors } from '../store/editors';
 import { useOutline } from '../store/outline';
 import { useWorkspace } from '../store/workspace';
 import {
+  type DocSymbol,
   completionItems,
   isRelative,
   outlineOf,
@@ -434,6 +437,32 @@ useEditors.subscribe((state, previous) => {
     const doc = docs.get(uriOf(tabId, tab.active).toString());
     if (doc?.opened) scheduleOutline(doc, 0);
   }
+});
+
+// --- Go to symbol in file (palette `@`, issue #41) ------------------------------------------
+
+/** Symbols in file order, each with its parent's name. */
+function flatten(symbols: DocSymbol[], path: string, container = ''): SymbolEntry[] {
+  return symbols.flatMap((s) => [
+    {
+      name: s.name,
+      kind: s.kind + 1,
+      container: container || s.detail,
+      path,
+      line: s.selectionRange.startLineNumber,
+      column: s.selectionRange.startColumn,
+    },
+    ...flatten(s.children, path, s.name),
+  ]);
+}
+
+setEditorBridge({
+  async documentSymbols(tabId, path) {
+    const doc = docs.get(uriOf(tabId, path).toString());
+    if (!doc) return null;
+    const answer = await request(doc.model, 'textDocument/documentSymbol', {});
+    return answer ? flatten(toSymbols(answer), path) : null;
+  },
 });
 
 // --- Diagnostics and server events ----------------------------------------------------------

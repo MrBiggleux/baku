@@ -137,6 +137,28 @@ p95 is 1.5 refresh intervals. Lower would need frames not aligned on the display
 the browser's choice; the frame work itself (p95 5.7 ms) is a third of the budget. The target
 is kept as the reference for the desktop WebViews, checked by hand before each release.
 
+## Go to file (issue #41)
+
+`baku_core::file_index` keeps the files of each root (the main root of a workspace, each
+attached folder) not ignored by `.gitignore` nor by the watcher's exclusions. The index is
+walked in the background when the watcher of the root starts (the first walk publishes its
+files every 2 000, so a query during it already finds some, and the palette asks again while
+`indexing` is true), then follows the watcher's batches without walking again (a new folder is
+walked, a deleted one removed with its files, "everything changed" walks again). A query scores
+every file with `baku_core::fuzzy` (a dynamic programme per path, after a quick refusal of the
+paths that lack a letter) on all the cores, and returns the 50 best. Engine benchmark
+(`examples/bench.rs`, the 20 000-file tree of find in files), 2026-11-02, 4 vCPU:
+
+| Case                                            | Median |
+| ----------------------------------------------- | ------ |
+| Index the 20 000 files (`.gitignore`d skipped)  | 42 ms  |
+| Query of one letter (`s`, every path matches)   | 4.9 ms |
+| Query of a word (`service123`)                  | 2.9 ms |
+| Query of a path and a word (`mod004/feat1 svc`) | 2.4 ms |
+
+A query costs less than a frame on the engine side; the UI asks once per key (no debounce),
+drops late answers, and keeps the previous rows until the new ones arrive.
+
 ## Engine benchmarks
 
 ```bash

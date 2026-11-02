@@ -106,3 +106,16 @@ export function openLocation(
   revealInExplorer(tabId, path);
   useEditors.getState().open(tabId, path, { at: { line, column, length } });
 }
+
+/**
+ * Opens a file of the workspace of a tab from "Go to file" or "go to symbol" (issue #41): a
+ * pinned tab with the focus, at a place when given, revealed in the explorer.
+ */
+export function goToFile(
+  tabId: string,
+  path: string,
+  at?: { line: number; column: number; length?: number },
+) {
+  revealInExplorer(tabId, path);
+  useEditors.getState().open(tabId, path, { pin: true, focus: true, at });
+}

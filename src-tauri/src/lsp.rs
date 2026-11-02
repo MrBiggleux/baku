@@ -24,9 +24,12 @@ use crate::dotnet_host::DotnetHosts;
 /// Pinned tools (ADR 0003): versions, URLs and SHA-256 digests.
 const MANIFEST: &str = include_str!("../tools.json");
 
-/// Methods the UI may send (requests about documents, completion resolution).
+/// Methods the UI may send (requests about documents, completion resolution, symbols of the
+/// workspace).
 fn allowed(method: &str) -> bool {
-    method.starts_with("textDocument/") || method == "completionItem/resolve"
+    method.starts_with("textDocument/")
+        || method == "completionItem/resolve"
+        || method == "workspace/symbol"
 }
 
 #[derive(Default)]

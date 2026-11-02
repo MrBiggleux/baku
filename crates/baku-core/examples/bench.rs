@@ -1,8 +1,9 @@
 //! Engine benchmarks of specification §11 (issue #29, ADR 0008), in one run: the fast stage of
 //! the explorer on generated solutions (100 and 1 000 SDK-style projects: open the solution,
 //! read every project), directory listings (the 100 project folders of that solution, a flat
-//! folder of 5 000 files), and find in files on a generated tree of 20 000 files. Each case is
-//! run several times on warm file caches; the median is kept.
+//! folder of 5 000 files), find in files on a generated tree of 20 000 files, and "Go to file"
+//! on the same tree (its file index: built, then queried per key). Each case is run several
+//! times on warm file caches; the median is kept.
 //!
 //! ```bash
 //! cargo run --release -p baku-core --example bench            # table
@@ -16,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use baku_core::file_index::FileIndex;
 use baku_core::files::list_dir;
 use baku_core::search::{search, SearchOptions};
 use baku_core::workspace::{open, parse_project, SolutionNode};
@@ -204,6 +206,30 @@ fn main() {
                     |_| {},
                 )
                 .expect("search failed");
+            }),
+        );
+    }
+
+    // Go to file (issue #41): the index of the 20 000 files (walked once in the background),
+    // then a query per key, as typed.
+    note(
+        "file_index_20000_files_ms",
+        median_ms(9, || {
+            let index = FileIndex::build_now(tree.path());
+            assert_eq!(index.status().0, 20_001);
+        }),
+    );
+    let index = FileIndex::build_now(tree.path());
+    for (name, query) in [
+        ("file_query_one_letter_ms", "s"),
+        ("file_query_word_ms", "service123"),
+        ("file_query_path_ms", "mod004/feat1 svc"),
+    ] {
+        note(
+            name,
+            median_ms(15, || {
+                let (found, _) = index.query(query, 50);
+                assert!(!found.is_empty() || query.contains("svc"));
             }),
         );
     }

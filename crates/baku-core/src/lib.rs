@@ -5,7 +5,9 @@
 
 pub mod dotnet;
 pub mod error;
+pub mod file_index;
 pub mod files;
+pub mod fuzzy;
 pub mod lsp;
 pub mod node;
 pub mod process;

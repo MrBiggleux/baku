@@ -64,6 +64,25 @@ export interface FileEntry {
   ignored: boolean;
 }
 
+/** A file found by "Go to file" (`files_find`, issue #41). */
+export interface FoundFile {
+  /** Root it belongs to (the main root of a workspace, or an attached folder's path). */
+  root: string;
+  /** Relative to `root`, `/` separators. */
+  path: string;
+  score: number;
+  /** Matched characters of `path` (UTF-16 indices), to highlight them. */
+  positions: number[];
+}
+
+/** Answer of `files_find`. */
+export interface FindFilesResult {
+  /** Best matches first. */
+  matches: FoundFile[];
+  /** A root is still being indexed: asking again later finds more. */
+  indexing: boolean;
+}
+
 /** Newer Baku version published on the downloads website (Bestiaire), `update_check`. */
 export interface UpdateInfo {
   current: string;

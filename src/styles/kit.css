@@ -1011,6 +1011,18 @@ body.resizing-y * {
   border-top: 1px solid var(--border);
   font-size: 11px;
 }
+/* Characters matched by the query (go to file, symbols: issue #41). */
+.palette-match {
+  background: transparent;
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+.palette-item img {
+  display: block;
+}
+.palette-modes {
+  margin-left: auto;
+}
 
 /* Windows high contrast mode (forced colours): outlines of the floating surfaces. */
 @media (forced-colors: active) {

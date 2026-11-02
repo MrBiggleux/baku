@@ -11,6 +11,7 @@ import type {
   DownloadProgress,
   FileEntry,
   FileMatches,
+  FindFilesResult,
   FsEvent,
   InstallOutcome,
   LspEvent,
@@ -103,6 +104,8 @@ export const tauriBackend: Backend = {
   // File watchers, one per main tab (`src-tauri/src/watch.rs`).
   watchWorkspace: (tabId, root) => invoke<void>('watch_start', { tabId, root }),
   unwatchWorkspace: (tabId) => invoke<void>('watch_stop', { tabId }),
+  findFiles: (roots, query, limit) =>
+    invoke<FindFilesResult>('files_find', { roots, query, limit }),
   onFsEvent: (listener) => {
     const stop = listen<FsEvent>('baku://fs', (event) => listener(event.payload));
     return () => void stop.then((unlisten) => unlisten());

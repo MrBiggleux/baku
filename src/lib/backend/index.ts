@@ -7,6 +7,7 @@ import type {
   DotnetStatus,
   DownloadProgress,
   FileEntry,
+  FindFilesResult,
   FsEvent,
   InstallOutcome,
   LspEvent,
@@ -167,6 +168,13 @@ export interface Backend {
   unwatchWorkspace(tabId: string): Promise<void>;
   /** Changes on disk of every watched workspace. Returns the function that stops listening. */
   onFsEvent(listener: (event: FsEvent) => void): () => void;
+  /**
+   * "Go to file" (issue #41): the `limit` best files of the given roots (main root, attached
+   * folders) for a fuzzy query, from the engine's index of each root (`.gitignore`-aware,
+   * built in the background when the root is watched, kept up to date by the watcher).
+   * `indexing`: a root is not fully indexed yet, ask again a little later.
+   */
+  findFiles(roots: string[], query: string, limit: number): Promise<FindFilesResult>;
 
   /* Tasks, builds and output (`src-tauri/src/process.rs`, issues #21 to #23). */
   /**

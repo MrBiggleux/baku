@@ -14,6 +14,7 @@ import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDo
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
+import { bestPaths } from './demoFuzzy';
 import { demoLsp } from './demoLsp';
 import type { Backend } from './index';
 
@@ -190,6 +191,20 @@ export const demoBackend: Backend = {
   watchWorkspace: demoWatch.watch,
   unwatchWorkspace: demoWatch.unwatch,
   onFsEvent: (listener) => demoWatch.listen(listener),
+  // "Go to file": the demo files not ignored, scored as the engine does (demoFuzzy.ts).
+  findFiles: async (roots, query, limit) => {
+    const matches = roots
+      .flatMap((root) =>
+        bestPaths(
+          (DEMO_FILES[root] ?? []).filter((f) => !f.ignored).map((f) => f.path),
+          query,
+          limit,
+        ).map((m) => ({ root, ...m })),
+      )
+      .sort((a, b) => b.score - a.score || a.path.length - b.path.length)
+      .slice(0, limit);
+    return { matches, indexing: false };
+  },
   // Simulated tasks and builds (demoProcess.ts).
   startProcess: demoProcess.start,
   stopProcess: demoProcess.stop,
