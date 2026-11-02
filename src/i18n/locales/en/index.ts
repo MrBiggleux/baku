@@ -5,6 +5,7 @@ import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
+import { output } from './output';
 import { search } from './search';
 import { settings } from './settings';
 import { shell } from './shell';
@@ -19,6 +20,7 @@ export const en: Messages = {
   errors,
   explorer,
   help,
+  output,
   search,
   settings,
   shell,

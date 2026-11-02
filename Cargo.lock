@@ -244,6 +244,7 @@ dependencies = [
  "grep-regex",
  "grep-searcher",
  "ignore",
+ "libc",
  "log",
  "notify",
  "roxmltree",

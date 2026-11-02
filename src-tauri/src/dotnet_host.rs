@@ -57,7 +57,8 @@ pub struct DotnetEvaluation {
 }
 
 impl DotnetHosts {
-    fn install(&self) -> Option<&DotnetInstall> {
+    /// `dotnet` of the machine, looked for on first use (also by the builds, `process.rs`).
+    pub fn install(&self) -> Option<&DotnetInstall> {
         self.install.get_or_init(locate).as_ref()
     }
 

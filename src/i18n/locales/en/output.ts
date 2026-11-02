@@ -1,0 +1,37 @@
+import type { Messages } from '../../index';
+
+export const output: Messages['output'] = {
+  channel: 'Output channel',
+  empty: 'No output in this tab.',
+  emptyHint: 'Run a task or a build: its output is shown here, in colour.',
+  lines: 'Output lines',
+  filter: 'Filter the output',
+  levels: {
+    all: 'All levels',
+    warn: 'Warnings and errors',
+    error: 'Errors',
+  },
+  follow: 'Follow the end of the output',
+  paused: 'Scrolling paused: follow again',
+  clear: 'Clear the output',
+  copy: 'Copy the output',
+  copied: 'Output copied',
+  export: 'Save the output…',
+  exported: 'Output saved',
+  closeChannel: 'Close this channel',
+  stop: 'Stop',
+  runAgain: 'Run again',
+  restart: 'Restart',
+  dropped: 'The first {count} lines were removed ({limit} lines at most).',
+  noMatch: 'No line matches the filter.',
+  status: {
+    starting: 'starting…',
+    running: 'running',
+    succeeded: 'done',
+    failed: 'failed (code {code})',
+    failedNoCode: 'failed',
+    stopped: 'stopped',
+  },
+  startFailed: 'Cannot start “{name}”',
+  outside: 'This file is outside the workspace: {path}',
+};

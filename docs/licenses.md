@@ -78,10 +78,11 @@ Status legend: ✅ allowed · ⚠️ allowed with conditions · ⛔ excluded · 
 
 Shared code of the suite, same author, MIT (ADR 0004). Compiled into Baku:
 
-| Component                     | Use                                                       | Licence | Status | Notes                                                              |
-| ----------------------------- | --------------------------------------------------------- | ------- | ------ | ------------------------------------------------------------------ |
-| `bestiaire-logparse` (kit)    | Output of tasks and builds: decoder, ANSI, build profiles | MIT     | ✅     | Pulls chrono, encoding_rs, memchr, rayon, regex (MIT / Apache-2.0) |
-| `@bestiaire/log-render` (kit) | Output panel: `<LogLines>`, locations, ANSI colours       | MIT     | ✅     | Peer dependencies only (React, @tanstack/react-virtual)            |
+| Component                     | Use                                                       | Licence          | Status | Notes                                                              |
+| ----------------------------- | --------------------------------------------------------- | ---------------- | ------ | ------------------------------------------------------------------ |
+| `bestiaire-logparse` (kit)    | Output of tasks and builds: decoder, ANSI, build profiles | MIT              | ✅     | Pulls chrono, encoding_rs, memchr, rayon, regex (MIT / Apache-2.0) |
+| `@bestiaire/log-render` (kit) | Output panel: `<LogLines>`, locations, ANSI colours       | MIT              | ✅     | Peer dependencies only (React, @tanstack/react-virtual)            |
+| libc 0.2                      | Signals to the process group of a stopped task (Unix)     | MIT / Apache-2.0 | ✅     |                                                                    |
 
 ## Mermaid dependencies
 

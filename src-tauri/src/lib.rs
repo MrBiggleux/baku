@@ -3,6 +3,7 @@
 
 mod commands;
 mod dotnet_host;
+mod process;
 mod search;
 mod terminal;
 mod updater;
@@ -45,6 +46,8 @@ pub fn run() {
         .manage(watch::Watchers::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
+            // Tasks and builds: running processes, by id (process.rs).
+            app.manage(process::state(app.handle()));
             show_main(app.handle());
             Ok(())
         })
@@ -70,7 +73,17 @@ pub fn run() {
             dotnet_host::dotnet_evaluate_projects,
             dotnet_host::dotnet_stop,
             watch::watch_start,
-            watch::watch_stop
+            watch::watch_stop,
+            // Tasks, builds and output channels (process.rs).
+            process::process_start,
+            process::process_stop,
+            process::process_restart,
+            process::process_stop_tab,
+            process::tasks_discover,
+            process::tasks_custom_read,
+            process::tasks_custom_write,
+            process::dotnet_build,
+            process::files_save_as
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")
@@ -80,6 +93,10 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 app.state::<dotnet_host::DotnetHosts>().stop_all();
                 app.state::<watch::Watchers>().stop_all();
+                // Tasks (`ng serve`…) and builds never outlive Baku.
+                if let Some(processes) = app.try_state::<baku_core::process::Processes>() {
+                    processes.stop_all();
+                }
             }
         });
 }

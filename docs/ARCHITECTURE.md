@@ -37,6 +37,16 @@ src-tauri/           Tauri commands, plugins, window; terminal.rs (portable-pty,
                      `baku://terminal` events)
 vendor/bestiaire/    Bestiaire kit (git submodule, ADR 0004): `bestiaire-logparse` (Rust) and
                      `@bestiaire/log-render` (TS), see "Bestiaire kit" below
+crates/baku-core/src/process.rs  tasks and builds: piped processes, output decoded by the kit
+                     (`LineDecoder`, ANSI, build profiles), batches every 50 ms, kill tree
+crates/baku-core/src/tasks.rs    npm / pnpm / yarn scripts of the package.json files, custom
+                     tasks (`.baku/tasks.json`), `dotnet build | rebuild | clean` command line
+src-tauri/src/process.rs  process_* / tasks_* / dotnet_build commands, `baku://process` events
+src/store/output.ts  output channels per main tab (one per task, one for the builds)
+src/store/tasks.ts   tasks of each tab; src/store/build.ts: configuration, build, diagnostics
+src/components/{output,tasks,build}/  Output panel (<LogLines> of the kit), Tasks panel and
+                     editor, Error List, build items of the status bar
+src/lib/diagnostics.ts, tasks.ts  diagnostics and locations of the output, task command lines
 dotnet/              .NET workspace host (sidecar): Baku.WorkspaceHost (+ tests), Baku.sln
 crates/baku-core/src/dotnet/  dotnet lookup, JSON-RPC client, host process, evaluation cache
 src-tauri/src/dotnet_host.rs  one host per main tab, dotnet_* commands
@@ -125,6 +135,54 @@ commit. Fix it there, never in the submodule of Baku, then bump the submodule he
   `bestiaire` repository, permission _Contents: read-only_, saved in Baku's _Settings › Secrets
   and variables › Actions_. `.gitmodules` and `vendor/**` are in the path filters of the UI and
   Rust jobs, so that a bump runs the checks.
+
+Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `build_profiles`:
+`dotnet-build`, `tsc`, `npm`) in `baku-core::process`, and `<LogLines>` / `findLocations` of
+`@bestiaire/log-render` in the Output panel.
+
+## Tasks, builds and output (issues #21, #22, #23)
+
+- **Processes** (`baku_core::process`): a command with piped stdout / stderr (no pseudo-terminal:
+  the integrated terminal is for interactive shells), owned by a main tab (ADR 0009) and stopped
+  with it and when Baku exits. Four threads per process (two readers, a waiter, an emitter): the
+  emitter decodes each stream with its own `LineDecoder` of the kit (ANSI sequences removed,
+  colours kept as UTF-16 spans, level, `file`, `line`, `column`, `code`, `project`, `message`
+  columns of the profile) and sends batches every 50 ms at most (`baku://process`
+  `{ id, entries }`), then `{ id, exit: { code, killed, durationMs } }` once both pipes are
+  closed (or 500 ms after the exit, when a grandchild keeps them open).
+- **Stop = kill tree**: on Unix the child leads its own process group (`process_group(0)`),
+  which receives `SIGTERM`, then `SIGKILL` after 1.5 s; on Windows `taskkill /PID … /T /F`
+  (no extra dependency; a job object would also catch processes that detach from the tree).
+  `restart` stops, waits up to 5 s for the end (a dev server must free its port), then starts the
+  same command again. On Windows, `npm` / `pnpm` / `yarn` (`.cmd` scripts) are found through
+  `PATH` and `PATHEXT`.
+- **npm tasks** (`baku_core::tasks`): every `package.json` with scripts, `.gitignore` honoured,
+  `node_modules`, `bin`, `obj`, `dist` skipped (depth 8), the root first; manager from
+  `packageManager`, else the nearest lock file (`pnpm-lock.yaml`, `yarn.lock`,
+  `package-lock.json`), else npm. Scripts run as `<manager> run <script>` in their folder with
+  `FORCE_COLOR=1` (tools keep their colours on a pipe), read with the `npm` profile (`tsc` for a
+  `tsc` script). Custom tasks (`command`, `args`, `cwd` relative to the root, `env`, optional
+  `profile`) are saved in `.baku/tasks.json` (`{ "version": 1, "tasks": [...] }`).
+- **.NET build**: `dotnet build <target> [-t:Rebuild] -c <configuration> [-p:Platform=…]
+-nologo -p:GenerateFullPaths=true` (or `dotnet clean`), with `DOTNET_CLI_UI_LANGUAGE=en` and
+  `MSBUILDTERMINALLOGGER=off`. **Decision**: the console output is parsed by the kit's
+  `dotnet-build` profile rather than a custom MSBuild logger or a binary log (spec §6 prefers a
+  structured logger): it needs nothing shipped or loaded into MSBuild, works with every SDK, and
+  the same lines feed the Output panel. Full paths and English messages make the parsing
+  reliable; MSBuild repeats each diagnostic in its summary, the UI keeps one of each. A logger
+  in the workspace host (structured errors, project of each message, progress per project)
+  remains the next step if the parsing falls short.
+  `crates/baku-core/tests/dotnet_build.rs` builds a real project with an error and a warning
+  through this path (ignored by default: `cargo test -p baku-core --test dotnet_build -- --ignored`,
+  to run by hand on each system).
+- **UI**: `store/output.ts` keeps one channel per task key and per tab (a new run replaces the
+  output of its channel; 50 000 lines at most); events that arrive before `start` returns are
+  kept and replayed. `store/build.ts` turns the entries with a code into diagnostics
+  (`lib/diagnostics.ts`: paths brought back to the workspace, deduplicated, counted by project
+  for the explorer badges) and shows the Error List when a build has errors.
+- **Demo** (`lib/backend/demoProcess.ts`): `ng build` with a warning, `ng serve` that keeps
+  running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
+  error and two warnings located in real demo files.
 
 ## Provenance
 

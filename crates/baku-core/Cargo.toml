@@ -25,5 +25,9 @@ notify = "8"
 # Output of tasks and builds: bytes to entries, ANSI colours, MSBuild / npm / tsc profiles.
 bestiaire-logparse.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+# Signals to the process group of a stopped task (kill tree, process.rs).
+libc = "0.2"
+
 [dev-dependencies]
 tempfile.workspace = true
