@@ -22,7 +22,7 @@ import { describeError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { toWorkspacePath } from '../../lib/diagnostics';
 import { openLocation } from '../../lib/navigation';
-import type { OutputEntry } from '../../lib/types';
+import type { AttachedFolder, OutputEntry } from '../../lib/types';
 import {
   isActive,
   MAX_LINES,
@@ -77,6 +77,7 @@ export function OutputPanel() {
       channel={channel}
       channels={channels}
       root={tab.workspace?.root ?? ''}
+      attached={tab.workspace?.attached ?? NO_FOLDERS}
     />
   );
 }
@@ -85,9 +86,14 @@ interface ChannelViewProps {
   channel: OutputChannel;
   channels: readonly OutputChannel[];
   root: string;
+  /** Attached folders of the workspace (issue #38): their files open too. */
+  attached: readonly AttachedFolder[];
 }
 
-function ChannelView({ channel, channels, root }: ChannelViewProps) {
+/** Stable empty list (React tip: a new `[]` at each render would change the props). */
+const NO_FOLDERS: readonly AttachedFolder[] = [];
+
+function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
   const t = useT();
   const [level, setLevel] = useState<LevelFilter>('all');
   const [query, setQuery] = useState('');
@@ -106,11 +112,11 @@ function ChannelView({ channel, channels, root }: ChannelViewProps) {
   // re-rendered for nothing.
   const onPathClick = useCallback(
     (location: PathLocation) => {
-      const path = toWorkspacePath(root, channel.cwd, location.path);
+      const path = toWorkspacePath(root, channel.cwd, location.path, attached);
       if (!path) notify.info(t('output.outside', { path: location.path }));
       else openLocation(tabId, path, location.line, location.column ?? 1);
     },
-    [root, channel.cwd, tabId, t],
+    [root, attached, channel.cwd, tabId, t],
   );
 
   // The user scrolls up: the end is no longer followed; back at the bottom, it is again.

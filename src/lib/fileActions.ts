@@ -15,10 +15,14 @@ import { backend } from './backend';
 import { askConfirm } from './confirm';
 import { absolutePath } from './editorActions';
 import { freeName, isInside, joinName, nameOf, parentOf } from './fileOps';
+import { displayPath, onDisk, onDiskAll, relativePath, relocate, sameRoot } from './locations';
 import type { PlannedFile } from './fileTemplates';
 import { isMac } from './shortcuts';
 
-/** Root of the workspace of a main tab ('' when it has none). */
+/**
+ * Root of the workspace of a main tab ('' when it has none). Paths below are locations
+ * (`@<id>/…` in an attached folder, lib/locations.ts), translated by `onDisk` for the engine.
+ */
 const rootOf = (tabId: string) =>
   useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace?.root ?? '';
 
@@ -51,7 +55,8 @@ export async function createFiles(
   const root = rootOf(tabId);
   const paths = files.map((f) => joinName(dir, f.path));
   const done = await attempt(t('explorer.failed.create', { name: nameOf(paths[0]) }), async () => {
-    for (const [i, file] of files.entries()) await backend.createFile(root, paths[i], file.text);
+    for (const [i, file] of files.entries())
+      await backend.createFile(...onDisk(root, paths[i]), file.text);
     return true;
   });
   if (!done) return false;
@@ -68,7 +73,7 @@ export async function newFolder(tabId: string, dir: string) {
   const name = freeName(t('explorer.newFolderName'), new Set(siblingsOf(tabId, dir)), true);
   const path = joinName(dir, name);
   const done = await attempt(t('explorer.failed.create', { name }), async () => {
-    await backend.createFolder(rootOf(tabId), path);
+    await backend.createFolder(...onDisk(rootOf(tabId), path));
     return true;
   });
   if (!done) return;
@@ -87,7 +92,8 @@ export async function renameEntry(tabId: string, path: string, name: string): Pr
   const to = joinName(parentOf(path), name);
   if (to === path) return true;
   const done = await attempt(t('explorer.failed.rename', { name: nameOf(path) }), async () => {
-    await backend.renameFile(rootOf(tabId), path, to);
+    const [root, [from, target]] = onDiskAll(rootOf(tabId), [path, to]);
+    await backend.renameFile(root, from, target);
     return true;
   });
   if (!done) return false;
@@ -119,10 +125,10 @@ export async function deleteEntry(tabId: string, path: string, isDir: boolean) {
     danger: true,
   });
   if (!ok) return;
-  const root = rootOf(tabId);
+  const [root, relative] = onDisk(rootOf(tabId), path);
   const failed = t('explorer.failed.delete', { name });
   try {
-    await backend.trashFiles(root, [path]);
+    await backend.trashFiles(root, [relative]);
   } catch (error) {
     if (!isEngineError(error) || error.code !== 'trash-failed') {
       notify.error(failed, error);
@@ -136,7 +142,7 @@ export async function deleteEntry(tabId: string, path: string, isDir: boolean) {
     });
     if (!permanent) return;
     const done = await attempt(failed, async () => {
-      await backend.deleteFiles(root, [path]);
+      await backend.deleteFiles(root, [relative]);
       return true;
     });
     if (!done) return;
@@ -156,9 +162,12 @@ export const canPaste = (tabId: string) =>
 
 /** Moves or copies entries into `dir`; the tree and documents follow moved ones. */
 async function transfer(tabId: string, paths: string[], dir: string, copy: boolean, title: string) {
-  const targets = await attempt(title, () =>
-    backend.transferFiles(rootOf(tabId), paths, dir, copy),
-  );
+  // One root for the sources and the folder: a move between roots is refused by `onDiskAll`.
+  const targets = await attempt(title, async () => {
+    const [root, [into, ...sources]] = onDiskAll(rootOf(tabId), [dir, ...paths]);
+    const moved = await backend.transferFiles(root, sources, into, copy);
+    return moved.map((target) => relocate(dir, target));
+  });
   if (!targets) return null;
   if (!copy)
     paths.forEach((from, i) => {
@@ -182,13 +191,13 @@ export async function paste(tabId: string, dir: string) {
 
 /** Drop of a dragged entry on a folder; moving a whole folder is confirmed first. */
 export async function moveEntry(tabId: string, path: string, dir: string, isDir: boolean) {
-  if (parentOf(path) === dir || isInside(dir, path)) return;
+  if (parentOf(path) === dir || isInside(dir, path) || !sameRoot(path, dir)) return;
   if (isDir) {
     const ok = await askConfirm({
       title: t('explorer.confirmMove.title'),
       message: t('explorer.confirmMove.message', {
         name: nameOf(path),
-        folder: dir || t('explorer.newFile.root'),
+        folder: displayPath(dir) || t('explorer.newFile.root'),
       }),
       confirmLabel: t('explorer.confirmMove.confirm'),
     });
@@ -199,8 +208,9 @@ export async function moveEntry(tabId: string, path: string, dir: string, isDir:
 
 /** Shows an entry ('' = the root) in the file manager of the system. */
 export function revealEntry(tabId: string, path: string) {
-  void attempt(t('explorer.failed.reveal', { name: nameOf(path) || rootOf(tabId) }), () =>
-    backend.revealFile(rootOf(tabId), path),
+  void attempt(
+    t('explorer.failed.reveal', { name: nameOf(displayPath(path)) || rootOf(tabId) }),
+    () => backend.revealFile(...onDisk(rootOf(tabId), path)),
   );
 }
 
@@ -215,13 +225,14 @@ export function copyText(text: string, done: string) {
 /** Copies the absolute or relative path of an entry ('' = the root). */
 export function copyPath(tabId: string, path: string, relative: boolean) {
   const root = rootOf(tabId);
-  copyText(relative ? path : path ? absolutePath(root, path) : root, t('explorer.pathCopied'));
+  // Relative to its own root: an attached folder's file is copied without the `@<id>/` prefix.
+  copyText(relative ? relativePath(path) : absolutePath(root, path), t('explorer.pathCopied'));
 }
 
 /** A new terminal in a folder of the workspace. */
 export function openTerminal(tabId: string, dir: string) {
   const root = rootOf(tabId);
-  void terminalIn(tabId, dir ? absolutePath(root, dir) : root);
+  void terminalIn(tabId, absolutePath(root, dir));
 }
 
 /** Glob of everything under a folder, its special characters escaped (`[` → `[[]`). */

@@ -26,6 +26,20 @@ export interface Solution {
   configurations: string[];
 }
 
+/**
+ * A folder attached to a workspace (issue #38, `baku_core::workspace::AttachedFolder`): saved by
+ * Baku per workspace in its application data, never in the solution. Its files are addressed
+ * as `@<id>/<path>` in the UI (src/lib/locations.ts).
+ */
+export interface AttachedFolder {
+  /** Stable id: letters, digits, `-`, `_`. */
+  id: string;
+  /** Label shown in the explorer (the folder name, or renamed). */
+  name: string;
+  /** Absolute path. */
+  path: string;
+}
+
 /** An opened workspace (`workspace_open`). */
 export interface Workspace {
   kind: WorkspaceKind;
@@ -36,6 +50,8 @@ export interface Workspace {
   root: string;
   /** Empty for a folder: the explorer then shows the Files view. */
   solution: Solution;
+  /** Attached folders, in display order. */
+  attached: AttachedFolder[];
 }
 
 /** Entry of the Files view (`files_list`), one directory level at a time. */

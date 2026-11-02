@@ -1,5 +1,6 @@
 // Links and images of a Markdown preview: what a click does, where an image comes from. Pure,
 // tested; the preview (MarkdownPreview.tsx) acts on the result.
+import { attachedFolderOf, attachedRoot } from '../lib/locations';
 
 export type LinkTarget =
   /** `#anchor`: scroll the preview to the heading or the footnote. */
@@ -16,18 +17,21 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 /**
  * Workspace path of `href` relative to the document `docPath` (`/`-rooted hrefs are relative to
- * the workspace root, as on GitHub); `null` when it leaves the workspace.
+ * the workspace root, as on GitHub); `null` when it leaves the workspace. In an attached folder
+ * (`@<id>/…`, lib/locations.ts), the folder is the root: links never leave it.
  */
 export function resolvePath(docPath: string, href: string): string | null {
-  const parts = href.startsWith('/') ? [] : docPath.split('/').slice(0, -1);
+  const folder = attachedFolderOf(docPath);
+  const base = folder ? [attachedRoot(folder.id)] : [];
+  const parts = href.startsWith('/') ? [...base] : docPath.split('/').slice(0, -1);
   for (const part of href.split('/')) {
     if (!part || part === '.') continue;
     if (part === '..') {
-      if (!parts.length) return null;
+      if (parts.length <= base.length) return null;
       parts.pop();
     } else parts.push(part);
   }
-  return parts.length ? parts.join('/') : null;
+  return parts.length > base.length ? parts.join('/') : null;
 }
 
 const decode = (text: string) => {

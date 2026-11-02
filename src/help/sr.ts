@@ -98,7 +98,7 @@ export const sr: HelpContent = {
       title: 'Pregledač',
       summary: 'Rešenje i njegovi projekti, ili fajlovi fascikle, sa ikonom za svaku vrstu fajla.',
       keywords:
-        'pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules zavisnosti paketi nuget frejmvorci reference msbuild sdk disk izmenjen ponovo učitaj praćenje novi fajl šablon klasa interfejs komponenta angular preimenuj obriši kanta iseci kopiraj nalepi premesti prevuci terminal putanja prikaži',
+        'priključi priključena fascikla odvoji rider front-end pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules zavisnosti paketi nuget frejmvorci reference msbuild sdk disk izmenjen ponovo učitaj praćenje novi fajl šablon klasa interfejs komponenta angular preimenuj obriši kanta iseci kopiraj nalepi premesti prevuci terminal putanja prikaži',
       blocks: [
         {
           type: 'p',
@@ -133,6 +133,23 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Ono što `.gitignore` isključuje (`bin`, `obj`, `node_modules`…) je skriveno. Dugme u obliku oka ga prikazuje, posivljeno.',
+        },
+        { type: 'h', text: 'Priključene fascikle' },
+        {
+          type: 'p',
+          text: 'Kao „Attach Existing Folder” u Rider-u, priključite rešenju fasciklu koja nije njegov deo, na primer Angular ili React front-end `UI` pored API-ja: desni klik na rešenje, **Priključi fasciklu…** (i u paleti komandi, {key:commandPalette}). Fascikla može biti bilo gde na disku.',
+        },
+        {
+          type: 'list',
+          items: [
+            'U prikazu **Rešenje** priključene fascikle dolaze posle projekata, sa sopstvenom ikonom; u prikazu **Fajlovi** svaka fascikla je koren, fascikla radnog prostora prva.',
+            'Sve tamo radi kao i drugde: otvaranje i čuvanje fajlova (opis kartice daje ime fascikle), praćenje diska, [pretraga](#search) (rezultati posle onih iz radnog prostora, ili ograničena na fasciklu sa **Pretraži fasciklu**), npm skripte njenih `package.json` fajlova u [zadacima](#tasks), **Otvori u terminalu**, linkovi pregleda Markdown-a.',
+            '**Preimenuj oznaku** ({key:renameFile}) menja prikazano ime, ne ime fascikle; **Odvoji fasciklu** je uklanja iz radnog prostora bez brisanja bilo čega sa diska.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Baku čuva priključene fascikle u sopstvenim podacima, po rešenju: vraćaju se pri sledećem otvaranju, a vaš `.sln` ili `.csproj` se ne menja.',
         },
         { type: 'h', text: 'Tastaturom' },
         {

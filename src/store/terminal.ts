@@ -4,6 +4,7 @@
 // first terminal, so that xterm.js is never on the start-up path.
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
+import { absolutePath } from '../lib/editorActions';
 import type { Shell } from '../lib/types';
 import { useExplorer } from './explorer';
 import { useLayout } from './layout';
@@ -72,8 +73,9 @@ function startFolder(tabId: string): string {
   const root = tab?.workspace?.root ?? '';
   if (!root) return '';
   const selected = useExplorer.getState().tabs[tabId]?.selected;
-  // `d:<relative folder>`: a folder of the Files view (lib/explorerTree.ts).
-  if (selected?.startsWith('d:') && selected.length > 2) return `${root}/${selected.slice(2)}`;
+  // `d:<folder location>`: a folder of the Files view or an attached folder (lib/explorerTree.ts).
+  if (selected?.startsWith('d:') && selected.length > 2)
+    return absolutePath(root, selected.slice(2));
   return root;
 }
 

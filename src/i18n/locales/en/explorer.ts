@@ -12,6 +12,18 @@ export const explorer: Messages['explorer'] = {
   sortedAsFile: 'Solution file order. Click: sort by name.',
   refresh: 'Refresh',
   watchFailed: 'File watching unavailable: refresh the explorer by hand.',
+  /** Folders attached to the workspace (issue #38), saved by Baku, never in the solution. */
+  attached: {
+    attach: 'Attach folder…',
+    detach: 'Detach folder',
+    rename: 'Rename label',
+    tip: 'Attached folder (saved by Baku, not in the solution)\n{path}',
+    already: 'This folder is already part of the workspace: {path}',
+    failed: 'Could not save the attached folders',
+    detachTitle: 'Detach the folder?',
+    detachMessage:
+      '“{name}” will no longer be shown in this workspace. Nothing is deleted on disk ({path}).',
+  },
   menu: {
     open: 'Open',
     newFile: 'New file…',

@@ -11,6 +11,7 @@
  */
 import type { FileMatches, LineMatch, SearchOptions, SearchUpdate } from '../types';
 import { DEMO_FILES } from './demoData';
+import { UI_CONTENTS } from './demoUiFiles';
 
 /** Built-in contents, by path relative to the root of a demo workspace. */
 const SAMPLES: Record<string, string> = {
@@ -134,7 +135,12 @@ public sealed class OrderTests
 
 /** Content of a demo file (built-in sample, or a header line with its name). */
 export function demoContent(root: string, path: string): string {
-  const sample = root === '/demo/contoso-shop' ? SAMPLES[path] : undefined;
+  const sample =
+    root === '/demo/contoso-shop'
+      ? SAMPLES[path]
+      : root === '/demo/contoso-ui'
+        ? UI_CONTENTS[path]
+        : undefined;
   if (sample !== undefined) return sample;
   const name = path.split('/').pop() ?? path;
   const comment = /\.(md|txt)$/.test(name) ? `<!-- ${name} -->` : `// ${name}`;

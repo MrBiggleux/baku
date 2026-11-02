@@ -32,6 +32,7 @@ import { registerCommands } from '../../lib/commands';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
 import { absolutePath, closeDocuments, fileName } from '../../lib/editorActions';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
+import { displayPath, relativePath } from '../../lib/locations';
 import { isHighContrast } from '../../lib/themes';
 import { useEditors, type EditorDoc, type EditorTabState } from '../../store/editors';
 import { isMarkdownPath, useMarkdownView, type MarkdownMode } from '../../store/markdownView';
@@ -360,7 +361,9 @@ function EditorTabs({ tabId, root, docs, active }: TabsProps) {
     const counts = new Map<string, number>();
     for (const d of docs) counts.set(fileName(d.path), (counts.get(fileName(d.path)) ?? 0) + 1);
     return docs.map((d) =>
-      (counts.get(fileName(d.path)) ?? 0) > 1 ? (d.path.split('/').slice(-2, -1)[0] ?? '') : '',
+      (counts.get(fileName(d.path)) ?? 0) > 1
+        ? (displayPath(d.path).split('/').slice(-2, -1)[0] ?? '')
+        : '',
     );
   }, [docs]);
 
@@ -425,7 +428,7 @@ function tabMenu(tabId: string, root: string, path: string): MenuItem[] {
     doc?.preview && { label: translate('editor.keepOpen'), onClick: () => pin(tabId, path) },
     '-',
     { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
-    { label: translate('editor.copyRelativePath'), onClick: () => copy(path) },
+    { label: translate('editor.copyRelativePath'), onClick: () => copy(relativePath(path)) },
   ];
 }
 
@@ -483,7 +486,8 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       aria-controls={`editor-panel-${tabId}`}
       tabIndex={active ? 0 : -1}
       className={`editor-tab${active ? ' active' : ''}${preview ? ' preview' : ''}${dirty ? ' dirty' : ''}`}
-      title={path}
+      // In an attached folder, its label instead of its id (`contoso-ui/src/main.ts`).
+      title={displayPath(path)}
       // The name, and its state for screen readers (the dot and the italics are visual only).
       aria-label={dirty ? `${name}, ${t('editor.modified')}` : name}
       data-tip={preview ? t('editor.preview') : undefined}

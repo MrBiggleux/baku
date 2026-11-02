@@ -99,7 +99,7 @@ export const en: HelpContent = {
       summary:
         'The solution and its projects, or the files of the folder, with an icon per file type.',
       keywords:
-        'explorer solution project files folder icons tree ignored git bin obj node_modules dependencies packages nuget frameworks references msbuild sdk disk changed reload sync watch new file template class interface record enum component angular rename delete trash cut copy paste move drag terminal path reveal finder',
+        'attach attached detach folder rider front-end explorer solution project files folder icons tree ignored git bin obj node_modules dependencies packages nuget frameworks references msbuild sdk disk changed reload sync watch new file template class interface record enum component angular rename delete trash cut copy paste move drag terminal path reveal finder',
       blocks: [
         {
           type: 'p',
@@ -134,6 +134,23 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'What `.gitignore` excludes (`bin`, `obj`, `node_modules`…) is hidden. The eye button shows it, dimmed.',
+        },
+        { type: 'h', text: 'Attached folders' },
+        {
+          type: 'p',
+          text: 'As with Rider’s “Attach Existing Folder”, attach to the solution a folder that is not part of it, for example the Angular or React `UI` front-end next to the API: right click on the solution, **Attach folder…** (also in the command palette, {key:commandPalette}). The folder can be anywhere on the disk.',
+        },
+        {
+          type: 'list',
+          items: [
+            'In the **Solution** view, attached folders come after the projects, with their own icon; in the **Files** view, each folder is a root, the workspace folder first.',
+            'Everything works there as elsewhere: opening and saving files (the tooltip of a tab gives the folder name), disk sync, [search](#search) (results after those of the workspace, or limited to the folder with **Find in folder**), npm scripts of its `package.json` files in the [tasks](#tasks), **Open in terminal**, links of the Markdown preview.',
+            '**Rename label** ({key:renameFile}) changes the name shown, not the folder’s; **Detach folder** removes it from the workspace without deleting anything on disk.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Baku saves attached folders in its own data, per solution: they come back the next time it is opened, and your `.sln` or `.csproj` does not change.',
         },
         { type: 'h', text: 'With the keyboard' },
         {

@@ -6,6 +6,7 @@
 // follows it, and disposes the model of a document as soon as the store no longer lists it.
 import { backend } from '../lib/backend';
 import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
+import { onDisk } from '../lib/locations';
 import type { TextEncoding } from '../lib/types';
 import { useCursorStatus, useEditors } from '../store/editors';
 import { onFilesChanged } from '../store/fsWatch';
@@ -64,7 +65,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
   let pending = loading.get(key);
   if (!pending) {
     pending = (async () => {
-      const file = await backend.readFile(root, path);
+      const file = await backend.readFile(...onDisk(root, path));
       const tooLarge = !!file.tooLarge;
       const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);
       const language = tooLarge ? PLAIN_TEXT : detectLanguage(path, firstLine);
@@ -105,7 +106,7 @@ export async function saveDocument(tabId: string, root: string, path: string): P
   if (!entry || entry.info.tooLarge) return;
   const version = entry.model.getAlternativeVersionId();
   const text = entry.model.getValue();
-  await backend.writeFile(root, path, text);
+  await backend.writeFile(...onDisk(root, path), text);
   entry.savedVersion = version;
   // The watcher reports this save too: the disk then holds what the editor knows.
   entry.diskHash = hashText(text);
@@ -165,7 +166,7 @@ async function checkDisk(entry: Entry, root: string) {
   const check = ++entry.diskCheck;
   let text: string;
   try {
-    text = (await backend.readFile(root, entry.path)).text;
+    text = (await backend.readFile(...onDisk(root, entry.path))).text;
   } catch {
     return;
   }
@@ -192,7 +193,7 @@ export async function reloadFromDisk(tabId: string, root: string, path: string):
   const entry = entries.get(keyOf(tabId, path));
   if (!entry) return;
   const check = ++entry.diskCheck;
-  const { text } = await backend.readFile(root, path);
+  const { text } = await backend.readFile(...onDisk(root, path));
   if (check === entry.diskCheck && !entry.model.isDisposed()) applyDiskText(entry, text);
 }
 

@@ -3,25 +3,40 @@ import { create } from 'zustand';
 import { backend } from '../lib/backend';
 import type { DirListings, ExplorerView } from '../lib/explorerTree';
 import { movedPath } from '../lib/fileOps';
+import { onDisk, relocate } from '../lib/locations';
+import type { FileEntry } from '../lib/types';
 import { listingsToReload, sameListing } from '../lib/fsChanges';
 import { useWorkspace } from './workspace';
 
 export interface ExplorerTabState {
   view: ExplorerView;
-  /** Keys of the expanded rows (`sln:`, `sf:…`, `p:…`, `d:…`). */
+  /** Keys of the expanded rows (`sln:`, `root:`, `sf:…`, `p:…`, `d:…`). */
   expanded: ReadonlySet<string>;
   selected: string | null;
-  /** Listings loaded, by relative directory ('' = root). */
+  /** Listings loaded, by directory location ('' = root, `@<id>` = an attached folder). */
   dirs: DirListings;
   showIgnored: boolean;
   /** Key of the row being renamed in place (F2), `null` otherwise. */
   renaming: string | null;
 }
 
+/** Rows expanded at first and after "collapse all": the solution, the workspace folder. */
+export const ROOT_KEYS = ['sln:', 'root:'] as const;
+
+/**
+ * Entries of a directory location (`@<id>/…` in an attached folder), their paths as locations
+ * too, so that the tree, the keys and the open documents never see the absolute roots.
+ */
+async function listLocation(root: string, dir: string, showIgnored: boolean): Promise<FileEntry[]> {
+  const [base, relative] = onDisk(root, dir);
+  const entries = await backend.listFiles(base, relative, [], showIgnored);
+  return base === root ? entries : entries.map((e) => ({ ...e, path: relocate(dir, e.path) }));
+}
+
 const initial = (): ExplorerTabState => ({
   view: 'solution',
   // The solution is expanded at first, as in Rider and Visual Studio.
-  expanded: new Set(['sln:']),
+  expanded: new Set(ROOT_KEYS),
   selected: null,
   dirs: {},
   showIgnored: false,
@@ -48,7 +63,10 @@ interface ExplorerState {
    * it (`d:old/…` → `d:new/…`).
    */
   movePath(tabId: string, from: string, to: string): void;
-  /** Loads the listings not loaded yet (one request per directory, never twice). */
+  /**
+   * Loads the listings not loaded yet (one request per directory, never twice); `root` is the
+   * workspace root, attached folders are resolved from the locations.
+   */
   load(tabId: string, root: string, dirs: string[]): void;
   /** Reloads every listing of the tab (refresh button). */
   refresh(tabId: string): void;
@@ -108,7 +126,7 @@ export const useExplorer = create<ExplorerState>()((set, get) => {
         dirs: { ...s.dirs, ...Object.fromEntries(missing.map((d) => [d, 'loading' as const])) },
       }));
       for (const dir of missing)
-        void backend.listFiles(root, dir, [], state.showIgnored).then(
+        void listLocation(root, dir, state.showIgnored).then(
           (entries) => update(tabId, (s) => ({ dirs: { ...s.dirs, [dir]: entries } })),
           // Unreadable directory: shown empty rather than loading forever.
           () => update(tabId, (s) => ({ dirs: { ...s.dirs, [dir]: [] } })),
@@ -120,7 +138,7 @@ export const useExplorer = create<ExplorerState>()((set, get) => {
       if (!state) return;
       const { showIgnored } = state;
       for (const dir of listingsToReload(state.dirs, changed))
-        void backend.listFiles(root, dir, [], showIgnored).then(
+        void listLocation(root, dir, showIgnored).then(
           (entries) => {
             const now = get().tabs[tabId];
             // Hidden files toggled or refreshed meanwhile: that newer listing wins.

@@ -11,6 +11,16 @@ describe('diagnostics', () => {
     expect(toWorkspacePath('C:\\W', 'C:\\W', 'c:\\w\\src\\A.cs')).toBe('src/A.cs');
   });
 
+  it('brings them back to attached folders too (issue #38), the deepest root first', () => {
+    const ui = { id: 'ui', name: 'UI', path: '/front' };
+    const inner = { id: 'in', name: 'web', path: '/w/web' };
+    const attached = [ui, inner];
+    expect(toWorkspacePath('/w', '/front', 'src/app/a.ts', attached)).toBe('@ui/src/app/a.ts');
+    expect(toWorkspacePath('/w', '/w', '/w/web/main.ts', attached)).toBe('@in/main.ts');
+    expect(toWorkspacePath('/w', '/w', '/w/src/A.cs', attached)).toBe('src/A.cs');
+    expect(toWorkspacePath('/w', '/w', '/elsewhere/a.ts', attached)).toBeNull();
+  });
+
   it('turns MSBuild lines into diagnostics, and counts them by project', () => {
     const error = toDiagnostic(
       {

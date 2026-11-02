@@ -48,12 +48,15 @@ pub fn run() {
             log::info!("Baku {} started", app.package_info().version);
             // Tasks and builds: running processes, by id (process.rs).
             app.manage(process::state(app.handle()));
+            // Folders attached to the workspaces (issue #38), in the application data.
+            app.manage(commands::attached_store(app.handle()));
             show_main(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::workspace_open,
+            commands::workspace_save_attached,
             commands::files_list,
             commands::update_check,
             commands::update_download,

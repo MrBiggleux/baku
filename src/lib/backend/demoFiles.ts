@@ -3,6 +3,7 @@
  * first time a file is opened. Fictitious code, written to show the editor and its
  * highlighting: a .NET API with its domain, an Angular front end, project files, CI.
  */
+import { UI_CONTENTS } from './demoUiFiles';
 
 const PROGRAM_CS = `using Contoso.Shop.Domain.Orders;
 using Contoso.Shop.Infrastructure;
@@ -1059,6 +1060,8 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/shop-web/node_modules/.package-lock.json':
       '{\n  "name": "shop-web",\n  "lockfileVersion": 3\n}\n',
   },
+  // Front-end attached to Contoso.Shop (issue #38).
+  '/demo/contoso-ui': UI_CONTENTS,
   '/demo/fabrikam-logging': {
     'Fabrikam.Logging.slnx': LIBRARY_SLNX,
     'README.md': '# Fabrikam.Logging\n\nBatched, allocation-free logging sink for .NET.\n',

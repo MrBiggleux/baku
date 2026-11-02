@@ -30,6 +30,7 @@ import {
 import { useThemeKind } from '../../hooks/useTheme';
 import { describeError, useT } from '../../i18n';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
+import { displayPath } from '../../lib/locations';
 import { openLocation } from '../../lib/navigation';
 import { previewParts, searchRows, type SearchRow } from '../../lib/searchResults';
 import { useSearch, type SearchTabState } from '../../store/search';
@@ -434,7 +435,7 @@ const ResultRow = memo(function ResultRow({
         aria-selected={selected}
         className={`tree-row${selected ? ' selected' : ''}`}
         style={{ ...style, paddingLeft: 6 }}
-        title={row.path}
+        title={displayPath(row.path)}
         onClick={() => activate(tabId, row)}
       >
         <span className={`tree-twisty${row.expanded ? ' open' : ''}`} aria-hidden>

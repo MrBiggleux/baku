@@ -6,6 +6,7 @@
 //! visible well within the 2 s budget. MSBuild evaluation by the .NET workspace host refines
 //! it afterwards (conditions, imports, `Directory.Build.props`).
 
+mod attached;
 mod project;
 mod sln;
 mod slnx;
@@ -16,6 +17,7 @@ use serde::Serialize;
 
 use crate::{Error, ErrorCode};
 
+pub use attached::{workspace_key, AttachedFolder, AttachedStore};
 pub use project::{parse_project, PackageReference, ProjectInfo};
 pub use sln::parse_sln;
 pub use slnx::parse_slnx;
@@ -115,6 +117,9 @@ pub struct Workspace {
     pub root: PathBuf,
     /// Solution tree; empty for a folder (the explorer then shows the Files view).
     pub solution: Solution,
+    /// Folders attached to the workspace (issue #38), from Baku's application data
+    /// ([`AttachedStore`]); empty as parsed, filled by the Tauri command.
+    pub attached: Vec<AttachedFolder>,
 }
 
 /// `\` → `/`, and no leading `./`: paths of the model are always written the same way.
@@ -142,6 +147,7 @@ pub fn open(path: &Path) -> Result<Workspace, Error> {
             path: path.to_owned(),
             root: path.to_owned(),
             solution: Solution::default(),
+            attached: Vec::new(),
         });
     }
     let root = path.parent().map(Path::to_owned).unwrap_or_default();
@@ -183,6 +189,7 @@ pub fn open(path: &Path) -> Result<Workspace, Error> {
         path: path.to_owned(),
         root,
         solution,
+        attached: Vec::new(),
     })
 }
 

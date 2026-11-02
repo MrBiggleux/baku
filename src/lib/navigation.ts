@@ -3,6 +3,7 @@
 import { useEditors } from '../store/editors';
 import { useExplorer } from '../store/explorer';
 import { useWorkspace } from '../store/workspace';
+import { markedId } from './locations';
 import type { SolutionNode } from './types';
 
 /** Keys of the solution folders leading to a project (`sf:/src`, `sf:/src/api`…), or null. */
@@ -41,6 +42,18 @@ export function revealInExplorer(tabId: string, path: string) {
   const state = explorer.of(tabId);
   const keys: string[] = [];
   let view = workspace.kind === 'folder' ? 'files' : state.view;
+  const attachedId = markedId(path);
+  if (attachedId !== null && workspace.attached?.some((f) => f.id === attachedId)) {
+    // An attached folder (issue #38): its row (`d:@<id>`, under the solution in the Solution
+    // view, a root of the Files view) and its folders, the same keys in both views.
+    if (view === 'solution') keys.push('sln:');
+    keys.push(...folders(path).map((d) => `d:${d}`));
+    for (const key of keys) explorer.toggle(tabId, key, true);
+    explorer.select(tabId, `f:${path}`);
+    return;
+  }
+  // The workspace folder is a row of the Files view when folders are attached.
+  if (workspace.attached?.length) keys.push('root:');
   if (view === 'solution') {
     // The project whose folder is the deepest one containing the file.
     const project = workspace.solution.nodes.length

@@ -1,8 +1,11 @@
 // Find in files (issue #19), per main tab (ADR 0009: feature stores are keyed by tab id).
 // Typing is debounced (300 ms); every new search cancels the one before it, and the results of
-// a replaced search are ignored (generation number per tab).
+// a replaced search are ignored (generation number per tab). The workspace root and its
+// attached folders (issue #38) are searched together, one engine search per root, their
+// results as locations (`@<id>/…`), after those of the workspace root.
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
+import { searchRoots, workspaceRoots } from '../lib/locations';
 import { mergeFiles, splitGlobs } from '../lib/searchResults';
 import type { FileMatches, SearchStats, SearchUpdate } from '../lib/types';
 import { useLayout } from './layout';
@@ -34,7 +37,7 @@ export interface SearchTabState {
   matchCount: number;
   /** Summary of the finished search. */
   stats: SearchStats | null;
-  /** Root of the results (their paths are relative to it). */
+  /** Roots searched: the workspace root, then the attached folders, one per line. */
   root: string | null;
   /** Paths of the collapsed files. */
   collapsed: ReadonlySet<string>;
@@ -127,8 +130,9 @@ export const useSearch = create<SearchState>()((set, get) => {
   async function run(tabId: string) {
     const generation = stop(tabId);
     const { query, filters } = get().of(tabId);
-    const root = useWorkspace.getState().tabs.find((t) => t.id === tabId)?.workspace?.root ?? null;
-    if (!root || !query) {
+    const workspace = useWorkspace.getState().tabs.find((t) => t.id === tabId)?.workspace ?? null;
+    const root = rootsKey(workspace);
+    if (!workspace || !query) {
       update(tabId, () => ({
         status: 'idle',
         error: null,
@@ -153,42 +157,66 @@ export const useSearch = create<SearchState>()((set, get) => {
       outdated: false,
     }));
     const fresh = () => generations.get(tabId) === generation;
-    const onUpdate = (u: SearchUpdate) => {
+    const roots = searchRoots(workspace, splitGlobs(filters.include), splitGlobs(filters.exclude));
+    // One summary per root; the search ends with the last one.
+    const finished: SearchStats[] = [];
+    let failure: unknown = null;
+    let pending = roots.length;
+    const end = () => {
+      cancels.delete(tabId);
+      update(tabId, () =>
+        failure !== null
+          ? { status: 'error', error: failure }
+          : { status: 'done', stats: mergeStats(finished) },
+      );
+    };
+    const onUpdate = (prefix: string) => (u: SearchUpdate) => {
       if (!fresh()) return;
-      if ('files' in u)
+      if ('files' in u) {
+        const files = prefix ? u.files.map((f) => ({ ...f, path: prefix + f.path })) : u.files;
         update(tabId, (s) => ({
-          files: mergeFiles(s.files, u.files),
-          matchCount: s.matchCount + u.files.reduce((n, f) => n + f.matches.length, 0),
+          files: mergeFiles(s.files, files),
+          matchCount: s.matchCount + files.reduce((n, f) => n + f.matches.length, 0),
         }));
-      else {
-        cancels.delete(tabId);
-        update(tabId, () =>
-          u.error !== undefined && u.error !== null
-            ? { status: 'error', error: u.error }
-            : { status: 'done', stats: u.stats ?? null },
-        );
+      } else {
+        if (u.error !== undefined && u.error !== null) failure ??= u.error;
+        else if (u.stats) finished.push(u.stats);
+        if (--pending === 0) end();
       }
     };
-    try {
-      const cancel = await backend.startSearch(
-        root,
-        {
-          query,
-          regex: filters.regex,
-          caseSensitive: filters.caseSensitive,
-          wholeWord: filters.wholeWord,
-          include: splitGlobs(filters.include),
-          exclude: splitGlobs(filters.exclude),
-          includeIgnored: filters.includeIgnored,
-        },
-        onUpdate,
-      );
-      // Replaced while starting: cancelled at once.
-      if (!fresh()) cancel();
-      else if (get().of(tabId).status === 'running') cancels.set(tabId, cancel);
-    } catch (error) {
-      if (fresh()) update(tabId, () => ({ status: 'error', error }));
+    if (!roots.length) {
+      // Every include glob names a root of another workspace: nothing to search.
+      end();
+      return;
     }
+    const started = await Promise.allSettled(
+      roots.map((r) =>
+        backend.startSearch(
+          r.root,
+          {
+            query,
+            regex: filters.regex,
+            caseSensitive: filters.caseSensitive,
+            wholeWord: filters.wholeWord,
+            include: r.include,
+            exclude: r.exclude,
+            includeIgnored: filters.includeIgnored,
+          },
+          onUpdate(r.prefix),
+        ),
+      ),
+    );
+    const stops = started.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
+    const cancelAll = () => stops.forEach((cancel) => cancel());
+    const rejected = started.find((s) => s.status === 'rejected');
+    if (rejected) {
+      cancelAll();
+      if (fresh()) update(tabId, () => ({ status: 'error', error: rejected.reason }));
+      return;
+    }
+    // Replaced while starting: cancelled at once.
+    if (!fresh()) cancelAll();
+    else if (get().of(tabId).status === 'running') cancels.set(tabId, cancelAll);
   }
 
   return {
@@ -242,6 +270,26 @@ export const useSearch = create<SearchState>()((set, get) => {
   };
 });
 
+/** Roots of a workspace as the search keeps them (`root`), to search again when they change. */
+const rootsKey = (workspace: Parameters<typeof workspaceRoots>[0] | null) =>
+  workspace
+    ? workspaceRoots(workspace)
+        .map((r) => r.root)
+        .join('\n')
+    : null;
+
+/** Summary of a search over several roots (pure, tested). */
+export function mergeStats(stats: readonly SearchStats[]): SearchStats {
+  return {
+    files: stats.reduce((n, s) => n + s.files, 0),
+    matches: stats.reduce((n, s) => n + s.matches, 0),
+    searched: stats.reduce((n, s) => n + s.searched, 0),
+    limitHit: stats.some((s) => s.limitHit),
+    cancelled: stats.some((s) => s.cancelled),
+    elapsedMs: Math.max(0, ...stats.map((s) => s.elapsedMs)),
+  };
+}
+
 /** Shows the Search panel and puts the cursor in its query field (`findInFiles` shortcut). */
 export function focusSearch() {
   useLayout.getState().show('search');
@@ -252,7 +300,7 @@ export function focusSearch() {
 // place) searches again in the new one.
 useWorkspace.subscribe((state) => {
   const { tabs } = useSearch.getState();
-  const roots = new Map(state.tabs.map((t) => [t.id, t.workspace?.root ?? null]));
+  const roots = new Map(state.tabs.map((t) => [t.id, rootsKey(t.workspace)]));
   let forget = false;
   for (const [id, search] of Object.entries(tabs)) {
     if (!roots.has(id)) {

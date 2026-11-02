@@ -1,6 +1,7 @@
 // Results of find in files (issue #19): merging the batches of the engine, and the rows of the
 // virtualised results tree (files → matches). Pure functions, tested; the panel is
 // components/search/SearchPanel.tsx.
+import { displayPath } from './locations';
 import type { FileMatches, LineMatch } from './types';
 
 /**
@@ -21,8 +22,14 @@ export function mergeFiles(files: readonly FileMatches[], batch: FileMatches[]):
   return out;
 }
 
-/** Code-unit order of the paths: fast, and the same on every system. */
-const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/**
+ * Code-unit order of the paths: fast, and the same on every system. Files of attached folders
+ * (`@<id>/…`, issue #38) come after those of the workspace root, grouped by folder.
+ */
+const compare = (a: string, b: string) => {
+  const rank = Number(a.startsWith('@')) - Number(b.startsWith('@'));
+  return rank || (a < b ? -1 : a > b ? 1 : 0);
+};
 
 /** Globs typed in a field, separated by commas (`*.cs, src/**`). */
 export const splitGlobs = (text: string) =>
@@ -70,7 +77,8 @@ function rowsOf(file: FileMatches): FileRows {
       key: `f:${file.path}`,
       path: file.path,
       name: file.path.slice(slash + 1),
-      dir: slash < 0 ? '' : file.path.slice(0, slash),
+      // In an attached folder, its label first (`contoso-ui/src/app`).
+      dir: slash < 0 ? '' : displayPath(file.path.slice(0, slash)),
       count: file.matches.length,
     };
     rows = {

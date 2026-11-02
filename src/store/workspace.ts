@@ -3,8 +3,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { backend, inDemo } from '../lib/backend';
+import { newAttachedId, setKnownFolders } from '../lib/locations';
 import { useSettings } from './settings';
-import type { Workspace, WorkspaceKind } from '../lib/types';
+import type { AttachedFolder, Workspace, WorkspaceKind } from '../lib/types';
 
 export interface RecentWorkspace {
   path: string;
@@ -58,6 +59,12 @@ interface WorkspaceState {
   /** Moves a tab to another index (drag in the tab strip). */
   move(id: string, index: number): void;
   forget(path: string): void;
+  /**
+   * Attached folders of a tab's workspace (issue #38): replaces the list, saved by the engine
+   * per workspace (never in the solution). A failure to save is thrown to the caller, the
+   * list then stays unchanged.
+   */
+  setAttached(tabId: string, attached: AttachedFolder[]): Promise<void>;
 }
 
 const first = startTab();
@@ -149,6 +156,16 @@ export const useWorkspace = create<WorkspaceState>()(
           set({ tabs });
         },
         forget: (path) => set((s) => ({ recent: s.recent.filter((r) => r.path !== path) })),
+        async setAttached(tabId, attached) {
+          const workspace = get().tabs.find((t) => t.id === tabId)?.workspace;
+          if (!workspace) return;
+          await backend.saveAttachedFolders(workspace.path, attached);
+          set((s) => ({
+            tabs: s.tabs.map((t) =>
+              t.id === tabId && t.workspace ? { ...t, workspace: { ...t.workspace, attached } } : t,
+            ),
+          }));
+        },
       };
     },
     {
@@ -183,6 +200,23 @@ useSettings.subscribe((state, previous) => {
     closeOthers(activeId);
   }
 });
+
+// The attached folders of every open workspace, known to the location helpers
+// (lib/locations.ts) before any component or store resolves a path in them.
+useWorkspace.subscribe((state, previous) => {
+  if (state.tabs !== previous.tabs)
+    setKnownFolders(state.tabs.flatMap((t) => t.workspace?.attached ?? []));
+});
+
+/** Attached folder for a picked folder: its name as label, a new id. */
+export function attachedFolder(path: string, taken: readonly AttachedFolder[]): AttachedFolder {
+  const name =
+    path
+      .replace(/[\\/]+$/, '')
+      .split(/[\\/]/)
+      .pop() || path;
+  return { id: newAttachedId(taken), name, path };
+}
 
 /** Active tab (React tip: a narrow selector, so only its changes re-render the caller). */
 export const useActiveTab = () =>

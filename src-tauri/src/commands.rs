@@ -1,6 +1,8 @@
 //! Tauri commands. Each one is mirrored in `src/lib/backend/{index,tauri,demo}.ts`.
 
+use baku_core::workspace::AttachedStore;
 use serde::Serialize;
+use tauri::Manager;
 
 /// Information shown in "About" and used to adapt the UI to the platform.
 #[derive(Debug, Clone, Serialize)]
@@ -19,14 +21,42 @@ pub fn app_info() -> AppInfo {
     }
 }
 
-/// Opens a folder, a `.sln`, a `.slnx` or a project file (fast Rust stage of the explorer).
-/// File reads run on the blocking pool, never on the UI or async threads.
+/// Opens a folder, a `.sln`, a `.slnx` or a project file (fast Rust stage of the explorer),
+/// with the folders attached to it (issue #38). File reads run on the blocking pool, never on
+/// the UI or async threads.
 #[tauri::command]
 pub async fn workspace_open(
+    app: tauri::AppHandle,
     path: String,
 ) -> Result<baku_core::workspace::Workspace, baku_core::Error> {
     tauri::async_runtime::spawn_blocking(move || {
-        baku_core::workspace::open(std::path::Path::new(&path))
+        let mut workspace = baku_core::workspace::open(std::path::Path::new(&path))?;
+        workspace.attached = app.state::<AttachedStore>().load(&path);
+        Ok(workspace)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Store of the attached folders: `workspaces.json` in the configuration folder of Baku
+/// (never in the user's solution).
+pub fn attached_store(app: &tauri::AppHandle) -> AttachedStore {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("baku"));
+    AttachedStore::new(dir.join("workspaces.json"))
+}
+
+/// Saves the folders attached to a workspace (`path`: what was opened), replacing the list.
+#[tauri::command]
+pub async fn workspace_save_attached(
+    app: tauri::AppHandle,
+    path: String,
+    attached: Vec<baku_core::workspace::AttachedFolder>,
+) -> Result<(), baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AttachedStore>().save(&path, &attached)
     })
     .await
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?

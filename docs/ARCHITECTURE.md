@@ -56,7 +56,52 @@ crates/baku-core/src/watch.rs  file watcher (notify): per-folder on Linux (ignor
 src-tauri/src/watch.rs  one watcher per main tab, watch_start / watch_stop, `baku://fs` events
 src/store/fsWatch.ts follows the tabs, dispatches the batches: explorer listings, search
                      "outdated" hint, open documents (src/editor/: reload or notice)
+crates/baku-core/src/workspace/attached.rs  folders attached to a workspace (workspaces.json)
+src/lib/locations.ts locations `@<id>/…` of the attached folders, `onDisk` for the engine
+src/lib/attachActions.ts  attach, detach, rename the label of an attached folder
 ```
+
+## Attached folders (issue #38)
+
+Like Rider's "Attach Existing Folder": a folder outside the solution (the Angular or React `UI`
+next to an API) joins the workspace of a tab.
+
+- **Storage**: `baku_core::workspace::AttachedStore`, one JSON file in the configuration folder
+  of Baku, `<app config>/workspaces.json` (`version`, then `workspaces` by path opened, each
+  with its `attached` list of `{ id, name, path }`), keyed by the path of what was opened
+  (`/` separators, without case on Windows). Never written into the user's `.sln` / `.csproj`.
+  A damaged file reads as empty (opening a workspace never fails because of it); writes are
+  atomic, other fields of an entry are kept. `workspace_open` returns the folders with the
+  workspace (`Workspace.attached`); `workspace_save_attached` replaces the list. Demo:
+  `localStorage` (`baku.demo.attached`), Contoso.Shop has `/demo/contoso-ui` attached by
+  default.
+- **Locations** (`src/lib/locations.ts`). **Decision**: the UI keeps addressing every file by
+  one string relative to the workspace, and a file of an attached folder is written
+  `@<id>/<path>` (`@ui/src/app/app.component.ts`, the root of the folder is `@ui`). So editor
+  documents, explorer keys (`d:@ui/src`, `f:@ui/src/main.ts`), listings, search results,
+  diagnostics, file watcher events and `openLocation` need no second field, and the path
+  helpers (`parentOf`, `joinName`, `isInside`, `movedPath`) work unchanged. Only the engine calls
+  translate a location: `onDisk(root, location)` gives `[absolute root, relative path]` (every
+  file command already takes `root` + `path`), `relocate` brings returned paths back. A
+  location is attached only when its first segment names a known folder (ids are random,
+  `[A-Za-z0-9_-]`): a real `@types` folder stays an ordinary path. The known folders of every
+  open tab are kept by `store/workspace.ts` (`setKnownFolders`), so that code knowing only the
+  root (editor facade, Markdown images) resolves them too. `displayPath` shows the label instead
+  of the id (tab tooltips, search results, tasks); "Copy relative path" copies the path relative
+  to its own root. A move or paste between two roots is refused (`onDiskAll`).
+  The rejected alternative, a `{ rootId, path }` object everywhere, would have changed every
+  store key, memoised row prop and engine event for the same result.
+- **Explorer**: Solution view, the attached folders after the solution's nodes (key `d:@<id>`,
+  kind `attached`, icon `folder-shared`); Files view, one root per folder when some are
+  attached (`root:` for the workspace folder, then the attached ones).
+- **Watcher**: one engine watcher per root; an attached folder is watched with the key
+  `<tab id>@<folder id>` (no change in `src-tauri/src/watch.rs`), its batches prefixed by
+  `store/fsWatch.ts`.
+- **Search**: one engine search per root (`searchRoots`), started together, results prefixed
+  and merged after the workspace root's, summaries added up; an include glob `@<id>/…` ("Find
+  in folder") searches that folder only.
+- **Tasks**: `tasks_discover` on every root; an attached folder's scripts run in it.
+- **Language servers** (#27) are not rooted on attached folders yet.
 
 ## .NET workspace host (sidecar)
 

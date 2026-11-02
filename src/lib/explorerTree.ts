@@ -2,17 +2,25 @@
 // expanded nodes, the directory listings loaded so far and the MSBuild evaluations received
 // (Dependencies node of the projects). Pure functions, tested; the panel
 // (components/explorer/) renders the rows in a virtualised list.
+import { attachedRoot } from './locations';
 import type { EvaluatedProject, FileEntry, ProjectKind, SolutionNode, Workspace } from './types';
 
 export type ExplorerView = 'solution' | 'files';
 
-/** Listing of a directory (relative path, '' for the root): entries, or loading. */
+/**
+ * Listing of a directory (location: relative path, '' for the root, `@<id>` and `@<id>/…` in an
+ * attached folder, src/lib/locations.ts): entries, or loading.
+ */
 export type DirListings = Record<string, FileEntry[] | 'loading'>;
 
 export type RowKind =
   | 'solution'
   | 'solution-folder'
   | 'project'
+  // Root of the Files view when folders are attached (issue #38): the workspace folder…
+  | 'root'
+  // …and an attached folder (Solution view: under the projects; Files view: after the root).
+  | 'attached'
   | 'folder'
   | 'file'
   | 'loading'
@@ -29,7 +37,10 @@ export type RowKind =
 export type DependencyGroup = 'frameworks' | 'packages' | 'projects';
 
 export interface ExplorerRow {
-  /** Unique and stable key: `sln:`, `sf:<path of names>`, `p:<project path>`, `d:` / `f:<path>`. */
+  /**
+   * Unique and stable key: `sln:`, `sf:<path of names>`, `p:<project path>`, `d:` / `f:<path>`,
+   * `root:` (the workspace folder of the Files view), `d:@<id>` (an attached folder).
+   */
   key: string;
   kind: RowKind;
   label: string;
@@ -45,6 +56,8 @@ export interface ExplorerRow {
   detail?: string;
   /** Group of a `dep-group` row. */
   group?: DependencyGroup;
+  /** Absolute path of a `root` or `attached` row (its tooltip). */
+  absolute?: string;
 }
 
 /** Second stage of the explorer: MSBuild evaluations received so far for a workspace. */
@@ -338,8 +351,26 @@ export function explorerRows(
   sort: SolutionSort = 'name',
 ): ExplorerRow[] {
   const out: ExplorerRow[] = [];
+  const attached = workspace.attached ?? [];
   if (view === 'files' || workspace.kind === 'folder') {
-    fileRows('', 0, dirs, expanded, out);
+    if (!attached.length) {
+      fileRows('', 0, dirs, expanded, out);
+      return out;
+    }
+    // One root per folder, the workspace folder first (as VS Code's multi-root workspaces).
+    const open = expanded.has('root:');
+    out.push({
+      key: 'root:',
+      kind: 'root',
+      label: baseName(workspace.root.replace(/\\/g, '/').replace(/\/+$/, '')) || workspace.name,
+      depth: 0,
+      expandable: true,
+      expanded: open,
+      path: '',
+      absolute: workspace.root,
+    });
+    if (open) fileRows('', 1, dirs, expanded, out);
+    attachedRows(workspace, 0, dirs, expanded, out);
     return out;
   }
   const open = expanded.has('sln:');
@@ -356,17 +387,48 @@ export function explorerRows(
     const nodes =
       sort === 'name' ? sortSolutionNodes(workspace.solution.nodes) : workspace.solution.nodes;
     solutionRows(nodes, 1, '', dirs, expanded, out, deps);
+    // Attached folders come after what the solution file holds, as in Rider.
+    attachedRows(workspace, 1, dirs, expanded, out);
   }
   return out;
 }
 
+/** Rows of the attached folders (in their order) and of their expanded content. */
+function attachedRows(
+  workspace: Workspace,
+  depth: number,
+  dirs: DirListings,
+  expanded: ReadonlySet<string>,
+  out: ExplorerRow[],
+) {
+  for (const folder of workspace.attached ?? []) {
+    const path = attachedRoot(folder.id);
+    const key = `d:${path}`;
+    const open = expanded.has(key);
+    out.push({
+      key,
+      kind: 'attached',
+      label: folder.name,
+      depth,
+      expandable: true,
+      expanded: open,
+      path,
+      absolute: folder.path,
+    });
+    if (open) fileRows(path, depth + 1, dirs, expanded, out);
+  }
+}
+
 /** Directories whose listing the visible rows need (expanded projects and folders). */
 export function neededDirs(rows: ExplorerRow[], view: ExplorerView, isFolder: boolean): string[] {
-  const dirs = view === 'files' || isFolder ? [''] : [];
+  // With attached folders, the Files view has a root row: its listing follows it.
+  const rooted = rows[0]?.kind === 'root';
+  const dirs = (view === 'files' || isFolder) && !rooted ? [''] : [];
   for (const row of rows)
     if (row.expanded) {
       if (row.kind === 'project' && row.path) dirs.push(dirOf(row.path));
-      else if (row.kind === 'folder' && row.path) dirs.push(row.path);
+      else if (row.kind === 'root') dirs.push('');
+      else if ((row.kind === 'folder' || row.kind === 'attached') && row.path) dirs.push(row.path);
     }
   return dirs;
 }

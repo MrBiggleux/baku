@@ -1,7 +1,8 @@
 // Diagnostics of a build (issue #23) for the Error List and the explorer badges, and the
 // locations of the output lines (`file:line[:col]`) brought back to the workspace. Pure
 // functions, tested in diagnostics.test.ts.
-import type { OutputEntry } from './types';
+import { inAttached } from './locations';
+import type { AttachedFolder, OutputEntry } from './types';
 
 export type Severity = 'error' | 'warning' | 'message';
 
@@ -15,7 +16,10 @@ export interface Diagnostic {
   project: string | null;
   /** Its name, without folder and extension. */
   projectName: string;
-  /** File relative to the workspace root, `null` when it is outside (or not given). */
+  /**
+   * File as a location of the workspace (relative to its root, `@<id>/…` in an attached
+   * folder), `null` when it is outside (or not given).
+   */
   file: string | null;
   /** The file as printed, for display when it is outside the workspace. */
   printedFile: string | null;
@@ -38,19 +42,35 @@ function normalise(path: string): string {
   return out.join('/');
 }
 
-/**
- * Path of a location printed by a tool, relative to the workspace `root`: an absolute path
- * inside the root, or a path relative to the folder `cwd` of the process. `null` when the file
- * is outside the workspace. Windows paths compare without case.
- */
-export function toWorkspacePath(root: string, cwd: string, printed: string): string | null {
+/** `full` relative to the folder `root` (both normalised), `null` when outside it. */
+function inside(root: string, full: string): string | null {
   const base = normalise(root).replace(/\/$/, '');
-  const full = normalise(isAbsolute(printed) ? printed : `${cwd}/${printed}`);
   const windows = isWindowsPath(base);
   const same = (a: string, b: string) => (windows ? a.toLowerCase() === b.toLowerCase() : a === b);
   if (!same(full.slice(0, base.length), base) || full[base.length] !== '/') return null;
   const relative = full.slice(base.length + 1);
   return relative && !relative.startsWith('../') ? relative : null;
+}
+
+/**
+ * Location of a path printed by a tool in the workspace `root` and its `attached` folders
+ * (issue #38, `@<id>/…`): an absolute path inside one of them, or a path relative to the folder
+ * `cwd` of the process. The deepest root wins (a folder attached inside the workspace folder).
+ * `null` when the file is outside the workspace. Windows paths compare without case.
+ */
+export function toWorkspacePath(
+  root: string,
+  cwd: string,
+  printed: string,
+  attached: readonly AttachedFolder[] = [],
+): string | null {
+  const full = normalise(isAbsolute(printed) ? printed : `${cwd}/${printed}`);
+  const deepest = [...attached].sort((a, b) => b.path.length - a.path.length);
+  for (const folder of deepest) {
+    const relative = inside(folder.path, full);
+    if (relative !== null) return inAttached(folder.id, relative);
+  }
+  return inside(root, full);
 }
 
 const SEVERITY: Record<string, Severity> = {
@@ -71,10 +91,15 @@ export const projectName = (path: string) =>
  * Diagnostic of an output line: a line with a code (`CS1002`, `TS2322`, `NG8113`…) and a
  * location or a level; `null` for any other line (progress, summary counts).
  */
-export function toDiagnostic(entry: OutputEntry, root: string, cwd: string): Diagnostic | null {
+export function toDiagnostic(
+  entry: OutputEntry,
+  root: string,
+  cwd: string,
+  attached: readonly AttachedFolder[] = [],
+): Diagnostic | null {
   if (!entry.code) return null;
   const severity = (entry.level && SEVERITY[entry.level]) || 'message';
-  const file = entry.file ? toWorkspacePath(root, cwd, entry.file) : null;
+  const file = entry.file ? toWorkspacePath(root, cwd, entry.file, attached) : null;
   const project = entry.project
     ? (toWorkspacePath(root, cwd, entry.project) ?? entry.project.replace(/\\/g, '/'))
     : null;

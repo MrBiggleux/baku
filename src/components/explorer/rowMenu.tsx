@@ -1,5 +1,6 @@
 // Context menu of the explorer rows (issue #31), by kind of node: solution, solution folder,
-// project, folder, file, dependency; and of the empty area of the Files view (the root).
+// project, folder, file, dependency, attached folder (issue #38); and of the empty area of the
+// Files view (the root).
 import {
   Brush,
   ClipboardPaste,
@@ -9,6 +10,7 @@ import {
   FileText,
   FolderOpen,
   FolderPlus,
+  FolderSymlink,
   Hammer,
   Link,
   Pencil,
@@ -18,8 +20,10 @@ import {
   Settings2,
   SquareTerminal,
   Trash2,
+  Unlink,
 } from 'lucide-react';
 import type { Translate } from '../../i18n';
+import { attachFolder, detachFolder } from '../../lib/attachActions';
 import type { MenuItem } from '../../lib/contextMenu';
 import {
   canPaste,
@@ -35,6 +39,7 @@ import {
   revealLabel,
 } from '../../lib/fileActions';
 import { dirOf, isEvaluable, type ExplorerRow } from '../../lib/explorerTree';
+import { markedId } from '../../lib/locations';
 import type { BuildAction } from '../../lib/types';
 import { useBuild } from '../../store/build';
 import { useEditors } from '../../store/editors';
@@ -73,8 +78,9 @@ export const isEditable = (row: ExplorerRow) =>
 
 /** Folder a row creates into and pastes into: itself, its project's folder, or its parent. */
 export function targetDir(row: ExplorerRow): string | null {
+  if (row.kind === 'root') return '';
   if (!row.path) return null;
-  if (row.kind === 'folder') return row.path;
+  if (row.kind === 'folder' || row.kind === 'attached') return row.path;
   if (row.kind === 'project' || row.kind === 'file') return dirOf(row.path);
   return null;
 }
@@ -179,7 +185,13 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
     },
   ];
 
-  if (!row)
+  const attach: MenuItem = {
+    label: t('explorer.attached.attach'),
+    icon: <FolderSymlink size={ICON} />,
+    onClick: () => void attachFolder(tabId),
+  };
+
+  if (!row || row.kind === 'root')
     return [
       ...newEntries(''),
       pasteEntry(''),
@@ -188,6 +200,8 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
       reveal(''),
       '-',
       ...paths(''),
+      '-',
+      attach,
     ];
   const path = row.path ?? '';
   switch (row.kind) {
@@ -203,7 +217,33 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         reveal(path),
         '-',
         ...paths(path),
+        '-',
+        attach,
       ];
+    case 'attached': {
+      const id = markedId(path) ?? '';
+      return [
+        ...newEntries(path),
+        pasteEntry(path),
+        '-',
+        ...placeEntries(path),
+        reveal(path),
+        '-',
+        ...paths(path),
+        '-',
+        {
+          label: t('explorer.attached.rename'),
+          icon: <Pencil size={ICON} />,
+          shortcut: 'renameFile',
+          onClick: () => useExplorer.getState().setRenaming(tabId, row.key),
+        },
+        {
+          label: t('explorer.attached.detach'),
+          icon: <Unlink size={ICON} />,
+          onClick: () => void detachFolder(tabId, id),
+        },
+      ];
+    }
     case 'solution-folder':
     case 'dep-framework':
     case 'dep-package':

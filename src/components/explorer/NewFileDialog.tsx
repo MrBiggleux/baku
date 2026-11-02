@@ -8,6 +8,7 @@ import { useT } from '../../i18n';
 import { createFiles, siblingsOf } from '../../lib/fileActions';
 import { validateName } from '../../lib/fileOps';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
+import { displayPath } from '../../lib/locations';
 import {
   FILE_TEMPLATES,
   namespaceFor,
@@ -133,7 +134,7 @@ function NewFileForm({ target }: { target: NewFileTarget }) {
   return (
     <form id={FORM_ID} className="new-file-form" onSubmit={(e) => void submit(e)}>
       <p className="new-file-where faint">
-        {t('explorer.newFile.location', { folder: dir || t('explorer.newFile.root') })}
+        {t('explorer.newFile.location', { folder: displayPath(dir) || t('explorer.newFile.root') })}
       </p>
       <Field
         label={t('explorer.newFile.name')}

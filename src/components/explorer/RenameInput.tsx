@@ -1,10 +1,13 @@
 // Rename in place of an explorer row (F2 or the menu, issue #31): Enter renames, Escape cancels,
 // leaving the field renames when the name is valid (as in VS Code). The name is checked while
-// typing: characters refused by a system, reserved names, a name taken in the folder.
+// typing: characters refused by a system, reserved names, a name taken in the folder. The label
+// of an attached folder (issue #38) is renamed the same way, only checked as not empty.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n';
+import { renameAttached } from '../../lib/attachActions';
 import { renameEntry, siblingsOf } from '../../lib/fileActions';
 import { parentOf, validateName } from '../../lib/fileOps';
+import { markedId } from '../../lib/locations';
 import { useExplorer } from '../../store/explorer';
 
 interface RenameInputProps {
@@ -12,13 +15,15 @@ interface RenameInputProps {
   path: string;
   name: string;
   isDir: boolean;
+  /** The label of an attached folder (`path` is `@<id>`), not a name on disk. */
+  label?: boolean;
 }
 
 /** Gives the keyboard back to the tree of the tab once the rename ends. */
 const focusTree = (tabId: string) =>
   document.getElementById(`explorer-tree-${tabId}`)?.focus({ preventScroll: true });
 
-export function RenameInput({ tabId, path, name, isDir }: RenameInputProps) {
+export function RenameInput({ tabId, path, name, isDir, label = false }: RenameInputProps) {
   const t = useT();
   const [value, setValue] = useState(name);
   const input = useRef<HTMLInputElement>(null);
@@ -28,7 +33,14 @@ export function RenameInput({ tabId, path, name, isDir }: RenameInputProps) {
     () => siblingsOf(tabId, parentOf(path)).filter((s) => s !== name),
     [tabId, path, name],
   );
-  const error = value === name ? null : validateName(value, siblings, name);
+  const error =
+    value === name
+      ? null
+      : label
+        ? value.trim()
+          ? null
+          : 'empty'
+        : validateName(value, siblings, name);
 
   // Selects the name without its extension, as file managers do (`Order` of `Order.cs`).
   useEffect(() => {
@@ -48,7 +60,10 @@ export function RenameInput({ tabId, path, name, isDir }: RenameInputProps) {
     if (finished.current) return;
     if (error || value === name) return end();
     finished.current = true;
-    void renameEntry(tabId, path, value).then(() => {
+    const renamed = label
+      ? renameAttached(tabId, markedId(path) ?? '', value)
+      : renameEntry(tabId, path, value);
+    void renamed.then(() => {
       useExplorer.getState().setRenaming(tabId, null);
       focusTree(tabId);
     });

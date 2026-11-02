@@ -5,8 +5,8 @@
  * Internal state is never exposed: every method returns a copy (structuredClone), so that
  * React sees new objects and the UI cannot modify the state by mistake.
  */
-import type { AppInfo } from '../types';
-import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import type { AppInfo, AttachedFolder } from '../types';
+import { DEMO_ATTACHED, DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import { demoTerminal } from './demoTerminal';
 import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
@@ -46,6 +46,23 @@ if (typeof window !== 'undefined')
     bakuDemo: { emitFsEvent: emitDemoFsEvent, writeFile: demoExternalWrite },
   });
 
+/** Where the demo keeps the attached folders (the engine: `workspaces.json`). */
+const ATTACHED_KEY = 'baku.demo.attached';
+
+/**
+ * Attached folders of the demo workspaces, by path; Contoso.Shop has its Angular front-end
+ * attached until the user detaches it, so that screenshots show the feature (issue #38).
+ */
+function demoAttached(): Record<string, AttachedFolder[]> {
+  let saved: Record<string, AttachedFolder[]> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(ATTACHED_KEY) ?? '{}') as typeof saved;
+  } catch {
+    // Storage unavailable (tests, private mode): the defaults.
+  }
+  return { ...DEMO_ATTACHED, ...saved };
+}
+
 export const demoBackend: Backend = {
   appInfo: async () => structuredClone(info),
   // No-op in the browser: the browser's own zoom (Ctrl +) plays that role.
@@ -53,7 +70,16 @@ export const demoBackend: Backend = {
   openWorkspace: async (path) => {
     const workspace = DEMO_WORKSPACES.find((w) => w.path === path);
     if (!workspace) throw { code: 'not-found', subject: path };
-    return structuredClone(workspace);
+    return structuredClone({ ...workspace, attached: demoAttached()[path] ?? [] });
+  },
+  saveAttachedFolders: async (path, attached) => {
+    const saved = { ...demoAttached(), [path]: attached };
+    try {
+      localStorage.setItem(ATTACHED_KEY, JSON.stringify(saved));
+    } catch {
+      // Kept for this page only.
+    }
+    DEMO_ATTACHED[path] = structuredClone(attached);
   },
   // No system dialog in the browser: the start page lists the demo workspaces instead.
   pickWorkspace: async () => null,

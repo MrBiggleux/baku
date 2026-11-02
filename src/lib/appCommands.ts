@@ -4,6 +4,7 @@ import {
   Brush,
   CircleX,
   FolderOpen,
+  FolderSymlink,
   Hammer,
   RotateCw,
   FileCode2,
@@ -17,6 +18,7 @@ import {
 import { createElement } from 'react';
 import type { Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
+import { attachFolder } from './attachActions';
 import { buildActive, isBuildable, useBuild } from '../store/build';
 import { useLayout } from '../store/layout';
 import { focusSearch } from '../store/search';
@@ -69,6 +71,17 @@ export function registerShellCommands(): () => void {
       group: workspace,
       icon: icon(FileCode2),
       run: () => openWorkspaceWithDialog('solution'),
+    },
+    {
+      id: 'workspace.attachFolder',
+      label: (t) => t('explorer.attached.attach'),
+      group: workspace,
+      icon: icon(FolderSymlink),
+      enabled: () => {
+        const { tabs, activeId } = useWorkspace.getState();
+        return !!tabs.find((tab) => tab.id === activeId)?.workspace;
+      },
+      run: () => attachFolder(useWorkspace.getState().activeId),
     },
     {
       id: 'workspace.newTab',

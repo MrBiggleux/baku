@@ -216,3 +216,59 @@ describe('solution order', () => {
     expect(rows.slice(1).map((r) => r.label)).toEqual(['Solution Items', 'src', 'tests']);
   });
 });
+
+describe('attached folders (issue #38)', () => {
+  const ui = { id: 'ui', name: 'contoso-ui', path: '/demo/contoso-ui' };
+  const attachedShop = { ...shop, attached: [ui] };
+  const entry = (path: string, isDir: boolean) => ({
+    name: path.split('/').pop()!,
+    path,
+    isDir,
+    ignored: false,
+  });
+  const dirs: DirListings = {
+    '': [entry('src', true), entry('README.md', false)],
+    '@ui': [entry('@ui/src', true), entry('@ui/package.json', false)],
+    '@ui/src': [entry('@ui/src/main.ts', false)],
+  };
+
+  it('shows them under the solution, after its folders and projects', () => {
+    const rows = explorerRows(attachedShop, 'solution', dirs, new Set(['sln:', 'd:@ui']));
+    expect(labels(rows).slice(-4)).toEqual([
+      '  tests',
+      '  contoso-ui',
+      '    src',
+      '    package.json',
+    ]);
+    const folder = rows.find((r) => r.kind === 'attached')!;
+    expect(folder).toMatchObject({ key: 'd:@ui', path: '@ui', absolute: '/demo/contoso-ui' });
+    expect(neededDirs(rows, 'solution', false)).toEqual(['@ui']);
+    // Collapsed with the solution.
+    expect(explorerRows(attachedShop, 'solution', dirs, new Set()).map((r) => r.kind)).toEqual([
+      'solution',
+    ]);
+  });
+
+  it('gives the Files view one root per folder, the workspace folder first', () => {
+    const expanded = new Set(['root:', 'd:@ui', 'd:@ui/src']);
+    const rows = explorerRows(attachedShop, 'files', dirs, expanded);
+    expect(labels(rows)).toEqual([
+      'contoso-shop',
+      '  src',
+      '  README.md',
+      'contoso-ui',
+      '  src',
+      '    main.ts',
+      '  package.json',
+    ]);
+    expect(rows[0]).toMatchObject({ key: 'root:', kind: 'root', path: '' });
+    expect(rows.find((r) => r.label === 'main.ts')?.key).toBe('f:@ui/src/main.ts');
+    expect(neededDirs(rows, 'files', false)).toEqual(['', '@ui', '@ui/src']);
+    // Workspace folder collapsed: its listing is not needed.
+    const collapsed = explorerRows(attachedShop, 'files', dirs, new Set());
+    expect(collapsed.map((r) => r.kind)).toEqual(['root', 'attached']);
+    expect(neededDirs(collapsed, 'files', false)).toEqual([]);
+    // Without attached folders, the Files view is unchanged (no root row).
+    expect(explorerRows(shop, 'files', dirs, expanded)[0].kind).toBe('folder');
+  });
+});

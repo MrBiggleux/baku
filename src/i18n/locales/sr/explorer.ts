@@ -13,6 +13,18 @@ export const explorer: Messages['explorer'] = {
   sortedAsFile: 'Redosled iz fajla rešenja. Klik: sortiraj po imenu.',
   refresh: 'Osveži',
   watchFailed: 'Praćenje datoteka nije dostupno: osvežite Pregledač ručno.',
+  /** Folders attached to the workspace (issue #38), saved by Baku, never in the solution. */
+  attached: {
+    attach: 'Priključi fasciklu…',
+    detach: 'Odvoji fasciklu',
+    rename: 'Preimenuj oznaku',
+    tip: 'Priključena fascikla (čuva je Baku, ne rešenje)\n{path}',
+    already: 'Ova fascikla je već deo radnog prostora: {path}',
+    failed: 'Priključene fascikle nije moguće sačuvati',
+    detachTitle: 'Odvojiti fasciklu?',
+    detachMessage:
+      '„{name}“ se više neće prikazivati u ovom radnom prostoru. Ništa se ne briše sa diska ({path}).',
+  },
   menu: {
     open: 'Otvori',
     newFile: 'Novi fajl…',

@@ -3,6 +3,7 @@
 // workspace. All asynchronous and in small steps: typing never waits for them.
 import type { CodeToken } from '../editor';
 import { backend } from '../lib/backend';
+import { onDisk } from '../lib/locations';
 import type { DiagramTheme } from './mermaid';
 import { imageSource } from './links';
 
@@ -199,7 +200,7 @@ export async function showImages(
     if (source.kind === 'url') img.src = source.url;
     else if (source.kind === 'file' && /\.svg$/i.test(source.path)) {
       try {
-        const file = await backend.readFile(root, source.path);
+        const file = await backend.readFile(...onDisk(root, source.path));
         if (pass.cancelled) return;
         img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(file.text)}`;
       } catch {

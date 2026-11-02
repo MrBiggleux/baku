@@ -128,7 +128,7 @@ export const useBuild = create<BuildState>()((set, get) => {
         onEntries(entries) {
           const found: Diagnostic[] = [];
           for (const entry of entries) {
-            const diagnostic = toDiagnostic(entry, workspace.root, cwd);
+            const diagnostic = toDiagnostic(entry, workspace.root, cwd, workspace.attached);
             if (diagnostic && !seen.has(diagnostic.key)) {
               seen.add(diagnostic.key);
               found.push(diagnostic);

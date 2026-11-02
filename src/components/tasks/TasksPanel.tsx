@@ -19,6 +19,7 @@ import { memo, useCallback, useEffect, useState, type KeyboardEvent, type ReactN
 import { describeError, useT } from '../../i18n';
 import { askConfirm } from '../../lib/confirm';
 import { openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
+import { displayPath } from '../../lib/locations';
 import { customKey, formatArgs, scriptKey } from '../../lib/tasks';
 import type { CustomTask, PackageTasks } from '../../lib/types';
 import { useLayout } from '../../store/layout';
@@ -132,8 +133,8 @@ function TabTasksView({ tabId }: { tabId: string }) {
             <section key={pkg.path} role="group" aria-label={pkg.name ?? pkg.path}>
               <div className="tasks-group-head">
                 <FileJson size={14} aria-hidden />
-                <span>{pkg.name ?? (pkg.dir || pkg.path)}</span>
-                <span className="faint ellipsis">{pkg.path}</span>
+                <span>{pkg.name ?? (displayPath(pkg.dir) || pkg.path)}</span>
+                <span className="faint ellipsis">{displayPath(pkg.path)}</span>
                 <span
                   className="tasks-badge"
                   data-tip={t('tasks.manager', { manager: pkg.manager })}

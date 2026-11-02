@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import css from '../styles/markdown.css?raw';
 import { TOKEN_STYLES } from '../editor/scopes';
 import { languageOfFence } from '../editor/languages';
+import { setKnownFolders } from '../lib/locations';
 import { imageSource, linkTarget, resolvePath } from './links';
 import { markdownHeadings, renderMarkdown } from './render';
 import { lineOfTop, normalizeAnchors, topOfLine } from './scrollSync';
@@ -106,6 +107,20 @@ describe('links and images', () => {
     expect(resolvePath('docs/adr/0001.md', '../architecture.md')).toBe('docs/architecture.md');
     expect(resolvePath('docs/x.md', '/README.md')).toBe('README.md');
     expect(resolvePath('README.md', '../outside.md')).toBeNull();
+  });
+  it('stay inside an attached folder (issue #38)', () => {
+    setKnownFolders([{ id: 'ui', name: 'UI', path: '/front' }]);
+    try {
+      expect(resolvePath('@ui/docs/a.md', '../README.md')).toBe('@ui/README.md');
+      expect(resolvePath('@ui/docs/a.md', '/src/app.ts')).toBe('@ui/src/app.ts');
+      expect(resolvePath('@ui/README.md', '../outside.md')).toBeNull();
+      expect(linkTarget('@ui/README.md', 'src/main.ts')).toEqual({
+        kind: 'file',
+        path: '@ui/src/main.ts',
+      });
+    } finally {
+      setKnownFolders([]);
+    }
   });
   it('tell what a click does', () => {
     expect(linkTarget('README.md', '#getting-started')).toEqual({

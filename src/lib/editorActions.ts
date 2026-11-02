@@ -3,14 +3,21 @@
 import { t } from '../i18n';
 import { useEditors } from '../store/editors';
 import { askConfirm } from './confirm';
+import { locate } from './locations';
 
 /** Last segment of a relative path. */
 export const fileName = (path: string) => path.split('/').pop() ?? path;
 
-/** Absolute path of a file of the workspace, with the separator of the root (`\` on Windows). */
+/**
+ * Absolute path of a location of the workspace whose root is `root` (an attached folder's for
+ * `@<id>/…`, lib/locations.ts), with the separator of that root (`\` on Windows).
+ */
 export function absolutePath(root: string, path: string): string {
-  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  return `${root.replace(/[\\/]+$/, '')}${separator}${path.split('/').join(separator)}`;
+  const located = locate(root, path);
+  const base = located.root;
+  if (!located.path) return base;
+  const separator = base.includes('\\') && !base.includes('/') ? '\\' : '/';
+  return `${base.replace(/[\\/]+$/, '')}${separator}${located.path.split('/').join(separator)}`;
 }
 
 /**

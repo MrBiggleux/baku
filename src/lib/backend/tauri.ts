@@ -36,6 +36,8 @@ export const tauriBackend: Backend = {
   // Webview zoom (permission `core:webview:allow-set-webview-zoom`, capabilities/default.json).
   setZoom: (scale) => getCurrentWebview().setZoom(scale),
   openWorkspace: (path) => invoke<Workspace>('workspace_open', { path }),
+  saveAttachedFolders: (path, attached) =>
+    invoke<void>('workspace_save_attached', { path, attached }),
   pickWorkspace: async (kind) => {
     const picked = await open(
       kind === 'folder'

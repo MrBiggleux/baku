@@ -32,13 +32,14 @@ import {
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { deleteEntry, moveEntry, paste, putInClipboard } from '../../lib/fileActions';
 import { isInside, parentOf } from '../../lib/fileOps';
+import { sameRoot } from '../../lib/locations';
 import { matches } from '../../lib/shortcuts';
 import type { ProjectKind } from '../../lib/types';
 import { useBuild } from '../../store/build';
 import { beginDrag, useDropSurface, useDropTarget } from '../../store/drag';
 import { useEditors } from '../../store/editors';
 import { useDotnet } from '../../store/dotnet';
-import { useExplorer } from '../../store/explorer';
+import { ROOT_KEYS, useExplorer } from '../../store/explorer';
 import { useFileClipboard } from '../../store/fileClipboard';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useActiveTab } from '../../store/workspace';
@@ -76,6 +77,11 @@ function rowIcon(row: ExplorerRow): string {
       return (
         (row.projectKind && PROJECT_ICONS[row.projectKind]) || fileIconName(row.path ?? '', false)
       );
+    case 'root':
+      return fileIconName('', true, row.expanded);
+    // Attached folder (issue #38): the "shared" folder, unlike any folder of the solution.
+    case 'attached':
+      return row.expanded ? 'folder-shared-open' : 'folder-shared';
     case 'folder':
       return fileIconName(row.label, true, row.expanded);
     case 'dependencies':
@@ -202,6 +208,11 @@ function ExplorerTree({ tabId }: { tabId: string }) {
 
   /** File operation shortcuts of the selected row (F2, Delete, cut / copy / paste). */
   const fileShortcut = (e: KeyboardEvent, current: ExplorerRow | undefined): boolean => {
+    // F2 on an attached folder renames its label.
+    if (current?.kind === 'attached' && matches(e, 'renameFile')) {
+      s.setRenaming(tabId, current.key);
+      return true;
+    }
     if (current && isEditable(current) && current.path) {
       if (matches(e, 'renameFile')) s.setRenaming(tabId, current.key);
       else if (matches(e, 'deleteFile'))
@@ -292,8 +303,10 @@ function ExplorerTree({ tabId }: { tabId: string }) {
         : element.dataset.rowDir
           ? element.dataset.rowPath!
           : parentOf(element.dataset.rowPath!);
-      // Nowhere to go: its own folder, or inside itself.
-      const useless = data.paths.every((p) => parentOf(p) === dir || isInside(dir, p));
+      // Nowhere to go: its own folder, inside itself, or another root (attached folder).
+      const useless = data.paths.every(
+        (p) => parentOf(p) === dir || isInside(dir, p) || !sameRoot(p, dir),
+      );
       return useless ? null : dir;
     },
     drop: (data, dir) => {
@@ -369,7 +382,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           data-tip={t('explorer.collapseAll')}
           onClick={() =>
             useExplorer.setState((st) => ({
-              tabs: { ...st.tabs, [tabId]: { ...st.of(tabId), expanded: new Set(['sln:']) } },
+              tabs: { ...st.tabs, [tabId]: { ...st.of(tabId), expanded: new Set(ROOT_KEYS) } },
             }))
           }
         >
@@ -419,7 +432,11 @@ function ExplorerTree({ tabId }: { tabId: string }) {
                 warnings={count?.warnings ?? 0}
                 renaming={row.key === state.renaming}
                 cut={!!row.path && !!cutPaths?.has(row.path)}
-                dropTarget={dropDir !== null && row.kind === 'folder' && row.path === dropDir}
+                dropTarget={
+                  dropDir !== null &&
+                  (row.kind === 'folder' || row.kind === 'attached' || row.kind === 'root') &&
+                  row.path === dropDir
+                }
                 draggable={filesView && isEditable(row)}
               />
             );
@@ -469,6 +486,8 @@ const TreeRow = memo(function TreeRow({
   draggable,
 }: TreeRowProps) {
   const t = useT();
+  const attachedTip =
+    row.kind === 'attached' ? t('explorer.attached.tip', { path: row.absolute ?? '' }) : undefined;
   const onClick = () => {
     const s = useExplorer.getState();
     s.select(tabId, row.key);
@@ -484,13 +503,23 @@ const TreeRow = memo(function TreeRow({
       aria-selected={selected}
       // The name is the label alone; the detail (framework, version, count) is its description.
       aria-label={row.label || undefined}
-      aria-description={row.detail}
+      aria-description={attachedTip ?? row.detail}
       className={`tree-row${selected ? ' selected' : ''}${row.ignored || cut ? ' ignored' : ''}${dropTarget ? ' drop-target' : ''}${renaming ? ' renaming' : ''}`}
       // Read by the drop surface of the tree (folder under the pointer).
       data-row-path={row.path}
-      data-row-dir={row.kind === 'folder' || undefined}
+      data-row-dir={
+        row.kind === 'folder' || row.kind === 'attached' || row.kind === 'root' || undefined
+      }
       style={{ transform: `translateY(${top}px)`, height, paddingLeft: 6 + row.depth * 14 }}
-      title={row.kind === 'dep-note' ? row.label : row.path}
+      title={
+        row.kind === 'dep-note'
+          ? row.label
+          : row.kind === 'attached'
+            ? undefined
+            : (row.absolute ?? row.path)
+      }
+      // An attached folder says what it is, and where it is on the disk.
+      data-tip={attachedTip}
       onClick={onClick}
       onDoubleClick={() => openRow(tabId, row, true)}
       onContextMenu={(e) => {
@@ -520,10 +549,16 @@ const TreeRow = memo(function TreeRow({
         <img className="tree-icon" src={icon} alt="" width={16} height={16} draggable={false} />
       )}
       {renaming && row.path ? (
-        <RenameInput tabId={tabId} path={row.path} name={row.label} isDir={row.kind === 'folder'} />
+        <RenameInput
+          tabId={tabId}
+          path={row.path}
+          name={row.label}
+          isDir={row.kind === 'folder' || row.kind === 'attached'}
+          label={row.kind === 'attached'}
+        />
       ) : (
         <span
-          className={`tree-label ellipsis${row.kind === 'project' || row.kind === 'solution' ? ' strong' : ''}`}
+          className={`tree-label ellipsis${row.kind === 'project' || row.kind === 'solution' || row.kind === 'root' ? ' strong' : ''}`}
         >
           {row.label}
         </span>

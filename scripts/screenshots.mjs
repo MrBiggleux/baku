@@ -362,6 +362,30 @@ scenarios.contextmenu = async () => {
   await page.close();
 };
 
+// Attached folders (issue #38): the Angular back-office attached to Contoso.Shop (Rider's
+// "Attach Existing Folder"), expanded under the projects in the Solution view, a component open.
+scenarios.attached = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('contoso-ui').click();
+  await item('src').last().click();
+  await item('app').last().click();
+  await item('products').click();
+  await page.waitForTimeout(200);
+  await item('app.component.html').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await item('product-list.component.ts').dblclick();
+  // Grammars load on demand: give the tokeniser a moment.
+  await page.waitForTimeout(1200);
+  // The npm scripts of its package.json are tasks of the workspace.
+  await page.getByRole('tab', { name: 'Tâches' }).click();
+  await page.waitForTimeout(600);
+  await shot(page, 'explorer-attached-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

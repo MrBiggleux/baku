@@ -2,13 +2,15 @@
  * Simulated workspaces of the demo engine: a .NET + Angular solution, a .slnx library and a
  * plain folder. Fictitious names only.
  */
-import type { Workspace } from '../types';
+import type { AttachedFolder, Workspace } from '../types';
 
 const SHOP: Workspace = {
   kind: 'sln',
   name: 'Contoso.Shop',
   path: '/demo/contoso-shop/Contoso.Shop.sln',
   root: '/demo/contoso-shop',
+  // Attached folders come from the demo store (DEMO_ATTACHED, demo.ts), as from workspaces.json.
+  attached: [],
   solution: {
     configurations: ['Debug|Any CPU', 'Release|Any CPU'],
     nodes: [
@@ -71,6 +73,7 @@ const LIBRARY: Workspace = {
   name: 'Fabrikam.Logging',
   path: '/demo/fabrikam-logging/Fabrikam.Logging.slnx',
   root: '/demo/fabrikam-logging',
+  attached: [],
   solution: {
     configurations: ['Debug|Any CPU', 'Release|Any CPU'],
     nodes: [
@@ -95,10 +98,23 @@ const NOTES: Workspace = {
   name: 'team-notes',
   path: '/demo/team-notes',
   root: '/demo/team-notes',
+  attached: [],
   solution: { configurations: [], nodes: [] },
 };
 
 export const DEMO_WORKSPACES: readonly Workspace[] = [SHOP, LIBRARY, NOTES];
+
+/** Angular back-office attached to Contoso.Shop by default (issue #38), outside its folder. */
+export const DEMO_UI_FOLDER: AttachedFolder = {
+  id: 'ui',
+  name: 'contoso-ui',
+  path: '/demo/contoso-ui',
+};
+
+/** Attached folders of the demo workspaces until the user changes them, by workspace path. */
+export const DEMO_ATTACHED: Record<string, AttachedFolder[]> = {
+  [SHOP.path]: [DEMO_UI_FOLDER],
+};
 
 /** Files of the demo workspaces, by root; `ignored`: excluded by `.gitignore`. */
 export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> = {
@@ -147,6 +163,30 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     { path: 'src/Generated/Huge.cs', ignored: true },
     // Generated 5 000-line Markdown document of the preview measurement (issue #18).
     { path: 'docs/generated/Large.md', ignored: true },
+  ],
+  '/demo/contoso-ui': [
+    ...[
+      '.gitignore',
+      'README.md',
+      'angular.json',
+      'package.json',
+      'proxy.conf.json',
+      'tsconfig.json',
+      'src/main.ts',
+      'src/index.html',
+      'src/styles.scss',
+      'src/environments/environment.ts',
+      'src/app/app.component.ts',
+      'src/app/app.component.html',
+      'src/app/app.component.scss',
+      'src/app/app.routes.ts',
+      'src/app/products/product.ts',
+      'src/app/products/products.service.ts',
+      'src/app/products/product-list.component.ts',
+      'src/app/products/product-list.component.html',
+      'src/app/products/product-list.component.scss',
+    ].map((path) => ({ path })),
+    { path: 'node_modules/.package-lock.json', ignored: true },
   ],
   '/demo/fabrikam-logging': [
     'Fabrikam.Logging.slnx',

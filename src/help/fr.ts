@@ -100,7 +100,7 @@ export const fr: HelpContent = {
       summary:
         'La solution et ses projets, ou les fichiers du dossier, avec une icône par type de fichier.',
       keywords:
-        'explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules dépendances paquets nuget frameworks références msbuild sdk disque modifié recharger synchronisation nouveau fichier modèle classe interface record enum composant angular renommer supprimer corbeille couper copier coller déplacer glisser terminal chemin révéler finder',
+        'attacher dossier attaché détacher rider front-end explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules dépendances paquets nuget frameworks références msbuild sdk disque modifié recharger synchronisation nouveau fichier modèle classe interface record enum composant angular renommer supprimer corbeille couper copier coller déplacer glisser terminal chemin révéler finder',
       blocks: [
         {
           type: 'p',
@@ -135,6 +135,23 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Ce que `.gitignore` exclut (`bin`, `obj`, `node_modules`…) est masqué. Le bouton en forme d’œil l’affiche, grisé.',
+        },
+        { type: 'h', text: 'Dossiers attachés' },
+        {
+          type: 'p',
+          text: 'Comme « Attach Existing Folder » de Rider, attachez à la solution un dossier qui n’en fait pas partie, par exemple le front-end Angular ou React `UI` à côté de l’API : clic droit sur la solution, **Attacher un dossier…** (aussi dans la palette de commandes, {key:commandPalette}). Le dossier peut être n’importe où sur le disque.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Dans la vue **Solution**, les dossiers attachés suivent les projets, avec leur propre icône ; dans la vue **Fichiers**, chaque dossier est une racine, celui de l’espace de travail en premier.',
+            'Tout y fonctionne comme ailleurs : ouvrir et enregistrer les fichiers (l’infobulle d’un onglet donne le nom du dossier), suivi du disque, [recherche](#search) (résultats après ceux de l’espace de travail, ou limitée au dossier par **Rechercher dans le dossier**), scripts npm de ses `package.json` dans les [tâches](#tasks), **Ouvrir dans le terminal**, liens de l’aperçu Markdown.',
+            '**Renommer l’étiquette** ({key:renameFile}) change le nom affiché, pas celui du dossier ; **Détacher le dossier** le retire de l’espace de travail sans rien supprimer sur le disque.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Baku enregistre les dossiers attachés dans ses propres données, par solution : ils reviennent à la prochaine ouverture, et votre `.sln` ou votre `.csproj` ne change pas.',
         },
         { type: 'h', text: 'Au clavier' },
         {

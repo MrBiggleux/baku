@@ -12,6 +12,18 @@ export const explorer = {
   sortedAsFile: 'Ordre du fichier de solution. Cliquer : trier par nom.',
   refresh: 'Actualiser',
   watchFailed: 'Suivi des fichiers indisponible : actualisez l’explorateur à la main.',
+  /** Folders attached to the workspace (issue #38), saved by Baku, never in the solution. */
+  attached: {
+    attach: 'Attacher un dossier…',
+    detach: 'Détacher le dossier',
+    rename: 'Renommer l’étiquette',
+    tip: 'Dossier attaché (enregistré par Baku, pas dans la solution)\n{path}',
+    already: 'Ce dossier fait déjà partie de l’espace de travail : {path}',
+    failed: 'Impossible d’enregistrer les dossiers attachés',
+    detachTitle: 'Détacher le dossier ?',
+    detachMessage:
+      '« {name} » ne sera plus affiché dans cet espace de travail. Rien n’est supprimé sur le disque ({path}).',
+  },
   /** Context menu of the rows and file operations (issue #31). */
   menu: {
     open: 'Ouvrir',

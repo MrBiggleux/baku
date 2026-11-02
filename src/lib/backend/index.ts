@@ -1,5 +1,6 @@
 import type {
   AppInfo,
+  AttachedFolder,
   BuildAction,
   CustomTask,
   DotnetEvaluation,
@@ -32,8 +33,16 @@ export interface Backend {
   appInfo(): Promise<AppInfo>;
   /** Zoom of the window (text size, an accessibility setting): 1 = 100 %. */
   setZoom(scale: number): Promise<void>;
-  /** Opens a folder, a `.sln`, a `.slnx` or a project file. */
+  /**
+   * Opens a folder, a `.sln`, a `.slnx` or a project file, with the folders attached to it
+   * (issue #38, saved by Baku per workspace path).
+   */
   openWorkspace(path: string): Promise<Workspace>;
+  /**
+   * Replaces the folders attached to a workspace (`path`: what was opened), kept in Baku's
+   * application data (`workspaces.json`), never in the solution.
+   */
+  saveAttachedFolders(path: string, attached: AttachedFolder[]): Promise<void>;
   /**
    * Asks the user for a folder (`folder`) or a solution / project file (`solution`) with the
    * system dialog; `null` when cancelled (always in demo mode).
@@ -147,7 +156,8 @@ export interface Backend {
   /**
    * Watches the workspace of a main tab (issues #14, #16): changes on disk come through
    * `onFsEvent`, in batches (300 ms of quiet, 2 s at most). No effect if the tab already
-   * watches this root; another root replaces the previous watch.
+   * watches this root; another root replaces the previous watch. `tabId` is the key of the
+   * watch: an attached folder is watched as `<tab id>@<folder id>` (store/fsWatch.ts).
    */
   watchWorkspace(tabId: string, root: string): Promise<void>;
   /** Stops watching the workspace of a main tab (the tab was closed). */
