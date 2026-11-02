@@ -2,7 +2,7 @@
 // existing project or solution item, new or renamed solution folder. The host writes the
 // solution (lib/solutionActions.ts); the workspace is then read again.
 import { FileInput, FolderPlus, PackagePlus, Pencil } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { baseName } from '../../lib/explorerTree';
@@ -19,6 +19,7 @@ import {
   projectNameError,
   subfolderNames,
 } from '../../lib/solutionEdit';
+import { groupTemplates, templateCategory, templateKind } from '../../lib/templateIcons';
 import type { ProjectTemplate, Workspace } from '../../lib/types';
 import { useProjectDialogs, type SolutionDialog } from '../../store/projectDialogs';
 import { errorText } from '../../store/toasts';
@@ -26,6 +27,7 @@ import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
 import { Combobox, Select } from '../Select';
 import { Field, Spinner } from '../ui';
+import { TemplateIcon } from './TemplateIcon';
 
 const FORM_ID = 'solution-dialog-form';
 
@@ -179,16 +181,21 @@ function NewProjectForm({
     };
   }, [workspace.path]);
 
-  const shown = useMemo(() => {
+  // Grouped by category (Web, Desktop, Tests…); `shown` is the display order, for the arrows.
+  const groups = useMemo(() => {
     const query = filter.trim().toLowerCase();
-    return (templates ?? []).filter(
-      (tp) =>
-        !query ||
-        tp.name.toLowerCase().includes(query) ||
-        tp.shortName.includes(query) ||
-        tp.tags.some((tag) => tag.toLowerCase().includes(query)),
+    return groupTemplates(
+      (templates ?? []).filter(
+        (tp) =>
+          !query ||
+          tp.name.toLowerCase().includes(query) ||
+          tp.shortName.includes(query) ||
+          tp.tags.some((tag) => tag.toLowerCase().includes(query)),
+      ),
     );
   }, [templates, filter]);
+  const shown = useMemo(() => groups.flatMap((g) => g.templates), [groups]);
+  const groupId = useId();
   const template = templates?.find((tp) => tp.shortName === chosen);
   const taken = useMemo(
     () => allProjects(workspace.solution.nodes).map((p) => p.name),
@@ -255,25 +262,48 @@ function NewProjectForm({
           ) : shown.length === 0 ? (
             <p className="faint">{t('dotnet.solution.newProject.none')}</p>
           ) : (
-            shown.map((tp) => (
-              <button
-                key={tp.shortName}
-                type="button"
-                role="radio"
-                aria-checked={tp.shortName === chosen}
-                tabIndex={tp.shortName === chosen ? 0 : -1}
-                data-template={tp.shortName}
-                className={`template-item${tp.shortName === chosen ? ' selected' : ''}`}
-                onClick={() => {
-                  setChosen(tp.shortName);
-                  setLanguage('');
-                }}
-                onDoubleClick={() => void submit()}
+            groups.map((group) => (
+              <div
+                key={group.category}
+                role="group"
+                className="template-group"
+                aria-labelledby={`${groupId}-${group.category}`}
               >
-                <span className="strong">{tp.name}</span>
-                <span className="faint mono">{tp.shortName}</span>
-                <span className="faint template-tags">{tp.tags.join(' · ')}</span>
-              </button>
+                <div id={`${groupId}-${group.category}`} className="template-group-title">
+                  {t(`dotnet.solution.newProject.groups.${group.category}`)}
+                </div>
+                {group.templates.map((tp) => {
+                  const selected = tp.shortName === chosen;
+                  const kind = templateKind(tp);
+                  return (
+                    <button
+                      key={tp.shortName}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      data-template={tp.shortName}
+                      className={`template-item${selected ? ' selected' : ''}`}
+                      onClick={() => {
+                        setChosen(tp.shortName);
+                        setLanguage('');
+                      }}
+                      onDoubleClick={() => void submit()}
+                    >
+                      <TemplateIcon
+                        kind={kind}
+                        category={templateCategory(tp, kind)}
+                        language={(selected && language) || tp.languages[0]}
+                      />
+                      <span className="strong">{tp.name}</span>
+                      <span className="faint mono">{tp.shortName}</span>
+                      <span className="faint template-tags">
+                        {[tp.languages.join(', '), ...tp.tags].filter(Boolean).join(' · ')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             ))
           )}
         </div>

@@ -261,6 +261,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Desni klik na rešenje ili fasciklu rešenja, **Dodaj**: **Novi projekat…** (šabloni komande `dotnet new`: biblioteka, konzola, veb API, testovi…), **Postojeći projekat…**, **Nova fascikla rešenja…**, **Postojeća stavka…** (u fascikli).',
+            'U prozoru **Novi projekat** šabloni su grupisani (Veb, Desktop i mobilni, Testovi, Biblioteke, Oblak i ostalo); svaki ima ikonicu za svoju vrstu projekta (konzola, veb API, Blazor, xUnit, WPF, MAUI, Aspire…) i oznaku za svoj jezik (C#, F#, VB), koja prati polje **Jezik**.',
             'Fascikla rešenja se može **preimenovati** ili **ukloniti**; projekat se može **ukloniti iz rešenja**. Njegovi fajlovi ostaju na disku, osim ako je označeno polje „premesti i njegove fajlove u kantu“.',
             'Prevlačenje projekta ili fascikle rešenja na drugu fasciklu (ili na rešenje) premešta ga tamo.',
             'Rešenje `.sln` se može **pretvoriti u .slnx** (desni klik na rešenje): `.slnx` se upisuje pored njega i otvara u kartici.',

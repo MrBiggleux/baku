@@ -262,6 +262,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'Right click on the solution or a solution folder, **Add**: **New project…** (templates of `dotnet new`: library, console, web API, tests…), **Existing project…**, **New solution folder…**, **Existing item…** (in a folder).',
+            'In the **New project** window, the templates are grouped (Web, Desktop and mobile, Tests, Libraries, Cloud and other); each has an icon for its kind of project (console, web API, Blazor, xUnit, WPF, MAUI, Aspire…) and a badge for its language (C#, F#, VB), which follows the **Language** field.',
             'A solution folder can be **renamed** or **removed**; a project can be **removed from the solution**. Its files stay on disk, unless the box “also move its files to the trash” is ticked.',
             'Dragging a project or a solution folder onto another folder (or onto the solution) moves it there.',
             'A `.sln` solution can be **converted to .slnx** (right click on the solution): the `.slnx` is written next to it and opened in the tab.',

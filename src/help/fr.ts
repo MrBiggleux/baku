@@ -264,6 +264,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Clic droit sur la solution ou un dossier de solution, **Ajouter** : **Nouveau projet…** (modèles de `dotnet new` : bibliothèque, console, API web, tests…), **Projet existant…**, **Nouveau dossier de solution…**, **Élément existant…** (dans un dossier).',
+            'Dans la fenêtre **Nouveau projet**, les modèles sont groupés (Web, Bureau et mobile, Tests, Bibliothèques, Cloud et autres) ; chacun a une icône pour son type de projet (console, API web, Blazor, xUnit, WPF, MAUI, Aspire…) et un badge pour son langage (C#, F#, VB), qui suit le champ **Langage**.',
             'Un dossier de solution se **renomme** ou se **retire** ; un projet se **retire de la solution**. Ses fichiers restent sur le disque, sauf si la case « mettre aussi ses fichiers à la corbeille » est cochée.',
             'Glisser un projet ou un dossier de solution sur un autre dossier (ou sur la solution) l’y déplace.',
             'Une solution `.sln` se **convertit en .slnx** (clic droit sur la solution) : le `.slnx` est écrit à côté et ouvert dans l’onglet.',

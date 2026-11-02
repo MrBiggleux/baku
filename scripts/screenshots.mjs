@@ -694,10 +694,8 @@ scenarios.properties = async () => {
   await page.close();
 };
 
-// Solution editing (issue #34): the "Add" submenu of a solution folder, then the "New project"
-// window with the templates of `dotnet new`.
-scenarios['solution-edit'] = async () => {
-  const page = await session('dark');
+// Solution editing (issue #34): the "Add" submenu of a solution folder.
+const openAddMenu = async (page) => {
   await page.getByText('Contoso.Shop').first().click();
   await page.waitForTimeout(400);
   const item = (name) => page.getByRole('treeitem', { name, exact: true });
@@ -709,11 +707,31 @@ scenarios['solution-edit'] = async () => {
   await page.waitForTimeout(400);
   await page.getByRole('menuitem', { name: 'Nouveau projet…' }).hover();
   await page.waitForTimeout(300);
+};
+scenarios['solution-edit'] = async () => {
+  const page = await session('dark');
+  await openAddMenu(page);
   await shot(page, 'solution-edit-dark');
+  await page.close();
+};
+
+// The "New project" window (issues #34 and #46): the templates of `dotnet new` grouped by
+// category, with their icons and language badges; the xUnit project chosen in F#, the list
+// scrolled to the Desktop and Tests groups.
+scenarios['solution-newproject'] = async () => {
+  const page = await session('dark');
+  await openAddMenu(page);
   await page.getByRole('menuitem', { name: 'Nouveau projet…' }).click();
   await page.getByRole('dialog').waitFor();
-  await page.keyboard.type('Contoso.Shop.Billing');
-  await page.locator('[data-template="classlib"]').waitFor();
+  await page.keyboard.type('Contoso.Shop.Billing.Tests');
+  await page.locator('[data-template="xunit"]').click();
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Langage' }).click();
+  await page.getByRole('option', { name: 'F#' }).click();
+  await page.getByRole('group', { name: 'Bureau et mobile' }).evaluate((group) => {
+    const list = group.parentElement;
+    list.scrollTop = group.offsetTop - list.offsetTop;
+  });
+  await page.mouse.move(0, 0);
   await page.waitForTimeout(400);
   await shot(page, 'solution-newproject-dark');
   await page.close();

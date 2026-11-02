@@ -245,13 +245,31 @@ button.origin-badge:hover {
 .template-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-height: 340px;
+  gap: 10px;
+  max-height: min(440px, 55vh);
   overflow: auto;
+}
+.template-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.template-group-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 2px 2px 4px;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .template-item {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 0 8px;
   min-height: 44px;
   padding: 4px 10px;
@@ -275,8 +293,59 @@ button.origin-badge:hover {
   outline-offset: 1px;
 }
 .template-tags {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
+  overflow: hidden;
   font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Template icon (components/dotnet/TemplateIcon.tsx): a tile like the project tiles of
+   scripts/file-icons, coloured by group with the file icon colours, the language in a corner. */
+.template-icon {
+  --tile: var(--ft-grey);
+  position: relative;
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: 3px 4px 3px 0;
+  border-radius: 6px;
+  background: var(--tile);
+  color: var(--bg);
+}
+.template-icon[data-category='web'] {
+  --tile: var(--ft-blue);
+}
+.template-icon[data-category='desktop'] {
+  --tile: var(--ft-cyan);
+}
+.template-icon[data-category='tests'] {
+  --tile: var(--ft-green);
+}
+.template-icon[data-category='libraries'] {
+  --tile: var(--ft-orange);
+}
+.template-icon[data-template-kind='console'] {
+  --tile: var(--ft-yellow);
+}
+.template-icon[data-template-kind='aspire'] {
+  --tile: var(--ft-pink);
+}
+.template-icon[data-template-kind='worker'] {
+  --tile: var(--ft-purple);
+}
+.template-language {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+.template-item.selected .template-language {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .link-btn {
   display: flex;

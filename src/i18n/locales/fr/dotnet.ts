@@ -160,6 +160,13 @@ export const dotnet = {
       folder: 'Dossier de solution',
       create: 'Créer',
       creating: 'Création…',
+      groups: {
+        web: 'Web',
+        desktop: 'Bureau et mobile',
+        tests: 'Tests',
+        libraries: 'Bibliothèques',
+        other: 'Cloud et autres',
+      },
     },
     root: 'Racine de la solution',
     addExisting: {

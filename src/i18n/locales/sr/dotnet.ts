@@ -160,6 +160,13 @@ export const dotnet: Messages['dotnet'] = {
       folder: 'Fascikla rešenja',
       create: 'Napravi',
       creating: 'Pravljenje…',
+      groups: {
+        web: 'Veb',
+        desktop: 'Desktop i mobilni',
+        tests: 'Testovi',
+        libraries: 'Biblioteke',
+        other: 'Oblak i ostalo',
+      },
     },
     root: 'Koren rešenja',
     addExisting: {
