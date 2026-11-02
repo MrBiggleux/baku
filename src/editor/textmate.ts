@@ -18,6 +18,8 @@ import { tokenOfScopes } from './scopes';
 
 /** Longest time spent on one line: a pathological line is left partly tokenised. */
 const LINE_TIME_LIMIT_MS = 500;
+/** Longest line tokenised again without time limit when the limit was hit. */
+const MAX_UNLIMITED_LINE = 5_000;
 
 let registry: Registry | undefined;
 
@@ -56,7 +58,13 @@ function tokensProvider(grammar: IGrammar): monaco.languages.TokensProvider {
   return {
     getInitialState: () => new TextMateState(INITIAL),
     tokenize(line, state) {
-      const result = grammar.tokenizeLine(line, (state as TextMateState).stack, LINE_TIME_LIMIT_MS);
+      const stack = (state as TextMateState).stack;
+      let result = grammar.tokenizeLine(line, stack, LINE_TIME_LIMIT_MS);
+      // Stopped by the time limit, the rest of the line would stay uncoloured: it happens on
+      // the first lines that need a not-yet-compiled rule (Angular injections in a component).
+      // Normal lines are tokenised again without limit; only huge lines keep the cut.
+      if (result.stoppedEarly && line.length <= MAX_UNLIMITED_LINE)
+        result = grammar.tokenizeLine(line, stack, 0);
       const tokens: monaco.languages.IToken[] = [];
       for (const token of result.tokens) {
         const type = tokenOfScopes(token.scopes);
