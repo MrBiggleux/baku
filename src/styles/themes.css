@@ -24,7 +24,7 @@
  *   --editor-*                                editor chrome: bg, line-highlight, selection,
  *     gutter, line-number, cursor, whitespace, indent-guide, bracket-match
  * Variables of a family: --tg-* (tab groups), --lane-* (branches), --ft-* (file icons),
- * --row-alt, --shadow.
+ * --row-alt, --shadow, --scrim (backdrop of the modal windows and of the command palette).
  */
 
 /* Dark family (default, before the theme is applied). */
@@ -32,6 +32,7 @@
 [data-kind='dark'] {
   --row-alt: rgba(255, 255, 255, 0.018);
   --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(5, 8, 15, 0.55);
   /* Tab groups: colours of the Chromium browsers (dark theme). */
   --tg-grey: #dadce0;
   --tg-blue: #8ab4f8;
@@ -72,6 +73,7 @@
 [data-kind='light'] {
   --row-alt: rgba(15, 23, 42, 0.025);
   --shadow: 0 12px 40px rgba(15, 23, 42, 0.14);
+  --scrim: rgba(15, 23, 42, 0.35);
   --tg-grey: #5f6368;
   --tg-blue: #1a73e8;
   --tg-red: #d93025;
