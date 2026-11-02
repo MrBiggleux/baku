@@ -15,6 +15,7 @@ import type { MessageKey } from '../../i18n';
 import type { Zone } from '../../lib/docking';
 import type { PanelId } from '../../lib/panels';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
+import { TerminalPanel } from '../terminal/TerminalPanel';
 
 /** Props of a panel component. */
 export interface PanelProps {
@@ -35,7 +36,7 @@ export interface PanelDefinition {
 /**
  * Registry of the panels. Adding one: its id in `PANEL_IDS` and its default place in
  * `DEFAULT_DOCKING` (lib/panels.ts), its entry here, its title in the `dock` locale zone. Heavy
- * panels (terminal…) will be loaded with `React.lazy`.
+ * panels load their heavy part with `React.lazy` (terminal: xterm.js).
  */
 export const PANELS: Record<PanelId, PanelDefinition> = {
   explorer: { titleKey: 'dock.panels.explorer', icon: FolderTree, component: ExplorerPanel },
@@ -43,6 +44,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   outline: { titleKey: 'dock.panels.outline', icon: ListTree, milestone: 'M3' },
   output: { titleKey: 'dock.panels.output', icon: ScrollText, milestone: 'M2' },
   errors: { titleKey: 'dock.panels.errors', icon: CircleX, milestone: 'M2' },
-  terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, milestone: 'M2' },
+  // Light shell: xterm.js is only loaded with the first terminal (TerminalView, `React.lazy`).
+  terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, component: TerminalPanel },
   tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, milestone: 'M2' },
 };

@@ -47,3 +47,35 @@ export interface FileEntry {
   /** Excluded by `.gitignore` (listed only when ignored files are shown). */
   ignored: boolean;
 }
+
+/* ── Integrated terminal ─────────────────────────────────────────────────── */
+
+/** Family of a shell (`baku_core::shells::ShellKind`). */
+export type ShellKind =
+  | 'cmd'
+  | 'windows-powershell'
+  | 'pwsh'
+  | 'git-bash'
+  | 'wsl'
+  | 'bash'
+  | 'zsh'
+  | 'fish'
+  | 'sh'
+  | 'other';
+
+/** A shell detected on the machine (`terminal_shells`). */
+export interface Shell {
+  /** Stable id, saved in the settings (`pwsh`, `git-bash`, `wsl:Ubuntu`, `zsh`…). */
+  id: string;
+  /** Product name, not translated. */
+  name: string;
+  program: string;
+  args: string[];
+  kind: ShellKind;
+  /** Shell used when none is chosen. */
+  isDefault: boolean;
+}
+
+/** Event of a terminal (`baku://terminal`): output text, or the end of the shell. */
+export type TerminalEvent =
+  { kind: 'data'; id: string; data: string } | { kind: 'exit'; id: string; code: number | null };

@@ -24,8 +24,12 @@ src/                 React UI (zustand stores, components, lib)
   lib/shortcuts.ts   named shortcuts (SHORTCUTS), overridable by a preset (useShortcutBindings)
   lib/confirm.ts     askConfirm (promise), shown by components/ConfirmHost.tsx
   store/toasts.ts    notify, attempt, withProgress; history in store/notifications.ts
-crates/baku-core/    Rust engine, no Tauri: workspace, solution parsing, search, tasks
-src-tauri/           Tauri commands, plugins, window
+  store/terminal.ts  terminals per main tab (killed with it); components/terminal/: light
+                     TerminalPanel, lazy TerminalView + sessions.ts (xterm.js, out of start-up)
+crates/baku-core/    Rust engine, no Tauri: workspace, solution parsing, search, tasks,
+                     shells.rs (shell detection per OS)
+src-tauri/           Tauri commands, plugins, window; terminal.rs (portable-pty, coalesced
+                     `baku://terminal` events)
 vendor/bestiaire/    shared Bestiaire packages (git submodule, ADR 0004) — to come
 dotnet/              .NET workspace host (sidecar) — to come (#15)
 ```

@@ -68,6 +68,9 @@ export const SHORTCUTS = {
   closeWorkspaceTab: { ctrl: true, key: 'F4', mac: { mod: true, shift: true, key: 'W' } },
   nextWorkspaceTab: { ctrl: true, key: 'Tab' },
   previousWorkspaceTab: { ctrl: true, shift: true, key: 'Tab' },
+  // Integrated terminal: Ctrl+C / Ctrl+V belong to the shell (interrupt, literal next); ⌘ on macOS.
+  terminalCopy: { ctrl: true, shift: true, key: 'C', mac: { mod: true, key: 'C' } },
+  terminalPaste: { ctrl: true, shift: true, key: 'V', mac: { mod: true, key: 'V' } },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

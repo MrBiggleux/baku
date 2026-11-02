@@ -26,7 +26,7 @@ export const help: Messages['help'] = {
     help: 'Pomoć',
     toggleSidebar: 'Prikaži ili zatvori Pregledač',
     togglePanel: 'Prikaži ili zatvori Izlaz',
-    newTerminal: 'Prikaži ili zatvori Terminal',
+    newTerminal: 'Novi terminal',
     findInFiles: 'Pretraga u fajlovima',
     save: 'Sačuvaj',
     closeTab: 'Zatvori fajl',
@@ -34,6 +34,8 @@ export const help: Messages['help'] = {
     closeWorkspaceTab: 'Zatvori karticu radnog prostora',
     nextWorkspaceTab: 'Sledeća kartica',
     previousWorkspaceTab: 'Prethodna kartica',
+    terminalCopy: 'Terminal: kopiraj izbor',
+    terminalPaste: 'Terminal: nalepi',
   },
   releases: {
     installed: 'Instalirana',

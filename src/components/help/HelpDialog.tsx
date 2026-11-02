@@ -19,6 +19,7 @@ import {
   ScrollText,
   Search,
   Sparkles,
+  SquareTerminal,
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
@@ -49,6 +50,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   tabs: AppWindow,
   explorer: FolderTree,
   panels: PanelsTopLeft,
+  terminal: SquareTerminal,
   commands: Command,
   appearance: Palette,
   shortcuts: Keyboard,

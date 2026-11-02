@@ -39,7 +39,8 @@ export default defineConfig({
           groups: [
             // Types and constants of the contract, shared by the engines and the views.
             { name: 'contract', test: /[\\/]src[\\/]lib[\\/]types\.ts/, priority: 3 },
-            { name: 'vendor', test: /node_modules[\\/]/, priority: 2 },
+            // xterm.js stays with the lazy terminal view, out of the start-up chunks.
+            { name: 'vendor', test: /node_modules[\\/](?!@xterm[\\/])/, priority: 2 },
             {
               name: 'app',
               test: (id: string) => /[\\/]src[\\/]/.test(id) && !ENGINE_DEPENDENCIES.test(id),

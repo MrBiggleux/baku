@@ -52,6 +52,8 @@ export interface SettingsState {
    * the workspace of the current tab, as a single window.
    */
   workspaceTabs: boolean;
+  /** Shell of the new terminals (id of `Shell`); empty: the detected default one. */
+  defaultShell: string;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -73,6 +75,7 @@ export const useSettings = create<SettingsState>()(
       strongFocus: false,
       animations: true,
       workspaceTabs: true,
+      defaultShell: '',
       set: (patch) => set(patch),
     }),
     {

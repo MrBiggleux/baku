@@ -26,7 +26,7 @@ export const help: Messages['help'] = {
     help: 'Help',
     toggleSidebar: 'Show or close the Explorer',
     togglePanel: 'Show or close the Output',
-    newTerminal: 'Show or close the Terminal',
+    newTerminal: 'New terminal',
     findInFiles: 'Find in files',
     save: 'Save',
     closeTab: 'Close the file',
@@ -34,6 +34,8 @@ export const help: Messages['help'] = {
     closeWorkspaceTab: 'Close the workspace tab',
     nextWorkspaceTab: 'Next tab',
     previousWorkspaceTab: 'Previous tab',
+    terminalCopy: 'Terminal: copy the selection',
+    terminalPaste: 'Terminal: paste',
   },
   releases: {
     installed: 'Installed',

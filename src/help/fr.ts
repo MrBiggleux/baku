@@ -162,7 +162,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Le bouton **Panneaux**, à droite de la barre de titre, liste tous les panneaux : une coche pour ceux qui sont ouverts, et leur zone. Le menu reste ouvert pour en basculer plusieurs.',
-            'Raccourcis : Explorateur {key:toggleSidebar}, Sortie {key:togglePanel}, Recherche {key:findInFiles}, Terminal {key:newTerminal}. Un raccourci affiche le panneau, ou le ferme s’il est déjà à l’écran.',
+            'Raccourcis : Explorateur {key:toggleSidebar}, Sortie {key:togglePanel}, Recherche {key:findInFiles}. Un raccourci affiche le panneau, ou le ferme s’il est déjà à l’écran ; {key:newTerminal} ouvre un nouveau [terminal](#terminal).',
             'La [palette de commandes](#commands) propose **Afficher le panneau** pour chacun.',
           ],
         },
@@ -186,6 +186,50 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'La disposition est gardée d’une session à l’autre. **Disposition d’origine**, en bas du menu Panneaux ou dans la palette, remet chaque panneau à sa place.',
+        },
+      ],
+    },
+    terminal: {
+      title: 'Terminal',
+      summary:
+        'Des terminaux dans le panneau du bas, avec le shell de votre choix : PowerShell, cmd, Git Bash, WSL, bash, zsh, fish.',
+      keywords:
+        'terminal console shell invite de commandes powershell pwsh cmd git bash wsl ubuntu zsh fish copier coller lien',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le panneau **Terminal** lance des shells dans de vrais pseudo-terminaux : couleurs, programmes plein écran (`vim`, `htop`) et redimensionnement fonctionnent comme dans un terminal du système.',
+        },
+        { type: 'h', text: 'Ouvrir un terminal' },
+        {
+          type: 'steps',
+          items: [
+            '{key:newTerminal} ou le bouton **+** du panneau ouvre un terminal avec le shell par défaut.',
+            'Il s’ouvre dans le dossier de l’espace de travail, ou dans le dossier sélectionné dans la vue **Fichiers** de l’[Explorateur](#explorer).',
+            'Chaque terminal a son sous-onglet : **flèches gauche et droite** pour passer de l’un à l’autre, **Suppr**, clic du milieu ou croix pour le fermer.',
+          ],
+        },
+        { type: 'h', text: 'Choisir le shell' },
+        {
+          type: 'list',
+          items: [
+            'La flèche à côté du **+** liste les shells détectés : sous Windows cmd, Windows PowerShell, PowerShell 7, Git Bash et les distributions WSL ; sous macOS et Linux votre shell de connexion, bash, zsh, fish et PowerShell s’ils sont installés.',
+            '**Shell par défaut** : dans ce même menu, ou dans **Réglages › Général** ({key:settings}). **Automatique** prend PowerShell 7 s’il est installé (sinon Windows PowerShell) sous Windows, et votre shell de connexion ailleurs.',
+            'Le terminal reprend les couleurs de la palette choisie (ses 16 couleurs comprises) et la police du code de l’[apparence](#appearance).',
+          ],
+        },
+        { type: 'h', text: 'Copier, coller, liens' },
+        {
+          type: 'list',
+          items: [
+            'Sélectionner du texte le copie. {key:terminalCopy} copie aussi la sélection, {key:terminalPaste} colle ; Ctrl et la lettre restent au shell (interrompre, etc.).',
+            'Les adresses web sont cliquables et s’ouvrent dans le navigateur.',
+            'Clic droit, ou Maj+F10 : copier, coller, tout sélectionner, effacer l’écran, fermer.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les terminaux appartiennent à leur [onglet d’espace de travail](#tabs) : chacun garde les siens, et fermer l’onglet arrête ses shells. Les raccourcis de Baku (palette, panneaux, onglets) restent actifs dans un terminal.',
         },
       ],
     },

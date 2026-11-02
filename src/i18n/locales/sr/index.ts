@@ -6,6 +6,7 @@ import { explorer } from './explorer';
 import { help } from './help';
 import { settings } from './settings';
 import { shell } from './shell';
+import { terminal } from './terminal';
 import { ui } from './ui';
 
 export const sr: Messages = {
@@ -16,5 +17,6 @@ export const sr: Messages = {
   help,
   settings,
   shell,
+  terminal,
   ui,
 };

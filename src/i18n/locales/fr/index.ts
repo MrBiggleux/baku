@@ -5,6 +5,7 @@ import { explorer } from './explorer';
 import { help } from './help';
 import { settings } from './settings';
 import { shell } from './shell';
+import { terminal } from './terminal';
 import { ui } from './ui';
 
 /** Reference of the translations: its type defines the keys (see i18n/index.ts). */
@@ -16,5 +17,6 @@ export const fr = {
   help,
   settings,
   shell,
+  terminal,
   ui,
 };

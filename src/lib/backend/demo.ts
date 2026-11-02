@@ -7,6 +7,7 @@
  */
 import type { AppInfo } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { demoTerminal } from './demoTerminal';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -43,4 +44,13 @@ export const demoBackend: Backend = {
       .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
       .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
   },
+  // Integrated terminal: a fake shell (demoTerminal.ts).
+  listShells: demoTerminal.listShells,
+  spawnTerminal: (tabId, shellId, cwd) => demoTerminal.spawn(tabId, shellId, cwd),
+  writeTerminal: demoTerminal.write,
+  resizeTerminal: async () => {},
+  killTerminal: demoTerminal.kill,
+  killTabTerminals: demoTerminal.killTab,
+  onTerminalEvent: (listener) => demoTerminal.listen(listener),
+  openUrl: async (url) => void window.open(url, '_blank', 'noopener'),
 };
