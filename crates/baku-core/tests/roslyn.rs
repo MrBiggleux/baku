@@ -22,7 +22,9 @@ const PROJECT: &str = r#"<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
-    <!-- No ImplicitUsings: see the completion quirk in lsp/roslyn.rs. -->
+    <!-- `Console` comes from the implicit global usings: covers the completion warm-up
+         (lsp/roslyn.rs). -->
+    <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 </Project>
@@ -43,8 +45,9 @@ Global
 EndGlobal
 ";
 
-/// Line 8 (0-based) calls `Answer`, declared line 11.
-const PROGRAM: &str = "using System;
+/// Line 8 (0-based) calls `Answer`, declared line 11. No `using System;`: `Console` comes from
+/// the implicit global usings.
+const PROGRAM: &str = "// Hello, world.
 
 namespace Hello;
 

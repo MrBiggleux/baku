@@ -56,6 +56,10 @@ pub struct ServerConfig {
     /// Notification meaning "projects loaded" (Roslyn:
     /// `workspace/projectInitializationComplete`); `None`: ready after `initialized`.
     pub ready_notification: Option<String>,
+    /// Request sent about a document, and awaited, before its first completion (opt-in; Roslyn:
+    /// `textDocument/diagnostic`, see `roslyn.rs`). Asked again after `open` and after each
+    /// ready notification.
+    pub completion_warm_up: Option<String>,
 }
 
 /// Open documents: URI → version last sent to the server.
@@ -82,6 +86,8 @@ pub struct LanguageServer {
     documents: Arc<Documents>,
     pull: Mutex<Option<mpsc::Sender<Pull>>>,
     ready: Arc<Mutex<bool>>,
+    /// Documents (URIs) warmed up for completion (`ServerConfig::completion_warm_up`).
+    warmed: Arc<Mutex<HashSet<String>>>,
     stopping: AtomicBool,
     sink: EventSink,
 }
@@ -247,12 +253,14 @@ impl LanguageServer {
 
         let documents: Arc<Documents> = Arc::default();
         let ready = Arc::new(Mutex::new(false));
+        let warmed: Arc<Mutex<HashSet<String>>> = Arc::default();
         let (pull_sender, pull_receiver) = mpsc::channel();
         let handler = Self::handler(
             config.clone(),
             tab_id.to_owned(),
             sink.clone(),
             ready.clone(),
+            warmed.clone(),
             pull_sender.clone(),
         );
         let client = Arc::new(RpcClient::with_handler(
@@ -271,6 +279,7 @@ impl LanguageServer {
             documents,
             pull: Mutex::new(None),
             ready,
+            warmed,
             stopping: AtomicBool::new(false),
             sink,
         };
@@ -359,6 +368,7 @@ impl LanguageServer {
         tab_id: String,
         sink: EventSink,
         ready: Arc<Mutex<bool>>,
+        warmed: Arc<Mutex<HashSet<String>>>,
         pull: mpsc::Sender<Pull>,
     ) -> Handler {
         let titles: Mutex<HashMap<String, String>> = Mutex::default();
@@ -476,6 +486,8 @@ impl LanguageServer {
                         }
                     }
                     _ if Some(&method) == config.ready_notification.as_ref() => {
+                        // New compilations: the documents are warmed up again.
+                        warmed.lock().unwrap_or_else(|e| e.into_inner()).clear();
                         let mut ready = ready.lock().unwrap_or_else(|e| e.into_inner());
                         if !std::mem::replace(&mut *ready, true) {
                             sink(LspEvent::State {
@@ -607,6 +619,10 @@ impl LanguageServer {
             .map_err(|e| self.error("textDocument/didOpen", e))?;
         versions.insert(uri.clone(), version);
         drop(versions);
+        self.warmed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&uri);
         self.documents.synced.notify_all();
         self.schedule_pull(&uri);
         Ok(())
@@ -738,6 +754,9 @@ impl LanguageServer {
                     map.insert("textDocument".into(), json!({ "uri": uri }));
                 }
             }
+            if method == "textDocument/completion" {
+                self.warm_up(&uri, cancel, timeout)?;
+            }
         }
         let mut result = self
             .client
@@ -745,6 +764,39 @@ impl LanguageServer {
             .map_err(|e| self.error(method, e))?;
         add_paths(&mut result, &self.config.root);
         Ok(result)
+    }
+
+    /// Sends the warm-up request of the configuration before the first completion of a
+    /// document (`completion_warm_up`), and waits for its answer. Only a cancellation stops the
+    /// completion: any other failure leaves the server to answer as it can.
+    fn warm_up(&self, uri: &str, cancel: &AtomicBool, timeout: Duration) -> Result<(), Error> {
+        let Some(method) = &self.config.completion_warm_up else {
+            return Ok(());
+        };
+        if self
+            .warmed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(uri)
+        {
+            return Ok(());
+        }
+        let params = json!({ "textDocument": { "uri": uri } });
+        match self
+            .client
+            .request_with(method, params, timeout, Some(cancel))
+        {
+            Err(RpcError::Cancelled) => {
+                return Err(Error::new(ErrorCode::Cancelled).subject(method.clone()))
+            }
+            Err(e) => log::debug!("{}: warm-up {method} failed: {e}", self.config.name),
+            Ok(_) => {}
+        }
+        self.warmed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(uri.to_owned());
+        Ok(())
     }
 
     /// Diagnostics of documents, pulled (`textDocument/diagnostic`).

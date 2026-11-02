@@ -116,6 +116,8 @@ pub fn config(node: &Path, cli: &Path, tsserver: &Path, root: &Path) -> ServerCo
         configuration: Arc::new(configuration),
         after_initialized: Vec::new(),
         ready_notification: None,
+        // Not needed: tsserver loads the project on the first request.
+        completion_warm_up: None,
     }
 }
 

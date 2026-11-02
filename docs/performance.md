@@ -164,8 +164,9 @@ BAKU_ROSLYN_DLL=<dir>/Microsoft.CodeAnalysis.LanguageServer.dll \
 
 The integration test opens a temporary solution (one SDK-style console project, `net8.0`)
 through the LSP manager as Baku does: start and `initialize`, `solution/open`, wait for
-`workspace/projectInitializationComplete`, completion after `Console.`, definition and hover of
-a local method, an error typed through an incremental change until its diagnostic is pulled.
+`workspace/projectInitializationComplete`, completion after `Console.` (implicit global
+usings), definition and hover of a local method, an error typed through an incremental change
+until its diagnostic is pulled.
 
 2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz), `roslyn-language-server` 5.13.0-1.26514.10 on
 the .NET 10.0.14 runtime, projects evaluated with the .NET SDK 8.0.133; three runs (the first
@@ -178,6 +179,13 @@ one after unpacking had cold disk caches):
 | First completion after the load (JIT of the providers)        | 0.98–1.23 s |
 | Diagnostic of a typed error (300 ms pause included)           | 1.61–1.81 s |
 | `shutdown` + `exit`                                           | 0.76–0.92 s |
+
+With the completion warm-up (a diagnostic pull awaited before the first completion of a
+document, `lsp/roslyn.rs`) and `<ImplicitUsings>` on, 2026-11-02, same VM, Roslyn LS on the
+.NET 10.0.14 runtime: solution loaded after 3.23–4.13 s, first completion 2.84–3.17 s after the
+load, `WriteLine` in its first answer (the warm-up builds the full compilation that the
+completion would otherwise freeze as partial: without it, `null` for the whole 60 s of the
+test), diagnostic of a typed error 0.75–0.85 s after the change.
 
 After the first load the server restores the project itself (`Restore` progress, about 1 s
 here) and loads it again: `projectInitializationComplete` comes a second time, and Baku pulls

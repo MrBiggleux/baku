@@ -10,12 +10,16 @@
 //! - diagnostics are **pulled** (`textDocument/diagnostic`), never published;
 //! - it restores the projects itself after loading them (a `Restore` progress), then reloads
 //!   them and sends `workspace/projectInitializationComplete` again;
-//! - completion answers `null` after `Console.` / `Math.` at the start of a statement when the
-//!   type comes from an implicit global using (`<ImplicitUsings>`, `obj/*.GlobalUsings.g.cs`),
-//!   while hover, definition and diagnostics resolve it; it works with an explicit `using`, in
-//!   an expression-bodied member, or after `System.Console.`. Same answer with every client
-//!   capability and configuration tried: a server issue (frozen partial semantics without the
-//!   generated file, presumably), left open;
+//! - completion answers `null` when it is the first request about a document after the
+//!   projects are loaded: it then runs on frozen partial semantics (the compilation is not
+//!   complete yet), and Roslyn keeps answering `null` there until a top-level edit changes the
+//!   document's syntax tree, while hover, definition and diagnostics resolve everything. Seen
+//!   with types of implicit global usings (`Console.` with `<ImplicitUsings>`) and of other
+//!   files. A diagnostic pull or a hover first builds the full compilation and completion then
+//!   works: Baku pulls the diagnostics of a document and waits for them before its first
+//!   completion (`ServerConfig::completion_warm_up`, again after each
+//!   `workspace/projectInitializationComplete` and each reopening). The issue is the ordering,
+//!   not implicit usings;
 //! - it also answers `null` when the member access is followed by a keyword on the next line
 //!   (`Console.` then `int x…`).
 
@@ -129,6 +133,8 @@ pub fn config(
         configuration: Arc::new(configuration),
         after_initialized,
         ready_notification,
+        // Before the first completion of a document: see the quirks above.
+        completion_warm_up: Some("textDocument/diagnostic".into()),
     }
 }
 
@@ -190,5 +196,9 @@ mod tests {
             .any(|a| a == ["--telemetryLevel", "off"]));
         assert_eq!(config.after_initialized[0].0, "solution/open");
         assert!(config.ready_notification.is_some());
+        assert_eq!(
+            config.completion_warm_up.as_deref(),
+            Some("textDocument/diagnostic")
+        );
     }
 }
