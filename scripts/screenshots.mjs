@@ -317,6 +317,26 @@ scenarios.tasks = async () => {
   await page.close();
 };
 
+// .NET build (issue #23): Ctrl+Shift+B on Contoso.Shop, one error and two warnings in the Error
+// List, badges on the projects of the explorer, the error opened in the editor, result and
+// configuration in the status bar.
+scenarios.build = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await tallBottom(page, 520);
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.error-row', { hasText: 'CS0246' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  await page.locator('.error-row', { hasText: 'CS0246' }).click();
+  await page.waitForTimeout(1200);
+  await page.getByRole('treeitem', { name: 'Contoso.Shop.Infrastructure' }).waitFor();
+  await page.mouse.move(870, 140);
+  await page.waitForTimeout(300);
+  await shot(page, 'build-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

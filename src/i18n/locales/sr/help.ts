@@ -28,6 +28,7 @@ export const help: Messages['help'] = {
     togglePanel: 'Prikaži ili zatvori Izlaz',
     newTerminal: 'Novi terminal',
     findInFiles: 'Pretraga u fajlovima',
+    build: 'Izgradi rešenje',
     save: 'Sačuvaj',
     closeTab: 'Zatvori fajl',
     newWorkspaceTab: 'Nova kartica radnog prostora',

@@ -1,4 +1,5 @@
 import type { Messages } from '../../index';
+import { build } from './build';
 import { common } from './common';
 import { dock } from './dock';
 import { editor } from './editor';
@@ -15,6 +16,7 @@ import { ui } from './ui';
 import { updates } from './updates';
 
 export const en: Messages = {
+  build,
   common,
   dock,
   editor,

@@ -18,6 +18,7 @@ import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { TerminalPanel } from '../terminal/TerminalPanel';
 import { SearchPanel } from '../search/SearchPanel';
 import { OutputPanel } from '../output/OutputPanel';
+import { ErrorListPanel } from '../build/ErrorListPanel';
 import { TasksPanel } from '../tasks/TasksPanel';
 
 /** Props of a panel component. */
@@ -47,7 +48,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   outline: { titleKey: 'dock.panels.outline', icon: ListTree, milestone: 'M3' },
   // Output of the tasks and builds, rendered by the Bestiaire kit (`@bestiaire/log-render`).
   output: { titleKey: 'dock.panels.output', icon: ScrollText, component: OutputPanel },
-  errors: { titleKey: 'dock.panels.errors', icon: CircleX, milestone: 'M2' },
+  errors: { titleKey: 'dock.panels.errors', icon: CircleX, component: ErrorListPanel },
   // Light shell: xterm.js is only loaded with the first terminal (TerminalView, `React.lazy`).
   terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, component: TerminalPanel },
   tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, component: TasksPanel },

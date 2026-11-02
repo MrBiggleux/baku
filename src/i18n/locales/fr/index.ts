@@ -1,3 +1,4 @@
+import { build } from './build';
 import { common } from './common';
 import { dock } from './dock';
 import { editor } from './editor';
@@ -15,6 +16,7 @@ import { updates } from './updates';
 
 /** Reference of the translations: its type defines the keys (see i18n/index.ts). */
 export const fr = {
+  build,
   common,
   dock,
   editor,

@@ -61,6 +61,8 @@ export const SHORTCUTS = {
   // ⌃⇧` on macOS too (the Control key itself), as in VS Code.
   newTerminal: { ctrl: true, shift: true, key: '`', code: 'Backquote' },
   findInFiles: { mod: true, shift: true, key: 'F' },
+  // Build the solution (Visual Studio, VS Code: the default build task).
+  build: { mod: true, shift: true, key: 'B' },
   save: { mod: true, key: 'S' },
   closeTab: { mod: true, key: 'W' },
   // Main tabs (workspaces, ADR 0009).

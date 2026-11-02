@@ -1,0 +1,57 @@
+import type { Messages } from '../../index';
+
+export const build: Messages['build'] = {
+  group: 'Build',
+  actions: {
+    build: 'Izgradnja',
+    rebuild: 'Ponovna izgradnja',
+    clean: 'Čišćenje',
+  },
+  solution: {
+    build: 'Izgradi rešenje',
+    rebuild: 'Ponovo izgradi rešenje',
+    clean: 'Očisti rešenje',
+  },
+  project: {
+    build: 'Izgradi projekat',
+    rebuild: 'Ponovo izgradi projekat',
+    clean: 'Očisti projekat',
+  },
+  cancel: 'Otkaži build',
+  channel: '{action}: {target}',
+  configuration: 'Konfiguracija builda',
+  running: '{action}: {target}…',
+  succeeded: 'Build je uspeo',
+  failed: 'Build nije uspeo',
+  cancelled: 'Build je otkazan',
+  summary: 'greške: {errors}, upozorenja: {warnings} · {duration} s',
+  busy: 'Build je već u toku u ovoj kartici.',
+  noTarget: 'Otvorite rešenje ili projekat da biste ga izgradili.',
+  noSdk: '.NET SDK nije pronađen: instalirajte .NET 8 SDK ili noviji (dot.net) za build.',
+  startFailed: 'Nije moguće pokrenuti build',
+  showErrors: 'Prikaži listu grešaka',
+  errors: {
+    errors: { one: '{count} greška', few: '{count} greške', other: '{count} grešaka' },
+    warnings: { one: '{count} upozorenje', few: '{count} upozorenja', other: '{count} upozorenja' },
+    messages: { one: '{count} poruka', few: '{count} poruke', other: '{count} poruka' },
+    filter: 'Filtriraj listu',
+    list: 'Greške, upozorenja i poruke',
+    columns: {
+      code: 'Kod',
+      description: 'Opis',
+      project: 'Projekat',
+      file: 'Datoteka',
+      line: 'Linija',
+    },
+    severity: {
+      error: 'Greška',
+      warning: 'Upozorenje',
+      message: 'Poruka',
+    },
+    empty: 'Nema grešaka ni upozorenja.',
+    emptyHint: 'Izgradite rešenje ({key}): njegove greške i upozorenja se prikazuju ovde.',
+    running: 'Build je u toku…',
+    hidden: 'Filteri skrivaju sve.',
+    badge: 'greške: {errors}, upozorenja: {warnings} u poslednjem buildu',
+  },
+};

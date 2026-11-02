@@ -393,7 +393,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            'La liste en haut à gauche choisit le canal : une tâche, ou la génération. Son état suit : en cours, terminé, échec avec le code de sortie.',
+            'La liste en haut à gauche choisit le canal : une tâche, ou la [génération](#build). Son état suit : en cours, terminé, échec avec le code de sortie.',
             'Les **couleurs** des outils sont gardées, dans la palette de l’apparence ; les erreurs et avertissements sont teintés. Un emplacement `fichier:ligne:colonne` est un lien : un clic ouvre le fichier à cette ligne.',
             '**Filtrer** par niveau (tout, avertissements et erreurs, erreurs) ou par texte ; **suivre la fin** reprend le défilement automatique, mis en pause dès que vous remontez.',
             '**Effacer**, **copier** ou **enregistrer** la sortie dans un fichier ; la croix ferme le canal (et arrête sa tâche). {key:togglePanel} affiche ou ferme le panneau.',
@@ -402,6 +402,48 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'Les tâches appartiennent à leur [onglet d’espace de travail](#tabs) : fermer l’onglet les arrête, comme ses [terminaux](#terminal). Une commande interactive (qui attend une saisie) se lance plutôt dans un terminal.',
+        },
+      ],
+    },
+    build: {
+      title: 'Générer une solution .NET',
+      summary:
+        'Générer, regénérer ou nettoyer la solution ou un projet avec le SDK .NET, et retrouver les erreurs dans la liste d’erreurs.',
+      keywords:
+        'générer génération build rebuild regénérer clean nettoyer dotnet msbuild configuration debug release erreur erreurs avertissement liste d’erreurs projet solution sdk',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku génère avec le **SDK .NET** installé (`dotnet build`), sans Visual Studio. La sortie s’affiche dans le canal **Génération** du panneau Sortie ; les erreurs et avertissements remplissent la **liste d’erreurs**.',
+        },
+        { type: 'h', text: 'Lancer une génération' },
+        {
+          type: 'list',
+          items: [
+            '**Générer la solution** : {key:build}, ou la [palette de commandes](#commands), qui propose aussi **Regénérer**, **Nettoyer** et **Annuler la génération**.',
+            '**Un projet seul** : clic droit sur le projet dans l’[explorateur](#explorer) (ou sur la solution), puis Générer, Regénérer ou Nettoyer.',
+            '**Configuration** : la liste de la barre d’état (`Debug|Any CPU`, `Release|Any CPU`…), propre à chaque onglet.',
+            'Pendant la génération, la barre d’état montre sa progression ; à la fin, son résultat (erreurs, avertissements, durée). Un clic ouvre la liste d’erreurs.',
+          ],
+        },
+        { type: 'h', text: 'Liste d’erreurs' },
+        {
+          type: 'list',
+          items: [
+            'Comme dans Visual Studio : les boutons **erreurs**, **avertissements** et **messages** affichent ou masquent chaque gravité, avec leur nombre ; le champ filtre par texte.',
+            'Colonnes : code (`CS0246`, `CA1848`…), description, projet, fichier, ligne. Les erreurs viennent d’abord ; chacune n’apparaît qu’une fois, même répétée dans le résumé de MSBuild.',
+            'Un **clic** (ou **Entrée**) ouvre le fichier à la ligne et à la colonne de l’erreur ; les flèches parcourent la liste.',
+            'Dans l’explorateur, chaque projet porte le nombre de ses erreurs et avertissements de la dernière génération. La liste s’affiche d’elle-même quand une génération échoue.',
+          ],
+        },
+        { type: 'h', text: 'Sans SDK .NET' },
+        {
+          type: 'p',
+          text: 'Si aucun SDK n’est trouvé, la barre d’état l’indique et la génération explique qu’il faut installer le **SDK .NET 8** ou plus récent (dot.net). Le reste de Baku fonctionne sans.',
+        },
+        {
+          type: 'tip',
+          text: 'Les messages de MSBuild sont lus en anglais, avec les chemins complets, pour que chaque emplacement soit cliquable ; les scripts npm ont leur propre lecture ([tâches](#tasks)).',
         },
       ],
     },

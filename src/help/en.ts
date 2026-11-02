@@ -391,7 +391,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'The list at the top left chooses the channel: a task, or the build. Its state follows: running, done, failed with the exit code.',
+            'The list at the top left chooses the channel: a task, or the [build](#build). Its state follows: running, done, failed with the exit code.',
             'The **colours** of the tools are kept, in the palette of the appearance; errors and warnings are tinted. A `file:line:column` location is a link: a click opens the file at that line.',
             '**Filter** by level (all, warnings and errors, errors) or by text; **follow the end** resumes the automatic scrolling, paused as soon as you scroll up.',
             '**Clear**, **copy** or **save** the output to a file; the cross closes the channel (and stops its task). {key:togglePanel} shows or closes the panel.',
@@ -400,6 +400,48 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'Tasks belong to their [workspace tab](#tabs): closing the tab stops them, as its [terminals](#terminal). An interactive command (waiting for input) is better run in a terminal.',
+        },
+      ],
+    },
+    build: {
+      title: 'Build a .NET solution',
+      summary:
+        'Build, rebuild or clean the solution or a project with the .NET SDK, and find the errors in the Error List.',
+      keywords:
+        'build building rebuild clean dotnet msbuild configuration debug release error errors warning error list project solution sdk',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku builds with the installed **.NET SDK** (`dotnet build`), without Visual Studio. The output is shown in the **Build** channel of the Output panel; errors and warnings fill the **Error List**.',
+        },
+        { type: 'h', text: 'Start a build' },
+        {
+          type: 'list',
+          items: [
+            '**Build the solution**: {key:build}, or the [command palette](#commands), which also offers **Rebuild**, **Clean** and **Cancel the build**.',
+            '**One project**: right click on the project in the [Explorer](#explorer) (or on the solution), then Build, Rebuild or Clean.',
+            '**Configuration**: the list of the status bar (`Debug|Any CPU`, `Release|Any CPU`…), kept for each tab.',
+            'While building, the status bar shows the progress; at the end, the result (errors, warnings, duration). A click opens the Error List.',
+          ],
+        },
+        { type: 'h', text: 'Error List' },
+        {
+          type: 'list',
+          items: [
+            'As in Visual Studio: the **errors**, **warnings** and **messages** buttons show or hide each severity, with their count; the field filters by text.',
+            'Columns: code (`CS0246`, `CA1848`…), description, project, file, line. Errors come first; each one appears once, even when repeated in the summary of MSBuild.',
+            'A **click** (or **Enter**) opens the file at the line and column of the error; the arrows move through the list.',
+            'In the Explorer, each project shows the number of its errors and warnings in the last build. The list comes forward by itself when a build fails.',
+          ],
+        },
+        { type: 'h', text: 'Without a .NET SDK' },
+        {
+          type: 'p',
+          text: 'When no SDK is found, the status bar says so and the build explains that the **.NET 8 SDK** or newer must be installed (dot.net). The rest of Baku works without it.',
+        },
+        {
+          type: 'tip',
+          text: 'MSBuild messages are read in English, with full paths, so that every location is clickable; npm scripts have their own reading ([tasks](#tasks)).',
         },
       ],
     },

@@ -31,6 +31,7 @@ export const help = {
     togglePanel: 'Afficher ou fermer la Sortie',
     newTerminal: 'Nouveau terminal',
     findInFiles: 'Rechercher dans les fichiers',
+    build: 'Générer la solution',
     save: 'Enregistrer',
     closeTab: 'Fermer le fichier',
     newWorkspaceTab: 'Nouvel onglet d’espace de travail',
