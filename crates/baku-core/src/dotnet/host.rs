@@ -1,0 +1,235 @@
+//! A running workspace host: `dotnet Baku.WorkspaceHost.dll` started in the workspace root (so
+//! that its `global.json` chooses the SDK), stdin / stdout for the protocol, stderr kept for
+//! error reports. The host also stops by itself when its stdin closes (Baku gone).
+
+use std::collections::VecDeque;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::de::DeserializeOwned;
+use serde_json::{json, Value};
+
+use super::locate::quiet;
+use super::rpc::{RpcClient, RpcError, MSBUILD_UNAVAILABLE};
+use super::{DotnetInstall, EvaluateManyResult, EvaluateRequest, InitializeResult, LoadedSolution};
+use crate::{Error, ErrorCode};
+
+/// File name of the host, launched by `dotnet`.
+pub const HOST_DLL: &str = "Baku.WorkspaceHost.dll";
+
+/// Lines of stderr kept for error reports.
+const STDERR_LINES: usize = 40;
+
+/// First start: the runtime loads MSBuild and resolves the SDK (a few seconds when cold).
+const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
+
+pub struct HostProcess {
+    child: Mutex<Child>,
+    client: RpcClient,
+    stderr: Arc<Mutex<VecDeque<String>>>,
+    /// Directory the host was started in (workspace root).
+    pub cwd: PathBuf,
+    pub info: InitializeResult,
+}
+
+impl HostProcess {
+    /// Starts the host and initialises it. Fails with `dotnet-host-missing` when the DLL is not
+    /// there, `dotnet-sdk-missing` when MSBuild cannot be located, `dotnet-host-failed` else.
+    pub fn start(dotnet: &DotnetInstall, host_dll: &Path, cwd: &Path) -> Result<Self, Error> {
+        if !host_dll.is_file() {
+            return Err(
+                Error::new(ErrorCode::DotnetHostMissing).subject(host_dll.display().to_string())
+            );
+        }
+        let mut child = quiet(&mut Command::new(&dotnet.executable))
+            .arg(host_dll)
+            .current_dir(cwd)
+            // The host's MSBuild locator resolves the SDK of this installation.
+            .env("DOTNET_ROOT", &dotnet.root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| {
+                Error::new(ErrorCode::DotnetSdkMissing)
+                    .subject(dotnet.executable.display().to_string())
+                    .detail(e)
+            })?;
+        let (Some(stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            let _ = child.kill();
+            return Err(Error::new(ErrorCode::Internal).detail("host pipes unavailable"));
+        };
+
+        let tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
+        let lines = tail.clone();
+        let _ = std::thread::Builder::new()
+            .name("dotnet-host-stderr".into())
+            .spawn(move || {
+                for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                    if let Ok(mut lines) = lines.lock() {
+                        if lines.len() == STDERR_LINES {
+                            lines.pop_front();
+                        }
+                        lines.push_back(line);
+                    }
+                }
+            });
+
+        let mut host = Self {
+            child: Mutex::new(child),
+            client: RpcClient::new(Box::new(stdin), Box::new(stdout)),
+            stderr: tail,
+            cwd: cwd.to_owned(),
+            info: InitializeResult {
+                host_version: String::new(),
+                runtime_version: String::new(),
+                msbuild: None,
+                msbuild_error: None,
+            },
+        };
+        let info: InitializeResult = host.call(
+            "initialize",
+            json!({ "processId": std::process::id() }),
+            INITIALIZE_TIMEOUT,
+        )?;
+        if info.msbuild.is_none() {
+            host.stop();
+            return Err(Error::new(ErrorCode::DotnetSdkMissing).detail(
+                info.msbuild_error
+                    .unwrap_or_else(|| "MSBuild not found".into()),
+            ));
+        }
+        host.info = info;
+        Ok(host)
+    }
+
+    /// Still running and connected.
+    pub fn is_running(&self) -> bool {
+        !self.client.is_closed()
+            && self
+                .child
+                .lock()
+                .map(|mut c| matches!(c.try_wait(), Ok(None)))
+                .unwrap_or(false)
+    }
+
+    /// Last lines the host wrote on stderr.
+    pub fn stderr_tail(&self) -> String {
+        self.stderr
+            .lock()
+            .map(|l| l.iter().cloned().collect::<Vec<_>>().join("\n"))
+            .unwrap_or_default()
+    }
+
+    /// Request with a typed answer; protocol failures become structured errors.
+    pub fn call<T: DeserializeOwned>(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+    ) -> Result<T, Error> {
+        let value = self
+            .client
+            .request(method, params, timeout)
+            .map_err(|e| self.error(method, e))?;
+        serde_json::from_value(value).map_err(|e| {
+            Error::new(ErrorCode::DotnetHostFailed)
+                .subject(method.to_owned())
+                .detail(e)
+        })
+    }
+
+    fn error(&self, method: &str, error: RpcError) -> Error {
+        match error {
+            RpcError::Timeout => Error::new(ErrorCode::Timeout).subject("MSBuild"),
+            RpcError::Remote { code, message, .. } if code == MSBUILD_UNAVAILABLE => {
+                Error::new(ErrorCode::DotnetSdkMissing).detail(message)
+            }
+            RpcError::Remote { code, .. } if code == super::rpc::REQUEST_CANCELLED => {
+                Error::new(ErrorCode::Cancelled).subject(method.to_owned())
+            }
+            RpcError::Remote { message, .. } => Error::new(ErrorCode::DotnetHostFailed)
+                .subject(method.to_owned())
+                .detail(message),
+            RpcError::Closed | RpcError::Io(_) => {
+                // Give the stderr thread a moment to collect the last words of the host.
+                std::thread::sleep(Duration::from_millis(50));
+                let tail = self.stderr_tail();
+                Error::new(ErrorCode::DotnetHostFailed)
+                    .subject(method.to_owned())
+                    .detail(if tail.is_empty() {
+                        error.to_string()
+                    } else {
+                        tail
+                    })
+            }
+        }
+    }
+
+    /// Evaluates projects (`project/evaluateMany`); the timeout grows with the batch.
+    pub fn evaluate_many(
+        &self,
+        projects: &[EvaluateRequest],
+        solution_path: Option<&Path>,
+        configuration: Option<&str>,
+    ) -> Result<EvaluateManyResult, Error> {
+        let timeout = Duration::from_secs(60 + 10 * projects.len() as u64);
+        self.call(
+            "project/evaluateMany",
+            json!({
+                "projects": projects,
+                "solutionPath": solution_path,
+                "configuration": configuration,
+            }),
+            timeout,
+        )
+    }
+
+    /// Solution model of a `.sln` / `.slnx` (`solution/load`).
+    pub fn load_solution(&self, path: &Path) -> Result<LoadedSolution, Error> {
+        self.call(
+            "solution/load",
+            json!({ "path": path }),
+            Duration::from_secs(30),
+        )
+    }
+
+    /// Asks the host to stop (`shutdown`, `exit`), then kills it if it is still there after
+    /// two seconds. Called when the tab closes, when Baku exits, and on drop.
+    pub fn stop(&self) {
+        if !self.client.is_closed() {
+            let _ = self
+                .client
+                .request("shutdown", Value::Null, Duration::from_secs(2));
+            let _ = self.client.notify("exit", Value::Null);
+        }
+        let Ok(mut child) = self.child.lock() else {
+            return;
+        };
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < deadline {
+            if !matches!(child.try_wait(), Ok(None)) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
+impl Drop for HostProcess {
+    fn drop(&mut self) {
+        if let Ok(mut child) = self.child.lock() {
+            if matches!(child.try_wait(), Ok(None)) {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+}

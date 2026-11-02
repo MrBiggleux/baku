@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod dotnet_host;
 mod updater;
 
 use tauri::Manager;
@@ -31,6 +32,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // .NET workspace hosts, one per main tab (dotnet_host.rs).
+        .manage(dotnet_host::DotnetHosts::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             show_main(app.handle());
@@ -42,8 +45,18 @@ pub fn run() {
             commands::files_list,
             commands::update_check,
             commands::update_download,
-            commands::update_install
+            commands::update_install,
+            dotnet_host::dotnet_status,
+            dotnet_host::dotnet_evaluate_projects,
+            dotnet_host::dotnet_stop
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Baku");
+        .build(tauri::generate_context!())
+        .expect("error while building Baku")
+        .run(|app, event| {
+            // The hosts also stop by themselves when their stdin closes; this lets them say
+            // goodbye properly.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<dotnet_host::DotnetHosts>().stop_all();
+            }
+        });
 }

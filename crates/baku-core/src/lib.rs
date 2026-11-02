@@ -3,6 +3,7 @@
 //! Language-agnostic and performance-sensitive work lives here (workspace, solution parsing,
 //! search, tasks); the Tauri layer (`src-tauri`) only exposes it as commands.
 
+pub mod dotnet;
 pub mod error;
 pub mod files;
 pub mod workspace;

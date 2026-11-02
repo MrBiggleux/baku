@@ -1,0 +1,253 @@
+//! .NET workspace host per main tab (ADR 0009): started on the first evaluation of the tab, in
+//! the workspace root, stopped when the tab closes (`dotnet_stop`) and when Baku exits. The
+//! process, protocol and cache live in `baku_core::dotnet`; this module keeps one host per tab,
+//! finds `dotnet` (once) and the host DLL, and exposes the commands.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use baku_core::dotnet::{
+    locate, DotnetInstall, EvaluateRequest, EvaluatedProject, EvaluationCache, EvaluationKey,
+    HostProcess, MsbuildInfo, HOST_DLL,
+};
+use baku_core::{Error, ErrorCode};
+use serde::Serialize;
+use tauri::Manager;
+
+/// Host of a tab; locked while it starts, so that two evaluations of the same tab never start
+/// two hosts.
+type Slot = Arc<Mutex<Option<Arc<HostProcess>>>>;
+
+/// Hosts of the open tabs, and what is known of the machine.
+#[derive(Default)]
+pub struct DotnetHosts {
+    /// `dotnet` found on the machine, looked for once (`dotnet --list-sdks`).
+    install: OnceLock<Option<DotnetInstall>>,
+    /// One slot per tab.
+    tabs: Mutex<HashMap<String, Slot>>,
+}
+
+/// State of .NET for a tab (`dotnet_status`), shown in the status bar.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DotnetStatus {
+    /// A `dotnet` with at least one SDK was found.
+    pub sdk_found: bool,
+    pub dotnet_path: Option<String>,
+    /// Installed SDK versions, oldest first.
+    pub sdks: Vec<String>,
+    /// The host DLL is installed with Baku.
+    pub host_available: bool,
+    /// The host of this tab is running.
+    pub host_running: bool,
+    /// MSBuild of the running host.
+    pub msbuild: Option<MsbuildInfo>,
+}
+
+/// Result of `dotnet_evaluate_projects`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DotnetEvaluation {
+    /// One per requested project, in order.
+    pub projects: Vec<EvaluatedProject>,
+    /// MSBuild of the host, when it had to be started or was running.
+    pub msbuild: Option<MsbuildInfo>,
+    pub duration_ms: u64,
+}
+
+impl DotnetHosts {
+    fn install(&self) -> Option<&DotnetInstall> {
+        self.install.get_or_init(locate).as_ref()
+    }
+
+    fn slot(&self, tab_id: &str) -> Slot {
+        let mut tabs = self.tabs.lock().unwrap_or_else(|e| e.into_inner());
+        tabs.entry(tab_id.to_owned()).or_default().clone()
+    }
+
+    fn running(&self, tab_id: &str) -> Option<Arc<HostProcess>> {
+        let tabs = self.tabs.lock().unwrap_or_else(|e| e.into_inner());
+        let slot = tabs.get(tab_id)?.clone();
+        drop(tabs);
+        let host = slot.try_lock().ok()?.clone();
+        host.filter(|h| h.is_running())
+    }
+
+    /// Host of the tab, started in `cwd` if needed (restarted if it died or if the tab now
+    /// shows another workspace).
+    fn host(&self, tab_id: &str, cwd: &Path, host_dll: &Path) -> Result<Arc<HostProcess>, Error> {
+        let slot = self.slot(tab_id);
+        let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(host) = slot.as_ref() {
+            if host.is_running() && host.cwd == cwd {
+                return Ok(host.clone());
+            }
+            host.stop();
+        }
+        let install = self
+            .install()
+            .filter(|i| !i.sdks.is_empty())
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let host = Arc::new(HostProcess::start(install, host_dll, cwd)?);
+        log::info!(
+            "workspace host started for {tab_id} in {} (MSBuild {:?})",
+            cwd.display(),
+            host.info.msbuild.as_ref().map(|m| &m.version)
+        );
+        *slot = Some(host.clone());
+        Ok(host)
+    }
+
+    /// Stops the host of a tab (tab closed).
+    pub fn stop(&self, tab_id: &str) {
+        let slot = self
+            .tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(tab_id);
+        if let Some(host) = slot.and_then(|s| s.lock().ok()?.take()) {
+            host.stop();
+        }
+    }
+
+    /// Stops every host (Baku exits), in parallel: each one may take up to two seconds.
+    pub fn stop_all(&self) {
+        let tabs: Vec<_> = self
+            .tabs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .drain()
+            .collect();
+        let threads: Vec<_> = tabs
+            .into_iter()
+            .filter_map(|(_, slot)| slot.lock().ok()?.take())
+            .map(|host| std::thread::spawn(move || host.stop()))
+            .collect();
+        for thread in threads {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// `Baku.WorkspaceHost.dll`: `BAKU_WORKSPACE_HOST`, the bundled resources, or (development)
+/// `src-tauri/resources/dotnet`, filled by `npm run dotnet:build`.
+fn host_dll(app: &tauri::AppHandle) -> PathBuf {
+    if let Some(path) = std::env::var_os("BAKU_WORKSPACE_HOST") {
+        return PathBuf::from(path);
+    }
+    let bundled = app
+        .path()
+        .resource_dir()
+        .ok()
+        .map(|dir| dir.join("dotnet").join(HOST_DLL));
+    let development = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("resources")
+        .join("dotnet")
+        .join(HOST_DLL);
+    match bundled {
+        Some(path) if path.is_file() || !development.is_file() => path,
+        _ => development,
+    }
+}
+
+fn internal(e: impl std::fmt::Display) -> Error {
+    Error::new(ErrorCode::Internal).detail(e)
+}
+
+/// State of .NET for a tab; never starts the host (the first call looks for `dotnet`).
+#[tauri::command]
+pub async fn dotnet_status(app: tauri::AppHandle, tab_id: String) -> Result<DotnetStatus, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let hosts = app.state::<DotnetHosts>();
+        let install = hosts.install();
+        let running = hosts.running(&tab_id);
+        Ok(DotnetStatus {
+            sdk_found: install.is_some_and(|i| !i.sdks.is_empty()),
+            dotnet_path: install.map(|i| i.executable.display().to_string()),
+            sdks: install.map(|i| i.sdks.clone()).unwrap_or_default(),
+            host_available: host_dll(&app).is_file(),
+            host_running: running.is_some(),
+            msbuild: running.and_then(|h| h.info.msbuild.clone()),
+        })
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// MSBuild evaluation of projects of a solution (paths relative to its directory, or
+/// absolute): served from the disk cache when nothing changed, the rest by the tab's host,
+/// started if needed. Runs on the blocking pool; the UI calls it in batches, after start-up.
+#[tauri::command]
+pub async fn dotnet_evaluate_projects(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_paths: Vec<String>,
+    configuration: Option<String>,
+) -> Result<DotnetEvaluation, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let start = std::time::Instant::now();
+        let hosts = app.state::<DotnetHosts>();
+        let solution = PathBuf::from(&solution_path);
+        // A project opened alone is its own "solution": the root is its directory either way.
+        let root = solution.parent().map(Path::to_owned).unwrap_or_default();
+        let is_solution = solution
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("sln") || e.eq_ignore_ascii_case("slnx"));
+        let solution_ref = is_solution.then_some(solution.as_path());
+        let absolute: Vec<PathBuf> = project_paths.iter().map(|p| root.join(p)).collect();
+
+        let cache_dir = app
+            .path()
+            .app_cache_dir()
+            .map_err(internal)?
+            .join("msbuild");
+        let cache = EvaluationCache::new(cache_dir, hosts.install().map(DotnetInstall::sdk_dir));
+        let key = |i: usize| EvaluationKey {
+            project: &absolute[i],
+            solution: solution_ref,
+            configuration: configuration.as_deref(),
+            target_framework: None,
+        };
+
+        let mut projects: Vec<Option<EvaluatedProject>> = (0..project_paths.len())
+            .map(|i| cache.get(&key(i), &project_paths[i]))
+            .collect();
+        let missing: Vec<usize> = (0..projects.len())
+            .filter(|&i| projects[i].is_none())
+            .collect();
+        let mut msbuild = hosts.running(&tab_id).and_then(|h| h.info.msbuild.clone());
+        if !missing.is_empty() {
+            let host = hosts.host(&tab_id, &root, &host_dll(&app))?;
+            msbuild = host.info.msbuild.clone();
+            let requests: Vec<EvaluateRequest> = missing
+                .iter()
+                .map(|&i| EvaluateRequest {
+                    path: project_paths[i].clone(),
+                    ..Default::default()
+                })
+                .collect();
+            let result = host.evaluate_many(&requests, solution_ref, configuration.as_deref())?;
+            for (&i, evaluated) in missing.iter().zip(result.projects) {
+                cache.put(&key(i), &evaluated);
+                projects[i] = Some(evaluated);
+            }
+        }
+        Ok(DotnetEvaluation {
+            projects: projects.into_iter().flatten().collect(),
+            msbuild,
+            duration_ms: start.elapsed().as_millis() as u64,
+        })
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Stops the host of a tab (the tab was closed).
+#[tauri::command]
+pub async fn dotnet_stop(app: tauri::AppHandle, tab_id: String) -> Result<(), Error> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<DotnetHosts>().stop(&tab_id))
+        .await
+        .map_err(internal)
+}
