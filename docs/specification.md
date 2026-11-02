@@ -308,7 +308,10 @@ besides updates and opt-in AI, and each is disabled until configured.
 ## 11. Non-functional requirements
 
 - Cold start to interactive editor < 1 s (excluding language server warm-up).
-- Keystroke-to-render latency < 16 ms.
+- Keystroke-to-render: main-thread work per keystroke < 16 ms (p95) and the change painted
+  within the next two frames (≤ 33 ms p95 at 60 Hz). A strict < 16 ms end to end is not
+  measurable: a keystroke waits for the next display refresh even on an empty page (decided
+  2026-11-02, #41).
 - Opening a 100-project solution: explorer visible < 2 s, intelligence progressive.
 - Idle memory footprint well below Rider / Visual Studio (measure and track in CI).
 - Accessibility: high-contrast themes, hard focus, keyboard-only operation,

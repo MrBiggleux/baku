@@ -68,8 +68,8 @@ brackets):
 | Cold start → start page painted                 | 232 ms                  | < 1 s                           |
 | First file opened → highlighted (Monaco loaded) | 611 ms (585)            | (start-up + this: 0.84 s < 1 s) |
 | 50 000-line file opened                         | 1.25 s (1.28)           |                                 |
-| Keystroke-to-paint p50 / p95                    | 16.6 / 26 ms (20 / 104) | < 16 ms                         |
-| Frame work per key p95                          | 5.7 ms (19)             | < 16 ms                         |
+| Keystroke-to-paint p50 / p95                    | 16.6 / 26 ms (20 / 104) | ≤ 2 frames (≤ 33 ms p95) ✅     |
+| Frame work per key p95                          | 5.7 ms (19)             | < 16 ms ✅                      |
 | Long tasks while typing 200 keys                | 0 (22, ≈ 100 ms each)   |                                 |
 | Explorer of a 100-project solution              | 76 ms (42 rows)         | < 2 s                           |
 | Scrolling the 50 000-line file: frame p50 / p95 | 16.7 / 16.7 ms          | 60 fps                          |
@@ -129,7 +129,7 @@ for these 50 000 lines: vscode-textmate tokenises about 13 000 lines a second he
 too), its answers also cost the bracket pair parse of the lines they colour, a few ms per
 frame.
 
-**The < 16 ms p95 target is below what this measure can show.** The keystroke-to-paint
+**The former < 16 ms end-to-end target was below what this measure can show** (target redefined on 2026-11-02, specification §11 and ADR 0008 amendment). The keystroke-to-paint
 measure ends with the frame produced after the key; the same measure on a bare `<div>` of
 headless Chromium (nothing to render) gives p50 1.6 ms but p95 16.3 ms, since some keys wait
 for the next display refresh. Monaco's frame always waits for a refresh (p50 16.6 ms), so its
