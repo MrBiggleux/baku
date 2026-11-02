@@ -14,8 +14,18 @@
 // - Attached folders (issue #38): the server runs in the main root of the tab; a document of
 //   an attached folder (`@<id>/…`) is sent by its absolute path (`serverPath`), and absolute
 //   paths of the answers and diagnostics come back as locations (`fromServerPath`).
+// - TypeScript (issue #27): one server for the TypeScript and JavaScript languages of Monaco
+//   (`.component.ts` files included), per TypeScript root: the main root, and each attached
+//   folder with its own `tsconfig.json`, `jsconfig.json` or `package.json` (server key
+//   `typescript@<id>`, paths relative to the folder: `fromServerKeyPath`).
 import { backend } from '../lib/backend';
-import { fromServerPath, onDisk, serverPath } from '../lib/locations';
+import {
+  attachedFolderOf,
+  folderServerKey,
+  fromServerKeyPath,
+  onDisk,
+  serverPath,
+} from '../lib/locations';
 import { openLocation } from '../lib/navigation';
 import type { LspEvent } from '../lib/types';
 import { useEditors } from '../store/editors';
@@ -39,13 +49,20 @@ import {
   type LspDiagnostic,
   type Place,
 } from './lspConvert';
+import { detectLanguage } from './languages';
 import { monaco } from './monaco';
 import { applyTokenEdits, BAKU_LEGEND, mapTokens, type ServerLegend } from './semantic';
 
-/** Languages with a language server, and what their providers need before it runs. */
-const LANGUAGES: Record<
+/** Language servers, and what their providers need before they run. */
+const SERVERS: Record<
   string,
-  { completion: string[]; signature: string[]; retrigger: string[] }
+  {
+    completion: string[];
+    signature: string[];
+    retrigger: string[];
+    /** One server per attached folder that has one of these files at its root. */
+    projectFiles?: string[];
+  }
 > = {
   // Roslyn's trigger characters (its `initialize` answer), without `\`.
   csharp: {
@@ -53,17 +70,39 @@ const LANGUAGES: Record<
     signature: ['(', ',', '[', '<', '{'],
     retrigger: [')', ']', '>', '}'],
   },
+  // typescript-language-server's (its `initialize` answer).
+  typescript: {
+    completion: ['.', '"', "'", '/', '@', '<'],
+    signature: ['(', ',', '<'],
+    retrigger: [')'],
+    projectFiles: ['tsconfig.json', 'jsconfig.json', 'package.json'],
+  },
 };
 
-export const LSP_LANGUAGES: ReadonlySet<string> = new Set(Object.keys(LANGUAGES));
+/** Monaco language → its server. */
+const SERVER_OF: Record<string, string> = {
+  csharp: 'csharp',
+  typescript: 'typescript',
+  // Angular components: TypeScript for the server (templates are not in scope, issue #27).
+  'angular-ts': 'typescript',
+  typescriptreact: 'typescript',
+  javascript: 'typescript',
+  javascriptreact: 'typescript',
+};
+
+export const LSP_LANGUAGES: ReadonlySet<string> = new Set(Object.keys(SERVER_OF));
 
 interface Doc {
   tabId: string;
+  /** Main root of the tab. */
   root: string;
   /** Location of the document (`src/A.cs`, `@<id>/…` in an attached folder). */
   path: string;
-  /** Its path for the engine: the location, or absolute in an attached folder. */
+  /** Root of its server: the main root, or the attached folder of a `<language>@<id>` key. */
+  serverRoot: string;
+  /** Its path for the engine: relative to `serverRoot`, or absolute in an attached folder. */
   server: string;
+  /** Key of its server (`csharp`, `typescript`, `typescript@<id>`), the engine's `language`. */
   language: string;
   model: monaco.editor.ITextModel;
   /** `didOpen` answered: changes may be sent. */
@@ -110,7 +149,7 @@ function open(doc: Doc) {
       backend.lspOpen(
         doc.tabId,
         doc.language,
-        doc.root,
+        doc.serverRoot,
         workspace?.path ?? doc.root,
         doc.server,
         version,
@@ -125,7 +164,11 @@ function open(doc: Doc) {
         doc.pending = [];
         // Edited while the server started: the changes were not sent, open again.
         if (doc.model.getVersionId() !== version) open(doc);
-        else scheduleOutline(doc, 0);
+        else {
+          scheduleOutline(doc, 0);
+          // Monaco asked for the colours before the server had the document: again.
+          tokenRefresh.fire();
+        }
       },
       // Failed (no .NET, download refused…): the status bar says why.
       () => {},
@@ -147,22 +190,54 @@ function flush(doc: Doc) {
     .catch(() => {});
 }
 
+/** Attached folders with a project of their own, by language and folder path. */
+const ownProjects = new Map<string, Promise<boolean>>();
+
+/** The attached folder has one of `files` at its root (asked once). */
+function hasOwnProject(language: string, folder: string, files: string[]) {
+  const key = `${language}\n${folder}`;
+  let found = ownProjects.get(key);
+  if (!found) {
+    found = backend
+      .listFiles(folder, '', [], true)
+      .then((entries) => entries.some((e) => !e.isDir && files.includes(e.name)))
+      .catch(() => false);
+    ownProjects.set(key, found);
+  }
+  return found;
+}
+
+/** Server of a document: its key, its root and the document's path for the engine. */
+async function routeOf(root: string, path: string, server: string) {
+  const folder = attachedFolderOf(path);
+  const files = SERVERS[server].projectFiles;
+  if (folder && files && (await hasOwnProject(server, folder.path, files)))
+    return {
+      language: folderServerKey(server, folder.id),
+      serverRoot: folder.path,
+      server: path.slice(folder.id.length + 2),
+    };
+  return { language: server, serverRoot: root, server: serverPath(path) };
+}
+
 /** Attaches a document of a main tab to the server of its language (no-op for others). */
-export function attachDocument(
+export async function attachDocument(
   tabId: string,
   root: string,
   path: string,
   model: monaco.editor.ITextModel,
 ) {
-  const language = model.getLanguageId();
-  if (!LSP_LANGUAGES.has(language) || docs.has(model.uri.toString())) return;
-  registerLanguage(language);
+  const server = SERVER_OF[model.getLanguageId()];
+  if (!server || docs.has(model.uri.toString())) return;
+  registerLanguage(model.getLanguageId(), server);
+  const route = await routeOf(root, path, server);
+  // Closed meanwhile, or attached by a concurrent call.
+  if (model.isDisposed() || docs.has(model.uri.toString())) return;
   const doc: Doc = {
     tabId,
     root,
     path,
-    server: serverPath(path),
-    language,
+    ...route,
     model,
     opened: false,
     sent: 0,
@@ -283,7 +358,7 @@ async function ensureModels(doc: Doc, places: Place[]) {
         const { text } = await backend.readFile(...onDisk(doc.root, path));
         const uri = uriOf(doc.tabId, path);
         if (monaco.editor.getModel(uri)) return;
-        monaco.editor.createModel(text, doc.language, uri);
+        monaco.editor.createModel(text, detectLanguage(path).id, uri);
         peekModels.add(uri.toString());
       } catch {
         // Unreadable: Monaco shows the place without its text.
@@ -316,7 +391,7 @@ async function locations(
   const answer = await request(model, method, params, token);
   if (!doc || !answer) return null;
   const places = toPlaces(answer)
-    .map((p) => ({ ...p, path: fromServerPath(p.path) }))
+    .map((p) => ({ ...p, path: fromServerKeyPath(doc.language, p.path) }))
     .filter((p) => isRelative(p.path));
   await ensureModels(doc, places);
   return places.map((p) => ({ uri: uriOf(doc.tabId, p.path), range: p.range }));
@@ -388,7 +463,7 @@ function onEvent(event: LspEvent) {
   switch (event.kind) {
     case 'diagnostics': {
       const diagnostics = event.diagnostics as LspDiagnostic[];
-      const path = fromServerPath(event.path);
+      const path = fromServerKeyPath(event.language, event.path);
       const model = monaco.editor.getModel(uriOf(event.tabId, path));
       if (model && docs.has(model.uri.toString())) setMarkers(model, diagnostics);
       else pendingMarkers.set(docKey(event.tabId, path), diagnostics);
@@ -428,11 +503,11 @@ backend.onLspEvent(onEvent);
 
 const registered = new Set<string>();
 
-/** Registers the Monaco providers of a language, once. */
-function registerLanguage(language: string) {
+/** Registers the Monaco providers of a language (served by `server`), once. */
+function registerLanguage(language: string, server: string) {
   if (registered.has(language)) return;
   registered.add(language);
-  const triggers = LANGUAGES[language];
+  const triggers = SERVERS[server];
 
   monaco.languages.registerCompletionItemProvider(language, {
     triggerCharacters: triggers.completion,

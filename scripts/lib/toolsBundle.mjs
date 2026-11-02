@@ -9,6 +9,15 @@ const DOS_DATE = 0x00210000;
 
 const EXTENSIONS = { zip: 'zip', nupkg: 'nupkg', 'tar-gz': 'tar.gz' };
 
+/**
+ * Key of the archive of a platform in the manifest: the platform's own, else `any` (npm
+ * packages, one archive for every platform, as `ToolSpec::package_for` in tools.rs); `null`.
+ */
+export function packageKey(tool, platform) {
+  if (tool.platforms[platform]) return platform;
+  return tool.platforms.any ? 'any' : null;
+}
+
 /** Name of an archive in a bundle (same as `bundle_file_name` in tools.rs). */
 export function bundleFileName(tool, platform) {
   const pkg = tool.platforms[platform];

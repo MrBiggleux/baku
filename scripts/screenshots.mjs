@@ -458,6 +458,47 @@ scenarios.intelligence = async () => {
   await page.close();
 };
 
+// TypeScript (issue #27, simulated typescript-language-server): an Angular component of the
+// attached front-end, coloured by the server's semantic tokens (classes, interfaces,
+// functions, parameters, properties; declarations in bold, read-only symbols in their own
+// colour), with the completion list of an array and the details of the selected method; then
+// the same file in the light theme.
+scenarios.typescript = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    await item('contoso-ui').click();
+    await item('src').last().click();
+    await item('app').last().click();
+    await item('products').click();
+    await page.waitForTimeout(200);
+    await item('product-list.component.ts').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await tallBottom(page, 860);
+    await page
+      .locator('.statusbar .lsp-status[data-state="ready"]', { hasText: 'TypeScript' })
+      .waitFor();
+    await page.waitForTimeout(1200);
+    if (scheme === 'dark') {
+      const line = page.locator('.monaco-editor .view-line', { hasText: 'restock(product' });
+      await line.click();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('const low = this.items().f', { delay: 50 });
+      await page.locator('.monaco-editor .suggest-widget.visible').waitFor();
+      await page.keyboard.press('Control+Space');
+      await page.waitForTimeout(500);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowUp');
+      await page.waitForTimeout(700);
+    }
+    await shot(page, `typescript-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

@@ -66,16 +66,32 @@ pub struct ToolSpec {
     /// Major.minor of the .NET runtime it needs (`10.0`), if any.
     #[serde(default)]
     pub dotnet_runtime: Option<String>,
-    /// Archive per platform (`linux-x64`, `win-x64`, `osx-arm64`…).
+    /// Minimum version of Node.js it needs (`22.22.2`, its `engines.node`), if any.
+    #[serde(default)]
+    pub node_runtime: Option<String>,
+    /// Archive per platform (`linux-x64`, `win-x64`, `osx-arm64`…), or [`ANY_PLATFORM`] for
+    /// a tool that runs everywhere (an npm package).
     pub platforms: BTreeMap<String, ToolPackage>,
 }
+
+/// Platform key of an archive that runs on every platform (npm packages).
+pub const ANY_PLATFORM: &str = "any";
 
 impl ToolSpec {
     /// Package for the platform Baku runs on.
     pub fn package(&self) -> Result<&ToolPackage, Error> {
-        self.platforms
-            .get(current_platform())
+        self.package_for(current_platform())
+            .map(|(_, package)| package)
             .ok_or_else(|| Error::new(ErrorCode::ToolUnavailable).subject(&self.name))
+    }
+
+    /// Package of a platform and its key in the manifest: the platform's own archive, else
+    /// the one of every platform.
+    pub fn package_for(&self, platform: &str) -> Option<(&str, &ToolPackage)> {
+        self.platforms
+            .get_key_value(platform)
+            .or_else(|| self.platforms.get_key_value(ANY_PLATFORM))
+            .map(|(key, package)| (key.as_str(), package))
     }
 }
 
@@ -374,10 +390,10 @@ impl ToolStore {
             )
         };
         for spec in &manifest.tools {
-            let Some(package) = spec.platforms.get(platform) else {
+            let Some((key, package)) = spec.package_for(platform) else {
                 continue;
             };
-            let name = bundle_file_name(spec, platform, package.archive);
+            let name = bundle_file_name(spec, key, package.archive);
             let mut report = |p: InstallProgress| progress(&spec.name, p);
             match zip.as_mut() {
                 None => {
@@ -603,6 +619,7 @@ mod tests {
             source: String::new(),
             entry: "bin/Demo.dll".into(),
             dotnet_runtime: None,
+            node_runtime: None,
             platforms,
         }
     }
@@ -784,6 +801,45 @@ mod tests {
             assert!(package.url.starts_with("https://"), "{platform}");
             assert!(package.root.ends_with(platform), "{platform}");
         }
+        // npm packages: one archive for every platform, unpacked from `package/`.
+        for name in ["typescript-language-server", "typescript"] {
+            let spec = manifest.get(name).expect(name);
+            let (key, package) = spec.package_for("win-arm64").expect(name);
+            assert_eq!(key, ANY_PLATFORM);
+            assert_eq!(package.archive, ArchiveKind::TarGz);
+            assert_eq!(package.root, "package");
+            assert_eq!(package.sha256.len(), 64, "{name}");
+            assert!(spec.package().is_ok());
+        }
+        assert!(manifest
+            .get("typescript-language-server")
+            .and_then(|s| s.node_runtime.as_deref())
+            .is_some());
+    }
+
+    #[test]
+    fn imports_an_archive_of_every_platform_from_a_bundle() {
+        let data = zip_bytes(&[("bin/Demo.dll", b"dll")]);
+        let mut spec = spec(&data, ArchiveKind::Zip, "");
+        let package = spec.platforms.pop_first().unwrap().1;
+        spec.platforms.insert(ANY_PLATFORM.into(), package);
+        let manifest = Manifest {
+            tools: vec![spec.clone()],
+        };
+        let name = bundle_file_name(&spec, ANY_PLATFORM, ArchiveKind::Zip);
+        assert_eq!(name, "demo-1.2.3-any.zip");
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(temp.path().join(&name), &data).unwrap();
+        let store = ToolStore::new(temp.path().join("tools"));
+        let names = store
+            .import_bundle(
+                &manifest,
+                temp.path(),
+                &mut |_, _| {},
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        assert_eq!(names, ["demo"]);
     }
 
     /// Real installation of the pinned Roslyn LS from a local copy of its nupkg:

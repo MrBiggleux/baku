@@ -20,7 +20,8 @@
  *     keyword, control (flow keywords), string, number, comment, type, interface, struct,
  *     enum, function, method, variable, parameter, property, namespace, operator,
  *     punctuation, tag, attribute, constant, regexp, escape, deprecated (struck through by
- *     the editor), key (JSON / YAML keys), path
+ *     the editor), key (JSON / YAML keys), path, readonly (read-only variables and properties
+ *     of the semantic tokens: `const`, `readonly`)
  *   --editor-*                                editor chrome: bg, line-highlight, selection,
  *     gutter, line-number, cursor, whitespace, indent-guide, bracket-match
  *   --ansi-*, --ansi-bright-*                 the 16 colours of the terminal (black, red, green,
@@ -144,9 +145,10 @@
   --syn-enum: #e8c46a;
   --syn-function: #86b4ff;
   --syn-method: #86b4ff;
-  --syn-variable: #e6e3f0;
+  --syn-variable: #eedcb8;
   --syn-parameter: #f0b8a0;
   --syn-property: #9bd7ff;
+  --syn-readonly: #d8c9ff;
   --syn-namespace: #c9c3dc;
   --syn-operator: #b9b3cc;
   --syn-punctuation: #a29cb8;
@@ -218,6 +220,7 @@
   --syn-variable: #a9b7c6;
   --syn-parameter: #a9b7c6;
   --syn-property: #9876aa;
+  --syn-readonly: #9876aa;
   --syn-namespace: #a9b7c6;
   --syn-operator: #a9b7c6;
   --syn-punctuation: #cc7832;
@@ -288,6 +291,7 @@
   --syn-variable: #e06c75;
   --syn-parameter: #e06c75;
   --syn-property: #e06c75;
+  --syn-readonly: #e06c75;
   --syn-namespace: #e5c07b;
   --syn-operator: #56b6c2;
   --syn-punctuation: #abb2bf;
@@ -359,6 +363,7 @@
   --syn-variable: #d8dee9;
   --syn-parameter: #d8dee9;
   --syn-property: #d8dee9;
+  --syn-readonly: #d8dee9;
   --syn-namespace: #8fbcbb;
   --syn-operator: #81a1c1;
   --syn-punctuation: #eceff4;
@@ -429,6 +434,7 @@
   --syn-variable: #268bd2;
   --syn-parameter: #839496;
   --syn-property: #839496;
+  --syn-readonly: #268bd2;
   --syn-namespace: #b58900;
   --syn-operator: #859900;
   --syn-punctuation: #839496;
@@ -499,6 +505,7 @@
   --syn-variable: #e6edf3;
   --syn-parameter: #ffa657;
   --syn-property: #79c0ff;
+  --syn-readonly: #79c0ff;
   --syn-namespace: #ffa657;
   --syn-operator: #ff7b72;
   --syn-punctuation: #e6edf3;
@@ -569,6 +576,7 @@
   --syn-variable: #9cdcfe;
   --syn-parameter: #9cdcfe;
   --syn-property: #dcdcdc;
+  --syn-readonly: #4fc1ff;
   --syn-namespace: #dcdcdc;
   --syn-operator: #b4b4b4;
   --syn-punctuation: #b4b4b4;
@@ -638,9 +646,10 @@
   --syn-enum: #8a6200;
   --syn-function: #2457c5;
   --syn-method: #2457c5;
-  --syn-variable: #1d1a2b;
+  --syn-variable: #74430f;
   --syn-parameter: #9b3d6e;
   --syn-property: #1f5f99;
+  --syn-readonly: #4b3c9e;
   --syn-namespace: #4f4866;
   --syn-operator: #4f4866;
   --syn-punctuation: #5c5672;
@@ -711,6 +720,7 @@
   --syn-variable: #080808;
   --syn-parameter: #080808;
   --syn-property: #871094;
+  --syn-readonly: #871094;
   --syn-namespace: #080808;
   --syn-operator: #080808;
   --syn-punctuation: #080808;
@@ -781,6 +791,7 @@
   --syn-variable: #1f2328;
   --syn-parameter: #953800;
   --syn-property: #0550ae;
+  --syn-readonly: #0550ae;
   --syn-namespace: #953800;
   --syn-operator: #cf222e;
   --syn-punctuation: #1f2328;
@@ -851,6 +862,7 @@
   --syn-variable: #268bd2;
   --syn-parameter: #657b83;
   --syn-property: #657b83;
+  --syn-readonly: #268bd2;
   --syn-namespace: #b58900;
   --syn-operator: #859900;
   --syn-punctuation: #657b83;
@@ -921,6 +933,7 @@
   --syn-variable: #1f377f;
   --syn-parameter: #1f377f;
   --syn-property: #000000;
+  --syn-readonly: #0070c1;
   --syn-namespace: #000000;
   --syn-operator: #000000;
   --syn-punctuation: #000000;
@@ -1020,6 +1033,7 @@
   --syn-variable: #ffffff;
   --syn-parameter: #ffc9a8;
   --syn-property: #b3e5ff;
+  --syn-readonly: #ffffff;
   --syn-namespace: #e6e6e6;
   --syn-operator: #ffffff;
   --syn-punctuation: #e6e6e6;
@@ -1103,6 +1117,7 @@
   --syn-variable: #000000;
   --syn-parameter: #8a2b00;
   --syn-property: #003f7a;
+  --syn-readonly: #000000;
   --syn-namespace: #2a2a2a;
   --syn-operator: #000000;
   --syn-punctuation: #1f1f1f;

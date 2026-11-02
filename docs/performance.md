@@ -183,3 +183,37 @@ After the first load the server restores the project itself (`Restore` progress,
 here) and loads it again: `projectInitializationComplete` comes a second time, and Baku pulls
 the diagnostics of the open documents again. Installing the pinned package from its nupkg
 (66 MB, SHA-256, unpacking 125 files / 154 MB) takes about 5 s in a debug build.
+
+## TypeScript / JavaScript server (typescript-language-server, issue #27)
+
+```bash
+# Downloads the pinned tools into the folder first (registry.npmjs.org, SHA-256 checked);
+# needs Node.js 22.22.2 or newer:
+BAKU_TOOLS_DIR=/tmp/baku-tools BAKU_TOOLS_DOWNLOAD=1 \
+  cargo test -p baku-core --test typescript -- --nocapture
+```
+
+The integration test (`crates/baku-core/tests/typescript.rs`) opens a temporary project with a
+`tsconfig.json` through the LSP manager: completion after `[].` (and its resolution), definition
+of a function of another file, hover, semantic tokens, a type error typed through an
+incremental change until its diagnostic is published, an auto-import (`additionalTextEdits` of a
+resolved item), then the server of an attached folder with its own `tsconfig.json` (key
+`typescript@ui`, paths relative to the folder).
+
+2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz), typescript-language-server 6.0.2 with
+TypeScript 6.0.3 on Node.js 22.23.4, debug build; three runs:
+
+| Step                                                             | Time          |
+| ---------------------------------------------------------------- | ------------- |
+| Download + check + unpack: server (0.5 MB) / TypeScript (4.5 MB) | 0.19 / 0.52 s |
+| Process start + `initialize` answered                            | 0.12–0.13 s   |
+| First completion after `[].` (loads the project)                 | 0.81–0.90 s   |
+| Next completion                                                  | 6–7 ms        |
+| Definition in another file                                       | 9–10 ms       |
+| Diagnostic of a typed error (published by the server)            | 0.38–0.39 s   |
+| Server of an attached folder: start + tokens + definition        | 0.65–0.74 s   |
+| `shutdown` + `exit`                                              | 0.02 s        |
+
+Ten times faster to start than Roslyn: nothing to evaluate, `tsserver` loads the project of the
+first file it is asked about. A definition asked before anything else on a new server answers
+`[]` (the project is not loaded yet); the editor asks for the symbols and the colours first.

@@ -30,6 +30,8 @@ export const errors = {
     'Le fichier téléchargé de {subject} ne correspond pas à la version attendue : il n’a pas été installé.',
   'tool-unavailable': '{subject} n’est pas disponible pour ce système.',
   'lsp-failed': 'Le serveur de langage {subject} a échoué.',
+  'node-missing':
+    'Le serveur TypeScript / JavaScript demande Node.js {subject} ou plus récent : installez-le (nodejs.org) puis redémarrez le serveur.',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -62,5 +64,6 @@ export const errors = {
       'Le fichier téléchargé ne correspond pas à la version attendue : il n’a pas été installé.',
     'tool-unavailable': 'Outil indisponible pour ce système.',
     'lsp-failed': 'Le serveur de langage a échoué.',
+    'node-missing': 'Node.js introuvable ou trop ancien : installez la version LTS (nodejs.org).',
   },
 };

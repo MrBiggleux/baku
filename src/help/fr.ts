@@ -252,11 +252,11 @@ export const fr: HelpContent = {
       ],
     },
     intelligence: {
-      title: 'Aide à la saisie (C#)',
+      title: 'Aide à la saisie (C#, TypeScript)',
       summary:
-        'Complétion, infobulles, signatures, navigation et diagnostics du serveur de langage C#.',
+        'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C# et TypeScript / JavaScript.',
       keywords:
-        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références symboles diagnostic erreur avertissement roslyn serveur de langage lsp téléchargement hors ligne',
+        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne',
       blocks: [
         {
           type: 'p',
@@ -271,7 +271,7 @@ export const fr: HelpContent = {
             '**Aller à la définition** : {key:goToDefinition} ou {key:mod}+clic, même dans un autre fichier ; {key:peekDefinition} l’affiche dans un aperçu.',
             '**Implémentations** : {key:goToImplementation} ; **références** : {key:findReferences}, dans un aperçu d’où l’on ouvre chaque fichier.',
             '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
-            'Les types, méthodes, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette.',
+            'Les types, fonctions, méthodes, variables, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette ; les **déclarations** sont en gras et les symboles en **lecture seule** (`const`, `readonly`) ont leur propre couleur.',
           ],
         },
         { type: 'h', text: 'Première utilisation' },
@@ -282,6 +282,23 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'Roslyn demande le **SDK .NET 10** (au moins son runtime) : sans lui, la barre d’état le signale et l’éditeur garde la coloration seule. Les projets peuvent viser une version plus ancienne de .NET.',
+        },
+        { type: 'h', text: 'TypeScript et JavaScript' },
+        {
+          type: 'p',
+          text: 'Le premier fichier `.ts`, `.tsx`, `.js` ou `.jsx` d’un onglet (y compris les `.component.ts` d’Angular) démarre **typescript-language-server** (licence Apache 2.0) sur le **Node.js** de la machine. Il utilise le TypeScript de l’espace de travail (`node_modules/typescript`) s’il y en a un, comme VS Code, sinon celui que Baku télécharge (environ 5 Mo depuis le registre npm, vérifié de la même façon).',
+        },
+        {
+          type: 'list',
+          items: [
+            'Un **dossier rattaché** qui a son propre `tsconfig.json`, `jsconfig.json` ou `package.json` a son propre serveur, nommé d’après lui dans la barre d’état : ses fichiers sont vérifiés avec ses réglages et son TypeScript.',
+            'La complétion propose les exports des autres fichiers et paquets : en choisir un ajoute son `import`.',
+            'Les templates Angular (`.html`, `template` en ligne) gardent leur coloration ; leur propre serveur de langage viendra plus tard.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Le serveur demande **Node.js 22.22.2** ou plus récent (une version LTS de nodejs.org) : sans lui, la barre d’état le signale ; une fois Node.js installé, cliquer sur l’élément redémarre le serveur.',
         },
         { type: 'h', text: 'Sans accès à internet' },
         {

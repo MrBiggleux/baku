@@ -7,7 +7,9 @@
 //! - `manager`: the servers of all tabs, started lazily, restarted with a backoff after a
 //!   crash, stopped with their tab;
 //! - `roslyn`: the C# server (Roslyn LS) and its non-standard handshake (`solution/open`,
-//!   `project/open`, `workspace/projectInitializationComplete`).
+//!   `project/open`, `workspace/projectInitializationComplete`);
+//! - `typescript`: the TypeScript / JavaScript server (`typescript-language-server` on the
+//!   system Node.js), one per TypeScript root of a tab (server keys `typescript@<folder>`).
 //!
 //! The UI (src/editor/lsp.ts) converts between LSP and Monaco; this module forwards the
 //! requests as they are, adding the document URI and a relative `path` next to every URI of
@@ -16,6 +18,7 @@
 mod manager;
 pub mod roslyn;
 mod server;
+pub mod typescript;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,7 +29,7 @@ use serde_json::Value;
 use crate::tools::InstallProgress;
 use crate::Error;
 
-pub use manager::{LspManager, StartRequest, Starter};
+pub use manager::{base_language, LspManager, StartRequest, Starter};
 pub use server::{LanguageServer, ServerConfig};
 
 /// Life of a language server, shown in the status bar.

@@ -1,12 +1,23 @@
 /*
  * Demo engine: a simulated C# language server, for the screenshots and the development of
- * the Monaco bridge (src/editor/lsp.ts) in a browser. It answers like Roslyn LS (LSP shapes,
+ * the Monaco bridge (src/editor/lsp.ts) in a browser; TypeScript is simulated by
+ * demoTypescript.ts (server keys `typescript` and `typescript@<folder id>`). It answers like Roslyn LS (LSP shapes,
  * Roslyn's token legend) from small tables about the Contoso.Shop demo files: completion of
  * the members of `orders`, `order`, `logger`…, hover, signatures, definitions in the other
  * demo files, symbols, semantic tokens, and diagnostics recomputed after each change.
  * Only depends on types (ENGINE_DEPENDENCIES, vite.config.ts).
  */
 import type { LspEvent, LspTextChange, ToolStatus } from '../types';
+import {
+  tsCompletion,
+  tsDeclarations,
+  tsDiagnostics,
+  tsHover,
+  tsSemanticTokens,
+  tsSignatureHelp,
+  tsSymbols,
+  TS_LEGEND,
+} from './demoTypescript';
 
 interface Position {
   line: number;
@@ -19,11 +30,15 @@ interface Range {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Open documents by `tab\npath`; servers by `tab\nlanguage`. */
-const docs = new Map<string, { text: string; root: string }>();
+/** Open documents by `tab\nkey\npath`; servers by `tab\nkey`. */
+const docs = new Map<string, { text: string; root: string; typescript: boolean }>();
 const servers = new Map<string, Promise<void>>();
 const listeners = new Set<(event: LspEvent) => void>();
-let downloaded = false;
+const downloaded = new Set<string>();
+
+/** Language of a server key (`typescript@ui` → `typescript`). */
+const languageOf = (key: string) => key.split('@')[0];
+const docKey = (tabId: string, key: string, path: string) => `${tabId}\n${key}\n${path}`;
 
 const emit = (event: LspEvent) => listeners.forEach((listener) => listener(event));
 
@@ -462,11 +477,16 @@ function signatureHelp(text: string, offset: number) {
 }
 
 function scheduleDiagnostics(tabId: string, language: string, path: string) {
-  const key = `${tabId}\n${path}`;
   setTimeout(() => {
-    const doc = docs.get(key);
+    const doc = docs.get(docKey(tabId, language, path));
     if (doc)
-      emit({ kind: 'diagnostics', tabId, language, path, diagnostics: demoDiagnostics(doc.text) });
+      emit({
+        kind: 'diagnostics',
+        tabId,
+        language,
+        path,
+        diagnostics: doc.typescript ? tsDiagnostics(doc.text) : demoDiagnostics(doc.text),
+      });
   }, 350);
 }
 
@@ -476,17 +496,49 @@ function startServer(tabId: string, language: string): Promise<void> {
   let started = servers.get(key);
   if (!started) {
     started = (async () => {
+      const typescript = languageOf(language) === 'typescript';
       const state = (state: 'downloading' | 'starting' | 'loading' | 'ready', extra = {}) =>
         emit({
           kind: 'state',
           tabId,
           language,
           state,
-          server: 'Roslyn',
+          server: typescript ? 'TypeScript' : 'Roslyn',
           restarted: false,
           ...extra,
         });
-      if (!downloaded) {
+      if (typescript) {
+        // typescript-language-server, then TypeScript itself (first use only).
+        for (const [server, total] of [
+          ['TypeScript Language Server', 517_038],
+          ['TypeScript', 4_515_854],
+        ] as const)
+          for (let i = 0; i <= 4 && !downloaded.has('typescript'); i++) {
+            state('downloading', {
+              server,
+              download: { phase: 'download', received: Math.round((total * i) / 4), total },
+            });
+            await sleep(60);
+          }
+        downloaded.add('typescript');
+        state('starting');
+        await sleep(200);
+        state('ready');
+        const progress = (done: boolean) =>
+          emit({
+            kind: 'progress',
+            tabId,
+            language,
+            token: 'init',
+            title: 'Initializing JS/TS language features…',
+            done,
+          });
+        progress(false);
+        await sleep(300);
+        progress(true);
+        return;
+      }
+      if (!downloaded.has('csharp')) {
         const total = 66_639_284;
         for (let i = 0; i <= 8; i++) {
           state('downloading', {
@@ -495,7 +547,7 @@ function startServer(tabId: string, language: string): Promise<void> {
           });
           await sleep(90);
         }
-        downloaded = true;
+        downloaded.add('csharp');
       }
       state('starting');
       await sleep(250);
@@ -523,6 +575,48 @@ function startServer(tabId: string, language: string): Promise<void> {
   return started;
 }
 
+/** A request about a TypeScript document (demoTypescript.ts). */
+async function typescriptRequest(
+  doc: { text: string; root: string },
+  path: string,
+  method: string,
+  offset: number,
+) {
+  const { word, start } = wordAt(doc.text, offset);
+  switch (method) {
+    case 'textDocument/completion':
+      return tsCompletion(doc.text, offset);
+    case 'textDocument/hover': {
+      const contents = tsHover(word);
+      return contents ? { contents, range: rangeOf(doc.text, start, word.length) } : null;
+    }
+    case 'textDocument/signatureHelp':
+      return tsSignatureHelp(doc.text, offset);
+    case 'textDocument/definition':
+    case 'textDocument/implementation': {
+      for (const target of tsDeclarations(word)) {
+        const location = await locationOf(doc.root, target);
+        if (location) return [location];
+      }
+      return [];
+    }
+    case 'textDocument/references':
+      return word
+        ? [...doc.text.matchAll(new RegExp(`\\b${word}\\b`, 'g'))].map((m) => ({
+            uri: `file://${doc.root}/${path}`,
+            path,
+            range: rangeOf(doc.text, m.index, word.length),
+          }))
+        : [];
+    case 'textDocument/documentSymbol':
+      return tsSymbols(doc.text);
+    case 'textDocument/semanticTokens/full':
+      return { data: tsSemanticTokens(doc.text) };
+    default:
+      return null;
+  }
+}
+
 export const demoLsp = {
   async open(
     tabId: string,
@@ -531,26 +625,36 @@ export const demoLsp = {
     path: string,
     text: string,
   ): Promise<void> {
-    if (language !== 'csharp') return;
-    docs.set(`${tabId}\n${path}`, { text, root });
+    const typescript = languageOf(language) === 'typescript';
+    if (language !== 'csharp' && !typescript) return;
+    docs.set(docKey(tabId, language, path), { text, root, typescript });
     await startServer(tabId, language);
     scheduleDiagnostics(tabId, language, path);
   },
   async change(tabId: string, language: string, path: string, changes: LspTextChange[]) {
-    const doc = docs.get(`${tabId}\n${path}`);
+    const doc = docs.get(docKey(tabId, language, path));
     if (!doc) return;
     doc.text = applyChanges(doc.text, changes);
     scheduleDiagnostics(tabId, language, path);
   },
-  async close(tabId: string, path: string) {
-    docs.delete(`${tabId}\n${path}`);
+  async close(tabId: string, language: string, path: string) {
+    docs.delete(docKey(tabId, language, path));
   },
-  async request(tabId: string, path: string | null, method: string, params: unknown) {
-    const doc = path ? docs.get(`${tabId}\n${path}`) : undefined;
+  async request(
+    tabId: string,
+    language: string,
+    path: string | null,
+    method: string,
+    params: unknown,
+  ) {
+    const doc = path ? docs.get(docKey(tabId, language, path)) : undefined;
     const p = (params ?? {}) as { position?: Position; data?: { label: string; detail: string } };
     if (method === 'completionItem/resolve') {
-      const item = params as { label: string; data?: { detail: string } };
-      const doc = HOVERS[item.label]?.[1];
+      const item = params as {
+        label: string;
+        data?: { detail: string; documentation?: string };
+      };
+      const doc = item.data?.documentation ?? HOVERS[item.label]?.[1];
       return {
         ...item,
         detail: item.data?.detail,
@@ -559,6 +663,7 @@ export const demoLsp = {
     }
     if (!doc || !path) return null;
     const offset = p.position ? offsetAt(doc.text, p.position) : 0;
+    if (doc.typescript) return typescriptRequest(doc, path, method, offset);
     switch (method) {
       case 'textDocument/completion':
         return completion(doc.text, offset);
@@ -603,7 +708,22 @@ export const demoLsp = {
     }
   },
   capabilities(tabId: string, language: string) {
-    if (language !== 'csharp' || !servers.has(`${tabId}\n${language}`)) return null;
+    if (!servers.has(`${tabId}\n${language}`)) return null;
+    if (languageOf(language) === 'typescript')
+      return {
+        completionProvider: {
+          triggerCharacters: ['.', '"', "'", '/', '@', '<'],
+          resolveProvider: true,
+        },
+        signatureHelpProvider: { triggerCharacters: ['(', ',', '<'], retriggerCharacters: [')'] },
+        hoverProvider: true,
+        definitionProvider: true,
+        implementationProvider: true,
+        referencesProvider: true,
+        documentSymbolProvider: true,
+        semanticTokensProvider: { legend: TS_LEGEND, full: true, range: true },
+      };
+    if (language !== 'csharp') return null;
     return {
       completionProvider: { triggerCharacters: ['.', '<', '"'], resolveProvider: true },
       signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] },
@@ -621,7 +741,8 @@ export const demoLsp = {
   },
   async restart(tabId: string, language: string) {
     servers.delete(`${tabId}\n${language}`);
-    emit({ kind: 'state', tabId, language, state: 'stopped', server: 'Roslyn', restarted: false });
+    const server = languageOf(language) === 'typescript' ? 'TypeScript' : 'Roslyn';
+    emit({ kind: 'state', tabId, language, state: 'stopped', server, restarted: false });
   },
   async stop(tabId: string) {
     for (const key of [...servers.keys()]) if (key.startsWith(`${tabId}\n`)) servers.delete(key);
@@ -638,9 +759,27 @@ export const demoLsp = {
         displayName: 'Roslyn Language Server',
         version: '5.13.0-1.26514.10',
         license: 'MIT',
-        installed: downloaded,
+        installed: downloaded.has('csharp'),
         available: true,
         size: 66_639_284,
+      },
+      {
+        name: 'typescript-language-server',
+        displayName: 'TypeScript Language Server',
+        version: '6.0.2',
+        license: 'Apache-2.0 AND MIT',
+        installed: downloaded.has('typescript'),
+        available: true,
+        size: 517_038,
+      },
+      {
+        name: 'typescript',
+        displayName: 'TypeScript',
+        version: '6.0.3',
+        license: 'Apache-2.0',
+        installed: downloaded.has('typescript'),
+        available: true,
+        size: 4_515_854,
       },
     ];
   },

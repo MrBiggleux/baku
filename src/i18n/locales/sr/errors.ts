@@ -29,6 +29,8 @@ export const errors: Messages['errors'] = {
   'tool-checksum': 'Preuzeti fajl za {subject} ne odgovara očekivanoj verziji: nije instaliran.',
   'tool-unavailable': '{subject} nije dostupan za ovaj sistem.',
   'lsp-failed': 'Jezički server {subject} nije uspeo.',
+  'node-missing':
+    'TypeScript / JavaScript server traži Node.js {subject} ili noviji: instalirajte ga (nodejs.org), pa ponovo pokrenite server.',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -57,5 +59,6 @@ export const errors: Messages['errors'] = {
     'tool-checksum': 'Preuzeti fajl ne odgovara očekivanoj verziji: nije instaliran.',
     'tool-unavailable': 'Alat nije dostupan za ovaj sistem.',
     'lsp-failed': 'Jezički server nije uspeo.',
+    'node-missing': 'Node.js nije pronađen ili je prestar: instalirajte LTS verziju (nodejs.org).',
   },
 };

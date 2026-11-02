@@ -1,6 +1,8 @@
-//! The language servers of all main tabs (ADR 0009): one per tab and language, started on
+//! The language servers of all main tabs (ADR 0009): one per tab and server key, started on
 //! the first document of that language, restarted after a crash (with a growing delay, at
-//! most five times in three minutes), stopped when the tab closes.
+//! most five times in three minutes), stopped when the tab closes. The key is the language
+//! (`csharp`), or `<language>@<folder id>` for a server rooted in an attached folder
+//! (`typescript@ui`, issue #27): the starter of the language prepares both.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -25,6 +27,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// What a starter needs to prepare a server.
 pub struct StartRequest {
     pub tab_id: String,
+    /// Key of the server (`typescript`, `typescript@ui`): see [`ServerConfig::key`].
     pub language: String,
     /// Workspace root (folder).
     pub root: PathBuf,
@@ -40,6 +43,12 @@ pub type Starter =
     Arc<dyn Fn(&StartRequest, &EventSink) -> Result<ServerConfig, Error> + Send + Sync>;
 
 type Key = (String, String);
+
+/// Language of a server key: `typescript@ui` → `typescript` (the server of an attached
+/// folder), `csharp` → `csharp`.
+pub fn base_language(key: &str) -> &str {
+    key.split_once('@').map_or(key, |(language, _)| language)
+}
 
 #[derive(Default)]
 struct Slot {
@@ -79,9 +88,9 @@ impl LspManager {
         }
     }
 
-    /// Languages with a server.
+    /// Languages with a server (or server keys of such a language).
     pub fn supports(&self, language: &str) -> bool {
-        self.inner.starters.contains_key(language)
+        self.inner.starters.contains_key(base_language(language))
     }
 
     fn slot(&self, tab_id: &str, language: &str) -> Arc<Mutex<Slot>> {
@@ -130,7 +139,7 @@ impl LspManager {
         let starter = self
             .inner
             .starters
-            .get(language)
+            .get(base_language(language))
             .ok_or_else(|| Error::new(ErrorCode::NotFound).subject(language))?
             .clone();
         let slot = self.slot(tab_id, language);
@@ -162,7 +171,33 @@ impl LspManager {
         }
         slot.root = root.to_owned();
         slot.workspace = workspace.to_owned();
+        self.retire_other_workspaces(tab_id, language, workspace);
         self.start(&mut slot, tab_id, language, &starter, false)
+    }
+
+    /// Stops the servers of a tab that belong to another workspace than `workspace` (the tab
+    /// opened another one: the servers of its attached folders are not needed any more).
+    fn retire_other_workspaces(&self, tab_id: &str, language: &str, workspace: &Path) {
+        let slots: Vec<_> = {
+            let mut slots = self.inner.slots.lock().unwrap_or_else(|e| e.into_inner());
+            let keys: Vec<Key> = slots
+                .iter()
+                .filter(|((tab, key), slot)| {
+                    tab == tab_id
+                        && key != language
+                        // Locked: being started or stopped, by this tab's previous workspace
+                        // or this one; left alone.
+                        && slot
+                            .try_lock()
+                            .is_ok_and(|s| !s.workspace.as_os_str().is_empty() && s.workspace != workspace)
+                })
+                .map(|(key, _)| key.clone())
+                .collect();
+            keys.into_iter().filter_map(|k| slots.remove(&k)).collect()
+        };
+        if !slots.is_empty() {
+            std::thread::spawn(move || Self::stop_slots(slots));
+        }
     }
 
     /// Starts the server of a slot (locked by the caller).
@@ -187,7 +222,8 @@ impl LspManager {
             workspace: slot.workspace.clone(),
             cancel,
         };
-        let started = starter(&request, &self.inner.sink).and_then(|config| {
+        let started = starter(&request, &self.inner.sink).and_then(|mut config| {
+            config.key = language.to_owned();
             LanguageServer::start(config, tab_id, self.inner.sink.clone(), restarted)
         });
         match started {
@@ -274,7 +310,7 @@ impl LspManager {
             Duration::from_secs(1 << (slot.crashes.len() - 1).min(4))
         };
         std::thread::sleep(delay);
-        let Some(starter) = self.inner.starters.get(language).cloned() else {
+        let Some(starter) = self.inner.starters.get(base_language(language)).cloned() else {
             return;
         };
         let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());

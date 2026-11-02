@@ -63,6 +63,9 @@ pub enum ErrorCode {
     /// A language server failed to start or stopped (crashed too often); `subject` is its
     /// name, `detail` its last messages.
     LspFailed,
+    /// No Node.js, or none recent enough, for a Node language server; `subject` is the minimum
+    /// version, `detail` the versions found.
+    NodeMissing,
 }
 
 /// Error returned by the engine and sent as is to the UI.

@@ -62,7 +62,9 @@ src/lib/attachActions.ts  attach, detach, rename the label of an attached folder
 crates/baku-core/src/tools.rs  tools downloaded on first use (ADR 0003): SHA-256, atomic
                      unpacking (zip / nupkg / tar.gz), offline bundle import
 crates/baku-core/src/lsp/  LSP client: server process and documents (server.rs), servers per
-                     tab and language with restart (manager.rs), Roslyn LS (roslyn.rs)
+                     tab and key with restart (manager.rs), Roslyn LS (roslyn.rs),
+                     typescript-language-server (typescript.rs)
+crates/baku-core/src/node.rs  Node.js of the machine (PATH, usual folders, nvm, Volta), version check
 src-tauri/tools.json pinned tools (version, URL, size, SHA-256 per platform), compiled in
 src-tauri/src/lsp.rs lsp_* and tools_* commands, starters, `baku://lsp` events
 src/editor/lsp.ts    Monaco bridge: providers, markers, semantic tokens (semantic.ts),
@@ -113,12 +115,16 @@ next to an API) joins the workspace of a tab.
 - **Language servers**: a server runs in the main root of its tab; a document of an attached
   folder is sent by its absolute path (`serverPath`), and absolute paths of the answers and
   diagnostics inside an attached folder come back as `@<id>/…` locations (`fromServerPath`).
-  The server is not rooted on attached folders (their projects are not loaded: misc files).
+  Roslyn is not rooted on attached folders (their projects are not loaded: misc files). The
+  TypeScript server is (issue #27): an attached folder with its own `tsconfig.json`,
+  `jsconfig.json` or `package.json` gets its own server, key `typescript@<id>`, rooted in the
+  folder; its documents are sent relative to it and its answers come back with the `@<id>/`
+  prefix (`fromServerKeyPath`).
 
-## Language servers (issues #24–#26)
+## Language servers (issues #24–#27)
 
 - **Tools** (ADR 0003): `src-tauri/tools.json` pins each tool (version, licence, entry point,
-  required .NET runtime) and, per platform, the archive's URL, size and SHA-256. On first use
+  required .NET runtime or Node.js version) and, per platform (or `any` for an npm tarball), the archive's URL, size and SHA-256. On first use
   `ToolStore::ensure` streams the archive to a temporary file while hashing it (progress in the
   status bar, cancellable between chunks), refuses any size or digest mismatch
   (`tool-checksum`), unpacks the `root` folder of the archive (paths leaving the folder
@@ -126,7 +132,8 @@ next to an API) joins the workspace of a tab.
   folder to `<app data>/tools/<name>/<version>/`. The **offline bundle** is a stored zip of the
   original archives (`<name>-<version>-<platform>.<ext>`, `npm run tools:bundle`): importing it
   goes through the same digest check, so a bundle can only install what the manifest pins.
-- **Servers** (ADR 0009): one process per main tab and language, started by the first
+- **Servers** (ADR 0009): one process per main tab and server key (the language, or
+  `<language>@<folder id>` for a server rooted in an attached folder), started by the first
   document of that language (`lsp_open`, never at start-up), restarted after a crash (1, 2, 4,
   8 s; failed after five crashes in three minutes), stopped with the tab and when Baku exits.
   The JSON-RPC client is the workspace host's (`dotnet/rpc.rs`) with a handler for the
@@ -148,6 +155,16 @@ next to an API) joins the workspace of a tab.
   folder) and shows the server as ready on `workspace/projectInitializationComplete`. It needs
   a .NET 10 runtime (`dotnet-runtime-missing` otherwise, checked before downloading). Quirks:
   `crates/baku-core/src/lsp/roslyn.rs`; timings: docs/performance.md.
+- **TypeScript / JavaScript**: typescript-language-server (npm, Apache-2.0 and MIT) runs as
+  `node lib/cli.mjs --stdio` on the system Node.js (ADR 0007, `node-missing` below the version
+  of its `engines`, checked before downloading), for the `typescript`, `angular-ts`,
+  `typescriptreact`, `javascript` and `javascriptreact` documents (`languageId` from the
+  extension). `initializationOptions.tsserver.path` is the workspace's
+  `node_modules/typescript/lib/tsserver.js` when there is one (in the root or a parent folder),
+  else the pinned TypeScript, downloaded only then; automatic typings acquisition is off.
+  Diagnostics are published. Its semantic tokens keep two modifiers, `declaration` (bold) and
+  `readonly` (`--syn-readonly`), through Monaco theme rules `type.modifier…` (`semantic.ts`,
+  `theme.ts`). Quirks: `crates/baku-core/src/lsp/typescript.rs`.
 
 ## .NET workspace host (sidecar)
 

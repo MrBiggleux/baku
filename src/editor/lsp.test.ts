@@ -202,6 +202,60 @@ describe('semantic tokens', () => {
     ]);
   });
 
+  it('keeps the declaration and readonly modifiers of typescript-language-server', () => {
+    const ts = {
+      tokenTypes: [
+        'class',
+        'enum',
+        'interface',
+        'namespace',
+        'typeParameter',
+        'type',
+        'parameter',
+        'variable',
+        'enumMember',
+        'property',
+        'function',
+        'member',
+      ],
+      tokenModifiers: ['declaration', 'static', 'async', 'readonly', 'defaultLibrary', 'local'],
+    };
+    const t = (name: string) => BAKU_LEGEND.tokenTypes.indexOf(name);
+    // `const names` (variable, declaration + readonly + local), `greet` (function call),
+    // `name` (parameter, declaration), `run` (member, declaration + async), `Shop` (class,
+    // readonly ignored).
+    const data = [
+      0, 6, 5, 7, 0b101001, 0, 10, 5, 10, 0, 1, 2, 4, 6, 1, 0, 6, 3, 11, 0b101, 1, 0, 4, 0, 0b1000,
+    ];
+    expect([...mapTokens(data, ts)]).toEqual([
+      0,
+      6,
+      5,
+      t('variable'),
+      0b11,
+      0,
+      10,
+      5,
+      t('function'),
+      0,
+      1,
+      2,
+      4,
+      t('parameter'),
+      0b01,
+      0,
+      6,
+      3,
+      t('method'),
+      0b01,
+      1,
+      0,
+      4,
+      t('type'),
+      0,
+    ]);
+  });
+
   it('applies delta edits', () => {
     expect(
       applyTokenEdits(

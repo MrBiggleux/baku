@@ -249,10 +249,11 @@ export const sr: HelpContent = {
       ],
     },
     intelligence: {
-      title: 'Pomoć pri kucanju (C#)',
-      summary: 'Dovršavanje, opisi, potpisi, navigacija i dijagnostika C# jezičkog servera.',
+      title: 'Pomoć pri kucanju (C#, TypeScript)',
+      summary:
+        'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C# i TypeScript / JavaScript jezičkih servera.',
       keywords:
-        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference simboli dijagnostika greška upozorenje roslyn jezički server lsp preuzimanje van mreže',
+        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže',
       blocks: [
         {
           type: 'p',
@@ -267,7 +268,7 @@ export const sr: HelpContent = {
             '**Idi na definiciju**: {key:goToDefinition} ili {key:mod}+klik, i u drugom fajlu; {key:peekDefinition} je prikazuje u pregledu.',
             '**Implementacije**: {key:goToImplementation}; **reference**: {key:findReferences}, u pregledu iz kog se otvara svaki fajl.',
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
-            'Tipovi, metode, parametri i svojstva koje server prepozna dobijaju boje palete.',
+            'Tipovi, funkcije, metode, promenljive, parametri i svojstva koje server prepozna dobijaju boje palete; **deklaracije** su podebljane, a simboli **samo za čitanje** (`const`, `readonly`) imaju svoju boju.',
           ],
         },
         { type: 'h', text: 'Prva upotreba' },
@@ -278,6 +279,23 @@ export const sr: HelpContent = {
         {
           type: 'tip',
           text: 'Roslyn traži **.NET 10 SDK** (bar njegov runtime): bez njega statusna traka to javlja, a editor zadržava samo bojenje. Projekti mogu ciljati stariji .NET.',
+        },
+        { type: 'h', text: 'TypeScript i JavaScript' },
+        {
+          type: 'p',
+          text: 'Prvi `.ts`, `.tsx`, `.js` ili `.jsx` fajl u kartici (uključujući Angular `.component.ts` fajlove) pokreće **typescript-language-server** (Apache 2.0 licenca) na **Node.js**-u računara. Koristi TypeScript radnog prostora (`node_modules/typescript`) kad postoji, kao VS Code, a inače onaj koji Baku preuzme (oko 5 MB iz npm registra, provereno na isti način).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Priključena fascikla** sa sopstvenim `tsconfig.json`, `jsconfig.json` ili `package.json` dobija svoj server, nazvan po njoj u statusnoj traci: njeni fajlovi se proveravaju njenim podešavanjima i njenim TypeScript-om.',
+            'Dovršavanje nudi izvoze drugih fajlova i paketa: izbor jednog dodaje njegov `import`.',
+            'Angular šabloni (`.html`, `template` u kodu) zadržavaju bojenje; njihov jezički server dolazi kasnije.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Server traži **Node.js 22.22.2** ili noviji (LTS verziju sa nodejs.org): bez njega statusna traka to javlja; kad se Node.js instalira, klik na stavku ponovo pokreće server.',
         },
         { type: 'h', text: 'Bez pristupa internetu' },
         {

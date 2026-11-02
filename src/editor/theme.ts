@@ -4,6 +4,7 @@
 // (index.ts) defines it in Monaco when the theme changes.
 import type { editor } from 'monaco-editor/editor/editor.api.js';
 import { TOKEN_STYLES } from './scopes';
+import { semanticRules } from './semantic';
 
 /** Reads a CSS variable of the palette (`--syn-keyword` → `#b69cff`). */
 export type ReadVariable = (name: string) => string;
@@ -136,6 +137,11 @@ export function buildTheme(read: ReadVariable, base: ThemeBase): editor.IStandal
   for (const [token, style] of Object.entries(TOKEN_STYLES)) {
     const foreground = color(`--syn-${style.color}`).slice(1, 7);
     if (foreground) rules.push({ token, foreground, fontStyle: style.fontStyle });
+  }
+  // Modifiers of the semantic tokens (semantic.ts): declarations, read-only symbols.
+  for (const rule of semanticRules((type) => TOKEN_STYLES[type].color)) {
+    const foreground = color(`--syn-${rule.color}`).slice(1, 7);
+    if (foreground) rules.push({ token: rule.token, foreground, fontStyle: rule.fontStyle });
   }
   return { base, inherit: false, rules, colors };
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { bundleFileName, checkArchive, sha256, storedZip } from './toolsBundle.mjs';
+import { bundleFileName, checkArchive, packageKey, sha256, storedZip } from './toolsBundle.mjs';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../../src-tauri/tools.json', import.meta.url), 'utf8'),
@@ -11,6 +11,14 @@ describe('tools bundle', () => {
   it('names the archives as Baku looks for them', () => {
     const roslyn = manifest.tools.find((t) => t.name === 'roslyn');
     expect(bundleFileName(roslyn, 'win-x64')).toBe(`roslyn-${roslyn.version}-win-x64.nupkg`);
+    // npm packages: one archive for every platform.
+    const server = manifest.tools.find((t) => t.name === 'typescript-language-server');
+    expect(packageKey(server, 'win-x64')).toBe('any');
+    expect(packageKey(roslyn, 'win-x64')).toBe('win-x64');
+    expect(packageKey(roslyn, 'linux-riscv64')).toBeNull();
+    expect(bundleFileName(server, 'any')).toBe(
+      `typescript-language-server-${server.version}-any.tar.gz`,
+    );
   });
 
   it('checks size and digest', () => {

@@ -1,5 +1,5 @@
-//! Language servers (issues #24–#26): the manager of `baku_core::lsp` with the starters of
-//! each language, the tools downloaded on first use (`baku_core::tools`, manifest
+//! Language servers (issues #24–#27): the manager of `baku_core::lsp` with the starters of
+//! each language (C#, TypeScript / JavaScript), the tools downloaded on first use (`baku_core::tools`, manifest
 //! `tools.json` compiled in), and the commands of the Monaco bridge (src/editor/lsp.ts).
 //! Events go to the UI on `baku://lsp`.
 
@@ -9,8 +9,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-use baku_core::lsp::{roslyn, EventSink, LspEvent, LspManager, ServerState, Starter, TextChange};
-use baku_core::tools::{InstallProgress, Manifest, ToolStatus, ToolStore};
+use baku_core::lsp::{
+    roslyn, typescript, EventSink, LspEvent, LspManager, ServerState, StartRequest, Starter,
+    TextChange,
+};
+use baku_core::node::NodeInstall;
+use baku_core::tools::{InstallProgress, Manifest, ToolSpec, ToolStatus, ToolStore};
 use baku_core::{Error, ErrorCode};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
@@ -32,6 +36,8 @@ pub struct LanguageServers {
     manager: OnceLock<LspManager>,
     /// Cancellation flags of the requests in flight, by id given by the UI.
     requests: Mutex<HashMap<u64, Arc<AtomicBool>>>,
+    /// Node.js found for the Node servers (looked for again while there is none).
+    node: Mutex<Option<NodeInstall>>,
 }
 
 fn internal(e: impl std::fmt::Display) -> Error {
@@ -66,7 +72,10 @@ impl LanguageServers {
             let sink: EventSink = Arc::new(move |event: LspEvent| {
                 let _ = emitter.emit("baku://lsp", event);
             });
-            let starters = HashMap::from([("csharp".to_owned(), roslyn_starter(app.clone()))]);
+            let starters = HashMap::from([
+                ("csharp".to_owned(), roslyn_starter(app.clone())),
+                ("typescript".to_owned(), typescript_starter(app.clone())),
+            ]);
             LspManager::new(starters, sink)
         })
     }
@@ -77,6 +86,74 @@ impl LanguageServers {
             manager.stop_all();
         }
     }
+
+    fn spec(&self, name: &str) -> Result<ToolSpec, Error> {
+        self.manifest()
+            .get(name)
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::ToolUnavailable).subject(name))
+    }
+
+    /// Node.js of the machine, `minimum` or newer (ADR 0007).
+    fn node(&self, minimum: &str) -> Result<NodeInstall, Error> {
+        let mut node = self.node.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(found) = node
+            .as_ref()
+            .filter(|n| baku_core::node::at_least(&n.version, minimum))
+        {
+            return Ok(found.clone());
+        }
+        let found = baku_core::node::locate(minimum)?;
+        log::info!(
+            "Node.js {} at {}",
+            found.version,
+            found.executable.display()
+        );
+        *node = Some(found.clone());
+        Ok(found)
+    }
+}
+
+/// Entry point of a tool, downloaded first if needed (progress in the status bar of the tab
+/// that asked for it, cancellable).
+fn ensure_tool(
+    app: &AppHandle,
+    spec: &ToolSpec,
+    request: &StartRequest,
+    sink: &EventSink,
+) -> Result<PathBuf, Error> {
+    let state = app.state::<LanguageServers>();
+    let store = state.store(app);
+    if let Some(entry) = store.installed(spec) {
+        return Ok(entry);
+    }
+    let emit = |download: Option<InstallProgress>| {
+        sink(LspEvent::State {
+            tab_id: request.tab_id.clone(),
+            language: request.language.clone(),
+            state: ServerState::Downloading,
+            server: spec.display_name.clone(),
+            error: None,
+            restarted: false,
+            download,
+        })
+    };
+    emit(None);
+    // At most one event every 150 ms, and the phase changes.
+    let mut last: Option<(Instant, InstallProgress)> = None;
+    store.ensure(
+        spec,
+        &mut |progress| {
+            let due = last
+                .as_ref()
+                .is_none_or(|(t, p)| t.elapsed().as_millis() >= 150 || p.phase != progress.phase);
+            if due {
+                emit(Some(progress.clone()));
+                last = Some((Instant::now(), progress));
+            }
+        },
+        &request.cancel,
+    )
 }
 
 /// C#: a `dotnet` with an SDK and the runtime Roslyn LS needs, then Roslyn LS itself
@@ -84,11 +161,7 @@ impl LanguageServers {
 fn roslyn_starter(app: AppHandle) -> Starter {
     Arc::new(move |request, sink| {
         let state = app.state::<LanguageServers>();
-        let spec = state
-            .manifest()
-            .get(roslyn::TOOL)
-            .ok_or_else(|| Error::new(ErrorCode::ToolUnavailable).subject(roslyn::TOOL))?
-            .clone();
+        let spec = state.spec(roslyn::TOOL)?;
         let dotnet = app
             .state::<DotnetHosts>()
             .install()
@@ -103,39 +176,7 @@ fn roslyn_starter(app: AppHandle) -> Starter {
                     .detail(dotnet.runtimes().join(", ")));
             }
         }
-        let store = state.store(&app);
-        let entry = match store.installed(&spec) {
-            Some(entry) => entry,
-            None => {
-                let emit = |download: Option<InstallProgress>| {
-                    sink(LspEvent::State {
-                        tab_id: request.tab_id.clone(),
-                        language: request.language.clone(),
-                        state: ServerState::Downloading,
-                        server: spec.display_name.clone(),
-                        error: None,
-                        restarted: false,
-                        download,
-                    })
-                };
-                emit(None);
-                // At most one event every 150 ms, and the phase changes.
-                let mut last: Option<(Instant, InstallProgress)> = None;
-                store.ensure(
-                    &spec,
-                    &mut |progress| {
-                        let due = last.as_ref().is_none_or(|(t, p)| {
-                            t.elapsed().as_millis() >= 150 || p.phase != progress.phase
-                        });
-                        if due {
-                            emit(Some(progress.clone()));
-                            last = Some((Instant::now(), progress));
-                        }
-                    },
-                    &request.cancel,
-                )?
-            }
-        };
+        let entry = ensure_tool(&app, &spec, request, sink)?;
         let logs = app
             .path()
             .app_log_dir()
@@ -147,6 +188,32 @@ fn roslyn_starter(app: AppHandle) -> Starter {
             &request.root,
             &request.workspace,
             &logs,
+        ))
+    })
+}
+
+/// TypeScript / JavaScript: the system Node.js (checked before any download), then
+/// `typescript-language-server`, and TypeScript itself unless the workspace has its own.
+fn typescript_starter(app: AppHandle) -> Starter {
+    Arc::new(move |request, sink| {
+        let state = app.state::<LanguageServers>();
+        let spec = state.spec(typescript::SERVER_TOOL)?;
+        let node = state.node(spec.node_runtime.as_deref().unwrap_or("0"))?;
+        let cli = ensure_tool(&app, &spec, request, sink)?;
+        let tsserver = match typescript::workspace_tsserver(&request.root) {
+            Some(tsserver) => tsserver,
+            None => ensure_tool(
+                &app,
+                &state.spec(typescript::TYPESCRIPT_TOOL)?,
+                request,
+                sink,
+            )?,
+        };
+        Ok(typescript::config(
+            &node.executable,
+            &cli,
+            &tsserver,
+            &request.root,
         ))
     })
 }

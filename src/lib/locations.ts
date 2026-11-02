@@ -121,6 +121,24 @@ export const relativePath = (location: string) => locate('', location).path;
 // ── Language servers (src/editor/lsp.ts) ───────────────────────────────────────────────────
 // A server runs in the main root of its tab; the engine takes a path relative to that root,
 // or an absolute one (`LanguageServer::uri`), and answers the same way (`relative_path`).
+// Some languages (TypeScript, issue #27) also run a server in an attached folder that has its
+// own project: its key is `<language>@<id>` and its relative paths are the folder's.
+
+/** Key of the server of a language rooted in an attached folder (`typescript@ui`). */
+export const folderServerKey = (language: string, id: string) => `${language}@${id}`;
+
+/** Language of a server key (`typescript@ui` → `typescript`). */
+export const serverLanguage = (key: string) => key.split('@')[0];
+
+/**
+ * Location of a path the server `key` returned: relative to its root (the main root, or the
+ * attached folder of a `<language>@<id>` key), or absolute (`fromServerPath`).
+ */
+export function fromServerKeyPath(key: string, path: string): string {
+  const at = key.indexOf('@');
+  if (at < 0 || /^(\/|[a-z]:)/i.test(path)) return fromServerPath(path);
+  return inAttached(key.slice(at + 1), path);
+}
 
 /** Path of a location for a language server: absolute in an attached folder, else unchanged. */
 export function serverPath(location: string): string {

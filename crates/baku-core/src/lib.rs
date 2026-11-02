@@ -7,6 +7,7 @@ pub mod dotnet;
 pub mod error;
 pub mod files;
 pub mod lsp;
+pub mod node;
 pub mod process;
 pub mod search;
 pub mod shells;

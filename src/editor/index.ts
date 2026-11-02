@@ -102,8 +102,9 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         useEditors.getState().setDirty(tabId, path, dirty);
       });
       entries.set(key, entry);
-      // Language server of C# (lsp.ts): started with the first document of its tab.
-      if (!tooLarge) attachDocument(tabId, root, path, model);
+      // Language servers (lsp.ts: C#, TypeScript / JavaScript): started with the first
+      // document of their tab.
+      if (!tooLarge) void attachDocument(tabId, root, path, model);
       return entry;
     })().finally(() => loading.delete(key));
     loading.set(key, pending);

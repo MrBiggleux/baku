@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   attachedFolderOf,
   displayPath,
+  folderServerKey,
+  fromServerKeyPath,
   fromServerPath,
   inAttached,
   markedId,
@@ -13,6 +15,7 @@ import {
   resolveLocation,
   sameRoot,
   searchRoots,
+  serverLanguage,
   serverPath,
   setKnownFolders,
   workspaceRoots,
@@ -39,6 +42,22 @@ describe('locations of attached folders', () => {
     // Outside every root, or a sibling with the same prefix: unchanged.
     expect(fromServerPath('/usr/lib/dotnet/x.cs')).toBe('/usr/lib/dotnet/x.cs');
     expect(fromServerPath('/work/shop-ui2/a.cs')).toBe('/work/shop-ui2/a.cs');
+  });
+
+  it('maps the paths of a server rooted in an attached folder (TypeScript)', () => {
+    setKnownFolders([UI, DOCS]);
+    const key = folderServerKey('typescript', 'ui');
+    expect(key).toBe('typescript@ui');
+    expect(serverLanguage(key)).toBe('typescript');
+    expect(serverLanguage('csharp')).toBe('csharp');
+    // Relative: the folder's own paths.
+    expect(fromServerKeyPath(key, 'src/app/app.ts')).toBe('@ui/src/app/app.ts');
+    // Absolute: in another attached folder, or outside every root.
+    expect(fromServerKeyPath(key, 'C:/work/docs/a.ts')).toBe('@d-2/a.ts');
+    expect(fromServerKeyPath(key, '/opt/lib.d.ts')).toBe('/opt/lib.d.ts');
+    // The server of the main root: unchanged as before.
+    expect(fromServerKeyPath('typescript', 'src/a.ts')).toBe('src/a.ts');
+    expect(fromServerKeyPath('typescript', '/work/shop-ui/a.ts')).toBe('@ui/a.ts');
   });
 
   it('writes and reads the `@<id>/` prefix', () => {

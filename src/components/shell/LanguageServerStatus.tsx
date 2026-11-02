@@ -1,4 +1,4 @@
-// Language server items of the status bar (issues #24–#26): download of a server on first use
+// Language server items of the status bar (issues #24–#27): download of a server on first use
 // (cancellable), start, project loading and the server's own work (restore…), ready, or why it
 // is not available (a click starts it again).
 import { CircleAlert, Download, Loader2, Sparkles, X } from 'lucide-react';
@@ -6,9 +6,25 @@ import { memo } from 'react';
 import { describeError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { LANGUAGES } from '../../editor/languages';
+import { attachedFolderOf } from '../../lib/locations';
 import { useLsp, type ServerStatus } from '../../store/lsp';
 
-const languageName = (id: string) => LANGUAGES.find((l) => l.id === id)?.name ?? id;
+/** Name of the attached folder of a server key (`typescript@<id>`), if any. */
+function folderOf(key: string) {
+  const id = key.split('@')[1];
+  return id ? attachedFolderOf(`@${id}`)?.name : undefined;
+}
+
+/** `TypeScript`; `TypeScript (UI)` for the server of an attached folder. */
+function withFolder(name: string, key: string) {
+  const folder = folderOf(key);
+  return folder ? `${name} (${folder})` : name;
+}
+
+const languageName = (key: string) => {
+  const id = key.split('@')[0];
+  return withFolder(LANGUAGES.find((l) => l.id === id)?.name ?? id, key);
+};
 const percent = (part: number, total: number) =>
   total > 0 ? Math.min(100, Math.round((part * 100) / total)) : 0;
 
@@ -99,7 +115,9 @@ const ServerItem = memo(function ServerItem({
               }`
             : status.state === 'loading'
               ? t('editor.lsp.loading', { language: name })
-              : status.server || name;
+              : status.server
+                ? withFolder(status.server, language)
+                : name;
       return (
         <span
           className="status-item lsp-status"

@@ -57,6 +57,7 @@ const REQUIRED = [
     'deprecated',
     'key',
     'path',
+    'readonly',
   ].map((name) => `syn-${name}`),
   ...[
     'bg',
@@ -102,6 +103,23 @@ describe('themes', () => {
     ])
       expect(forced).toContain(name);
   });
+
+  // Semantic colours (issue #27): variables, parameters, properties and read-only symbols differ
+  // from plain text (the editor's default colour) in these palettes, as in the themes they
+  // follow; the Baku palettes also keep them apart from each other and from functions and types.
+  it.each(['baku-dark', 'baku-light', 'one-dark', 'darcula', 'vs-dark', 'vs-light'])(
+    '%s: semantic colours distinct from plain text',
+    (id) => {
+      const v = palette(id);
+      for (const name of ['variable', 'parameter', 'property', 'readonly'])
+        expect(v[`syn-${name}`], `${id}: --syn-${name}`).not.toBe(v['text']);
+      if (id.startsWith('baku-')) {
+        const names = ['variable', 'parameter', 'property', 'readonly', 'function', 'type'];
+        const colours = names.map((name) => v[`syn-${name}`]);
+        expect(new Set(colours).size, colours.join(' ')).toBe(names.length);
+      }
+    },
+  );
 
   it('one high contrast theme per family, default themes of the right family', () => {
     expect(isHighContrast(HIGH_CONTRAST_THEMES.dark)).toBe(true);

@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { bundleFileName, checkArchive, storedZip } from './lib/toolsBundle.mjs';
+import { bundleFileName, checkArchive, packageKey, storedZip } from './lib/toolsBundle.mjs';
 
 const RIDS = {
   'win32-x64': 'win-x64',
@@ -33,12 +33,15 @@ const manifest = JSON.parse(
 const files = [];
 for (const tool of manifest.tools)
   for (const platform of platforms) {
-    const pkg = tool.platforms[platform];
-    if (!pkg) {
+    // The platform's own archive, or the one of every platform (npm packages: once).
+    const key = packageKey(tool, platform);
+    if (!key) {
       console.warn(`${tool.name}: no archive for ${platform}`);
       continue;
     }
-    const name = bundleFileName(tool, platform);
+    const pkg = tool.platforms[key];
+    const name = bundleFileName(tool, key);
+    if (files.some((f) => f.name === name)) continue;
     let data;
     const local = values.from && join(values.from, name);
     if (local && existsSync(local)) data = readFileSync(local);
@@ -48,7 +51,7 @@ for (const tool of manifest.tools)
       if (!response.ok) throw new Error(`${pkg.url}: HTTP ${response.status}`);
       data = Buffer.from(await response.arrayBuffer());
     }
-    checkArchive(tool, platform, data);
+    checkArchive(tool, key, data);
     files.push({ name, data });
   }
 if (!files.length) throw new Error(`nothing to bundle for ${platforms.join(', ')}`);

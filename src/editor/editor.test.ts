@@ -8,6 +8,7 @@ import { GRAMMARS, INJECTIONS } from './grammars';
 import { detectLanguage, LANGUAGES } from './languages';
 import { TOKEN_STYLES, tokenOfScopes } from './scopes';
 import { buildTheme, toHex } from './theme';
+import { semanticRules } from './semantic';
 
 describe('language detection', () => {
   it('by file name, longest extension, then shebang', () => {
@@ -70,6 +71,9 @@ describe('TextMate scopes', () => {
       const block = new RegExp(`\\[data-palette='${theme.id}'\\] \\{([^}]*)\\}`).exec(css)?.[1];
       for (const style of Object.values(TOKEN_STYLES))
         expect(block, `${theme.id}: --syn-${style.color}`).toContain(`--syn-${style.color}:`);
+      // And the colours of the semantic modifiers (`--syn-readonly`).
+      for (const rule of semanticRules((type) => TOKEN_STYLES[type].color))
+        expect(block, `${theme.id}: --syn-${rule.color}`).toContain(`--syn-${rule.color}:`);
     }
   });
 });
@@ -99,6 +103,21 @@ describe('Monaco theme', () => {
       token: 'comment',
       foreground: '8a84a3',
       fontStyle: 'italic',
+    });
+    // Semantic modifiers: declarations in bold, read-only variables in their own colour.
+    const withSemantic = buildTheme(
+      (name) => ({ ...vars, '--syn-variable': '#eedcb8', '--syn-readonly': '#d8c9ff' })[name] ?? '',
+      'vs-dark',
+    );
+    expect(withSemantic.rules).toContainEqual({
+      token: 'variable.declaration',
+      foreground: 'eedcb8',
+      fontStyle: 'bold',
+    });
+    expect(withSemantic.rules).toContainEqual({
+      token: 'variable.declaration.readonly',
+      foreground: 'd8c9ff',
+      fontStyle: 'bold',
     });
     expect(theme.colors['editor.background']).toBe('#12111a');
     expect(theme.colors['editor.inactiveSelectionBackground']).toBe('#3a316099');

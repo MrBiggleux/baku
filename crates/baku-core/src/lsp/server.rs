@@ -32,8 +32,14 @@ pub type Configuration = Arc<dyn Fn(&str) -> Value + Send + Sync>;
 
 /// How to start and drive a server.
 pub struct ServerConfig {
-    /// Language of the documents (`csharp`), also the LSP `languageId`.
+    /// Language of the server (`csharp`, `typescript`).
     pub language: String,
+    /// Key of the server in its tab, the `language` of its events: the language, or
+    /// `<language>@<folder id>` for the server of an attached folder (`typescript@ui`). Set by
+    /// the manager.
+    pub key: String,
+    /// LSP `languageId` of a document, from its path (`typescriptreact` for `.tsx`).
+    pub language_id: fn(&str) -> &'static str,
     /// Name shown in the status bar and the errors (`Roslyn`).
     pub name: String,
     pub program: PathBuf,
@@ -356,7 +362,7 @@ impl LanguageServer {
         pull: mpsc::Sender<Pull>,
     ) -> Handler {
         let titles: Mutex<HashMap<String, String>> = Mutex::default();
-        let language = config.language.clone();
+        let language = config.key.clone();
         Arc::new(move |incoming| match incoming {
             Incoming::Request { method, params } => match method.as_str() {
                 "workspace/configuration" => {
@@ -454,6 +460,13 @@ impl LanguageServer {
                             });
                         }
                     }
+                    // typescript-language-server: the TypeScript it uses (workspace or Baku's).
+                    "$/typescriptVersion" => log::info!(
+                        "{} ({tab_id}, {language}): TypeScript {} ({})",
+                        config.name,
+                        params.get("version").and_then(Value::as_str).unwrap_or("?"),
+                        params.get("source").and_then(Value::as_str).unwrap_or("?"),
+                    ),
                     "window/logMessage" | "window/showMessage" => {
                         let message = params.get("message").and_then(Value::as_str);
                         match params.get("type").and_then(Value::as_u64) {
@@ -488,7 +501,7 @@ impl LanguageServer {
     fn emit_state(&self, state: ServerState, restarted: bool) {
         (self.sink)(LspEvent::State {
             tab_id: self.tab_id.clone(),
-            language: self.config.language.clone(),
+            language: self.config.key.clone(),
             state,
             server: self.config.name.clone(),
             error: None,
@@ -586,7 +599,7 @@ impl LanguageServer {
                 "textDocument/didOpen",
                 json!({ "textDocument": {
                     "uri": uri,
-                    "languageId": self.config.language,
+                    "languageId": (self.config.language_id)(path),
                     "version": version,
                     "text": text,
                 } }),
@@ -763,7 +776,7 @@ impl LanguageServer {
             };
             (self.sink)(LspEvent::Diagnostics {
                 tab_id: self.tab_id.clone(),
-                language: self.config.language.clone(),
+                language: self.config.key.clone(),
                 path: relative_path(&self.config.root, &path),
                 diagnostics: answer.get("items").cloned().unwrap_or(json!([])),
             });

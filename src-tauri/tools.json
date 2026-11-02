@@ -31,6 +31,42 @@
           "root": "tools/net10.0/osx-arm64"
         }
       }
+    },
+    {
+      "name": "typescript-language-server",
+      "displayName": "TypeScript Language Server",
+      "version": "6.0.2",
+      "license": "Apache-2.0 AND MIT",
+      "source": "registry.npmjs.org: typescript-language-server",
+      "entry": "lib/cli.mjs",
+      "nodeRuntime": "22.22.2",
+      "platforms": {
+        "any": {
+          "url": "https://registry.npmjs.org/typescript-language-server/-/typescript-language-server-6.0.2.tgz",
+          "sha256": "d225b223a8a4764ecbd94bdba85d2ef185eaa7b9842a1a31c38c2bbe7f2fe9b9",
+          "size": 517038,
+          "archive": "tar-gz",
+          "root": "package"
+        }
+      }
+    },
+    {
+      "name": "typescript",
+      "displayName": "TypeScript",
+      "version": "6.0.3",
+      "license": "Apache-2.0",
+      "source": "registry.npmjs.org: typescript",
+      "entry": "lib/tsserver.js",
+      "nodeRuntime": "14.17",
+      "platforms": {
+        "any": {
+          "url": "https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz",
+          "sha256": "33cd0ee1beaa8c9e9d15a9da836c62ddea4c34a42d7c2d349dbc80d94165d22a",
+          "size": 4515854,
+          "archive": "tar-gz",
+          "root": "package"
+        }
+      }
     }
   ]
 }

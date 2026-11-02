@@ -117,6 +117,8 @@ pub fn config(
     };
     ServerConfig {
         language: "csharp".into(),
+        key: "csharp".into(),
+        language_id: |_| "csharp",
         name: "Roslyn".into(),
         program: dotnet.executable.clone(),
         args,

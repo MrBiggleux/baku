@@ -250,11 +250,11 @@ export const en: HelpContent = {
       ],
     },
     intelligence: {
-      title: 'Code assistance (C#)',
+      title: 'Code assistance (C#, TypeScript)',
       summary:
-        'Completion, hovers, signatures, navigation and diagnostics of the C# language server.',
+        'Completion, hovers, signatures, navigation, diagnostics and colours of the C# and TypeScript / JavaScript language servers.',
       keywords:
-        'intellisense completion suggestion hover tooltip signature parameters definition implementation references symbols diagnostic error warning roslyn language server lsp download offline',
+        'intellisense completion suggestion hover tooltip signature parameters definition implementation references symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline',
       blocks: [
         {
           type: 'p',
@@ -269,7 +269,7 @@ export const en: HelpContent = {
             '**Go to definition**: {key:goToDefinition} or {key:mod}+click, even in another file; {key:peekDefinition} shows it in a peek.',
             '**Implementations**: {key:goToImplementation}; **references**: {key:findReferences}, in a peek from which each file opens.',
             '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
-            'Types, methods, parameters and properties recognised by the server take the colours of the palette.',
+            'Types, functions, methods, variables, parameters and properties recognised by the server take the colours of the palette; **declarations** are in bold, and **read-only** symbols (`const`, `readonly`) take their own colour.',
           ],
         },
         { type: 'h', text: 'First use' },
@@ -280,6 +280,23 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'Roslyn needs the **.NET 10 SDK** (its runtime at least): without it, the status bar says so and the editor keeps highlighting only. Projects may target an older .NET.',
+        },
+        { type: 'h', text: 'TypeScript and JavaScript' },
+        {
+          type: 'p',
+          text: 'The first `.ts`, `.tsx`, `.js` or `.jsx` file of a tab (Angular `.component.ts` files included) starts **typescript-language-server** (Apache 2.0 licence) on the **Node.js** of the machine. It uses the TypeScript of the workspace (`node_modules/typescript`) when there is one, as VS Code does, else the one Baku downloads (about 5 MB from the npm registry, checked the same way).',
+        },
+        {
+          type: 'list',
+          items: [
+            'An **attached folder** with its own `tsconfig.json`, `jsconfig.json` or `package.json` gets its own server, named after it in the status bar: its files are checked with its settings and its TypeScript.',
+            'Completion offers the exports of the other files and packages: choosing one adds its `import`.',
+            'Angular templates (`.html`, inline `template`) keep their highlighting; their own language server will come later.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The server needs **Node.js 22.22.2** or newer (an LTS version from nodejs.org): without it, the status bar says so; once Node.js is installed, click the item to start the server again.',
         },
         { type: 'h', text: 'Without internet access' },
         {

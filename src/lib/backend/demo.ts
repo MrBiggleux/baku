@@ -202,15 +202,15 @@ export const demoBackend: Backend = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   },
-  // Simulated C# language server (demoLsp.ts).
+  // Simulated C# and TypeScript language servers (demoLsp.ts, demoTypescript.ts).
   lspOpen: (tabId, language, root, _workspace, path, _version, text) =>
     demoLsp.open(tabId, language, root, path, text),
   lspChange: (tabId, language, path, _version, changes) =>
     demoLsp.change(tabId, language, path, changes),
   lspSaved: async () => {},
-  lspClose: (tabId, _language, path) => demoLsp.close(tabId, path),
-  lspRequest: async (tabId, _language, path, _version, method, params) =>
-    structuredClone(await demoLsp.request(tabId, path, method, params)),
+  lspClose: (tabId, language, path) => demoLsp.close(tabId, language, path),
+  lspRequest: async (tabId, language, path, _version, method, params) =>
+    structuredClone(await demoLsp.request(tabId, language, path, method, params)),
   lspCancel: async () => {},
   lspCapabilities: async (tabId, language) => demoLsp.capabilities(tabId, language),
   lspRestart: demoLsp.restart,
