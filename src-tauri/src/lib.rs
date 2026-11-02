@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod updater;
 
 use tauri::Manager;
 use tauri_plugin_window_state::StateFlags;
@@ -38,7 +39,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::workspace_open,
-            commands::files_list
+            commands::files_list,
+            commands::update_check,
+            commands::update_download,
+            commands::update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running Baku");

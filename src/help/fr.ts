@@ -290,6 +290,10 @@ export const fr: HelpContent = {
           type: 'p',
           text: 'Après une mise à jour, Baku affiche ces notes une fois au démarrage ; **Fermer et ne plus montrer** l’en dispense pour les versions suivantes. Elles restent consultables ici.',
         },
+        {
+          type: 'p',
+          text: '**Mises à jour** : Baku vérifie au démarrage, puis régulièrement, si une nouvelle version est publiée sur le site du Bestiaire. Une pastille apparaît alors dans la barre de titre : un clic montre la version, ses notes, et propose de la télécharger puis de l’installer. L’installateur est contrôlé (empreinte SHA-256, et signature quand elle est disponible) avant d’être lancé.',
+        },
         { type: 'releases' },
       ],
     },

@@ -28,3 +28,10 @@ tauri-plugin-single-instance = "2"
 # Size, position and state of the window, restored at launch.
 tauri-plugin-window-state = "2"
 log = "0.4"
+# Updates from the Bestiaire website (updater.rs): manifest and installer download, versions,
+# SHA-256 digest and minisign signature of the installers.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "http2"] }
+semver = "1"
+sha2 = "0.10"
+base64 = "0.22"
+minisign-verify = "0.2"

@@ -288,6 +288,10 @@ export const sr: HelpContent = {
           type: 'p',
           text: 'Posle ažuriranja, Baku jednom pri pokretanju prikazuje ove beleške; **Zatvori i ne prikazuj više** ih preskače za sledeće verzije. I dalje su dostupne ovde.',
         },
+        {
+          type: 'p',
+          text: '**Ažuriranja**: Baku pri pokretanju, a zatim redovno, proverava da li je nova verzija objavljena na sajtu Bestiaire. Tada se u naslovnoj traci pojavljuje značka: klik prikazuje verziju i njene beleške i nudi preuzimanje i instalaciju. Instalacioni program se proverava (SHA-256 otisak, i potpis kada je dostupan) pre pokretanja.',
+        },
         { type: 'releases' },
       ],
     },

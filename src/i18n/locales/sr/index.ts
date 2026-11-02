@@ -7,6 +7,7 @@ import { help } from './help';
 import { settings } from './settings';
 import { shell } from './shell';
 import { ui } from './ui';
+import { updates } from './updates';
 
 export const sr: Messages = {
   common,
@@ -17,4 +18,5 @@ export const sr: Messages = {
   settings,
   shell,
   ui,
+  updates,
 };

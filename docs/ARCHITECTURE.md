@@ -24,8 +24,11 @@ src/                 React UI (zustand stores, components, lib)
   lib/shortcuts.ts   named shortcuts (SHORTCUTS), overridable by a preset (useShortcutBindings)
   lib/confirm.ts     askConfirm (promise), shown by components/ConfirmHost.tsx
   store/toasts.ts    notify, attempt, withProgress; history in store/notifications.ts
+  store/updates.ts   update checks (persisted: baku.updates); UI in components/updates/
 crates/baku-core/    Rust engine, no Tauri: workspace, solution parsing, search, tasks
-src-tauri/           Tauri commands, plugins, window
+src-tauri/           Tauri commands, plugins, window; updater.rs (updates from the Bestiaire
+                     website, docs/SIGNATURE.md)
+scripts/publication.mjs  local publication (shared by the suite, kept identical, in French)
 vendor/bestiaire/    shared Bestiaire packages (git submodule, ADR 0004) — to come
 dotnet/              .NET workspace host (sidecar) — to come (#15)
 ```
@@ -70,3 +73,7 @@ shared packages).
 | `src/styles/kit.css`                                                                                                                             | Gitsune `ae9906a`, Loginu `d1cbe0a`, Inkoi `d5ddf2a`                                   | Theme variables only (`--scrim` added to the families for backdrops)                                                                                                                                        |
 | `src/help/{types,index}.ts`, `help.test.ts`, `src/components/help/{HelpDialog,Inline,ReleaseNotes}.tsx`, `helpText.ts`, `src/styles/help.css`    | Gitsune `ae9906a`                                                                      | Baku topics (content in `src/help/{fr,en,sr}.ts`); texts of the dialog in the `help` locale zone; shortcut table with `<Keys>`; dialog and texts loaded with `React.lazy`; forced colours                   |
 | `src/lib/releaseNotes.ts` (+ test), `src/store/onboarding.ts`, `src/store/help.ts`                                                               | Gitsune `ae9906a`                                                                      | English `CHANGELOG.md` is the original, translations in `src/help/changelog/{fr,sr}.md`; sections mapped by emoji to translated headings; key `baku.onboarding`; `loaded` flag for the lazy dialog          |
+| `src-tauri/src/updater.rs` (+ tests), `update_*` commands                                                                                        | Gitsune `ae9906a`                                                                      | App id `baku`, `BAKU_UPDATE_PUBKEY`; HTTP client without total timeout; progress through a Tauri channel; codes `network`, `timeout`, `update-*`                                                            |
+| `src/store/updates.ts`, `src/components/updates/` (`UpdateBadge`, `UpdateDialog`, `UpdateSettings`), `src/styles/updates.css`                    | Gitsune `ae9906a`                                                                      | Badge in the title bar (starts the checks, hosts the lazy window); window state in the store; plain-text notes; key `baku.updates`                                                                          |
+| `scripts/publication.mjs`, `scripts/lib/publication.mjs` (+ test)                                                                                | Gitsune `ae9906a` (shared by the six apps of the suite)                                | **Unchanged**, French comments included: the one exception to the English rule (identical in all apps); settings in package.json                                                                            |
+| `docs/SIGNATURE.md`                                                                                                                              | Gitsune `ae9906a`                                                                      | English; local publication instead of the release workflow; `.sig` not listed by the website yet                                                                                                            |

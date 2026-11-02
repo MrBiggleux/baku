@@ -289,6 +289,10 @@ export const en: HelpContent = {
           type: 'p',
           text: 'After an update, Baku shows these notes once at start-up; **Close and don’t show again** skips them for the next versions. They remain available here.',
         },
+        {
+          type: 'p',
+          text: '**Updates**: Baku checks at start-up, then regularly, whether a new version is published on the Bestiaire website. A badge then appears in the title bar: a click shows the version and its notes, and offers to download and install it. The installer is checked (SHA-256 fingerprint, and signature when available) before it runs.',
+        },
         { type: 'releases' },
       ],
     },

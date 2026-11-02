@@ -9,6 +9,12 @@ export const errors: Messages['errors'] = {
   cancelled: 'Operation cancelled ({subject}).',
   io: 'Cannot read or write: {subject}.',
   internal: 'Internal error ({subject}).',
+  network: 'Network error ({subject}).',
+  timeout: '{subject} is not responding (timeout).',
+  'update-failed': 'The update failed ({subject}).',
+  'update-checksum':
+    'The downloaded file ({subject}) does not match the published one: it was not installed.',
+  'update-signature': 'The update’s signature is missing or invalid ({subject}).',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -16,5 +22,11 @@ export const errors: Messages['errors'] = {
     cancelled: 'Operation cancelled.',
     io: 'Read or write error.',
     internal: 'Internal error.',
+    network: 'Network error.',
+    timeout: 'The server is not responding (timeout).',
+    'update-failed': 'The update failed.',
+    'update-checksum':
+      'The downloaded file does not match the published one: it was not installed.',
+    'update-signature': 'The update’s signature is missing or invalid: it was not installed.',
   },
 };

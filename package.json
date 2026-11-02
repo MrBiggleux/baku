@@ -19,7 +19,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "screenshots": "node scripts/screenshots.mjs",
-    "icons": "node scripts/file-icons.mjs && prettier --write src/lib/fileIconMap.generated.ts"
+    "icons": "node scripts/file-icons.mjs && prettier --write src/lib/fileIconMap.generated.ts",
+    "publication": "node scripts/publication.mjs"
+  },
+  "publication": {
+    "application": "baku",
+    "clePublique": "BAKU_UPDATE_PUBKEY"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.14.21",

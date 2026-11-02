@@ -1,7 +1,15 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import type { AppInfo, FileEntry, Workspace } from '../types';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import type {
+  AppInfo,
+  DownloadProgress,
+  FileEntry,
+  InstallOutcome,
+  UpdateInfo,
+  Workspace,
+} from '../types';
 import type { Backend } from './index';
 
 /**
@@ -28,4 +36,14 @@ export const tauriBackend: Backend = {
   },
   listFiles: (root, relative, exclusions, showIgnored) =>
     invoke<FileEntry[]>('files_list', { root, relative, exclusions, showIgnored }),
+  checkUpdate: (prerelease) => invoke<UpdateInfo | null>('update_check', { prerelease }),
+  downloadUpdate: (version, onProgress) => {
+    // A channel streams the progress of this download only (no global event to filter).
+    const channel = new Channel<DownloadProgress>();
+    channel.onmessage = onProgress;
+    return invoke<void>('update_download', { version, onProgress: channel });
+  },
+  installUpdate: () => invoke<InstallOutcome>('update_install'),
+  // Permission `opener:allow-open-url` (https only, capabilities/default.json).
+  openUrl: (url) => openUrl(url),
 };
