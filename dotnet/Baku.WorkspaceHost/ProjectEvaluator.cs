@@ -175,6 +175,9 @@ internal static class MsBuildEvaluator
             TargetFrameworks: frameworks,
             OutputType: Property("OutputType"),
             AssemblyName: Property("AssemblyName"),
+            // Output assembly of the inner (or single-target) evaluation: the program the debugger
+            // launches (issue #42); MSBuild defines it at evaluation time.
+            TargetPath: outer ? null : Property("TargetPath"),
             RootNamespace: Property("RootNamespace"),
             LangVersion: Property("LangVersion"),
             Nullable: Property("Nullable"),

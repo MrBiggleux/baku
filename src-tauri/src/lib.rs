@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod debug;
 mod dotnet_host;
 mod lsp;
 mod process;
@@ -47,6 +48,8 @@ pub fn run() {
         .manage(watch::Watchers::default())
         // Language servers and the tools they are downloaded with (lsp.rs).
         .manage(lsp::LanguageServers::default())
+        // Debug sessions, one per run and main tab (debug.rs).
+        .manage(debug::Debuggers::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             // Tasks and builds: running processes, by id (process.rs).
@@ -111,7 +114,17 @@ pub fn run() {
             lsp::lsp_cancel_start,
             lsp::lsp_stop,
             lsp::tools_status,
-            lsp::tools_import
+            lsp::tools_import,
+            // Debugging (debug.rs, issue #42).
+            debug::debug_start,
+            debug::debug_cancel_start,
+            debug::debug_stop,
+            debug::debug_stop_tab,
+            debug::debug_request,
+            debug::debug_cancel,
+            debug::debug_set_breakpoints,
+            debug::debug_launch_profiles,
+            debug::debug_processes
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")
@@ -126,6 +139,8 @@ pub fn run() {
                     processes.stop_all();
                 }
                 app.state::<lsp::LanguageServers>().stop_all();
+                // A program under the debugger never outlives Baku either.
+                app.state::<debug::Debuggers>().stop_all();
             }
         });
 }

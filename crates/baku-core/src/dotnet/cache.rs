@@ -27,7 +27,7 @@ const DIRECTORY_FILES: [&str; 4] = [
 ];
 
 /// Format of the entries; bump it when `EvaluatedProject` changes meaning.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 
 /// What an evaluation depends on besides files.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -61,7 +61,8 @@ pub struct ToolSpec {
     /// Where the archives come from (`nuget.org`).
     #[serde(default)]
     pub source: String,
-    /// File to launch, relative to the tool folder.
+    /// File to launch, relative to the tool folder (a package may name its own:
+    /// [`ToolPackage::entry`]).
     pub entry: String,
     /// Major.minor of the .NET runtime it needs (`10.0`), if any.
     #[serde(default)]
@@ -93,6 +94,15 @@ impl ToolSpec {
             .or_else(|| self.platforms.get_key_value(ANY_PLATFORM))
             .map(|(key, package)| (key.as_str(), package))
     }
+
+    /// File to launch of the package of this platform (`netcoredbg.exe` on Windows), relative
+    /// to the tool folder.
+    pub fn entry(&self) -> &str {
+        self.package()
+            .ok()
+            .and_then(|p| p.entry.as_deref())
+            .unwrap_or(&self.entry)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -107,6 +117,9 @@ pub struct ToolPackage {
     /// Folder of the archive to install (`tools/net10.0/linux-x64`); empty: everything.
     #[serde(default)]
     pub root: String,
+    /// File to launch when it differs from the tool's `entry` (an `.exe` on Windows).
+    #[serde(default)]
+    pub entry: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -209,7 +222,7 @@ impl ToolStore {
     /// Entry point of the tool if it is installed completely.
     pub fn installed(&self, spec: &ToolSpec) -> Option<PathBuf> {
         let dir = self.dir(spec);
-        dir.join(MARKER).is_file().then(|| dir.join(&spec.entry))
+        dir.join(MARKER).is_file().then(|| dir.join(spec.entry()))
     }
 
     pub fn status(&self, spec: &ToolSpec) -> ToolStatus {
@@ -337,10 +350,11 @@ impl ToolStore {
                 &unpack_dir,
                 cancel,
             )?;
-            if !unpack_dir.join(&spec.entry).is_file() {
+            let entry = package.entry.as_deref().unwrap_or(&spec.entry);
+            if !unpack_dir.join(entry).is_file() {
                 return Err(Error::new(ErrorCode::InvalidData)
                     .subject(&spec.name)
-                    .detail(format!("{} missing from the archive", spec.entry)));
+                    .detail(format!("{entry} missing from the archive")));
             }
             let marker = serde_json::json!({
                 "name": spec.name,
@@ -360,7 +374,7 @@ impl ToolStore {
                 Err(_) if dir.join(MARKER).is_file() => {}
                 Err(e) => return Err(e.into()),
             }
-            Ok(dir.join(&spec.entry))
+            Ok(dir.join(entry))
         })();
         let _ = fs::remove_file(&archive_path);
         if unpack_dir.exists() {
@@ -609,6 +623,7 @@ mod tests {
                 size: data.len() as u64,
                 archive: kind,
                 root: root.into(),
+                entry: None,
             },
         );
         ToolSpec {
@@ -815,6 +830,34 @@ mod tests {
             .get("typescript-language-server")
             .and_then(|s| s.node_runtime.as_deref())
             .is_some());
+        // netcoredbg (#42): a native executable per platform, `.exe` on Windows only.
+        let netcoredbg = manifest.get("netcoredbg").expect("netcoredbg");
+        for platform in ["linux-x64", "linux-arm64", "win-x64", "osx-arm64"] {
+            let package = &netcoredbg.platforms[platform];
+            assert_eq!(package.sha256.len(), 64, "{platform}");
+            assert_eq!(package.root, "netcoredbg", "{platform}");
+            assert_eq!(
+                package.entry.as_deref(),
+                (platform == "win-x64").then_some("netcoredbg.exe"),
+                "{platform}"
+            );
+        }
+        assert!(netcoredbg.dotnet_runtime.is_none());
+    }
+
+    #[test]
+    fn a_package_may_name_its_own_entry() {
+        let data = zip_bytes(&[("bin/Demo.exe", b"exe")]);
+        let mut spec = spec(&data, ArchiveKind::Zip, "");
+        spec.platforms
+            .values_mut()
+            .for_each(|p| p.entry = Some("bin/Demo.exe".into()));
+        assert_eq!(spec.entry(), "bin/Demo.exe");
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let entry = install(&store, &spec, &data).unwrap();
+        assert!(entry.ends_with("bin/Demo.exe"));
+        assert_eq!(store.installed(&spec), Some(entry));
     }
 
     #[test]

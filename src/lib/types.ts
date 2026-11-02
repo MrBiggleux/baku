@@ -269,6 +269,8 @@ export interface EvaluatedProject {
   targetFrameworks: string[];
   outputType?: string;
   assemblyName?: string;
+  /** Absolute path of the output assembly (`TargetPath`), what the debugger launches. */
+  targetPath?: string;
   rootNamespace?: string;
   langVersion?: string;
   nullable?: string;

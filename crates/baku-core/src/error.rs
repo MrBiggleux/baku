@@ -66,6 +66,9 @@ pub enum ErrorCode {
     /// No Node.js, or none recent enough, for a Node language server; `subject` is the minimum
     /// version, `detail` the versions found.
     NodeMissing,
+    /// The debug adapter failed to start, refused a request or exited; `subject` is the adapter
+    /// or the request, `detail` its message.
+    DebugFailed,
 }
 
 /// Error returned by the engine and sent as is to the UI.

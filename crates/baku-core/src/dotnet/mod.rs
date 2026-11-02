@@ -85,6 +85,10 @@ pub struct EvaluatedProject {
     pub output_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assembly_name: Option<String>,
+    /// Absolute path of the output assembly (`TargetPath`: what the debugger launches); absent
+    /// for the outer evaluation of a multi-targeted project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub root_namespace: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

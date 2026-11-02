@@ -67,6 +67,45 @@
           "root": "package"
         }
       }
+    },
+    {
+      "name": "netcoredbg",
+      "displayName": "netcoredbg",
+      "version": "3.2.0-1092",
+      "license": "MIT",
+      "source": "github.com: Samsung/netcoredbg releases",
+      "entry": "netcoredbg",
+      "platforms": {
+        "linux-x64": {
+          "url": "https://github.com/Samsung/netcoredbg/releases/download/3.2.0-1092/netcoredbg-linux-amd64.tar.gz",
+          "sha256": "080eb3b2d2152465f599d3b33d1ee6e747794e11cc0a3773ec689f5e5f2c5afa",
+          "size": 3510717,
+          "archive": "tar-gz",
+          "root": "netcoredbg"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/Samsung/netcoredbg/releases/download/3.2.0-1092/netcoredbg-linux-arm64.tar.gz",
+          "sha256": "065ff49badec8a695dbea2de6ab6a330c774a191e426a217ab8cc05250627ccb",
+          "size": 3424271,
+          "archive": "tar-gz",
+          "root": "netcoredbg"
+        },
+        "osx-arm64": {
+          "url": "https://github.com/Samsung/netcoredbg/releases/download/3.2.0-1092/netcoredbg-osx-arm64.zip",
+          "sha256": "f4fa33b3ff874910cc184b4bb3b9c56d0abdf5c6521cee0b144d7c6e4a6e59ea",
+          "size": 3389504,
+          "archive": "zip",
+          "root": "netcoredbg"
+        },
+        "win-x64": {
+          "url": "https://github.com/Samsung/netcoredbg/releases/download/3.2.0-1092/netcoredbg-win64.zip",
+          "sha256": "3c410a45fa502415203a94fcb88654af65bf8e3dac158a5527a722e7a6b9274a",
+          "size": 3524161,
+          "archive": "zip",
+          "root": "netcoredbg",
+          "entry": "netcoredbg.exe"
+        }
+      }
     }
   ]
 }

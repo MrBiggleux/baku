@@ -48,7 +48,7 @@ fn internal(e: impl std::fmt::Display) -> Error {
 }
 
 impl LanguageServers {
-    fn manifest(&self) -> &Manifest {
+    pub(crate) fn manifest(&self) -> &Manifest {
         self.manifest.get_or_init(|| {
             Manifest::parse(MANIFEST).unwrap_or_else(|e| {
                 log::error!("invalid tools.json: {e}");
@@ -58,7 +58,7 @@ impl LanguageServers {
     }
 
     /// `<app data>/tools`.
-    fn store(&self, app: &AppHandle) -> &ToolStore {
+    pub(crate) fn store(&self, app: &AppHandle) -> &ToolStore {
         self.store.get_or_init(|| {
             let root = app
                 .path()
@@ -90,7 +90,7 @@ impl LanguageServers {
         }
     }
 
-    fn spec(&self, name: &str) -> Result<ToolSpec, Error> {
+    pub(crate) fn spec(&self, name: &str) -> Result<ToolSpec, Error> {
         self.manifest()
             .get(name)
             .cloned()

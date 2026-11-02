@@ -389,6 +389,39 @@ impl Decoder {
     }
 }
 
+/// Decodes text written by a program Baku does not run itself (the program being debugged, whose
+/// output the debug adapter forwards): the same entries as a process's output, one decoder per
+/// stream so that stdout and stderr are never mixed inside a line.
+pub struct OutputDecoder {
+    decoders: [Decoder; 2],
+}
+
+impl OutputDecoder {
+    /// Decoder of a profile of the kit (`dotnet-build`…), raw text otherwise.
+    pub fn new(profile: Option<&str>) -> Result<Self, Error> {
+        Ok(Self {
+            decoders: [decoder(profile)?, decoder(profile)?],
+        })
+    }
+
+    /// Entries of the complete lines of `text` (an incomplete last line waits for the rest).
+    pub fn push(&mut self, text: &str, stderr: bool) -> Vec<OutputEntry> {
+        let decoder = &mut self.decoders[stderr as usize];
+        let entries = decoder.decoder.push(text.as_bytes());
+        entries.iter().map(|e| decoder.convert(e, stderr)).collect()
+    }
+
+    /// Entries of the incomplete lines left (end of the program).
+    pub fn flush(&mut self) -> Vec<OutputEntry> {
+        let mut out = Vec::new();
+        for (index, decoder) in self.decoders.iter_mut().enumerate() {
+            let entries = decoder.decoder.flush();
+            out.extend(entries.iter().map(|e| decoder.convert(e, index == 1)));
+        }
+        out
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stream {
     Out,
@@ -515,7 +548,7 @@ fn spawn_thread(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), Err
 
 /// The child leads a new process group (Unix) or console process group (Windows), so that its
 /// whole tree can be stopped, and no console window flashes on Windows.
-fn new_process_group(command: &mut Command) {
+pub(crate) fn new_process_group(command: &mut Command) {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -531,7 +564,7 @@ fn new_process_group(command: &mut Command) {
 
 /// Stops the process `pid` and its descendants.
 #[cfg(unix)]
-fn kill_tree(pid: u32, done: Arc<AtomicBool>) {
+pub(crate) fn kill_tree(pid: u32, done: Arc<AtomicBool>) {
     let group = -(pid as i32);
     // SAFETY: `kill` only sends a signal; a group that no longer exists is an error code.
     unsafe {
@@ -557,7 +590,7 @@ fn kill_tree(pid: u32, done: Arc<AtomicBool>) {
 
 /// Stops the process `pid` and its descendants (`taskkill /T /F`).
 #[cfg(windows)]
-fn kill_tree(pid: u32, _done: Arc<AtomicBool>) {
+pub(crate) fn kill_tree(pid: u32, _done: Arc<AtomicBool>) {
     use std::os::windows::process::CommandExt;
     let _ = Command::new("taskkill")
         .args(["/PID", &pid.to_string(), "/T", "/F"])

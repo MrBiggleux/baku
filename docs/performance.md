@@ -384,3 +384,41 @@ TypeScript 6.0.3 on Node.js 22.23.4, debug build; three runs:
 Ten times faster to start than Roslyn: nothing to evaluate, `tsserver` loads the project of the
 first file it is asked about. A definition asked before anything else on a new server answers
 `[]` (the project is not loaded yet); the editor asks for the symbols and the colours first.
+
+## .NET debugger (netcoredbg over DAP, issue #42)
+
+```bash
+# Downloads the pinned netcoredbg into the folder first (SHA-256 checked), builds a temporary
+# console project with the .NET SDK, then debugs it:
+BAKU_TOOLS_DIR=/tmp/baku-tools cargo test -p baku-core --test netcoredbg -- --ignored --nocapture
+```
+
+The integration test (`crates/baku-core/tests/netcoredbg.rs`) starts a session through the
+manager as Baku does (`initialize`, `launch` of the `.dll` with `dotnet`, breakpoints and
+exception filters, `configurationDone`), stops at a line breakpoint, reads the stack, the scopes,
+two levels of variables and an evaluation, steps over, continues through a hit count and a
+logpoint done by Baku (netcoredbg 3.2 has neither), and runs the program to its exit code; its
+stdout and stderr come back decoded by the log engine. A second test stops a session at a
+breakpoint (the program and the adapter end).
+
+2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz), netcoredbg 3.2.0-1092, program on the .NET
+8.0.33 runtime, .NET SDK 8.0.133, debug build; three runs:
+
+| Step                                                                    | Time        |
+| ----------------------------------------------------------------------- | ----------- |
+| Download + check + unpack of netcoredbg (3.5 MB, first run only)        | 1.12 s      |
+| `dotnet build` of the console project (incremental build servers warm)  | 2.05–2.25 s |
+| Session start: process, `initialize` → `launch` answered                | 0.07–0.08 s |
+| First breakpoint hit, from the start of the session                     | 0.17 s      |
+| `stackTrace` + `scopes` + variables (2 levels) + first `evaluate`       | 224–321 ms  |
+| Step over                                                               | 25–30 ms    |
+| Continue through 2 silent stops (hit count) and 2 logpoints to the next | 31 ms       |
+| Whole session, start to exit                                            | 0.51–0.61 s |
+| Stop of a session paused at a breakpoint (`disconnect`, process tree)   | 16–18 ms    |
+
+The first evaluation costs most (about 200 ms: netcoredbg compiles expressions with Roslyn's
+scripting API, warmed on first use); the next ones and the variables answer in a few
+milliseconds. Hit counts and logpoints done by Baku cost one `stackTrace` (and one `evaluate`
+per `{expression}`) at each pass: about 8 ms per stop here, invisible for a breakpoint in a
+loop of a few hundred passes, noticeable beyond (a condition, evaluated by netcoredbg itself,
+is cheaper).

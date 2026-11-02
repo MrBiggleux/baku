@@ -38,6 +38,7 @@ public class EvaluationTests
 
         // Default items exist only in the per-framework evaluations.
         Assert.Null(core.Items);
+        Assert.Null(core.TargetPath);
         Assert.Contains(core.Imports!, i => Path.GetFileName(i) == "Directory.Build.props");
         Assert.Contains(core.Imports!, i => Path.GetFileName(i) == "Directory.Packages.props");
         // Nothing from the SDK itself.
@@ -67,6 +68,9 @@ public class EvaluationTests
         Assert.Equal("net8.0", app.TargetFramework);
         Assert.Equal("Exe", app.OutputType);
         Assert.Equal("contoso", app.AssemblyName);
+        // What the debugger launches (issue #42): the output of the evaluated configuration.
+        Assert.EndsWith(Path.Combine("bin", "Release", "net8.0", "contoso.dll"), app.TargetPath);
+        Assert.EndsWith(Path.Combine("netstandard2.0", "Contoso.Core.dll"), core.TargetPath);
         Assert.Equal(["../Contoso.Core/Contoso.Core.csproj"], app.ProjectReferences);
     }
 
