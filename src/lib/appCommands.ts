@@ -13,6 +13,7 @@ import { createElement } from 'react';
 import type { Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { useLayout } from '../store/layout';
+import { focusSearch } from '../store/search';
 import { useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
 import { newTerminal } from '../store/terminal';
@@ -91,7 +92,8 @@ export function registerShellCommands(): () => void {
       group: view,
       shortcut: PANEL_SHORTCUTS[panel],
       // A shortcut toggles its panel (shown, or closed when on screen); the palette shows it.
-      run: () => useLayout.getState().toggle(panel),
+      // Find in files always shows its panel and focuses its query field (as in VS Code).
+      run: panel === 'search' ? focusSearch : () => useLayout.getState().toggle(panel),
     })),
     {
       // Integrated terminal: a new one in the active tab, panel shown (store/terminal.ts).

@@ -8,6 +8,7 @@
 import type { AppInfo } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import { demoTerminal } from './demoTerminal';
+import { demoSearch } from './demoSearch';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -96,4 +97,6 @@ export const demoBackend: Backend = {
   killTerminal: demoTerminal.kill,
   killTabTerminals: demoTerminal.killTab,
   onTerminalEvent: (listener) => demoTerminal.listen(listener),
+  // Find in files over the demo files (demoSearch.ts).
+  startSearch: async (root, options, onUpdate) => demoSearch(root, options, onUpdate),
 };

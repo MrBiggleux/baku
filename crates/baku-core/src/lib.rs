@@ -5,6 +5,7 @@
 
 pub mod error;
 pub mod files;
+pub mod search;
 pub mod shells;
 pub mod workspace;
 

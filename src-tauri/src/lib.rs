@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod search;
 mod terminal;
 mod updater;
 
@@ -34,6 +35,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         // Integrated terminal: running shells, by id (terminal.rs).
         .manage(terminal::Terminals::default())
+        // Find in files: cancellation flags of the running searches.
+        .manage(search::Searches::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             show_main(app.handle());
@@ -53,6 +56,8 @@ pub fn run() {
             terminal::terminal_resize,
             terminal::terminal_kill,
             terminal::terminal_kill_tab,
+            search::search_start,
+            search::search_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while running Baku");

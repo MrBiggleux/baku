@@ -1,0 +1,256 @@
+// Find in files (issue #19), per main tab (ADR 0009: feature stores are keyed by tab id).
+// Typing is debounced (300 ms); every new search cancels the one before it, and the results of
+// a replaced search are ignored (generation number per tab).
+import { create } from 'zustand';
+import { backend } from '../lib/backend';
+import { mergeFiles, splitGlobs } from '../lib/searchResults';
+import type { FileMatches, SearchStats, SearchUpdate } from '../lib/types';
+import { useLayout } from './layout';
+import { useWorkspace } from './workspace';
+
+/** Options of the search form (globs as typed, comma-separated). */
+export interface SearchFilters {
+  regex: boolean;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+  include: string;
+  exclude: string;
+  includeIgnored: boolean;
+}
+
+export type SearchStatus = 'idle' | 'running' | 'done' | 'error';
+
+export interface SearchTabState {
+  query: string;
+  filters: SearchFilters;
+  /** Include / exclude fields shown. */
+  showFilters: boolean;
+  status: SearchStatus;
+  /** Failure of the last search (`invalid-pattern`, `not-found`…). */
+  error: unknown;
+  /** Files with matches, sorted by path. */
+  files: FileMatches[];
+  /** Matches received so far. */
+  matchCount: number;
+  /** Summary of the finished search. */
+  stats: SearchStats | null;
+  /** Root of the results (their paths are relative to it). */
+  root: string | null;
+  /** Paths of the collapsed files. */
+  collapsed: ReadonlySet<string>;
+  /** Key of the selected row (`f:…`, `m:…`). */
+  selected: string | null;
+}
+
+/** Delay between the last key typed and the search. */
+export const SEARCH_DEBOUNCE_MS = 300;
+
+const initial = (): SearchTabState => ({
+  query: '',
+  filters: {
+    regex: false,
+    caseSensitive: false,
+    wholeWord: false,
+    include: '',
+    exclude: '',
+    includeIgnored: false,
+  },
+  showFilters: false,
+  status: 'idle',
+  error: null,
+  files: [],
+  matchCount: 0,
+  stats: null,
+  root: null,
+  collapsed: new Set(),
+  selected: null,
+});
+
+interface SearchState {
+  tabs: Record<string, SearchTabState>;
+  /** Incremented to ask the panel to focus its query field (`focusSearch`). */
+  focusToken: number;
+  of(tabId: string): SearchTabState;
+  /** Query typed: searched after the debounce delay. */
+  setQuery(tabId: string, query: string): void;
+  /** Options changed: toggles search at once, glob fields after the debounce delay. */
+  setFilters(tabId: string, patch: Partial<SearchFilters>, debounce?: boolean): void;
+  setShowFilters(tabId: string, show: boolean): void;
+  /** Searches now (Enter, refresh button), cancelling the running search. */
+  run(tabId: string): void;
+  /** Stops the running search; the results found so far stay. */
+  cancel(tabId: string): void;
+  /** Empties the query and the results. */
+  clear(tabId: string): void;
+  toggleFile(tabId: string, path: string, open?: boolean): void;
+  /** Collapses every file (or expands them all when `open`). */
+  collapseAll(tabId: string, open?: boolean): void;
+  select(tabId: string, key: string | null): void;
+}
+
+// Runtime state of the searches, outside the store (not data to render).
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+const cancels = new Map<string, () => void>();
+const generations = new Map<string, number>();
+
+export const useSearch = create<SearchState>()((set, get) => {
+  const update = (tabId: string, patch: (s: SearchTabState) => Partial<SearchTabState>) =>
+    set((state) => {
+      const current = state.tabs[tabId] ?? initial();
+      return { tabs: { ...state.tabs, [tabId]: { ...current, ...patch(current) } } };
+    });
+
+  /** Stops what runs or waits for this tab, and makes its pending results stale. */
+  function stop(tabId: string) {
+    clearTimeout(timers.get(tabId));
+    timers.delete(tabId);
+    cancels.get(tabId)?.();
+    cancels.delete(tabId);
+    const generation = (generations.get(tabId) ?? 0) + 1;
+    generations.set(tabId, generation);
+    return generation;
+  }
+
+  function later(tabId: string) {
+    clearTimeout(timers.get(tabId));
+    timers.set(
+      tabId,
+      setTimeout(() => get().run(tabId), SEARCH_DEBOUNCE_MS),
+    );
+  }
+
+  async function run(tabId: string) {
+    const generation = stop(tabId);
+    const { query, filters } = get().of(tabId);
+    const root = useWorkspace.getState().tabs.find((t) => t.id === tabId)?.workspace?.root ?? null;
+    if (!root || !query) {
+      update(tabId, () => ({
+        status: 'idle',
+        error: null,
+        files: [],
+        matchCount: 0,
+        stats: null,
+        root,
+        selected: null,
+      }));
+      return;
+    }
+    update(tabId, () => ({
+      status: 'running',
+      error: null,
+      files: [],
+      matchCount: 0,
+      stats: null,
+      root,
+      collapsed: new Set(),
+      selected: null,
+    }));
+    const fresh = () => generations.get(tabId) === generation;
+    const onUpdate = (u: SearchUpdate) => {
+      if (!fresh()) return;
+      if ('files' in u)
+        update(tabId, (s) => ({
+          files: mergeFiles(s.files, u.files),
+          matchCount: s.matchCount + u.files.reduce((n, f) => n + f.matches.length, 0),
+        }));
+      else {
+        cancels.delete(tabId);
+        update(tabId, () =>
+          u.error !== undefined && u.error !== null
+            ? { status: 'error', error: u.error }
+            : { status: 'done', stats: u.stats ?? null },
+        );
+      }
+    };
+    try {
+      const cancel = await backend.startSearch(
+        root,
+        {
+          query,
+          regex: filters.regex,
+          caseSensitive: filters.caseSensitive,
+          wholeWord: filters.wholeWord,
+          include: splitGlobs(filters.include),
+          exclude: splitGlobs(filters.exclude),
+          includeIgnored: filters.includeIgnored,
+        },
+        onUpdate,
+      );
+      // Replaced while starting: cancelled at once.
+      if (!fresh()) cancel();
+      else if (get().of(tabId).status === 'running') cancels.set(tabId, cancel);
+    } catch (error) {
+      if (fresh()) update(tabId, () => ({ status: 'error', error }));
+    }
+  }
+
+  return {
+    tabs: {},
+    focusToken: 0,
+    of: (tabId) => get().tabs[tabId] ?? initial(),
+    setQuery(tabId, query) {
+      update(tabId, () => ({ query }));
+      later(tabId);
+    },
+    setFilters(tabId, patch, debounce = false) {
+      update(tabId, (s) => ({ filters: { ...s.filters, ...patch } }));
+      if (!get().of(tabId).query) return;
+      if (debounce) later(tabId);
+      else void run(tabId);
+    },
+    setShowFilters: (tabId, show) => update(tabId, () => ({ showFilters: show })),
+    run: (tabId) => void run(tabId),
+    cancel(tabId) {
+      clearTimeout(timers.get(tabId));
+      timers.delete(tabId);
+      // The engine still reports the end (`stats.cancelled`), shown in the summary.
+      cancels.get(tabId)?.();
+      cancels.delete(tabId);
+    },
+    clear(tabId) {
+      stop(tabId);
+      update(tabId, (s) => ({ ...initial(), filters: s.filters, showFilters: s.showFilters }));
+    },
+    toggleFile: (tabId, path, open) =>
+      update(tabId, (s) => {
+        const collapsed = new Set(s.collapsed);
+        if (open ?? collapsed.has(path)) collapsed.delete(path);
+        else collapsed.add(path);
+        return { collapsed };
+      }),
+    collapseAll: (tabId, open = false) =>
+      update(tabId, (s) => ({
+        collapsed: open ? new Set() : new Set(s.files.map((f) => f.path)),
+        selected: s.selected?.startsWith('m:')
+          ? `f:${s.selected.slice(2, s.selected.lastIndexOf(':'))}`
+          : s.selected,
+      })),
+    select: (tabId, key) => update(tabId, () => ({ selected: key })),
+  };
+});
+
+/** Shows the Search panel and puts the cursor in its query field (`findInFiles` shortcut). */
+export function focusSearch() {
+  useLayout.getState().show('search');
+  useSearch.setState((s) => ({ focusToken: s.focusToken + 1 }));
+}
+
+// A closed tab stops its search and forgets it; a tab whose workspace changed (opened in its
+// place) searches again in the new one.
+useWorkspace.subscribe((state) => {
+  const { tabs } = useSearch.getState();
+  const roots = new Map(state.tabs.map((t) => [t.id, t.workspace?.root ?? null]));
+  let forget = false;
+  for (const [id, search] of Object.entries(tabs)) {
+    if (!roots.has(id)) {
+      useSearch.getState().cancel(id);
+      generations.delete(id);
+      forget = true;
+    } else if (search.root && roots.get(id) && roots.get(id) !== search.root && search.query)
+      useSearch.getState().run(id);
+  }
+  if (forget)
+    useSearch.setState({
+      tabs: Object.fromEntries(Object.entries(tabs).filter(([id]) => roots.has(id))),
+    });
+});

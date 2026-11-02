@@ -127,6 +127,48 @@ export const sr: HelpContent = {
         },
       ],
     },
+    search: {
+      title: 'Pretraga u fajlovima',
+      summary: 'Pronađite tekst ili regularni izraz u svim fajlovima radnog prostora.',
+      keywords:
+        'pretraga traži pronađi fajlovi tekst regex regularni izraz velika mala slova cela reč uključi isključi glob ignorisani',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Panel **Pretraga** ({key:findInFiles}) pretražuje fajlove radnog prostora aktivne kartice, paralelno i van interfejsa: rezultati stižu čim se pronađu, grupisani po fajlu. Svaka kartica čuva svoju pretragu.',
+        },
+        { type: 'h', text: 'Pretraga' },
+        {
+          type: 'list',
+          items: [
+            '{key:findInFiles} prikazuje panel i stavlja kursor u polje; pretraga počinje čim prestanete da kucate, **Enter** je odmah ponavlja.',
+            'Tri dugmeta u polju: **Razlikuj velika i mala slova**, **Cela reč** i **Regularni izraz** (Rust sintaksa, kao ripgrep).',
+            'Rezime daje broj rezultata i fajlova. Preko 20.000 rezultata pretraga se zaustavlja: suzite je.',
+            'Kvadrat zaustavlja dugu pretragu (ili **Esc** u polju); krstić briše pretragu.',
+          ],
+        },
+        { type: 'h', text: 'Fajlovi koje treba uključiti ili isključiti' },
+        {
+          type: 'list',
+          items: [
+            'Dugme filtera prikazuje dva polja: obrasci odvojeni zarezima, u sintaksi `.gitignore` (`*.cs`, `src/**`, `tests/`).',
+            'Ono što `.gitignore` isključuje (`bin`, `obj`, `node_modules`…) se preskače; dugme sa okom ga dodaje pretrazi. Binarni fajlovi i fajlovi veći od 4 MB se uvek izostavljaju.',
+          ],
+        },
+        { type: 'h', text: 'Tastaturom' },
+        {
+          type: 'list',
+          items: [
+            '**Strelica nadole** iz polja prelazi na rezultate; **strelice gore i dole**, **Home** i **End** se kreću kroz njih.',
+            '**Strelica desno** širi fajl, **strelica levo** ga skuplja ili se vraća na fajl; **Enter** otvara rezultat.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Dok uređivač ne stigne, otvaranje rezultata bira njegov fajl u [Pregledaču](#explorer). Zamena u fajlovima dolazi zatim.',
+        },
+      ],
+    },
     panels: {
       title: 'Paneli',
       summary:
@@ -161,6 +203,7 @@ export const sr: HelpContent = {
           items: [
             'Dugme **Paneli**, desno na naslovnoj traci, navodi sve panele: kvačica za otvorene i njihova oblast. Meni ostaje otvoren da biste uključili ili isključili više njih.',
             'Prečice: Pregledač {key:toggleSidebar}, Izlaz {key:togglePanel}, Pretraga {key:findInFiles}. Prečica prikazuje panel, ili ga zatvara ako je već na ekranu; {key:newTerminal} otvara novi [terminal](#terminal).',
+            'Prečice: Pregledač {key:toggleSidebar}, Izlaz {key:togglePanel}, Pretraga {key:findInFiles}, Terminal {key:newTerminal}. Prečica prikazuje panel, ili ga zatvara ako je već na ekranu; prečica Pretrage ga uvek prikazuje i stavlja kursor u njeno polje.',
             '[Paleta komandi](#commands) nudi **Prikaži panel** za svaki od njih.',
           ],
         },

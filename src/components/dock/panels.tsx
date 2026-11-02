@@ -16,6 +16,7 @@ import type { Zone } from '../../lib/docking';
 import type { PanelId } from '../../lib/panels';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { TerminalPanel } from '../terminal/TerminalPanel';
+import { SearchPanel } from '../search/SearchPanel';
 
 /** Props of a panel component. */
 export interface PanelProps {
@@ -40,7 +41,7 @@ export interface PanelDefinition {
  */
 export const PANELS: Record<PanelId, PanelDefinition> = {
   explorer: { titleKey: 'dock.panels.explorer', icon: FolderTree, component: ExplorerPanel },
-  search: { titleKey: 'dock.panels.search', icon: Search, milestone: 'M2' },
+  search: { titleKey: 'dock.panels.search', icon: Search, component: SearchPanel },
   outline: { titleKey: 'dock.panels.outline', icon: ListTree, milestone: 'M3' },
   output: { titleKey: 'dock.panels.output', icon: ScrollText, milestone: 'M2' },
   errors: { titleKey: 'dock.panels.errors', icon: CircleX, milestone: 'M2' },

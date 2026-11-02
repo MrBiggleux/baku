@@ -3,6 +3,8 @@ import type {
   DownloadProgress,
   FileEntry,
   InstallOutcome,
+  SearchOptions,
+  SearchUpdate,
   Shell,
   TerminalEvent,
   UpdateInfo,
@@ -73,6 +75,17 @@ export interface Backend {
   onTerminalEvent(listener: (event: TerminalEvent) => void): () => void;
   /** Opens a web link in the system browser (links of the terminal). */
   openUrl(url: string): Promise<void>;
+  /**
+   * Find in files under `root` (issue #19). Results come through `onUpdate` in batches (every
+   * ~50 ms), then a final `{ done }` with the summary or the error (`invalid-pattern`…).
+   * Resolves once the search has started, with the function that cancels it (a final
+   * `{ done }` still follows, `stats.cancelled` set).
+   */
+  startSearch(
+    root: string,
+    options: SearchOptions,
+    onUpdate: (update: SearchUpdate) => void,
+  ): Promise<() => void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

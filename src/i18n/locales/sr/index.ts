@@ -4,6 +4,7 @@ import { dock } from './dock';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
+import { search } from './search';
 import { settings } from './settings';
 import { shell } from './shell';
 import { terminal } from './terminal';
@@ -16,6 +17,7 @@ export const sr: Messages = {
   errors,
   explorer,
   help,
+  search,
   settings,
   shell,
   terminal,

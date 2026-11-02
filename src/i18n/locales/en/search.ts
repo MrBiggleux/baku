@@ -1,0 +1,28 @@
+import type { Messages } from '../../index';
+
+export const search: Messages['search'] = {
+  placeholder: 'Search',
+  query: 'Text to find in files',
+  caseSensitive: 'Match case',
+  wholeWord: 'Whole word',
+  regex: 'Regular expression',
+  filters: 'Files to include or exclude',
+  include: 'Files to include',
+  exclude: 'Files to exclude',
+  globsPlaceholder: 'e.g. *.cs, src/**',
+  includeIgnored: 'Also search files ignored by Git',
+  hint: 'Type a text to find it in the files of the workspace.',
+  results: { one: '{count} result', other: '{count} results' },
+  summary: '{results} in {files}',
+  limit: 'Limit of {count} results reached: narrow the search.',
+  none: 'No results.',
+  cancelled: 'Search stopped.',
+  stop: 'Stop the search',
+  rerun: 'Search again',
+  clear: 'Clear the search',
+  collapseAll: 'Collapse all',
+  expandAll: 'Expand all',
+  resultsLabel: 'Search results',
+  location: 'Line {line}, column {column}',
+  revealed: '{path}, line {line}: selected in the explorer (the editor is coming soon).',
+};

@@ -128,6 +128,48 @@ export const en: HelpContent = {
         },
       ],
     },
+    search: {
+      title: 'Find in files',
+      summary: 'Find a text or a regular expression in every file of the workspace.',
+      keywords:
+        'search find files text regex regular expression case whole word include exclude glob ignored',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **Search** panel ({key:findInFiles}) searches the files of the workspace of the active tab, in parallel and away from the interface: results come as they are found, grouped by file. Each tab keeps its own search.',
+        },
+        { type: 'h', text: 'Search' },
+        {
+          type: 'list',
+          items: [
+            '{key:findInFiles} shows the panel and puts the cursor in the field; the search starts as soon as you stop typing, **Enter** runs it again at once.',
+            'The three buttons of the field: **Match case**, **Whole word** and **Regular expression** (Rust syntax, as ripgrep).',
+            'The summary gives the number of results and files. Beyond 20,000 results the search stops: narrow it.',
+            'The square stops a long search (or **Esc** in the field); the cross clears the search.',
+          ],
+        },
+        { type: 'h', text: 'Files to include or exclude' },
+        {
+          type: 'list',
+          items: [
+            'The filter button shows two fields: patterns separated by commas, in the `.gitignore` syntax (`*.cs`, `src/**`, `tests/`).',
+            'What `.gitignore` excludes (`bin`, `obj`, `node_modules`…) is skipped; the eye button adds it to the search. Binary files and files over 4 MB are always left out.',
+          ],
+        },
+        { type: 'h', text: 'With the keyboard' },
+        {
+          type: 'list',
+          items: [
+            '**Down arrow** in the field moves to the results; **up and down arrows**, **Home** and **End** move in them.',
+            '**Right arrow** expands a file, **left arrow** collapses it or goes back to the file; **Enter** opens the result.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Until the editor comes, opening a result selects its file in the [Explorer](#explorer). Replace in files comes next.',
+        },
+      ],
+    },
     panels: {
       title: 'Panels',
       summary:
@@ -162,6 +204,7 @@ export const en: HelpContent = {
           items: [
             'The **Panels** button, on the right of the title bar, lists every panel: a check mark for the open ones, and their zone. The menu stays open to toggle several of them.',
             'Shortcuts: Explorer {key:toggleSidebar}, Output {key:togglePanel}, Search {key:findInFiles}. A shortcut shows the panel, or closes it when it is already on screen; {key:newTerminal} opens a new [terminal](#terminal).',
+            'Shortcuts: Explorer {key:toggleSidebar}, Output {key:togglePanel}, Search {key:findInFiles}, Terminal {key:newTerminal}. A shortcut shows the panel, or closes it when it is already on screen; the one of Search always shows it and puts the cursor in its field.',
             'The [command palette](#commands) offers **Show panel** for each of them.',
           ],
         },
