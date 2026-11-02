@@ -1,4 +1,4 @@
-import type { AppInfo } from '../types';
+import type { AppInfo, Workspace } from '../types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -12,6 +12,8 @@ export interface Backend {
   appInfo(): Promise<AppInfo>;
   /** Zoom of the window (text size, an accessibility setting): 1 = 100 %. */
   setZoom(scale: number): Promise<void>;
+  /** Opens a folder, a `.sln`, a `.slnx` or a project file. */
+  openWorkspace(path: string): Promise<Workspace>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

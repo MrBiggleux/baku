@@ -35,7 +35,10 @@ pub fn run() {
             show_main(app.handle());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::app_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::workspace_open
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Baku");
 }

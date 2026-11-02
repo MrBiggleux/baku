@@ -8,3 +8,32 @@ export interface AppInfo {
   version: string;
   platform: 'windows' | 'macos' | 'linux' | 'web';
 }
+
+/** What was opened (`baku_core::workspace::WorkspaceKind`). */
+export type WorkspaceKind = 'folder' | 'sln' | 'slnx' | 'project';
+
+export type ProjectKind = 'c-sharp' | 'f-sharp' | 'visual-basic' | 'other';
+
+/** Node of the solution tree, in file order; paths relative to the workspace root, `/` separators. */
+export type SolutionNode =
+  | { type: 'folder'; name: string; children: SolutionNode[] }
+  | { type: 'project'; name: string; path: string; kind: ProjectKind }
+  | { type: 'file'; path: string };
+
+export interface Solution {
+  nodes: SolutionNode[];
+  /** `Debug|Any CPU`… */
+  configurations: string[];
+}
+
+/** An opened workspace (`workspace_open`). */
+export interface Workspace {
+  kind: WorkspaceKind;
+  name: string;
+  /** What the user opened. */
+  path: string;
+  /** Root directory (the folder, or the directory of the file). */
+  root: string;
+  /** Empty for a folder: the explorer then shows the Files view. */
+  solution: Solution;
+}
