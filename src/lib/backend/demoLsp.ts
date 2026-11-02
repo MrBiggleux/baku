@@ -1,0 +1,647 @@
+/*
+ * Demo engine: a simulated C# language server, for the screenshots and the development of
+ * the Monaco bridge (src/editor/lsp.ts) in a browser. It answers like Roslyn LS (LSP shapes,
+ * Roslyn's token legend) from small tables about the Contoso.Shop demo files: completion of
+ * the members of `orders`, `order`, `logger`…, hover, signatures, definitions in the other
+ * demo files, symbols, semantic tokens, and diagnostics recomputed after each change.
+ * Only depends on types (ENGINE_DEPENDENCIES, vite.config.ts).
+ */
+import type { LspEvent, LspTextChange, ToolStatus } from '../types';
+
+interface Position {
+  line: number;
+  character: number;
+}
+interface Range {
+  start: Position;
+  end: Position;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Open documents by `tab\npath`; servers by `tab\nlanguage`. */
+const docs = new Map<string, { text: string; root: string }>();
+const servers = new Map<string, Promise<void>>();
+const listeners = new Set<(event: LspEvent) => void>();
+let downloaded = false;
+
+const emit = (event: LspEvent) => listeners.forEach((listener) => listener(event));
+
+/** Offset of a 0-based position in a text. */
+export function offsetAt(text: string, { line, character }: Position): number {
+  let offset = 0;
+  for (let l = 0; l < line; l++) {
+    const next = text.indexOf('\n', offset);
+    if (next < 0) return text.length;
+    offset = next + 1;
+  }
+  return Math.min(offset + character, text.length);
+}
+
+export function positionAt(text: string, offset: number): Position {
+  const before = text.slice(0, offset);
+  const line = before.split('\n').length - 1;
+  return { line, character: offset - (before.lastIndexOf('\n') + 1) };
+}
+
+/** Applies LSP incremental changes, in order. */
+export function applyChanges(text: string, changes: LspTextChange[]): string {
+  for (const change of changes) {
+    const start = offsetAt(text, { line: change.startLine, character: change.startCharacter });
+    const end = offsetAt(text, { line: change.endLine, character: change.endCharacter });
+    text = text.slice(0, start) + change.text + text.slice(end);
+  }
+  return text;
+}
+
+const rangeOf = (text: string, start: number, length: number): Range => ({
+  start: positionAt(text, start),
+  end: positionAt(text, start + length),
+});
+
+/** Simulated analyzers: a performance warning on logging calls, a type error. */
+export function demoDiagnostics(text: string) {
+  const out: unknown[] = [];
+  for (const match of text.matchAll(/\blogger\.(Log(?:Information|Warning|Error|Debug))\(/g))
+    out.push({
+      range: rangeOf(text, match.index + 'logger.'.length, match[1].length),
+      severity: 2,
+      code: 'CA1848',
+      source: 'Microsoft.CodeAnalysis.NetAnalyzers',
+      message: `For improved performance, use the LoggerMessage delegates instead of calling 'LoggerExtensions.${match[1]}(ILogger, string?, params object?[])'`,
+    });
+  for (const match of text.matchAll(/\bint\s+\w+\s*=\s*("[^"\n]*")/g))
+    out.push({
+      range: rangeOf(text, match.index + match[0].length - match[1].length, match[1].length),
+      severity: 1,
+      code: 'CS0029',
+      message: "Cannot implicitly convert type 'string' to 'int'",
+    });
+  return out;
+}
+
+// LSP completion item kinds.
+const METHOD = 2;
+const FIELD = 5;
+const VARIABLE = 6;
+const CLASS = 7;
+const INTERFACE = 8;
+const PROPERTY = 10;
+const ENUM = 13;
+const KEYWORD = 14;
+const ENUM_MEMBER = 20;
+const STRUCT = 22;
+
+type Member = [label: string, kind: number, detail: string, doc?: string];
+
+const MEMBERS: Record<string, Member[]> = {
+  IOrderRepository: [
+    [
+      'AddAsync',
+      METHOD,
+      'Task IOrderRepository.AddAsync(Order order, CancellationToken cancellationToken)',
+      'Adds a new order and saves it.',
+    ],
+    [
+      'FindAsync',
+      METHOD,
+      'Task<Order?> IOrderRepository.FindAsync(Guid id, CancellationToken cancellationToken)',
+      'The order with this id, with its lines; `null` if there is none.',
+    ],
+    [
+      'ListAsync',
+      METHOD,
+      'Task<IReadOnlyList<Order>> IOrderRepository.ListAsync(int page, int pageSize, CancellationToken cancellationToken)',
+      'A page of orders, the most recent first.',
+    ],
+    [
+      'SaveAsync',
+      METHOD,
+      'Task IOrderRepository.SaveAsync(CancellationToken cancellationToken)',
+      'Saves the changes of the tracked orders.',
+    ],
+    ['Equals', METHOD, 'bool object.Equals(object? obj)'],
+    ['GetHashCode', METHOD, 'int object.GetHashCode()'],
+    ['GetType', METHOD, 'Type object.GetType()'],
+    ['ToString', METHOD, 'string? object.ToString()'],
+  ],
+  Order: [
+    ['AddLine', METHOD, 'void Order.AddLine(Guid productId, int quantity, decimal unitPrice)'],
+    ['Cancel', METHOD, 'void Order.Cancel(string reason)'],
+    ['CancellationReason', PROPERTY, 'string? Order.CancellationReason { get; private set; }'],
+    ['CreatedAt', PROPERTY, 'DateTimeOffset Order.CreatedAt { get; }'],
+    ['CustomerId', PROPERTY, 'Guid Order.CustomerId { get; }'],
+    ['Id', PROPERTY, 'Guid Order.Id { get; }'],
+    ['Lines', PROPERTY, 'IReadOnlyList<OrderLine> Order.Lines { get; }'],
+    ['Place', METHOD, 'void Order.Place()'],
+    ['Status', PROPERTY, 'OrderStatus Order.Status { get; private set; }'],
+    ['Total', PROPERTY, 'decimal Order.Total { get; }'],
+  ],
+  ILogger: [
+    ['BeginScope', METHOD, 'IDisposable? ILogger.BeginScope<TState>(TState state)'],
+    ['IsEnabled', METHOD, 'bool ILogger.IsEnabled(LogLevel logLevel)'],
+    ['Log', METHOD, 'void ILogger.Log<TState>(LogLevel logLevel, EventId eventId, …)'],
+    [
+      'LogCritical',
+      METHOD,
+      '(extension) void ILogger.LogCritical(string? message, params object?[] args)',
+    ],
+    [
+      'LogDebug',
+      METHOD,
+      '(extension) void ILogger.LogDebug(string? message, params object?[] args)',
+    ],
+    [
+      'LogError',
+      METHOD,
+      '(extension) void ILogger.LogError(string? message, params object?[] args)',
+    ],
+    [
+      'LogInformation',
+      METHOD,
+      '(extension) void ILogger.LogInformation(string? message, params object?[] args)',
+      'Formats and writes an informational log message.',
+    ],
+    [
+      'LogWarning',
+      METHOD,
+      '(extension) void ILogger.LogWarning(string? message, params object?[] args)',
+    ],
+  ],
+  CreateOrderRequest: [
+    ['CustomerId', PROPERTY, 'Guid CreateOrderRequest.CustomerId { get; init; }'],
+    ['Lines', PROPERTY, 'IReadOnlyList<CreateOrderLine> CreateOrderRequest.Lines { get; init; }'],
+  ],
+  OrderStatus: [
+    ['Cancelled', ENUM_MEMBER, 'OrderStatus.Cancelled = 3'],
+    ['Draft', ENUM_MEMBER, 'OrderStatus.Draft = 0'],
+    ['Placed', ENUM_MEMBER, 'OrderStatus.Placed = 1'],
+    ['Shipped', ENUM_MEMBER, 'OrderStatus.Shipped = 2'],
+  ],
+  OrderFactory: [['Create', METHOD, 'Order Order.Create(Guid customerId)']],
+  Console: [
+    ['ReadLine', METHOD, 'string? Console.ReadLine()'],
+    ['Write', METHOD, 'void Console.Write(string? value) (+ 17 overloads)'],
+    ['WriteLine', METHOD, 'void Console.WriteLine(string? value) (+ 18 overloads)'],
+  ],
+};
+
+/** Type of the receivers of the demo files. */
+const RECEIVERS: Record<string, string> = {
+  orders: 'IOrderRepository',
+  order: 'Order',
+  existing: 'Order',
+  logger: 'ILogger',
+  request: 'CreateOrderRequest',
+  OrderStatus: 'OrderStatus',
+  Order: 'OrderFactory',
+  Console: 'Console',
+};
+
+const GENERAL: Member[] = [
+  ['await', KEYWORD, 'await keyword'],
+  ['BadRequest', METHOD, 'BadRequestObjectResult ControllerBase.BadRequest(object? error)'],
+  ['cancellationToken', VARIABLE, '(parameter) CancellationToken cancellationToken'],
+  ['Conflict', METHOD, 'ConflictObjectResult ControllerBase.Conflict(object? error)'],
+  ['CreatedAtAction', METHOD, 'CreatedAtActionResult ControllerBase.CreatedAtAction(…)'],
+  ['Guid', STRUCT, 'struct System.Guid'],
+  ['IOrderRepository', INTERFACE, 'interface Contoso.Shop.Domain.Orders.IOrderRepository'],
+  ['logger', VARIABLE, '(parameter) ILogger<OrdersController> logger'],
+  ['MaxPageSize', FIELD, '(constant) int OrdersController.MaxPageSize = 100'],
+  ['NoContent', METHOD, 'NoContentResult ControllerBase.NoContent()'],
+  ['NotFound', METHOD, 'NotFoundResult ControllerBase.NotFound()'],
+  ['Ok', METHOD, 'OkObjectResult ControllerBase.Ok(object? value)'],
+  ['Order', CLASS, 'class Contoso.Shop.Domain.Orders.Order'],
+  ['orders', VARIABLE, '(parameter) IOrderRepository orders'],
+  ['OrderStatus', ENUM, 'enum Contoso.Shop.Domain.Orders.OrderStatus'],
+  ['return', KEYWORD, 'return keyword'],
+  ['var', KEYWORD, 'var keyword'],
+];
+
+/** Hover texts of the symbols of the demo. */
+const HOVERS: Record<string, [signature: string, doc?: string]> = {
+  orders: ['(parameter) IOrderRepository orders'],
+  logger: ['(parameter) ILogger<OrdersController> logger'],
+  cancellationToken: ['(parameter) CancellationToken cancellationToken'],
+  Order: [
+    'class Contoso.Shop.Domain.Orders.Order',
+    'An order of a customer, with its lines. Aggregate root.',
+  ],
+  IOrderRepository: ['interface Contoso.Shop.Domain.Orders.IOrderRepository'],
+  OrderStatus: ['enum Contoso.Shop.Domain.Orders.OrderStatus'],
+  OrderSummary: ['record Contoso.Shop.Api.Controllers.OrderSummary'],
+  OrdersController: [
+    'class Contoso.Shop.Api.Controllers.OrdersController',
+    'Orders of the shop: list, details, creation and cancellation.',
+  ],
+  MaxPageSize: ['(constant) int OrdersController.MaxPageSize = 100'],
+};
+for (const members of Object.values(MEMBERS))
+  for (const [label, , detail, doc] of members) HOVERS[label] ??= [detail, doc];
+
+/** Declarations in the demo files: symbol → file and text that declares it. */
+const DECLARATIONS: Record<string, [path: string, needle: string]> = {
+  Order: ['src/Contoso.Shop.Domain/Orders/Order.cs', 'public class Order'],
+  OrderStatus: ['src/Contoso.Shop.Domain/Orders/Order.cs', 'public enum OrderStatus'],
+  OrderLine: ['src/Contoso.Shop.Domain/Orders/OrderLine.cs', 'public sealed class OrderLine'],
+  IOrderRepository: [
+    'src/Contoso.Shop.Domain/Orders/IOrderRepository.cs',
+    'public interface IOrderRepository',
+  ],
+  ListAsync: ['src/Contoso.Shop.Domain/Orders/IOrderRepository.cs', '> ListAsync('],
+  FindAsync: ['src/Contoso.Shop.Domain/Orders/IOrderRepository.cs', '> FindAsync('],
+  AddAsync: ['src/Contoso.Shop.Domain/Orders/IOrderRepository.cs', 'Task AddAsync('],
+  SaveAsync: ['src/Contoso.Shop.Domain/Orders/IOrderRepository.cs', 'Task SaveAsync('],
+  AddLine: ['src/Contoso.Shop.Domain/Orders/Order.cs', 'void AddLine('],
+  Cancel: ['src/Contoso.Shop.Domain/Orders/Order.cs', 'void Cancel('],
+  Create: ['src/Contoso.Shop.Domain/Orders/Order.cs', 'Order Create('],
+};
+const IMPLEMENTATIONS: Record<string, [path: string, needle: string]> = {
+  IOrderRepository: [
+    'src/Contoso.Shop.Infrastructure/ShopDbContext.cs',
+    'public sealed class OrderRepository',
+  ],
+  ListAsync: ['src/Contoso.Shop.Infrastructure/ShopDbContext.cs', '>> ListAsync('],
+  FindAsync: ['src/Contoso.Shop.Infrastructure/ShopDbContext.cs', '?>> FindAsync('],
+};
+
+const SIGNATURES: Record<string, [label: string, parameters: string[]]> = {
+  AddLine: [
+    'void Order.AddLine(Guid productId, int quantity, decimal unitPrice)',
+    ['Guid productId', 'int quantity', 'decimal unitPrice'],
+  ],
+  FindAsync: [
+    'Task<Order?> IOrderRepository.FindAsync(Guid id, CancellationToken cancellationToken)',
+    ['Guid id', 'CancellationToken cancellationToken'],
+  ],
+  ListAsync: [
+    'Task<IReadOnlyList<Order>> IOrderRepository.ListAsync(int page, int pageSize, CancellationToken cancellationToken)',
+    ['int page', 'int pageSize', 'CancellationToken cancellationToken'],
+  ],
+  LogInformation: [
+    'void ILogger.LogInformation(string? message, params object?[] args)',
+    ['string? message', 'params object?[] args'],
+  ],
+  WriteLine: ['void Console.WriteLine(string? value)', ['string? value']],
+};
+
+/** Roslyn's semantic token types (a subset, same names: the bridge maps them). */
+const TOKEN_TYPES = [
+  'namespace',
+  'class',
+  'interface',
+  'enum',
+  'struct',
+  'recordClass',
+  'parameter',
+  'variable',
+  'property',
+  'enumMember',
+  'method',
+  'extensionMethod',
+  'field',
+  'punctuation',
+];
+const TYPE_TOKENS: Record<string, string> = {
+  Order: 'class',
+  OrderLine: 'class',
+  OrdersController: 'class',
+  ControllerBase: 'class',
+  OrderSummary: 'recordClass',
+  CreateOrderRequest: 'recordClass',
+  CreateOrderLine: 'recordClass',
+  IOrderRepository: 'interface',
+  ILogger: 'interface',
+  IReadOnlyList: 'interface',
+  IActionResult: 'interface',
+  ActionResult: 'class',
+  Task: 'class',
+  StatusCodes: 'class',
+  OrderStatus: 'enum',
+  Guid: 'struct',
+  CancellationToken: 'struct',
+  DateTimeOffset: 'struct',
+};
+const PARAMETERS = new Set(['orders', 'logger', 'page', 'pageSize', 'cancellationToken', 'id']);
+const LOCALS = new Set(['result', 'order', 'line', 'request']);
+
+/** Semantic tokens of a C# text (relative encoding, Roslyn legend). */
+export function demoSemanticTokens(text: string): number[] {
+  const data: number[] = [];
+  let previousLine = 0;
+  let previousStart = 0;
+  const lines = text.split('\n');
+  lines.forEach((line, lineNumber) => {
+    const code = line
+      .replace(/\/\/.*$/, '')
+      .replace(/"(?:[^"\\]|\\.)*"/g, (s) => ' '.repeat(s.length));
+    for (const match of code.matchAll(/\b[A-Za-z_]\w*\b/g)) {
+      const word = match[0];
+      const before = code.slice(0, match.index).trimEnd();
+      const after = code.slice(match.index + word.length).trimStart();
+      let type: string | undefined = TYPE_TOKENS[word];
+      if (!type && before.endsWith('.'))
+        type = after.startsWith('(')
+          ? /\blogger\.$/.test(before)
+            ? 'extensionMethod'
+            : 'method'
+          : /^OrderStatus\.$/.test(before.slice(-12))
+            ? 'enumMember'
+            : /^[A-Z]/.test(word)
+              ? 'property'
+              : undefined;
+      if (!type && PARAMETERS.has(word)) type = 'parameter';
+      if (!type && LOCALS.has(word) && !before.endsWith('.')) type = 'variable';
+      if (!type && word === 'MaxPageSize') type = 'field';
+      if (!type) continue;
+      const deltaLine = lineNumber - previousLine;
+      const deltaStart = deltaLine ? match.index : match.index - previousStart;
+      data.push(deltaLine, deltaStart, word.length, TOKEN_TYPES.indexOf(type), 0);
+      previousLine = lineNumber;
+      previousStart = match.index;
+    }
+  });
+  return data;
+}
+
+/** Document symbols (types and their methods) of a C# text. */
+export function demoSymbols(text: string) {
+  const types: {
+    name: string;
+    kind: number;
+    range: Range;
+    selectionRange: Range;
+    children: unknown[];
+  }[] = [];
+  const kinds: Record<string, number> = {
+    class: 5,
+    record: 5,
+    interface: 11,
+    enum: 10,
+    struct: 23,
+  };
+  const declaration =
+    /\b(class|record|interface|enum|struct)\s+(\w+)|^\s*(?:public|private|protected|internal)(?![^\n]*\b(?:class|record|interface|enum|struct)\b)[^=;{(\n]*?\s(\w+)\s*\(/gm;
+  for (const match of text.matchAll(declaration)) {
+    const name = match[2] ?? match[3];
+    const start = match.index + match[0].lastIndexOf(name);
+    const range = rangeOf(text, start, name.length);
+    if (match[1])
+      types.push({ name, kind: kinds[match[1]], range, selectionRange: range, children: [] });
+    else if (types.length && name !== types[types.length - 1].name)
+      types[types.length - 1].children.push({ name, kind: 6, range, selectionRange: range });
+  }
+  return types;
+}
+
+const wordAt = (text: string, offset: number) => {
+  let start = offset;
+  let end = offset;
+  while (start > 0 && /\w/.test(text[start - 1])) start--;
+  while (end < text.length && /\w/.test(text[end])) end++;
+  return { word: text.slice(start, end), start, end };
+};
+
+async function locationOf(root: string, [path, needle]: [string, string]) {
+  const files = await import('./demoFiles');
+  const text = files.DEMO_CONTENTS[root]?.[path];
+  if (!text) return null;
+  const at = text.indexOf(needle);
+  if (at < 0) return null;
+  const name = /(\w+)\s*\(?$/.exec(needle)?.[1] ?? needle;
+  const start = text.indexOf(name, at);
+  return { uri: `file://${root}/${path}`, path, range: rangeOf(text, start, name.length) };
+}
+
+function completion(text: string, offset: number) {
+  const before = text.slice(0, offset);
+  const member = /(\w+)\s*\.\s*(\w*)$/.exec(before);
+  const prefix = member ? member[2] : (/(\w*)$/.exec(before)?.[1] ?? '');
+  const items = member ? (MEMBERS[RECEIVERS[member[1]]] ?? []) : GENERAL;
+  const range = rangeOf(text, offset - prefix.length, prefix.length);
+  return {
+    isIncomplete: false,
+    items: items.map(([label, kind, detail], i) => ({
+      label,
+      kind,
+      sortText: String(i).padStart(4, '0'),
+      filterText: label,
+      textEdit: { range, newText: label },
+      data: { label, detail },
+    })),
+  };
+}
+
+function signatureHelp(text: string, offset: number) {
+  let depth = 0;
+  let commas = 0;
+  for (let i = offset - 1; i >= 0; i--) {
+    const c = text[i];
+    if (c === ')') depth++;
+    else if (c === '(') {
+      if (depth === 0) {
+        const name = /(\w+)\s*$/.exec(text.slice(0, i))?.[1];
+        const signature = name && SIGNATURES[name];
+        if (!signature) return null;
+        return {
+          signatures: [
+            {
+              label: signature[0],
+              parameters: signature[1].map((label) => ({ label })),
+            },
+          ],
+          activeSignature: 0,
+          activeParameter: Math.min(commas, signature[1].length - 1),
+        };
+      }
+      depth--;
+    } else if (c === ',' && depth === 0) commas++;
+    else if (c === ';' || c === '{') return null;
+  }
+  return null;
+}
+
+function scheduleDiagnostics(tabId: string, language: string, path: string) {
+  const key = `${tabId}\n${path}`;
+  setTimeout(() => {
+    const doc = docs.get(key);
+    if (doc)
+      emit({ kind: 'diagnostics', tabId, language, path, diagnostics: demoDiagnostics(doc.text) });
+  }, 350);
+}
+
+/** First document of a language in a tab: simulated download (once), start, project load. */
+function startServer(tabId: string, language: string): Promise<void> {
+  const key = `${tabId}\n${language}`;
+  let started = servers.get(key);
+  if (!started) {
+    started = (async () => {
+      const state = (state: 'downloading' | 'starting' | 'loading' | 'ready', extra = {}) =>
+        emit({
+          kind: 'state',
+          tabId,
+          language,
+          state,
+          server: 'Roslyn',
+          restarted: false,
+          ...extra,
+        });
+      if (!downloaded) {
+        const total = 66_639_284;
+        for (let i = 0; i <= 8; i++) {
+          state('downloading', {
+            server: 'Roslyn Language Server',
+            download: { phase: 'download', received: Math.round((total * i) / 8), total },
+          });
+          await sleep(90);
+        }
+        downloaded = true;
+      }
+      state('starting');
+      await sleep(250);
+      state('loading');
+      const progress = (percentage: number, done = false) =>
+        emit({
+          kind: 'progress',
+          tabId,
+          language,
+          token: 'load',
+          title: 'Loading projects...',
+          message: done ? 'Loaded 4 project(s)' : 'Loading 4 project(s)...',
+          percentage,
+          done,
+        });
+      for (const percentage of [0, 40, 80]) {
+        progress(percentage);
+        await sleep(150);
+      }
+      progress(100, true);
+      state('ready');
+    })();
+    servers.set(key, started);
+  }
+  return started;
+}
+
+export const demoLsp = {
+  async open(
+    tabId: string,
+    language: string,
+    root: string,
+    path: string,
+    text: string,
+  ): Promise<void> {
+    if (language !== 'csharp') return;
+    docs.set(`${tabId}\n${path}`, { text, root });
+    await startServer(tabId, language);
+    scheduleDiagnostics(tabId, language, path);
+  },
+  async change(tabId: string, language: string, path: string, changes: LspTextChange[]) {
+    const doc = docs.get(`${tabId}\n${path}`);
+    if (!doc) return;
+    doc.text = applyChanges(doc.text, changes);
+    scheduleDiagnostics(tabId, language, path);
+  },
+  async close(tabId: string, path: string) {
+    docs.delete(`${tabId}\n${path}`);
+  },
+  async request(tabId: string, path: string | null, method: string, params: unknown) {
+    const doc = path ? docs.get(`${tabId}\n${path}`) : undefined;
+    const p = (params ?? {}) as { position?: Position; data?: { label: string; detail: string } };
+    if (method === 'completionItem/resolve') {
+      const item = params as { label: string; data?: { detail: string } };
+      const doc = HOVERS[item.label]?.[1];
+      return {
+        ...item,
+        detail: item.data?.detail,
+        documentation: doc ? { kind: 'markdown', value: doc } : undefined,
+      };
+    }
+    if (!doc || !path) return null;
+    const offset = p.position ? offsetAt(doc.text, p.position) : 0;
+    switch (method) {
+      case 'textDocument/completion':
+        return completion(doc.text, offset);
+      case 'textDocument/hover': {
+        const { word, start } = wordAt(doc.text, offset);
+        const hover = HOVERS[word];
+        if (!hover) return null;
+        return {
+          contents: {
+            kind: 'markdown',
+            value: `\`\`\`csharp\n${hover[0]}\n\`\`\`${hover[1] ? `\n\n${hover[1]}` : ''}`,
+          },
+          range: rangeOf(doc.text, start, word.length),
+        };
+      }
+      case 'textDocument/signatureHelp':
+        return signatureHelp(doc.text, offset);
+      case 'textDocument/definition':
+      case 'textDocument/implementation': {
+        const { word } = wordAt(doc.text, offset);
+        const table = method === 'textDocument/definition' ? DECLARATIONS : IMPLEMENTATIONS;
+        const target = table[word];
+        const location = target && (await locationOf(doc.root, target));
+        return location ? [location] : [];
+      }
+      case 'textDocument/references': {
+        const { word } = wordAt(doc.text, offset);
+        if (!word) return [];
+        return [...doc.text.matchAll(new RegExp(`\\b${word}\\b`, 'g'))].map((m) => ({
+          uri: `file://${doc.root}/${path}`,
+          path,
+          range: rangeOf(doc.text, m.index, word.length),
+        }));
+      }
+      case 'textDocument/documentSymbol':
+        return demoSymbols(doc.text);
+      case 'textDocument/semanticTokens/full':
+      case 'textDocument/semanticTokens/full/delta':
+        return { resultId: String(Date.now()), data: demoSemanticTokens(doc.text) };
+      default:
+        return null;
+    }
+  },
+  capabilities(tabId: string, language: string) {
+    if (language !== 'csharp' || !servers.has(`${tabId}\n${language}`)) return null;
+    return {
+      completionProvider: { triggerCharacters: ['.', '<', '"'], resolveProvider: true },
+      signatureHelpProvider: { triggerCharacters: ['(', ','], retriggerCharacters: [')'] },
+      hoverProvider: true,
+      definitionProvider: true,
+      implementationProvider: true,
+      referencesProvider: true,
+      documentSymbolProvider: true,
+      semanticTokensProvider: {
+        legend: { tokenTypes: TOKEN_TYPES, tokenModifiers: ['static', 'deprecated'] },
+        full: { delta: true },
+      },
+      diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false },
+    };
+  },
+  async restart(tabId: string, language: string) {
+    servers.delete(`${tabId}\n${language}`);
+    emit({ kind: 'state', tabId, language, state: 'stopped', server: 'Roslyn', restarted: false });
+  },
+  async stop(tabId: string) {
+    for (const key of [...servers.keys()]) if (key.startsWith(`${tabId}\n`)) servers.delete(key);
+    for (const key of [...docs.keys()]) if (key.startsWith(`${tabId}\n`)) docs.delete(key);
+  },
+  listen(listener: (event: LspEvent) => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  async toolsStatus(): Promise<ToolStatus[]> {
+    return [
+      {
+        name: 'roslyn',
+        displayName: 'Roslyn Language Server',
+        version: '5.13.0-1.26514.10',
+        license: 'MIT',
+        installed: downloaded,
+        available: true,
+        size: 66_639_284,
+      },
+    ];
+  },
+};

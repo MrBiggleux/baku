@@ -11,6 +11,7 @@ import { demoTerminal } from './demoTerminal';
 import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
+import { demoLsp } from './demoLsp';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -162,4 +163,22 @@ export const demoBackend: Backend = {
   watchWorkspace: demoWatch.watch,
   unwatchWorkspace: demoWatch.unwatch,
   onFsEvent: (listener) => demoWatch.listen(listener),
+  // Simulated C# language server (demoLsp.ts).
+  lspOpen: (tabId, language, root, _workspace, path, _version, text) =>
+    demoLsp.open(tabId, language, root, path, text),
+  lspChange: (tabId, language, path, _version, changes) =>
+    demoLsp.change(tabId, language, path, changes),
+  lspSaved: async () => {},
+  lspClose: (tabId, _language, path) => demoLsp.close(tabId, path),
+  lspRequest: async (tabId, _language, path, _version, method, params) =>
+    structuredClone(await demoLsp.request(tabId, path, method, params)),
+  lspCancel: async () => {},
+  lspCapabilities: async (tabId, language) => demoLsp.capabilities(tabId, language),
+  lspRestart: demoLsp.restart,
+  lspCancelStart: async () => {},
+  lspStop: demoLsp.stop,
+  onLspEvent: (listener) => demoLsp.listen(listener),
+  toolsStatus: demoLsp.toolsStatus,
+  pickToolsBundle: async () => null,
+  importTools: async () => [],
 };

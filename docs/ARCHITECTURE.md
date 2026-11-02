@@ -45,7 +45,50 @@ crates/baku-core/src/watch.rs  file watcher (notify): per-folder on Linux (ignor
 src-tauri/src/watch.rs  one watcher per main tab, watch_start / watch_stop, `baku://fs` events
 src/store/fsWatch.ts follows the tabs, dispatches the batches: explorer listings, search
                      "outdated" hint, open documents (src/editor/: reload or notice)
+crates/baku-core/src/tools.rs  tools downloaded on first use (ADR 0003): SHA-256, atomic
+                     unpacking (zip / nupkg / tar.gz), offline bundle import
+crates/baku-core/src/lsp/  LSP client: server process and documents (server.rs), servers per
+                     tab and language with restart (manager.rs), Roslyn LS (roslyn.rs)
+src-tauri/tools.json pinned tools (version, URL, size, SHA-256 per platform), compiled in
+src-tauri/src/lsp.rs lsp_* and tools_* commands, starters, `baku://lsp` events
+src/editor/lsp.ts    Monaco bridge: providers, markers, semantic tokens (semantic.ts),
+                     conversions (lspConvert.ts); src/store/lsp.ts: status bar state
+scripts/tools-bundle.mjs  offline bundle (`npm run tools:bundle`)
 ```
+
+## Language servers (issues #24–#26)
+
+- **Tools** (ADR 0003): `src-tauri/tools.json` pins each tool (version, licence, entry point,
+  required .NET runtime) and, per platform, the archive's URL, size and SHA-256. On first use
+  `ToolStore::ensure` streams the archive to a temporary file while hashing it (progress in the
+  status bar, cancellable between chunks), refuses any size or digest mismatch
+  (`tool-checksum`), unpacks the `root` folder of the archive (paths leaving the folder
+  refused, links ignored) into a temporary folder, writes a marker file last and renames the
+  folder to `<app data>/tools/<name>/<version>/`. The **offline bundle** is a stored zip of the
+  original archives (`<name>-<version>-<platform>.<ext>`, `npm run tools:bundle`): importing it
+  goes through the same digest check, so a bundle can only install what the manifest pins.
+- **Servers** (ADR 0009): one process per main tab and language, started by the first
+  document of that language (`lsp_open`, never at start-up), restarted after a crash (1, 2, 4,
+  8 s; failed after five crashes in three minutes), stopped with the tab and when Baku exits.
+  The JSON-RPC client is the workspace host's (`dotnet/rpc.rs`) with a handler for the
+  server's own requests (`workspace/configuration`, progress tokens, registrations, refreshes).
+- **Documents**: the bridge sends `didOpen` with the text of the Monaco model, then the changes
+  of each animation frame as incremental `didChange`, one call after the other; a request
+  carries the version it was made on and the engine waits for it. Diagnostics are **pulled**
+  (`textDocument/diagnostic`, 300 ms after the last change, all open documents when the server
+  asks or has loaded the projects) or taken from `publishDiagnostics`.
+- **Contract**: requests go through as LSP JSON (`lsp_request`, `textDocument/…` and
+  `completionItem/resolve` only); the engine adds the document URI and a relative `path` next
+  to every URI of the answer, so the UI never parses URIs. Conversions to Monaco are pure
+  (`lspConvert.ts`, tested); semantic tokens are mapped onto Baku's token types so that they take
+  the `--syn-*` colours (`semantic.ts`); places in files that are not open are read into
+  read-only models for the peek views, and "go to" opens them through `openLocation`.
+- **C#**: Roslyn LS (`roslyn-language-server.<rid>` on nuget.org, MIT) runs as
+  `dotnet Microsoft.CodeAnalysis.LanguageServer.dll --stdio --telemetryLevel off …` in the
+  workspace root; Baku sends `solution/open` or `project/open` (`--autoLoadProjects` for a
+  folder) and shows the server as ready on `workspace/projectInitializationComplete`. It needs
+  a .NET 10 runtime (`dotnet-runtime-missing` otherwise, checked before downloading). Quirks:
+  `crates/baku-core/src/lsp/roslyn.rs`; timings: docs/performance.md.
 
 ## .NET workspace host (sidecar)
 

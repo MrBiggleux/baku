@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 pub use cache::{EvaluationCache, EvaluationKey};
 pub use host::{HostProcess, HOST_DLL};
+pub(crate) use locate::quiet;
 pub use locate::{candidates, locate, parse_sdk_list, DotnetInstall, EXECUTABLE};
 
 /// MSBuild found by the host in the installed .NET SDK.

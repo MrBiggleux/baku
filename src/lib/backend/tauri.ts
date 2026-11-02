@@ -12,12 +12,14 @@ import type {
   FileMatches,
   FsEvent,
   InstallOutcome,
+  LspEvent,
   SearchOptions,
   SearchStats,
   SearchUpdate,
   Shell,
   TerminalEvent,
   TextFile,
+  ToolStatus,
   UpdateInfo,
   Workspace,
 } from '../types';
@@ -90,6 +92,38 @@ export const tauriBackend: Backend = {
     const stop = listen<FsEvent>('baku://fs', (event) => listener(event.payload));
     return () => void stop.then((unlisten) => unlisten());
   },
+  // Language servers and their tools (`src-tauri/src/lsp.rs`).
+  lspOpen: (tabId, language, root, workspace, path, version, text) =>
+    invoke<void>('lsp_open', { tabId, language, root, workspace, path, version, text }),
+  lspChange: (tabId, language, path, version, changes) =>
+    invoke<void>('lsp_change', { tabId, language, path, version, changes }),
+  lspSaved: (tabId, language, path) => invoke<void>('lsp_saved', { tabId, language, path }),
+  lspClose: (tabId, language, path) => invoke<void>('lsp_close', { tabId, language, path }),
+  lspRequest: (tabId, language, path, version, method, params, requestId) =>
+    invoke<unknown>('lsp_request', {
+      tabId,
+      language,
+      path,
+      version,
+      method,
+      params,
+      requestId,
+    }),
+  lspCancel: (requestId) => invoke<void>('lsp_cancel', { requestId }),
+  lspCapabilities: (tabId, language) => invoke<unknown>('lsp_capabilities', { tabId, language }),
+  lspRestart: (tabId, language) => invoke<void>('lsp_restart', { tabId, language }),
+  lspCancelStart: (tabId, language) => invoke<void>('lsp_cancel_start', { tabId, language }),
+  lspStop: (tabId) => invoke<void>('lsp_stop', { tabId }),
+  onLspEvent: (listener) => {
+    const stop = listen<LspEvent>('baku://lsp', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+  toolsStatus: () => invoke<ToolStatus[]>('tools_status'),
+  pickToolsBundle: async () => {
+    const picked = await open({ filters: [{ name: 'Baku tools', extensions: ['zip'] }] });
+    return typeof picked === 'string' ? picked : null;
+  },
+  importTools: (path) => invoke<string[]>('tools_import', { path }),
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

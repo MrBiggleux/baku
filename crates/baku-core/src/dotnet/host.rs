@@ -147,6 +147,7 @@ impl HostProcess {
     fn error(&self, method: &str, error: RpcError) -> Error {
         match error {
             RpcError::Timeout => Error::new(ErrorCode::Timeout).subject("MSBuild"),
+            RpcError::Cancelled => Error::new(ErrorCode::Cancelled).subject(method.to_owned()),
             RpcError::Remote { code, message, .. } if code == MSBUILD_UNAVAILABLE => {
                 Error::new(ErrorCode::DotnetSdkMissing).detail(message)
             }

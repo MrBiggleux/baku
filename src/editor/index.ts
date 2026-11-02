@@ -10,6 +10,13 @@ import type { TextEncoding } from '../lib/types';
 import { useCursorStatus, useEditors } from '../store/editors';
 import { onFilesChanged } from '../store/fsWatch';
 import { detectLanguage, languageOfFence, PLAIN_TEXT, type LanguageDef } from './languages';
+import {
+  attachDocument,
+  detachDocument,
+  documentSaved,
+  LSP_LANGUAGES,
+  releasePeekModel,
+} from './lsp';
 import { monaco } from './monaco';
 import { registerLanguages, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -70,6 +77,8 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       const language = tooLarge ? PLAIN_TEXT : detectLanguage(path, firstLine);
       // A URI per tab and path: the same file in two main tabs gets two models.
       const uri = monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` });
+      // A file shown in a references peek before being opened: its read-only model goes.
+      releasePeekModel(uri);
       const model = monaco.editor.createModel(file.text, language.id, uri);
       const entry: Entry = {
         tabId,
@@ -92,6 +101,8 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         useEditors.getState().setDirty(tabId, path, dirty);
       });
       entries.set(key, entry);
+      // Language server of C# (lsp.ts): started with the first document of its tab.
+      if (!tooLarge) attachDocument(tabId, root, path, model);
       return entry;
     })().finally(() => loading.delete(key));
     loading.set(key, pending);
@@ -114,6 +125,7 @@ export async function saveDocument(tabId: string, root: string, path: string): P
   const dirty = entry.model.getAlternativeVersionId() !== version;
   entry.dirty = dirty;
   useEditors.getState().setDirty(tabId, path, dirty);
+  documentSaved(entry.model);
 }
 
 /**
@@ -244,6 +256,7 @@ useEditors.subscribe((state) => {
   for (const [key, entry] of entries) {
     const docs = state.tabs[entry.tabId]?.docs;
     if (!docs?.some((d) => d.path === entry.path)) {
+      detachDocument(entry.model);
       entry.model.dispose();
       entries.delete(key);
     }
@@ -294,10 +307,12 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     guides: { bracketPairs: 'active', indentation: true },
     renderWhitespace: 'selection',
     scrollBeyondLastLine: false,
-    // No language service yet (LSP in M3): no word-based suggestions either.
+    // Suggestions as you type only from a language server (`show`), never word-based.
     quickSuggestions: false,
     wordBasedSuggestions: 'off',
-    'semanticHighlighting.enabled': false,
+    // Semantic tokens only exist for the languages of a server (lsp.ts registers them).
+    'semanticHighlighting.enabled': true,
+    suggest: { showWords: false, preview: false },
     accessibilitySupport: 'auto',
     fixedOverflowWidgets: true,
   });
@@ -351,9 +366,11 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       if (!entry || entry === current) return;
       if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
       current = entry;
+      const lsp = !entry.info.tooLarge && LSP_LANGUAGES.has(entry.info.language.id);
       editor.updateOptions({
         readOnly: entry.info.tooLarge,
         ariaLabel: path.split('/').pop() ?? path,
+        quickSuggestions: lsp ? { other: 'on', comments: 'off', strings: 'off' } : false,
       });
       editor.setModel(entry.model);
       if (entry.viewState) editor.restoreViewState(entry.viewState);

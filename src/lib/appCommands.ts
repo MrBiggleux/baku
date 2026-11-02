@@ -4,20 +4,25 @@ import {
   FolderOpen,
   FileCode2,
   LayoutTemplate,
+  PackageOpen,
   Plus,
+  RotateCcw,
   Settings,
   SquareTerminal,
   X,
 } from 'lucide-react';
 import { createElement } from 'react';
-import type { Translate } from '../i18n';
+import { t, type Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { useLayout } from '../store/layout';
+import { useLsp } from '../store/lsp';
 import { focusSearch } from '../store/search';
 import { useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
+import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
 import { useWorkspace } from '../store/workspace';
+import { backend } from './backend';
 import { registerCommands, type Command } from './commands';
 import { PANEL_IDS, type PanelId } from './panels';
 import type { ShortcutId } from './shortcuts';
@@ -117,6 +122,29 @@ export function registerShellCommands(): () => void {
       group: view,
       icon: icon(LayoutTemplate),
       run: () => useLayout.getState().resetLayout(),
+    },
+    {
+      // Language servers (issues #24–#26): the C# server of the active tab, started again.
+      id: 'lsp.restart',
+      label: (t) => t('editor.lsp.restart'),
+      icon: icon(RotateCcw),
+      run: () => {
+        const { activeId } = useWorkspace.getState();
+        for (const language of Object.keys(useLsp.getState().tabs[activeId] ?? { csharp: 0 }))
+          void backend.lspRestart(activeId, language);
+      },
+    },
+    {
+      // Offline bundle of the language servers (`npm run tools:bundle`, ADR 0003).
+      id: 'tools.import',
+      label: (t) => t('editor.lsp.importBundle'),
+      icon: icon(PackageOpen),
+      run: async () => {
+        const path = await backend.pickToolsBundle();
+        if (!path) return;
+        const names = await attempt(t('editor.lsp.importFailed'), () => backend.importTools(path));
+        if (names) notify.success(t('editor.lsp.imported', { names: names.join(', ') }));
+      },
     },
   );
 }

@@ -3,6 +3,7 @@
 
 mod commands;
 mod dotnet_host;
+mod lsp;
 mod search;
 mod terminal;
 mod updater;
@@ -43,6 +44,8 @@ pub fn run() {
         .manage(dotnet_host::DotnetHosts::default())
         // File watchers, one per main tab (watch.rs).
         .manage(watch::Watchers::default())
+        // Language servers and the tools they are downloaded with (lsp.rs).
+        .manage(lsp::LanguageServers::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             show_main(app.handle());
@@ -70,7 +73,19 @@ pub fn run() {
             dotnet_host::dotnet_evaluate_projects,
             dotnet_host::dotnet_stop,
             watch::watch_start,
-            watch::watch_stop
+            watch::watch_stop,
+            lsp::lsp_open,
+            lsp::lsp_change,
+            lsp::lsp_saved,
+            lsp::lsp_close,
+            lsp::lsp_request,
+            lsp::lsp_cancel,
+            lsp::lsp_capabilities,
+            lsp::lsp_restart,
+            lsp::lsp_cancel_start,
+            lsp::lsp_stop,
+            lsp::tools_status,
+            lsp::tools_import
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")
@@ -80,6 +95,7 @@ pub fn run() {
             if let tauri::RunEvent::Exit = event {
                 app.state::<dotnet_host::DotnetHosts>().stop_all();
                 app.state::<watch::Watchers>().stop_all();
+                app.state::<lsp::LanguageServers>().stop_all();
             }
         });
 }

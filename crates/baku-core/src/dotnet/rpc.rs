@@ -5,6 +5,10 @@
 //!
 //! Threads rather than async: the client lives in `baku-core` (no runtime), each call comes from
 //! a blocking task of the Tauri layer, and a host has at most a few requests in flight.
+//!
+//! Also used by the language servers (`crate::lsp`), which send notifications and requests of
+//! their own: an optional `Handler` receives them on the reader thread, and the answer it
+//! returns to a request is written back at once.
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -71,6 +75,8 @@ pub enum RpcError {
     Closed,
     /// No answer in time; the request was cancelled on the server.
     Timeout,
+    /// Cancelled by the caller; the request was cancelled on the server.
+    Cancelled,
     /// Error object returned by the server.
     Remote {
         code: i64,
@@ -86,6 +92,7 @@ impl std::fmt::Display for RpcError {
         match self {
             RpcError::Closed => write!(f, "connection closed"),
             RpcError::Timeout => write!(f, "timeout"),
+            RpcError::Cancelled => write!(f, "cancelled"),
             RpcError::Remote { code, message, .. } => write!(f, "{message} ({code})"),
             RpcError::Io(e) => write!(f, "{e}"),
         }
@@ -97,31 +104,102 @@ pub const REQUEST_CANCELLED: i64 = -32800;
 /// Error code of the host when MSBuild could not be located.
 pub const MSBUILD_UNAVAILABLE: i64 = -32001;
 
+/// Error code of an unknown method (JSON-RPC).
+pub const METHOD_NOT_FOUND: i64 = -32601;
+
 type Pending = Arc<Mutex<HashMap<u64, mpsc::Sender<Result<Value, RpcError>>>>>;
+type Writer = Arc<Mutex<Box<dyn Write + Send>>>;
+
+/// A message sent by the other side on its own initiative.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Incoming {
+    Notification {
+        method: String,
+        params: Value,
+    },
+    /// Must be answered: the handler's return value is the answer.
+    Request {
+        method: String,
+        params: Value,
+    },
+}
+
+/// Receives the notifications and requests of the other side, on the reader thread: it must
+/// return quickly and never wait for an answer of the same connection. For a request,
+/// `None` answers "method not found", `Some(Err((code, message)))` an error.
+pub type Handler = Arc<dyn Fn(Incoming) -> Option<Result<Value, (i64, String)>> + Send + Sync>;
 
 pub struct RpcClient {
-    writer: Mutex<Box<dyn Write + Send>>,
+    writer: Writer,
     pending: Pending,
     next_id: AtomicU64,
     closed: Arc<AtomicBool>,
 }
 
+/// Answer to a request of the other side.
+fn reply(id: Value, answer: Option<Result<Value, (i64, String)>>) -> Value {
+    match answer {
+        Some(Ok(result)) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+        Some(Err((code, message))) => json!({
+            "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message },
+        }),
+        None => json!({
+            "jsonrpc": "2.0", "id": id,
+            "error": { "code": METHOD_NOT_FOUND, "message": "unsupported" },
+        }),
+    }
+}
+
 impl RpcClient {
-    /// Starts the reader thread on `input`; requests are written to `output`.
+    /// Starts the reader thread on `input`; requests are written to `output`. Messages sent
+    /// by the other side on its own initiative are ignored.
     pub fn new(output: Box<dyn Write + Send>, input: Box<dyn Read + Send>) -> Self {
+        Self::with_handler(output, input, "dotnet-host-rpc", None)
+    }
+
+    /// Same, with a handler for the notifications and requests of the other side.
+    pub fn with_handler(
+        output: Box<dyn Write + Send>,
+        input: Box<dyn Read + Send>,
+        thread_name: &str,
+        handler: Option<Handler>,
+    ) -> Self {
         let pending: Pending = Arc::default();
         let closed = Arc::new(AtomicBool::new(false));
+        let writer: Writer = Arc::new(Mutex::new(output));
         let (thread_pending, thread_closed) = (pending.clone(), closed.clone());
+        let thread_writer = writer.clone();
         std::thread::Builder::new()
-            .name("dotnet-host-rpc".into())
+            .name(thread_name.into())
             .spawn(move || {
                 let mut input = BufReader::new(input);
                 // Any read error ends the connection: the framing cannot be trusted any more.
                 while let Ok(Some(body)) = read_frame(&mut input) {
-                    let Ok(message) = serde_json::from_slice::<Value>(&body) else {
+                    let Ok(mut message) = serde_json::from_slice::<Value>(&body) else {
                         continue;
                     };
-                    // Notifications and requests from the host are not used (yet).
+                    if let Some(method) = message.get("method").and_then(Value::as_str) {
+                        let method = method.to_owned();
+                        let params = message.get_mut("params").map(Value::take);
+                        let params = params.unwrap_or(Value::Null);
+                        match message.get("id").cloned() {
+                            None => {
+                                if let Some(handler) = &handler {
+                                    handler(Incoming::Notification { method, params });
+                                }
+                            }
+                            Some(id) => {
+                                let answer = handler
+                                    .as_ref()
+                                    .and_then(|h| h(Incoming::Request { method, params }));
+                                let body = serde_json::to_vec(&reply(id, answer));
+                                if let (Ok(body), Ok(mut writer)) = (body, thread_writer.lock()) {
+                                    let _ = write_frame(&mut *writer, &body);
+                                }
+                            }
+                        }
+                        continue;
+                    }
                     let Some(id) = message.get("id").and_then(Value::as_u64) else {
                         continue;
                     };
@@ -150,7 +228,7 @@ impl RpcClient {
             })
             .expect("cannot start the RPC reader thread");
         Self {
-            writer: Mutex::new(output),
+            writer,
             pending,
             next_id: AtomicU64::new(1),
             closed,
@@ -185,6 +263,18 @@ impl RpcClient {
         params: Value,
         timeout: Duration,
     ) -> Result<Value, RpcError> {
+        self.request_with(method, params, timeout, None)
+    }
+
+    /// Sends a request and waits for its answer at most `timeout`, or until `cancel` is set:
+    /// the request is then cancelled on the server and `RpcError::Cancelled` returned.
+    pub fn request_with(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Value, RpcError> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (sender, receiver) = mpsc::channel();
         self.pending
@@ -206,14 +296,30 @@ impl RpcClient {
             forget();
             return Err(e);
         }
-        match receiver.recv_timeout(timeout) {
-            Ok(outcome) => outcome,
-            Err(mpsc::RecvTimeoutError::Timeout) => {
-                forget();
-                let _ = self.notify("$/cancelRequest", json!({ "id": id }));
-                Err(RpcError::Timeout)
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            // Short waits when the caller may cancel, a single one otherwise.
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            let wait = match cancel {
+                Some(_) => left.min(Duration::from_millis(25)),
+                None => left,
+            };
+            match receiver.recv_timeout(wait) {
+                Ok(outcome) => return outcome,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    let cancelled = cancel.is_some_and(|c| c.load(Ordering::Relaxed));
+                    if cancelled || std::time::Instant::now() >= deadline {
+                        forget();
+                        let _ = self.notify("$/cancelRequest", json!({ "id": id }));
+                        return Err(if cancelled {
+                            RpcError::Cancelled
+                        } else {
+                            RpcError::Timeout
+                        });
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(RpcError::Closed),
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => Err(RpcError::Closed),
         }
     }
 }

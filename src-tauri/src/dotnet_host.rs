@@ -57,7 +57,7 @@ pub struct DotnetEvaluation {
 }
 
 impl DotnetHosts {
-    fn install(&self) -> Option<&DotnetInstall> {
+    pub(crate) fn install(&self) -> Option<&DotnetInstall> {
         self.install.get_or_init(locate).as_ref()
     }
 

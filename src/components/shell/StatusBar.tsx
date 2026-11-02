@@ -4,6 +4,7 @@ import { useT } from '../../i18n';
 import { EditorStatus } from '../editor/EditorStatus';
 import { useActiveTab } from '../../store/workspace';
 import { DotnetStatus } from './DotnetStatus';
+import { LanguageServerStatus } from './LanguageServerStatus';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
@@ -46,6 +47,8 @@ export function StatusBar() {
       <span className="grow" />
       {/* Active editor: position and language (issue #17). */}
       <EditorStatus tabId={tab.id} />
+      {/* Language servers of the tab (issues #24–#26). */}
+      <LanguageServerStatus tabId={tab.id} />
       {workspace && workspace.kind !== 'folder' && <DotnetStatus tabId={tab.id} />}
       {workspace && workspace.solution.configurations[0] && (
         <span className="status-item" data-tip={t('shell.status.configuration')}>

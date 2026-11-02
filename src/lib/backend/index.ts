@@ -6,11 +6,14 @@ import type {
   FileEntry,
   FsEvent,
   InstallOutcome,
+  LspEvent,
+  LspTextChange,
   SearchOptions,
   SearchUpdate,
   Shell,
   TerminalEvent,
   TextFile,
+  ToolStatus,
   UpdateInfo,
   Workspace,
 } from '../types';
@@ -123,6 +126,63 @@ export interface Backend {
   unwatchWorkspace(tabId: string): Promise<void>;
   /** Changes on disk of every watched workspace. Returns the function that stops listening. */
   onFsEvent(listener: (event: FsEvent) => void): () => void;
+
+  /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
+  /**
+   * Opens a document in the server of its language for a main tab; the server is started on
+   * the first document (downloaded on first use): may take long, the editor never waits.
+   * `root`: workspace folder; `workspace`: what the tab opened (folder, solution, project).
+   */
+  lspOpen(
+    tabId: string,
+    language: string,
+    root: string,
+    workspace: string,
+    path: string,
+    version: number,
+    text: string,
+  ): Promise<void>;
+  /** Incremental changes of an open document; ignored while its server does not run. */
+  lspChange(
+    tabId: string,
+    language: string,
+    path: string,
+    version: number,
+    changes: LspTextChange[],
+  ): Promise<void>;
+  lspSaved(tabId: string, language: string, path: string): Promise<void>;
+  lspClose(tabId: string, language: string, path: string): Promise<void>;
+  /**
+   * LSP request (`textDocument/…`, `completionItem/resolve`) about a document at `version`:
+   * the engine adds `textDocument`, and a relative `path` next to every URI of the answer.
+   * `null` while the server is not ready. `requestId` (unique) is what `lspCancel` takes.
+   */
+  lspRequest(
+    tabId: string,
+    language: string,
+    path: string | null,
+    version: number | null,
+    method: string,
+    params: unknown,
+    requestId: number,
+  ): Promise<unknown>;
+  lspCancel(requestId: number): Promise<void>;
+  /** `capabilities` of the running server (trigger characters, token legend), or `null`. */
+  lspCapabilities(tabId: string, language: string): Promise<unknown>;
+  /** Stops the server and forgets its failure: the next document starts it again. */
+  lspRestart(tabId: string, language: string): Promise<void>;
+  /** Cancels the download that starts a server. */
+  lspCancelStart(tabId: string, language: string): Promise<void>;
+  /** Stops the servers of a tab (closed). */
+  lspStop(tabId: string): Promise<void>;
+  /** States, progress, diagnostics of every server. Returns the function that stops listening. */
+  onLspEvent(listener: (event: LspEvent) => void): () => void;
+  /** Tools downloaded on first use, and whether they are installed. */
+  toolsStatus(): Promise<ToolStatus[]>;
+  /** Asks the user for an offline bundle of the tools (`npm run tools:bundle`); `null`: cancelled. */
+  pickToolsBundle(): Promise<string | null>;
+  /** Installs the tools of an offline bundle; returns their names. */
+  importTools(path: string): Promise<string[]>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
