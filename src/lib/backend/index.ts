@@ -1,4 +1,4 @@
-import type { AppInfo, Workspace } from '../types';
+import type { AppInfo, FileEntry, Workspace } from '../types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -14,6 +14,16 @@ export interface Backend {
   setZoom(scale: number): Promise<void>;
   /** Opens a folder, a `.sln`, a `.slnx` or a project file. */
   openWorkspace(path: string): Promise<Workspace>;
+  /**
+   * Entries of one directory of the workspace (`relative` = '' for the root), folders first.
+   * `exclusions`: extra folder or file names to hide; `showIgnored`: list `.gitignore`d entries.
+   */
+  listFiles(
+    root: string,
+    relative: string,
+    exclusions: string[],
+    showIgnored: boolean,
+  ): Promise<FileEntry[]>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

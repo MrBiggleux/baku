@@ -37,3 +37,13 @@ export interface Workspace {
   /** Empty for a folder: the explorer then shows the Files view. */
   solution: Solution;
 }
+
+/** Entry of the Files view (`files_list`), one directory level at a time. */
+export interface FileEntry {
+  name: string;
+  /** Relative to the workspace root, `/` separators. */
+  path: string;
+  isDir: boolean;
+  /** Excluded by `.gitignore` (listed only when ignored files are shown). */
+  ignored: boolean;
+}

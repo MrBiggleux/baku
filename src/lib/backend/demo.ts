@@ -6,7 +6,7 @@
  * React sees new objects and the UI cannot modify the state by mistake.
  */
 import type { AppInfo } from '../types';
-import { DEMO_WORKSPACES } from './demoData';
+import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -19,5 +19,21 @@ export const demoBackend: Backend = {
     const workspace = DEMO_WORKSPACES.find((w) => w.path === path);
     if (!workspace) throw { code: 'not-found', subject: path };
     return structuredClone(workspace);
+  },
+  listFiles: async (root, relative, exclusions, showIgnored) => {
+    const prefix = relative ? `${relative}/` : '';
+    const files = DEMO_FILES[root] ?? [];
+    const names = new Map<string, { isDir: boolean; ignored: boolean }>();
+    for (const file of files) {
+      if (!file.path.startsWith(prefix)) continue;
+      const [name, ...rest] = file.path.slice(prefix.length).split('/');
+      if (!name || exclusions.includes(name)) continue;
+      const ignored = !!file.ignored;
+      if (ignored && !showIgnored) continue;
+      names.set(name, { isDir: rest.length > 0 || names.get(name)?.isDir === true, ignored });
+    }
+    return [...names]
+      .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
+      .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
   },
 };

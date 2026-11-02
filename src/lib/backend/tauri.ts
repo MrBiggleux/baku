@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import type { AppInfo, Workspace } from '../types';
+import type { AppInfo, FileEntry, Workspace } from '../types';
 import type { Backend } from './index';
 
 /**
@@ -13,4 +13,6 @@ export const tauriBackend: Backend = {
   // Webview zoom (permission `core:webview:allow-set-webview-zoom`, capabilities/default.json).
   setZoom: (scale) => getCurrentWebview().setZoom(scale),
   openWorkspace: (path) => invoke<Workspace>('workspace_open', { path }),
+  listFiles: (root, relative, exclusions, showIgnored) =>
+    invoke<FileEntry[]>('files_list', { root, relative, exclusions, showIgnored }),
 };

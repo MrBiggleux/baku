@@ -4,6 +4,7 @@
 //! search, tasks); the Tauri layer (`src-tauri`) only exposes it as commands.
 
 pub mod error;
+pub mod files;
 pub mod workspace;
 
 pub use error::{Error, ErrorCode};

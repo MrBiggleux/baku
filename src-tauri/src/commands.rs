@@ -31,3 +31,23 @@ pub async fn workspace_open(
     .await
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
+
+/// One directory level of the Files view (`.gitignore`-aware, expanded on demand).
+#[tauri::command]
+pub async fn files_list(
+    root: String,
+    relative: String,
+    exclusions: Vec<String>,
+    show_ignored: bool,
+) -> Result<Vec<baku_core::files::FileEntry>, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::files::list_dir(
+            std::path::Path::new(&root),
+            &relative,
+            &exclusions,
+            show_ignored,
+        )
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}

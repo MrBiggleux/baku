@@ -99,3 +99,60 @@ const NOTES: Workspace = {
 };
 
 export const DEMO_WORKSPACES: readonly Workspace[] = [SHOP, LIBRARY, NOTES];
+
+/** Files of the demo workspaces, by root; `ignored`: excluded by `.gitignore`. */
+export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> = {
+  '/demo/contoso-shop': [
+    ...[
+      '.editorconfig',
+      '.gitignore',
+      'Contoso.Shop.sln',
+      'Directory.Build.props',
+      'README.md',
+      '.github/workflows/ci.yml',
+      'docs/architecture.md',
+      'docs/adr/0001-modular-monolith.md',
+      'src/Contoso.Shop.Api/Contoso.Shop.Api.csproj',
+      'src/Contoso.Shop.Api/Program.cs',
+      'src/Contoso.Shop.Api/appsettings.json',
+      'src/Contoso.Shop.Api/appsettings.Development.json',
+      'src/Contoso.Shop.Api/Controllers/OrdersController.cs',
+      'src/Contoso.Shop.Api/Controllers/ProductsController.cs',
+      'src/Contoso.Shop.Api/Properties/launchSettings.json',
+      'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj',
+      'src/Contoso.Shop.Domain/Orders/Order.cs',
+      'src/Contoso.Shop.Domain/Orders/OrderLine.cs',
+      'src/Contoso.Shop.Domain/Orders/IOrderRepository.cs',
+      'src/Contoso.Shop.Domain/Products/Product.cs',
+      'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj',
+      'src/Contoso.Shop.Infrastructure/ShopDbContext.cs',
+      'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs',
+      'src/shop-web/angular.json',
+      'src/shop-web/package.json',
+      'src/shop-web/tsconfig.json',
+      'src/shop-web/src/main.ts',
+      'src/shop-web/src/index.html',
+      'src/shop-web/src/styles.scss',
+      'src/shop-web/src/app/app.component.ts',
+      'src/shop-web/src/app/app.component.html',
+      'src/shop-web/src/app/orders/orders.component.ts',
+      'src/shop-web/src/app/orders/orders.service.ts',
+      'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj',
+      'tests/Contoso.Shop.Tests/OrderTests.cs',
+    ].map((path) => ({ path })),
+    { path: 'src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api.dll', ignored: true },
+    { path: 'src/Contoso.Shop.Api/obj/project.assets.json', ignored: true },
+    { path: 'src/shop-web/node_modules/.package-lock.json', ignored: true },
+  ],
+  '/demo/fabrikam-logging': [
+    'Fabrikam.Logging.slnx',
+    'README.md',
+    'src/Fabrikam.Logging/Fabrikam.Logging.csproj',
+    'src/Fabrikam.Logging/LogSink.cs',
+    'tests/Fabrikam.Logging.Tests/Fabrikam.Logging.Tests.fsproj',
+    'tests/Fabrikam.Logging.Tests/SinkTests.fs',
+  ].map((path) => ({ path })),
+  '/demo/team-notes': ['README.md', 'meetings/2026-10-28.md', 'diagrams/flow.md'].map((path) => ({
+    path,
+  })),
+};

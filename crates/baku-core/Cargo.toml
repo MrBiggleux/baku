@@ -13,6 +13,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 # Read-only XML DOM for .slnx and MSBuild project files (MIT / Apache-2.0).
 roxmltree = "0.20"
+# .gitignore-aware directory listing (ripgrep crate, MIT / Unlicense).
+ignore = "0.4"
 
 [dev-dependencies]
 tempfile.workspace = true
