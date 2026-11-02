@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'src-tauri', 'target', 'node_modules', '.claude'] },
+  // `vendor`: the Bestiaire kit (git submodule), checked in its own repository.
+  { ignores: ['dist', 'src-tauri', 'target', 'node_modules', '.claude', 'vendor'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],

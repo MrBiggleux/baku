@@ -360,6 +360,94 @@ export const sr: HelpContent = {
         },
       ],
     },
+    tasks: {
+      title: 'Zadaci i izlaz',
+      summary:
+        'Skripte npm, pnpm ili yarn i vaše komande, pokrenute iz panela Zadaci, njihov izlaz u bojama u panelu Izlaz.',
+      keywords:
+        'zadatak zadaci skripta skripte npm pnpm yarn package.json angular ng serve build test pokreni zaustavi ponovo prilagođen komanda izlaz boje ansi filter izvoz tasks.json',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Panel **Zadaci** prikazuje ono što često pokrećete: skripte svakog `package.json` radnog prostora (u korenu kao i Angular aplikacije u `src/`) i vaše **prilagođene zadatke**. Svako pokretanje ima svoj kanal u panelu **Izlaz**.',
+        },
+        { type: 'h', text: 'Skripte npm, pnpm i yarn' },
+        {
+          type: 'list',
+          items: [
+            'Skripte su grupisane po `package.json`; fascikle koje Git ignoriše i `node_modules` se ne pretražuju.',
+            'Menadžer paketa (npm, pnpm ili yarn) dolazi iz polja `packageManager` ili iz datoteke zaključavanja (`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`).',
+            '**Pokreni**, **Zaustavi**, **Ponovo pokreni**: dugmad u redu, dvoklik, **Enter** ili desni klik. Zaustavljanje završava i procese koje je zadatak pokrenuo (`ng serve` i njegove radnike).',
+            'Lista se sama osvežava kada se `package.json` promeni; dugme za osvežavanje je ponovo čita.',
+          ],
+        },
+        { type: 'h', text: 'Prilagođeni zadaci' },
+        {
+          type: 'steps',
+          items: [
+            'Dugme **+** u panelu otvara uređivač: naziv, komanda, njeni argumenti, fascikla u odnosu na koren i promenljive okruženja (`NAZIV=vrednost`).',
+            '**Čitanje izlaza**: automatski prema komandi, ili npm i Angular CLI, TypeScript kompajler, MSBuild, običan tekst.',
+            'Zadaci se čuvaju u `.baku/tasks.json`, da ih delite sa timom preko Gita. Desni klik ih menja ili briše.',
+          ],
+        },
+        { type: 'h', text: 'Panel Izlaz' },
+        {
+          type: 'list',
+          items: [
+            'Lista gore levo bira kanal: zadatak ili [build](#build). Prikazuje se i stanje: u toku, završeno, neuspeh sa izlaznim kodom.',
+            '**Boje** alata se čuvaju, u paleti izgleda; greške i upozorenja su obojeni. Lokacija `datoteka:linija:kolona` je veza: klik otvara datoteku na toj liniji.',
+            '**Filtrirajte** po nivou (sve, upozorenja i greške, greške) ili po tekstu; **praćenje kraja** nastavlja automatsko pomeranje, pauzirano čim se pomerite nagore.',
+            '**Obrišite**, **kopirajte** ili **sačuvajte** izlaz u datoteku; krstić zatvara kanal (i zaustavlja zadatak). {key:togglePanel} prikazuje ili zatvara panel.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Zadaci pripadaju svojoj [kartici radnog prostora](#tabs): zatvaranje kartice ih zaustavlja, kao i njene [terminale](#terminal). Interaktivnu komandu (koja čeka unos) bolje je pokrenuti u terminalu.',
+        },
+      ],
+    },
+    build: {
+      title: 'Build .NET rešenja',
+      summary:
+        'Izgradite, ponovo izgradite ili očistite rešenje ili projekat pomoću .NET SDK-a i pronađite greške u listi grešaka.',
+      keywords:
+        'build izgradnja izgradi rebuild clean očisti dotnet msbuild konfiguracija debug release greška greške upozorenje lista grešaka projekat rešenje sdk',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku gradi pomoću instaliranog **.NET SDK-a** (`dotnet build`), bez Visual Studija. Izlaz se prikazuje u kanalu **Izgradnja** panela Izlaz; greške i upozorenja popunjavaju **listu grešaka**.',
+        },
+        { type: 'h', text: 'Pokretanje builda' },
+        {
+          type: 'list',
+          items: [
+            '**Izgradi rešenje**: {key:build}, ili [paleta komandi](#commands), koja nudi i **Ponovo izgradi**, **Očisti** i **Otkaži build**.',
+            '**Jedan projekat**: desni klik na projekat u [istraživaču](#explorer) (ili na rešenje), zatim Izgradi, Ponovo izgradi ili Očisti.',
+            '**Konfiguracija**: lista u statusnoj traci (`Debug|Any CPU`, `Release|Any CPU`…), posebna za svaku karticu.',
+            'Tokom izgradnje statusna traka prikazuje napredak; na kraju rezultat (greške, upozorenja, trajanje). Klik otvara listu grešaka.',
+          ],
+        },
+        { type: 'h', text: 'Lista grešaka' },
+        {
+          type: 'list',
+          items: [
+            'Kao u Visual Studiju: dugmad **greške**, **upozorenja** i **poruke** prikazuju ili skrivaju svaku ozbiljnost, sa brojem; polje filtrira po tekstu.',
+            'Kolone: kod (`CS0246`, `CA1848`…), opis, projekat, datoteka, linija. Greške su prve; svaka se pojavljuje jednom, čak i kada je ponovljena u rezimeu MSBuilda.',
+            '**Klik** (ili **Enter**) otvara datoteku na liniji i koloni greške; strelice se kreću kroz listu.',
+            'U istraživaču svaki projekat prikazuje broj svojih grešaka i upozorenja iz poslednjeg builda. Lista se sama prikazuje kada build ne uspe.',
+          ],
+        },
+        { type: 'h', text: 'Bez .NET SDK-a' },
+        {
+          type: 'p',
+          text: 'Kada SDK nije pronađen, statusna traka to kaže, a build objašnjava da treba instalirati **.NET 8 SDK** ili noviji (dot.net). Ostatak Bakua radi i bez njega.',
+        },
+        {
+          type: 'tip',
+          text: 'Poruke MSBuilda se čitaju na engleskom, sa punim putanjama, da bi svaka lokacija bila klikabilna; npm skripte imaju svoje čitanje ([zadaci](#tasks)).',
+        },
+      ],
+    },
     commands: {
       title: 'Paleta komandi',
       summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',

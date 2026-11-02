@@ -6,27 +6,36 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowDownAZ,
+  Brush,
   ChevronRight,
   ChevronsDownUp,
+  CircleX,
   Eye,
   EyeOff,
   FolderOpen,
+  Hammer,
   Info,
   Loader2,
   RefreshCw,
+  RotateCw,
+  TriangleAlert,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { useThemeKind } from '../../hooks/useTheme';
-import { useT } from '../../i18n';
+import { useT, type Translate } from '../../i18n';
+import { openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
+import { countsByProject } from '../../lib/diagnostics';
 import {
   explorerRows,
+  isEvaluable,
   neededDirs,
   type DependencyInfo,
   type ExplorerRow,
   type ExplorerView,
 } from '../../lib/explorerTree';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
-import type { ProjectKind } from '../../lib/types';
+import type { BuildAction, ProjectKind } from '../../lib/types';
+import { useBuild } from '../../store/build';
 import { useEditors } from '../../store/editors';
 import { useDotnet } from '../../store/dotnet';
 import { useExplorer } from '../../store/explorer';
@@ -34,6 +43,7 @@ import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useActiveTab } from '../../store/workspace';
 import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
+import '../../styles/output.css';
 
 /**
  * Opens the file of a row in the editor (issue #17): a preview tab on a single click, a pinned
@@ -42,6 +52,32 @@ import { Segmented } from '../ui';
 function openRow(tabId: string, row: ExplorerRow, pin: boolean) {
   if (row.kind === 'file' && row.path)
     useEditors.getState().open(tabId, row.path, { pin, focus: pin });
+}
+
+const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
+  build: Hammer,
+  rebuild: RotateCw,
+  clean: Brush,
+};
+
+/**
+ * Context menu of a row (issue #23): build, rebuild or clean the solution or a .NET project;
+ * nothing for the other rows yet.
+ */
+function rowMenu(tabId: string, row: ExplorerRow, t: Translate): MenuItem[] {
+  const project = row.kind === 'project' && row.projectKind && isEvaluable(row.projectKind);
+  if (row.kind !== 'solution' && !project) return [];
+  const scope = row.kind === 'solution' ? 'solution' : 'project';
+  return (['build', 'rebuild', 'clean'] as const).map((action) => {
+    const Icon = BUILD_ICONS[action];
+    return {
+      label: t(`build.${scope}.${action}`),
+      icon: <Icon size={14} />,
+      shortcut: action === 'build' && scope === 'solution' ? 'build' : undefined,
+      onClick: () =>
+        void useBuild.getState().build(tabId, action, scope === 'project' ? row.path : undefined),
+    };
+  });
 }
 
 const PROJECT_ICONS: Record<ProjectKind, string> = {
@@ -144,6 +180,10 @@ function ExplorerTree({ tabId }: { tabId: string }) {
     [workspace, view, state.dirs, state.expanded, deps, solutionSort],
   );
 
+  // Errors and warnings of the last build on the projects (narrow selector: this tab's list).
+  const diagnostics = useBuild((st) => st.tabs[tabId]?.diagnostics);
+  const counts = useMemo(() => countsByProject(diagnostics ?? []), [diagnostics]);
+
   // Listings needed by the visible rows (expanded projects and folders), loaded on demand.
   useEffect(() => {
     useExplorer.getState().load(tabId, workspace.root, neededDirs(rows, view, isFolder));
@@ -214,6 +254,14 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           openRow(tabId, row, true);
         }
         break;
+      case 'ContextMenu':
+      case 'F10': {
+        if (e.key === 'F10' && !e.shiftKey) return;
+        const element = document.getElementById(`ex-${tabId}-${index}`);
+        const items = row ? rowMenu(tabId, row, t) : [];
+        if (element && items.length) openMenuFrom(element, items);
+        break;
+      }
       default:
         return;
     }
@@ -300,6 +348,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
           {virtualizer.getVirtualItems().map((item) => {
             const row = rows[item.index];
+            const count = row.kind === 'project' && row.path ? counts.get(row.path) : undefined;
             return (
               <TreeRow
                 key={row.key}
@@ -310,6 +359,8 @@ function ExplorerTree({ tabId }: { tabId: string }) {
                 selected={row.key === state.selected}
                 icon={fileIconUrl(rowIcon(row), light)}
                 tabId={tabId}
+                errors={count?.errors ?? 0}
+                warnings={count?.warnings ?? 0}
               />
             );
           })}
@@ -327,6 +378,9 @@ interface TreeRowProps {
   selected: boolean;
   icon: string;
   tabId: string;
+  /** Errors and warnings of the last build (project rows). */
+  errors: number;
+  warnings: number;
 }
 
 // React tip: `memo` with primitive props and a row object that keeps its identity while the
@@ -339,7 +393,10 @@ const TreeRow = memo(function TreeRow({
   selected,
   icon,
   tabId,
+  errors,
+  warnings,
 }: TreeRowProps) {
+  const t = useT();
   const onClick = () => {
     const s = useExplorer.getState();
     s.select(tabId, row.key);
@@ -361,6 +418,12 @@ const TreeRow = memo(function TreeRow({
       title={row.kind === 'dep-note' ? row.label : row.path}
       onClick={onClick}
       onDoubleClick={() => openRow(tabId, row, true)}
+      onContextMenu={(e) => {
+        const items = rowMenu(tabId, row, t);
+        if (!items.length) return;
+        useExplorer.getState().select(tabId, row.key);
+        openMenu(e, items);
+      }}
     >
       <span className={`tree-twisty${row.expanded ? ' open' : ''}`} aria-hidden>
         {row.expandable && <ChevronRight size={13} />}
@@ -378,6 +441,22 @@ const TreeRow = memo(function TreeRow({
         {row.label}
       </span>
       {row.detail && <span className="tree-detail">{row.detail}</span>}
+      {(errors > 0 || warnings > 0) && (
+        <span className="tree-badges" data-tip={t('build.errors.badge', { errors, warnings })}>
+          {errors > 0 && (
+            <span className="tree-badge error">
+              <CircleX size={11} aria-hidden />
+              {errors}
+            </span>
+          )}
+          {warnings > 0 && (
+            <span className="tree-badge warn">
+              <TriangleAlert size={11} aria-hidden />
+              {warnings}
+            </span>
+          )}
+        </span>
+      )}
     </div>
   );
 });

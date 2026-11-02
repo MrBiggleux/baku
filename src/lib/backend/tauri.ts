@@ -1,10 +1,11 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
+  CustomTask,
   DotnetEvaluation,
   DotnetStatus,
   DownloadProgress,
@@ -12,6 +13,8 @@ import type {
   FileMatches,
   FsEvent,
   InstallOutcome,
+  PackageTasks,
+  ProcessEvent,
   SearchOptions,
   SearchStats,
   SearchUpdate,
@@ -89,6 +92,27 @@ export const tauriBackend: Backend = {
   onFsEvent: (listener) => {
     const stop = listen<FsEvent>('baku://fs', (event) => listener(event.payload));
     return () => void stop.then((unlisten) => unlisten());
+  },
+  // Tasks, builds and output (`src-tauri/src/process.rs`).
+  startProcess: (tabId, spec) => invoke<string>('process_start', { tabId, spec }),
+  stopProcess: (id) => invoke<void>('process_stop', { id }),
+  restartProcess: (id) => invoke<string>('process_restart', { id }),
+  stopTabProcesses: (tabId) => invoke<void>('process_stop_tab', { tabId }),
+  onProcessEvent: (listener) => {
+    const stop = listen<ProcessEvent>('baku://process', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+  discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
+  readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
+  writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
+  dotnetBuild: (tabId, target, action, configuration) =>
+    invoke<string>('dotnet_build', { tabId, target, action, configuration: configuration ?? null }),
+  saveText: async (defaultName, text) => {
+    // Permission `dialog:allow-save` (capabilities/default.json).
+    const path = await save({ defaultPath: defaultName });
+    if (!path) return false;
+    await invoke<void>('files_save_as', { path, text });
+    return true;
   },
 };
 

@@ -44,7 +44,6 @@ export const shell = {
   status: {
     noWorkspace: 'Aucun espace de travail',
     projects: { one: '{count} projet', other: '{count} projets' },
-    configuration: 'Configuration de build',
     ready: 'Prêt',
   },
 };

@@ -45,7 +45,6 @@ export const shell: Messages['shell'] = {
   status: {
     noWorkspace: 'Nema radnog prostora',
     projects: { one: '{count} projekat', few: '{count} projekta', other: '{count} projekata' },
-    configuration: 'Konfiguracija builda',
     ready: 'Spremno',
   },
 };

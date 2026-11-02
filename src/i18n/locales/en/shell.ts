@@ -45,7 +45,6 @@ export const shell: Messages['shell'] = {
   status: {
     noWorkspace: 'No workspace',
     projects: { one: '{count} project', other: '{count} projects' },
-    configuration: 'Build configuration',
     ready: 'Ready',
   },
 };

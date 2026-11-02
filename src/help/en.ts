@@ -361,6 +361,94 @@ export const en: HelpContent = {
         },
       ],
     },
+    tasks: {
+      title: 'Tasks and output',
+      summary:
+        'The npm, pnpm or yarn scripts and your own commands, run from the Tasks panel, their output in colour in the Output panel.',
+      keywords:
+        'task tasks script scripts npm pnpm yarn package.json angular ng serve build test run stop restart custom command output colours ansi filter export tasks.json',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **Tasks** panel lists what you often run: the scripts of every `package.json` of the workspace (the root as well as an Angular app in `src/`), and your **custom tasks**. Each run has its channel in the **Output** panel.',
+        },
+        { type: 'h', text: 'npm, pnpm and yarn scripts' },
+        {
+          type: 'list',
+          items: [
+            'Scripts are grouped by `package.json`; folders ignored by Git and `node_modules` are not searched.',
+            'The package manager (npm, pnpm or yarn) comes from the `packageManager` field or the lock file (`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`).',
+            '**Run**, **Stop**, **Restart**: the buttons of the row, a double click, **Enter**, or the right click. Stop also ends the processes started by the task (`ng serve` and its workers).',
+            'The list updates itself when a `package.json` changes; the refresh button reads it again.',
+          ],
+        },
+        { type: 'h', text: 'Custom tasks' },
+        {
+          type: 'steps',
+          items: [
+            'The **+** button of the panel opens the editor: a name, a command, its arguments, a folder relative to the root and environment variables (`NAME=value`).',
+            '**Output reading**: automatic from the command, or npm and Angular CLI, TypeScript compiler, MSBuild, plain text.',
+            'Tasks are saved in `.baku/tasks.json`, to share with the team through Git. The right click edits or deletes them.',
+          ],
+        },
+        { type: 'h', text: 'Output panel' },
+        {
+          type: 'list',
+          items: [
+            'The list at the top left chooses the channel: a task, or the [build](#build). Its state follows: running, done, failed with the exit code.',
+            'The **colours** of the tools are kept, in the palette of the appearance; errors and warnings are tinted. A `file:line:column` location is a link: a click opens the file at that line.',
+            '**Filter** by level (all, warnings and errors, errors) or by text; **follow the end** resumes the automatic scrolling, paused as soon as you scroll up.',
+            '**Clear**, **copy** or **save** the output to a file; the cross closes the channel (and stops its task). {key:togglePanel} shows or closes the panel.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Tasks belong to their [workspace tab](#tabs): closing the tab stops them, as its [terminals](#terminal). An interactive command (waiting for input) is better run in a terminal.',
+        },
+      ],
+    },
+    build: {
+      title: 'Build a .NET solution',
+      summary:
+        'Build, rebuild or clean the solution or a project with the .NET SDK, and find the errors in the Error List.',
+      keywords:
+        'build building rebuild clean dotnet msbuild configuration debug release error errors warning error list project solution sdk',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Baku builds with the installed **.NET SDK** (`dotnet build`), without Visual Studio. The output is shown in the **Build** channel of the Output panel; errors and warnings fill the **Error List**.',
+        },
+        { type: 'h', text: 'Start a build' },
+        {
+          type: 'list',
+          items: [
+            '**Build the solution**: {key:build}, or the [command palette](#commands), which also offers **Rebuild**, **Clean** and **Cancel the build**.',
+            '**One project**: right click on the project in the [Explorer](#explorer) (or on the solution), then Build, Rebuild or Clean.',
+            '**Configuration**: the list of the status bar (`Debug|Any CPU`, `Release|Any CPU`…), kept for each tab.',
+            'While building, the status bar shows the progress; at the end, the result (errors, warnings, duration). A click opens the Error List.',
+          ],
+        },
+        { type: 'h', text: 'Error List' },
+        {
+          type: 'list',
+          items: [
+            'As in Visual Studio: the **errors**, **warnings** and **messages** buttons show or hide each severity, with their count; the field filters by text.',
+            'Columns: code (`CS0246`, `CA1848`…), description, project, file, line. Errors come first; each one appears once, even when repeated in the summary of MSBuild.',
+            'A **click** (or **Enter**) opens the file at the line and column of the error; the arrows move through the list.',
+            'In the Explorer, each project shows the number of its errors and warnings in the last build. The list comes forward by itself when a build fails.',
+          ],
+        },
+        { type: 'h', text: 'Without a .NET SDK' },
+        {
+          type: 'p',
+          text: 'When no SDK is found, the status bar says so and the build explains that the **.NET 8 SDK** or newer must be installed (dot.net). The rest of Baku works without it.',
+        },
+        {
+          type: 'tip',
+          text: 'MSBuild messages are read in English, with full paths, so that every location is clickable; npm scripts have their own reading ([tasks](#tasks)).',
+        },
+      ],
+    },
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

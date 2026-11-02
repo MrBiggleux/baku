@@ -4,6 +4,8 @@ import { useT } from '../../i18n';
 import { EditorStatus } from '../editor/EditorStatus';
 import { useActiveTab } from '../../store/workspace';
 import { DotnetStatus } from './DotnetStatus';
+import { BuildStatus } from '../build/BuildStatus';
+import '../../styles/output.css';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
@@ -47,10 +49,9 @@ export function StatusBar() {
       {/* Active editor: position and language (issue #17). */}
       <EditorStatus tabId={tab.id} />
       {workspace && workspace.kind !== 'folder' && <DotnetStatus tabId={tab.id} />}
-      {workspace && workspace.solution.configurations[0] && (
-        <span className="status-item" data-tip={t('shell.status.configuration')}>
-          {workspace.solution.configurations[0]}
-        </span>
+      {/* Build configuration and state of the last build (issue #23). */}
+      {workspace && workspace.kind !== 'folder' && (
+        <BuildStatus tabId={tab.id} workspace={workspace} />
       )}
       <span className="status-item">
         <CircleCheck size={13} />

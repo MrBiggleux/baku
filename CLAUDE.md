@@ -27,7 +27,14 @@ suite; Gitsune is the reference for common conventions. Specification:
   (`scripts/check-bundle.mjs`): the engines, loaded by `await import`, must only depend on
   types and on modules excluded from the "app" chunk (`vite.config.ts`).
 - Shared Bestiaire packages (connectors, log engine) come from the `bestiaire` repository as a
-  git submodule `vendor/bestiaire` (ADR 0004). Fix them there, never in a copy.
+  git submodule `vendor/bestiaire` (ADR 0004; `git submodule update --init` after a clone). Fix
+  them there, never in a copy or in the submodule, then bump it (`build(kit): …`). Rust: `path`
+  dependencies, the kit excluded from the Cargo workspace; TypeScript: alias `@bestiaire/*`.
+  CI reads the private submodule with the `BESTIAIRE_TOKEN` secret (fine-grained token, contents
+  read-only on `bestiaire`): see "Bestiaire kit" in `docs/ARCHITECTURE.md`.
+- Tasks and builds: processes in `baku_core::process` (output decoded by `bestiaire-logparse`,
+  kill tree), output channels per main tab (`store/output.ts`); a new kind of run goes through
+  `useOutput.getState().run`.
 - Code taken from another app of the suite carries a provenance header
   ("From Gitsune `<commit>`; differences: …"); the provenance table is in `docs/ARCHITECTURE.md`.
 

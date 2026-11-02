@@ -1,27 +1,33 @@
+import { build } from './build';
 import { common } from './common';
 import { dock } from './dock';
 import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
+import { output } from './output';
 import { search } from './search';
 import { settings } from './settings';
 import { shell } from './shell';
+import { tasks } from './tasks';
 import { terminal } from './terminal';
 import { ui } from './ui';
 import { updates } from './updates';
 
 /** Reference of the translations: its type defines the keys (see i18n/index.ts). */
 export const fr = {
+  build,
   common,
   dock,
   editor,
   errors,
   explorer,
   help,
+  output,
   search,
   settings,
   shell,
+  tasks,
   terminal,
   ui,
   updates,

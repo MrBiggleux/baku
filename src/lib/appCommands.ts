@@ -1,23 +1,30 @@
 // Commands of the shell (workspace, panels), offered by the command palette and run by their
 // shortcuts. Features register their own commands where they are mounted.
 import {
+  Brush,
+  CircleX,
   FolderOpen,
+  Hammer,
+  RotateCw,
   FileCode2,
   LayoutTemplate,
   Plus,
   Settings,
+  Square,
   SquareTerminal,
   X,
 } from 'lucide-react';
 import { createElement } from 'react';
 import type { Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
+import { buildActive, isBuildable, useBuild } from '../store/build';
 import { useLayout } from '../store/layout';
 import { focusSearch } from '../store/search';
 import { useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
 import { newTerminal } from '../store/terminal';
 import { useWorkspace } from '../store/workspace';
+import type { BuildAction } from './types';
 import { registerCommands, type Command } from './commands';
 import { PANEL_IDS, type PanelId } from './panels';
 import type { ShortcutId } from './shortcuts';
@@ -25,6 +32,19 @@ import type { ShortcutId } from './shortcuts';
 const icon = (component: typeof X) => createElement(component, { size: 15 });
 
 /** Shortcut of the panels that have one (VS Code / Rider habits). */
+/** The active tab shows a solution or a project (`dotnet build` has a target). */
+const canBuild = () => {
+  const { tabs, activeId } = useWorkspace.getState();
+  return isBuildable(tabs.find((tab) => tab.id === activeId)?.workspace);
+};
+const building = () => !!useBuild.getState().tabs[useWorkspace.getState().activeId]?.running;
+
+const BUILD_ICONS: Record<BuildAction, typeof X> = {
+  build: Hammer,
+  rebuild: RotateCw,
+  clean: Brush,
+};
+
 const PANEL_SHORTCUTS: Partial<Record<PanelId, ShortcutId>> = {
   explorer: 'toggleSidebar',
   output: 'togglePanel',
@@ -103,6 +123,31 @@ export function registerShellCommands(): () => void {
       icon: icon(SquareTerminal),
       shortcut: 'newTerminal',
       run: () => void newTerminal(),
+    },
+    // .NET build of the active tab (issue #23, store/build.ts).
+    ...(['build', 'rebuild', 'clean'] as const).map((action): Command => ({
+      id: `build.${action}`,
+      label: (t) => t(`build.solution.${action}`),
+      group: (t) => t('build.group'),
+      icon: icon(BUILD_ICONS[action]),
+      shortcut: action === 'build' ? 'build' : undefined,
+      enabled: canBuild,
+      run: () => void buildActive(action),
+    })),
+    {
+      id: 'build.cancel',
+      label: (t) => t('build.cancel'),
+      group: (t) => t('build.group'),
+      icon: icon(Square),
+      enabled: building,
+      run: () => useBuild.getState().cancel(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'build.errors',
+      label: (t) => t('build.showErrors'),
+      group: (t) => t('build.group'),
+      icon: icon(CircleX),
+      run: () => useLayout.getState().show('errors'),
     },
     {
       id: 'app.settings',

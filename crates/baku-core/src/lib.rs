@@ -6,8 +6,10 @@
 pub mod dotnet;
 pub mod error;
 pub mod files;
+pub mod process;
 pub mod search;
 pub mod shells;
+pub mod tasks;
 pub mod watch;
 pub mod workspace;
 

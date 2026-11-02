@@ -51,6 +51,9 @@ jobs:
               - 'eslint.config.js'
               - '.prettier*'
               - 'CHANGELOG.md'
+              # Bump of the Bestiaire kit (@bestiaire/log-render).
+              - '.gitmodules'
+              - 'vendor/**'
               - '.github/workflows/ci.yml'
             rust:
               - 'crates/**'
@@ -58,12 +61,17 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
+              # Bump of the Bestiaire kit (bestiaire-logparse).
+              - '.gitmodules'
+              - 'vendor/**'
               - '.github/workflows/ci.yml'
             core:
               - 'crates/baku-core/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
+              - '.gitmodules'
+              - 'vendor/**'
             dotnet:
               - 'dotnet/**'
               - '.github/workflows/ci.yml'
@@ -76,6 +84,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Bestiaire kit (private submodule `vendor/bestiaire`, ADR 0004): fine-grained token
+          # limited to the `bestiaire` repository, Contents read-only (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
@@ -95,6 +108,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Bestiaire kit (private submodule `vendor/bestiaire`, ADR 0004): fine-grained token
+          # limited to the `bestiaire` repository, Contents read-only (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - name: Tauri system dependencies
         run: |
           sudo apt-get update
@@ -118,6 +136,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Bestiaire kit (private submodule `vendor/bestiaire`, ADR 0004): fine-grained token
+          # limited to the `bestiaire` repository, Contents read-only (secret BESTIAIRE_TOKEN).
+          submodules: true
+          token: ${{ secrets.BESTIAIRE_TOKEN }}
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           toolchain: stable

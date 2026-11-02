@@ -1,0 +1,57 @@
+import type { Messages } from '../../index';
+
+export const build: Messages['build'] = {
+  group: 'Build',
+  actions: {
+    build: 'Build',
+    rebuild: 'Rebuild',
+    clean: 'Clean',
+  },
+  solution: {
+    build: 'Build the solution',
+    rebuild: 'Rebuild the solution',
+    clean: 'Clean the solution',
+  },
+  project: {
+    build: 'Build the project',
+    rebuild: 'Rebuild the project',
+    clean: 'Clean the project',
+  },
+  cancel: 'Cancel the build',
+  channel: '{action}: {target}',
+  configuration: 'Build configuration',
+  running: '{action}: {target}…',
+  succeeded: 'Build succeeded',
+  failed: 'Build failed',
+  cancelled: 'Build cancelled',
+  summary: '{errors} error(s), {warnings} warning(s) · {duration} s',
+  busy: 'A build is already running in this tab.',
+  noTarget: 'Open a solution or a project to build.',
+  noSdk: '.NET SDK not found: install the .NET 8 SDK or newer (dot.net) to build.',
+  startFailed: 'Cannot start the build',
+  showErrors: 'Show the Error List',
+  errors: {
+    errors: { one: '{count} error', other: '{count} errors' },
+    warnings: { one: '{count} warning', other: '{count} warnings' },
+    messages: { one: '{count} message', other: '{count} messages' },
+    filter: 'Filter the list',
+    list: 'Errors, warnings and messages',
+    columns: {
+      code: 'Code',
+      description: 'Description',
+      project: 'Project',
+      file: 'File',
+      line: 'Line',
+    },
+    severity: {
+      error: 'Error',
+      warning: 'Warning',
+      message: 'Message',
+    },
+    empty: 'No error or warning.',
+    emptyHint: 'Build the solution ({key}): its errors and warnings are shown here.',
+    running: 'Build running…',
+    hidden: 'Everything is hidden by the filters.',
+    badge: '{errors} error(s), {warnings} warning(s) in the last build',
+  },
+};

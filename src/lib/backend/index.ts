@@ -1,11 +1,16 @@
 import type {
   AppInfo,
+  BuildAction,
+  CustomTask,
   DotnetEvaluation,
   DotnetStatus,
   DownloadProgress,
   FileEntry,
   FsEvent,
   InstallOutcome,
+  PackageTasks,
+  ProcessEvent,
+  ProcessSpec,
   SearchOptions,
   SearchUpdate,
   Shell,
@@ -123,6 +128,40 @@ export interface Backend {
   unwatchWorkspace(tabId: string): Promise<void>;
   /** Changes on disk of every watched workspace. Returns the function that stops listening. */
   onFsEvent(listener: (event: FsEvent) => void): () => void;
+
+  /* Tasks, builds and output (`src-tauri/src/process.rs`, issues #21 to #23). */
+  /**
+   * Starts a command (piped output, no terminal) owned by a main tab; returns the process id.
+   * Its output (decoded entries, every ~50 ms) and its end come through `onProcessEvent`.
+   * A missing program or folder is `not-found`.
+   */
+  startProcess(tabId: string, spec: ProcessSpec): Promise<string>;
+  /** Stops a process and its children (process tree); its exit event follows. */
+  stopProcess(id: string): Promise<void>;
+  /** Stops a process, waits for its end, starts the same command again; returns the new id. */
+  restartProcess(id: string): Promise<string>;
+  /** Stops every process of a main tab (the tab was closed). */
+  stopTabProcesses(tabId: string): Promise<void>;
+  /** Output and exit of every process. Returns the function that stops listening. */
+  onProcessEvent(listener: (event: ProcessEvent) => void): () => void;
+  /** Scripts of every `package.json` of a workspace (root first, `node_modules` skipped). */
+  discoverTasks(root: string): Promise<PackageTasks[]>;
+  /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */
+  readCustomTasks(root: string): Promise<CustomTask[]>;
+  writeCustomTasks(root: string, tasks: CustomTask[]): Promise<void>;
+  /**
+   * `dotnet build | rebuild | clean` of a solution or project (absolute path) for a main tab,
+   * output decoded by the kit's `dotnet-build` profile; returns the process id.
+   * `dotnet-sdk-missing` without a .NET SDK.
+   */
+  dotnetBuild(
+    tabId: string,
+    target: string,
+    action: BuildAction,
+    configuration?: string,
+  ): Promise<string>;
+  /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
+  saveText(defaultName: string, text: string): Promise<boolean>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

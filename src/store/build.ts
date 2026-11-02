@@ -1,0 +1,170 @@
+// .NET build of each main tab (issue #23): configuration chosen in the status bar, the running
+// build, its diagnostics (Error List, explorer badges) and its result. The output goes to the
+// "build" channel of the Output panel (store/output.ts); the diagnostics come from the same
+// lines, decoded by the kit's `dotnet-build` profile.
+import { create } from 'zustand';
+import { isEngineError, t } from '../i18n';
+import { backend } from '../lib/backend';
+import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
+import { joinPath } from '../lib/tasks';
+import type { BuildAction, ExitInfo, Workspace } from '../lib/types';
+import { useDotnet } from './dotnet';
+import { useLayout } from './layout';
+import { useOutput } from './output';
+import { notify } from './toasts';
+import { useWorkspace } from './workspace';
+
+export interface BuildResult {
+  action: BuildAction;
+  /** Name of what was built (solution or project). */
+  target: string;
+  status: 'succeeded' | 'failed' | 'cancelled';
+  errors: number;
+  warnings: number;
+  durationMs: number;
+}
+
+export interface TabBuild {
+  /** Chosen solution configuration (`Debug|Any CPU`); `null`: the first one. */
+  configuration: string | null;
+  running: { action: BuildAction; target: string } | null;
+  /** Diagnostics of the last build, once each, in order of appearance. */
+  diagnostics: readonly Diagnostic[];
+  result: BuildResult | null;
+}
+
+const EMPTY: TabBuild = { configuration: null, running: null, diagnostics: [], result: null };
+
+/** Output channel of the builds (one per tab). */
+export const BUILD_CHANNEL = 'build';
+
+/** Configuration used by a tab: the chosen one, else the first of the solution, else Debug. */
+export function configurationOf(build: TabBuild | undefined, workspace: Workspace | null) {
+  const list = workspace?.solution.configurations ?? [];
+  const chosen = build?.configuration;
+  return chosen && (list.includes(chosen) || !list.length) ? chosen : (list[0] ?? 'Debug|Any CPU');
+}
+
+/** A workspace that `dotnet build` can build (a solution or a project). */
+export const isBuildable = (workspace: Workspace | null | undefined) =>
+  !!workspace && workspace.kind !== 'folder';
+
+const fileName = (path: string) => path.replace(/\\/g, '/').split('/').pop()!;
+
+interface BuildState {
+  tabs: Record<string, TabBuild>;
+  setConfiguration(tabId: string, configuration: string): void;
+  /**
+   * Builds the workspace of a tab (its solution or project), or one of its projects (`project`:
+   * path relative to the root). One build at a time per tab.
+   */
+  build(tabId: string, action: BuildAction, project?: string): Promise<void>;
+  cancel(tabId: string): void;
+}
+
+export const useBuild = create<BuildState>()((set, get) => {
+  const update = (tabId: string, change: (b: TabBuild) => Partial<TabBuild>) =>
+    set((s) => {
+      // A closed tab is not brought back by a late event.
+      if (!useWorkspace.getState().tabs.some((tab) => tab.id === tabId)) return s;
+      const current = s.tabs[tabId] ?? EMPTY;
+      return { tabs: { ...s.tabs, [tabId]: { ...current, ...change(current) } } };
+    });
+
+  return {
+    tabs: {},
+    setConfiguration: (tabId, configuration) => update(tabId, () => ({ configuration })),
+    async build(tabId, action, project) {
+      const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
+      if (!workspace || !isBuildable(workspace)) {
+        notify.info(t('build.noTarget'));
+        return;
+      }
+      const state = get().tabs[tabId];
+      if (state?.running) {
+        notify.info(t('build.busy'));
+        return;
+      }
+      // Known without an SDK (status bar): said at once, as the status bar does.
+      if (useDotnet.getState().tabs[tabId]?.status?.sdkFound === false) {
+        notify.error(t('build.startFailed'), { code: 'dotnet-sdk-missing' });
+        return;
+      }
+      const target = project ? joinPath(workspace.root, project) : workspace.path;
+      const targetName = fileName(target).replace(/\.\w+$/, '');
+      const configuration = configurationOf(state, workspace);
+      const cwd = target.replace(/[\\/][^\\/]*$/, '') || workspace.root;
+      const seen = new Set<string>();
+      update(tabId, () => ({
+        running: { action, target: targetName },
+        diagnostics: [],
+        result: null,
+      }));
+      const done = (exit: ExitInfo | null) => {
+        const diagnostics = get().tabs[tabId]?.diagnostics ?? [];
+        const errors = diagnostics.filter((d) => d.severity === 'error').length;
+        const warnings = diagnostics.filter((d) => d.severity === 'warning').length;
+        update(tabId, () => ({
+          running: null,
+          result: exit && {
+            action,
+            target: targetName,
+            status: exit.killed ? 'cancelled' : exit.code === 0 ? 'succeeded' : 'failed',
+            errors,
+            warnings,
+            durationMs: exit.durationMs,
+          },
+        }));
+        // As in Visual Studio: the Error List comes forward when the build has errors.
+        if (exit && !exit.killed && errors) useLayout.getState().show('errors');
+      };
+      const error = await useOutput.getState().run({
+        tabId,
+        key: BUILD_CHANNEL,
+        kind: 'build',
+        label: t('build.channel', { action: t(`build.actions.${action}`), target: targetName }),
+        cwd,
+        start: () => backend.dotnetBuild(tabId, target, action, configuration),
+        onEntries(entries) {
+          const found: Diagnostic[] = [];
+          for (const entry of entries) {
+            const diagnostic = toDiagnostic(entry, workspace.root, cwd);
+            if (diagnostic && !seen.has(diagnostic.key)) {
+              seen.add(diagnostic.key);
+              found.push(diagnostic);
+            }
+          }
+          if (found.length) update(tabId, (b) => ({ diagnostics: [...b.diagnostics, ...found] }));
+        },
+        onExit: done,
+      });
+      if (error) {
+        notify.error(t('build.startFailed'), error);
+        // A missing SDK found by the engine: the status bar says it too from now on.
+        if (isEngineError(error) && error.code === 'dotnet-sdk-missing')
+          useDotnet.getState().loadStatus(tabId, true);
+      }
+    },
+    cancel(tabId) {
+      if (get().tabs[tabId]?.running) useOutput.getState().stop(tabId, BUILD_CHANNEL);
+    },
+  };
+});
+
+/** Build state of a tab (React tip: a narrow selector, a stable empty value). */
+export const useTabBuild = (tabId: string) => useBuild((s) => s.tabs[tabId] ?? EMPTY);
+
+/** Builds the workspace of the active main tab (palette, shortcut, status bar). */
+export function buildActive(action: BuildAction) {
+  return useBuild.getState().build(useWorkspace.getState().activeId, action);
+}
+
+// A closed tab forgets its build state (its process is stopped by store/output.ts).
+useWorkspace.subscribe((state) => {
+  const open = new Set(state.tabs.map((tab) => tab.id));
+  const tabs = useBuild.getState().tabs;
+  if (Object.keys(tabs).every((id) => open.has(id))) return;
+  useBuild.setState({
+    tabs: Object.fromEntries(Object.entries(tabs).filter(([id]) => open.has(id))),
+  });
+});

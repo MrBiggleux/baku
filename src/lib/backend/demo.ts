@@ -11,6 +11,7 @@ import { demoTerminal } from './demoTerminal';
 import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
+import { demoProcess } from './demoProcess';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -162,4 +163,22 @@ export const demoBackend: Backend = {
   watchWorkspace: demoWatch.watch,
   unwatchWorkspace: demoWatch.unwatch,
   onFsEvent: (listener) => demoWatch.listen(listener),
+  // Simulated tasks and builds (demoProcess.ts).
+  startProcess: demoProcess.start,
+  stopProcess: demoProcess.stop,
+  restartProcess: demoProcess.restart,
+  stopTabProcesses: demoProcess.stopTab,
+  onProcessEvent: (listener) => demoProcess.listen(listener),
+  discoverTasks: demoProcess.discover,
+  readCustomTasks: demoProcess.readCustom,
+  writeCustomTasks: demoProcess.writeCustom,
+  dotnetBuild: demoProcess.build,
+  // A download of the browser instead of the save dialog.
+  saveText: async (defaultName, text) => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: defaultName });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  },
 };

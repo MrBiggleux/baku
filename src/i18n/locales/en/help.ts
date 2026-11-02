@@ -28,6 +28,7 @@ export const help: Messages['help'] = {
     togglePanel: 'Show or close the Output',
     newTerminal: 'New terminal',
     findInFiles: 'Find in files',
+    build: 'Build the solution',
     save: 'Save',
     closeTab: 'Close the file',
     newWorkspaceTab: 'New workspace tab',

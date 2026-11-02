@@ -75,6 +75,16 @@ Status legend: ✅ allowed · ⚠️ allowed with conditions · ⛔ excluded · 
 | DOMPurify 3.4.15 (direct dependency, same copy as Monaco and Mermaid)                             | Sanitising of the Markdown preview                    | Apache-2.0 or MPL-2.0 (Apache chosen) | ✅     |                                                                                                                                                                                              |
 | Mermaid 12.2.0                                                                                    | Diagrams of the Markdown preview (lazy chunks)        | MIT                                   | ✅     | See [Mermaid dependencies](#mermaid-dependencies); its ELK layout is excluded                                                                                                                |
 
+## Bestiaire kit (git submodule `vendor/bestiaire`)
+
+Shared code of the suite, same author, MIT (ADR 0004). Compiled into Baku:
+
+| Component                     | Use                                                       | Licence          | Status | Notes                                                              |
+| ----------------------------- | --------------------------------------------------------- | ---------------- | ------ | ------------------------------------------------------------------ |
+| `bestiaire-logparse` (kit)    | Output of tasks and builds: decoder, ANSI, build profiles | MIT              | ✅     | Pulls chrono, encoding_rs, memchr, rayon, regex (MIT / Apache-2.0) |
+| `@bestiaire/log-render` (kit) | Output panel: `<LogLines>`, locations, ANSI colours       | MIT              | ✅     | Peer dependencies only (React, @tanstack/react-virtual)            |
+| libc 0.2                      | Signals to the process group of a stopped task (Unix)     | MIT / Apache-2.0 | ✅     |                                                                    |
+
 ## Mermaid dependencies
 
 Bundled with Mermaid 12.2.0, in its lazy chunks only (loaded by a document that has a diagram),

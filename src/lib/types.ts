@@ -255,3 +255,92 @@ export interface DotnetEvaluation {
   msbuild: MsbuildInfo | null;
   durationMs: number;
 }
+
+// ── Tasks, builds and output (issues #21, #22, #23, `baku_core::process`, `baku_core::tasks`) ──
+
+/** Colours of a part of an output line (UTF-16 units): `AnsiSpan` of `@bestiaire/log-render`. */
+export interface OutputSpan {
+  start: number;
+  end: number;
+  /** Palette index (0 to 255) or `#rrggbb`. */
+  fg?: number | string;
+  bg?: number | string;
+  bold?: boolean;
+  dim?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+}
+
+/** What to run (`process_start`). Paths are absolute; `env` is added to Baku's environment. */
+export interface ProcessSpec {
+  program: string;
+  args: string[];
+  cwd: string;
+  env?: Record<string, string>;
+  /** Output profile of the kit: `dotnet-build`, `tsc`, `npm`; otherwise raw text. */
+  profile?: string;
+}
+
+/**
+ * One line of output, decoded by the log engine of the kit (`bestiaire-logparse`): a `LogLine`
+ * of `@bestiaire/log-render`, plus the fields of a diagnostic (Error List).
+ */
+export interface OutputEntry {
+  /** Text without its ANSI sequences. */
+  text: string;
+  ansi?: OutputSpan[];
+  stderr?: boolean;
+  /** Common level: `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL`. */
+  level?: string;
+  /** Location of a diagnostic, as printed by the tool (absolute, or relative to `cwd`). */
+  file?: string;
+  line?: number;
+  column?: number;
+  /** `CS1002`, `TS2322`, `NG8002`… */
+  code?: string;
+  /** Project of an MSBuild diagnostic (absolute path of the project file). */
+  project?: string;
+  /** Message of a diagnostic, without its location and code. */
+  message?: string;
+}
+
+/** How a process ended. */
+export interface ExitInfo {
+  /** `null` when ended by a signal. */
+  code: number | null;
+  /** Stopped by Baku (stop, restart, tab closed). */
+  killed: boolean;
+  durationMs: number;
+}
+
+/** Event of a process (`baku://process`): a batch of output, or its end. */
+export type ProcessEvent = { id: string; entries: OutputEntry[] } | { id: string; exit: ExitInfo };
+
+export type PackageManager = 'npm' | 'pnpm' | 'yarn';
+
+/** The scripts of one `package.json` (`tasks_discover`). */
+export interface PackageTasks {
+  /** The `package.json`, relative to the root, `/` separators. */
+  path: string;
+  /** Its folder, relative to the root (`''`: the root). */
+  dir: string;
+  name?: string;
+  manager: PackageManager;
+  scripts: { name: string; command: string }[];
+}
+
+/** A task defined by the user, stored in the workspace (`.baku/tasks.json`). */
+export interface CustomTask {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+  /** Folder relative to the root (`''`: the root). */
+  cwd: string;
+  env: Record<string, string>;
+  /** Output profile; absent: guessed from the command. */
+  profile?: string;
+}
+
+/** What a .NET build does (`dotnet_build`). */
+export type BuildAction = 'build' | 'rebuild' | 'clean';
