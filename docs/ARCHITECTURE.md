@@ -35,7 +35,8 @@ crates/baku-core/    Rust engine, no Tauri: workspace, solution parsing, search,
                      shells.rs (shell detection per OS)
 src-tauri/           Tauri commands, plugins, window; terminal.rs (portable-pty, coalesced
                      `baku://terminal` events)
-vendor/bestiaire/    shared Bestiaire packages (git submodule, ADR 0004) — to come
+vendor/bestiaire/    Bestiaire kit (git submodule, ADR 0004): `bestiaire-logparse` (Rust) and
+                     `@bestiaire/log-render` (TS), see "Bestiaire kit" below
 dotnet/              .NET workspace host (sidecar): Baku.WorkspaceHost (+ tests), Baku.sln
 crates/baku-core/src/dotnet/  dotnet lookup, JSON-RPC client, host process, evaluation cache
 src-tauri/src/dotnet_host.rs  one host per main tab, dotnet_* commands
@@ -100,6 +101,30 @@ found, `-32002` unreadable solution, standard JSON-RPC codes otherwise.
   (DLL not installed), `dotnet-host-failed` (exit, protocol error; detail = stderr), `timeout`
   (60 s + 10 s per project). Without an SDK, the explorer keeps the fast stage and the status
   bar says “.NET SDK not found”.
+
+## Bestiaire kit (shared packages)
+
+Code shared by the apps of the suite lives in [`MrBiggleux/bestiaire`](https://github.com/MrBiggleux/bestiaire)
+(ADR 0004, its `docs/KIT.md`), consumed as the git submodule **`vendor/bestiaire`**, pinned to a
+commit. Fix it there, never in the submodule of Baku, then bump the submodule here.
+
+- **Rust**: the kit is its own Cargo workspace, excluded from Baku's (`exclude = ["vendor"]`);
+  `bestiaire-logparse` is a `path` dependency of `baku-core` (`[workspace.dependencies]`).
+  `cargo fmt --all` also checks it (with the kit's `rustfmt.toml`); clippy and its tests run in
+  the kit's own CI.
+- **TypeScript**: `@bestiaire/*` resolves to `vendor/bestiaire/packages/*/src/index.ts` (alias
+  in `vite.config.ts`, `paths` in `tsconfig.app.json`; `react` deduplicated: the kit only has
+  peer dependencies, never run `npm install` in the submodule). CSS files are imported by path
+  (`log-render.css`). ESLint and Prettier ignore `vendor/`; Vitest only runs `src/` and
+  `scripts/` tests.
+- **After a clone**: `git submodule update --init` (or `git clone --recurse-submodules`).
+- **Bump**: `git -C vendor/bestiaire fetch && git -C vendor/bestiaire checkout <commit or kit-vX.Y.Z>`,
+  then commit `vendor/bestiaire` (`build(kit): …`).
+- **CI**: the repositories are private. Every job that builds the kit checks out the submodule
+  with the **`BESTIAIRE_TOKEN`** secret: a fine-grained personal access token limited to the
+  `bestiaire` repository, permission _Contents: read-only_, saved in Baku's _Settings › Secrets
+  and variables › Actions_. `.gitmodules` and `vendor/**` are in the path filters of the UI and
+  Rust jobs, so that a bump runs the checks.
 
 ## Provenance
 

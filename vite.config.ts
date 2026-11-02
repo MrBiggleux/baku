@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url';
 // Version shown in "About": the one of package.json (also Tauri's).
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
+// Bestiaire kit (git submodule `vendor/bestiaire`, ADR 0004): `@bestiaire/*` packages read from
+// their sources (no build step).
+const kit = fileURLToPath(new URL('./vendor/bestiaire/packages', import.meta.url));
+
 // Tauri expects a fixed port; TAURI_DEV_HOST is for development over the network.
 const host = process.env.TAURI_DEV_HOST;
 
@@ -70,7 +74,10 @@ export default defineConfig({
         find: /^elkjs\/lib\/elk\.bundled\.js$/,
         replacement: fileURLToPath(new URL('./src/markdown/elkStub.ts', import.meta.url)),
       },
+      { find: /^@bestiaire\/([^/]+)$/, replacement: `${kit}/$1/src/index.ts` },
     ],
+    // One copy of React, the application's (the kit only has peer dependencies).
+    dedupe: ['react', 'react-dom'],
   },
   define: { __APP_VERSION__: JSON.stringify(version) },
   clearScreen: false,
@@ -79,7 +86,7 @@ export default defineConfig({
     strictPort: true,
     host: host || false,
     hmr: host ? { protocol: 'ws', host, port: 1421 } : undefined,
-    watch: { ignored: ['**/src-tauri/**', '**/target/**'] },
+    watch: { ignored: ['**/src-tauri/**', '**/target/**', '**/vendor/bestiaire/target/**'] },
   },
   envPrefix: ['VITE_', 'TAURI_ENV_'],
   build: {
