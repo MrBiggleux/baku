@@ -1,0 +1,45 @@
+import type { Messages } from '../../index';
+
+export const dock: Messages['dock'] = {
+  panels: {
+    explorer: 'Explorer',
+    search: 'Search',
+    outline: 'Outline',
+    output: 'Output',
+    errors: 'Error List',
+    terminal: 'Terminal',
+    tasks: 'Tasks',
+  },
+  comingIn: 'Coming in milestone {milestone}.',
+  menu: 'Panels: show or close',
+  menuTitle: 'Panels',
+  zones: {
+    left: 'left',
+    right: 'right',
+    bottom: 'bottom',
+    footer: 'bottom of the window',
+  },
+  dockTo: {
+    left: 'Dock left',
+    right: 'Dock right',
+    bottom: 'Dock at the bottom, below the editor',
+    footer: 'Dock at the bottom of the window, full width',
+  },
+  splitBeside: 'Show separately, on the right',
+  splitStacked: 'Show separately, below',
+  close: 'Close the panel',
+  closeGroup: 'Close this tab group',
+  collapse: 'Collapse the area',
+  reset: 'Default layout',
+  tabHint: 'Click: show. Drag: dock elsewhere. Right-click: menu.',
+  resizeZone: 'Drag or use the arrows to resize (double-click: default size)',
+  resizeGroups: 'Drag or use the arrows to share the space (double-click: half and half)',
+  dockHere: 'Dock here',
+  drop: {
+    tabs: 'Add as a tab',
+    left: 'New group on the left',
+    right: 'New group on the right',
+    above: 'New group above',
+    below: 'New group below',
+  },
+};
