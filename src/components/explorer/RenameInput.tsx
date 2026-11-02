@@ -1,0 +1,92 @@
+// Rename in place of an explorer row (F2 or the menu, issue #31): Enter renames, Escape cancels,
+// leaving the field renames when the name is valid (as in VS Code). The name is checked while
+// typing: characters refused by a system, reserved names, a name taken in the folder.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useT } from '../../i18n';
+import { renameEntry, siblingsOf } from '../../lib/fileActions';
+import { parentOf, validateName } from '../../lib/fileOps';
+import { useExplorer } from '../../store/explorer';
+
+interface RenameInputProps {
+  tabId: string;
+  path: string;
+  name: string;
+  isDir: boolean;
+}
+
+/** Gives the keyboard back to the tree of the tab once the rename ends. */
+const focusTree = (tabId: string) =>
+  document.getElementById(`explorer-tree-${tabId}`)?.focus({ preventScroll: true });
+
+export function RenameInput({ tabId, path, name, isDir }: RenameInputProps) {
+  const t = useT();
+  const [value, setValue] = useState(name);
+  const input = useRef<HTMLInputElement>(null);
+  // Set once the rename is sent or cancelled: the blur that follows does nothing.
+  const finished = useRef(false);
+  const siblings = useMemo(
+    () => siblingsOf(tabId, parentOf(path)).filter((s) => s !== name),
+    [tabId, path, name],
+  );
+  const error = value === name ? null : validateName(value, siblings, name);
+
+  // Selects the name without its extension, as file managers do (`Order` of `Order.cs`).
+  useEffect(() => {
+    const field = input.current;
+    if (!field) return;
+    field.focus();
+    const dot = isDir ? -1 : name.lastIndexOf('.');
+    field.setSelectionRange(0, dot > 0 ? dot : name.length);
+  }, [name, isDir]);
+
+  const end = () => {
+    finished.current = true;
+    useExplorer.getState().setRenaming(tabId, null);
+    focusTree(tabId);
+  };
+  const commit = () => {
+    if (finished.current) return;
+    if (error || value === name) return end();
+    finished.current = true;
+    void renameEntry(tabId, path, value).then(() => {
+      useExplorer.getState().setRenaming(tabId, null);
+      focusTree(tabId);
+    });
+  };
+
+  return (
+    <span className="tree-rename">
+      <input
+        ref={input}
+        className="tree-rename-input"
+        value={value}
+        aria-label={t('explorer.renameLabel', { name })}
+        aria-invalid={!!error}
+        aria-describedby={error ? `rename-error-${tabId}` : undefined}
+        spellCheck={false}
+        onChange={(e) => setValue(e.target.value)}
+        // React tip: the row and the tree also listen to these events; stopping them here keeps
+        // the arrows, Enter and clicks in the field.
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (!error) commit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            end();
+          }
+        }}
+        onBlur={commit}
+      />
+      {error && (
+        <span id={`rename-error-${tabId}`} className="tree-rename-error" role="alert">
+          {t(`explorer.nameErrors.${error}`, { name: value })}
+        </span>
+      )}
+    </span>
+  );
+}

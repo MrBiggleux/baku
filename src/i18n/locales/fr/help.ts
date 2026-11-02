@@ -40,6 +40,11 @@ export const help = {
     previousWorkspaceTab: 'Onglet précédent',
     terminalCopy: 'Terminal : copier la sélection',
     terminalPaste: 'Terminal : coller',
+    renameFile: 'Explorateur : renommer',
+    deleteFile: 'Explorateur : mettre à la corbeille',
+    cutFile: 'Explorateur : couper',
+    copyFile: 'Explorateur : copier',
+    pasteFile: 'Explorateur : coller',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

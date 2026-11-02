@@ -37,6 +37,11 @@ export const help: Messages['help'] = {
     previousWorkspaceTab: 'Previous tab',
     terminalCopy: 'Terminal: copy the selection',
     terminalPaste: 'Terminal: paste',
+    renameFile: 'Explorer: rename',
+    deleteFile: 'Explorer: move to the trash',
+    cutFile: 'Explorer: cut',
+    copyFile: 'Explorer: copy',
+    pasteFile: 'Explorer: paste',
   },
   releases: {
     installed: 'Installed',

@@ -337,6 +337,31 @@ scenarios.build = async () => {
   await page.close();
 };
 
+// Explorer context menu (issue #31): right click on a project (file operations, build, terminal,
+// reveal, paths), then the "New file" dialog with its templates.
+scenarios.contextmenu = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Domain').click();
+  await item('Orders').click();
+  await page.waitForTimeout(300);
+  await item('Contoso.Shop.Domain').click({ button: 'right' });
+  await page.waitForTimeout(400);
+  // Hover "Nouveau fichier…" (highlighted entry).
+  await page.getByRole('menuitem', { name: 'Nouveau fichier…' }).hover();
+  await page.waitForTimeout(300);
+  await shot(page, 'explorer-contextmenu-dark');
+  await page.getByRole('menuitem', { name: 'Nouveau fichier…' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.keyboard.type('Customer');
+  await page.waitForTimeout(500);
+  await shot(page, 'explorer-newfile-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

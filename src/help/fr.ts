@@ -100,7 +100,7 @@ export const fr: HelpContent = {
       summary:
         'La solution et ses projets, ou les fichiers du dossier, avec une icône par type de fichier.',
       keywords:
-        'explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules dépendances paquets nuget frameworks références msbuild sdk disque modifié recharger synchronisation',
+        'explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules dépendances paquets nuget frameworks références msbuild sdk disque modifié recharger synchronisation nouveau fichier modèle classe interface record enum composant angular renommer supprimer corbeille couper copier coller déplacer glisser terminal chemin révéler finder',
       blocks: [
         {
           type: 'p',
@@ -143,6 +143,30 @@ export const fr: HelpContent = {
             '**Flèches haut et bas** : élément précédent ou suivant ; **Début** et **Fin** : premier et dernier.',
             '**Flèche droite** déplie un dossier ou un projet, **flèche gauche** le replie ou remonte au parent ; **Entrée** déplie ou replie.',
           ],
+        },
+        { type: 'h', text: 'Clic droit : créer, renommer, déplacer' },
+        {
+          type: 'p',
+          text: 'Un **clic droit** sur une ligne (ou la touche **Menu**, ou **Maj+F10**) ouvre ses actions, selon ce qu’elle est : solution, projet, dossier, fichier ou dépendance. Dans la vue **Fichiers**, un clic droit sur la zone vide agit à la racine.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Nouveau fichier…** : un nom et un modèle : classe, interface, record, énumération ou structure C# (espace de noms du projet et du dossier, à portée de fichier dès C# 10), vue Razor, fichier TypeScript, composant Angular autonome (son dossier avec `.ts`, `.html` et `.scss`), JSON, Markdown ou fichier vide. Il s’ouvre dans l’éditeur.',
+            '**Nouveau dossier**, puis tapez son nom.',
+            '**Renommer** ({key:renameFile}) sur place : **Entrée** valide, **Échap** annule ; un nom refusé par un système ou déjà pris est signalé. Renommer un fichier C# ne renomme pas encore sa classe.',
+            '**Supprimer** ({key:deleteFile}) met à la corbeille du système, après confirmation. Si elle n’est pas disponible, Baku propose une suppression définitive, avec un second avertissement.',
+            '**Couper** ({key:cutFile}), **Copier** ({key:copyFile}), **Coller** ({key:pasteFile}) dans un dossier : un nom déjà pris devient `Order (2).cs`.',
+            '**Ouvrir dans le terminal**, **Rechercher dans le dossier** (la [recherche](#search) limitée à ce dossier), **Afficher** dans l’Explorateur, le Finder ou le gestionnaire de fichiers, **Copier le chemin** et **Copier le chemin relatif**.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Dans la vue **Fichiers**, faites glisser un fichier ou un dossier sur un autre dossier pour l’y déplacer (sur la zone vide : à la racine). Déplacer un dossier demande une confirmation ; **Échap** annule le glisser.',
+        },
+        {
+          type: 'tip',
+          text: 'Un projet propose aussi Générer, Régénérer et Nettoyer ; ses Propriétés arrivent avec la version 1.',
         },
       ],
     },

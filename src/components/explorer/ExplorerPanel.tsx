@@ -6,43 +6,46 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ArrowDownAZ,
-  Brush,
   ChevronRight,
   ChevronsDownUp,
   CircleX,
   Eye,
   EyeOff,
   FolderOpen,
-  Hammer,
   Info,
   Loader2,
   RefreshCw,
-  RotateCw,
   TriangleAlert,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useThemeKind } from '../../hooks/useTheme';
-import { useT, type Translate } from '../../i18n';
-import { openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
+import { useT } from '../../i18n';
+import { isMenuKey, openMenu, openMenuFrom } from '../../lib/contextMenu';
 import { countsByProject } from '../../lib/diagnostics';
 import {
   explorerRows,
-  isEvaluable,
   neededDirs,
   type DependencyInfo,
   type ExplorerRow,
   type ExplorerView,
 } from '../../lib/explorerTree';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
-import type { BuildAction, ProjectKind } from '../../lib/types';
+import { deleteEntry, moveEntry, paste, putInClipboard } from '../../lib/fileActions';
+import { isInside, parentOf } from '../../lib/fileOps';
+import { matches } from '../../lib/shortcuts';
+import type { ProjectKind } from '../../lib/types';
 import { useBuild } from '../../store/build';
+import { beginDrag, useDropSurface, useDropTarget } from '../../store/drag';
 import { useEditors } from '../../store/editors';
 import { useDotnet } from '../../store/dotnet';
 import { useExplorer } from '../../store/explorer';
+import { useFileClipboard } from '../../store/fileClipboard';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useActiveTab } from '../../store/workspace';
 import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
+import { RenameInput } from './RenameInput';
+import { isEditable, rowMenu, targetDir } from './rowMenu';
 import '../../styles/output.css';
 
 /**
@@ -52,32 +55,6 @@ import '../../styles/output.css';
 function openRow(tabId: string, row: ExplorerRow, pin: boolean) {
   if (row.kind === 'file' && row.path)
     useEditors.getState().open(tabId, row.path, { pin, focus: pin });
-}
-
-const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
-  build: Hammer,
-  rebuild: RotateCw,
-  clean: Brush,
-};
-
-/**
- * Context menu of a row (issue #23): build, rebuild or clean the solution or a .NET project;
- * nothing for the other rows yet.
- */
-function rowMenu(tabId: string, row: ExplorerRow, t: Translate): MenuItem[] {
-  const project = row.kind === 'project' && row.projectKind && isEvaluable(row.projectKind);
-  if (row.kind !== 'solution' && !project) return [];
-  const scope = row.kind === 'solution' ? 'solution' : 'project';
-  return (['build', 'rebuild', 'clean'] as const).map((action) => {
-    const Icon = BUILD_ICONS[action];
-    return {
-      label: t(`build.${scope}.${action}`),
-      icon: <Icon size={14} />,
-      shortcut: action === 'build' && scope === 'solution' ? 'build' : undefined,
-      onClick: () =>
-        void useBuild.getState().build(tabId, action, scope === 'project' ? row.path : undefined),
-    };
-  });
 }
 
 const PROJECT_ICONS: Record<ProjectKind, string> = {
@@ -210,11 +187,53 @@ function ExplorerTree({ tabId }: { tabId: string }) {
     if (row.expandable) s.toggle(tabId, row.key);
   };
 
+  const filesView = view === 'files';
+  const tree = `explorer-tree-${tabId}`;
+
+  /** Context menu with the keyboard: the selected row, else the root of the Files view. */
+  const menuFromKeyboard = (current: ExplorerRow | undefined) => {
+    const element = current
+      ? document.getElementById(`ex-${tabId}-${selectedIndex}`)
+      : document.getElementById(tree);
+    const items = current ? rowMenu(tabId, current, t) : filesView ? rowMenu(tabId, null, t) : [];
+    const treeElement = document.getElementById(tree);
+    if (element && items.length) openMenuFrom(element, items, treeElement ?? element);
+  };
+
+  /** File operation shortcuts of the selected row (F2, Delete, cut / copy / paste). */
+  const fileShortcut = (e: KeyboardEvent, current: ExplorerRow | undefined): boolean => {
+    if (current && isEditable(current) && current.path) {
+      if (matches(e, 'renameFile')) s.setRenaming(tabId, current.key);
+      else if (matches(e, 'deleteFile'))
+        void deleteEntry(tabId, current.path, current.kind === 'folder');
+      else if (matches(e, 'cutFile')) putInClipboard(tabId, current.path, true);
+      else if (matches(e, 'copyFile')) putInClipboard(tabId, current.path, false);
+      else if (!matches(e, 'pasteFile')) return false;
+    }
+    if (matches(e, 'pasteFile')) {
+      const dir = current ? targetDir(current) : filesView ? '' : null;
+      if (dir === null) return false;
+      void paste(tabId, dir);
+    } else if (!current || !isEditable(current)) return false;
+    return true;
+  };
+
   // Keyboard, as in tree views of IDEs: ↑ ↓ move, → expands or goes to the first child,
-  // ← collapses or goes to the parent, Home / End, Enter toggles.
+  // ← collapses or goes to the parent, Home / End, Enter toggles; Menu key or Shift+F10 open
+  // the context menu, F2 renames, Delete moves to the trash, cut / copy / paste.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const index = selectedIndex < 0 ? 0 : selectedIndex;
     const row = rows[index];
+    const current = selectedIndex < 0 ? undefined : row;
+    if (isMenuKey(e)) {
+      e.preventDefault();
+      menuFromKeyboard(current);
+      return;
+    }
+    if (fileShortcut(e, current)) {
+      e.preventDefault();
+      return;
+    }
     const go = (i: number) => {
       const target = rows[Math.max(0, Math.min(rows.length - 1, i))];
       if (!target) return;
@@ -254,18 +273,51 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           openRow(tabId, row, true);
         }
         break;
-      case 'ContextMenu':
-      case 'F10': {
-        if (e.key === 'F10' && !e.shiftKey) return;
-        const element = document.getElementById(`ex-${tabId}-${index}`);
-        const items = row ? rowMenu(tabId, row, t) : [];
-        if (element && items.length) openMenuFrom(element, items);
-        break;
-      }
       default:
         return;
     }
     e.preventDefault();
+  };
+
+  // Drag to move, in the Files view (pointer events, store/drag.ts): onto a folder, onto a file
+  // (its folder) or onto the empty area (the root).
+  const surface = `explorer:${tabId}`;
+  useDropSurface<string>(surface, {
+    accepts: (data) => data.kind === 'files' && data.tabId === tabId && filesView,
+    over: (x, y, data) => {
+      if (data.kind !== 'files') return null;
+      const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-row-path]');
+      const dir = !element
+        ? ''
+        : element.dataset.rowDir
+          ? element.dataset.rowPath!
+          : parentOf(element.dataset.rowPath!);
+      // Nowhere to go: its own folder, or inside itself.
+      const useless = data.paths.every((p) => parentOf(p) === dir || isInside(dir, p));
+      return useless ? null : dir;
+    },
+    drop: (data, dir) => {
+      if (data.kind !== 'files') return;
+      const [path] = data.paths;
+      const isDir = rows.some((r) => r.path === path && r.kind === 'folder');
+      void moveEntry(tabId, path, dir, isDir);
+    },
+  });
+  const dropDir = useDropTarget<string>(surface);
+
+  // Clipboard of the explorer: cut entries of this workspace are shown dimmed.
+  const clipboard = useFileClipboard((st) => st.entry);
+  const cutPaths = useMemo(
+    () =>
+      clipboard?.cut && clipboard.root === workspace.root ? new Set(clipboard.paths) : undefined,
+    [clipboard, workspace.root],
+  );
+
+  /** Right click on the empty area of the Files view: the menu of the root. */
+  const onTreeContextMenu = (e: MouseEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest('[role="treeitem"]')) return;
+    if (!filesView) return;
+    openMenu(e, rowMenu(tabId, null, t));
   };
 
   return (
@@ -338,12 +390,16 @@ function ExplorerTree({ tabId }: { tabId: string }) {
       </div>
       <div
         ref={scroller}
-        className="explorer-tree"
+        id={tree}
+        className={`explorer-tree${dropDir === '' ? ' drop-root' : ''}`}
         role="tree"
+        data-drop-surface={surface}
+        data-autoscroll
         aria-label={t('dock.panels.explorer')}
         tabIndex={0}
         aria-activedescendant={state.selected ? `ex-${tabId}-${selectedIndex}` : undefined}
         onKeyDown={onKeyDown}
+        onContextMenu={onTreeContextMenu}
       >
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
           {virtualizer.getVirtualItems().map((item) => {
@@ -361,6 +417,10 @@ function ExplorerTree({ tabId }: { tabId: string }) {
                 tabId={tabId}
                 errors={count?.errors ?? 0}
                 warnings={count?.warnings ?? 0}
+                renaming={row.key === state.renaming}
+                cut={!!row.path && !!cutPaths?.has(row.path)}
+                dropTarget={dropDir !== null && row.kind === 'folder' && row.path === dropDir}
+                draggable={filesView && isEditable(row)}
               />
             );
           })}
@@ -381,6 +441,14 @@ interface TreeRowProps {
   /** Errors and warnings of the last build (project rows). */
   errors: number;
   warnings: number;
+  /** Renamed in place (an input instead of the label). */
+  renaming: boolean;
+  /** Cut to the clipboard of the explorer (dimmed until pasted). */
+  cut: boolean;
+  /** Folder under the pointer while an entry is dragged. */
+  dropTarget: boolean;
+  /** Can be dragged to another folder (Files view). */
+  draggable: boolean;
 }
 
 // React tip: `memo` with primitive props and a row object that keeps its identity while the
@@ -395,6 +463,10 @@ const TreeRow = memo(function TreeRow({
   tabId,
   errors,
   warnings,
+  renaming,
+  cut,
+  dropTarget,
+  draggable,
 }: TreeRowProps) {
   const t = useT();
   const onClick = () => {
@@ -413,7 +485,10 @@ const TreeRow = memo(function TreeRow({
       // The name is the label alone; the detail (framework, version, count) is its description.
       aria-label={row.label || undefined}
       aria-description={row.detail}
-      className={`tree-row${selected ? ' selected' : ''}${row.ignored ? ' ignored' : ''}`}
+      className={`tree-row${selected ? ' selected' : ''}${row.ignored || cut ? ' ignored' : ''}${dropTarget ? ' drop-target' : ''}${renaming ? ' renaming' : ''}`}
+      // Read by the drop surface of the tree (folder under the pointer).
+      data-row-path={row.path}
+      data-row-dir={row.kind === 'folder' || undefined}
       style={{ transform: `translateY(${top}px)`, height, paddingLeft: 6 + row.depth * 14 }}
       title={row.kind === 'dep-note' ? row.label : row.path}
       onClick={onClick}
@@ -424,6 +499,15 @@ const TreeRow = memo(function TreeRow({
         useExplorer.getState().select(tabId, row.key);
         openMenu(e, items);
       }}
+      onPointerDown={
+        draggable && !renaming
+          ? (e) =>
+              beginDrag(e, { kind: 'files', tabId, paths: [row.path!] }, () => ({
+                label: row.label,
+                icon: <img src={icon} alt="" width={16} height={16} />,
+              }))
+          : undefined
+      }
     >
       <span className={`tree-twisty${row.expanded ? ' open' : ''}`} aria-hidden>
         {row.expandable && <ChevronRight size={13} />}
@@ -435,11 +519,15 @@ const TreeRow = memo(function TreeRow({
       ) : (
         <img className="tree-icon" src={icon} alt="" width={16} height={16} draggable={false} />
       )}
-      <span
-        className={`tree-label ellipsis${row.kind === 'project' || row.kind === 'solution' ? ' strong' : ''}`}
-      >
-        {row.label}
-      </span>
+      {renaming && row.path ? (
+        <RenameInput tabId={tabId} path={row.path} name={row.label} isDir={row.kind === 'folder'} />
+      ) : (
+        <span
+          className={`tree-label ellipsis${row.kind === 'project' || row.kind === 'solution' ? ' strong' : ''}`}
+        >
+          {row.label}
+        </span>
+      )}
       {row.detail && <span className="tree-detail">{row.detail}</span>}
       {(errors > 0 || warnings > 0) && (
         <span className="tree-badges" data-tip={t('build.errors.badge', { errors, warnings })}>

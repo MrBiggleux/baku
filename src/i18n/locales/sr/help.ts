@@ -37,6 +37,11 @@ export const help: Messages['help'] = {
     previousWorkspaceTab: 'Prethodna kartica',
     terminalCopy: 'Terminal: kopiraj izbor',
     terminalPaste: 'Terminal: nalepi',
+    renameFile: 'Pregledač: preimenuj',
+    deleteFile: 'Pregledač: premesti u kantu',
+    cutFile: 'Pregledač: iseci',
+    copyFile: 'Pregledač: kopiraj',
+    pasteFile: 'Pregledač: nalepi',
   },
   releases: {
     installed: 'Instalirana',

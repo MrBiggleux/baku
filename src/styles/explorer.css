@@ -1,0 +1,48 @@
+/* ── "New file" dialog of the explorer (components/explorer/NewFileDialog.tsx) ──────────── */
+
+.new-file-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.new-file-form .field {
+  gap: 4px;
+}
+.new-file-where {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.new-file-error {
+  color: var(--error);
+}
+.new-file-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px;
+}
+.new-file-template {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.new-file-template:hover {
+  background: var(--bg-hover);
+}
+.new-file-template.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.new-file-template:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

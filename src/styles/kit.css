@@ -177,7 +177,8 @@
   outline: none;
   box-shadow: inset 2px 0 0 var(--accent);
 }
-.menu-item:disabled {
+.menu-item:disabled,
+.menu-item[aria-disabled='true'] {
   color: var(--text-faint);
   cursor: default;
 }

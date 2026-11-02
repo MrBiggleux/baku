@@ -2,7 +2,8 @@
 // Escape kept from the editor, Tab closes, Home/End; itself from Gitsune ae9906a
 // `src/components/Menu.tsx`, whose submenus, separators, titles and shortcuts it keeps);
 // differences: English comments, Gitsune class names (`menu-label`, `menu-shortcut`), named
-// shortcuts shown for the system, separators and titles hidden from screen readers' entries.
+// shortcuts shown for the system, separators and titles hidden from screen readers' entries,
+// `tip` of an entry (a disabled entry with a tip stays focusable).
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -183,13 +184,17 @@ function MenuEntries({
             aria-haspopup={sub || undefined}
             aria-expanded={sub ? isOpen : undefined}
             className={`menu-item${item.danger ? ' danger' : ''}${isOpen ? ' open' : ''}`}
-            disabled={item.disabled}
+            // With a tip, a disabled entry stays reachable (hover, keyboard) to explain itself.
+            disabled={item.disabled && !item.tip}
+            aria-disabled={item.disabled || undefined}
+            data-tip={item.tip}
             onMouseEnter={(e) => {
               // Hovering also moves the focus: the keyboard resumes where the mouse is.
               e.currentTarget.focus({ preventScroll: true });
               setOpen(sub ? { index: i, anchor: e.currentTarget, byKey: false } : null);
             }}
             onClick={(e) => {
+              if (item.disabled) return;
               if (sub) return setOpen({ index: i, anchor: e.currentTarget, byKey: false });
               hide();
               item.onClick?.();

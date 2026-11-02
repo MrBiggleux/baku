@@ -212,7 +212,8 @@ function GroupTabs({ zone, group }: { zone: Zone; group: DockGroup<PanelId> }) {
       });
       return at < 0 ? group.panels.length : group.panels.indexOf(panels[at]);
     },
-    drop: (data, index) => useLayout.getState().move(data.panel, { group: group.id, index }),
+    drop: (data, index) =>
+      data.kind === 'panel' && useLayout.getState().move(data.panel, { group: group.id, index }),
   });
 
   const openMenu = (panel: PanelId, element: HTMLElement, x = 0, y = 0) => {
@@ -379,7 +380,7 @@ function GroupGuide({
   useDropSurface<Place>(id, {
     accepts: isPanelDrag,
     over: () => place,
-    drop: (data) => useLayout.getState().move(data.panel, target),
+    drop: (data) => data.kind === 'panel' && useLayout.getState().move(data.panel, target),
   });
   const before = place === 'before';
   const Icon =
@@ -469,7 +470,7 @@ function Guide({ zone, edge = false, active }: { zone: Zone; edge?: boolean; act
   useDropSurface<Zone>(id, {
     accepts: isPanelDrag,
     over: () => zone,
-    drop: (data) => useLayout.getState().move(data.panel, { zone }),
+    drop: (data) => data.kind === 'panel' && useLayout.getState().move(data.panel, { zone }),
   });
   const Icon = ZONE_ICONS[zone];
   const label = t(`dock.dockTo.${zone}`);

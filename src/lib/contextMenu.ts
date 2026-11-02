@@ -1,6 +1,7 @@
 // From Inkoi d5ddf2a `src/bestiaire/contextMenu.ts` (itself from Gitsune ae9906a
 // `src/components/Menu.tsx`); differences: English comments, `shortcut` can name a shortcut of
-// lib/shortcuts.ts (shown for the system and the active preset).
+// lib/shortcuts.ts (shown for the system and the active preset), `tip` on an entry, focus given
+// back to another element than the anchor (`openMenuFrom`).
 import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import type { ShortcutId } from './shortcuts';
@@ -15,6 +16,11 @@ export interface MenuEntry {
   shortcut?: ShortcutId | (string & {});
   danger?: boolean;
   disabled?: boolean;
+  /**
+   * Tooltip of the entry (why it is disabled, "coming in v1"). A disabled entry with a tip
+   * stays focusable (`aria-disabled`), so the tip shows on hover and with the keyboard.
+   */
+  tip?: string;
   /** Optional for an entry that opens a submenu (`children`). */
   onClick?: () => void;
   /** Submenu: opened on hover, on click or with →; closed with ←. */
@@ -79,16 +85,17 @@ export function openMenuBelow(element: HTMLElement, items: MenuItem[], focusFirs
 
 /**
  * Opens a menu with the keyboard on an element (Menu key, Shift+F10): at the top left of the
- * element, focus on the first entry, given back to the element on close.
+ * element, focus on the first entry, given back to the element on close (or to `returnFocus`:
+ * the tree of a row that is not focusable itself, `aria-activedescendant`).
  */
-export function openMenuFrom(element: HTMLElement, items: MenuItem[]) {
+export function openMenuFrom(element: HTMLElement, items: MenuItem[], returnFocus = element) {
   const rect = element.getBoundingClientRect();
   useMenu.getState().show({
     x: rect.left + 12,
     y: rect.top + 12,
     items,
     focusFirst: true,
-    returnFocus: element,
+    returnFocus,
   });
 }
 

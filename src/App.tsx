@@ -16,6 +16,7 @@ import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
 import { useHelp } from './store/help';
+import { useNewFile } from './store/newFile';
 import { useSettings } from './store/settings';
 import { useSettingsDialog } from './store/settingsDialog';
 import { useActiveTab } from './store/workspace';
@@ -23,6 +24,8 @@ import { useActiveTab } from './store/workspace';
 // Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
 const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
 // React tip: `lazy` loads the help (dialog and texts) on its first opening, not at start-up.
+// "New file" of the explorer (issue #31): templates and their dialog, on first use.
+const NewFileDialog = lazy(() => import('./components/explorer/NewFileDialog'));
 const HelpDialog = lazy(() =>
   import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
 );
@@ -38,6 +41,7 @@ export function App() {
   const tab = useActiveTab();
   const settingsOpened = useSettingsDialog((s) => s.open);
   const helpLoaded = useHelp((s) => s.loaded);
+  const newFileLoaded = useNewFile((s) => s.loaded);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
@@ -71,6 +75,11 @@ export function App() {
       {settingsOpened && (
         <Suspense fallback={null}>
           <SettingsDialog />
+        </Suspense>
+      )}
+      {newFileLoaded && (
+        <Suspense fallback={null}>
+          <NewFileDialog />
         </Suspense>
       )}
       {helpLoaded && (

@@ -98,7 +98,7 @@ export const sr: HelpContent = {
       title: 'Pregledač',
       summary: 'Rešenje i njegovi projekti, ili fajlovi fascikle, sa ikonom za svaku vrstu fajla.',
       keywords:
-        'pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules zavisnosti paketi nuget frejmvorci reference msbuild sdk disk izmenjen ponovo učitaj praćenje',
+        'pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules zavisnosti paketi nuget frejmvorci reference msbuild sdk disk izmenjen ponovo učitaj praćenje novi fajl šablon klasa interfejs komponenta angular preimenuj obriši kanta iseci kopiraj nalepi premesti prevuci terminal putanja prikaži',
       blocks: [
         {
           type: 'p',
@@ -141,6 +141,30 @@ export const sr: HelpContent = {
             '**Strelice gore i dole**: prethodna ili sledeća stavka; **Home** i **End**: prva i poslednja.',
             '**Strelica desno** otvara fasciklu ili projekat, **strelica levo** ga zatvara ili ide na roditelja; **Enter** otvara ili zatvara.',
           ],
+        },
+        { type: 'h', text: 'Desni klik: napravi, preimenuj, premesti' },
+        {
+          type: 'p',
+          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. U prikazu **Fajlovi**, desni klik na prazan prostor deluje na koren.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Novi fajl…**: ime i šablon: C# klasa, interfejs, record, enumeracija ili struktura (imenski prostor projekta i fascikle, na nivou fajla od C# 10), Razor prikaz, TypeScript fajl, samostalna Angular komponenta (njena fascikla sa `.ts`, `.html` i `.scss`), JSON, Markdown ili prazan fajl. Otvara se u editoru.',
+            '**Nova fascikla**, zatim otkucajte njeno ime.',
+            '**Preimenuj** ({key:renameFile}) na licu mesta: **Enter** potvrđuje, **Escape** otkazuje; ime koje sistem odbija ili koje je zauzeto je označeno. Preimenovanje C# fajla još ne preimenuje njegovu klasu.',
+            '**Obriši** ({key:deleteFile}) premešta u sistemsku kantu za otpatke, posle potvrde. Ako nije dostupna, Baku nudi trajno brisanje, uz drugo upozorenje.',
+            '**Iseci** ({key:cutFile}), **Kopiraj** ({key:copyFile}), **Nalepi** ({key:pasteFile}) u fasciklu: zauzeto ime postaje `Order (2).cs`.',
+            '**Otvori u terminalu**, **Pretraži fasciklu** ([pretraga](#search) ograničena na tu fasciklu), **Prikaži** u File Explorer-u, Finder-u ili menadžeru fajlova, **Kopiraj putanju** i **Kopiraj relativnu putanju**.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'U prikazu **Fajlovi**, prevucite fajl ili fasciklu na drugu fasciklu da biste ih premestili (na prazan prostor: u koren). Premeštanje fascikle traži potvrdu; **Escape** otkazuje prevlačenje.',
+        },
+        {
+          type: 'tip',
+          text: 'Projekat nudi i Build, Rebuild i Clean; njegova Svojstva stižu sa verzijom 1.',
         },
       ],
     },

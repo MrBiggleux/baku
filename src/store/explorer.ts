@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
 import type { DirListings, ExplorerView } from '../lib/explorerTree';
+import { movedPath } from '../lib/fileOps';
 import { listingsToReload, sameListing } from '../lib/fsChanges';
 import { useWorkspace } from './workspace';
 
@@ -13,6 +14,8 @@ export interface ExplorerTabState {
   /** Listings loaded, by relative directory ('' = root). */
   dirs: DirListings;
   showIgnored: boolean;
+  /** Key of the row being renamed in place (F2), `null` otherwise. */
+  renaming: string | null;
 }
 
 const initial = (): ExplorerTabState => ({
@@ -22,6 +25,7 @@ const initial = (): ExplorerTabState => ({
   selected: null,
   dirs: {},
   showIgnored: false,
+  renaming: null,
 });
 
 interface ExplorerState {
@@ -32,6 +36,18 @@ interface ExplorerState {
   toggle(tabId: string, key: string, open?: boolean): void;
   select(tabId: string, key: string | null): void;
   setShowIgnored(tabId: string, show: boolean): void;
+  /** Starts (`key`) or ends (`null`) the rename in place of a row. */
+  setRenaming(tabId: string, key: string | null): void;
+  /**
+   * Shows a path of the Files view: expands its folders (`d:` keys), and selects it when
+   * `select` is given (`d:` or `f:` key of the path).
+   */
+  revealPath(tabId: string, dirs: readonly string[], select?: string): void;
+  /**
+   * An entry was renamed or moved: the keys of its expanded folders and of the selection follow
+   * it (`d:old/…` → `d:new/…`).
+   */
+  movePath(tabId: string, from: string, to: string): void;
   /** Loads the listings not loaded yet (one request per directory, never twice). */
   load(tabId: string, root: string, dirs: string[]): void;
   /** Reloads every listing of the tab (refresh button). */
@@ -63,6 +79,27 @@ export const useExplorer = create<ExplorerState>()((set, get) => {
       }),
     select: (tabId, key) => update(tabId, () => ({ selected: key })),
     setShowIgnored: (tabId, show) => update(tabId, () => ({ showIgnored: show, dirs: {} })),
+    setRenaming: (tabId, key) => update(tabId, () => ({ renaming: key })),
+    revealPath: (tabId, dirs, select) =>
+      update(tabId, (s) => {
+        const expanded = new Set(s.expanded);
+        for (const dir of dirs) if (dir) expanded.add(`d:${dir}`);
+        return { expanded, selected: select ?? s.selected };
+      }),
+    movePath: (tabId, from, to) =>
+      update(tabId, (s) => {
+        // `d:src/A` and `f:src/A/B.cs` → the same keys under the new path.
+        const follow = (key: string) => {
+          const kind = key.slice(0, 2);
+          if (kind !== 'd:' && kind !== 'f:') return key;
+          const moved = movedPath(key.slice(2), from, to);
+          return moved === null ? key : kind + moved;
+        };
+        return {
+          expanded: new Set([...s.expanded].map(follow)),
+          selected: s.selected && follow(s.selected),
+        };
+      }),
     load(tabId, root, wanted) {
       const state = get().of(tabId);
       const missing = wanted.filter((dir) => state.dirs[dir] === undefined);

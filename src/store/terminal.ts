@@ -38,8 +38,11 @@ interface TerminalState {
   /** Shells detected by the engine (loaded on first need). */
   shells: Shell[] | null;
   loadShells(): Promise<Shell[]>;
-  /** Adds a terminal to a tab (default shell when `shellId` is absent) and makes it active. */
-  create(tabId: string, shellId?: string): Promise<string | null>;
+  /**
+   * Adds a terminal to a tab (default shell when `shellId` is absent) and makes it active; it
+   * opens in `cwd` (absolute) when given, else in the folder selected in the explorer.
+   */
+  create(tabId: string, shellId?: string, cwd?: string): Promise<string | null>;
   activate(tabId: string, key: string): void;
   close(tabId: string, key: string): void;
   patch(key: string, patch: Partial<TerminalEntry>): void;
@@ -96,8 +99,8 @@ export const useTerminals = create<TerminalState>()((set, get) => {
       );
       return loading;
     },
-    async create(tabId, shellId) {
-      const cwd = startFolder(tabId);
+    async create(tabId, shellId, folder) {
+      const cwd = folder ?? startFolder(tabId);
       const shells = await get().loadShells();
       const shell = pickShell(shells, shellId);
       // The tab was closed meanwhile.
@@ -159,6 +162,12 @@ export const useTabTerminals = (tabId: string) => useTerminals((s) => s.tabs[tab
 export function newTerminal(shellId?: string) {
   useLayout.getState().show('terminal');
   return useTerminals.getState().create(useWorkspace.getState().activeId, shellId);
+}
+
+/** "Open in terminal" of the explorer: a new terminal in a folder of the tab, panel shown. */
+export function terminalIn(tabId: string, cwd: string) {
+  useLayout.getState().show('terminal');
+  return useTerminals.getState().create(tabId, undefined, cwd);
 }
 
 // A closed main tab kills its terminals (the engine knows them by tab, even those still starting).

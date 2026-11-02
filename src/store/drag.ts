@@ -1,7 +1,7 @@
 // From Makeneko 08ae795 `src/store/drag.ts` and Loginu d1cbe0a `src/store/drag.ts`; differences:
 // English comments; Makeneko's version (acceptance per surface, preview under the pointer,
-// auto-scroll near the edges, long hover) with only the `panel` kind for now (explorer files and
-// editor tabs will add theirs); a surface without `accepts` takes everything.
+// auto-scroll near the edges, long hover) with the `panel` and explorer `files` kinds (editor tabs
+// will add theirs); a surface without `accepts` takes everything.
 import { useEffect, useRef, type ReactNode } from 'react';
 import { create } from 'zustand';
 import type { PanelId } from '../lib/panels';
@@ -16,8 +16,12 @@ import type { PanelId } from '../lib/panels';
  * receives the drop (`drop`). Escape cancels.
  */
 
-/** What is dragged: the tab of a panel, to dock elsewhere. */
-export type DragData = { kind: 'panel'; panel: PanelId };
+/**
+ * What is dragged: the tab of a panel, to dock elsewhere; or files and folders of the explorer
+ * of a main tab (paths relative to its root), to move into another folder.
+ */
+export type DragData =
+  { kind: 'panel'; panel: PanelId } | { kind: 'files'; tabId: string; paths: string[] };
 
 /** Preview under the pointer (`DragGhost`). */
 export interface DragPreview {

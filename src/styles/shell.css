@@ -392,6 +392,50 @@
 .tree-row.ignored .tree-icon {
   opacity: 0.55;
 }
+.tree-row.drop-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.explorer-tree.drop-root {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* Rename in place (components/explorer/RenameInput.tsx); above the next rows for its error. */
+.tree-row.renaming {
+  z-index: 1;
+}
+.tree-rename {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.tree-rename-input {
+  width: 100%;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.tree-rename-input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.tree-rename-error {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 3px 6px;
+  border: 1px solid var(--error);
+  border-radius: 3px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 12px;
+  white-space: normal;
+}
 .tree-twisty {
   display: grid;
   flex: none;

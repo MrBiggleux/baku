@@ -66,6 +66,12 @@ interface EditorsState {
   close(tabId: string, paths: readonly string[]): void;
   /** Moves a document tab to another index. */
   move(tabId: string, path: string, index: number): void;
+  /**
+   * A file or folder was renamed or moved in the explorer: the unmodified documents at or under
+   * `from` follow it (same tab, read again from the new path). Modified ones keep their path,
+   * so that no edit is lost.
+   */
+  followMove(tabId: string, from: string, to: string): void;
 }
 
 /** Opens or activates a document (pure, tested). */
@@ -165,6 +171,23 @@ export const useEditors = create<EditorsState>()((set, get) => {
       }));
     },
     close: (tabId, paths) => update(tabId, (s) => closeDocs(s, paths)),
+    followMove(tabId, from, to) {
+      const moved = (path: string) => {
+        if (path === from) return to;
+        return path.startsWith(`${from}/`) ? to + path.slice(from.length) : null;
+      };
+      const state = get().of(tabId);
+      const docs = state.docs.map((d) => {
+        const path = d.dirty ? null : moved(d.path);
+        return path === null ? d : { ...d, path };
+      });
+      if (docs.every((d, i) => d === state.docs[i])) return;
+      const active =
+        state.active && !state.docs.find((d) => d.path === state.active)?.dirty
+          ? (moved(state.active) ?? state.active)
+          : state.active;
+      update(tabId, () => ({ docs, active }));
+    },
     move(tabId, path, index) {
       update(tabId, (s) => {
         const docs = [...s.docs];

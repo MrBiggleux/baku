@@ -73,6 +73,12 @@ export const SHORTCUTS = {
   // Integrated terminal: Ctrl+C / Ctrl+V belong to the shell (interrupt, literal next); ⌘ on macOS.
   terminalCopy: { ctrl: true, shift: true, key: 'C', mac: { mod: true, key: 'C' } },
   terminalPaste: { ctrl: true, shift: true, key: 'V', mac: { mod: true, key: 'V' } },
+  // Explorer (issue #31), active when the tree has the focus: as in VS Code and Rider.
+  renameFile: { key: 'F2' },
+  deleteFile: { key: 'Delete', mac: { mod: true, key: 'Backspace' } },
+  cutFile: { mod: true, key: 'X' },
+  copyFile: { mod: true, key: 'C' },
+  pasteFile: { mod: true, key: 'V' },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

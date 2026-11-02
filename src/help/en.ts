@@ -99,7 +99,7 @@ export const en: HelpContent = {
       summary:
         'The solution and its projects, or the files of the folder, with an icon per file type.',
       keywords:
-        'explorer solution project files folder icons tree ignored git bin obj node_modules dependencies packages nuget frameworks references msbuild sdk disk changed reload sync watch',
+        'explorer solution project files folder icons tree ignored git bin obj node_modules dependencies packages nuget frameworks references msbuild sdk disk changed reload sync watch new file template class interface record enum component angular rename delete trash cut copy paste move drag terminal path reveal finder',
       blocks: [
         {
           type: 'p',
@@ -142,6 +142,30 @@ export const en: HelpContent = {
             '**Up and down arrows**: previous or next item; **Home** and **End**: first and last.',
             '**Right arrow** expands a folder or a project, **left arrow** collapses it or goes to the parent; **Enter** expands or collapses.',
           ],
+        },
+        { type: 'h', text: 'Right click: create, rename, move' },
+        {
+          type: 'p',
+          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. In the **Files** view, a right click on the empty area acts on the root.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**New file…**: a name and a template: C# class, interface, record, enum or struct (namespace of the project and folder, file-scoped from C# 10), Razor view, TypeScript file, standalone Angular component (its folder with `.ts`, `.html` and `.scss`), JSON, Markdown or empty file. It opens in the editor.',
+            '**New folder**, then type its name.',
+            '**Rename** ({key:renameFile}) in place: **Enter** confirms, **Escape** cancels; a name refused by a system or already taken is flagged. Renaming a C# file does not rename its class yet.',
+            '**Delete** ({key:deleteFile}) moves to the system trash, after a confirmation. If it is unavailable, Baku offers a permanent delete, with a second warning.',
+            '**Cut** ({key:cutFile}), **Copy** ({key:copyFile}), **Paste** ({key:pasteFile}) into a folder: a name already taken becomes `Order (2).cs`.',
+            '**Open in terminal**, **Find in folder** (the [search](#search) limited to that folder), **Reveal** in File Explorer, Finder or the file manager, **Copy path** and **Copy relative path**.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'In the **Files** view, drag a file or a folder onto another folder to move it there (onto the empty area: to the root). Moving a folder asks for a confirmation; **Escape** cancels the drag.',
+        },
+        {
+          type: 'tip',
+          text: 'A project also offers Build, Rebuild and Clean; its Properties come with version 1.',
         },
       ],
     },
