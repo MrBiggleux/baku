@@ -25,8 +25,8 @@ pub const DEFAULT_MAX_RESULTS: usize = 20_000;
 pub const DEFAULT_MAX_FILE_SIZE: u64 = 4 * 1024 * 1024;
 /// Length of a line preview, in characters, around the match.
 const PREVIEW_CHARS: usize = 250;
-/// Characters kept before the match when the line is longer than the preview.
-const PREVIEW_BEFORE: usize = 60;
+/// Characters kept before the match, so that it stays visible in a narrow panel.
+const PREVIEW_BEFORE: usize = 20;
 
 /// What to search and where (`search_start`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

@@ -7,6 +7,7 @@ export const errors: Messages['errors'] = {
   'permission-denied': 'Access denied: {subject}.',
   'invalid-data': 'Unreadable content: {subject}.',
   cancelled: 'Operation cancelled ({subject}).',
+  'invalid-pattern': 'Invalid search pattern: {subject}.',
   io: 'Cannot read or write: {subject}.',
   internal: 'Internal error ({subject}).',
   bare: {
@@ -14,6 +15,7 @@ export const errors: Messages['errors'] = {
     'permission-denied': 'Access denied by the system.',
     'invalid-data': 'Unreadable content (encoding or format).',
     cancelled: 'Operation cancelled.',
+    'invalid-pattern': 'Invalid search pattern.',
     io: 'Read or write error.',
     internal: 'Internal error.',
   },

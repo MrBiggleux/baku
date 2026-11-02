@@ -1,0 +1,28 @@
+import type { Messages } from '../../index';
+
+export const search: Messages['search'] = {
+  placeholder: 'Pretraga',
+  query: 'Tekst koji se traži u fajlovima',
+  caseSensitive: 'Razlikuj velika i mala slova',
+  wholeWord: 'Cela reč',
+  regex: 'Regularni izraz',
+  filters: 'Fajlovi koje treba uključiti ili isključiti',
+  include: 'Fajlovi koje treba uključiti',
+  exclude: 'Fajlovi koje treba isključiti',
+  globsPlaceholder: 'npr. *.cs, src/**',
+  includeIgnored: 'Pretraži i fajlove koje Git ignoriše',
+  hint: 'Unesite tekst da biste ga pronašli u fajlovima radnog prostora.',
+  results: { one: '{count} rezultat', few: '{count} rezultata', other: '{count} rezultata' },
+  summary: '{results} u {files}',
+  limit: 'Dostignuto je ograničenje od {count} rezultata: suzite pretragu.',
+  none: 'Nema rezultata.',
+  cancelled: 'Pretraga je prekinuta.',
+  stop: 'Zaustavi pretragu',
+  rerun: 'Ponovi pretragu',
+  clear: 'Obriši pretragu',
+  collapseAll: 'Skupi sve',
+  expandAll: 'Raširi sve',
+  resultsLabel: 'Rezultati pretrage',
+  location: 'Red {line}, kolona {column}',
+  revealed: '{path}, red {line}: izabrano u Pregledaču (uređivač stiže uskoro).',
+};

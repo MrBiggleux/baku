@@ -7,6 +7,7 @@
  */
 import type { AppInfo } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { demoSearch } from './demoSearch';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -43,4 +44,6 @@ export const demoBackend: Backend = {
       .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
       .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
   },
+  // Find in files over the demo files (demoSearch.ts).
+  startSearch: async (root, options, onUpdate) => demoSearch(root, options, onUpdate),
 };

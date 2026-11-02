@@ -48,6 +48,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   start: Rocket,
   tabs: AppWindow,
   explorer: FolderTree,
+  search: Search,
   panels: PanelsTopLeft,
   commands: Command,
   appearance: Palette,

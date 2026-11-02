@@ -1,0 +1,90 @@
+// Navigation to a place in the workspace of a main tab (results of find in files, later the
+// error list, go to definition…).
+import { t } from '../i18n';
+import { notify } from '../store/toasts';
+import { useExplorer } from '../store/explorer';
+import { useWorkspace } from '../store/workspace';
+import type { SolutionNode } from './types';
+
+/** Keys of the solution folders leading to a project (`sf:/src`, `sf:/src/api`…), or null. */
+function solutionFolders(nodes: SolutionNode[], project: string, parent = ''): string[] | null {
+  for (const node of nodes) {
+    if (node.type === 'project' && node.path === project) return [];
+    if (node.type === 'folder') {
+      const key = `${parent}/${node.name}`;
+      const inner = solutionFolders(node.children, project, key);
+      if (inner) return [`sf:${key}`, ...inner];
+    }
+  }
+  return null;
+}
+
+/** Folders of a relative path, outermost first (`a/b/c.cs` → `a`, `a/b`). */
+const folders = (path: string, from = '') => {
+  const parts = path.split('/').slice(0, -1);
+  const out: string[] = [];
+  for (let i = 1; i <= parts.length; i++) {
+    const dir = parts.slice(0, i).join('/');
+    if (dir.length > from.length) out.push(dir);
+  }
+  return out;
+};
+
+/**
+ * Reveals a file in the explorer of a tab: selects it and expands what leads to it (the
+ * solution folders and the project that contains it in the Solution view, its folders in the
+ * Files view; a file outside every project switches to the Files view).
+ */
+export function revealInExplorer(tabId: string, path: string) {
+  const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
+  if (!workspace) return;
+  const explorer = useExplorer.getState();
+  const state = explorer.of(tabId);
+  const keys: string[] = [];
+  let view = workspace.kind === 'folder' ? 'files' : state.view;
+  if (view === 'solution') {
+    // The project whose folder is the deepest one containing the file.
+    const project = workspace.solution.nodes.length
+      ? findProject(workspace.solution.nodes, path)
+      : null;
+    const chain = project && solutionFolders(workspace.solution.nodes, project);
+    if (project && chain) {
+      const dir = project.split('/').slice(0, -1).join('/');
+      keys.push('sln:', ...chain, `p:${project}`, ...folders(path, dir).map((d) => `d:${d}`));
+    } else view = 'files';
+  }
+  if (view === 'files') keys.push(...folders(path).map((d) => `d:${d}`));
+  if (view !== state.view) explorer.setView(tabId, view);
+  for (const key of keys) explorer.toggle(tabId, key, true);
+  explorer.select(tabId, `f:${path}`);
+}
+
+function findProject(nodes: SolutionNode[], path: string): string | null {
+  let best: string | null = null;
+  let depth = -1;
+  const visit = (list: SolutionNode[]) => {
+    for (const node of list) {
+      if (node.type === 'folder') visit(node.children);
+      else if (node.type === 'project') {
+        const dir = node.path.split('/').slice(0, -1).join('/');
+        const contains = dir === '' || path.startsWith(`${dir}/`);
+        if (contains && dir.length > depth) {
+          best = node.path;
+          depth = dir.length;
+        }
+      }
+    }
+  };
+  visit(nodes);
+  return best;
+}
+
+/**
+ * Opens a place of the workspace of a tab: `path` relative to its root, 1-based `line` and
+ * `column` (UTF-16 units, as Monaco). Hook point of the editor: until it is wired here, the
+ * file is revealed in the explorer and a toast says where.
+ */
+export function openLocation(tabId: string, path: string, line: number, column: number) {
+  revealInExplorer(tabId, path);
+  notify.flash(t('search.revealed', { path, line, column }));
+}
