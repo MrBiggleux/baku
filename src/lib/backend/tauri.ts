@@ -1,4 +1,5 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -7,6 +8,8 @@ import type {
   DownloadProgress,
   FileEntry,
   InstallOutcome,
+  Shell,
+  TerminalEvent,
   UpdateInfo,
   Workspace,
 } from '../types';
@@ -45,5 +48,19 @@ export const tauriBackend: Backend = {
   },
   installUpdate: () => invoke<InstallOutcome>('update_install'),
   // Permission `opener:allow-open-url` (https only, capabilities/default.json).
+  // Integrated terminal (`src-tauri/src/terminal.rs`).
+  listShells: () => invoke<Shell[]>('terminal_shells'),
+  spawnTerminal: (tabId, shellId, cwd, cols, rows) =>
+    invoke<string>('terminal_spawn', { tabId, shellId, cwd, cols, rows }),
+  writeTerminal: (id, data) => invoke('terminal_write', { id, data }),
+  resizeTerminal: (id, cols, rows) => invoke('terminal_resize', { id, cols, rows }),
+  killTerminal: (id) => invoke('terminal_kill', { id }),
+  killTabTerminals: (tabId) => invoke('terminal_kill_tab', { tabId }),
+  onTerminalEvent: (listener) => {
+    // `listen` is asynchronous: stopping before it is ready stops as soon as it is.
+    const stop = listen<TerminalEvent>('baku://terminal', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+  // Permission `opener:allow-open-url` (http, https, mailto: capabilities/default.json).
   openUrl: (url) => openUrl(url),
 };

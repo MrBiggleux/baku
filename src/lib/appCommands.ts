@@ -1,12 +1,21 @@
 // Commands of the shell (workspace, panels), offered by the command palette and run by their
 // shortcuts. Features register their own commands where they are mounted.
-import { FolderOpen, FileCode2, LayoutTemplate, Plus, Settings, X } from 'lucide-react';
+import {
+  FolderOpen,
+  FileCode2,
+  LayoutTemplate,
+  Plus,
+  Settings,
+  SquareTerminal,
+  X,
+} from 'lucide-react';
 import { createElement } from 'react';
 import type { Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { useLayout } from '../store/layout';
 import { useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
+import { newTerminal } from '../store/terminal';
 import { useWorkspace } from '../store/workspace';
 import { registerCommands, type Command } from './commands';
 import { PANEL_IDS, type PanelId } from './panels';
@@ -19,7 +28,6 @@ const PANEL_SHORTCUTS: Partial<Record<PanelId, ShortcutId>> = {
   explorer: 'toggleSidebar',
   output: 'togglePanel',
   search: 'findInFiles',
-  terminal: 'newTerminal',
 };
 
 /** Registers the shell commands; returns the function that unregisters them. */
@@ -85,6 +93,15 @@ export function registerShellCommands(): () => void {
       // A shortcut toggles its panel (shown, or closed when on screen); the palette shows it.
       run: () => useLayout.getState().toggle(panel),
     })),
+    {
+      // Integrated terminal: a new one in the active tab, panel shown (store/terminal.ts).
+      id: 'terminal.new',
+      label: (t) => t('terminal.new'),
+      group: view,
+      icon: icon(SquareTerminal),
+      shortcut: 'newTerminal',
+      run: () => void newTerminal(),
+    },
     {
       id: 'app.settings',
       label: (t) => t('shell.title.settings'),

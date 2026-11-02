@@ -1,0 +1,176 @@
+// Terminals of the integrated terminal, per main tab (ADR 0009: a terminal belongs to a tab and
+// is killed when the tab closes). This store only keeps what the UI lists (sub-tabs, shell,
+// state); the xterm.js instances live in `components/terminal/sessions.ts`, loaded with the
+// first terminal, so that xterm.js is never on the start-up path.
+import { create } from 'zustand';
+import { backend } from '../lib/backend';
+import type { Shell } from '../lib/types';
+import { useExplorer } from './explorer';
+import { useLayout } from './layout';
+import { useSettings } from './settings';
+import { useWorkspace } from './workspace';
+
+export interface TerminalEntry {
+  /** Key of the terminal in the UI (stable, known before the shell starts). */
+  key: string;
+  /** Main tab that owns it. */
+  tabId: string;
+  shellId: string;
+  /** Sub-tab label: the shell name, numbered when there are several. */
+  name: string;
+  /** Folder it opened in. */
+  cwd: string;
+  /** Id of the engine terminal once started (`spawnTerminal`). */
+  engineId: string | null;
+  /** The shell ended (exit code, `null` if unknown); the output stays readable. */
+  exited: { code: number | null } | null;
+}
+
+interface TabTerminals {
+  list: TerminalEntry[];
+  active: string | null;
+}
+
+const EMPTY: TabTerminals = { list: [], active: null };
+
+interface TerminalState {
+  tabs: Record<string, TabTerminals>;
+  /** Shells detected by the engine (loaded on first need). */
+  shells: Shell[] | null;
+  loadShells(): Promise<Shell[]>;
+  /** Adds a terminal to a tab (default shell when `shellId` is absent) and makes it active. */
+  create(tabId: string, shellId?: string): Promise<string | null>;
+  activate(tabId: string, key: string): void;
+  close(tabId: string, key: string): void;
+  patch(key: string, patch: Partial<TerminalEntry>): void;
+}
+
+let nextKey = 1;
+let loading: Promise<Shell[]> | null = null;
+
+/** Shell of a new terminal: the chosen one, else the setting, else the detected default. */
+export function pickShell(shells: Shell[], wanted: string | undefined): Shell | undefined {
+  const preferred = wanted || useSettings.getState().defaultShell;
+  return shells.find((s) => s.id === preferred) ?? shells.find((s) => s.isDefault) ?? shells.at(0);
+}
+
+/** Label of a new terminal: the shell name, then "name 2", "name 3"… */
+export function terminalName(list: readonly TerminalEntry[], shellName: string): string {
+  const taken = new Set(list.map((t) => t.name));
+  if (!taken.has(shellName)) return shellName;
+  let n = 2;
+  while (taken.has(`${shellName} ${n}`)) n++;
+  return `${shellName} ${n}`;
+}
+
+/** Folder of a new terminal: the folder selected in the Files view, else the workspace root. */
+function startFolder(tabId: string): string {
+  const tab = useWorkspace.getState().tabs.find((t) => t.id === tabId);
+  const root = tab?.workspace?.root ?? '';
+  if (!root) return '';
+  const selected = useExplorer.getState().tabs[tabId]?.selected;
+  // `d:<relative folder>`: a folder of the Files view (lib/explorerTree.ts).
+  if (selected?.startsWith('d:') && selected.length > 2) return `${root}/${selected.slice(2)}`;
+  return root;
+}
+
+export const useTerminals = create<TerminalState>()((set, get) => {
+  const update = (tabId: string, change: (t: TabTerminals) => TabTerminals) =>
+    set((s) => ({ tabs: { ...s.tabs, [tabId]: change(s.tabs[tabId] ?? EMPTY) } }));
+
+  return {
+    tabs: {},
+    shells: null,
+    loadShells() {
+      const known = get().shells;
+      if (known) return Promise.resolve(known);
+      loading ??= backend.listShells().then(
+        (shells) => {
+          set({ shells });
+          return shells;
+        },
+        () => {
+          loading = null;
+          return [];
+        },
+      );
+      return loading;
+    },
+    async create(tabId, shellId) {
+      const cwd = startFolder(tabId);
+      const shells = await get().loadShells();
+      const shell = pickShell(shells, shellId);
+      // The tab was closed meanwhile.
+      if (!useWorkspace.getState().tabs.some((t) => t.id === tabId)) return null;
+      const key = `term-${nextKey++}`;
+      update(tabId, (t) => ({
+        list: [
+          ...t.list,
+          {
+            key,
+            tabId,
+            // Empty: the engine starts its own default shell.
+            shellId: shell?.id ?? '',
+            name: terminalName(t.list, shell?.name ?? 'Terminal'),
+            cwd,
+            engineId: null,
+            exited: null,
+          },
+        ],
+        active: key,
+      }));
+      return key;
+    },
+    activate: (tabId, key) => update(tabId, (t) => ({ ...t, active: key })),
+    close(tabId, key) {
+      const entry = get().tabs[tabId]?.list.find((t) => t.key === key);
+      if (!entry) return;
+      if (entry.engineId && !entry.exited) void backend.killTerminal(entry.engineId);
+      update(tabId, (t) => {
+        const index = t.list.findIndex((e) => e.key === key);
+        const list = t.list.filter((e) => e.key !== key);
+        const active =
+          t.active === key ? (list[Math.min(index, list.length - 1)]?.key ?? null) : t.active;
+        return { list, active };
+      });
+    },
+    patch: (key, patch) =>
+      set((s) => {
+        const tabId = Object.keys(s.tabs).find((id) => s.tabs[id].list.some((t) => t.key === key));
+        if (!tabId) return s;
+        const tab = s.tabs[tabId];
+        return {
+          tabs: {
+            ...s.tabs,
+            [tabId]: {
+              ...tab,
+              list: tab.list.map((t) => (t.key === key ? { ...t, ...patch } : t)),
+            },
+          },
+        };
+      }),
+  };
+});
+
+/** Terminals of a main tab (React tip: a narrow selector, a stable empty value). */
+export const useTabTerminals = (tabId: string) => useTerminals((s) => s.tabs[tabId] ?? EMPTY);
+
+/** `newTerminal` command: a new terminal in the active main tab, panel shown. */
+export function newTerminal(shellId?: string) {
+  useLayout.getState().show('terminal');
+  return useTerminals.getState().create(useWorkspace.getState().activeId, shellId);
+}
+
+// A closed main tab kills its terminals (the engine knows them by tab, even those still starting).
+useWorkspace.subscribe((state, previous) => {
+  if (state.tabs === previous.tabs) return;
+  const open = new Set(state.tabs.map((t) => t.id));
+  const closed = previous.tabs.filter((t) => !open.has(t.id)).map((t) => t.id);
+  if (!closed.length) return;
+  for (const tabId of closed) void backend.killTabTerminals(tabId);
+  const { tabs } = useTerminals.getState();
+  if (closed.some((id) => tabs[id]))
+    useTerminals.setState({
+      tabs: Object.fromEntries(Object.entries(tabs).filter(([id]) => open.has(id))),
+    });
+});

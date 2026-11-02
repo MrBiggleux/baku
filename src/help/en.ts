@@ -161,7 +161,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'The **Panels** button, on the right of the title bar, lists every panel: a check mark for the open ones, and their zone. The menu stays open to toggle several of them.',
-            'Shortcuts: Explorer {key:toggleSidebar}, Output {key:togglePanel}, Search {key:findInFiles}, Terminal {key:newTerminal}. A shortcut shows the panel, or closes it when it is already on screen.',
+            'Shortcuts: Explorer {key:toggleSidebar}, Output {key:togglePanel}, Search {key:findInFiles}. A shortcut shows the panel, or closes it when it is already on screen; {key:newTerminal} opens a new [terminal](#terminal).',
             'The [command palette](#commands) offers **Show panel** for each of them.',
           ],
         },
@@ -185,6 +185,50 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'The layout is kept from one session to the next. **Default layout**, at the bottom of the Panels menu or in the palette, puts every panel back in its place.',
+        },
+      ],
+    },
+    terminal: {
+      title: 'Terminal',
+      summary:
+        'Terminals in the bottom panel, with the shell of your choice: PowerShell, cmd, Git Bash, WSL, bash, zsh, fish.',
+      keywords:
+        'terminal console shell command prompt powershell pwsh cmd git bash wsl ubuntu zsh fish copy paste link',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **Terminal** panel runs shells in real pseudo-terminals: colours, full-screen programs (`vim`, `htop`) and resizing work as in a terminal of the system.',
+        },
+        { type: 'h', text: 'Open a terminal' },
+        {
+          type: 'steps',
+          items: [
+            '{key:newTerminal} or the **+** button of the panel opens a terminal with the default shell.',
+            'It opens in the folder of the workspace, or in the folder selected in the **Files** view of the [Explorer](#explorer).',
+            'Each terminal has its sub-tab: **left and right arrows** move from one to the other, **Del**, middle click or the cross close it.',
+          ],
+        },
+        { type: 'h', text: 'Choose the shell' },
+        {
+          type: 'list',
+          items: [
+            'The arrow next to **+** lists the detected shells: on Windows cmd, Windows PowerShell, PowerShell 7, Git Bash and the WSL distributions; on macOS and Linux your login shell, bash, zsh, fish and PowerShell when installed.',
+            '**Default shell**: in the same menu, or in **Settings › General** ({key:settings}). **Automatic** takes PowerShell 7 if installed (otherwise Windows PowerShell) on Windows, and your login shell elsewhere.',
+            'The terminal follows the theme (its 16 colours included) and the code font chosen in the [appearance](#appearance).',
+          ],
+        },
+        { type: 'h', text: 'Copy, paste, links' },
+        {
+          type: 'list',
+          items: [
+            'Selecting text copies it. {key:terminalCopy} also copies the selection, {key:terminalPaste} pastes; Ctrl and the letter stay with the shell (interrupt, etc.).',
+            'Web addresses are clickable and open in the browser.',
+            'Right click, or Shift+F10: copy, paste, select all, clear the screen, close.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Terminals belong to their [workspace tab](#tabs): each keeps its own, and closing the tab stops its shells. The shortcuts of Baku (palette, panels, tabs) stay active in a terminal.',
         },
       ],
     },

@@ -29,7 +29,7 @@ export const help = {
     help: 'Aide',
     toggleSidebar: 'Afficher ou fermer l’Explorateur',
     togglePanel: 'Afficher ou fermer la Sortie',
-    newTerminal: 'Afficher ou fermer le Terminal',
+    newTerminal: 'Nouveau terminal',
     findInFiles: 'Rechercher dans les fichiers',
     save: 'Enregistrer',
     closeTab: 'Fermer le fichier',
@@ -37,6 +37,8 @@ export const help = {
     closeWorkspaceTab: 'Fermer l’onglet d’espace de travail',
     nextWorkspaceTab: 'Onglet suivant',
     previousWorkspaceTab: 'Onglet précédent',
+    terminalCopy: 'Terminal : copier la sélection',
+    terminalPaste: 'Terminal : coller',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

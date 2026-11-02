@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod terminal;
 mod updater;
 
 use tauri::Manager;
@@ -31,6 +32,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Integrated terminal: running shells, by id (terminal.rs).
+        .manage(terminal::Terminals::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             show_main(app.handle());
@@ -42,7 +45,14 @@ pub fn run() {
             commands::files_list,
             commands::update_check,
             commands::update_download,
-            commands::update_install
+            commands::update_install,
+            // Integrated terminal (terminal.rs).
+            terminal::terminal_shells,
+            terminal::terminal_spawn,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_kill,
+            terminal::terminal_kill_tab,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Baku");

@@ -69,6 +69,11 @@ const REQUIRED = [
     'indent-guide',
     'bracket-match',
   ].map((name) => `editor-${name}`),
+  // The 16 colours of the terminal (xterm.js theme, components/terminal/xtermTheme.ts).
+  ...['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'].flatMap((name) => [
+    `ansi-${name}`,
+    `ansi-bright-${name}`,
+  ]),
 ];
 
 describe('themes', () => {

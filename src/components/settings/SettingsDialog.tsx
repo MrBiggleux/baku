@@ -38,6 +38,7 @@ import {
   type ThemeMode,
 } from '../../store/settings';
 import { useSettingsDialog, type SettingsSection } from '../../store/settingsDialog';
+import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
@@ -147,7 +148,44 @@ function General() {
           onChange={(on) => useSettings.getState().set({ workspaceTabs: on })}
         />
       </Setting>
+      <h3>{t('dock.panels.terminal')}</h3>
+      <Setting title={t('terminal.defaultShell')} desc={t('terminal.settingDesc')}>
+        <DefaultShellSelect />
+      </Setting>
     </div>
+  );
+}
+
+/** Shell of the new terminals: the detected ones, or automatic (empty). */
+function DefaultShellSelect() {
+  const t = useT();
+  const value = useSettings((s) => s.defaultShell);
+  const shells = useTerminals((s) => s.shells);
+  // Detected once, on first need (the engine runs `wsl.exe` on Windows: off the UI thread).
+  useEffect(() => {
+    void useTerminals.getState().loadShells();
+  }, []);
+  const options = useMemo(() => {
+    const auto = shells?.find((s) => s.isDefault);
+    return [
+      {
+        value: '',
+        label: auto ? t('terminal.autoShell', { shell: auto.name }) : t('terminal.auto'),
+      },
+      ...(shells ?? []).map((s) => ({ value: s.id, label: s.name, hint: s.program })),
+    ];
+  }, [shells, t]);
+  return (
+    <Select<string>
+      className="settings-select"
+      style={{ minWidth: 220 }}
+      aria-label={t('terminal.defaultShell')}
+      value={value}
+      onChange={(id) => useSettings.getState().set({ defaultShell: id })}
+      options={options}
+      // A shell chosen before and no longer installed: its id is shown.
+      placeholder={value}
+    />
   );
 }
 

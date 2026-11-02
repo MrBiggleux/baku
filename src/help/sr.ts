@@ -160,7 +160,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Dugme **Paneli**, desno na naslovnoj traci, navodi sve panele: kvačica za otvorene i njihova oblast. Meni ostaje otvoren da biste uključili ili isključili više njih.',
-            'Prečice: Pregledač {key:toggleSidebar}, Izlaz {key:togglePanel}, Pretraga {key:findInFiles}, Terminal {key:newTerminal}. Prečica prikazuje panel, ili ga zatvara ako je već na ekranu.',
+            'Prečice: Pregledač {key:toggleSidebar}, Izlaz {key:togglePanel}, Pretraga {key:findInFiles}. Prečica prikazuje panel, ili ga zatvara ako je već na ekranu; {key:newTerminal} otvara novi [terminal](#terminal).',
             '[Paleta komandi](#commands) nudi **Prikaži panel** za svaki od njih.',
           ],
         },
@@ -184,6 +184,50 @@ export const sr: HelpContent = {
         {
           type: 'tip',
           text: 'Raspored se čuva od jedne sesije do druge. **Početni raspored**, na dnu menija Paneli ili u paleti, vraća svaki panel na njegovo mesto.',
+        },
+      ],
+    },
+    terminal: {
+      title: 'Terminal',
+      summary:
+        'Terminali u donjem panelu, sa shell-om po izboru: PowerShell, cmd, Git Bash, WSL, bash, zsh, fish.',
+      keywords:
+        'terminal konzola shell komandna linija powershell pwsh cmd git bash wsl ubuntu zsh fish kopiraj nalepi veza',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Panel **Terminal** pokreće shell-ove u pravim pseudo-terminalima: boje, programi preko celog ekrana (`vim`, `htop`) i promena veličine rade kao u terminalu sistema.',
+        },
+        { type: 'h', text: 'Otvaranje terminala' },
+        {
+          type: 'steps',
+          items: [
+            '{key:newTerminal} ili dugme **+** u panelu otvara terminal sa podrazumevanim shell-om.',
+            'Otvara se u fascikli radnog prostora, ili u fascikli izabranoj u prikazu **Fajlovi** [Pregledača](#explorer).',
+            'Svaki terminal ima svoju podkarticu: **strelice levo i desno** za prelazak, **Del**, srednji klik ili krstić za zatvaranje.',
+          ],
+        },
+        { type: 'h', text: 'Izbor shell-a' },
+        {
+          type: 'list',
+          items: [
+            'Strelica pored **+** prikazuje pronađene shell-ove: na Windows-u cmd, Windows PowerShell, PowerShell 7, Git Bash i WSL distribucije; na macOS-u i Linuxu vaš shell za prijavu, bash, zsh, fish i PowerShell ako su instalirani.',
+            '**Podrazumevani shell**: u istom meniju, ili u **Podešavanja › Opšte** ({key:settings}). **Automatski** uzima PowerShell 7 ako je instaliran (inače Windows PowerShell) na Windows-u, a vaš shell za prijavu drugde.',
+            'Terminal prati temu (uključujući njenih 16 boja) i font koda izabran u [izgledu](#appearance).',
+          ],
+        },
+        { type: 'h', text: 'Kopiranje, lepljenje, veze' },
+        {
+          type: 'list',
+          items: [
+            'Izabrani tekst se kopira. {key:terminalCopy} takođe kopira izbor, {key:terminalPaste} lepi; Ctrl i slovo ostaju shell-u (prekid, itd.).',
+            'Veb adrese su klikabilne i otvaraju se u pregledaču.',
+            'Desni klik, ili Shift+F10: kopiraj, nalepi, izaberi sve, obriši ekran, zatvori.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Terminali pripadaju svojoj [kartici radnog prostora](#tabs): svaka čuva svoje, a zatvaranje kartice zaustavlja njene shell-ove. Prečice Bakua (paleta, paneli, kartice) ostaju aktivne u terminalu.',
         },
       ],
     },

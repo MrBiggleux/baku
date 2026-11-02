@@ -7,6 +7,7 @@
  */
 import type { AppInfo } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { demoTerminal } from './demoTerminal';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -87,4 +88,12 @@ export const demoBackend: Backend = {
   openUrl: async (url) => {
     window.open(url, '_blank', 'noopener');
   },
+  // Integrated terminal: a fake shell (demoTerminal.ts).
+  listShells: demoTerminal.listShells,
+  spawnTerminal: (tabId, shellId, cwd) => demoTerminal.spawn(tabId, shellId, cwd),
+  writeTerminal: demoTerminal.write,
+  resizeTerminal: async () => {},
+  killTerminal: demoTerminal.kill,
+  killTabTerminals: demoTerminal.killTab,
+  onTerminalEvent: (listener) => demoTerminal.listen(listener),
 };

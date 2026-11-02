@@ -1,10 +1,11 @@
 //! Baku engine, independent of Tauri so that it can be tested and benchmarked alone.
 //!
 //! Language-agnostic and performance-sensitive work lives here (workspace, solution parsing,
-//! search, tasks); the Tauri layer (`src-tauri`) only exposes it as commands.
+//! search, tasks, shell detection); the Tauri layer (`src-tauri`) only exposes it as commands.
 
 pub mod error;
 pub mod files;
+pub mod shells;
 pub mod workspace;
 
 pub use error::{Error, ErrorCode};

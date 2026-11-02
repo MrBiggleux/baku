@@ -3,6 +3,8 @@ import type {
   DownloadProgress,
   FileEntry,
   InstallOutcome,
+  Shell,
+  TerminalEvent,
   UpdateInfo,
   Workspace,
 } from '../types';
@@ -43,6 +45,33 @@ export interface Backend {
   /** Launches the downloaded installer (Baku closes and restarts), or opens it. */
   installUpdate(): Promise<InstallOutcome>;
   /** Opens an `https://` address in the default browser. */
+
+  /* Integrated terminal (`src-tauri/src/terminal.rs`). */
+  /** Shells installed on the machine, the default one marked (`isDefault`). */
+  listShells(): Promise<Shell[]>;
+  /**
+   * Starts a shell (`shellId` empty: the default one) in a pseudo-terminal owned by a main tab;
+   * returns the terminal id. Its output and its end come through `onTerminalEvent`.
+   */
+  spawnTerminal(
+    tabId: string,
+    shellId: string,
+    cwd: string,
+    cols: number,
+    rows: number,
+  ): Promise<string>;
+  /** Sends typed or pasted text to a terminal. */
+  writeTerminal(id: string, data: string): Promise<void>;
+  resizeTerminal(id: string, cols: number, rows: number): Promise<void>;
+  killTerminal(id: string): Promise<void>;
+  /** Kills every terminal of a main tab (the tab was closed). */
+  killTabTerminals(tabId: string): Promise<void>;
+  /**
+   * Output and exit of every terminal, coalesced by the engine (one event per frame at most).
+   * Returns the function that stops listening.
+   */
+  onTerminalEvent(listener: (event: TerminalEvent) => void): () => void;
+  /** Opens a web link in the system browser (links of the terminal). */
   openUrl(url: string): Promise<void>;
 }
 

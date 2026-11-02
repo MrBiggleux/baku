@@ -138,6 +138,34 @@ scenarios.updates = async () => {
   await page.close();
 };
 
+// Integrated terminal: the demo shell of Contoso.Shop, opened with its shortcut.
+scenarios.terminal = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+Shift+Backquote');
+  await page.locator('.terminal-view .xterm').waitFor();
+  // A taller bottom zone, as when working in the terminal.
+  const handle = await page.locator('.dock-resizer-bottom').boundingBox();
+  if (handle) {
+    const x = handle.x + handle.width / 2;
+    await page.mouse.move(x, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 430, { steps: 8 });
+    await page.mouse.up();
+    await page.mouse.move(870, 200);
+  }
+  await page.waitForTimeout(400);
+  for (const command of ['dotnet --version', 'ls']) {
+    await page.keyboard.type(command, { delay: 15 });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(400);
+  await shot(page, 'terminal-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))
