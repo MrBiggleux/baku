@@ -1,0 +1,123 @@
+using System.Globalization;
+
+namespace Baku.WorkspaceHost.Tests;
+
+public class EvaluationTests
+{
+    private static async Task<IReadOnlyList<EvaluatedProject>> EvaluateAsync(TempWorkspace workspace, params EvaluateParams[] projects)
+    {
+        var request = new EvaluateManyParams(projects, SolutionPath: Path.Combine(workspace.Root, "Contoso.slnx"));
+        var result = await ProjectEvaluator.EvaluateManyAsync(request, workspace.Root, default);
+        Assert.Equal(projects.Length, result.Projects.Count);
+        return result.Projects;
+    }
+
+    [Fact]
+    public async Task Evaluates_a_multi_targeted_project_with_central_package_management()
+    {
+        using var workspace = Fixture.Create();
+        var core = (await EvaluateAsync(workspace, new EvaluateParams("src/Contoso.Core/Contoso.Core.csproj")))[0];
+        Assert.Null(core.Error);
+        Assert.Equal("src/Contoso.Core/Contoso.Core.csproj", core.Path);
+        Assert.Equal("Microsoft.NET.Sdk", core.Sdk);
+        Assert.Equal(["net8.0", "netstandard2.0"], core.TargetFrameworks);
+        // Outer evaluation: no single target framework.
+        Assert.Null(core.TargetFramework);
+        Assert.Equal("Contoso", core.RootNamespace);
+        Assert.Equal("Contoso.Core", core.AssemblyName);
+        Assert.Equal("Library", core.OutputType);
+        // From Directory.Build.props.
+        Assert.Equal("12.0", core.LangVersion);
+        Assert.Equal("enable", core.Nullable);
+
+        var packages = core.PackageReferences!.Where(p => !p.Implicit).ToDictionary(p => p.Name);
+        Assert.Equal(new EvaluatedPackage("Serilog", "4.1.0", Central: true, Implicit: false), packages["Serilog"]);
+        Assert.Equal(new EvaluatedPackage("Dapper", "2.0.151", Central: false, Implicit: false), packages["Dapper"]);
+        // Conditioned on the inner target framework.
+        Assert.False(packages.ContainsKey("System.Text.Json"));
+
+        // Default items exist only in the per-framework evaluations.
+        Assert.Null(core.Items);
+        Assert.Contains(core.Imports!, i => Path.GetFileName(i) == "Directory.Build.props");
+        Assert.Contains(core.Imports!, i => Path.GetFileName(i) == "Directory.Packages.props");
+        // Nothing from the SDK itself.
+        Assert.DoesNotContain(core.Imports!, i => i.EndsWith("Sdk.props", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Evaluates_one_target_framework_and_references()
+    {
+        using var workspace = Fixture.Create();
+        var projects = await EvaluateAsync(
+            workspace,
+            new EvaluateParams("src/Contoso.Core/Contoso.Core.csproj", TargetFramework: "netstandard2.0"),
+            new EvaluateParams("src/Contoso.App/Contoso.App.csproj", Configuration: "Release"));
+        var core = projects[0];
+        Assert.Equal("netstandard2.0", core.TargetFramework);
+        // Every framework of the project, the evaluated one apart.
+        Assert.Equal(["net8.0", "netstandard2.0"], core.TargetFrameworks);
+        Assert.Equal(1, core.Items!.Compile);
+        Assert.Equal(1, core.Items.None);
+        var json = Assert.Single(core.PackageReferences!, p => p.Name == "System.Text.Json");
+        Assert.Equal("8.0.5", json.Version);
+        // The SDK adds NETStandard.Library itself.
+        Assert.Contains(core.PackageReferences!, p => p.Name == "NETStandard.Library" && p.Implicit);
+
+        var app = projects[1];
+        Assert.Equal("net8.0", app.TargetFramework);
+        Assert.Equal("Exe", app.OutputType);
+        Assert.Equal("contoso", app.AssemblyName);
+        Assert.Equal(["../Contoso.Core/Contoso.Core.csproj"], app.ProjectReferences);
+    }
+
+    [Fact]
+    public async Task Reports_missing_and_invalid_projects_without_failing_the_batch()
+    {
+        using var workspace = Fixture.Create();
+        workspace.Write("bad/Bad.csproj", "<Project><PropertyGroup>");
+        var projects = await EvaluateAsync(
+            workspace,
+            new EvaluateParams("none/None.csproj"),
+            new EvaluateParams("bad/Bad.csproj"),
+            new EvaluateParams("src/Contoso.App/Contoso.App.csproj"));
+        Assert.Contains("not found", projects[0].Error, StringComparison.Ordinal);
+        Assert.NotNull(projects[1].Error);
+        Assert.Null(projects[2].Error);
+    }
+
+    [Fact]
+    public async Task Evaluates_many_projects_in_parallel_in_order()
+    {
+        using var workspace = Fixture.Create();
+        var requests = new List<EvaluateParams>();
+        for (var i = 0; i < 24; i++)
+        {
+            var name = string.Create(CultureInfo.InvariantCulture, $"Gen{i:00}");
+            workspace.Write($"gen/{name}/{name}.csproj", $"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+                  <ItemGroup><PackageReference Include="Serilog" /></ItemGroup>
+                </Project>
+                """);
+            requests.Add(new EvaluateParams($"gen/{name}/{name}.csproj"));
+        }
+        var projects = await EvaluateAsync(workspace, [.. requests]);
+        for (var i = 0; i < projects.Count; i++)
+        {
+            Assert.Null(projects[i].Error);
+            Assert.Equal(requests[i].Path, projects[i].Path);
+            Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"Gen{i:00}"), projects[i].AssemblyName);
+            Assert.Equal("4.1.0", projects[i].PackageReferences!.Single(p => p.Name == "Serilog").Version);
+        }
+    }
+
+    [Fact]
+    public async Task Stops_when_cancelled()
+    {
+        using var workspace = Fixture.Create();
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        var request = new EvaluateManyParams([new EvaluateParams("src/Contoso.App/Contoso.App.csproj")], SolutionPath: Path.Combine(workspace.Root, "Contoso.slnx"));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ProjectEvaluator.EvaluateManyAsync(request, workspace.Root, cancelled.Token));
+    }
+}

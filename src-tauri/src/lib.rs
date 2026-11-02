@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod dotnet_host;
 mod search;
 mod terminal;
 mod updater;
@@ -37,6 +38,8 @@ pub fn run() {
         .manage(terminal::Terminals::default())
         // Find in files: cancellation flags of the running searches.
         .manage(search::Searches::default())
+        // .NET workspace hosts, one per main tab (dotnet_host.rs).
+        .manage(dotnet_host::DotnetHosts::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             show_main(app.handle());
@@ -59,8 +62,18 @@ pub fn run() {
             search::search_start,
             search::search_cancel,
             commands::files_read,
-            commands::files_write
+            commands::files_write,
+            dotnet_host::dotnet_status,
+            dotnet_host::dotnet_evaluate_projects,
+            dotnet_host::dotnet_stop
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Baku");
+        .build(tauri::generate_context!())
+        .expect("error while building Baku")
+        .run(|app, event| {
+            // The hosts also stop by themselves when their stdin closes; this lets them say
+            // goodbye properly.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<dotnet_host::DotnetHosts>().stop_all();
+            }
+        });
 }

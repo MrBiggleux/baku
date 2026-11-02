@@ -8,4 +8,22 @@ export const explorer: Messages['explorer'] = {
   hideIgnored: 'Sakrij fajlove koje Git ignoriše',
   collapseAll: 'Skupi sve',
   refresh: 'Osveži',
+  dependencies: {
+    dependencies: 'Zavisnosti',
+    frameworks: 'Frejmvorci',
+    packages: 'Paketi',
+    projects: 'Projekti',
+    unavailable: 'MSBuild evaluacija nije dostupna',
+  },
+  dotnet: {
+    msbuild: 'MSBuild {version}',
+    sdk: '.NET SDK {version}',
+    missing: '.NET SDK nije pronađen',
+    evaluating: 'MSBuild evaluacija…',
+    msbuildTip: 'MSBuild {version} iz .NET SDK-a {sdk}\n{path}',
+    sdkTip:
+      'Instalirani .NET SDK-ovi: {sdks}\nMSBuild evaluira projekte pri prvom otvaranju rešenja.',
+    missingTip:
+      'Instalirajte .NET 8 SDK ili noviji (dot.net). Pregledač ostaje dostupan, bez MSBuild evaluacije (frejmvorci, paketi, reference).',
+  },
 };

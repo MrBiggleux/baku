@@ -17,6 +17,9 @@ export const errors = {
   'update-signature': 'La signature de la mise à jour manque ou n’est pas valide ({subject}).',
   'outside-workspace': 'Chemin hors de l’espace de travail : {subject}.',
   'too-large': 'Fichier trop volumineux pour l’éditeur : {subject}.',
+  'dotnet-sdk-missing': 'SDK .NET introuvable ({subject}).',
+  'dotnet-host-missing': 'L’hôte .NET de Baku est introuvable : {subject}.',
+  'dotnet-host-failed': 'L’hôte .NET a échoué ({subject}).',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -35,5 +38,9 @@ export const errors = {
       'La signature de la mise à jour manque ou n’est pas valide : elle n’a pas été installée.',
     'outside-workspace': 'Chemin hors de l’espace de travail.',
     'too-large': 'Fichier trop volumineux pour l’éditeur.',
+    'dotnet-sdk-missing':
+      'SDK .NET introuvable : installez le SDK .NET 8 ou plus récent pour l’évaluation MSBuild.',
+    'dotnet-host-missing': 'L’hôte .NET de Baku est absent de l’installation.',
+    'dotnet-host-failed': 'L’hôte .NET de Baku a échoué.',
   },
 };

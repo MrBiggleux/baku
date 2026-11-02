@@ -18,6 +18,9 @@ export const errors: Messages['errors'] = {
   'update-signature': 'The update’s signature is missing or invalid ({subject}).',
   'outside-workspace': 'Path outside the workspace: {subject}.',
   'too-large': 'File too large for the editor: {subject}.',
+  'dotnet-sdk-missing': '.NET SDK not found ({subject}).',
+  'dotnet-host-missing': 'Baku’s .NET host was not found: {subject}.',
+  'dotnet-host-failed': 'The .NET host failed ({subject}).',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -34,5 +37,9 @@ export const errors: Messages['errors'] = {
     'update-signature': 'The update’s signature is missing or invalid: it was not installed.',
     'outside-workspace': 'Path outside the workspace.',
     'too-large': 'File too large for the editor.',
+    'dotnet-sdk-missing':
+      '.NET SDK not found: install the .NET 8 SDK or newer for MSBuild evaluation.',
+    'dotnet-host-missing': 'Baku’s .NET host is missing from the installation.',
+    'dotnet-host-failed': 'Baku’s .NET host failed.',
   },
 };

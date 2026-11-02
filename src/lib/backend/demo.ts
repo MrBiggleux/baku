@@ -9,6 +9,7 @@ import type { AppInfo } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import { demoTerminal } from './demoTerminal';
 import { demoSearch } from './demoSearch';
+import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -130,4 +131,9 @@ export const demoBackend: Backend = {
       throw { code: 'not-found', subject: path };
     written.set(`${root}\n${path}`, text);
   },
+  // Simulated .NET workspace host (demoDotnet.ts).
+  dotnetStatus: demoDotnetStatus,
+  evaluateProjects: (tabId, solutionPath, projectPaths) =>
+    demoEvaluateProjects(tabId, solutionPath, projectPaths),
+  dotnetStop: demoDotnetStop,
 };

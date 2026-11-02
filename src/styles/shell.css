@@ -204,6 +204,9 @@
   padding: 0 8px;
   white-space: nowrap;
 }
+.status-item.warn {
+  color: var(--warn);
+}
 
 /* ── Start page (centre of the dock while no file is open) ───────────────── */
 
@@ -411,6 +414,12 @@
 }
 .tree-label.strong {
   font-weight: 600;
+}
+/* Discreet text after a label: target frameworks of a project, package version, count. */
+.tree-detail {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-faint);
 }
 .explorer-empty {
   display: flex;

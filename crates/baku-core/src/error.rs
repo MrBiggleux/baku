@@ -36,6 +36,13 @@ pub enum ErrorCode {
     UpdateChecksum,
     /// Update signature missing or invalid while a public key is compiled in.
     UpdateSignature,
+    /// No `dotnet` executable, or no .NET SDK usable by MSBuild; `detail` says more.
+    DotnetSdkMissing,
+    /// The .NET workspace host is not installed with Baku (`npm run dotnet:build` in
+    /// development); `subject` is the expected path.
+    DotnetHostMissing,
+    /// The .NET workspace host failed (exited, protocol error); `detail` has its last messages.
+    DotnetHostFailed,
 }
 
 /// Error returned by the engine and sent as is to the UI.

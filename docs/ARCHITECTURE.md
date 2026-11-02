@@ -36,8 +36,65 @@ crates/baku-core/    Rust engine, no Tauri: workspace, solution parsing, search,
 src-tauri/           Tauri commands, plugins, window; terminal.rs (portable-pty, coalesced
                      `baku://terminal` events)
 vendor/bestiaire/    shared Bestiaire packages (git submodule, ADR 0004) — to come
-dotnet/              .NET workspace host (sidecar) — to come (#15)
+dotnet/              .NET workspace host (sidecar): Baku.WorkspaceHost (+ tests), Baku.sln
+crates/baku-core/src/dotnet/  dotnet lookup, JSON-RPC client, host process, evaluation cache
+src-tauri/src/dotnet_host.rs  one host per main tab, dotnet_* commands
+src/store/dotnet.ts  SDK status and MSBuild evaluations per tab (Dependencies in the explorer)
 ```
+
+## .NET workspace host (sidecar)
+
+The explorer has two stages (ADR 0008, spec review §1.2). The Rust core parses `.sln`, `.slnx`
+and project files at once (`crates/baku-core/src/workspace/`); the **.NET workspace host**
+(`dotnet/Baku.WorkspaceHost`, C#) then evaluates the projects with the MSBuild of the installed
+.NET SDK, and the explorer fills in the Dependencies node and the target frameworks.
+
+- **Process**: `dotnet Baku.WorkspaceHost.dll`, framework-dependent, `net8.0` with
+  `RollForward=LatestMajor` (ADR 0007): the host runs on the newest installed runtime, as the
+  MSBuild of a newer SDK requires. MSBuild is located by `Microsoft.Build.Locator` (registered
+  before any MSBuild type is loaded; `global.json` of the workspace honoured, since the host is
+  started in the workspace root) and never shipped. Built by `npm run dotnet:build` into
+  `src-tauri/resources/dotnet/` (not tracked), bundled by Tauri as the `dotnet/` resource.
+- **Lifetime** (ADR 0009): one host per main tab, started on the first evaluation of the tab
+  (never at start-up: the UI asks 600 ms after a workspace opens), restarted if it died or if
+  the tab shows another workspace, stopped when the tab closes (`dotnet_stop`) and when Baku
+  exits (`RunEvent::Exit`). The host also exits when its stdin closes.
+- **Protocol**: JSON-RPC 2.0 over stdin / stdout with LSP framing (`Content-Length: n\r\n\r\n`
+  then n bytes of UTF-8 JSON). Stdout carries protocol messages only; logs go to stderr, whose
+  last lines Baku keeps for error reports. Hand-written on both sides (`Protocol/` in C#,
+  `dotnet/rpc.rs` in Rust): five methods do not justify StreamJsonRpc's dependencies and
+  start-up cost, and the framing is the one Baku's LSP client will use anyway.
+
+| Method                 | Parameters                                                             | Result                                                                                                                                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialize`           | `{ processId? }`                                                       | `{ hostVersion, runtimeVersion, msbuild?: { version, sdkVersion, path }, msbuildError? }`                                                                                                                     |
+| `solution/load`        | `{ path }`                                                             | `.sln` / `.slnx` through Microsoft.VisualStudio.SolutionPersistence: `{ format, folders[{ path, name, parent?, files }], projects[{ path, name, typeId?, parent? }], buildTypes, platforms, configurations }` |
+| `project/evaluate`     | `{ path, configuration?, platform?, targetFramework?, solutionPath? }` | One evaluated project (below)                                                                                                                                                                                 |
+| `project/evaluateMany` | `{ projects: [same], configuration?, platform?, solutionPath? }`       | `{ projects: [...], durationMs }`, in request order; a failing project has `error` and does not fail the batch                                                                                                |
+| `shutdown`, `exit`     | —                                                                      | As in LSP; `$/cancelRequest { id }` cancels a request (error `-32800`)                                                                                                                                        |
+
+An evaluated project has `sdk`, `targetFramework` (inner evaluation or single target),
+`targetFrameworks`, `outputType`, `assemblyName`, `rootNamespace`, `langVersion`, `nullable`,
+`packageReferences` (`name`, `version` from `VersionOverride`, `Version` or the central
+`PackageVersion`, `central`, `implicit`), `projectReferences`, `items` (Compile / None / Content
+counts; absent for the outer evaluation of a multi-targeted project, where the SDK defines no
+default items), `imports` (files outside the SDK and the NuGet cache) and `durationMs`. Paths
+are relative to the solution directory with `/` separators. Error codes: `-32001` MSBuild not
+found, `-32002` unreadable solution, standard JSON-RPC codes otherwise.
+
+- **Batches**: `project/evaluateMany` uses one `ProjectCollection` and one shared
+  `EvaluationContext` per request (imports and SDK resolution parsed once per batch), evaluated
+  in parallel (up to 8 at a time). The UI sends a first batch of 8 projects, then batches of 32, so that the tree fills in
+  progressively.
+- **Cache**: `EvaluationCache` (`crates/baku-core/src/dotnet/cache.rs`) keeps one JSON file per
+  project under the app cache directory (`msbuild/`), valid while the project file, the
+  `Directory.Build.*` / `Directory.Packages.props` / `global.json` of every parent directory,
+  the imports reported by the host and the SDK folder keep their modification times. Reopening
+  a solution shows its dependencies without starting the host.
+- **Errors**: `dotnet-sdk-missing` (no `dotnet`, or MSBuild not found), `dotnet-host-missing`
+  (DLL not installed), `dotnet-host-failed` (exit, protocol error; detail = stderr), `timeout`
+  (60 s + 10 s per project). Without an SDK, the explorer keeps the fast stage and the status
+  bar says “.NET SDK not found”.
 
 ## Provenance
 
@@ -58,14 +115,6 @@ shared packages).
 | `src/store/layout.ts`, `layout.test.ts`                                                                                                          | Makeneko `08ae795`, Loginu `d1cbe0a`                                                   | `createLayoutStore` factory; docking and zone sizes only (Loginu's minimums, no fixed maximum); key `baku.layout` v1; `mergeLayout` instead of the legacy migrations                                        |
 | `src/store/drag.ts`, `src/components/DragGhost.tsx`                                                                                              | Makeneko `08ae795`, Loginu `d1cbe0a`                                                   | Makeneko's version (accepts, preview, auto-scroll, hold) with the `panel` kind only; surfaces without `accepts` take everything; `pointercancel`; CSS fade instead of `motion`                              |
 | `src/components/dock/` (`Dock`, `PanelsMenu`, `panels`), `src/styles/dock.css`                                                                   | Loginu `d1cbe0a`, Makeneko `08ae795`                                                   | Centre slot; mounted panes (Makeneko); keyboard tabs, tab menu (Shift+F10) and handles; local `DockMenu` until the UI kit's menu; placeholders; forced colours                                              |
-| `scripts/check-bundle.mjs`, `vite.config.ts` chunking, ESLint and Prettier configuration                                                         | Gitsune `ae9906a`                                                                      | English messages, Tauri import restricted to `backend/tauri.ts`                                                                                                                                             |
-| Backend contract pattern (`src/lib/backend/`)                                                                                                    | Gitsune `ae9906a`                                                                      | —                                                                                                                                                                                                           |
-| i18n engine `src/i18n/engine.ts` (`createI18n`, typed keys, plurals)                                                                             | Inkoi `d5ddf2a` (`src/bestiaire/i18n/`)                                                | English comments; in `src/i18n/` until the shared packages exist                                                                                                                                            |
-| `src/i18n/{index,languages,errors}.ts`, `i18n.test.ts`                                                                                           | Gitsune `ae9906a`, Inkoi `d5ddf2a`                                                     | Built on `createI18n`; language in the settings store; `describeError(error, t)` with a short variant without subject (`errors.bare`)                                                                       |
-| `src/store/settings.ts`                                                                                                                          | Gitsune `ae9906a`, Makeneko `08ae795`                                                  | Appearance and general fields only; `textScale`, `strongFocus` from Makeneko; IDE row heights; key `baku.settings`                                                                                          |
-| `src/styles/themes.css`, `src/lib/themes.ts`, `themeName.ts`, `themes.test.ts`                                                                   | Gitsune `ae9906a`, Makeneko `08ae795` (Visual Studio palettes)                         | Baku lavender palettes; `--syn-*` extended to TextMate scopes and `--editor-*` chrome in every palette; no `--source-*`; tests of every variable and of the editor contrasts                                |
-| `src/hooks/useTheme.ts`                                                                                                                          | Gitsune `ae9906a`, Makeneko `08ae795`                                                  | `data-focus`, `data-density`, text size through `backend.setZoom`                                                                                                                                           |
-| `src/styles/app.css` (base rules)                                                                                                                | Gitsune `ae9906a`, Makeneko `08ae795`                                                  | Generic rules only; stronger focus and forced colours from Makeneko                                                                                                                                         |
 | `src/components/Select.tsx`, `src/lib/listbox.ts` (+ test)                                                                                       | Gitsune `ae9906a` (identical in Makeneko `08ae795`, Loginu `d1cbe0a`, Inkoi `d5ddf2a`) | English comments                                                                                                                                                                                            |
 | `src/components/Menu.tsx`, `src/lib/contextMenu.ts`                                                                                              | Inkoi `d5ddf2a` (`src/bestiaire/`), Gitsune `ae9906a`                                  | Keyboard opening and focus return from Inkoi; Gitsune class names; named shortcuts shown for the system                                                                                                     |
 | `src/components/Modal.tsx`, `src/hooks/useModalSize.ts` (+ test)                                                                                 | Inkoi `d5ddf2a`, Loginu `d1cbe0a`, Gitsune `ae9906a`                                   | Focus trap from Inkoi; icon, `modal-body`, maximise and remembered size (`baku.modal.<key>`); translated labels; `aria-labelledby`                                                                          |
@@ -83,3 +132,4 @@ shared packages).
 | `src/store/updates.ts`, `src/components/updates/` (`UpdateBadge`, `UpdateDialog`, `UpdateSettings`), `src/styles/updates.css`                    | Gitsune `ae9906a`                                                                      | Badge in the title bar (starts the checks, hosts the lazy window); window state in the store; plain-text notes; key `baku.updates`                                                                          |
 | `scripts/publication.mjs`, `scripts/lib/publication.mjs` (+ test)                                                                                | Gitsune `ae9906a` (shared by the six apps of the suite)                                | **Unchanged**, French comments included: the one exception to the English rule (identical in all apps); settings in package.json                                                                            |
 | `docs/SIGNATURE.md`                                                                                                                              | Gitsune `ae9906a`                                                                      | English; local publication instead of the release workflow; `.sig` not listed by the website yet                                                                                                            |
+| `scripts/dotnet-build.mjs`, resources entry `resources/dotnet/` of `tauri.conf.json`                                                             | Loginu `d1cbe0a` (`scripts/dotnet-bundle.mjs`)                                         | English; publishes the workspace host (`--no-self-contained`, no PDB); `npm run dotnet:build`                                                                                                               |

@@ -2,7 +2,8 @@
 # - no CI on `main` after a merge: the PR already checked everything (release-please runs);
 # - draft PRs are ignored (CI starts when the PR becomes "Ready for review");
 # - each job runs only if the files it concerns changed (`changes` job);
-# - core under Windows only if `crates/baku-core` (or the dependencies) changed; macOS in a
+# - core under Windows only if `crates/baku-core` (or the dependencies) changed; the .NET
+#   workspace host only if `dotnet/` changed; macOS in a
 #   separate workflow (`ci-macos.yml`, label `ci:macos` or on demand);
 # - a time limit per job, so that a stuck job does not burn hours.
 # From Gitsune ae9906a `.github/workflows/ci.yml`.
@@ -31,6 +32,7 @@ jobs:
       frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
       rust: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.rust == 'true' }}
       core: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.core == 'true' }}
+      dotnet: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.dotnet == 'true' }}
     steps:
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         id: filter
@@ -62,6 +64,9 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'rust-toolchain.toml'
+            dotnet:
+              - 'dotnet/**'
+              - '.github/workflows/ci.yml'
 
   frontend:
     name: UI (format, lint, types, tests, build)
@@ -118,3 +123,18 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test -p baku-core
+
+  # .NET workspace host (sidecar): build with warnings as errors and xUnit tests, on the oldest
+  # supported SDK (MSBuild 17.8 is the API the host compiles against).
+  dotnet:
+    name: .NET workspace host (tests)
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test dotnet/Baku.sln --configuration Release

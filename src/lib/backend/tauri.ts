@@ -5,6 +5,8 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
+  DotnetEvaluation,
+  DotnetStatus,
   DownloadProgress,
   FileEntry,
   FileMatches,
@@ -71,6 +73,15 @@ export const tauriBackend: Backend = {
   startSearch,
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
   writeFile: (root, path, text) => invoke<void>('files_write', { root, path, text }),
+  dotnetStatus: (tabId) => invoke<DotnetStatus>('dotnet_status', { tabId }),
+  evaluateProjects: (tabId, solutionPath, projectPaths, configuration) =>
+    invoke<DotnetEvaluation>('dotnet_evaluate_projects', {
+      tabId,
+      solutionPath,
+      projectPaths,
+      configuration: configuration ?? null,
+    }),
+  dotnetStop: (tabId) => invoke<void>('dotnet_stop', { tabId }),
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

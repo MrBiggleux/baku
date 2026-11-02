@@ -99,7 +99,7 @@ export const en: HelpContent = {
       summary:
         'The solution and its projects, or the files of the folder, with an icon per file type.',
       keywords:
-        'explorer solution project files folder icons tree ignored git bin obj node_modules',
+        'explorer solution project files folder icons tree ignored git bin obj node_modules dependencies packages nuget frameworks references msbuild sdk',
       blocks: [
         {
           type: 'p',
@@ -112,6 +112,15 @@ export const en: HelpContent = {
             '**Solution**: the solution, its solution folders and its projects, as in Rider or Visual Studio. An expanded project shows the files of its folder.',
             '**Files**: the folder as it is on disk. A folder opened on its own (without a solution) is always shown this way.',
           ],
+        },
+        { type: 'h', text: 'Dependencies (MSBuild)' },
+        {
+          type: 'p',
+          text: 'Projects appear at once; a moment later, MSBuild (the one of the installed **.NET SDK**) evaluates them in the background. Each expanded C#, F# or Visual Basic project then shows a **Dependencies** node: its **frameworks**, its NuGet **packages** with their versions (including those of `Directory.Packages.props`) and the **projects** it references. The target framework also appears, discreetly, after the project name.',
+        },
+        {
+          type: 'tip',
+          text: 'The status bar shows the MSBuild version in use. Without a .NET SDK (version 8 or newer), it shows “.NET SDK not found”: the explorer stays usable, without the dependencies. Results are cached and computed again when a project file or a `Directory.Build.props` changes.',
         },
         { type: 'h', text: 'Ignored files' },
         {

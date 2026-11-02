@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET workspace host (sidecar) of Baku: solution model and MSBuild evaluation, JSON-RPC
+       over stdio. Framework-dependent and rolled forward to the newest installed runtime
+       (ADR 0007): the MSBuild of a newer SDK needs that SDK's runtime. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RollForward>LatestMajor</RollForward>
+    <AssemblyName>Baku.WorkspaceHost</AssemblyName>
+    <RootNamespace>Baku.WorkspaceHost</RootNamespace>
+    <!-- Launched as `dotnet Baku.WorkspaceHost.dll`: no native launcher to ship per platform. -->
+    <UseAppHost>false</UseAppHost>
+    <SelfContained>false</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Baku.WorkspaceHost.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Locator" />
+    <PackageReference Include="Microsoft.VisualStudio.SolutionPersistence" />
+    <!-- Compile-time only: the SDK's own MSBuild is loaded at run time (Microsoft.Build.Locator
+         fails the build when these assemblies would be copied next to the host). -->
+    <PackageReference Include="Microsoft.Build" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

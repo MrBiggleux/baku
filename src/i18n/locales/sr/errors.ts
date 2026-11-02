@@ -17,6 +17,9 @@ export const errors: Messages['errors'] = {
   'update-signature': 'Potpis ažuriranja nedostaje ili nije ispravan ({subject}).',
   'outside-workspace': 'Putanja van radnog prostora: {subject}.',
   'too-large': 'Fajl je prevelik za editor: {subject}.',
+  'dotnet-sdk-missing': '.NET SDK nije pronađen ({subject}).',
+  'dotnet-host-missing': 'Bakuov .NET host nije pronađen: {subject}.',
+  'dotnet-host-failed': '.NET host nije uspeo ({subject}).',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -32,5 +35,9 @@ export const errors: Messages['errors'] = {
     'update-signature': 'Potpis ažuriranja nedostaje ili nije ispravan: nije instalirano.',
     'outside-workspace': 'Putanja van radnog prostora.',
     'too-large': 'Fajl je prevelik za editor.',
+    'dotnet-sdk-missing':
+      '.NET SDK nije pronađen: instalirajte .NET 8 SDK ili noviji za MSBuild evaluaciju.',
+    'dotnet-host-missing': 'Bakuov .NET host nedostaje u instalaciji.',
+    'dotnet-host-failed': 'Bakuov .NET host nije uspeo.',
   },
 };
