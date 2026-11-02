@@ -63,6 +63,11 @@ export const SHORTCUTS = {
   findInFiles: { mod: true, shift: true, key: 'F' },
   save: { mod: true, key: 'S' },
   closeTab: { mod: true, key: 'W' },
+  // Main tabs (workspaces, ADR 0009).
+  newWorkspaceTab: { mod: true, key: 'T' },
+  closeWorkspaceTab: { ctrl: true, key: 'F4', mac: { mod: true, shift: true, key: 'W' } },
+  nextWorkspaceTab: { ctrl: true, key: 'Tab' },
+  previousWorkspaceTab: { ctrl: true, shift: true, key: 'Tab' },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

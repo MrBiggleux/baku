@@ -1,6 +1,6 @@
 import { FileCode2, Folder, FolderOpen, Layers, X } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
-import { describeError, useLocale, useT } from '../i18n';
+import { useLocale, useT } from '../i18n';
 import { backend, inDemo } from '../lib/backend';
 import type { AppInfo, WorkspaceKind } from '../lib/types';
 import { useWorkspace, type RecentWorkspace } from '../store/workspace';
@@ -18,8 +18,6 @@ export function StartPage() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
   const recent = useWorkspace((s) => s.recent);
-  const opening = useWorkspace((s) => s.opening);
-  const error = useWorkspace((s) => s.error);
 
   useEffect(() => {
     void backend.appInfo().then(setInfo);
@@ -66,16 +64,6 @@ export function StartPage() {
               <RecentItem key={item.path} item={item} />
             ))}
           </ul>
-          {opening && (
-            <p className="faint" aria-live="polite">
-              {t('shell.start.opening', { name: opening })}
-            </p>
-          )}
-          {error != null && (
-            <p className="start-error" role="alert">
-              {describeError(error, t)}
-            </p>
-          )}
         </section>
       </div>
     </div>

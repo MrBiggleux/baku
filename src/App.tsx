@@ -10,10 +10,12 @@ import { TooltipLayer } from './components/TooltipLayer';
 import { Dock } from './components/dock/Dock';
 import { StatusBar } from './components/shell/StatusBar';
 import { TitleBar } from './components/shell/TitleBar';
+import { WorkspaceHome } from './components/shell/WorkspaceHome';
 import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
 import { useSettings } from './store/settings';
+import { useActiveTab } from './store/workspace';
 
 /** Application shell: title bar, dock panels around the centre (start page until the editor), status bar. */
 export function App() {
@@ -23,6 +25,7 @@ export function App() {
   useCommandShortcuts();
   const animations = useAnimations();
   const language = useSettings((s) => s.language);
+  const tab = useActiveTab();
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
@@ -39,7 +42,7 @@ export function App() {
       <div className="shell">
         <TitleBar />
         <div className="shell-body">
-          <Dock center={<StartPage />} />
+          <Dock center={tab.path ? <WorkspaceHome key={tab.id} tab={tab} /> : <StartPage />} />
         </div>
         <StatusBar />
       </div>

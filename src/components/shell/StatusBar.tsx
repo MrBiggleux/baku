@@ -1,13 +1,14 @@
 import { Boxes, CircleCheck, FolderTree } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n';
-import { useWorkspace } from '../../store/workspace';
+import { useActiveTab } from '../../store/workspace';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
   const t = useT();
-  const workspace = useWorkspace((s) => s.current);
-  const opening = useWorkspace((s) => s.opening);
+  const tab = useActiveTab();
+  const workspace = tab.workspace;
+  const opening = tab.opening;
   // React tip: `useMemo` keeps the count until the workspace object changes, instead of walking
   // the solution tree on every render.
   const projects = useMemo(() => {

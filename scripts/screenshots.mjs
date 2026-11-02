@@ -48,13 +48,20 @@ async function session(colorScheme, locale = 'fr-FR') {
 const shot = (page, name) => page.screenshot({ path: `${out}${name}.png` });
 
 const scenarios = {
-  // IDE shell: dock panels, activity bar, status bar (dark and light).
+  // IDE shell: main tabs (one per workspace), dock panels, status bar (dark and light).
   async shell() {
     let page = await session('dark');
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Nouvel onglet' }).click();
+    await page.waitForTimeout(300);
     await shot(page, 'shell-dark');
     await page.close();
     page = await session('light');
     await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await page.getByRole('button', { name: 'Nouvel onglet' }).click();
+    await page.getByText('Fabrikam.Logging').first().click();
     await page.waitForTimeout(400);
     await shot(page, 'shell-light');
     await page.close();

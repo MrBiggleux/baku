@@ -8,6 +8,15 @@ export const shell: Messages['shell'] = {
     help: 'Pomoć',
     closeWorkspace: 'Zatvori radni prostor',
   },
+  tabs: {
+    label: 'Otvoreni radni prostori',
+    start: 'Početna',
+    newTab: 'Nova kartica',
+    close: 'Zatvori karticu',
+    closeOthers: 'Zatvori ostale kartice',
+    next: 'Sledeća kartica',
+    previous: 'Prethodna kartica',
+  },
   start: {
     open: 'Otvori',
     openFolder: 'Otvori fasciklu…',
@@ -18,6 +27,12 @@ export const shell: Messages['shell'] = {
     forget: 'Ukloni sa liste',
     opening: 'Otvaranje: {name}…',
     demo: 'Demo režim: simulirani radni prostori.',
+  },
+  home: {
+    commandPalette: 'Sve komande',
+    quickOpen: 'Idi na fajl',
+    findInFiles: 'Pretraga u fajlovima',
+    newTab: 'Nova kartica',
   },
   kinds: {
     folder: 'Fascikla',

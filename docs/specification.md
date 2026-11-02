@@ -58,7 +58,8 @@ of scope. Success means: *Sylvain opens Baku every morning instead of Rider.*
 | Open `.csproj` directly | ✅ | Implicit single-project solution |
 | Detect `package.json` / `angular.json` | ✅ | Exposes npm scripts as tasks |
 | Recent workspaces, restore open tabs and layout | ✅ | Bestiaire session pattern |
-| Multiple windows / workspaces | ➖ | v2 |
+| **Workspaces as main tabs** | ✅ | Opening another solution opens a new main tab, like Rider on macOS (ADR 0009); each tab has its own explorer, editors, tasks and language servers |
+| Multiple windows | ➖ | v2 (a main tab can later be detached into its own window) |
 
 ### Solution explorer
 - Two views: **Solution** (projects, dependencies, NuGet, solution folders) and
@@ -316,7 +317,7 @@ besides updates and opt-in AI, and each is disabled until configured.
 ## 12. Roadmap
 
 **MVP (daily-driver for reading and editing)**
-Workspace (folder / sln / slnx), solution explorer with icons, editor with tabs,
+Workspace (folder / sln / slnx) in main tabs, solution explorer with icons, editor with tabs,
 lexical + semantic syntax highlighting, C# + TS language servers (completion,
 diagnostics, definition, implementation, usages), native Markdown with preview,
 global search, terminal, .NET build + Error List, npm tasks, colored output panels.

@@ -20,23 +20,164 @@
   align-items: center;
   gap: 6px;
   height: 38px;
-  padding: 0 8px 0 12px;
+  padding: 0 8px 0 10px;
   background: var(--bg-elev);
   border-bottom: 1px solid var(--border);
 }
 .titlebar-logo {
   flex: none;
 }
-.titlebar-app {
-  font-weight: 650;
-  letter-spacing: 0.01em;
+
+/* ── Main tabs: one per workspace (components/shell/WorkspaceTabs.tsx, ADR 0009) ── */
+
+.ws-tabs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
 }
-.titlebar-sep {
-  color: var(--text-faint);
+.ws-tabs-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.titlebar-workspace {
-  max-width: 40vw;
+.ws-tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 90px;
+  max-width: 240px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
   color: var(--text-muted);
+  cursor: default;
+}
+.ws-tab:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.ws-tab.active {
+  color: var(--text);
+  background: var(--bg);
+  border-color: var(--border);
+}
+/* Accent line on the active tab, as Rider and Gitsune. */
+.ws-tab.active::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 2px;
+  border-radius: 7px 7px 0 0;
+  background: var(--accent);
+}
+.ws-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ws-tab.dragging {
+  opacity: 0.55;
+}
+.ws-tab.drop-before::after,
+.ws-tab.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--accent);
+}
+.ws-tab.drop-before::after {
+  left: -2px;
+}
+.ws-tab.drop-after::after {
+  right: -2px;
+}
+.ws-tab-icon {
+  flex: none;
+  color: var(--accent);
+}
+.ws-tab-name {
+  flex: 1;
+  min-width: 0;
+}
+.ws-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.ws-tab:hover .ws-tab-close,
+.ws-tab.active .ws-tab-close {
+  opacity: 1;
+}
+.ws-tab-close:hover {
+  background: var(--bg-hover);
+}
+.ws-tabs-new {
+  flex: none;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-motion='off'] .spin {
+  animation: none;
+}
+
+/* ── Workspace tab without open file (components/shell/WorkspaceHome.tsx) ── */
+
+.ws-home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 100%;
+  padding: 32px;
+  text-align: center;
+}
+.ws-home h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.ws-home p {
+  margin: 0;
+}
+.ws-home-keys {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px 24px;
+  margin: 28px 0 0;
+  color: var(--text-muted);
+  text-align: right;
+}
+.ws-home-keys dd {
+  margin: 0;
+  text-align: left;
 }
 
 /* ── Status bar ──────────────────────────────────────────────────────────── */

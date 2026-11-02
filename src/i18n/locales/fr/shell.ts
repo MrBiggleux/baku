@@ -7,6 +7,15 @@ export const shell = {
     help: 'Aide',
     closeWorkspace: 'Fermer l’espace de travail',
   },
+  tabs: {
+    label: 'Espaces de travail ouverts',
+    start: 'Accueil',
+    newTab: 'Nouvel onglet',
+    close: 'Fermer l’onglet',
+    closeOthers: 'Fermer les autres onglets',
+    next: 'Onglet suivant',
+    previous: 'Onglet précédent',
+  },
   start: {
     open: 'Ouvrir',
     openFolder: 'Ouvrir un dossier…',
@@ -17,6 +26,12 @@ export const shell = {
     forget: 'Retirer de la liste',
     opening: 'Ouverture de {name}…',
     demo: 'Mode démonstration : espaces de travail simulés.',
+  },
+  home: {
+    commandPalette: 'Toutes les commandes',
+    quickOpen: 'Aller au fichier',
+    findInFiles: 'Rechercher dans les fichiers',
+    newTab: 'Nouvel onglet',
   },
   kinds: {
     folder: 'Dossier',

@@ -8,6 +8,15 @@ export const shell: Messages['shell'] = {
     help: 'Help',
     closeWorkspace: 'Close workspace',
   },
+  tabs: {
+    label: 'Open workspaces',
+    start: 'Start',
+    newTab: 'New tab',
+    close: 'Close tab',
+    closeOthers: 'Close other tabs',
+    next: 'Next tab',
+    previous: 'Previous tab',
+  },
   start: {
     open: 'Open',
     openFolder: 'Open folder…',
@@ -18,6 +27,12 @@ export const shell: Messages['shell'] = {
     forget: 'Remove from the list',
     opening: 'Opening {name}…',
     demo: 'Demo mode: simulated workspaces.',
+  },
+  home: {
+    commandPalette: 'All commands',
+    quickOpen: 'Go to file',
+    findInFiles: 'Find in files',
+    newTab: 'New tab',
   },
   kinds: {
     folder: 'Folder',

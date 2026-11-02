@@ -1,6 +1,6 @@
 // Commands of the shell (workspace, panels), offered by the command palette and run by their
 // shortcuts. Features register their own commands where they are mounted.
-import { FolderOpen, FileCode2, LayoutTemplate, X } from 'lucide-react';
+import { FolderOpen, FileCode2, LayoutTemplate, Plus, X } from 'lucide-react';
 import { createElement } from 'react';
 import type { Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
@@ -40,12 +40,39 @@ export function registerShellCommands(): () => void {
       run: () => openWorkspaceWithDialog('solution'),
     },
     {
-      id: 'workspace.close',
-      label: (t) => t('shell.title.closeWorkspace'),
+      id: 'workspace.newTab',
+      label: (t) => t('shell.tabs.newTab'),
+      group: workspace,
+      icon: icon(Plus),
+      shortcut: 'newWorkspaceTab',
+      run: () => useWorkspace.getState().newTab(),
+    },
+    {
+      id: 'workspace.closeTab',
+      label: (t) => t('shell.tabs.close'),
       group: workspace,
       icon: icon(X),
-      enabled: () => !!useWorkspace.getState().current,
-      run: () => useWorkspace.getState().close(),
+      shortcut: 'closeWorkspaceTab',
+      run: () => {
+        const { activeId, close } = useWorkspace.getState();
+        close(activeId);
+      },
+    },
+    {
+      id: 'workspace.nextTab',
+      label: (t) => t('shell.tabs.next'),
+      group: workspace,
+      shortcut: 'nextWorkspaceTab',
+      enabled: () => useWorkspace.getState().tabs.length > 1,
+      run: () => useWorkspace.getState().cycle(1),
+    },
+    {
+      id: 'workspace.previousTab',
+      label: (t) => t('shell.tabs.previous'),
+      group: workspace,
+      shortcut: 'previousWorkspaceTab',
+      enabled: () => useWorkspace.getState().tabs.length > 1,
+      run: () => useWorkspace.getState().cycle(-1),
     },
     ...PANEL_IDS.map((panel): Command => ({
       id: `view.${panel}`,
