@@ -100,8 +100,11 @@ export function toDiagnostic(
   if (!entry.code) return null;
   const severity = (entry.level && SEVERITY[entry.level]) || 'message';
   const file = entry.file ? toWorkspacePath(root, cwd, entry.file, attached) : null;
-  const project = entry.project
-    ? (toWorkspacePath(root, cwd, entry.project) ?? entry.project.replace(/\\/g, '/'))
+  // NuGet reports on the project file itself (`App.csproj : warning NU1902: …`): its project.
+  const projectPath =
+    entry.project ?? (entry.file && /\.\w+proj$/i.test(entry.file) ? entry.file : undefined);
+  const project = projectPath
+    ? (toWorkspacePath(root, cwd, projectPath) ?? projectPath.replace(/\\/g, '/'))
     : null;
   const message = entry.message ?? entry.text;
   const line = entry.line ?? 0;

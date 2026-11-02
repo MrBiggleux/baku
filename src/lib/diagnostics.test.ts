@@ -61,4 +61,25 @@ describe('diagnostics', () => {
     );
     expect(projectName('C:\\a\\B.Tests.fsproj')).toBe('B.Tests');
   });
+
+  it('gives NuGet warnings on a project file to that project', () => {
+    const nuget = toDiagnostic(
+      {
+        text: '/w/src/Api/Api.csproj : warning NU1902: Package has a vulnerability',
+        level: 'WARN',
+        file: '/w/src/Api/Api.csproj',
+        code: 'NU1902',
+        message: 'Package has a vulnerability',
+      },
+      '/w',
+      '/w',
+    )!;
+    expect(nuget).toMatchObject({
+      severity: 'warning',
+      file: 'src/Api/Api.csproj',
+      project: 'src/Api/Api.csproj',
+      projectName: 'Api',
+      line: 0,
+    });
+  });
 });
