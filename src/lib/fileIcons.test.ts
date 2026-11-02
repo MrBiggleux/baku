@@ -8,7 +8,9 @@ const ICONS = new Set(Object.keys(import.meta.glob('../../public/file-icons/*.sv
 describe('file icons', () => {
   it('picks icons by file name, extension and folder name', () => {
     expect(fileIconName('Program.cs', false)).toBe('csharp');
-    expect(fileIconName('Shop.Api.csproj', false)).toBe('visualstudio');
+    expect(fileIconName('Shop.Api.csproj', false)).toBe('project-csharp');
+    expect(fileIconName('Shop.Web.esproj', false)).toBe('project-generic');
+    expect(fileIconName('Shop.sln', false)).toBe('visualstudio');
     expect(fileIconName('package.json', false)).toBe('nodejs');
     expect(fileIconName('orders.component.ts', false)).toBe('typescript');
     expect(fileIconName('Index.cshtml', false)).toBe('razor');

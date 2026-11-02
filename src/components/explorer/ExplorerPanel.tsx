@@ -44,11 +44,12 @@ function openRow(tabId: string, row: ExplorerRow, pin: boolean) {
     useEditors.getState().open(tabId, row.path, { pin, focus: pin });
 }
 
-const PROJECT_ICONS: Record<ProjectKind, string | null> = {
-  'c-sharp': 'csharp',
-  'f-sharp': 'fsharp',
-  'visual-basic': 'visualstudio',
-  other: null,
+const PROJECT_ICONS: Record<ProjectKind, string> = {
+  // Project tiles (scripts/file-icons/), distinct from the source files of the language.
+  'c-sharp': 'project-csharp',
+  'f-sharp': 'project-fsharp',
+  'visual-basic': 'project-vb',
+  other: 'project-generic',
 };
 
 /** Icon of a row (name of a Material Icon Theme icon). */

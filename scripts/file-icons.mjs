@@ -41,6 +41,21 @@ infrastructure tools build public resources i18n locales hooks store utils helpe
 middleware database db data templates environments e2e mocks`.split(/\s+/);
 
 /** Icon of a key in a map of the manifest, also for its light theme variant. */
+// Baku's own icons (scripts/file-icons/*.svg, MIT): project files and project rows get a
+// project tile, distinct from source files (`.cs` keeps the C# mark of Material Icon Theme).
+const CUSTOM = {
+  csproj: 'project-csharp',
+  fsproj: 'project-fsharp',
+  vbproj: 'project-vb',
+  esproj: 'project-generic',
+  sqlproj: 'project-generic',
+  njsproj: 'project-generic',
+  shproj: 'project-generic',
+  vcxproj: 'project-generic',
+  proj: 'project-generic',
+};
+const customDir = join(root, 'scripts/file-icons');
+
 const pick = (section, key) => ({
   dark: manifest[section]?.[key],
   light: manifest.light?.[section]?.[key],
@@ -62,6 +77,7 @@ for (const ext of EXTENSIONS) {
   // Some extensions are only known by their language (`cs` → csharp).
   record('extensions', ext, icon.dark ? icon : pick('languageIds', ext));
 }
+for (const [ext, icon] of Object.entries(CUSTOM)) map.extensions[ext] = icon;
 for (const name of FILE_NAMES) record('fileNames', name, pick('fileNames', name));
 for (const name of FOLDER_NAMES) {
   record('folders', name, pick('folderNames', name));
@@ -71,6 +87,8 @@ for (const name of FOLDER_NAMES) {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const files = new Set(readdirSync(join(pkg, 'icons')));
+for (const icon of new Set(Object.values(CUSTOM)))
+  copyFileSync(join(customDir, `${icon}.svg`), join(out, `${icon}.svg`));
 for (const icon of used) {
   const path = manifest.iconDefinitions[icon]?.iconPath;
   const file = path?.split('/').pop();
