@@ -12,4 +12,6 @@ const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
 
 export const demoBackend: Backend = {
   appInfo: async () => structuredClone(info),
+  // No-op in the browser: the browser's own zoom (Ctrl +) plays that role.
+  setZoom: async () => {},
 };

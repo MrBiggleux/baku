@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import type { AppInfo } from '../types';
 import type { Backend } from './index';
 
@@ -9,4 +10,6 @@ import type { Backend } from './index';
  */
 export const tauriBackend: Backend = {
   appInfo: () => invoke<AppInfo>('app_info'),
+  // Webview zoom (permission `core:webview:allow-set-webview-zoom`, capabilities/default.json).
+  setZoom: (scale) => getCurrentWebview().setZoom(scale),
 };

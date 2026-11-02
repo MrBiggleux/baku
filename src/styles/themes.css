@@ -1,0 +1,978 @@
+/*
+ * Themes of Baku (from Gitsune ae9906a `src/styles/themes.css`; differences: Baku palettes
+ * instead of Gitsune's, Visual Studio palettes from Makeneko 08ae795, editor token and chrome
+ * colours for every palette, no `--source-*`). A palette (`data-palette`: surfaces, text,
+ * accent, syntax and editor colours) and its family (`data-kind`, light or dark: tab groups,
+ * file icons, native controls). Set on <html> by hooks/useTheme.ts, and on the previews of the
+ * settings, hence attribute selectors rather than `:root`. The list of the themes (name,
+ * family) is in lib/themes.ts; lib/themes.test.ts checks that every palette defines every
+ * variable below and the contrasts of the high contrast and Baku palettes.
+ *
+ * Variables of a palette:
+ *   --bg, --bg-elev, --bg-elev-2, --bg-hover  background, panels, fields and cards, hover
+ *   --border, --border-strong                 borders
+ *   --text, --text-muted, --text-faint        main, secondary and discreet text
+ *   --highlight, --highlight-text             search result
+ *   --accent                                  default accent (a setting replaces it)
+ *   --on-accent, --on-error                   text on the accent, on an error
+ *   --error, --warn, --info, --ok             states
+ *   --syn-*                                   syntax colours (TextMate scopes, editor and diffs):
+ *     keyword, control (flow keywords), string, number, comment, type, interface, struct,
+ *     enum, function, method, variable, parameter, property, namespace, operator,
+ *     punctuation, tag, attribute, constant, regexp, escape, deprecated (struck through by
+ *     the editor), key (JSON / YAML keys), path
+ *   --editor-*                                editor chrome: bg, line-highlight, selection,
+ *     gutter, line-number, cursor, whitespace, indent-guide, bracket-match
+ * Variables of a family: --tg-* (tab groups), --lane-* (branches), --ft-* (file icons),
+ * --row-alt, --shadow.
+ */
+
+/* Dark family (default, before the theme is applied). */
+:root,
+[data-kind='dark'] {
+  --row-alt: rgba(255, 255, 255, 0.018);
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  /* Tab groups: colours of the Chromium browsers (dark theme). */
+  --tg-grey: #dadce0;
+  --tg-blue: #8ab4f8;
+  --tg-red: #f28b82;
+  --tg-yellow: #fdd663;
+  --tg-green: #81c995;
+  --tg-pink: #ff8bcb;
+  --tg-purple: #c58af9;
+  --tg-cyan: #78d9ec;
+  --tg-orange: #fcad70;
+  --tg-text: #202124;
+  /* Branches of the commit graph. */
+  --lane-0: #4fc3f7;
+  --lane-1: #ff8a65;
+  --lane-2: #aed581;
+  --lane-3: #ba68c8;
+  --lane-4: #ffd54f;
+  --lane-5: #4db6ac;
+  --lane-6: #f06292;
+  --lane-7: #7986cb;
+  --lane-8: #dce775;
+  --lane-9: #a1887f;
+  /* File icons: usual colours of the languages. */
+  --ft-blue: #6aa8f0;
+  --ft-cyan: #56c8d8;
+  --ft-green: #8bc77b;
+  --ft-yellow: #e8c552;
+  --ft-orange: #f0965a;
+  --ft-red: #ec6f6f;
+  --ft-pink: #ef82b4;
+  --ft-purple: #b18cf0;
+  --ft-grey: #8a92a6;
+  --on-accent: #fff;
+  --on-error: #fff;
+  color-scheme: dark;
+}
+
+[data-kind='light'] {
+  --row-alt: rgba(15, 23, 42, 0.025);
+  --shadow: 0 12px 40px rgba(15, 23, 42, 0.14);
+  --tg-grey: #5f6368;
+  --tg-blue: #1a73e8;
+  --tg-red: #d93025;
+  --tg-yellow: #e37400;
+  --tg-green: #1e8e3e;
+  --tg-pink: #d01884;
+  --tg-purple: #9334e6;
+  --tg-cyan: #007b83;
+  --tg-orange: #fa7b17;
+  --tg-text: #ffffff;
+  --lane-0: #0288d1;
+  --lane-1: #e64a19;
+  --lane-2: #558b2f;
+  --lane-3: #8e24aa;
+  --lane-4: #f9a825;
+  --lane-5: #00897b;
+  --lane-6: #d81b60;
+  --lane-7: #3949ab;
+  --lane-8: #9e9d24;
+  --lane-9: #6d4c41;
+  --ft-blue: #2f74d0;
+  --ft-cyan: #0a8a9e;
+  --ft-green: #3c8a2e;
+  --ft-yellow: #b58a00;
+  --ft-orange: #d0661c;
+  --ft-red: #cc3d3d;
+  --ft-pink: #c8407e;
+  --ft-purple: #7d4fd0;
+  --ft-grey: #6b7285;
+  --on-accent: #fff;
+  --on-error: #fff;
+  color-scheme: light;
+}
+
+/* ── Dark themes ──────────────────────────────────────────────────────────── */
+
+:root,
+[data-palette='baku-dark'] {
+  --bg: #12111a;
+  --bg-elev: #191723;
+  --bg-elev-2: #201e2c;
+  --bg-hover: #282537;
+  --border: #2a2738;
+  --border-strong: #3a3650;
+  --text: #e6e3f0;
+  --text-muted: #a29cb8;
+  --text-faint: #79738f;
+  --highlight: #f5d76e;
+  --highlight-text: #1a1a1a;
+  /* Accent: lavender, between the two of the icon (public/baku.svg); dark text on it. */
+  --accent: #9b7bea;
+  --on-accent: #14111f;
+  --error: #f0707e;
+  --on-error: #14111f;
+  --warn: #f0b450;
+  --info: #6aa8ff;
+  --ok: #4cc38a;
+  --syn-keyword: #b69cff;
+  --syn-control: #e58bd8;
+  --syn-string: #8fd6a6;
+  --syn-number: #f2a670;
+  --syn-comment: #8a84a3;
+  --syn-type: #5fd0c8;
+  --syn-interface: #8fe3d6;
+  --syn-struct: #6cc9b0;
+  --syn-enum: #e8c46a;
+  --syn-function: #86b4ff;
+  --syn-method: #86b4ff;
+  --syn-variable: #e6e3f0;
+  --syn-parameter: #f0b8a0;
+  --syn-property: #9bd7ff;
+  --syn-namespace: #c9c3dc;
+  --syn-operator: #b9b3cc;
+  --syn-punctuation: #a29cb8;
+  --syn-tag: #ff8fa3;
+  --syn-attribute: #f0c674;
+  --syn-constant: #f2a670;
+  --syn-regexp: #ef8f8f;
+  --syn-escape: #ffb86c;
+  --syn-deprecated: #a29cb8;
+  --syn-key: #c7b3ff;
+  --syn-path: #7fc7e8;
+  --editor-bg: #12111a;
+  --editor-line-highlight: #1c1a28;
+  --editor-selection: #3a3160;
+  --editor-gutter: #12111a;
+  --editor-line-number: #5e5878;
+  --editor-cursor: #b69cff;
+  --editor-whitespace: #3a3650;
+  --editor-indent-guide: #262336;
+  --editor-bracket-match: #3d3560;
+}
+
+/* Darcula: the dark theme of the JetBrains IDEs (IntelliJ, Rider); editor tokens as its colour scheme. */
+[data-palette='darcula'] {
+  --bg: #2b2b2b;
+  --bg-elev: #313335;
+  --bg-elev-2: #3c3f41;
+  --bg-hover: #4b4f52;
+  --border: #4a4d50;
+  --border-strong: #5e6164;
+  --text: #bbbbbb;
+  --text-muted: #9a9a9a;
+  --text-faint: #7c7c7c;
+  --highlight: #32593d;
+  --highlight-text: #e6e6e6;
+  --accent: #4a88c7;
+  --error: #ff6b68;
+  --warn: #e0a84e;
+  --info: #749fc0;
+  --ok: #85a373;
+  --row-alt: rgba(255, 255, 255, 0.022);
+  --syn-keyword: #cc7832;
+  --syn-control: #cc7832;
+  --syn-string: #6a8759;
+  --syn-number: #6897bb;
+  --syn-comment: #808080;
+  --syn-type: #a9b7c6;
+  --syn-interface: #a9b7c6;
+  --syn-struct: #a9b7c6;
+  --syn-enum: #a9b7c6;
+  --syn-function: #ffc66d;
+  --syn-method: #ffc66d;
+  --syn-variable: #a9b7c6;
+  --syn-parameter: #a9b7c6;
+  --syn-property: #9876aa;
+  --syn-namespace: #a9b7c6;
+  --syn-operator: #a9b7c6;
+  --syn-punctuation: #cc7832;
+  --syn-tag: #e8bf6a;
+  --syn-attribute: #bababa;
+  --syn-constant: #9876aa;
+  --syn-regexp: #6a8759;
+  --syn-escape: #cc7832;
+  --syn-deprecated: #a9b7c6;
+  --syn-key: #9876aa;
+  --syn-path: #8fa9c4;
+  --editor-bg: #2b2b2b;
+  --editor-line-highlight: #323232;
+  --editor-selection: #214283;
+  --editor-gutter: #313335;
+  --editor-line-number: #606366;
+  --editor-cursor: #bbbbbb;
+  --editor-whitespace: #505050;
+  --editor-indent-guide: #393939;
+  --editor-bracket-match: #3b514d;
+}
+
+/* One Dark: the dark theme of Atom, taken up by VS Code. */
+[data-palette='one-dark'] {
+  --bg: #282c34;
+  --bg-elev: #21252b;
+  --bg-elev-2: #2c313a;
+  --bg-hover: #333842;
+  --border: #181a1f;
+  --border-strong: #3e4451;
+  --text: #d7dae0;
+  --text-muted: #9da5b4;
+  --text-faint: #6f7581;
+  --highlight: #e5c07b;
+  --highlight-text: #282c34;
+  --accent: #61afef;
+  --error: #e17079;
+  --warn: #d19a66;
+  --info: #61afef;
+  --ok: #98c379;
+  --syn-keyword: #c678dd;
+  --syn-control: #c678dd;
+  --syn-string: #98c379;
+  --syn-number: #d19a66;
+  --syn-comment: #7f848e;
+  --syn-type: #e5c07b;
+  --syn-interface: #e5c07b;
+  --syn-struct: #e5c07b;
+  --syn-enum: #e5c07b;
+  --syn-function: #61afef;
+  --syn-method: #61afef;
+  --syn-variable: #e06c75;
+  --syn-parameter: #e06c75;
+  --syn-property: #e06c75;
+  --syn-namespace: #e5c07b;
+  --syn-operator: #56b6c2;
+  --syn-punctuation: #abb2bf;
+  --syn-tag: #e06c75;
+  --syn-attribute: #d19a66;
+  --syn-constant: #d19a66;
+  --syn-regexp: #56b6c2;
+  --syn-escape: #56b6c2;
+  --syn-deprecated: #abb2bf;
+  --syn-key: #e06c75;
+  --syn-path: #56b6c2;
+  --editor-bg: #282c34;
+  --editor-line-highlight: #2c313c;
+  --editor-selection: #3e4451;
+  --editor-gutter: #282c34;
+  --editor-line-number: #495162;
+  --editor-cursor: #528bff;
+  --editor-whitespace: #3b4048;
+  --editor-indent-guide: #3b4048;
+  --editor-bracket-match: #515a6b;
+}
+
+/* Nord: arctic blues. */
+[data-palette='nord'] {
+  --bg: #2e3440;
+  --bg-elev: #3b4252;
+  --bg-elev-2: #343a47;
+  --bg-hover: #434c5e;
+  --border: #434c5e;
+  --border-strong: #4c566a;
+  --text: #eceff4;
+  --text-muted: #b4bccb;
+  --text-faint: #808da5;
+  --highlight: #ebcb8b;
+  --highlight-text: #2e3440;
+  --accent: #88c0d0;
+  --on-accent: #2e3440;
+  --error: #d89fa5;
+  --warn: #daa08e;
+  --info: #97b1cc;
+  --ok: #a3be8c;
+  --syn-keyword: #81a1c1;
+  --syn-control: #81a1c1;
+  --syn-string: #a3be8c;
+  --syn-number: #b48ead;
+  --syn-comment: #7b88a1;
+  --syn-type: #8fbcbb;
+  --syn-interface: #8fbcbb;
+  --syn-struct: #8fbcbb;
+  --syn-enum: #8fbcbb;
+  --syn-function: #88c0d0;
+  --syn-method: #88c0d0;
+  --syn-variable: #d8dee9;
+  --syn-parameter: #d8dee9;
+  --syn-property: #d8dee9;
+  --syn-namespace: #8fbcbb;
+  --syn-operator: #81a1c1;
+  --syn-punctuation: #eceff4;
+  --syn-tag: #81a1c1;
+  --syn-attribute: #8fbcbb;
+  --syn-constant: #81a1c1;
+  --syn-regexp: #ebcb8b;
+  --syn-escape: #ebcb8b;
+  --syn-deprecated: #d8dee9;
+  --syn-key: #8fbcbb;
+  --syn-path: #98b0cd;
+  --editor-bg: #2e3440;
+  --editor-line-highlight: #3b4252;
+  --editor-selection: #434c5e;
+  --editor-gutter: #2e3440;
+  --editor-line-number: #4c566a;
+  --editor-cursor: #d8dee9;
+  --editor-whitespace: #4c566a;
+  --editor-indent-guide: #3b4252;
+  --editor-bracket-match: #4c566a;
+}
+
+/* Solarized dark. */
+[data-palette='solarized-dark'] {
+  --bg: #002b36;
+  --bg-elev: #073642;
+  --bg-elev-2: #04313c;
+  --bg-hover: #0d4351;
+  --border: #0e4452;
+  --border-strong: #1a5463;
+  --text: #c0cbcb;
+  --text-muted: #93a1a1;
+  --text-faint: #6c8288;
+  --highlight: #b58900;
+  --highlight-text: #002b36;
+  --accent: #268bd2;
+  --error: #e87674;
+  --warn: #eb7848;
+  --info: #479fde;
+  --ok: #8da200;
+  --syn-keyword: #859900;
+  --syn-control: #859900;
+  --syn-string: #2aa198;
+  --syn-number: #d33682;
+  --syn-comment: #586e75;
+  --syn-type: #b58900;
+  --syn-interface: #b58900;
+  --syn-struct: #b58900;
+  --syn-enum: #b58900;
+  --syn-function: #268bd2;
+  --syn-method: #268bd2;
+  --syn-variable: #268bd2;
+  --syn-parameter: #839496;
+  --syn-property: #839496;
+  --syn-namespace: #b58900;
+  --syn-operator: #859900;
+  --syn-punctuation: #839496;
+  --syn-tag: #268bd2;
+  --syn-attribute: #93a1a1;
+  --syn-constant: #cb4b16;
+  --syn-regexp: #dc322f;
+  --syn-escape: #dc322f;
+  --syn-deprecated: #839496;
+  --syn-key: #6c71c4;
+  --syn-path: #93a1a1;
+  --editor-bg: #002b36;
+  --editor-line-highlight: #073642;
+  --editor-selection: #274642;
+  --editor-gutter: #002b36;
+  --editor-line-number: #566c74;
+  --editor-cursor: #d30102;
+  --editor-whitespace: #284f59;
+  --editor-indent-guide: #0e4452;
+  --editor-bracket-match: #2d5a63;
+}
+
+/* GitHub dark (Primer). */
+[data-palette='github-dark'] {
+  --bg: #0d1117;
+  --bg-elev: #161b22;
+  --bg-elev-2: #1c2128;
+  --bg-hover: #262c36;
+  --border: #30363d;
+  --border-strong: #3d444d;
+  --text: #e6edf3;
+  --text-muted: #9198a1;
+  --text-faint: #6e7681;
+  --highlight: #d29922;
+  --highlight-text: #0d1117;
+  --accent: #2f81f7;
+  --error: #f85149;
+  --warn: #d29922;
+  --info: #58a6ff;
+  --ok: #3fb950;
+  --syn-keyword: #ff7b72;
+  --syn-control: #ff7b72;
+  --syn-string: #a5d6ff;
+  --syn-number: #79c0ff;
+  --syn-comment: #8b949e;
+  --syn-type: #ffa657;
+  --syn-interface: #ffa657;
+  --syn-struct: #ffa657;
+  --syn-enum: #ffa657;
+  --syn-function: #d2a8ff;
+  --syn-method: #d2a8ff;
+  --syn-variable: #e6edf3;
+  --syn-parameter: #ffa657;
+  --syn-property: #79c0ff;
+  --syn-namespace: #ffa657;
+  --syn-operator: #ff7b72;
+  --syn-punctuation: #e6edf3;
+  --syn-tag: #7ee787;
+  --syn-attribute: #79c0ff;
+  --syn-constant: #79c0ff;
+  --syn-regexp: #a5d6ff;
+  --syn-escape: #7ee787;
+  --syn-deprecated: #ffa198;
+  --syn-key: #7ee787;
+  --syn-path: #a5d6ff;
+  --editor-bg: #0d1117;
+  --editor-line-highlight: #161b22;
+  --editor-selection: #264f78;
+  --editor-gutter: #0d1117;
+  --editor-line-number: #6e7681;
+  --editor-cursor: #2f81f7;
+  --editor-whitespace: #484f58;
+  --editor-indent-guide: #21262d;
+  --editor-bracket-match: #105357;
+}
+
+/* Visual Studio dark (2022): editor tokens of its C# and HTML classifications. */
+[data-palette='vs-dark'] {
+  --bg: #1f1f1f;
+  --bg-elev: #252526;
+  --bg-elev-2: #2d2d30;
+  --bg-hover: #3e3e42;
+  --border: #333337;
+  --border-strong: #46464c;
+  --text: #f1f1f1;
+  --text-muted: #b4b4b4;
+  --text-faint: #858585;
+  --highlight: #653306;
+  --highlight-text: #f1f1f1;
+  --accent: #3794ff;
+  --error: #f14c4c;
+  --warn: #d7ba7d;
+  --info: #3794ff;
+  --ok: #57a64a;
+  --syn-keyword: #569cd6;
+  --syn-control: #d8a0df;
+  --syn-string: #d69d85;
+  --syn-number: #b5cea8;
+  --syn-comment: #57a64a;
+  --syn-type: #4ec9b0;
+  --syn-interface: #b8d7a3;
+  --syn-struct: #86c691;
+  --syn-enum: #b8d7a3;
+  --syn-function: #dcdcaa;
+  --syn-method: #dcdcaa;
+  --syn-variable: #9cdcfe;
+  --syn-parameter: #9cdcfe;
+  --syn-property: #dcdcdc;
+  --syn-namespace: #dcdcdc;
+  --syn-operator: #b4b4b4;
+  --syn-punctuation: #b4b4b4;
+  --syn-tag: #569cd6;
+  --syn-attribute: #9cdcfe;
+  --syn-constant: #b8d7a3;
+  --syn-regexp: #d69d85;
+  --syn-escape: #ffd68f;
+  --syn-deprecated: #dcdcdc;
+  --syn-key: #9cdcfe;
+  --syn-path: #d69d85;
+  --editor-bg: #1e1e1e;
+  --editor-line-highlight: #282828;
+  --editor-selection: #264f78;
+  --editor-gutter: #1e1e1e;
+  --editor-line-number: #2b91af;
+  --editor-cursor: #dcdcdc;
+  --editor-whitespace: #404040;
+  --editor-indent-guide: #404040;
+  --editor-bracket-match: #0e4583;
+}
+
+/* ── Light themes ─────────────────────────────────────────────────────────── */
+
+[data-palette='baku-light'] {
+  --bg: #f7f6fb;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f0eef7;
+  --bg-hover: #e8e5f3;
+  --border: #e2def0;
+  --border-strong: #cbc5de;
+  --text: #1d1a2b;
+  --text-muted: #5c5672;
+  --text-faint: #7d7792;
+  --highlight: #fde68a;
+  --highlight-text: #1a1a1a;
+  /* Accent: the lavender of Baku dark, darker to stay readable as text and under white text. */
+  --accent: #6a4bcf;
+  --error: #d42f3f;
+  --warn: #b26a00;
+  --info: #2f6fde;
+  --ok: #1f8a4c;
+  --syn-keyword: #6a3fd1;
+  --syn-control: #a8327a;
+  --syn-string: #1b7a4c;
+  --syn-number: #b4520a;
+  --syn-comment: #6f6985;
+  --syn-type: #0f7480;
+  --syn-interface: #127a6a;
+  --syn-struct: #0d7462;
+  --syn-enum: #8a6200;
+  --syn-function: #2457c5;
+  --syn-method: #2457c5;
+  --syn-variable: #1d1a2b;
+  --syn-parameter: #9b3d6e;
+  --syn-property: #1f5f99;
+  --syn-namespace: #4f4866;
+  --syn-operator: #4f4866;
+  --syn-punctuation: #5c5672;
+  --syn-tag: #b42350;
+  --syn-attribute: #8a5a00;
+  --syn-constant: #b4520a;
+  --syn-regexp: #b8332f;
+  --syn-escape: #a35a00;
+  --syn-deprecated: #6f6985;
+  --syn-key: #8a3fb0;
+  --syn-path: #2b6f99;
+  --editor-bg: #ffffff;
+  --editor-line-highlight: #f3f1fa;
+  --editor-selection: #ddd5f7;
+  --editor-gutter: #ffffff;
+  --editor-line-number: #8b85a3;
+  --editor-cursor: #6a4bcf;
+  --editor-whitespace: #d6d1e6;
+  --editor-indent-guide: #e8e4f2;
+  --editor-bracket-match: #dcd3f7;
+}
+
+/* IntelliJ Light: the light theme of the JetBrains IDEs; editor tokens as its colour scheme. */
+[data-palette='intellij-light'] {
+  --bg: #ffffff;
+  --bg-elev: #f7f8fa;
+  --bg-elev-2: #f2f3f5;
+  --bg-hover: #e8eaf0;
+  --border: #ebecf0;
+  --border-strong: #c9ccd6;
+  --text: #1e1f22;
+  --text-muted: #5e626e;
+  --text-faint: #8c909c;
+  --highlight: #f2e6a7;
+  --highlight-text: #1e1f22;
+  --accent: #3574f0;
+  --error: #d82d3e;
+  --warn: #9e6603;
+  --info: #2569ef;
+  --ok: #1e8339;
+  --syn-keyword: #0033b3;
+  --syn-control: #0033b3;
+  --syn-string: #067d17;
+  --syn-number: #1750eb;
+  --syn-comment: #8c8c8c;
+  --syn-type: #080808;
+  --syn-interface: #080808;
+  --syn-struct: #080808;
+  --syn-enum: #080808;
+  --syn-function: #00627a;
+  --syn-method: #00627a;
+  --syn-variable: #080808;
+  --syn-parameter: #080808;
+  --syn-property: #871094;
+  --syn-namespace: #080808;
+  --syn-operator: #080808;
+  --syn-punctuation: #080808;
+  --syn-tag: #0033b3;
+  --syn-attribute: #174ad4;
+  --syn-constant: #871094;
+  --syn-regexp: #067d17;
+  --syn-escape: #0037a6;
+  --syn-deprecated: #080808;
+  --syn-key: #871094;
+  --syn-path: #3a6e8f;
+  --editor-bg: #ffffff;
+  --editor-line-highlight: #fcfaed;
+  --editor-selection: #a6d2ff;
+  --editor-gutter: #ffffff;
+  --editor-line-number: #aeb3c2;
+  --editor-cursor: #000000;
+  --editor-whitespace: #adadad;
+  --editor-indent-guide: #e0e0e0;
+  --editor-bracket-match: #93d9d9;
+}
+
+/* GitHub light (Primer). */
+[data-palette='github-light'] {
+  --bg: #f6f8fa;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f0f3f6;
+  --bg-hover: #e8ecf0;
+  --border: #d8dee4;
+  --border-strong: #afb8c1;
+  --text: #1f2328;
+  --text-muted: #59636e;
+  --text-faint: #818b98;
+  --highlight: #fff3a3;
+  --highlight-text: #1f2328;
+  --accent: #0969da;
+  --error: #cf222e;
+  --warn: #bc4c00;
+  --info: #0969da;
+  --ok: #1a7f37;
+  --syn-keyword: #cf222e;
+  --syn-control: #cf222e;
+  --syn-string: #0a3069;
+  --syn-number: #0550ae;
+  --syn-comment: #6e7781;
+  --syn-type: #953800;
+  --syn-interface: #953800;
+  --syn-struct: #953800;
+  --syn-enum: #953800;
+  --syn-function: #8250df;
+  --syn-method: #8250df;
+  --syn-variable: #1f2328;
+  --syn-parameter: #953800;
+  --syn-property: #0550ae;
+  --syn-namespace: #953800;
+  --syn-operator: #cf222e;
+  --syn-punctuation: #1f2328;
+  --syn-tag: #116329;
+  --syn-attribute: #0550ae;
+  --syn-constant: #0550ae;
+  --syn-regexp: #0a3069;
+  --syn-escape: #116329;
+  --syn-deprecated: #82071e;
+  --syn-key: #116329;
+  --syn-path: #0a3069;
+  --editor-bg: #ffffff;
+  --editor-line-highlight: #f6f8fa;
+  --editor-selection: #cee1f8;
+  --editor-gutter: #ffffff;
+  --editor-line-number: #8c959f;
+  --editor-cursor: #0969da;
+  --editor-whitespace: #afb8c1;
+  --editor-indent-guide: #d0d7de;
+  --editor-bracket-match: #cdf3d5;
+}
+
+/* Solarized light. */
+[data-palette='solarized-light'] {
+  --bg: #f5efdc;
+  --bg-elev: #fdf6e3;
+  --bg-elev-2: #eee8d5;
+  --bg-hover: #e8e1cc;
+  --border: #e2dbc4;
+  --border-strong: #cfc7ae;
+  --text: #3c4f55;
+  --text-muted: #5c7076;
+  --text-faint: #7b8d8f;
+  --highlight: #f0d77a;
+  --highlight-text: #073642;
+  --accent: #268bd2;
+  --error: #d22623;
+  --warn: #ac5400;
+  --info: #1f71ab;
+  --ok: #647400;
+  --syn-keyword: #859900;
+  --syn-control: #859900;
+  --syn-string: #2aa198;
+  --syn-number: #d33682;
+  --syn-comment: #93a1a1;
+  --syn-type: #b58900;
+  --syn-interface: #b58900;
+  --syn-struct: #b58900;
+  --syn-enum: #b58900;
+  --syn-function: #268bd2;
+  --syn-method: #268bd2;
+  --syn-variable: #268bd2;
+  --syn-parameter: #657b83;
+  --syn-property: #657b83;
+  --syn-namespace: #b58900;
+  --syn-operator: #859900;
+  --syn-punctuation: #657b83;
+  --syn-tag: #268bd2;
+  --syn-attribute: #93a1a1;
+  --syn-constant: #cb4b16;
+  --syn-regexp: #dc322f;
+  --syn-escape: #dc322f;
+  --syn-deprecated: #657b83;
+  --syn-key: #6c71c4;
+  --syn-path: #4f6a70;
+  --editor-bg: #fdf6e3;
+  --editor-line-highlight: #eee8d5;
+  --editor-selection: #dfd8c0;
+  --editor-gutter: #fdf6e3;
+  --editor-line-number: #93a1a1;
+  --editor-cursor: #657b83;
+  --editor-whitespace: #d3cbb7;
+  --editor-indent-guide: #e4ddc8;
+  --editor-bracket-match: #d6cfb8;
+}
+
+/* Visual Studio light (2022): editor tokens of its C# and HTML classifications. */
+[data-palette='vs-light'] {
+  --bg: #eeeef2;
+  --bg-elev: #f5f5f5;
+  --bg-elev-2: #ffffff;
+  --bg-hover: #c9def5;
+  --border: #cccedb;
+  --border-strong: #a9abb8;
+  --text: #1e1e1e;
+  --text-muted: #555555;
+  --text-faint: #858585;
+  --highlight: #f5cc84;
+  --highlight-text: #1e1e1e;
+  --accent: #007acc;
+  --error: #e51400;
+  --warn: #9c6500;
+  --info: #1a85ff;
+  --ok: #388a34;
+  --syn-keyword: #0000ff;
+  --syn-control: #8f08c4;
+  --syn-string: #a31515;
+  --syn-number: #098658;
+  --syn-comment: #008000;
+  --syn-type: #2b91af;
+  --syn-interface: #2b91af;
+  --syn-struct: #2b91af;
+  --syn-enum: #2b91af;
+  --syn-function: #74531f;
+  --syn-method: #74531f;
+  --syn-variable: #1f377f;
+  --syn-parameter: #1f377f;
+  --syn-property: #000000;
+  --syn-namespace: #000000;
+  --syn-operator: #000000;
+  --syn-punctuation: #000000;
+  --syn-tag: #800000;
+  --syn-attribute: #ff0000;
+  --syn-constant: #0070c1;
+  --syn-regexp: #811f3f;
+  --syn-escape: #b776fb;
+  --syn-deprecated: #000000;
+  --syn-key: #001080;
+  --syn-path: #a31515;
+  --editor-bg: #ffffff;
+  --editor-line-highlight: #f5f5f5;
+  --editor-selection: #add6ff;
+  --editor-gutter: #ffffff;
+  --editor-line-number: #2b91af;
+  --editor-cursor: #000000;
+  --editor-whitespace: #bfbfbf;
+  --editor-indent-guide: #d3d3d3;
+  --editor-bracket-match: #dbe0cc;
+}
+
+/*
+ * Colours derived from the accent, computed again on every element carrying a palette
+ * (otherwise a preview would inherit those of the current theme).
+ */
+[data-palette] {
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-strong: color-mix(in srgb, var(--accent) 80%, white);
+  /* Diffs: added / removed lines, derived from --ok and --error. */
+  --diff-add: color-mix(in srgb, var(--ok) 15%, transparent);
+  --diff-add-strong: color-mix(in srgb, var(--ok) 32%, transparent);
+  --diff-del: color-mix(in srgb, var(--error) 15%, transparent);
+  --diff-del-strong: color-mix(in srgb, var(--error) 32%, transparent);
+  --modified: var(--warn);
+}
+[data-kind='light'] {
+  --accent-strong: color-mix(in srgb, var(--accent) 85%, black);
+}
+
+/* ── High contrast (accessibility) ────────────────────────────────────────
+ * After the derived colours, which they strengthen. Text at 7:1 at least on the background
+ * (WCAG AAA), syntax colours at 4.5:1 on every surface and on the editor, borders and
+ * branches at 3:1 at least, keyboard focus always drawn. The accent of the theme is imposed
+ * (hooks/useTheme.ts ignores the one of the settings): it is chosen to stay readable with
+ * --on-accent.
+ */
+
+[data-palette='high-contrast-dark'] {
+  --bg: #000000;
+  --bg-elev: #0b0b0b;
+  --bg-elev-2: #161616;
+  --bg-hover: #26323f;
+  --border: #8c8c8c;
+  --border-strong: #d0d0d0;
+  --text: #ffffff;
+  --text-muted: #e6e6e6;
+  --text-faint: #c2c2c2;
+  --highlight: #ffff00;
+  --highlight-text: #000000;
+  --accent: #ffc83d;
+  --on-accent: #000000;
+  --error: #ff7a7a;
+  --on-error: #000000;
+  --warn: #ffb347;
+  --info: #7cc4ff;
+  --ok: #5ef08a;
+  --row-alt: rgba(255, 255, 255, 0.06);
+  --shadow: 0 0 0 1px var(--border-strong);
+  --syn-keyword: #d7a8ff;
+  --syn-control: #ffa8f0;
+  --syn-string: #7ef0a0;
+  --syn-number: #8fd0ff;
+  --syn-comment: #c2c2c2;
+  --syn-type: #ffe066;
+  --syn-interface: #a6f0e0;
+  --syn-struct: #7fe5d0;
+  --syn-enum: #ffd38a;
+  --syn-function: #9ecbff;
+  --syn-method: #9ecbff;
+  --syn-variable: #ffffff;
+  --syn-parameter: #ffc9a8;
+  --syn-property: #b3e5ff;
+  --syn-namespace: #e6e6e6;
+  --syn-operator: #ffffff;
+  --syn-punctuation: #e6e6e6;
+  --syn-tag: #7cc4ff;
+  --syn-attribute: #ffd27a;
+  --syn-constant: #ffb27a;
+  --syn-regexp: #ff9a9a;
+  --syn-escape: #ffd27a;
+  --syn-deprecated: #c2c2c2;
+  --syn-key: #ff9ee0;
+  --syn-path: #8ee6f0;
+  --editor-bg: #000000;
+  --editor-line-highlight: #1a1a1a;
+  --editor-selection: #1c3a5c;
+  --editor-gutter: #000000;
+  --editor-line-number: #c2c2c2;
+  --editor-cursor: #ffffff;
+  --editor-whitespace: #6b6b6b;
+  --editor-indent-guide: #5a5a5a;
+  --editor-bracket-match: #3d3d3d;
+  --lane-0: #4fc3f7;
+  --lane-1: #ff8a65;
+  --lane-2: #aed581;
+  --lane-3: #ce93d8;
+  --lane-4: #ffd54f;
+  --lane-5: #4dd0c1;
+  --lane-6: #f48fb1;
+  --lane-7: #9fa8da;
+  --lane-8: #e6ee9c;
+  --lane-9: #bcaaa4;
+}
+
+[data-palette='high-contrast-light'] {
+  --bg: #ffffff;
+  --bg-elev: #f2f2f2;
+  --bg-elev-2: #ffffff;
+  --bg-hover: #dce8f7;
+  --border: #6b6b6b;
+  --border-strong: #000000;
+  --text: #000000;
+  --text-muted: #1f1f1f;
+  --text-faint: #424242;
+  --highlight: #ffe600;
+  --highlight-text: #000000;
+  --accent: #0040b0;
+  --on-accent: #ffffff;
+  --error: #b00020;
+  --on-error: #ffffff;
+  --warn: #8a4b00;
+  --info: #0050c0;
+  --ok: #006b21;
+  --row-alt: rgba(0, 0, 0, 0.045);
+  --shadow: 0 0 0 1px var(--border-strong);
+  --syn-keyword: #6200a8;
+  --syn-control: #9a0058;
+  --syn-string: #005f20;
+  --syn-number: #0040b0;
+  --syn-comment: #4a4a4a;
+  --syn-type: #7a4a00;
+  --syn-interface: #006050;
+  --syn-struct: #005a4a;
+  --syn-enum: #6b4a00;
+  --syn-function: #00509e;
+  --syn-method: #00509e;
+  --syn-variable: #000000;
+  --syn-parameter: #8a2b00;
+  --syn-property: #003f7a;
+  --syn-namespace: #2a2a2a;
+  --syn-operator: #000000;
+  --syn-punctuation: #1f1f1f;
+  --syn-tag: #7a0030;
+  --syn-attribute: #6a3a00;
+  --syn-constant: #a33500;
+  --syn-regexp: #9a0000;
+  --syn-escape: #7a4a00;
+  --syn-deprecated: #4a4a4a;
+  --syn-key: #8a0060;
+  --syn-path: #005a66;
+  --editor-bg: #ffffff;
+  --editor-line-highlight: #f2f2f2;
+  --editor-selection: #cfe0f7;
+  --editor-gutter: #ffffff;
+  --editor-line-number: #424242;
+  --editor-cursor: #000000;
+  --editor-whitespace: #8a8a8a;
+  --editor-indent-guide: #9e9e9e;
+  --editor-bracket-match: #c4d6f0;
+  --lane-0: #0057b8;
+  --lane-1: #c43e00;
+  --lane-2: #1b7a1b;
+  --lane-3: #7b1fa2;
+  --lane-4: #8a6100;
+  --lane-5: #00796b;
+  --lane-6: #ad1457;
+  --lane-7: #283593;
+  --lane-8: #5d6b00;
+  --lane-9: #5d4037;
+  --ft-yellow: #7a5c00;
+  --ft-orange: #a34c0c;
+  --ft-cyan: #006a7a;
+  --ft-grey: #4f5566;
+  --tg-yellow: #a35400;
+  --tg-orange: #b34d00;
+}
+
+/* Selections, focus and diffs more marked than in the other themes. */
+[data-palette^='high-contrast'] {
+  --accent-soft: color-mix(in srgb, var(--accent) 32%, transparent);
+  --diff-add: color-mix(in srgb, var(--ok) 22%, transparent);
+  --diff-add-strong: color-mix(in srgb, var(--ok) 42%, transparent);
+  --diff-del: color-mix(in srgb, var(--error) 22%, transparent);
+  --diff-del-strong: color-mix(in srgb, var(--error) 42%, transparent);
+}
+
+/* ── Forced colours (Windows contrast themes) ─────────────────────────────
+ * Left alone, the browser forces its colours everywhere: diff backgrounds, syntax colours
+ * and selections disappear. `data-forced` (hooks/useTheme.ts): Baku takes over and draws
+ * with the system colours of the theme chosen in Windows (background, text, selection, mark),
+ * keeping those of the high contrast theme of the same family for what has no equivalent
+ * (syntax, branches, states).
+ */
+:root[data-forced='on'] {
+  forced-color-adjust: none;
+  --bg: Canvas;
+  --bg-elev: Canvas;
+  --bg-elev-2: Canvas;
+  --bg-hover: color-mix(in srgb, Highlight 22%, Canvas);
+  --border: color-mix(in srgb, CanvasText 60%, Canvas);
+  --border-strong: CanvasText;
+  --text: CanvasText;
+  --text-muted: CanvasText;
+  --text-faint: CanvasText;
+  --highlight: Mark;
+  --highlight-text: MarkText;
+  --accent: Highlight;
+  --on-accent: HighlightText;
+  --row-alt: transparent;
+  --editor-bg: Canvas;
+  --editor-gutter: Canvas;
+  --editor-line-highlight: Canvas;
+  --editor-selection: Highlight;
+  --editor-line-number: CanvasText;
+  --editor-cursor: CanvasText;
+  --editor-bracket-match: color-mix(in srgb, Highlight 30%, Canvas);
+}
+/* Disabled controls: the system colour meant for them rather than a transparency. */
+:root[data-forced='on'] :disabled {
+  opacity: 1;
+  border-color: GrayText;
+  background: Canvas;
+  color: GrayText;
+}

@@ -1,0 +1,47 @@
+/** Settings window: appearance and accessibility (from Gitsune and Makeneko). */
+export const settings = {
+  title: 'Réglages',
+  sections: {
+    appearance: 'Apparence',
+    accessibility: 'Accessibilité',
+  },
+  language: 'Langue',
+  languageDesc: 'Langue de l’interface ; le changement est immédiat.',
+  theme: 'Thème',
+  mode: 'Mode',
+  modeDesc: 'Le mode Système suit le réglage clair/sombre de l’OS.',
+  modeSystem: 'Système',
+  modeDark: 'Sombre',
+  modeLight: 'Clair',
+  darkThemes: 'Thèmes sombres',
+  lightThemes: 'Thèmes clairs',
+  accent: 'Couleur d’accent',
+  accentDesc: 'Boutons, sélection, focus.',
+  accentTheme: 'Celle du thème',
+  accentCustom: 'Couleur personnalisée',
+  accentHighContrast:
+    'Le thème à contraste élevé garde sa propre couleur d’accent, choisie pour rester lisible.',
+  systemContrast: 'Contraste élevé du système',
+  systemContrastDesc:
+    'Quand le système demande un contraste élevé (macOS : Augmenter le contraste ; Windows : thèmes de contraste), le thème à contraste élevé remplace celui choisi.',
+  systemContrastForced:
+    'Un thème de contraste de Windows est actif : Baku reprend ses couleurs (fond, texte, sélection) et suit son mode clair ou sombre. Désactivé, Windows impose ses couleurs à toute l’interface, au risque de perdre la coloration syntaxique.',
+  systemContrastOn:
+    'Le système demande un contraste élevé : le thème à contraste élevé est affiché à la place de celui choisi.',
+  density: 'Densité',
+  densityDesc: 'Hauteur des lignes des arborescences et des listes.',
+  densityCompact: 'Compacte',
+  densityNormal: 'Normale',
+  densityComfortable: 'Aérée',
+  codeFont: 'Police du code',
+  codeFontDesc: 'Éditeur, terminal et différences.',
+  codeFontSystem: 'Système (monospace)',
+  codeSize: 'Taille du code',
+  codeSizeValue: '{size} px',
+  textSize: 'Taille du texte',
+  textSizeDesc: 'Agrandit toute l’interface (texte, icônes, espacements).',
+  strongFocus: 'Focus renforcé',
+  strongFocusDesc: 'Contour épais autour de l’élément actif lors de la navigation au clavier.',
+  animations: 'Animations',
+  animationsDesc: 'Transitions de l’interface (désactivées aussi si le système le demande).',
+};

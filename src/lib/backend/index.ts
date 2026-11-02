@@ -10,6 +10,8 @@ import type { AppInfo } from '../types';
 export interface Backend {
   /** Version and platform of the application. */
   appInfo(): Promise<AppInfo>;
+  /** Zoom of the window (text size, an accessibility setting): 1 = 100 %. */
+  setZoom(scale: number): Promise<void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
