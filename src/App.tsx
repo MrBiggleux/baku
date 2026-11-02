@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { DragGhost } from './components/DragGhost';
 import { StartPage } from './components/StartPage';
 import { Dock } from './components/dock/Dock';
+import { StatusBar } from './components/shell/StatusBar';
+import { TitleBar } from './components/shell/TitleBar';
 import { useTheme } from './hooks/useTheme';
 import { useSettings } from './store/settings';
 
@@ -18,7 +20,13 @@ export function App() {
 
   return (
     <>
-      <Dock center={<StartPage />} />
+      <div className="shell">
+        <TitleBar />
+        <div className="shell-body">
+          <Dock center={<StartPage />} />
+        </div>
+        <StatusBar />
+      </div>
       <DragGhost />
     </>
   );

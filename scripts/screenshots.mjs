@@ -54,6 +54,8 @@ const scenarios = {
     await shot(page, 'shell-dark');
     await page.close();
     page = await session('light');
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
     await shot(page, 'shell-light');
     await page.close();
   },

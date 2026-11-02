@@ -15,6 +15,11 @@ export interface Backend {
   /** Opens a folder, a `.sln`, a `.slnx` or a project file. */
   openWorkspace(path: string): Promise<Workspace>;
   /**
+   * Asks the user for a folder (`folder`) or a solution / project file (`solution`) with the
+   * system dialog; `null` when cancelled (always in demo mode).
+   */
+  pickWorkspace(kind: 'folder' | 'solution'): Promise<string | null>;
+  /**
    * Entries of one directory of the workspace (`relative` = '' for the root), folders first.
    * `exclusions`: extra folder or file names to hide; `showIgnored`: list `.gitignore`d entries.
    */

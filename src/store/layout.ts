@@ -27,7 +27,7 @@ export const MIN_SIZES: Record<Zone, number> = { left: 170, right: 200, bottom: 
 
 /** Width (left, right) or height (bottom zones) of each zone at first start, in px. */
 export const DEFAULT_SIZES: Record<Zone, number> = {
-  left: 260,
+  left: 300,
   right: 300,
   bottom: 240,
   footer: 220,

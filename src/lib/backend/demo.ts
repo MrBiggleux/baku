@@ -20,6 +20,8 @@ export const demoBackend: Backend = {
     if (!workspace) throw { code: 'not-found', subject: path };
     return structuredClone(workspace);
   },
+  // No system dialog in the browser: the start page lists the demo workspaces instead.
+  pickWorkspace: async () => null,
   listFiles: async (root, relative, exclusions, showIgnored) => {
     const prefix = relative ? `${relative}/` : '';
     const files = DEMO_FILES[root] ?? [];

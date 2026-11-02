@@ -1,0 +1,55 @@
+import { Boxes, CircleCheck, FolderTree } from 'lucide-react';
+import { useMemo } from 'react';
+import { useT } from '../../i18n';
+import { useWorkspace } from '../../store/workspace';
+
+/** Status bar: workspace, projects, build configuration, state of the background work. */
+export function StatusBar() {
+  const t = useT();
+  const workspace = useWorkspace((s) => s.current);
+  const opening = useWorkspace((s) => s.opening);
+  // React tip: `useMemo` keeps the count until the workspace object changes, instead of walking
+  // the solution tree on every render.
+  const projects = useMemo(() => {
+    let count = 0;
+    const walk = (nodes: NonNullable<typeof workspace>['solution']['nodes']) => {
+      for (const node of nodes) {
+        if (node.type === 'project') count++;
+        else if (node.type === 'folder') walk(node.children);
+      }
+    };
+    if (workspace) walk(workspace.solution.nodes);
+    return count;
+  }, [workspace]);
+
+  return (
+    <footer className="statusbar" role="status">
+      {workspace ? (
+        <>
+          <span className="status-item">
+            <FolderTree size={13} />
+            {t(`shell.kinds.${workspace.kind}`)} · {workspace.name}
+          </span>
+          {workspace.kind !== 'folder' && (
+            <span className="status-item">
+              <Boxes size={13} />
+              {t('shell.status.projects', { count: projects })}
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="status-item faint">{t('shell.status.noWorkspace')}</span>
+      )}
+      <span className="grow" />
+      {workspace && workspace.solution.configurations[0] && (
+        <span className="status-item" data-tip={t('shell.status.configuration')}>
+          {workspace.solution.configurations[0]}
+        </span>
+      )}
+      <span className="status-item">
+        <CircleCheck size={13} />
+        {opening ? t('common.loading') : t('shell.status.ready')}
+      </span>
+    </footer>
+  );
+}
