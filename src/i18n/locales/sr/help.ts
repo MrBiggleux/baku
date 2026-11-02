@@ -36,6 +36,13 @@ export const help: Messages['help'] = {
     previousWorkspaceTab: 'Prethodna kartica',
     terminalCopy: 'Terminal: kopiraj izbor',
     terminalPaste: 'Terminal: nalepi',
+    triggerSuggest: 'Predlozi dovršavanja',
+    parameterHints: 'Parametri metode',
+    goToDefinition: 'Idi na definiciju',
+    peekDefinition: 'Pregled definicije',
+    goToImplementation: 'Idi na implementaciju',
+    findReferences: 'Reference',
+    nextProblem: 'Sledeći problem',
   },
   releases: {
     installed: 'Instalirana',

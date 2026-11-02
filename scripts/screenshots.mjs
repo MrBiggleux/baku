@@ -282,6 +282,62 @@ scenarios.markdown = async () => {
   }
 };
 
+// Code intelligence (issues #24–#26, simulated Roslyn LS): the completion list of `orders.`
+// with the documentation of the selected member, then a hover on a call with an analyzer
+// warning (squiggle, message and quick info); the server's state in the status bar.
+scenarios.intelligence = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+  await item('OrdersController.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  // A lower bottom zone: more room for the code.
+  const handle = await page.locator('.dock-resizer-bottom').boundingBox();
+  if (handle) {
+    const x = handle.x + handle.width / 2;
+    await page.mouse.move(x, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, 860, { steps: 8 });
+    await page.mouse.up();
+  }
+  // Simulated download, start and project load of the server.
+  await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+  await page.waitForTimeout(800);
+  // Further down: the actions with the logging call (warning CA1848).
+  await page.locator('.monaco-editor .view-line', { hasText: 'MaxPageSize = 100' }).click();
+  await page.keyboard.press('Control+End');
+  await page.waitForTimeout(400);
+  const line = page.locator('.monaco-editor .view-line', { hasText: 'order.Cancel(reason' });
+  await line.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('orders.', { delay: 60 });
+  await page.locator('.monaco-editor .suggest-widget.visible').waitFor();
+  await page.keyboard.press('ArrowDown');
+  // Details of the selected item (its documentation), as Ctrl+Space shows them.
+  await page.keyboard.press('Control+Space');
+  await page.waitForTimeout(500);
+  // Once resolved, the details show the documentation too.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(700);
+  await shot(page, 'intelligence-completion-dark');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+Z');
+  await page.waitForTimeout(300);
+  const call = page
+    .locator('.monaco-editor .view-line span span', { hasText: /^LogInformation$/ })
+    .first();
+  await call.hover();
+  await page.locator('.monaco-editor .monaco-hover:not(.hidden)').first().waitFor();
+  await page.waitForTimeout(900);
+  await shot(page, 'intelligence-hover-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

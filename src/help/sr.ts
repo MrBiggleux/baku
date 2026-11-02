@@ -207,6 +207,52 @@ export const sr: HelpContent = {
         },
       ],
     },
+    intelligence: {
+      title: 'Pomoć pri kucanju (C#)',
+      summary: 'Dovršavanje, opisi, potpisi, navigacija i dijagnostika C# jezičkog servera.',
+      keywords:
+        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference simboli dijagnostika greška upozorenje roslyn jezički server lsp preuzimanje van mreže',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Prvi C# fajl u kartici pokreće Roslyn **jezički server** (onaj iz VS Code-a, MIT licenca) za tu karticu. On učitava otvoreno rešenje ili projekat, a zatim stižu dovršavanje, opisi i dijagnostika; statusna traka pokazuje dokle je stigao.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Dovršavanje** tokom kucanja, ili {key:triggerSuggest}; {key:triggerSuggest} ponovo prikazuje dokumentaciju izabrane stavke.',
+            '**Parametri** metode pri otvaranju zagrade, ili {key:parameterHints}.',
+            '**Opis**: prelazak mišem preko simbola prikazuje njegovu deklaraciju i dokumentaciju.',
+            '**Idi na definiciju**: {key:goToDefinition} ili {key:mod}+klik, i u drugom fajlu; {key:peekDefinition} je prikazuje u pregledu.',
+            '**Implementacije**: {key:goToImplementation}; **reference**: {key:findReferences}, u pregledu iz kog se otvara svaki fajl.',
+            '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
+            'Tipovi, metode, parametri i svojstva koje server prepozna dobijaju boje palete.',
+          ],
+        },
+        { type: 'h', text: 'Prva upotreba' },
+        {
+          type: 'p',
+          text: 'Server (oko 65 MB) se preuzima samo jednom sa nuget.org, proverava (SHA-256 otisak) i instalira u Bakuove podatke. Editor ostaje upotrebljiv za to vreme; krstić u statusnoj traci otkazuje preuzimanje.',
+        },
+        {
+          type: 'tip',
+          text: 'Roslyn traži **.NET 10 SDK** (bar njegov runtime): bez njega statusna traka to javlja, a editor zadržava samo bojenje. Projekti mogu ciljati stariji .NET.',
+        },
+        { type: 'h', text: 'Bez pristupa internetu' },
+        {
+          type: 'steps',
+          items: [
+            'Na povezanom računaru, u Bakuovim izvorima: `npm run tools:bundle -- --platform win-x64` (ili `linux-x64`, `osx-arm64`).',
+            'Kopirati dobijeni fajl `baku-tools-….zip` na računar van mreže.',
+            'U [paleti komandi](#commands) izabrati **Uvezi jezičke servere (paket van mreže)…**, zatim fajl.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Server u grešci: kliknuti na njegovu stavku u statusnoj traci, ili **Ponovo pokreni jezički server** u paleti. Serveri kartice se zaustavljaju sa njom.',
+        },
+      ],
+    },
     markdown: {
       title: 'Markdown pregled',
       summary: 'Formatiran dokument pored izvora, ili sam, za čitanje.',

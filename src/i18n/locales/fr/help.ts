@@ -39,6 +39,13 @@ export const help = {
     previousWorkspaceTab: 'Onglet précédent',
     terminalCopy: 'Terminal : copier la sélection',
     terminalPaste: 'Terminal : coller',
+    triggerSuggest: 'Suggestions de complétion',
+    parameterHints: 'Paramètres de la méthode',
+    goToDefinition: 'Aller à la définition',
+    peekDefinition: 'Aperçu de la définition',
+    goToImplementation: 'Aller à l’implémentation',
+    findReferences: 'Références',
+    nextProblem: 'Problème suivant',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

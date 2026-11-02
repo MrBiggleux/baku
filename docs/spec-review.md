@@ -62,7 +62,9 @@ writes glue, never re-implements them. It is cut into milestones that each give 
 - Distribution: nuget.org holds a single, stale version (`Microsoft.CodeAnalysis.LanguageServer.<rid>`
   5.0.0-1.25277.114, June 2025, **MIT**). Current builds are on the public Azure DevOps feed
   used by the C# extension (`vs-impl`). The licence of each pinned package must be re-checked
-  and recorded in [licenses.md](licenses.md).
+  and recorded in [licenses.md](licenses.md). _Update (#26, 2026-11-02): Roslyn now publishes
+  the server as a .NET tool on nuget.org, `roslyn-language-server.<rid>` (MIT); Baku pins
+  5.13.0-1.26514.10, which needs a .NET 10 runtime._
 - **Razor / cshtml** intelligence requires extra components (Razor cohosting) and is not in the
   MVP; cshtml gets lexical highlighting only.
 

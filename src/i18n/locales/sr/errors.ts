@@ -20,6 +20,11 @@ export const errors: Messages['errors'] = {
   'dotnet-sdk-missing': '.NET SDK nije pronađen ({subject}).',
   'dotnet-host-missing': 'Bakuov .NET host nije pronađen: {subject}.',
   'dotnet-host-failed': '.NET host nije uspeo ({subject}).',
+  'dotnet-runtime-missing':
+    'C# jezički server traži .NET runtime {subject} ili noviji: instalirajte .NET 10 SDK (dotnet.microsoft.com).',
+  'tool-checksum': 'Preuzeti fajl za {subject} ne odgovara očekivanoj verziji: nije instaliran.',
+  'tool-unavailable': '{subject} nije dostupan za ovaj sistem.',
+  'lsp-failed': 'Jezički server {subject} nije uspeo.',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -39,5 +44,10 @@ export const errors: Messages['errors'] = {
       '.NET SDK nije pronađen: instalirajte .NET 8 SDK ili noviji za MSBuild evaluaciju.',
     'dotnet-host-missing': 'Bakuov .NET host nedostaje u instalaciji.',
     'dotnet-host-failed': 'Bakuov .NET host nije uspeo.',
+    'dotnet-runtime-missing':
+      'C# jezički server traži noviji .NET runtime: instalirajte .NET 10 SDK.',
+    'tool-checksum': 'Preuzeti fajl ne odgovara očekivanoj verziji: nije instaliran.',
+    'tool-unavailable': 'Alat nije dostupan za ovaj sistem.',
+    'lsp-failed': 'Jezički server nije uspeo.',
   },
 };

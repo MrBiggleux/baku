@@ -20,6 +20,12 @@ export const errors = {
   'dotnet-sdk-missing': 'SDK .NET introuvable ({subject}).',
   'dotnet-host-missing': 'L’hôte .NET de Baku est introuvable : {subject}.',
   'dotnet-host-failed': 'L’hôte .NET a échoué ({subject}).',
+  'dotnet-runtime-missing':
+    'Le serveur de langage C# demande le runtime .NET {subject} ou plus récent : installez le SDK .NET 10 (dotnet.microsoft.com).',
+  'tool-checksum':
+    'Le fichier téléchargé de {subject} ne correspond pas à la version attendue : il n’a pas été installé.',
+  'tool-unavailable': '{subject} n’est pas disponible pour ce système.',
+  'lsp-failed': 'Le serveur de langage {subject} a échoué.',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -42,5 +48,11 @@ export const errors = {
       'SDK .NET introuvable : installez le SDK .NET 8 ou plus récent pour l’évaluation MSBuild.',
     'dotnet-host-missing': 'L’hôte .NET de Baku est absent de l’installation.',
     'dotnet-host-failed': 'L’hôte .NET de Baku a échoué.',
+    'dotnet-runtime-missing':
+      'Le serveur de langage C# demande un runtime .NET plus récent : installez le SDK .NET 10.',
+    'tool-checksum':
+      'Le fichier téléchargé ne correspond pas à la version attendue : il n’a pas été installé.',
+    'tool-unavailable': 'Outil indisponible pour ce système.',
+    'lsp-failed': 'Le serveur de langage a échoué.',
   },
 };

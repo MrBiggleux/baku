@@ -71,6 +71,15 @@ export const SHORTCUTS = {
   // Integrated terminal: Ctrl+C / Ctrl+V belong to the shell (interrupt, literal next); ⌘ on macOS.
   terminalCopy: { ctrl: true, shift: true, key: 'C', mac: { mod: true, key: 'C' } },
   terminalPaste: { ctrl: true, shift: true, key: 'V', mac: { mod: true, key: 'V' } },
+  // Code intelligence (language servers, issue #25): Monaco's own bindings, declared here for
+  // the help and the shortcut table (a preset does not change them yet).
+  triggerSuggest: { ctrl: true, key: 'Space' },
+  parameterHints: { mod: true, shift: true, key: 'Space' },
+  goToDefinition: { key: 'F12' },
+  peekDefinition: { alt: true, key: 'F12' },
+  goToImplementation: { mod: true, key: 'F12' },
+  findReferences: { shift: true, key: 'F12' },
+  nextProblem: { key: 'F8' },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

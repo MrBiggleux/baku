@@ -36,6 +36,13 @@ export const help: Messages['help'] = {
     previousWorkspaceTab: 'Previous tab',
     terminalCopy: 'Terminal: copy the selection',
     terminalPaste: 'Terminal: paste',
+    triggerSuggest: 'Completion suggestions',
+    parameterHints: 'Method parameters',
+    goToDefinition: 'Go to definition',
+    peekDefinition: 'Peek definition',
+    goToImplementation: 'Go to implementation',
+    findReferences: 'References',
+    nextProblem: 'Next problem',
   },
   releases: {
     installed: 'Installed',

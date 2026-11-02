@@ -21,6 +21,12 @@ export const errors: Messages['errors'] = {
   'dotnet-sdk-missing': '.NET SDK not found ({subject}).',
   'dotnet-host-missing': 'Baku’s .NET host was not found: {subject}.',
   'dotnet-host-failed': 'The .NET host failed ({subject}).',
+  'dotnet-runtime-missing':
+    'The C# language server needs the .NET {subject} runtime or newer: install the .NET 10 SDK (dotnet.microsoft.com).',
+  'tool-checksum':
+    'The downloaded file of {subject} does not match the expected version: it was not installed.',
+  'tool-unavailable': '{subject} is not available for this system.',
+  'lsp-failed': 'The {subject} language server failed.',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -41,5 +47,11 @@ export const errors: Messages['errors'] = {
       '.NET SDK not found: install the .NET 8 SDK or newer for MSBuild evaluation.',
     'dotnet-host-missing': 'Baku’s .NET host is missing from the installation.',
     'dotnet-host-failed': 'Baku’s .NET host failed.',
+    'dotnet-runtime-missing':
+      'The C# language server needs a newer .NET runtime: install the .NET 10 SDK.',
+    'tool-checksum':
+      'The downloaded file does not match the expected version: it was not installed.',
+    'tool-unavailable': 'Tool not available for this system.',
+    'lsp-failed': 'The language server failed.',
   },
 };

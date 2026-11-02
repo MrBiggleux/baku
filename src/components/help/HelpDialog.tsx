@@ -52,6 +52,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   tabs: AppWindow,
   explorer: FolderTree,
   editor: FileCode2,
+  intelligence: Sparkles,
   markdown: FileText,
   search: Search,
   panels: PanelsTopLeft,
