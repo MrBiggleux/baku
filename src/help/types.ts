@@ -1,0 +1,75 @@
+// From Gitsune ae9906a `src/help/types.ts`; differences: English comments, Baku topics and groups,
+// texts of the dialog itself (title, search, release notes, what's new) in the `help` locale zone
+// instead of the content, `gestures` for the shortcut table.
+//
+// Built-in help: topics, content blocks, and texts by language (`fr.ts`, `en.ts`, `sr.ts`).
+//
+// The content is data: every language provides every topic (TypeScript checks it) with the same
+// blocks (help.test.ts). In the texts, `code`, **bold** and [link](#topic) are formatted, and
+// `{key:commandPalette}` becomes the shortcut of the system (`lib/shortcuts.ts`: Ctrl+Shift+P,
+// ⇧⌘P…), never a hard-coded "Ctrl+…".
+
+/** Topics, in the order of the table of contents (group by group) and of the "next" buttons. */
+export const HELP_TOPICS = [
+  'start',
+  'tabs',
+  'explorer',
+  'panels',
+  'commands',
+  'appearance',
+  'shortcuts',
+  'releases',
+] as const;
+
+export type HelpTopicId = (typeof HELP_TOPICS)[number];
+
+/** Parts of the table of contents (titles in the `help.groups` locale zone). */
+export const HELP_GROUPS = ['use', 'configure', 'reference'] as const;
+export type HelpGroup = (typeof HELP_GROUPS)[number];
+
+/** Part of the table of contents of each topic: daily work, settings, reference. */
+export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
+  start: 'use',
+  tabs: 'use',
+  explorer: 'use',
+  panels: 'use',
+  commands: 'use',
+  appearance: 'configure',
+  shortcuts: 'reference',
+  releases: 'reference',
+};
+
+export type HelpBlock =
+  | { type: 'p'; text: string }
+  /** Subheading. */
+  | { type: 'h'; text: string }
+  | { type: 'list'; items: string[] }
+  /** Numbered steps. */
+  | { type: 'steps'; items: string[] }
+  /** Snippet to copy; `title`: file or context ("Terminal", ".editorconfig"). */
+  | { type: 'code'; code: string; title?: string }
+  /** Callout: advice or warning. */
+  | { type: 'tip'; text: string }
+  | { type: 'table'; head: string[]; rows: string[][] }
+  /** Table of the keyboard shortcuts, built from `lib/shortcuts.ts`. */
+  | { type: 'shortcuts' }
+  /** Release notes, read from CHANGELOG.md (see `lib/releaseNotes.ts`). */
+  | { type: 'releases' };
+
+export interface HelpTopicContent {
+  title: string;
+  /** One sentence, under the title and as a tooltip in the table of contents. */
+  summary: string;
+  /** Extra words for the search. */
+  keywords?: string;
+  blocks: HelpBlock[];
+}
+
+export interface HelpContent {
+  /**
+   * Gestures without a named shortcut, after the shortcuts in their table: [action, gesture]
+   * (the gesture may contain `{key:…}`).
+   */
+  gestures: [string, string][];
+  topics: Record<HelpTopicId, HelpTopicContent>;
+}

@@ -3,6 +3,7 @@ import { common } from './common';
 import { dock } from './dock';
 import { errors } from './errors';
 import { explorer } from './explorer';
+import { help } from './help';
 import { settings } from './settings';
 import { shell } from './shell';
 import { ui } from './ui';
@@ -12,6 +13,7 @@ export const en: Messages = {
   dock,
   errors,
   explorer,
+  help,
   settings,
   shell,
   ui,

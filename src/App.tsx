@@ -11,15 +11,21 @@ import { Dock } from './components/dock/Dock';
 import { StatusBar } from './components/shell/StatusBar';
 import { TitleBar } from './components/shell/TitleBar';
 import { WorkspaceHome } from './components/shell/WorkspaceHome';
+import { startHelp } from './help/commands';
 import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
+import { useHelp } from './store/help';
 import { useSettings } from './store/settings';
 import { useSettingsDialog } from './store/settingsDialog';
 import { useActiveTab } from './store/workspace';
 
 // Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
 const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
+// React tip: `lazy` loads the help (dialog and texts) on its first opening, not at start-up.
+const HelpDialog = lazy(() =>
+  import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
+);
 
 /** Application shell: title bar, dock panels around the centre (start page until the editor), status bar. */
 export function App() {
@@ -31,9 +37,12 @@ export function App() {
   const language = useSettings((s) => s.language);
   const tab = useActiveTab();
   const settingsOpened = useSettingsDialog((s) => s.open);
+  const helpLoaded = useHelp((s) => s.loaded);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
+  // Help commands (F1), and the release notes after an update.
+  useEffect(startHelp, []);
 
   // The document language follows the UI language (screen readers, hyphenation).
   useEffect(() => {
@@ -62,6 +71,11 @@ export function App() {
       {settingsOpened && (
         <Suspense fallback={null}>
           <SettingsDialog />
+        </Suspense>
+      )}
+      {helpLoaded && (
+        <Suspense fallback={null}>
+          <HelpDialog />
         </Suspense>
       )}
     </MotionConfig>

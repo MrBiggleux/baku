@@ -1,11 +1,13 @@
-import { FileCode2, FolderOpen, Settings } from 'lucide-react';
+import { CircleHelp, FileCode2, FolderOpen, Settings } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useSettingsDialog } from '../../store/settingsDialog';
+import { withShortcut } from '../../lib/shortcuts';
+import { useHelp } from '../../store/help';
 import { PanelsMenu } from '../dock/PanelsMenu';
 import { openWorkspaceWithDialog } from './openWorkspace';
 import { WorkspaceTabs } from './WorkspaceTabs';
 
-/** Title bar: application, main tabs (one per workspace), workspace actions and panels menu. */
+/** Title bar: application, main tabs (one per workspace), workspace actions, help and panels menu. */
 export function TitleBar() {
   const t = useT();
   return (
@@ -29,6 +31,15 @@ export function TitleBar() {
         onClick={() => void openWorkspaceWithDialog('solution')}
       >
         <FileCode2 size={16} />
+      </button>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={t('shell.title.help')}
+        data-tip={withShortcut(t('shell.title.help'), 'help', t)}
+        onClick={() => useHelp.getState().show()}
+      >
+        <CircleHelp size={16} />
       </button>
       <PanelsMenu />
       <button

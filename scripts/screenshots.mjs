@@ -73,6 +73,17 @@ const scenarios = {
     await shot(page, 'shell-light');
     await page.close();
   },
+  // Built-in help (F1) over a workspace: table of contents, search, first topic.
+  async help() {
+    const page = await session('dark');
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('F1');
+    await page.getByRole('dialog').waitFor();
+    await page.waitForTimeout(600);
+    await shot(page, 'help-dark');
+    await page.close();
+  },
 };
 
 // Settings: general (workspace tabs) and appearance (themes).
