@@ -57,6 +57,7 @@ of scope. Success means: *Sylvain opens Baku every morning instead of Rider.*
 | Open `.sln` / `.slnx` | ✅ | Solution folders, projects, virtual items |
 | Open `.csproj` directly | ✅ | Implicit single-project solution |
 | Detect `package.json` / `angular.json` | ✅ | Exposes npm scripts as tasks |
+| Attach folders to a solution (front-end `/UI` next to the API) | ✅ | As Rider's "Attach Existing Folder"; saved by Baku, never in the `.sln` (#38) |
 | Recent workspaces, restore open tabs and layout | ✅ | Bestiaire session pattern |
 | **Workspaces as main tabs** | ✅ | Opening another solution opens a new main tab, like Rider on macOS (ADR 0009); each tab has its own explorer, editors, tasks and language servers |
 | Multiple windows | ➖ | v2 (a main tab can later be detached into its own window) |
@@ -333,7 +334,8 @@ package manager for .NET and .NET Framework (moved from v2, #35), framework reta
 the whole solution (#36).
 
 **v1.x**
-Markdown → Confluence publishing, .NET live counters.
+Markdown → Confluence publishing, .NET live counters, live preview of React and Angular
+components with a props grid (#39).
 
 **v2**
 Full profiling (CPU flame graphs, memory snapshots, Node profiles), Hot Reload,
