@@ -22,6 +22,7 @@ import {
 } from './lsp';
 import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
+import { renameAt } from './rename';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -295,6 +296,8 @@ export interface EditorView {
   scrollToLine(line: number): void;
   /** Line at the top of the viewport (0-based, fractional), as `onScroll` gives it. */
   topLine(): number;
+  /** Renames the symbol at the cursor (language server, issue #41). */
+  rename(): void;
   dispose(): void;
 }
 
@@ -464,6 +467,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       );
     },
     topLine: lineAtTop,
+    rename: () => void renameAt(editor),
     dispose() {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(viewportFrame);

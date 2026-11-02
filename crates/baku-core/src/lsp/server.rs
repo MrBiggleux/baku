@@ -10,7 +10,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::{add_paths, path_to_uri, relative_path, uri_to_path, EventSink, LspEvent};
+use super::{
+    add_paths, normalise_workspace_edit, path_to_uri, relative_path, uri_to_path, EventSink,
+    LspEvent,
+};
 use super::{ServerState, TextChange};
 use crate::dotnet::quiet;
 use crate::dotnet::rpc::{Handler, Incoming, RpcClient, RpcError, REQUEST_CANCELLED};
@@ -137,6 +140,8 @@ fn client_capabilities() -> Value {
             "configuration": true,
             "workspaceFolders": true,
             "applyEdit": false,
+            // Rename (issue #41): edits per document, shown in a preview before Baku applies them.
+            "workspaceEdit": { "documentChanges": true },
             // Go to symbol in workspace (issue #41).
             "symbol": { "symbolKind": { "valueSet": (1..=26).collect::<Vec<_>>() } },
             "diagnostics": { "refreshSupport": true },
@@ -174,6 +179,7 @@ fn client_capabilities() -> Value {
             "implementation": { "linkSupport": true },
             "typeDefinition": { "linkSupport": true },
             "references": {},
+            "rename": { "prepareSupport": true },
             "documentSymbol": {
                 "hierarchicalDocumentSymbolSupport": true,
                 "symbolKind": { "valueSet": (1..=26).collect::<Vec<_>>() },
@@ -764,6 +770,9 @@ impl LanguageServer {
             .client
             .request_with(method, params, timeout, Some(cancel))
             .map_err(|e| self.error(method, e))?;
+        if method == "textDocument/rename" {
+            normalise_workspace_edit(&mut result);
+        }
         add_paths(&mut result, &self.config.root);
         Ok(result)
     }

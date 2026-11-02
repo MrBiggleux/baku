@@ -89,4 +89,37 @@ export const editor = {
     imported: 'Serveurs de langage importés : {names}.',
     importFailed: 'Import du paquet hors ligne impossible',
   },
+  /** Rename symbol (issue #41): editor action and preview dialog. */
+  rename: {
+    action: 'Renommer le symbole',
+    title: 'Renommer le symbole',
+    noServer: 'Aucun serveur de langage ne peut renommer dans ce fichier.',
+    cannot: 'Cet élément ne peut pas être renommé.',
+    newName: 'Nouveau nom de « {name} »',
+    loading: 'Recherche des modifications…',
+    errors: {
+      nothing: 'Le serveur de langage ne propose aucune modification.',
+      changed: 'Le document a changé entre-temps : relancez le renommage.',
+      failed: 'Le serveur de langage n’a pas répondu.',
+    },
+    changes: { one: '{count} modification', other: '{count} modifications' },
+    inFiles: { one: 'dans {count} fichier', other: 'dans {count} fichiers' },
+    outside: {
+      one: '{count} fichier hors de l’espace de travail laissé tel quel',
+      other: '{count} fichiers hors de l’espace de travail laissés tels quels',
+    },
+    files: 'Fichiers modifiés',
+    expand: 'Afficher les lignes',
+    collapse: 'Masquer les lignes',
+    onDisk: 'fermé : écrit sur le disque',
+    more: { one: 'Afficher {count} ligne de plus', other: 'Afficher {count} lignes de plus' },
+    back: 'Retour',
+    preview: 'Aperçu',
+    apply: { one: 'Appliquer à {count} fichier', other: 'Appliquer à {count} fichiers' },
+    done: 'Renommé en « {name} »',
+    failedFiles: {
+      one: '{count} fichier n’a pas pu être modifié',
+      other: '{count} fichiers n’ont pas pu être modifiés',
+    },
+  },
 };

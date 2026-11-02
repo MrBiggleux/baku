@@ -85,7 +85,7 @@ describe('keymap presets', () => {
   });
 
   it('turn the bindings into Monaco rules', () => {
-    const rules = editorRules(KEYMAPS['visual-studio'], false, (c) => c !== 'editor.action.rename');
+    const rules = editorRules(KEYMAPS['visual-studio'], false, (c) => c !== 'baku.rename');
     expect(rules.find((r) => r.command.includes('rename'))).toBeUndefined();
     expect(rules).toContainEqual({ command: '-editor.action.addCommentLine', strokes: [] });
     const comment = rules.find((r) => r.command === 'editor.action.addCommentLine');

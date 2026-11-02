@@ -5,16 +5,19 @@
 import { EDITOR_COMMANDS, editorRules, type MonacoStroke } from '../lib/keymaps';
 import { isMac, useShortcutBindings } from '../lib/shortcuts';
 import { monaco } from './monaco';
+import { RENAME_ACTION } from './rename';
 
 /**
- * Commands of `features/gotoSymbol` (monaco.ts): registered as workbench actions, not editor
- * actions, so `getAction` does not see them.
+ * Commands of `features/gotoSymbol` (monaco.ts), registered as workbench actions, and Baku's
+ * rename (`addEditorAction`, rename.ts): not editor contributions, so `getAction` does not see
+ * them.
  */
 const GOTO_COMMANDS = [
   'editor.action.revealDefinition',
   'editor.action.peekDefinition',
   'editor.action.goToImplementation',
   'editor.action.goToReferences',
+  RENAME_ACTION,
 ];
 
 let installed = false;

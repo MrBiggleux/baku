@@ -95,7 +95,7 @@ const SERVER_OF: Record<string, string> = {
 
 export const LSP_LANGUAGES: ReadonlySet<string> = new Set(Object.keys(SERVER_OF));
 
-interface Doc {
+export interface Doc {
   tabId: string;
   /** Main root of the tab. */
   root: string;
@@ -131,10 +131,10 @@ const lastTokens = new Map<string, { resultId: string; data: number[] }>();
 let nextRequest = 1;
 
 const docKey = (tabId: string, path: string) => `${tabId}\n${path}`;
-const uriOf = (tabId: string, path: string) =>
+export const uriOf = (tabId: string, path: string) =>
   monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` });
 
-function docOf(model: monaco.editor.ITextModel): Doc | undefined {
+export function docOf(model: monaco.editor.ITextModel): Doc | undefined {
   return docs.get(model.uri.toString());
 }
 
@@ -287,7 +287,7 @@ export function documentSaved(model: monaco.editor.ITextModel) {
  * A request about a document, on the text the server has (pending changes sent first);
  * `null` when the server is not ready or the request failed or was cancelled.
  */
-async function request<T = unknown>(
+export async function request<T = unknown>(
   model: monaco.editor.ITextModel,
   method: string,
   params: Record<string, unknown>,
@@ -319,12 +319,12 @@ async function request<T = unknown>(
   }
 }
 
-const at = (position: monaco.Position) => ({
+export const at = (position: monaco.Position) => ({
   position: toPosition(position.lineNumber, position.column),
 });
 
 /** Capabilities of the server of a document's tab, asked once it runs. */
-function capabilitiesOf(doc: Doc) {
+export function capabilitiesOf(doc: Doc) {
   const key = `${doc.tabId}\n${doc.language}`;
   let found = capabilities.get(key);
   if (!found) {

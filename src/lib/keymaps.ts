@@ -86,7 +86,8 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
 
 /**
  * Monaco command run by each editor shortcut (back and forward, the navigation history across
- * files, are commands of the window: lib/appCommands.ts). A command missing from the loaded editor features (rename, until a language server provides
+ * files, are commands of the window: lib/appCommands.ts; rename is Baku's own action,
+ * src/editor/rename.ts). A command missing from the loaded editor features (rename, until a language server provides
  * it) keeps its keys in the table but is not bound.
  */
 export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
@@ -96,7 +97,7 @@ export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
   peekDefinition: 'editor.action.peekDefinition',
   goToImplementation: 'editor.action.goToImplementation',
   findReferences: 'editor.action.goToReferences',
-  rename: 'editor.action.rename',
+  rename: 'baku.rename',
   nextProblem: 'editor.action.marker.nextInFiles',
   goToLine: 'editor.action.gotoLine',
   goToSymbol: 'editor.action.quickOutline',

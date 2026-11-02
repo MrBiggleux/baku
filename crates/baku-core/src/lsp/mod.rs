@@ -221,6 +221,28 @@ pub fn relative_path(root: &Path, path: &Path) -> String {
     }
 }
 
+/// A `WorkspaceEdit` (answer of `textDocument/rename`, issue #41) in one shape for the UI: the
+/// edits of its `changes` map (keyed by URI) become `documentChanges` entries
+/// (`{ textDocument: { uri, version: null }, edits }`), whose URIs get their `path` like any
+/// other. Resource operations (create, rename, delete a file) are not asked for by Baku.
+pub fn normalise_workspace_edit(value: &mut Value) {
+    let Value::Object(edit) = value else { return };
+    let Some(Value::Object(changes)) = edit.remove("changes") else {
+        return;
+    };
+    let mut documents = match edit.remove("documentChanges") {
+        Some(Value::Array(documents)) => documents,
+        _ => Vec::new(),
+    };
+    for (uri, edits) in changes {
+        documents.push(serde_json::json!({
+            "textDocument": { "uri": uri, "version": null },
+            "edits": edits,
+        }));
+    }
+    edit.insert("documentChanges".into(), Value::Array(documents));
+}
+
 /// Adds `path` next to every `uri` (and `targetPath` next to every `targetUri`) of a result,
 /// relative to the workspace root: the UI never parses URIs.
 pub fn add_paths(value: &mut Value, root: &Path) {
@@ -273,6 +295,25 @@ mod tests {
         assert!(uri_to_path("https://x/y").is_none());
         // Truncated escapes are kept as they are.
         assert_eq!(normalised(&uri_to_path("file:///a%2").unwrap()), "/a%2");
+    }
+
+    #[test]
+    fn workspace_edits_in_one_shape() {
+        let mut edit = json!({
+            "changes": { "file:///w/A.cs": [{ "newText": "B" }] },
+            "documentChanges": [{ "textDocument": { "uri": "file:///w/C.cs", "version": 3 }, "edits": [] }],
+        });
+        normalise_workspace_edit(&mut edit);
+        add_paths(&mut edit, Path::new("/w"));
+        assert!(edit.get("changes").is_none());
+        let documents = edit["documentChanges"].as_array().unwrap();
+        assert_eq!(documents.len(), 2);
+        assert_eq!(documents[0]["textDocument"]["path"], "C.cs");
+        assert_eq!(documents[1]["textDocument"]["path"], "A.cs");
+        assert_eq!(documents[1]["edits"][0]["newText"], "B");
+        let mut null = Value::Null;
+        normalise_workspace_edit(&mut null);
+        assert!(null.is_null());
     }
 
     #[test]

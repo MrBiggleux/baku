@@ -17,6 +17,7 @@ import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
 import { useHelp } from './store/help';
 import { useNewFile } from './store/newFile';
+import { useRename } from './store/rename';
 import { useSettings } from './store/settings';
 import { useSettingsDialog } from './store/settingsDialog';
 import { useActiveTab } from './store/workspace';
@@ -26,6 +27,8 @@ const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog')
 // React tip: `lazy` loads the help (dialog and texts) on its first opening, not at start-up.
 // "New file" of the explorer (issue #31): templates and their dialog, on first use.
 const NewFileDialog = lazy(() => import('./components/explorer/NewFileDialog'));
+// Rename symbol (issue #41): its preview dialog, on the first rename.
+const RenameDialog = lazy(() => import('./components/editor/RenameDialog'));
 const HelpDialog = lazy(() =>
   import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
 );
@@ -42,6 +45,7 @@ export function App() {
   const settingsOpened = useSettingsDialog((s) => s.open);
   const helpLoaded = useHelp((s) => s.loaded);
   const newFileLoaded = useNewFile((s) => s.loaded);
+  const renameLoaded = useRename((s) => s.loaded);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
@@ -80,6 +84,11 @@ export function App() {
       {newFileLoaded && (
         <Suspense fallback={null}>
           <NewFileDialog />
+        </Suspense>
+      )}
+      {renameLoaded && (
+        <Suspense fallback={null}>
+          <RenameDialog />
         </Suspense>
       )}
       {helpLoaded && (

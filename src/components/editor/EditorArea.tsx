@@ -168,6 +168,15 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     };
     return registerCommands(
       {
+        // Rename symbol (issue #41). Its key (F2) is the editor's own binding only: the same key
+        // renames a file in the explorer.
+        id: 'editor.renameSymbol',
+        label: (tr) => tr('editor.rename.action'),
+        group,
+        enabled: () => isActiveTab() && !!current().active,
+        run: () => view.current?.rename(),
+      },
+      {
         id: 'markdown.showEditor',
         label: (tr) => tr('editor.markdown.showEditor'),
         group: markdownGroup,

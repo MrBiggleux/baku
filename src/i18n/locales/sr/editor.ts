@@ -88,4 +88,47 @@ export const editor: Messages['editor'] = {
     imported: 'Jezički serveri uvezeni: {names}.',
     importFailed: 'Uvoz paketa van mreže nije moguć',
   },
+  /** Rename symbol (issue #41): editor action and preview dialog. */
+  rename: {
+    action: 'Preimenuj simbol',
+    title: 'Preimenuj simbol',
+    noServer: 'Nijedan jezički server ne može da preimenuje u ovom fajlu.',
+    cannot: 'Ovaj element ne može da se preimenuje.',
+    newName: 'Novo ime za „{name}”',
+    loading: 'Traženje izmena…',
+    errors: {
+      nothing: 'Jezički server ne predlaže nijednu izmenu.',
+      changed: 'Dokument se u međuvremenu promenio: ponovo pokrenite preimenovanje.',
+      failed: 'Jezički server nije odgovorio.',
+    },
+    changes: { one: '{count} izmena', few: '{count} izmene', other: '{count} izmena' },
+    inFiles: { one: 'u {count} fajlu', few: 'u {count} fajla', other: 'u {count} fajlova' },
+    outside: {
+      one: '{count} fajl van radnog prostora ostavljen je nepromenjen',
+      few: '{count} fajla van radnog prostora ostavljena su nepromenjena',
+      other: '{count} fajlova van radnog prostora ostavljeno je nepromenjeno',
+    },
+    files: 'Izmenjeni fajlovi',
+    expand: 'Prikaži redove',
+    collapse: 'Sakrij redove',
+    onDisk: 'zatvoren: upisuje se na disk',
+    more: {
+      one: 'Prikaži još {count} red',
+      few: 'Prikaži još {count} reda',
+      other: 'Prikaži još {count} redova',
+    },
+    back: 'Nazad',
+    preview: 'Pregled',
+    apply: {
+      one: 'Primeni na {count} fajl',
+      few: 'Primeni na {count} fajla',
+      other: 'Primeni na {count} fajlova',
+    },
+    done: 'Preimenovano u „{name}”',
+    failedFiles: {
+      one: '{count} fajl nije mogao da se izmeni',
+      few: '{count} fajla nisu mogla da se izmene',
+      other: '{count} fajlova nije moglo da se izmeni',
+    },
+  },
 };

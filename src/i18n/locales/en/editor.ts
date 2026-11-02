@@ -86,4 +86,37 @@ export const editor: Messages['editor'] = {
     imported: 'Language servers imported: {names}.',
     importFailed: 'Cannot import the offline bundle',
   },
+  /** Rename symbol (issue #41): editor action and preview dialog. */
+  rename: {
+    action: 'Rename symbol',
+    title: 'Rename symbol',
+    noServer: 'No language server can rename in this file.',
+    cannot: 'This element cannot be renamed.',
+    newName: 'New name of “{name}”',
+    loading: 'Finding the changes…',
+    errors: {
+      nothing: 'The language server offers no change.',
+      changed: 'The document changed meanwhile: start the rename again.',
+      failed: 'The language server did not answer.',
+    },
+    changes: { one: '{count} change', other: '{count} changes' },
+    inFiles: { one: 'in {count} file', other: 'in {count} files' },
+    outside: {
+      one: '{count} file outside the workspace left as it is',
+      other: '{count} files outside the workspace left as they are',
+    },
+    files: 'Changed files',
+    expand: 'Show the lines',
+    collapse: 'Hide the lines',
+    onDisk: 'closed: written to the disk',
+    more: { one: 'Show {count} more line', other: 'Show {count} more lines' },
+    back: 'Back',
+    preview: 'Preview',
+    apply: { one: 'Apply to {count} file', other: 'Apply to {count} files' },
+    done: 'Renamed to “{name}”',
+    failedFiles: {
+      one: '{count} file could not be changed',
+      other: '{count} files could not be changed',
+    },
+  },
 };
