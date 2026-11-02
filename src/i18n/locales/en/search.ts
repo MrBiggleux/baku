@@ -24,5 +24,4 @@ export const search: Messages['search'] = {
   expandAll: 'Expand all',
   resultsLabel: 'Search results',
   location: 'Line {line}, column {column}',
-  revealed: '{path}, line {line}: selected in the explorer (the editor is coming soon).',
 };

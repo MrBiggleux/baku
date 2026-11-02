@@ -143,6 +143,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     { path: 'src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api.dll', ignored: true },
     { path: 'src/Contoso.Shop.Api/obj/project.assets.json', ignored: true },
     { path: 'src/shop-web/node_modules/.package-lock.json', ignored: true },
+    // Generated 50 000-line file of the editor benchmark (demoFiles.ts, issue #13).
+    { path: 'src/Generated/Huge.cs', ignored: true },
   ],
   '/demo/fabrikam-logging': [
     'Fabrikam.Logging.slnx',

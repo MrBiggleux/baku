@@ -170,6 +170,27 @@ export const en: HelpContent = {
         },
       ],
     },
+    editor: {
+      title: 'Editor',
+      summary: 'File tabs, preview, syntax highlighting and saving.',
+      keywords: 'editor file tab preview pin save modified highlighting monaco',
+      blocks: [
+        {
+          type: 'p',
+          text: 'A **click** on a file of the [explorer](#explorer) opens it as a **preview** (italic title): the next file replaces it. A **double click**, **Enter** or an edit keeps it open.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Save**: {key:save}; a dot on the tab shows a modified file.',
+            '**Close** the tab: {key:closeTab}, its cross or a middle click; Baku asks for confirmation for a modified file.',
+            '**Right click** on a tab: close, close others, close all, copy path.',
+            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, JSON, XML (projects), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, .http files.',
+            'A very large file opens read-only, without highlighting, to stay fluid.',
+          ],
+        },
+      ],
+    },
     panels: {
       title: 'Panels',
       summary:

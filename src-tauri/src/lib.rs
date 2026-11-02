@@ -57,7 +57,9 @@ pub fn run() {
             terminal::terminal_kill,
             terminal::terminal_kill_tab,
             search::search_start,
-            search::search_cancel
+            search::search_cancel,
+            commands::files_read,
+            commands::files_write
         ])
         .run(tauri::generate_context!())
         .expect("error while running Baku");

@@ -172,6 +172,27 @@ export const fr: HelpContent = {
         },
       ],
     },
+    editor: {
+      title: 'Éditeur',
+      summary: 'Onglets de fichiers, aperçu, coloration syntaxique et enregistrement.',
+      keywords: 'éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Un **clic** sur un fichier de l’[explorateur](#explorer) l’ouvre en **aperçu** (titre en italique) : le fichier suivant le remplace. Un **double clic**, **Entrée** ou une modification le garde ouvert.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Enregistrer** : {key:save} ; un point sur l’onglet signale un fichier modifié.',
+            '**Fermer** l’onglet : {key:closeTab}, la croix ou un clic du milieu ; Baku demande confirmation pour un fichier modifié.',
+            '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer, copier le chemin.',
+            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, JSON, XML (projets), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, fichiers .http.',
+            'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
+          ],
+        },
+      ],
+    },
     panels: {
       title: 'Panneaux',
       summary:

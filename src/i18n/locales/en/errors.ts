@@ -16,6 +16,8 @@ export const errors: Messages['errors'] = {
   'update-checksum':
     'The downloaded file ({subject}) does not match the published one: it was not installed.',
   'update-signature': 'The update’s signature is missing or invalid ({subject}).',
+  'outside-workspace': 'Path outside the workspace: {subject}.',
+  'too-large': 'File too large for the editor: {subject}.',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -30,5 +32,7 @@ export const errors: Messages['errors'] = {
     'update-checksum':
       'The downloaded file does not match the published one: it was not installed.',
     'update-signature': 'The update’s signature is missing or invalid: it was not installed.',
+    'outside-workspace': 'Path outside the workspace.',
+    'too-large': 'File too large for the editor.',
   },
 };

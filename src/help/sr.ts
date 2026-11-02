@@ -169,6 +169,27 @@ export const sr: HelpContent = {
         },
       ],
     },
+    editor: {
+      title: 'Uređivač',
+      summary: 'Kartice fajlova, pregled, isticanje sintakse i čuvanje.',
+      keywords: 'uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco',
+      blocks: [
+        {
+          type: 'p',
+          text: '**Klik** na fajl u [pregledaču](#explorer) otvara ga kao **pregled** (naslov u kurzivu): sledeći fajl ga zamenjuje. **Dvoklik**, **Enter** ili izmena ga zadržava otvorenim.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Sačuvaj**: {key:save}; tačka na kartici označava izmenjen fajl.',
+            '**Zatvori** karticu: {key:closeTab}, krstić ili srednji klik; Baku traži potvrdu za izmenjen fajl.',
+            '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve, kopiraj putanju.',
+            'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, JSON, XML (projekti), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, .http fajlovi.',
+            'Veoma veliki fajl se otvara samo za čitanje, bez isticanja, da bi ostao brz.',
+          ],
+        },
+      ],
+    },
     panels: {
       title: 'Paneli',
       summary:

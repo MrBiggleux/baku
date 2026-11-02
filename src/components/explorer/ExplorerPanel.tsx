@@ -22,11 +22,21 @@ import {
 } from '../../lib/explorerTree';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import type { ProjectKind } from '../../lib/types';
+import { useEditors } from '../../store/editors';
 import { useExplorer } from '../../store/explorer';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useActiveTab } from '../../store/workspace';
 import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
+
+/**
+ * Opens the file of a row in the editor (issue #17): a preview tab on a single click, a pinned
+ * tab with the focus on a double click or Enter.
+ */
+function openRow(tabId: string, row: ExplorerRow, pin: boolean) {
+  if (row.kind === 'file' && row.path)
+    useEditors.getState().open(tabId, row.path, { pin, focus: pin });
+}
 
 const PROJECT_ICONS: Record<ProjectKind, string | null> = {
   'c-sharp': 'csharp',
@@ -156,7 +166,10 @@ function ExplorerTree({ tabId }: { tabId: string }) {
         }
         break;
       case 'Enter':
-        if (row) activate(row);
+        if (row) {
+          activate(row);
+          openRow(tabId, row, true);
+        }
         break;
       default:
         return;
@@ -267,6 +280,7 @@ const TreeRow = memo(function TreeRow({
     const s = useExplorer.getState();
     s.select(tabId, row.key);
     if (row.expandable) s.toggle(tabId, row.key);
+    openRow(tabId, row, false);
   };
   return (
     <div
@@ -279,6 +293,7 @@ const TreeRow = memo(function TreeRow({
       style={{ transform: `translateY(${top}px)`, height, paddingLeft: 6 + row.depth * 14 }}
       title={row.path}
       onClick={onClick}
+      onDoubleClick={() => openRow(tabId, row, true)}
     >
       <span className={`tree-twisty${row.expanded ? ' open' : ''}`} aria-hidden>
         {row.expandable && <ChevronRight size={13} />}

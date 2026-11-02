@@ -23,5 +23,4 @@ export const search = {
   expandAll: 'Tout déplier',
   resultsLabel: 'Résultats de la recherche',
   location: 'Ligne {line}, colonne {column}',
-  revealed: '{path}, ligne {line} : sélectionné dans l’explorateur (l’éditeur arrive bientôt).',
 };

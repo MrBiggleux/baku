@@ -162,3 +162,14 @@ export interface SearchStats {
 /** What a running search reports: a batch of files, then its end (summary or error). */
 export type SearchUpdate =
   { files: FileMatches[] } | { done: true; stats?: SearchStats; error?: unknown };
+/** Encoding of a text file (`baku_core::files::Encoding`), kept when it is saved. */
+export type TextEncoding = 'utf8' | 'utf8-bom' | 'utf16le' | 'utf16be';
+
+/** A text file read for the editor (`files_read`). */
+export interface TextFile {
+  /** Content without the byte order mark; line endings unchanged. */
+  text: string;
+  encoding?: TextEncoding;
+  /** Above the large-file threshold (5 MB): read-only plain text, without highlighting. */
+  tooLarge?: boolean;
+}

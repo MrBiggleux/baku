@@ -48,5 +48,18 @@ for (const engine of ['tauri', 'demo']) {
     }
   }
 }
+// Monaco, TextMate and the grammars are never on the start-up path (ADR 0001): nothing the
+// entry chunk loads statically may be one of their chunks.
+const entry = /src="\/assets\/([\w.-]+\.js)"/.exec(readFileSync('dist/index.html', 'utf8'))?.[1];
+if (!entry) {
+  console.error('check-bundle: entry chunk not found in dist/index.html');
+  problems++;
+} else {
+  for (const chunk of reachable(entry))
+    if (/^(monaco|EditorArea|editor\.worker)-/.test(chunk)) {
+      console.error(`check-bundle: the start-up chunk "${entry}" loads "${chunk}" statically.`);
+      problems++;
+    }
+}
 if (problems) process.exit(1);
-console.log('check-bundle: engine split is correct');
+console.log('check-bundle: engine split is correct, the editor is out of the start-up path');

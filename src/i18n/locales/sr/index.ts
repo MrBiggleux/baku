@@ -1,6 +1,7 @@
 import type { Messages } from '../../index';
 import { common } from './common';
 import { dock } from './dock';
+import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
@@ -14,6 +15,7 @@ import { updates } from './updates';
 export const sr: Messages = {
   common,
   dock,
+  editor,
   errors,
   explorer,
   help,

@@ -24,5 +24,4 @@ export const search: Messages['search'] = {
   expandAll: 'Raširi sve',
   resultsLabel: 'Rezultati pretrage',
   location: 'Red {line}, kolona {column}',
-  revealed: '{path}, red {line}: izabrano u Pregledaču (uređivač stiže uskoro).',
 };

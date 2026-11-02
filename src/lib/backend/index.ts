@@ -7,6 +7,7 @@ import type {
   SearchUpdate,
   Shell,
   TerminalEvent,
+  TextFile,
   UpdateInfo,
   Workspace,
 } from '../types';
@@ -86,6 +87,14 @@ export interface Backend {
     options: SearchOptions,
     onUpdate: (update: SearchUpdate) => void,
   ): Promise<() => void>;
+  /**
+   * Reads a text file of the workspace (`path` relative to `root`, `/` separators) for the
+   * editor. Paths leaving the root are refused (`outside-workspace`); binary or undecodable
+   * content is `invalid-data`.
+   */
+  readFile(root: string, path: string): Promise<TextFile>;
+  /** Saves a text file of the workspace (atomic write, encoding of the existing file kept). */
+  writeFile(root: string, path: string, text: string): Promise<void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

@@ -15,6 +15,8 @@ export const errors: Messages['errors'] = {
   'update-failed': 'Ažuriranje nije uspelo ({subject}).',
   'update-checksum': 'Preuzeti fajl ({subject}) ne odgovara objavljenom: nije instaliran.',
   'update-signature': 'Potpis ažuriranja nedostaje ili nije ispravan ({subject}).',
+  'outside-workspace': 'Putanja van radnog prostora: {subject}.',
+  'too-large': 'Fajl je prevelik za editor: {subject}.',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -28,5 +30,7 @@ export const errors: Messages['errors'] = {
     'update-failed': 'Ažuriranje nije uspelo.',
     'update-checksum': 'Preuzeti fajl ne odgovara objavljenom: nije instaliran.',
     'update-signature': 'Potpis ažuriranja nedostaje ili nije ispravan: nije instalirano.',
+    'outside-workspace': 'Putanja van radnog prostora.',
+    'too-large': 'Fajl je prevelik za editor.',
   },
 };

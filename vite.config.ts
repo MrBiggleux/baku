@@ -31,6 +31,9 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
+    // Monaco is one lazy chunk of about 3.5 MB (loaded with the first file opened, from the
+    // disk in the desktop app): larger than Vite's default warning threshold, on purpose.
+    chunkSizeWarningLimit: 4000,
     rolldownOptions: {
       output: {
         // Lazy views (`React.lazy`): without grouping, every icon or shared module becomes a
@@ -39,8 +42,23 @@ export default defineConfig({
           groups: [
             // Types and constants of the contract, shared by the engines and the views.
             { name: 'contract', test: /[\\/]src[\\/]lib[\\/]types\.ts/, priority: 3 },
-            // xterm.js stays with the lazy terminal view, out of the start-up chunks.
-            { name: 'vendor', test: /node_modules[\\/](?!@xterm[\\/])/, priority: 2 },
+            // Vite's preload helper of the `import()` calls: on its own, otherwise the bundler
+            // may place it in a lazy chunk (Monaco) that start-up would then load.
+            { name: 'preload', test: /vite[\\/]preload-helper/, priority: 5 },
+            // The editor (ADR 0001): Monaco, TextMate and their dependencies in one lazy chunk,
+            // loaded with the editor area, never at start-up.
+            {
+              name: 'monaco',
+              test: /node_modules[\\/](monaco-editor|vscode-textmate|vscode-oniguruma|marked|dompurify)[\\/]/,
+              priority: 4,
+            },
+            // Everything else from node_modules, except the editor, the TextMate grammars and xterm.js
+            // (one lazy chunk each, src/editor/grammars.ts).
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](?!(monaco-editor|vscode-textmate|vscode-oniguruma|marked|dompurify|tm-grammars|@xterm)[\\/])/,
+              priority: 2,
+            },
             {
               name: 'app',
               test: (id: string) => /[\\/]src[\\/]/.test(id) && !ENGINE_DEPENDENCIES.test(id),

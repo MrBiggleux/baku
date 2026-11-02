@@ -14,6 +14,7 @@ import type {
   SearchUpdate,
   Shell,
   TerminalEvent,
+  TextFile,
   UpdateInfo,
   Workspace,
 } from '../types';
@@ -68,6 +69,8 @@ export const tauriBackend: Backend = {
   // Permission `opener:allow-open-url` (http, https, mailto: capabilities/default.json).
   openUrl: (url) => openUrl(url),
   startSearch,
+  readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
+  writeFile: (root, path, text) => invoke<void>('files_write', { root, path, text }),
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

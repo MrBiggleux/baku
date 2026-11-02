@@ -1,7 +1,6 @@
 // Navigation to a place in the workspace of a main tab (results of find in files, later the
 // error list, go to definition…).
-import { t } from '../i18n';
-import { notify } from '../store/toasts';
+import { useEditors } from '../store/editors';
 import { useExplorer } from '../store/explorer';
 import { useWorkspace } from '../store/workspace';
 import type { SolutionNode } from './types';
@@ -81,10 +80,16 @@ function findProject(nodes: SolutionNode[], path: string): string | null {
 
 /**
  * Opens a place of the workspace of a tab: `path` relative to its root, 1-based `line` and
- * `column` (UTF-16 units, as Monaco). Hook point of the editor: until it is wired here, the
- * file is revealed in the explorer and a toast says where.
+ * `column` (UTF-16 units, as Monaco), `length` of the text to select. The file opens in the
+ * editor (preview tab, as a single click in the explorer) and is revealed in the explorer.
  */
-export function openLocation(tabId: string, path: string, line: number, column: number) {
+export function openLocation(
+  tabId: string,
+  path: string,
+  line: number,
+  column: number,
+  length = 0,
+) {
   revealInExplorer(tabId, path);
-  notify.flash(t('search.revealed', { path, line, column }));
+  useEditors.getState().open(tabId, path, { at: { line, column, length } });
 }

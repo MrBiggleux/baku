@@ -386,7 +386,7 @@ function activate(tabId: string, row: SearchRow) {
   const s = useSearch.getState();
   s.select(tabId, row.key);
   if (row.kind === 'file') s.toggleFile(tabId, row.path);
-  else openLocation(tabId, row.path, row.match.line, row.match.column);
+  else openLocation(tabId, row.path, row.match.line, row.match.column, row.match.length);
 }
 
 interface ResultRowProps {

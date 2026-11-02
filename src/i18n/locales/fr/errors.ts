@@ -15,6 +15,8 @@ export const errors = {
   'update-checksum':
     'Le fichier téléchargé ({subject}) ne correspond pas à celui publié : il n’a pas été installé.',
   'update-signature': 'La signature de la mise à jour manque ou n’est pas valide ({subject}).',
+  'outside-workspace': 'Chemin hors de l’espace de travail : {subject}.',
+  'too-large': 'Fichier trop volumineux pour l’éditeur : {subject}.',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -31,5 +33,7 @@ export const errors = {
       'Le fichier téléchargé ne correspond pas à celui publié : il n’a pas été installé.',
     'update-signature':
       'La signature de la mise à jour manque ou n’est pas valide : elle n’a pas été installée.',
+    'outside-workspace': 'Chemin hors de l’espace de travail.',
+    'too-large': 'Fichier trop volumineux pour l’éditeur.',
   },
 };
