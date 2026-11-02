@@ -357,6 +357,52 @@ export const en: HelpContent = {
         },
       ],
     },
+    tasks: {
+      title: 'Tasks and output',
+      summary:
+        'The npm, pnpm or yarn scripts and your own commands, run from the Tasks panel, their output in colour in the Output panel.',
+      keywords:
+        'task tasks script scripts npm pnpm yarn package.json angular ng serve build test run stop restart custom command output colours ansi filter export tasks.json',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **Tasks** panel lists what you often run: the scripts of every `package.json` of the workspace (the root as well as an Angular app in `src/`), and your **custom tasks**. Each run has its channel in the **Output** panel.',
+        },
+        { type: 'h', text: 'npm, pnpm and yarn scripts' },
+        {
+          type: 'list',
+          items: [
+            'Scripts are grouped by `package.json`; folders ignored by Git and `node_modules` are not searched.',
+            'The package manager (npm, pnpm or yarn) comes from the `packageManager` field or the lock file (`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`).',
+            '**Run**, **Stop**, **Restart**: the buttons of the row, a double click, **Enter**, or the right click. Stop also ends the processes started by the task (`ng serve` and its workers).',
+            'The list updates itself when a `package.json` changes; the refresh button reads it again.',
+          ],
+        },
+        { type: 'h', text: 'Custom tasks' },
+        {
+          type: 'steps',
+          items: [
+            'The **+** button of the panel opens the editor: a name, a command, its arguments, a folder relative to the root and environment variables (`NAME=value`).',
+            '**Output reading**: automatic from the command, or npm and Angular CLI, TypeScript compiler, MSBuild, plain text.',
+            'Tasks are saved in `.baku/tasks.json`, to share with the team through Git. The right click edits or deletes them.',
+          ],
+        },
+        { type: 'h', text: 'Output panel' },
+        {
+          type: 'list',
+          items: [
+            'The list at the top left chooses the channel: a task, or the build. Its state follows: running, done, failed with the exit code.',
+            'The **colours** of the tools are kept, in the palette of the appearance; errors and warnings are tinted. A `file:line:column` location is a link: a click opens the file at that line.',
+            '**Filter** by level (all, warnings and errors, errors) or by text; **follow the end** resumes the automatic scrolling, paused as soon as you scroll up.',
+            '**Clear**, **copy** or **save** the output to a file; the cross closes the channel (and stops its task). {key:togglePanel} shows or closes the panel.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Tasks belong to their [workspace tab](#tabs): closing the tab stops them, as its [terminals](#terminal). An interactive command (waiting for input) is better run in a terminal.',
+        },
+      ],
+    },
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

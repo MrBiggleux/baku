@@ -282,6 +282,41 @@ scenarios.markdown = async () => {
   }
 };
 
+/** Makes the bottom zone of the dock taller (its handle dragged up to `y`). */
+async function tallBottom(page, y) {
+  const handle = await page.locator('.dock-resizer-bottom').boundingBox();
+  if (!handle) return;
+  const x = handle.x + handle.width / 2;
+  await page.mouse.move(x, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+}
+
+// Tasks (issue #22) and Output (issue #21): the npm scripts of the Angular app and the custom
+// tasks beside the coloured output of `ng build` (a warning with its clickable location), while
+// `ng serve` keeps running.
+scenarios.tasks = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await tallBottom(page, 400);
+  // Tasks shown apart, on the right of the Output panel.
+  await page.getByRole('tab', { name: 'Tâches' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Afficher à part, à droite' }).click();
+  await page.waitForTimeout(300);
+  const run = (command) =>
+    page.locator('.task-row', { hasText: command }).getByRole('button', { name: 'Lancer' }).click();
+  await run('ng serve');
+  await page.waitForTimeout(400);
+  await run('ng build');
+  await page.waitForTimeout(3500);
+  await page.mouse.move(870, 200);
+  await page.waitForTimeout(300);
+  await shot(page, 'tasks-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

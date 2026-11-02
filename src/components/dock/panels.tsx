@@ -18,6 +18,7 @@ import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { TerminalPanel } from '../terminal/TerminalPanel';
 import { SearchPanel } from '../search/SearchPanel';
 import { OutputPanel } from '../output/OutputPanel';
+import { TasksPanel } from '../tasks/TasksPanel';
 
 /** Props of a panel component. */
 export interface PanelProps {
@@ -49,5 +50,5 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   errors: { titleKey: 'dock.panels.errors', icon: CircleX, milestone: 'M2' },
   // Light shell: xterm.js is only loaded with the first terminal (TerminalView, `React.lazy`).
   terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, component: TerminalPanel },
-  tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, milestone: 'M2' },
+  tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, component: TasksPanel },
 };

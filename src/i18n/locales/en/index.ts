@@ -9,6 +9,7 @@ import { output } from './output';
 import { search } from './search';
 import { settings } from './settings';
 import { shell } from './shell';
+import { tasks } from './tasks';
 import { terminal } from './terminal';
 import { ui } from './ui';
 import { updates } from './updates';
@@ -24,6 +25,7 @@ export const en: Messages = {
   search,
   settings,
   shell,
+  tasks,
   terminal,
   ui,
   updates,

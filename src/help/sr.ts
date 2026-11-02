@@ -356,6 +356,52 @@ export const sr: HelpContent = {
         },
       ],
     },
+    tasks: {
+      title: 'Zadaci i izlaz',
+      summary:
+        'Skripte npm, pnpm ili yarn i vaše komande, pokrenute iz panela Zadaci, njihov izlaz u bojama u panelu Izlaz.',
+      keywords:
+        'zadatak zadaci skripta skripte npm pnpm yarn package.json angular ng serve build test pokreni zaustavi ponovo prilagođen komanda izlaz boje ansi filter izvoz tasks.json',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Panel **Zadaci** prikazuje ono što često pokrećete: skripte svakog `package.json` radnog prostora (u korenu kao i Angular aplikacije u `src/`) i vaše **prilagođene zadatke**. Svako pokretanje ima svoj kanal u panelu **Izlaz**.',
+        },
+        { type: 'h', text: 'Skripte npm, pnpm i yarn' },
+        {
+          type: 'list',
+          items: [
+            'Skripte su grupisane po `package.json`; fascikle koje Git ignoriše i `node_modules` se ne pretražuju.',
+            'Menadžer paketa (npm, pnpm ili yarn) dolazi iz polja `packageManager` ili iz datoteke zaključavanja (`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`).',
+            '**Pokreni**, **Zaustavi**, **Ponovo pokreni**: dugmad u redu, dvoklik, **Enter** ili desni klik. Zaustavljanje završava i procese koje je zadatak pokrenuo (`ng serve` i njegove radnike).',
+            'Lista se sama osvežava kada se `package.json` promeni; dugme za osvežavanje je ponovo čita.',
+          ],
+        },
+        { type: 'h', text: 'Prilagođeni zadaci' },
+        {
+          type: 'steps',
+          items: [
+            'Dugme **+** u panelu otvara uređivač: naziv, komanda, njeni argumenti, fascikla u odnosu na koren i promenljive okruženja (`NAZIV=vrednost`).',
+            '**Čitanje izlaza**: automatski prema komandi, ili npm i Angular CLI, TypeScript kompajler, MSBuild, običan tekst.',
+            'Zadaci se čuvaju u `.baku/tasks.json`, da ih delite sa timom preko Gita. Desni klik ih menja ili briše.',
+          ],
+        },
+        { type: 'h', text: 'Panel Izlaz' },
+        {
+          type: 'list',
+          items: [
+            'Lista gore levo bira kanal: zadatak ili build. Prikazuje se i stanje: u toku, završeno, neuspeh sa izlaznim kodom.',
+            '**Boje** alata se čuvaju, u paleti izgleda; greške i upozorenja su obojeni. Lokacija `datoteka:linija:kolona` je veza: klik otvara datoteku na toj liniji.',
+            '**Filtrirajte** po nivou (sve, upozorenja i greške, greške) ili po tekstu; **praćenje kraja** nastavlja automatsko pomeranje, pauzirano čim se pomerite nagore.',
+            '**Obrišite**, **kopirajte** ili **sačuvajte** izlaz u datoteku; krstić zatvara kanal (i zaustavlja zadatak). {key:togglePanel} prikazuje ili zatvara panel.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Zadaci pripadaju svojoj [kartici radnog prostora](#tabs): zatvaranje kartice ih zaustavlja, kao i njene [terminale](#terminal). Interaktivnu komandu (koja čeka unos) bolje je pokrenuti u terminalu.',
+        },
+      ],
+    },
     commands: {
       title: 'Paleta komandi',
       summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',

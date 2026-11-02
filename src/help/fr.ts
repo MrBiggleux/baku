@@ -359,6 +359,52 @@ export const fr: HelpContent = {
         },
       ],
     },
+    tasks: {
+      title: 'Tâches et sortie',
+      summary:
+        'Les scripts npm, pnpm ou yarn et vos propres commandes, lancés depuis le panneau Tâches, leur sortie en couleurs dans le panneau Sortie.',
+      keywords:
+        'tâche tâches script scripts npm pnpm yarn package.json angular ng serve build test lancer arrêter redémarrer personnalisée commande sortie couleurs ansi filtre exporter tasks.json',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le panneau **Tâches** liste ce que l’on lance souvent : les scripts de chaque `package.json` de l’espace de travail (la racine comme une application Angular dans `src/`), et vos **tâches personnalisées**. Chaque lancement a son canal dans le panneau **Sortie**.',
+        },
+        { type: 'h', text: 'Scripts npm, pnpm et yarn' },
+        {
+          type: 'list',
+          items: [
+            'Les scripts sont regroupés par `package.json` ; les dossiers ignorés par Git et `node_modules` ne sont pas parcourus.',
+            'Le gestionnaire (npm, pnpm ou yarn) vient du champ `packageManager` ou du fichier de verrouillage (`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`).',
+            '**Lancer**, **Arrêter**, **Redémarrer** : les boutons de la ligne, un double-clic, **Entrée**, ou le clic droit. Arrêter termine aussi les processus lancés par la tâche (`ng serve` et ses travailleurs).',
+            'La liste se met à jour d’elle-même quand un `package.json` change ; le bouton d’actualisation la relit.',
+          ],
+        },
+        { type: 'h', text: 'Tâches personnalisées' },
+        {
+          type: 'steps',
+          items: [
+            'Le bouton **+** du panneau ouvre l’éditeur : un nom, une commande, ses arguments, un dossier relatif à la racine et des variables d’environnement (`NOM=valeur`).',
+            '**Lecture de la sortie** : automatique selon la commande, ou npm et Angular CLI, compilateur TypeScript, MSBuild, texte brut.',
+            'Les tâches sont enregistrées dans `.baku/tasks.json`, à partager avec l’équipe par Git. Le clic droit les modifie ou les supprime.',
+          ],
+        },
+        { type: 'h', text: 'Panneau Sortie' },
+        {
+          type: 'list',
+          items: [
+            'La liste en haut à gauche choisit le canal : une tâche, ou la génération. Son état suit : en cours, terminé, échec avec le code de sortie.',
+            'Les **couleurs** des outils sont gardées, dans la palette de l’apparence ; les erreurs et avertissements sont teintés. Un emplacement `fichier:ligne:colonne` est un lien : un clic ouvre le fichier à cette ligne.',
+            '**Filtrer** par niveau (tout, avertissements et erreurs, erreurs) ou par texte ; **suivre la fin** reprend le défilement automatique, mis en pause dès que vous remontez.',
+            '**Effacer**, **copier** ou **enregistrer** la sortie dans un fichier ; la croix ferme le canal (et arrête sa tâche). {key:togglePanel} affiche ou ferme le panneau.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les tâches appartiennent à leur [onglet d’espace de travail](#tabs) : fermer l’onglet les arrête, comme ses [terminaux](#terminal). Une commande interactive (qui attend une saisie) se lance plutôt dans un terminal.',
+        },
+      ],
+    },
     commands: {
       title: 'Palette de commandes',
       summary: 'Toutes les actions de Baku, à portée de clavier : {key:commandPalette}.',
