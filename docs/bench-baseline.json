@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-02T20:18:59.646Z",
+  "machine": {
+    "os": "linux 6.18.44-fc-v185",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": 4,
+    "memoryGb": 16,
+    "node": "v22.23.4"
+  },
+  "browser": "Chromium 153.0.8010.12",
+  "ui": {
+    "startup_first_paint_ms": 72,
+    "startup_start_page_ms": 236.3,
+    "editor_first_open_ms": 585.4,
+    "editor_huge_open_ms": 1281,
+    "keystroke_p50_ms": 20,
+    "keystroke_p95_ms": 103.5,
+    "keystroke_frame_work_p95_ms": 19.3,
+    "typing_long_tasks": 22,
+    "explorer_100_projects_ms": 84.1,
+    "scroll_frame_p50_ms": 16.7,
+    "scroll_frame_p95_ms": 16.8,
+    "scroll_slow_frames_pct": 0
+  },
+  "engine": {
+    "solution_100_projects_ms": 0.489,
+    "list_100_project_folders_ms": 3.706,
+    "solution_1000_projects_ms": 5.824,
+    "list_flat_5000_files_ms": 8.722,
+    "search_common_literal_ms": 16.652,
+    "search_rare_literal_ms": 56.055,
+    "search_regex_ms": 33.163,
+    "search_no_match_all_files_ms": 53.196
+  },
+  "noise": {
+    "ui.keystroke_p95_ms": 40,
+    "ui.typing_long_tasks": 15,
+    "ui.editor_huge_open_ms": 300,
+    "ui.editor_first_open_ms": 100,
+    "ui.startup_start_page_ms": 60,
+    "engine.search_rare_literal_ms": 10,
+    "engine.search_no_match_all_files_ms": 10
+  }
+}

@@ -26,3 +26,4 @@ publication/
 
 # Screenshot and benchmark scratch output
 test-results/
+bench-results.json

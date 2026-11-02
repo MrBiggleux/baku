@@ -10,6 +10,7 @@ import type {
   EvaluatedProject,
   MsbuildInfo,
 } from '../types';
+import { GENERATED_ROOT } from './demoGenerated';
 
 const MSBUILD: MsbuildInfo = {
   version: '17.14.28',
@@ -151,16 +152,18 @@ export async function demoEvaluateProjects(
     projects: projectPaths.map((path) =>
       known[path]
         ? structuredClone(known[path])
-        : {
-            path,
-            error: 'project not found',
-            targetFrameworks: [],
-            packageReferences: [],
-            projectReferences: [],
-            imports: [],
-            durationMs: 0,
-            cached: false,
-          },
+        : root === GENERATED_ROOT
+          ? project(path, { targetFrameworks: ['net9.0'] })
+          : {
+              path,
+              error: 'project not found',
+              targetFrameworks: [],
+              packageReferences: [],
+              projectReferences: [],
+              imports: [],
+              durationMs: 0,
+              cached: false,
+            },
     ),
     msbuild: structuredClone(MSBUILD),
     durationMs: 60 * projectPaths.length,

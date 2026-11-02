@@ -7,6 +7,7 @@
  */
 import type { AppInfo, AttachedFolder } from '../types';
 import { DEMO_ATTACHED, DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { generatedSolution } from './demoGenerated';
 import { demoTerminal } from './demoTerminal';
 import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
@@ -69,7 +70,12 @@ export const demoBackend: Backend = {
   // No-op in the browser: the browser's own zoom (Ctrl +) plays that role.
   setZoom: async () => {},
   openWorkspace: async (path) => {
-    const workspace = DEMO_WORKSPACES.find((w) => w.path === path);
+    let workspace = DEMO_WORKSPACES.find((w) => w.path === path);
+    const generated = workspace ? null : generatedSolution(path);
+    if (generated) {
+      DEMO_FILES[generated.workspace.root] = generated.files;
+      workspace = generated.workspace;
+    }
     if (!workspace) throw { code: 'not-found', subject: path };
     return structuredClone({ ...workspace, attached: demoAttached()[path] ?? [] });
   },

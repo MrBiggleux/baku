@@ -40,6 +40,9 @@ const downloaded = new Set<string>();
 const languageOf = (key: string) => key.split('@')[0];
 const docKey = (tabId: string, key: string, path: string) => `${tabId}\n${key}\n${path}`;
 
+/** Documents above this size (characters) are not analysed by the simulated servers. */
+const DEMO_MAX_TEXT = 1_000_000;
+
 const emit = (event: LspEvent) => listeners.forEach((listener) => listener(event));
 
 /** Offset of a 0-based position in a text. */
@@ -53,10 +56,28 @@ export function offsetAt(text: string, { line, character }: Position): number {
   return Math.min(offset + character, text.length);
 }
 
+/** Line starts of the last text asked about (symbols and diagnostics ask many positions). */
+let lineIndex: { text: string; starts: number[] } = { text: '', starts: [0] };
+
+/**
+ * Position of an offset: a binary search in the line starts, computed once per text (a search
+ * from the start each time froze the page for 20 s on the 50 000-line file: issue #29).
+ */
 export function positionAt(text: string, offset: number): Position {
-  const before = text.slice(0, offset);
-  const line = before.split('\n').length - 1;
-  return { line, character: offset - (before.lastIndexOf('\n') + 1) };
+  if (lineIndex.text !== text) {
+    const starts = [0];
+    for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) starts.push(i + 1);
+    lineIndex = { text, starts };
+  }
+  const { starts } = lineIndex;
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if (starts[mid] <= offset) low = mid;
+    else high = mid - 1;
+  }
+  return { line: low, character: offset - starts[low] };
 }
 
 /** Applies LSP incremental changes, in order. */
@@ -429,7 +450,9 @@ async function locationOf(root: string, [path, needle]: [string, string]) {
 }
 
 function completion(text: string, offset: number) {
-  const before = text.slice(0, offset);
+  // The current line only: a regular expression anchored at the end of the whole text before
+  // the cursor scans all of it (100 ms a key in the 50 000-line file).
+  const before = text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset);
   const member = /(\w+)\s*\.\s*(\w*)$/.exec(before);
   const prefix = member ? member[2] : (/(\w*)$/.exec(before)?.[1] ?? '');
   const items = member ? (MEMBERS[RECEIVERS[member[1]]] ?? []) : GENERAL;
@@ -627,6 +650,10 @@ export const demoLsp = {
   ): Promise<void> {
     const typescript = languageOf(language) === 'typescript';
     if (language !== 'csharp' && !typescript) return;
+    // A real server works in its own process; this one runs on the page's thread: it leaves the
+    // generated 50 000-line file alone, so that the editor benchmarks (scripts/bench.mjs)
+    // measure the editor, not the simulation (a full analysis on each key: 100 ms).
+    if (text.length > DEMO_MAX_TEXT) return;
     docs.set(docKey(tabId, language, path), { text, root, typescript });
     await startServer(tabId, language);
     scheduleDiagnostics(tabId, language, path);

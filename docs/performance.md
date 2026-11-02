@@ -3,6 +3,94 @@
 Targets: [specification §11](specification.md#11-non-functional-requirements); measurement
 method: [ADR 0008](adr/0008-performance-in-ci.md).
 
+## Benchmarks of §11 (issue #29)
+
+One command per side, the same ones locally and in CI (ADR 0008):
+
+```bash
+cargo run --release -p baku-core --example bench            # engine, table
+cargo run --release -p baku-core --example bench -- --json  # engine, JSON
+npm run build && node scripts/bench.mjs                     # UI → bench-results.json
+npm run build && node scripts/bench.mjs --engine            # UI + engine → bench-results.json
+node scripts/bench-compare.mjs                              # against docs/bench-baseline.json
+node scripts/bench-compare.mjs --update                     # results become the baseline
+```
+
+**Engine** (`examples/bench.rs`): generated in a temporary folder, each case run several times
+on warm file caches, median kept. The fast stage of the explorer (open the `.sln`, read and
+parse every project) for 100 and 1 000 SDK-style projects; listing the 100 project folders of
+that solution and a flat folder of 5 000 files; find in files on a tree of 20 000 C#-like files
+(common literal, rare literal, regex, no match with ignored files included). The `perf` and
+`search` examples below stay for one-off runs on a real solution or repository.
+
+**UI** (`scripts/bench.mjs`, Playwright, headless Chromium): the production build served by
+`vite preview`, demo mode, 1440 × 900, a fresh browser profile for each start-up measure (5
+runs, median). An end time is the frame produced after the element appears (animation frame,
+then a message), measured in the page from the event's timestamp.
+
+| Metric                            | What is measured                                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `startup_first_paint_ms`          | navigation start → first contentful paint                                                                |
+| `startup_start_page_ms`           | navigation start → start page painted (the interactive shell: Monaco is never on this path)              |
+| `editor_first_open_ms`            | double click on the first C# file → highlighted viewport (Monaco, the grammar and Oniguruma loaded then) |
+| `editor_huge_open_ms`             | the same for the 50 000-line file (Monaco already loaded)                                                |
+| `keystroke_*`, `typing_*`         | 200 keys typed at line 25 000 of the 50 000-line file (the measure of `bench-editor.mjs`, below)         |
+| `explorer_100_projects_ms`        | click on the recent entry of a generated 100-project solution → its project rows painted                 |
+| `scroll_frame_*`, `scroll_slow_*` | 80 mouse wheel moves of 240 px in the 50 000-line file: animation frame intervals, share above 25 ms     |
+
+The generated solution is a path of the demo engine, `/demo/generated/Generated100.sln`
+(`src/lib/backend/demoGenerated.ts`, any count up to 5 000), put in the recents of the fresh
+profile by the script. The simulated language servers of the demo run on the page's thread, so
+they leave files above 1 MB alone (`demoLsp.ts`): a real server works in its own process.
+
+**Comparison** (`scripts/bench-compare.mjs`, logic tested in `scripts/lib/benchCompare.mjs`):
+every metric is "lower is better"; one more than 20 % above the baseline fails, unless the
+difference stays within its noise: by default 1 ms for the engine, 5 ms for the UI, 5 points for a
+percentage, 2 for a count, or the `noise` of the baseline for the jittery ones (keystroke p95,
+long tasks, opening times, the searches that read every file). The targets of §11 are printed,
+never failing: the CI runs headless Chromium on Linux, the targets are checked by hand on
+Windows (WebView2) before each release.
+
+**CI** (`.github/workflows/perf.yml`, Linux only): on `main` after a merge touching the UI or the
+core, on a PR labelled `ci:perf` (drafts ignored) and on demand. The results are uploaded as an
+artifact (`bench-results-<sha>`, 90 days: the trend) and the comparison goes to the job summary.
+The baseline was taken on the development VM: a GitHub runner is another machine, so after the
+first runs on `main` replace it with a runner's artifact (`node scripts/bench-compare.mjs
+bench-results.json --update`, then commit `docs/bench-baseline.json`).
+
+2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz, shared), headless Chromium 153, production
+build (`docs/bench-baseline.json`):
+
+| Metric                                          | Value           | Target (§11)                    |
+| ----------------------------------------------- | --------------- | ------------------------------- |
+| First contentful paint                          | 72 ms           |                                 |
+| Cold start → start page painted                 | 236 ms          | < 1 s                           |
+| First file opened → highlighted (Monaco loaded) | 585 ms          | (start-up + this: 0.82 s < 1 s) |
+| 50 000-line file opened                         | 1.28 s          |                                 |
+| Keystroke-to-paint p50 / p95                    | 20 / 104 ms     | < 16 ms                         |
+| Frame work per key p95                          | 19 ms           | < 16 ms                         |
+| Long tasks while typing 200 keys                | 22 (≈ 100 ms)   |                                 |
+| Explorer of a 100-project solution              | 84 ms (42 rows) | < 2 s                           |
+| Scrolling the 50 000-line file: frame p50 / p95 | 16.7 / 16.8 ms  | 60 fps                          |
+| Engine: 100 / 1 000 projects (fast stage)       | 0.5 / 5.8 ms    | < 2 s (with the UI)             |
+| Engine: list 100 project folders / 5 000 files  | 3.7 / 8.7 ms    |                                 |
+| Engine: search 20 000 files (common / rare)     | 17 / 56 ms      |                                 |
+| Engine: regex / no match, ignored included      | 33 / 53 ms      |                                 |
+
+Findings:
+
+- Start-up, the explorer and scrolling are far within their budgets; the first file costs
+  0.6 s because Monaco (3.6 MB), the grammar and Oniguruma load then, on purpose.
+- Typing in the 50 000-line file is the one target missed here: p50 is one display refresh,
+  but the TextMate background tokenisation after each edit (Oniguruma in WebAssembly, on the
+  main thread) makes long tasks of about 100 ms, so p95 is 104 ms. The morning measure of the
+  editor spike (below) had none; the profile now shows the tokeniser alone. To look at:
+  tokenising in a worker, or a time budget per idle slice (issue #13 notes).
+- Measuring this found two stalls of the demo's simulated C# server on the 50 000-line file
+  (a position search from the start of the text for each symbol: 20 s per change; completion
+  scanning the whole text before the cursor: 100 ms per key). Both are fixed; they were demo
+  code only.
+
 ## Engine benchmarks
 
 ```bash
@@ -54,6 +142,7 @@ characters, 40 ms apart.
 ```bash
 npm run build && node scripts/bench-editor.mjs --preview   # production build
 node scripts/bench-editor.mjs                              # Vite dev server
+# Also part of scripts/bench.mjs (shared measure: scripts/lib/bench.mjs).
 BENCH_CPU=4 node scripts/bench-editor.mjs --preview        # CPU slowed down 4×
 ```
 
