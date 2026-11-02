@@ -231,9 +231,9 @@ export const fr: HelpContent = {
       ],
     },
     projects: {
-      title: 'Propriétés du projet',
+      title: 'Projets et solution',
       summary:
-        'Propriétés d’un projet, comme dans Rider : application, génération, paquet et références.',
+        'Propriétés d’un projet (comme dans Rider), et modification de la solution : projets, dossiers de solution, éléments.',
       keywords:
         'propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
       blocks: [
@@ -258,6 +258,20 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'Enregistrer écrit la valeur là où elle est définie : dans `Directory.Build.props`, elle change pour tous les projets en dessous. Le bouton **Écrire dans le projet** la garde pour ce projet seul. Les fichiers gardent leur mise en forme et leurs commentaires ; les projets classiques (sans SDK, avec `packages.config`) se modifient aussi.',
+        },
+        { type: 'h', text: 'Modifier la solution' },
+        {
+          type: 'list',
+          items: [
+            'Clic droit sur la solution ou un dossier de solution, **Ajouter** : **Nouveau projet…** (modèles de `dotnet new` : bibliothèque, console, API web, tests…), **Projet existant…**, **Nouveau dossier de solution…**, **Élément existant…** (dans un dossier).',
+            'Un dossier de solution se **renomme** ou se **retire** ; un projet se **retire de la solution**. Ses fichiers restent sur le disque, sauf si la case « mettre aussi ses fichiers à la corbeille » est cochée.',
+            'Glisser un projet ou un dossier de solution sur un autre dossier (ou sur la solution) l’y déplace.',
+            'Une solution `.sln` se **convertit en .slnx** (clic droit sur la solution) : le `.slnx` est écrit à côté et ouvert dans l’onglet.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Les `.sln` et `.slnx` sont écrits par la bibliothèque de Visual Studio et du SDK .NET : les identifiants des projets et les configurations sont gardés. Une modification faite hors de Baku (projet ou solution) est prise en compte d’elle-même.',
         },
       ],
     },

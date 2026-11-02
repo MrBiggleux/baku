@@ -1,4 +1,4 @@
-/* Properties window of a project (issue #33). */
+/* Properties window of a project (issue #33) and windows of the solution editing (issue #34). */
 
 .project-properties .modal-body {
   display: flex;
@@ -182,7 +182,8 @@ button.origin-badge:hover {
   font-size: 12px;
 }
 .frameworks-add,
-.props-add {
+.props-add,
+.add-existing-path {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -216,7 +217,8 @@ button.origin-badge:hover {
 .props-list li.ignored {
   opacity: 0.6;
 }
-.props-list .strong {
+.props-list .strong,
+.template-item .strong {
   font-weight: 600;
 }
 .props-add {
@@ -224,4 +226,79 @@ button.origin-badge:hover {
 }
 .props-add .select {
   min-width: 260px;
+}
+
+/* New project: templates on the left, the fields on the right. */
+.new-project {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.new-project-templates,
+.new-project-fields,
+.add-existing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 340px;
+  overflow: auto;
+}
+.template-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.template-item:hover {
+  background: var(--bg-hover);
+}
+.template-item.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.template-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.template-tags {
+  grid-column: 1 / -1;
+  font-size: 11px;
+}
+.link-btn {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link-btn:hover .strong {
+  color: var(--accent);
+}
+.link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 760px) {
+  .new-project {
+    grid-template-columns: 1fr;
+  }
 }

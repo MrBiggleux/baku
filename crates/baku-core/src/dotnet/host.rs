@@ -234,6 +234,28 @@ impl HostProcess {
         self.call("project/setProperties", params, Duration::from_secs(90))
     }
 
+    /// Applies operations to a solution (`solution/edit`, issue #34); answers its new model.
+    pub fn edit_solution(
+        &self,
+        solution: &Path,
+        operations: &Value,
+    ) -> Result<LoadedSolution, Error> {
+        self.call(
+            "solution/edit",
+            json!({ "path": solution, "operations": operations }),
+            Duration::from_secs(30),
+        )
+    }
+
+    /// Writes a `.sln` again as a `.slnx` next to it (`solution/migrate`).
+    pub fn migrate_solution(&self, solution: &Path) -> Result<LoadedSolution, Error> {
+        self.call(
+            "solution/migrate",
+            json!({ "path": solution }),
+            Duration::from_secs(30),
+        )
+    }
+
     /// Asks the host to stop (`shutdown`, `exit`), then kills it if it is still there after
     /// two seconds. Called when the tab closes, when Baku exits, and on drop.
     pub fn stop(&self) {

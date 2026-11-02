@@ -11,6 +11,8 @@ export interface Confirmation {
   cancelLabel?: string;
   /** Destructive action: red button. */
   danger?: boolean;
+  /** Label of a checkbox under the message, unticked at first (`askConfirmOption`). */
+  option?: string;
 }
 
 interface Pending extends Confirmation {
@@ -18,9 +20,15 @@ interface Pending extends Confirmation {
 }
 
 /** `shown` keeps the last request displayed during the closing animation. */
-export const useConfirmations = create<{ pending: Pending | null; shown: Pending | null }>(() => ({
+export const useConfirmations = create<{
+  pending: Pending | null;
+  shown: Pending | null;
+  /** State of the checkbox of the confirmation shown (`option`). */
+  checked: boolean;
+}>(() => ({
   pending: null,
   shown: null,
+  checked: false,
 }));
 
 /**
@@ -36,8 +44,19 @@ export function askConfirm(confirmation: Confirmation): Promise<boolean> {
   return new Promise((resolve) => {
     useConfirmations.getState().pending?.resolve(false);
     const pending = { ...confirmation, resolve };
-    useConfirmations.setState({ pending, shown: pending });
+    useConfirmations.setState({ pending, shown: pending, checked: false });
   });
+}
+
+/**
+ * A confirmation with a checkbox (`option`, e.g. "Also delete the files"): whether it was
+ * confirmed, and whether the box was ticked.
+ */
+export async function askConfirmOption(
+  confirmation: Confirmation & { option: string },
+): Promise<{ ok: boolean; option: boolean }> {
+  const ok = await askConfirm(confirmation);
+  return { ok, option: ok && useConfirmations.getState().checked };
 }
 
 /** Answer to the confirmation shown (buttons of `ConfirmHost`). */

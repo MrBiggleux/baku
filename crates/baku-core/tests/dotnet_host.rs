@@ -146,6 +146,15 @@ fn evaluates_projects_with_the_real_host() {
         .unwrap()
         .contains("<RootNamespace>Shop</RootNamespace>"));
 
+    // Solution editing (issue #34): a folder added, written back as .slnx.
+    let edited = host
+        .edit_solution(
+            &root.join("Shop.slnx"),
+            &serde_json::json!([{ "op": "addFolder", "folder": "/tests/" }]),
+        )
+        .unwrap();
+    assert!(edited.folders.iter().any(|f| f.path == "/tests/"));
+
     // The cache then serves the same evaluation without the host.
     let cache = EvaluationCache::new(root.join(".cache"), Some(dotnet.sdk_dir()));
     let project = root.join("src/Shop.Api/Shop.Api.csproj");

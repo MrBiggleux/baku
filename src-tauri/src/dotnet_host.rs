@@ -7,9 +7,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use baku_core::dotnet::templates::{self, ProjectTemplate};
 use baku_core::dotnet::{
     locate, DotnetInstall, EvaluateRequest, EvaluatedProject, EvaluationCache, EvaluationKey,
-    HostProcess, MsbuildInfo, HOST_DLL,
+    HostProcess, LoadedSolution, MsbuildInfo, HOST_DLL,
 };
 use baku_core::{Error, ErrorCode};
 use serde::Serialize;
@@ -26,6 +27,8 @@ pub struct DotnetHosts {
     install: OnceLock<Option<DotnetInstall>>,
     /// One slot per tab.
     tabs: Mutex<HashMap<String, Slot>>,
+    /// Project templates of `dotnet new`, listed once (a few seconds).
+    templates: Mutex<Option<Vec<ProjectTemplate>>>,
 }
 
 /// State of .NET for a tab (`dotnet_status`), shown in the status bar.
@@ -270,6 +273,12 @@ fn host_for(app: &tauri::AppHandle, tab_id: &str, root: &Path) -> Result<Arc<Hos
         .host(tab_id, root, &host_dll(app))
 }
 
+fn not_a_solution(path: &Path) -> Error {
+    Error::new(ErrorCode::InvalidData)
+        .subject(path.display().to_string())
+        .detail("not a .sln or .slnx")
+}
+
 /// Properties of a project (path relative to the workspace root) with where each value comes
 /// from (issue #33): the properties window.
 #[tauri::command]
@@ -310,6 +319,145 @@ pub async fn dotnet_set_project_properties(
             is_solution.then_some(solution.as_path()),
             &edit,
         )
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Applies operations to the solution of a tab (issue #34: projects, folders, items).
+#[tauri::command]
+pub async fn dotnet_solution_edit(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    operations: serde_json::Value,
+) -> Result<LoadedSolution, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        host_for(&app, &tab_id, &root)?.edit_solution(&solution, &operations)
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Project templates of `dotnet new` (listed once per run of Baku).
+#[tauri::command]
+pub async fn dotnet_project_templates(
+    app: tauri::AppHandle,
+    solution_path: String,
+) -> Result<Vec<ProjectTemplate>, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let hosts = app.state::<DotnetHosts>();
+        if let Some(list) = hosts
+            .templates
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+        {
+            return Ok(list.clone());
+        }
+        let install = hosts
+            .install()
+            .filter(|i| !i.sdks.is_empty())
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let (root, _, _) = workspace_of(&solution_path);
+        let list = templates::list_templates(install, &root)?;
+        *hosts.templates.lock().unwrap_or_else(|e| e.into_inner()) = Some(list.clone());
+        Ok(list)
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// New project from a `dotnet new` template in `directory` (relative to the workspace root),
+/// added to the solution in `folder` (a solution folder path, root when absent); answers the
+/// project path relative to the root.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn dotnet_new_project(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    template: String,
+    name: String,
+    directory: String,
+    language: Option<String>,
+    folder: Option<String>,
+) -> Result<String, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        let install = app
+            .state::<DotnetHosts>()
+            .install()
+            .filter(|i| !i.sdks.is_empty())
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let project = templates::new_project(
+            &install,
+            &root,
+            &template,
+            &name,
+            Path::new(&directory),
+            language.as_deref(),
+        )?;
+        let relative = project
+            .strip_prefix(&root)
+            .unwrap_or(&project)
+            .to_string_lossy()
+            .replace('\\', "/");
+        host_for(&app, &tab_id, &root)?.edit_solution(
+            &solution,
+            &serde_json::json!([{ "op": "addProject", "project": relative, "to": folder }]),
+        )?;
+        Ok(relative)
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Converts a `.sln` into a `.slnx` next to it (the `.sln` stays): `dotnet sln migrate` with
+/// SDK 9.0.200 or newer, the workspace host otherwise. Answers the new solution's path.
+#[tauri::command]
+pub async fn dotnet_solution_migrate(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+) -> Result<String, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        let is_sln = solution
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("sln"));
+        if !is_solution || !is_sln {
+            return Err(not_a_solution(&solution));
+        }
+        let target = solution.with_extension("slnx");
+        if target.exists() {
+            return Err(Error::new(ErrorCode::AlreadyExists).subject(target.display().to_string()));
+        }
+        let host = host_for(&app, &tab_id, &root)?;
+        let sdk = host
+            .info
+            .msbuild
+            .as_ref()
+            .map(|m| m.sdk_version.clone())
+            .unwrap_or_default();
+        let install = app.state::<DotnetHosts>().install().cloned();
+        match install {
+            Some(install) if templates::cli_migrates(&sdk) => {
+                templates::migrate_with_cli(&install, &root, &solution)?
+            }
+            _ => {
+                host.migrate_solution(&solution)?;
+            }
+        }
+        Ok(target.display().to_string())
     })
     .await
     .map_err(internal)?

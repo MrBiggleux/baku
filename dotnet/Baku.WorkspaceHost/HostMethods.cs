@@ -7,7 +7,8 @@ namespace Baku.WorkspaceHost;
 /// <summary>
 /// Methods of the workspace host (docs/ARCHITECTURE.md, ".NET workspace host"):
 /// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>,
-/// <c>project/properties</c> and <c>project/setProperties</c> (issue #33);
+/// <c>project/properties</c> and <c>project/setProperties</c> (issue #33), <c>solution/edit</c> and
+/// <c>solution/migrate</c> (issue #34);
 /// <c>shutdown</c>, <c>exit</c> and <c>$/cancelRequest</c> are handled by <see cref="JsonRpcServer"/>.
 /// </summary>
 internal static class HostMethods
@@ -41,6 +42,10 @@ internal static class HostMethods
             await ProjectProperties.ReadAsync(Parse<PropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
         ["project/setProperties"] = async (parameters, cancellationToken) =>
             await ProjectProperties.WriteAsync(Parse<SetPropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        ["solution/edit"] = async (parameters, cancellationToken) =>
+            await SolutionEditor.EditAsync(Parse<SolutionEditParams>(parameters), cancellationToken).ConfigureAwait(false),
+        ["solution/migrate"] = async (parameters, cancellationToken) =>
+            await SolutionEditor.MigrateAsync(Parse<SolutionMigrateParams>(parameters), cancellationToken).ConfigureAwait(false),
     };
 
     internal static InitializeResult Initialize()

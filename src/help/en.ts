@@ -229,8 +229,9 @@ export const en: HelpContent = {
       ],
     },
     projects: {
-      title: 'Project properties',
-      summary: 'Properties of a project, as in Rider: application, build, package and references.',
+      title: 'Projects and solution',
+      summary:
+        'Properties of a project (as in Rider), and editing the solution: projects, solution folders, items.',
       keywords:
         'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
       blocks: [
@@ -255,6 +256,20 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'Saving writes the value where it is defined: in `Directory.Build.props`, it changes for every project below it. The **Write in the project** button keeps it for this project only. Files keep their formatting and comments; classic projects (without SDK, with `packages.config`) are edited too.',
+        },
+        { type: 'h', text: 'Editing the solution' },
+        {
+          type: 'list',
+          items: [
+            'Right click on the solution or a solution folder, **Add**: **New project…** (templates of `dotnet new`: library, console, web API, tests…), **Existing project…**, **New solution folder…**, **Existing item…** (in a folder).',
+            'A solution folder can be **renamed** or **removed**; a project can be **removed from the solution**. Its files stay on disk, unless the box “also move its files to the trash” is ticked.',
+            'Dragging a project or a solution folder onto another folder (or onto the solution) moves it there.',
+            'A `.sln` solution can be **converted to .slnx** (right click on the solution): the `.slnx` is written next to it and opened in the tab.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'The `.sln` and `.slnx` files are written by the library of Visual Studio and of the .NET SDK: project ids and configurations are kept. A change made outside Baku (project or solution) is picked up by itself.',
         },
       ],
     },

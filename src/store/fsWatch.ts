@@ -109,11 +109,17 @@ export const isMsbuildFile = (path: string) =>
   /\.(cs|fs|vb|es)proj$|\.(props|targets)$/i.test(path);
 
 /**
- * Edits outside Baku, or by the properties window (issue #33): the projects evaluated again
- * (the disk cache keeps what did not change).
+ * Edits outside Baku, or by the properties window (issue #33): the solution file read again
+ * (projects and folders), the projects evaluated again (the disk cache keeps what did not change).
  */
 function followDotnetFiles(tabId: string, workspace: Workspace, files: string[] | null) {
   if (workspace.kind === 'folder') return;
+  const solution = workspace.path.replace(/\\/g, '/').split('/').pop() ?? '';
+  if (files === null || files.includes(solution))
+    void useWorkspace
+      .getState()
+      .reload(tabId)
+      .catch(() => {});
   if (files === null || files.some(isMsbuildFile)) {
     const current = useWorkspace.getState().tabs.find((t) => t.id === tabId)?.workspace;
     if (current) useDotnet.getState().evaluate(tabId, current, true);

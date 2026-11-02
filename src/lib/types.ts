@@ -293,8 +293,8 @@ export interface DotnetEvaluation {
   durationMs: number;
 }
 
-// ── Properties window (issue #33): the workspace host's `project/properties` and
-// `project/setProperties` (dotnet/Baku.WorkspaceHost/Model.cs)
+// ── Properties window (issue #33) and solution editing (issue #34): the workspace host's
+// `project/properties`, `project/setProperties`, `solution/edit` (dotnet/Baku.WorkspaceHost/Model.cs)
 
 /**
  * Where a property's value comes from: the project file, a file of the workspace it imports
@@ -381,6 +381,42 @@ export interface ProjectEdit {
 export interface ProjectEditResult {
   written: string[];
   properties: ProjectProperties;
+}
+
+/**
+ * A change of a solution (`dotnet_solution_edit`), applied in order. Folders are solution folder
+ * paths (`/src/Shared/`), projects and files relative to the solution directory; `to` absent:
+ * the root of the solution.
+ */
+export type SolutionOperation =
+  | { op: 'addProject'; project: string; to?: string }
+  | { op: 'removeProject'; project: string }
+  | { op: 'addFolder'; folder: string }
+  | { op: 'renameFolder'; folder: string; name: string }
+  | { op: 'removeFolder'; folder: string }
+  | { op: 'move'; project: string; to?: string }
+  | { op: 'move'; folder: string; to?: string }
+  | { op: 'addFile'; folder: string; file: string }
+  | { op: 'removeFile'; folder: string; file: string };
+
+/** A project template of `dotnet new` (`dotnet new list --type project`). */
+export interface ProjectTemplate {
+  name: string;
+  shortName: string;
+  /** Default language first. */
+  languages: string[];
+  tags: string[];
+}
+
+/** A new project from a template (`dotnet_new_project`). */
+export interface NewProjectSpec {
+  template: string;
+  name: string;
+  /** Folder of the project, relative to the workspace root. */
+  directory: string;
+  language?: string;
+  /** Solution folder it goes in; the root when absent. */
+  folder?: string;
 }
 
 // ── Tasks, builds and output (issues #21, #22, #23, `baku_core::process`, `baku_core::tasks`) ──

@@ -228,8 +228,9 @@ export const sr: HelpContent = {
       ],
     },
     projects: {
-      title: 'Svojstva projekta',
-      summary: 'Svojstva projekta, kao u Rideru: aplikacija, bildovanje, paket i reference.',
+      title: 'Projekti i rešenje',
+      summary:
+        'Svojstva projekta (kao u Rideru) i izmena rešenja: projekti, fascikle rešenja, stavke.',
       keywords:
         'svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
       blocks: [
@@ -254,6 +255,20 @@ export const sr: HelpContent = {
         {
           type: 'tip',
           text: 'Čuvanje upisuje vrednost tamo gde je definisana: u `Directory.Build.props` se menja za sve projekte ispod njega. Dugme **Upiši u projekat** je zadržava samo za ovaj projekat. Fajlovi zadržavaju formatiranje i komentare; menjaju se i klasični projekti (bez SDK-a, sa `packages.config`).',
+        },
+        { type: 'h', text: 'Izmena rešenja' },
+        {
+          type: 'list',
+          items: [
+            'Desni klik na rešenje ili fasciklu rešenja, **Dodaj**: **Novi projekat…** (šabloni komande `dotnet new`: biblioteka, konzola, veb API, testovi…), **Postojeći projekat…**, **Nova fascikla rešenja…**, **Postojeća stavka…** (u fascikli).',
+            'Fascikla rešenja se može **preimenovati** ili **ukloniti**; projekat se može **ukloniti iz rešenja**. Njegovi fajlovi ostaju na disku, osim ako je označeno polje „premesti i njegove fajlove u kantu“.',
+            'Prevlačenje projekta ili fascikle rešenja na drugu fasciklu (ili na rešenje) premešta ga tamo.',
+            'Rešenje `.sln` se može **pretvoriti u .slnx** (desni klik na rešenje): `.slnx` se upisuje pored njega i otvara u kartici.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Fajlove `.sln` i `.slnx` upisuje biblioteka Visual Studija i .NET SDK-a: identifikatori projekata i konfiguracije se čuvaju. Izmena napravljena van Bakua (projekat ili rešenje) se sama uzima u obzir.',
         },
       ],
     },

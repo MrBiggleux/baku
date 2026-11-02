@@ -9,9 +9,12 @@ import type {
   DotnetEvaluation,
   DotnetStatus,
   DownloadProgress,
+  NewProjectSpec,
   ProjectEdit,
   ProjectEditResult,
   ProjectProperties,
+  ProjectTemplate,
+  SolutionOperation,
   FileEntry,
   FindFilesResult,
   FsEvent,
@@ -187,6 +190,22 @@ export interface Backend {
     projectPath: string,
     edit: ProjectEdit,
   ): Promise<ProjectEditResult>;
+  /**
+   * Changes the solution (`.sln` or `.slnx`, issue #34) by the host, ids and configurations
+   * kept; never deletes a file. Reopen the workspace afterwards.
+   */
+  editSolution(tabId: string, solutionPath: string, operations: SolutionOperation[]): Promise<void>;
+  /** Project templates of `dotnet new` (listed once). */
+  projectTemplates(solutionPath: string): Promise<ProjectTemplate[]>;
+  /** `dotnet new` then adds the project to the solution; answers its path relative to the root. */
+  newProject(tabId: string, solutionPath: string, spec: NewProjectSpec): Promise<string>;
+  /** Writes a `.sln` again as a `.slnx` next to it; answers the new path (`already-exists`). */
+  migrateSolution(tabId: string, solutionPath: string): Promise<string>;
+  /**
+   * Asks for files with the system dialog, from `root` (`project`: project files only);
+   * absolute paths, `null` when cancelled (always in demo mode).
+   */
+  pickFiles(root: string, kind: 'project' | 'any'): Promise<string[] | null>;
   /**
    * Watches the workspace of a main tab (issues #14, #16): changes on disk come through
    * `onFsEvent`, in batches (300 ms of quiet, 2 s at most). No effect if the tab already

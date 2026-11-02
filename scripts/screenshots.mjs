@@ -694,6 +694,31 @@ scenarios.properties = async () => {
   await page.close();
 };
 
+// Solution editing (issue #34): the "Add" submenu of a solution folder, then the "New project"
+// window with the templates of `dotnet new`.
+scenarios['solution-edit'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('tests').click();
+  await page.waitForTimeout(300);
+  await item('src').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ajouter' }).hover();
+  await page.waitForTimeout(400);
+  await page.getByRole('menuitem', { name: 'Nouveau projet…' }).hover();
+  await page.waitForTimeout(300);
+  await shot(page, 'solution-edit-dark');
+  await page.getByRole('menuitem', { name: 'Nouveau projet…' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.keyboard.type('Contoso.Shop.Billing');
+  await page.locator('[data-template="classlib"]').waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'solution-newproject-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

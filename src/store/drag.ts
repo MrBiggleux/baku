@@ -5,6 +5,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { create } from 'zustand';
 import type { PanelId } from '../lib/panels';
+import type { SolutionItemRef } from '../lib/solutionEdit';
 
 /**
  * Drag and drop based on pointer events. HTML5 drag and drop does not fit: the Tauri window
@@ -17,11 +18,14 @@ import type { PanelId } from '../lib/panels';
  */
 
 /**
- * What is dragged: the tab of a panel, to dock elsewhere; or files and folders of the explorer
- * of a main tab (paths relative to its root), to move into another folder.
+ * What is dragged: the tab of a panel, to dock elsewhere; files and folders of the explorer of
+ * a main tab (paths relative to its root), to move into another folder; or a project or a
+ * solution folder of the Solution view (issue #34), to move into another solution folder.
  */
 export type DragData =
-  { kind: 'panel'; panel: PanelId } | { kind: 'files'; tabId: string; paths: string[] };
+  | { kind: 'panel'; panel: PanelId }
+  | { kind: 'files'; tabId: string; paths: string[] }
+  | { kind: 'solution'; tabId: string; item: SolutionItemRef };
 
 /** Preview under the pointer (`DragGhost`). */
 export interface DragPreview {

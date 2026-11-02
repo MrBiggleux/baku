@@ -65,6 +65,11 @@ interface WorkspaceState {
    * list then stays unchanged.
    */
   setAttached(tabId: string, attached: AttachedFolder[]): Promise<void>;
+  /**
+   * Reads the workspace of a tab again in place (its solution changed, issue #34), or opens
+   * `path` in it instead (the `.slnx` converted from its `.sln`). A failure is thrown.
+   */
+  reload(tabId: string, path?: string): Promise<void>;
 }
 
 const first = startTab();
@@ -156,6 +161,31 @@ export const useWorkspace = create<WorkspaceState>()(
           set({ tabs });
         },
         forget: (path) => set((s) => ({ recent: s.recent.filter((r) => r.path !== path) })),
+        async reload(tabId, path) {
+          const tab = get().tabs.find((t) => t.id === tabId);
+          const target = path ?? tab?.path;
+          if (!tab || !target) return;
+          const workspace = await backend.openWorkspace(target);
+          set((s) => ({
+            tabs: s.tabs.map((t) =>
+              t.id === tabId ? { ...t, path: target, workspace, opening: false, error: null } : t,
+            ),
+          }));
+          if (path) {
+            const entry: RecentWorkspace = {
+              path: workspace.path,
+              name: workspace.name,
+              kind: workspace.kind,
+              openedAt: new Date().toISOString(),
+            };
+            set((s) => ({
+              recent: [entry, ...s.recent.filter((r) => r.path !== entry.path)].slice(
+                0,
+                MAX_RECENT,
+              ),
+            }));
+          }
+        },
         async setAttached(tabId, attached) {
           const workspace = get().tabs.find((t) => t.id === tabId)?.workspace;
           if (!workspace) return;

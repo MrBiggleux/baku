@@ -59,7 +59,7 @@ impl DotnetInstall {
 }
 
 /// `10.0.14-preview.1` → `[10, 0, 14]`, for comparisons.
-fn version_key(version: &str) -> [u32; 3] {
+pub(crate) fn version_key(version: &str) -> [u32; 3] {
     let mut key = [0; 3];
     let numbers = version.split(['-', '+']).next().unwrap_or_default();
     for (slot, part) in key.iter_mut().zip(numbers.split('.')) {

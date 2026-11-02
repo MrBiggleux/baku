@@ -491,6 +491,16 @@
   white-space: pre-line;
   user-select: text;
 }
+.confirm-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.confirm-option input {
+  accent-color: var(--accent);
+}
 
 /* ── Toasts (components/Toasts.tsx) ──────────────────────────────────────── */
 

@@ -10,6 +10,7 @@ export function ConfirmHost() {
   // React tip: two narrow selectors; `shown` keeps the texts during the closing animation.
   const open = useConfirmations((s) => s.pending !== null);
   const pending = useConfirmations((s) => s.shown);
+  const checked = useConfirmations((s) => s.checked);
   const cancel = pending?.cancelLabel ?? t('ui.cancel');
   return (
     <Modal
@@ -35,6 +36,16 @@ export function ConfirmHost() {
       }
     >
       {pending?.message && <p className="confirm-message">{pending.message}</p>}
+      {pending?.option && (
+        <label className="confirm-option">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => useConfirmations.setState({ checked: e.target.checked })}
+          />
+          {pending.option}
+        </label>
+      )}
     </Modal>
   );
 }

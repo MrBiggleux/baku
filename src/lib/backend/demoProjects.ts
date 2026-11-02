@@ -1,19 +1,27 @@
 /*
- * Demo engine: the properties window (issue #33) of the simulated .NET workspace host. Properties are read from the demo project files and
+ * Demo engine: the properties window (issue #33) and the solution editing (issue #34) of the
+ * simulated .NET workspace host. Properties are read from the demo project files and
  * `Directory.Build.props` (their property groups, with the SDK's defaults behind), and saving
  * edits those texts as the host would (the watcher reports them, an open `.csproj` reloads).
+ * The solution operations change the demo workspaces in memory.
  */
 import type {
+  NewProjectSpec,
   ProjectEdit,
   ProjectEditResult,
+  ProjectKind,
   ProjectProperties,
   ProjectProperty,
+  ProjectTemplate,
   PropertyOriginKind,
   PropertyValue,
+  SolutionNode,
+  SolutionOperation,
+  Workspace,
 } from '../types';
-import { DEMO_FILES } from './demoData';
+import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import { demoEvaluationOf, patchDemoEvaluation } from './demoDotnet';
-import { demoContent, setContent } from './demoFs';
+import { demoContent, demoFs, setContent } from './demoFs';
 import { demoFilesChanged } from './demoWatch';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -425,4 +433,306 @@ export async function demoSetProjectProperties(
     nullable: value('Nullable'),
   });
   return { written, properties };
+}
+
+// ── Solution editing ──────────────────────────────────────────────────────────────────────
+
+type Folder = Extract<SolutionNode, { type: 'folder' }>;
+
+const invalid = (detail: string) => ({
+  code: 'dotnet-host-failed',
+  subject: 'solution/edit',
+  detail,
+});
+
+const names = (path: string) => path.split('/').filter(Boolean);
+const normalise = (path: string) => path.replace(/\\/g, '/').replace(/^\.\//, '');
+
+function children(
+  nodes: SolutionNode[],
+  path: string | undefined,
+  create: boolean,
+): SolutionNode[] {
+  let list = nodes;
+  for (const name of names(path ?? '')) {
+    let folder = list.find((n): n is Folder => n.type === 'folder' && n.name === name);
+    if (!folder) {
+      if (!create) throw invalid(`no such solution folder: ${path}`);
+      folder = { type: 'folder', name, children: [] };
+      list.push(folder);
+    }
+    list = folder.children;
+  }
+  return list;
+}
+
+/** Removes the node that `match` finds anywhere in the tree; returns it. */
+function detach(
+  nodes: SolutionNode[],
+  match: (n: SolutionNode) => boolean,
+): SolutionNode | undefined {
+  const index = nodes.findIndex(match);
+  if (index >= 0) return nodes.splice(index, 1)[0];
+  for (const node of nodes)
+    if (node.type === 'folder') {
+      const found = detach(node.children, match);
+      if (found) return found;
+    }
+  return undefined;
+}
+
+function folderNode(nodes: SolutionNode[], path: string): Folder {
+  const parent = children(nodes, `/${names(path).slice(0, -1).join('/')}/`, false);
+  const folder = parent.find(
+    (n): n is Folder => n.type === 'folder' && n.name === names(path).at(-1),
+  );
+  if (!folder) throw invalid(`no such solution folder: ${path}`);
+  return folder;
+}
+
+const KINDS: Record<string, ProjectKind> = {
+  csproj: 'c-sharp',
+  fsproj: 'f-sharp',
+  vbproj: 'visual-basic',
+};
+
+function hasProject(nodes: SolutionNode[], path: string): boolean {
+  return nodes.some((n) =>
+    n.type === 'project'
+      ? n.path.toLowerCase() === path.toLowerCase()
+      : n.type === 'folder' && hasProject(n.children, path),
+  );
+}
+
+function apply(nodes: SolutionNode[], operation: SolutionOperation) {
+  switch (operation.op) {
+    case 'addProject': {
+      const path = normalise(operation.project);
+      if (hasProject(nodes, path)) throw invalid(`already in the solution: ${path}`);
+      const extension = path.split('.').pop() ?? '';
+      children(nodes, operation.to, true).push({
+        type: 'project',
+        name: nameOf(path),
+        path,
+        kind: KINDS[extension] ?? 'other',
+      });
+      break;
+    }
+    case 'removeProject': {
+      const path = normalise(operation.project);
+      if (!detach(nodes, (n) => n.type === 'project' && n.path === path))
+        throw invalid(`not in the solution: ${path}`);
+      break;
+    }
+    case 'addFolder': {
+      const parts = names(operation.folder);
+      const parent = children(nodes, `/${parts.slice(0, -1).join('/')}/`, true);
+      if (parent.some((n) => n.type === 'folder' && n.name === parts.at(-1)))
+        throw invalid(`folder already exists: ${operation.folder}`);
+      parent.push({ type: 'folder', name: parts.at(-1)!, children: [] });
+      break;
+    }
+    case 'renameFolder': {
+      const folder = folderNode(nodes, operation.folder);
+      const parent = children(nodes, `/${names(operation.folder).slice(0, -1).join('/')}/`, false);
+      if (
+        parent.some(
+          (n) =>
+            n !== folder &&
+            n.type === 'folder' &&
+            n.name.toLowerCase() === operation.name.toLowerCase(),
+        )
+      )
+        throw invalid(`folder already exists: ${operation.name}`);
+      folder.name = operation.name.trim();
+      break;
+    }
+    case 'removeFolder': {
+      const folder = folderNode(nodes, operation.folder);
+      detach(nodes, (n) => n === folder);
+      break;
+    }
+    case 'move': {
+      const to = operation.to ?? '';
+      if ('folder' in operation) {
+        if (to.startsWith(operation.folder)) throw invalid('a folder cannot move into itself');
+        const folder = folderNode(nodes, operation.folder);
+        const target = children(nodes, to, false);
+        detach(nodes, (n) => n === folder);
+        target.push(folder);
+      } else {
+        const path = normalise(operation.project);
+        const target = children(nodes, to, false);
+        const project = detach(nodes, (n) => n.type === 'project' && n.path === path);
+        if (!project) throw invalid(`not in the solution: ${path}`);
+        target.push(project);
+      }
+      break;
+    }
+    case 'addFile': {
+      const list = children(nodes, operation.folder, true);
+      const path = normalise(operation.file);
+      if (!list.some((n) => n.type === 'file' && n.path === path))
+        list.push({ type: 'file', path });
+      break;
+    }
+    case 'removeFile': {
+      const list = children(nodes, operation.folder, false);
+      const index = list.findIndex(
+        (n) => n.type === 'file' && n.path === normalise(operation.file),
+      );
+      if (index < 0) throw invalid(`not in the folder: ${operation.file}`);
+      list.splice(index, 1);
+      break;
+    }
+  }
+}
+
+function demoSolution(solutionPath: string): Workspace {
+  const workspace = DEMO_WORKSPACES.find((w) => w.path === solutionPath);
+  if (!workspace || (workspace.kind !== 'sln' && workspace.kind !== 'slnx'))
+    throw { code: 'not-found', subject: solutionPath };
+  return workspace;
+}
+
+export async function demoEditSolution(solutionPath: string, operations: SolutionOperation[]) {
+  await sleep(200);
+  const workspace = demoSolution(solutionPath);
+  // All or nothing, as the host (it writes once at the end).
+  const nodes = structuredClone(workspace.solution.nodes);
+  for (const operation of operations) apply(nodes, operation);
+  workspace.solution.nodes = nodes;
+  demoFilesChanged(workspace.root, [workspace.path.slice(workspace.root.length + 1)]);
+}
+
+const TEMPLATES: ProjectTemplate[] = [
+  { name: 'ASP.NET Core Empty', shortName: 'web', languages: ['C#', 'F#'], tags: ['Web', 'Empty'] },
+  {
+    name: 'ASP.NET Core Web API',
+    shortName: 'webapi',
+    languages: ['C#', 'F#'],
+    tags: ['Web', 'Web API', 'API', 'Service'],
+  },
+  {
+    name: 'Blazor Web App',
+    shortName: 'blazor',
+    languages: ['C#'],
+    tags: ['Web', 'Blazor', 'WebAssembly'],
+  },
+  {
+    name: 'Class Library',
+    shortName: 'classlib',
+    languages: ['C#', 'F#', 'VB'],
+    tags: ['Common', 'Library'],
+  },
+  {
+    name: 'Console App',
+    shortName: 'console',
+    languages: ['C#', 'F#', 'VB'],
+    tags: ['Common', 'Console'],
+  },
+  {
+    name: 'MSTest Test Project',
+    shortName: 'mstest',
+    languages: ['C#', 'F#', 'VB'],
+    tags: ['Test', 'MSTest'],
+  },
+  {
+    name: 'NUnit 3 Test Project',
+    shortName: 'nunit',
+    languages: ['C#', 'F#', 'VB'],
+    tags: ['Test', 'NUnit'],
+  },
+  {
+    name: 'Razor Class Library',
+    shortName: 'razorclasslib',
+    languages: ['C#'],
+    tags: ['Web', 'Razor', 'Library'],
+  },
+  {
+    name: 'Worker Service',
+    shortName: 'worker',
+    languages: ['C#', 'F#'],
+    tags: ['Common', 'Worker', 'Web'],
+  },
+  {
+    name: 'xUnit Test Project',
+    shortName: 'xunit',
+    languages: ['C#', 'F#', 'VB'],
+    tags: ['Test', 'xUnit'],
+  },
+];
+
+export async function demoProjectTemplates(): Promise<ProjectTemplate[]> {
+  await sleep(500);
+  return structuredClone(TEMPLATES);
+}
+
+export async function demoNewProject(solutionPath: string, spec: NewProjectSpec): Promise<string> {
+  await sleep(900);
+  const workspace = demoSolution(solutionPath);
+  const template = TEMPLATES.find((t) => t.shortName === spec.template);
+  if (!template)
+    throw {
+      code: 'dotnet-command-failed',
+      subject: 'dotnet new',
+      detail: `No template found: ${spec.template}`,
+    };
+  const language = spec.language ?? template.languages[0];
+  const extension = language === 'F#' ? 'fsproj' : language === 'VB' ? 'vbproj' : 'csproj';
+  const dir = normalise(spec.directory).replace(/\/+$/, '');
+  const project = `${dir}/${spec.name}.${extension}`;
+  const web = template.tags.includes('Web');
+  const test = template.tags.includes('Test');
+  await demoFs.createFile(
+    workspace.root,
+    project,
+    `<Project Sdk="${web ? 'Microsoft.NET.Sdk.Web' : 'Microsoft.NET.Sdk'}">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>${template.shortName === 'console' ? '\n    <OutputType>Exe</OutputType>' : ''}${test ? '\n    <IsPackable>false</IsPackable>' : ''}
+  </PropertyGroup>
+
+</Project>
+`,
+  );
+  const source =
+    language === 'F#'
+      ? 'Library.fs'
+      : language === 'VB'
+        ? 'Class1.vb'
+        : web || template.shortName === 'console'
+          ? 'Program.cs'
+          : 'Class1.cs';
+  await demoFs.createFile(workspace.root, `${dir}/${source}`, `// ${template.name}\n`);
+  patchDemoEvaluation(workspace.root, project, {
+    targetFrameworks: ['net9.0'],
+    targetFramework: 'net9.0',
+    outputType: web || template.shortName === 'console' ? 'Exe' : 'Library',
+    assemblyName: spec.name,
+    rootNamespace: spec.name,
+  });
+  await demoEditSolution(solutionPath, [
+    { op: 'addProject', project, ...(spec.folder ? { to: spec.folder } : {}) },
+  ]);
+  return project;
+}
+
+export async function demoMigrateSolution(solutionPath: string): Promise<string> {
+  await sleep(500);
+  const workspace = demoSolution(solutionPath);
+  if (workspace.kind !== 'sln')
+    throw { code: 'invalid-data', subject: solutionPath, detail: 'not a .sln' };
+  const path = solutionPath.replace(/\.sln$/i, '.slnx');
+  if (DEMO_WORKSPACES.some((w) => w.path === path)) throw { code: 'already-exists', subject: path };
+  const slnx: Workspace = { ...structuredClone(workspace), kind: 'slnx', path };
+  (DEMO_WORKSPACES as Workspace[]).push(slnx);
+  await demoFs.createFile(
+    workspace.root,
+    path.slice(workspace.root.length + 1),
+    '<Solution>\n  <!-- Converted from the .sln by Baku’s demo. -->\n</Solution>\n',
+  );
+  return path;
 }

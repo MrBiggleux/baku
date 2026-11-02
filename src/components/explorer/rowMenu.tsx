@@ -4,6 +4,12 @@
 import {
   Brush,
   ClipboardPaste,
+  FileInput,
+  FileMinus,
+  FolderInput,
+  FolderMinus,
+  PackagePlus,
+  Repeat,
   Copy,
   ExternalLink,
   FilePlus,
@@ -40,6 +46,13 @@ import {
 } from '../../lib/fileActions';
 import { dirOf, isEvaluable, type ExplorerRow } from '../../lib/explorerTree';
 import { markedId } from '../../lib/locations';
+import {
+  migrateSolution,
+  removeFolder,
+  removeItem,
+  removeProject,
+} from '../../lib/solutionActions';
+import { hasSolutionFile } from '../../lib/solutionEdit';
 import type { BuildAction } from '../../lib/types';
 import { useBuild } from '../../store/build';
 import { useEditors } from '../../store/editors';
@@ -47,6 +60,7 @@ import { recordNavigation } from '../../store/navigationHistory';
 import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
 import { useProjectDialogs } from '../../store/projectDialogs';
+import { useWorkspace } from '../../store/workspace';
 
 const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
   build: Hammer,
@@ -73,6 +87,43 @@ function buildEntries(
     };
   });
 }
+
+/** "Add" submenu of the solution and of its folders (issue #34): projects, folders, items. */
+function addEntries(tabId: string, t: Translate, folder: string): MenuItem {
+  const open = useProjectDialogs.getState().openSolution;
+  return {
+    label: t('dotnet.solution.menu.add'),
+    icon: <PackagePlus size={ICON} />,
+    children: [
+      {
+        label: t('dotnet.solution.menu.newProject'),
+        icon: <PackagePlus size={ICON} />,
+        onClick: () => open({ kind: 'newProject', tabId, folder }),
+      },
+      {
+        label: t('dotnet.solution.menu.existingProject'),
+        icon: <FileInput size={ICON} />,
+        onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'project' }),
+      },
+      '-',
+      {
+        label: t('dotnet.solution.menu.newFolder'),
+        icon: <FolderPlus size={ICON} />,
+        onClick: () => open({ kind: 'newFolder', tabId, folder }),
+      },
+      // Solution items live in solution folders (the .sln format has no other place for them).
+      !!folder && {
+        label: t('dotnet.solution.menu.existingItem'),
+        icon: <FolderInput size={ICON} />,
+        onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'file' }),
+      },
+    ],
+  };
+}
+
+/** The tab shows a `.sln` / `.slnx` that can be edited. */
+const editable = (tabId: string) =>
+  hasSolutionFile(useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace);
 
 /** Rows that can be renamed, deleted, cut and copied: real files and folders. */
 export const isEditable = (row: ExplorerRow) =>
@@ -207,10 +258,18 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
     ];
   const path = row.path ?? '';
   switch (row.kind) {
-    case 'solution':
+    case 'solution': {
+      const kind = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace?.kind;
       return [
         ...buildEntries(tabId, t, 'solution'),
         '-',
+        editable(tabId) && addEntries(tabId, t, ''),
+        kind === 'sln' && {
+          label: t('dotnet.solution.menu.migrate'),
+          icon: <Repeat size={ICON} />,
+          onClick: () => void migrateSolution(tabId),
+        },
+        editable(tabId) && '-',
         {
           label: t('explorer.menu.openInTerminal'),
           icon: <SquareTerminal size={ICON} />,
@@ -222,6 +281,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         '-',
         attach,
       ];
+    }
     case 'attached': {
       const id = markedId(path) ?? '';
       return [
@@ -246,7 +306,28 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         },
       ];
     }
-    case 'solution-folder':
+    case 'solution-folder': {
+      const folder = row.solutionFolder ?? '';
+      if (!editable(tabId) || !folder) return copyName(row.label);
+      return [
+        addEntries(tabId, t, folder),
+        '-',
+        {
+          label: t('dotnet.solution.menu.renameFolder'),
+          icon: <Pencil size={ICON} />,
+          onClick: () =>
+            useProjectDialogs.getState().openSolution({ kind: 'renameFolder', tabId, folder }),
+        },
+        {
+          label: t('dotnet.solution.menu.remove'),
+          icon: <FolderMinus size={ICON} />,
+          danger: true,
+          onClick: () => void removeFolder(tabId, folder, row.label),
+        },
+        '-',
+        ...copyName(row.label),
+      ];
+    }
     case 'dep-framework':
     case 'dep-package':
     case 'dep-project':
@@ -265,6 +346,17 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         '-',
         ...paths(path),
         '-',
+        ...(editable(tabId) && row.solutionFolder !== undefined
+          ? [
+              {
+                label: t('dotnet.solution.menu.remove'),
+                icon: <FileMinus size={ICON} />,
+                danger: true,
+                onClick: () => void removeProject(tabId, path, row.label),
+              },
+              '-' as const,
+            ]
+          : []),
         row.projectKind &&
           isEvaluable(row.projectKind) && {
             label: t('explorer.menu.properties'),
@@ -305,6 +397,17 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         },
         '-',
         ...paths(path),
+        // A solution item (Solution view, in a solution folder).
+        ...(row.solutionFolder && editable(tabId)
+          ? [
+              '-' as const,
+              {
+                label: t('dotnet.solution.menu.removeItem'),
+                icon: <FileMinus size={ICON} />,
+                onClick: () => void removeItem(tabId, row.solutionFolder!, path),
+              },
+            ]
+          : []),
       ];
     default:
       return [];

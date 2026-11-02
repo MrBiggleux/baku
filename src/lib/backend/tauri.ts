@@ -13,6 +13,7 @@ import type {
   DownloadProgress,
   ProjectEditResult,
   ProjectProperties,
+  ProjectTemplate,
   FileEntry,
   FileMatches,
   FindFilesResult,
@@ -107,7 +108,7 @@ export const tauriBackend: Backend = {
       configuration: configuration ?? null,
     }),
   dotnetStop: (tabId) => invoke<void>('dotnet_stop', { tabId }),
-  // Properties window (issue #33), by the workspace host.
+  // Properties window and solution editing (issues #33, #34), by the workspace host.
   projectProperties: (tabId, solutionPath, projectPath) =>
     invoke<ProjectProperties>('dotnet_project_properties', { tabId, solutionPath, projectPath }),
   setProjectProperties: (tabId, solutionPath, projectPath, edit) =>
@@ -117,6 +118,35 @@ export const tauriBackend: Backend = {
       projectPath,
       edit,
     }),
+  editSolution: async (tabId, solutionPath, operations) => {
+    await invoke('dotnet_solution_edit', { tabId, solutionPath, operations });
+  },
+  projectTemplates: (solutionPath) =>
+    invoke<ProjectTemplate[]>('dotnet_project_templates', { solutionPath }),
+  newProject: (tabId, solutionPath, spec) =>
+    invoke<string>('dotnet_new_project', {
+      tabId,
+      solutionPath,
+      template: spec.template,
+      name: spec.name,
+      directory: spec.directory,
+      language: spec.language ?? null,
+      folder: spec.folder ?? null,
+    }),
+  migrateSolution: (tabId, solutionPath) =>
+    invoke<string>('dotnet_solution_migrate', { tabId, solutionPath }),
+  pickFiles: async (root, kind) => {
+    const picked = await open({
+      multiple: true,
+      defaultPath: root,
+      filters:
+        kind === 'project'
+          ? [{ name: 'Project', extensions: ['csproj', 'fsproj', 'vbproj', 'esproj', 'proj'] }]
+          : undefined,
+    });
+    if (!picked) return null;
+    return Array.isArray(picked) ? picked : [picked];
+  },
   // File watchers, one per main tab (`src-tauri/src/watch.rs`).
   watchWorkspace: (tabId, root) => invoke<void>('watch_start', { tabId, root }),
   unwatchWorkspace: (tabId) => invoke<void>('watch_stop', { tabId }),

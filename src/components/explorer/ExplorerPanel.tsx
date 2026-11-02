@@ -33,6 +33,8 @@ import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { deleteEntry, moveEntry, paste, putInClipboard } from '../../lib/fileActions';
 import { isInside, parentOf } from '../../lib/fileOps';
 import { sameRoot } from '../../lib/locations';
+import { moveItem } from '../../lib/solutionActions';
+import { canMove, hasSolutionFile } from '../../lib/solutionEdit';
 import { matches } from '../../lib/shortcuts';
 import type { ProjectKind } from '../../lib/types';
 import { useBuild } from '../../store/build';
@@ -294,12 +296,24 @@ function ExplorerTree({ tabId }: { tabId: string }) {
     e.preventDefault();
   };
 
-  // Drag to move, in the Files view (pointer events, store/drag.ts): onto a folder, onto a file
-  // (its folder) or onto the empty area (the root).
+  // Drag to move (pointer events, store/drag.ts). Files view: onto a folder, onto a file (its
+  // folder) or onto the empty area (the root). Solution view (issue #34): a project or a
+  // solution folder onto a solution folder or the solution (its root); the target is then
+  // `sf:<folder path>`.
   const surface = `explorer:${tabId}`;
+  const solutionEditable = !filesView && hasSolutionFile(workspace);
   useDropSurface<string>(surface, {
-    accepts: (data) => data.kind === 'files' && data.tabId === tabId && filesView,
+    accepts: (data) =>
+      (data.kind === 'files' && data.tabId === tabId && filesView) ||
+      (data.kind === 'solution' && data.tabId === tabId && solutionEditable),
     over: (x, y, data) => {
+      if (data.kind === 'solution') {
+        const element = document
+          .elementFromPoint(x, y)
+          ?.closest<HTMLElement>('[data-solution-folder]');
+        const folder = element?.dataset.solutionFolder ?? '';
+        return canMove(workspace.solution.nodes, data.item, folder) ? `sf:${folder}` : null;
+      }
       if (data.kind !== 'files') return null;
       const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-row-path]');
       const dir = !element
@@ -313,14 +327,20 @@ function ExplorerTree({ tabId }: { tabId: string }) {
       );
       return useless ? null : dir;
     },
-    drop: (data, dir) => {
+    drop: (data, target) => {
+      if (data.kind === 'solution') {
+        void moveItem(tabId, data.item, target.slice('sf:'.length));
+        return;
+      }
       if (data.kind !== 'files') return;
       const [path] = data.paths;
       const isDir = rows.some((r) => r.path === path && r.kind === 'folder');
-      void moveEntry(tabId, path, dir, isDir);
+      void moveEntry(tabId, path, target, isDir);
     },
   });
-  const dropDir = useDropTarget<string>(surface);
+  const dropTarget = useDropTarget<string>(surface);
+  const dropFolder = dropTarget?.startsWith('sf:') ? dropTarget.slice(3) : null;
+  const dropDir = dropFolder === null ? dropTarget : null;
 
   // Clipboard of the explorer: cut entries of this workspace are shown dimmed.
   const clipboard = useFileClipboard((st) => st.entry);
@@ -437,11 +457,20 @@ function ExplorerTree({ tabId }: { tabId: string }) {
                 renaming={row.key === state.renaming}
                 cut={!!row.path && !!cutPaths?.has(row.path)}
                 dropTarget={
-                  dropDir !== null &&
-                  (row.kind === 'folder' || row.kind === 'attached' || row.kind === 'root') &&
-                  row.path === dropDir
+                  (dropDir !== null &&
+                    (row.kind === 'folder' || row.kind === 'attached' || row.kind === 'root') &&
+                    row.path === dropDir) ||
+                  (dropFolder !== null &&
+                    ((row.kind === 'solution-folder' && row.solutionFolder === dropFolder) ||
+                      (row.kind === 'solution' && dropFolder === '')))
                 }
-                draggable={filesView && isEditable(row)}
+                drag={
+                  filesView && isEditable(row)
+                    ? 'files'
+                    : solutionEditable && (row.kind === 'project' || row.kind === 'solution-folder')
+                      ? 'solution'
+                      : null
+                }
               />
             );
           })}
@@ -468,8 +497,8 @@ interface TreeRowProps {
   cut: boolean;
   /** Folder under the pointer while an entry is dragged. */
   dropTarget: boolean;
-  /** Can be dragged to another folder (Files view). */
-  draggable: boolean;
+  /** Can be dragged: to another folder (Files view), to another solution folder (Solution view). */
+  drag: 'files' | 'solution' | null;
 }
 
 // React tip: `memo` with primitive props and a row object that keeps its identity while the
@@ -487,7 +516,7 @@ const TreeRow = memo(function TreeRow({
   renaming,
   cut,
   dropTarget,
-  draggable,
+  drag,
 }: TreeRowProps) {
   const t = useT();
   const attachedTip =
@@ -514,6 +543,14 @@ const TreeRow = memo(function TreeRow({
       data-row-dir={
         row.kind === 'folder' || row.kind === 'attached' || row.kind === 'root' || undefined
       }
+      // Read by the drop surface in the Solution view (solution folder under the pointer).
+      data-solution-folder={
+        row.kind === 'solution-folder'
+          ? row.solutionFolder
+          : row.kind === 'solution'
+            ? ''
+            : undefined
+      }
       style={{ transform: `translateY(${top}px)`, height, paddingLeft: 6 + row.depth * 14 }}
       title={
         row.kind === 'dep-note'
@@ -533,12 +570,25 @@ const TreeRow = memo(function TreeRow({
         openMenu(e, items);
       }}
       onPointerDown={
-        draggable && !renaming
+        drag && !renaming
           ? (e) =>
-              beginDrag(e, { kind: 'files', tabId, paths: [row.path!] }, () => ({
-                label: row.label,
-                icon: <img src={icon} alt="" width={16} height={16} />,
-              }))
+              beginDrag(
+                e,
+                drag === 'files'
+                  ? { kind: 'files', tabId, paths: [row.path!] }
+                  : {
+                      kind: 'solution',
+                      tabId,
+                      item:
+                        row.kind === 'project'
+                          ? { type: 'project', path: row.path! }
+                          : { type: 'folder', path: row.solutionFolder! },
+                    },
+                () => ({
+                  label: row.label,
+                  icon: <img src={icon} alt="" width={16} height={16} />,
+                }),
+              )
           : undefined
       }
     >

@@ -33,7 +33,7 @@ const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog')
 // "New file" of the explorer (issue #31): templates and their dialog, on first use.
 const NewFileDialog = lazy(() => import('./components/explorer/NewFileDialog'));
 // Rename symbol (issue #41): its preview dialog, on the first rename.
-// Project properties (issue #33): its window, on first use.
+// Project properties and solution editing (issues #33, #34): their windows, on first use.
 const ProjectDialogs = lazy(() => import('./components/dotnet/ProjectDialogs'));
 const RenameDialog = lazy(() => import('./components/editor/RenameDialog'));
 // Debugging (issue #42): the breakpoint editor and the process picker, on first use.
@@ -64,7 +64,7 @@ export function App() {
   useEffect(registerShellCommands, []);
   // Debugging commands: start, stop, steps, breakpoints (F5, F9, F10… of the keymap).
   useEffect(registerDebugCommands, []);
-  // .NET projects: properties of the current project.
+  // .NET projects and solutions: properties, new / existing project, folders, .slnx.
   useEffect(registerProjectCommands, []);
   // Help commands (F1), and the release notes after an update.
   useEffect(startHelp, []);

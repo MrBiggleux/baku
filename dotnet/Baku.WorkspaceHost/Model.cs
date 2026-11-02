@@ -172,3 +172,20 @@ internal sealed record SetPropertiesParams(
 /// <summary>Result of <c>project/setProperties</c>: the files written, and the properties evaluated again.</summary>
 internal sealed record SetPropertiesResult(IReadOnlyList<string> Written, ProjectPropertiesResult Properties);
 
+// ── Solution editing (issue #34): `solution/edit`, `solution/migrate` ─────────────────────
+
+/// <summary>One change of a solution, applied in order by <c>solution/edit</c>.</summary>
+/// <param name="Op"><c>addProject</c>, <c>removeProject</c>, <c>addFolder</c>, <c>renameFolder</c>,
+/// <c>removeFolder</c>, <c>move</c>, <c>addFile</c>, <c>removeFile</c>.</param>
+/// <param name="Project">Project file: relative to the solution directory (<c>/</c> or <c>\</c>), or absolute.</param>
+/// <param name="Folder">Solution folder path, <c>/src/Shared/</c>.</param>
+/// <param name="Name">New name of a folder (<c>renameFolder</c>).</param>
+/// <param name="To">Destination folder of <c>move</c> and of an added project; the root when absent.</param>
+/// <param name="File">Solution item (<c>addFile</c>, <c>removeFile</c>): relative to the solution directory, or absolute.</param>
+internal sealed record SolutionOperation(string Op, string? Project = null, string? Folder = null, string? Name = null, string? To = null, string? File = null);
+
+/// <summary>Parameters of <c>solution/edit</c>.</summary>
+internal sealed record SolutionEditParams(string Path, IReadOnlyList<SolutionOperation> Operations);
+
+/// <summary>Parameters of <c>solution/migrate</c>: the <c>.sln</c> to write again as <c>.slnx</c> next to it.</summary>
+internal sealed record SolutionMigrateParams(string Path);

@@ -58,6 +58,11 @@ export interface ExplorerRow {
   group?: DependencyGroup;
   /** Absolute path of a `root` or `attached` row (its tooltip). */
   absolute?: string;
+  /**
+   * Solution view (issue #34): the solution folder path of a `solution-folder` row
+   * (`/src/Shared/`), or the folder holding a project or a solution item ('' = the root).
+   */
+  solutionFolder?: string;
 }
 
 /** Second stage of the explorer: MSBuild evaluations received so far for a workspace. */
@@ -265,6 +270,7 @@ function solutionRows(
         depth,
         expandable: node.children.length > 0,
         expanded: open,
+        solutionFolder: `${parent}/${node.name}/`,
       });
       if (open)
         solutionRows(node.children, depth + 1, `${parent}/${node.name}`, dirs, expanded, out, deps);
@@ -281,6 +287,7 @@ function solutionRows(
         path: node.path,
         projectKind: node.kind,
         detail: frameworksText(deps?.projects[node.path]),
+        solutionFolder: parent ? `${parent}/` : '',
       });
       // The content of a project: its dependencies (MSBuild evaluation), then the files of its
       // directory, except the project file itself.
@@ -301,6 +308,7 @@ function solutionRows(
         expandable: false,
         expanded: false,
         path: node.path,
+        solutionFolder: parent ? `${parent}/` : '',
       });
     }
   }

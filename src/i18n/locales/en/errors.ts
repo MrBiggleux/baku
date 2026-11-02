@@ -34,6 +34,7 @@ export const errors: Messages['errors'] = {
   'node-missing':
     'The TypeScript / JavaScript server needs Node.js {subject} or newer: install it (nodejs.org), then restart the server.',
   'debug-failed': 'The debugger failed ({subject}).',
+  'dotnet-command-failed': 'The command {subject} failed.',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -66,5 +67,6 @@ export const errors: Messages['errors'] = {
     'lsp-failed': 'The language server failed.',
     'node-missing': 'Node.js not found or too old: install the LTS version (nodejs.org).',
     'debug-failed': 'The debugger failed.',
+    'dotnet-command-failed': 'A dotnet command failed.',
   },
 };

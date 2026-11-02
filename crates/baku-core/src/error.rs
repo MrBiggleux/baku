@@ -69,6 +69,9 @@ pub enum ErrorCode {
     /// The debug adapter failed to start, refused a request or exited; `subject` is the adapter
     /// or the request, `detail` its message.
     DebugFailed,
+    /// A `dotnet` command (`dotnet new`, `dotnet sln migrate`) failed; `subject` is the command,
+    /// `detail` what it printed.
+    DotnetCommandFailed,
 }
 
 /// Error returned by the engine and sent as is to the UI.

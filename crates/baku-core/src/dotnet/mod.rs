@@ -10,6 +10,7 @@ mod cache;
 mod host;
 mod locate;
 pub mod rpc;
+pub mod templates;
 
 use serde::{Deserialize, Serialize};
 

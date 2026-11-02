@@ -32,6 +32,7 @@ export const errors: Messages['errors'] = {
   'node-missing':
     'TypeScript / JavaScript server traži Node.js {subject} ili noviji: instalirajte ga (nodejs.org), pa ponovo pokrenite server.',
   'debug-failed': 'Debager nije uspeo ({subject}).',
+  'dotnet-command-failed': 'Komanda {subject} nije uspela.',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -62,5 +63,6 @@ export const errors: Messages['errors'] = {
     'lsp-failed': 'Jezički server nije uspeo.',
     'node-missing': 'Node.js nije pronađen ili je prestar: instalirajte LTS verziju (nodejs.org).',
     'debug-failed': 'Debager nije uspeo.',
+    'dotnet-command-failed': 'Komanda dotnet nije uspela.',
   },
 };
