@@ -4,9 +4,9 @@
   "version": "../package.json",
   "identifier": "io.github.mrbiggleux.baku",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "node scripts/dotnet-build.mjs --if-missing && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && node scripts/dotnet-build.mjs --require",
     "frontendDist": "../dist"
   },
   "app": {

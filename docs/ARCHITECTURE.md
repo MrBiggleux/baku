@@ -189,8 +189,12 @@ and project files at once (`crates/baku-core/src/workspace/`); the **.NET worksp
   `RollForward=LatestMajor` (ADR 0007): the host runs on the newest installed runtime, as the
   MSBuild of a newer SDK requires. MSBuild is located by `Microsoft.Build.Locator` (registered
   before any MSBuild type is loaded; `global.json` of the workspace honoured, since the host is
-  started in the workspace root) and never shipped. Built by `npm run dotnet:build` into
-  `src-tauri/resources/dotnet/` (not tracked), bundled by Tauri as the `dotnet/` resource.
+  started in the workspace root) and never shipped. Built by `scripts/dotnet-build.mjs` into
+  `src-tauri/resources/dotnet/` (not tracked), bundled by Tauri as the `dotnet/` resource. Tauri
+  runs it before every build (`beforeBuildCommand`, `--require`: an installer without a .NET SDK
+  fails instead of shipping without the host) and every dev session (`beforeDevCommand`,
+  `--if-missing`: rebuilt when its sources are newer), so `tauri build`, `npm run app:build` and
+  `npm run publication` all bundle it.
 - **Lifetime** (ADR 0009): one host per main tab, started on the first evaluation of the tab
   (never at start-up: the UI asks 600 ms after a workspace opens), restarted if it died or if
   the tab shows another workspace, stopped when the tab closes (`dotnet_stop`) and when Baku

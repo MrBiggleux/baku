@@ -2,21 +2,55 @@
 // Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost) into the application
 // resources (src-tauri/resources/dotnet, not tracked by git), framework-dependent: Tauri
 // bundles it with Baku, and `tauri dev` finds it there. Without a .NET SDK, warns and goes on:
-// Baku works without the host (no MSBuild evaluation in the explorer).
+// Baku works without the host (no MSBuild evaluation in the explorer). Tauri runs it before
+// every build and dev session (`beforeBuildCommand` / `beforeDevCommand` of tauri.conf.json), so
+// an installer can never miss the host; `--require` (installers) makes a missing SDK an error.
 // From Loginu `scripts/dotnet-bundle.mjs`; differences: English, the workspace host.
 //
 //   npm run dotnet:build                          (always)
-//   node scripts/dotnet-build.mjs --if-missing    (only when not published yet)
+//   node scripts/dotnet-build.mjs --if-missing    (only when missing or older than its sources)
+//   node scripts/dotnet-build.mjs --require       (fails without a .NET SDK: installers)
 
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
 
 const output = 'src-tauri/resources/dotnet';
-if (process.argv.includes('--if-missing') && existsSync(`${output}/Baku.WorkspaceHost.dll`))
+const source = 'dotnet/Baku.WorkspaceHost';
+
+/** Newest modification time of the host sources (C# files and project), `bin`/`obj` excluded. */
+function newestSource(dir) {
+  let newest = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== 'bin' && entry.name !== 'obj')
+        newest = Math.max(newest, newestSource(full));
+    } else if (/\.(cs|csproj|props|targets|json)$/.test(entry.name)) {
+      newest = Math.max(newest, statSync(full).mtimeMs);
+    }
+  }
+  return newest;
+}
+
+// A host published before its sources changed would answer "method not found" to a newer Baku.
+const dll = `${output}/Baku.WorkspaceHost.dll`;
+if (
+  process.argv.includes('--if-missing') &&
+  existsSync(dll) &&
+  statSync(dll).mtimeMs >= newestSource(source)
+)
   process.exit(0);
 
 const sdk = spawnSync('dotnet', ['--list-sdks'], { encoding: 'utf8' });
 if (sdk.error || sdk.status !== 0 || !sdk.stdout.trim()) {
+  if (process.argv.includes('--require')) {
+    console.error(
+      '✖ .NET SDK not found: an installer without the workspace host has no MSBuild evaluation,\n' +
+        '  project properties or debugging. Install the .NET 8 SDK or newer (https://dot.net).',
+    );
+    process.exit(1);
+  }
   console.warn(
     '⚠ .NET SDK not found: the workspace host will not be bundled (no MSBuild evaluation).\n' +
       '  Install the .NET 8 SDK or newer (https://dot.net), then: npm run dotnet:build',
@@ -27,7 +61,7 @@ const publish = spawnSync(
   'dotnet',
   [
     'publish',
-    'dotnet/Baku.WorkspaceHost',
+    source,
     '-c',
     'Release',
     '--no-self-contained',
