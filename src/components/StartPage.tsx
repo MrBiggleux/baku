@@ -1,8 +1,11 @@
-import { FileCode2, Folder, FolderOpen, Layers, X } from 'lucide-react';
+import { FileCode2, Folder, FolderOpen, Keyboard, Layers, X } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
 import { useLocale, useT } from '../i18n';
 import { backend, inDemo } from '../lib/backend';
+import { KEYMAP_IDS, KEYMAP_NAMES } from '../lib/keymaps';
 import type { AppInfo, WorkspaceKind } from '../lib/types';
+import { useSettings } from '../store/settings';
+import { useSettingsDialog } from '../store/settingsDialog';
 import { useWorkspace, type RecentWorkspace } from '../store/workspace';
 import { openWorkspaceWithDialog } from './shell/openWorkspace';
 
@@ -33,6 +36,7 @@ export function StartPage() {
           {info && <p className="faint">{t('common.version', { version: info.version })}</p>}
         </div>
       </div>
+      <KeymapChoice />
       <div className="start-columns">
         <section className="start-section" aria-labelledby="start-open">
           <h2 id="start-open">{t('shell.start.open')}</h2>
@@ -106,3 +110,62 @@ const RecentItem = memo(function RecentItem({ item }: { item: RecentWorkspace })
     </li>
   );
 });
+
+/**
+ * Automated browser (Playwright: screenshots, benchmarks): no first-start question over the
+ * page, unless `?keymap` is in the address.
+ */
+const automated = () => {
+  if (typeof navigator === 'undefined' || !navigator.webdriver) return false;
+  try {
+    return !new URLSearchParams(location.search).has('keymap');
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * First start (issue #28): the keymap of the IDE the user comes from, asked once on the start
+ * page until a preset is picked or the question dismissed (Settings › Keymap afterwards).
+ */
+function KeymapChoice() {
+  const t = useT();
+  const chosen = useSettings((s) => s.keymapChosen);
+  const keymap = useSettings((s) => s.keymap);
+  if (chosen || automated()) return null;
+  const done = () => useSettings.getState().set({ keymapChosen: true });
+  return (
+    <section className="start-keymap" aria-labelledby="start-keymap">
+      <Keyboard size={22} className="start-keymap-icon" aria-hidden />
+      <div className="start-keymap-text">
+        <h2 id="start-keymap">{t('shell.start.keymapTitle')}</h2>
+        <p className="faint">{t('shell.start.keymapDesc')}</p>
+        <div className="start-keymap-choices">
+          {KEYMAP_IDS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={`btn${id === keymap ? ' primary' : ''}`}
+              onClick={() => useSettings.getState().set({ keymap: id, keymapChosen: true })}
+            >
+              {KEYMAP_NAMES[id]}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => {
+              done();
+              useSettingsDialog.getState().show('keymap');
+            }}
+          >
+            {t('shell.start.keymapSettings')}
+          </button>
+          <button type="button" className="btn ghost" onClick={done}>
+            {t('shell.start.keymapLater')}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

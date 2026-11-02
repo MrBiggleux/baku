@@ -497,3 +497,31 @@
   padding: 32px 16px;
   text-align: center;
 }
+
+/* First start: choice of the keymap (issue #28). */
+.start-keymap {
+  display: flex;
+  gap: 14px;
+  width: min(100%, 820px);
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.start-keymap-icon {
+  flex: none;
+  color: var(--accent);
+}
+.start-keymap h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.start-keymap p {
+  margin: 4px 0 10px;
+}
+.start-keymap-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

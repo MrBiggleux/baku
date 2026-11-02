@@ -27,6 +27,11 @@ export const shell: Messages['shell'] = {
     forget: 'Ukloni sa liste',
     opening: 'Otvaranje: {name}…',
     demo: 'Demo režim: simulirani radni prostori.',
+    keymapTitle: 'Vaše navike na tastaturi',
+    keymapDesc:
+      'Izaberite prečice okruženja koje poznajete; možete ih menjati jednu po jednu u Podešavanjima.',
+    keymapLater: 'Kasnije',
+    keymapSettings: 'Prikaži sve prečice',
   },
   home: {
     commandPalette: 'Sve komande',

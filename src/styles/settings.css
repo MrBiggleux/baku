@@ -306,3 +306,98 @@
 [data-motion='off'] .theme-card {
   transition: none;
 }
+
+/* Keymap (issue #28): preset, search, table of the shortcuts. */
+.keymap-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.keymap-search {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.keymap-search svg {
+  position: absolute;
+  left: 9px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.keymap-search .input {
+  width: 100%;
+  padding-left: 30px;
+}
+.keymap-hint {
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+.keymap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.keymap-table th,
+.keymap-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.keymap-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.keymap-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.keymap-scope,
+.keymap-custom {
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--text-faint);
+  background: var(--bg-hover);
+}
+.keymap-custom {
+  color: var(--accent-strong);
+}
+.keymap-conflict {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--warn);
+}
+.keymap-keys {
+  width: 34%;
+  white-space: nowrap;
+}
+.keymap-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+.keymap-actions .icon-btn:disabled {
+  visibility: hidden;
+}
+.key-recorder {
+  display: inline-flex;
+  align-items: center;
+  min-width: 160px;
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--bg);
+  outline: none;
+}
+.key-recorder:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}

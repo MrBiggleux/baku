@@ -27,6 +27,11 @@ export const shell: Messages['shell'] = {
     forget: 'Remove from the list',
     opening: 'Opening {name}…',
     demo: 'Demo mode: simulated workspaces.',
+    keymapTitle: 'Your keyboard habits',
+    keymapDesc:
+      'Pick the shortcuts of the IDE you know; you can change them one by one in Settings.',
+    keymapLater: 'Later',
+    keymapSettings: 'See all shortcuts',
   },
   home: {
     commandPalette: 'All commands',

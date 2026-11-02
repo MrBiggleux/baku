@@ -636,17 +636,41 @@ export const en: HelpContent = {
     },
     shortcuts: {
       title: 'Keyboard shortcuts',
-      summary: 'The shortcuts of Baku, with the keys of your system.',
-      keywords: 'shortcut shortcuts keyboard keys combination gesture keybinding',
+      summary:
+        'The shortcuts of Baku, Rider or Visual Studio, with the keys of your system, and your own.',
+      keywords:
+        'shortcut shortcuts keyboard keys combination chord gesture keybinding keymap rider visual studio vs code intellij resharper customise',
       blocks: [
         {
           type: 'p',
-          text: 'Shortcuts are shown with the keys of your system: Ctrl on Windows and Linux, ⌘ on macOS.',
+          text: 'Shortcuts are shown with the keys of your system: Ctrl on Windows and Linux, ⌘ on macOS. This table follows the chosen keymap and your own keys.',
+        },
+        { type: 'h', text: 'Keymaps' },
+        {
+          type: 'list',
+          items: [
+            '**Baku**: the keys of VS Code, which the editor uses.',
+            '**Rider**: the default keymap of JetBrains Rider (Windows and Linux, and its macOS variant): go to declaration, find usages, rename, duplicate line, build the solution…',
+            '**Visual Studio**: the one of Visual Studio 2022, chords included (two combinations in a row, to comment or rename).',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'The keymap is chosen at the first start, on the start page, then at any time in **Settings** ({key:settings}), section **Keymap**. The editor, the menus, the palette ({key:commandPalette}) and this help follow at once.',
         },
         { type: 'shortcuts' },
+        { type: 'h', text: 'Your own shortcuts' },
+        {
+          type: 'steps',
+          items: [
+            'In **Settings**, section **Keymap**, look for a command by its name or by its keys.',
+            'Click the pencil, then press the new combination; a second combination right after makes it a chord. **Enter** confirms, **Escape** cancels.',
+            'A warning shows keys already taken in the same place (editor, explorer, terminal, or everywhere). The cross removes a shortcut; the arrow restores the keymap’s one.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'Some shortcuts are reserved for features to come (save, close a file, go to file): they have no effect yet.',
+          text: 'Your shortcuts stay when you change keymaps. Some are reserved for features to come (go to file, rename a symbol); previous and next position move through the cursor positions of the file for now.',
         },
       ],
     },

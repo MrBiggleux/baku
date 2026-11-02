@@ -22,6 +22,9 @@ import 'monaco-editor/features/dnd/register.js';
 import 'monaco-editor/features/find/register.js';
 import 'monaco-editor/features/folding/register.js';
 import 'monaco-editor/features/gotoLine/register.js';
+// Go to symbol in the file (`editor.action.quickOutline`, keymaps of issue #28), from the
+// document symbols of the language servers.
+import 'monaco-editor/features/quickOutline/register.js';
 import 'monaco-editor/features/hover/register.js';
 import 'monaco-editor/features/indentation/register.js';
 import 'monaco-editor/features/lineSelection/register.js';

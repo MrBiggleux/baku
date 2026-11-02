@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type SettingsSection = 'general' | 'appearance' | 'accessibility' | 'about';
+export type SettingsSection = 'general' | 'appearance' | 'keymap' | 'accessibility' | 'about';
 
 interface SettingsDialogState {
   open: boolean;

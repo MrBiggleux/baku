@@ -12,6 +12,8 @@ import {
   type ErrorListSort,
   type GroupBy,
 } from '../lib/errorList';
+import { bindingsOf, isKeymapId, validOverrides, type KeymapId } from '../lib/keymaps';
+import { useShortcutBindings, type ShortcutOverrides } from '../lib/shortcuts';
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -70,6 +72,12 @@ export interface SettingsState {
   errorListGroup: GroupBy;
   /** Error List: widths of the columns in px (the description takes the rest). */
   errorListColumns: ErrorListColumns;
+  /** Keymap preset (issue #28): Baku's own bindings, Rider or Visual Studio. */
+  keymap: KeymapId;
+  /** The user's own bindings, over the preset (`null`: unbound). */
+  keyOverrides: ShortcutOverrides;
+  /** The keymap was chosen (or the choice dismissed) on the start page, at the first start. */
+  keymapChosen: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -96,6 +104,9 @@ export const useSettings = create<SettingsState>()(
       errorListSort: DEFAULT_SORT,
       errorListGroup: 'none',
       errorListColumns: DEFAULT_COLUMNS,
+      keymap: 'baku',
+      keyOverrides: {},
+      keymapChosen: false,
       set: (patch) => set(patch),
     }),
     {
@@ -107,8 +118,25 @@ export const useSettings = create<SettingsState>()(
       // their default through the shallow merge of `persist`.
       merge: (saved, current) => {
         const state = { ...current, ...(saved as Partial<SettingsState>) };
-        return { ...state, errorListColumns: validColumns(state.errorListColumns) };
+        return {
+          ...state,
+          errorListColumns: validColumns(state.errorListColumns),
+          keymap: isKeymapId(state.keymap) ? state.keymap : 'baku',
+          keyOverrides: validOverrides(state.keyOverrides),
+        };
       },
     },
   ),
 );
+
+/**
+ * Key bindings in force (preset + the user's own) pushed to `useShortcutBindings`, at start-up
+ * (the saved settings are already read: `localStorage` is synchronous) and on each change.
+ */
+const applyBindings = ({ keymap, keyOverrides }: SettingsState) =>
+  useShortcutBindings.getState().setOverrides(bindingsOf(keymap, keyOverrides));
+applyBindings(useSettings.getState());
+useSettings.subscribe((state, previous) => {
+  if (state.keymap !== previous.keymap || state.keyOverrides !== previous.keyOverrides)
+    applyBindings(state);
+});

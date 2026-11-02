@@ -18,6 +18,7 @@ import {
   LSP_LANGUAGES,
   releasePeekModel,
 } from './lsp';
+import { installEditorKeymap } from './keybindings';
 import { monaco } from './monaco';
 import { registerLanguages, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -318,6 +319,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     accessibilitySupport: 'auto',
     fixedOverflowWidgets: true,
   });
+  installEditorKeymap(editor);
   let current: Entry | undefined;
 
   // Status bar: position and selection, at most once per frame.

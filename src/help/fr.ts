@@ -638,17 +638,41 @@ export const fr: HelpContent = {
     },
     shortcuts: {
       title: 'Raccourcis clavier',
-      summary: 'Les raccourcis de Baku, avec les touches de votre système.',
-      keywords: 'raccourci raccourcis clavier touches combinaison geste',
+      summary:
+        'Les raccourcis de Baku, de Rider ou de Visual Studio, avec les touches de votre système, et les vôtres.',
+      keywords:
+        'raccourci raccourcis clavier touches combinaison accord geste jeu rider visual studio vs code intellij resharper personnaliser',
       blocks: [
         {
           type: 'p',
-          text: 'Les raccourcis s’affichent avec les touches de votre système : Ctrl sous Windows et Linux, ⌘ sous macOS.',
+          text: 'Les raccourcis s’affichent avec les touches de votre système : Ctrl sous Windows et Linux, ⌘ sous macOS. Ce tableau suit le jeu de raccourcis choisi et vos propres touches.',
+        },
+        { type: 'h', text: 'Jeux de raccourcis' },
+        {
+          type: 'list',
+          items: [
+            '**Baku** : les touches de VS Code, que l’éditeur reprend.',
+            '**Rider** : le jeu par défaut de JetBrains Rider (Windows et Linux, et sa variante macOS) : aller à la déclaration, rechercher les usages, renommer, dupliquer la ligne, générer la solution…',
+            '**Visual Studio** : celui de Visual Studio 2022, accords compris (deux combinaisons à la suite, pour commenter ou renommer).',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Le jeu se choisit au premier démarrage, sur la page d’accueil, puis à tout moment dans **Réglages** ({key:settings}), section **Raccourcis clavier**. L’éditeur, les menus, la palette ({key:commandPalette}) et cette aide suivent aussitôt.',
         },
         { type: 'shortcuts' },
+        { type: 'h', text: 'Vos propres raccourcis' },
+        {
+          type: 'steps',
+          items: [
+            'Dans **Réglages**, section **Raccourcis clavier**, cherchez une commande par son nom ou par ses touches.',
+            'Cliquez sur le crayon, puis appuyez sur la nouvelle combinaison ; une seconde combinaison dans la foulée en fait un accord. **Entrée** valide, **Échap** annule.',
+            'Une alerte signale des touches déjà prises au même endroit (éditeur, explorateur, terminal, ou partout). La croix retire un raccourci ; la flèche rétablit celui du jeu.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'Certains raccourcis sont réservés aux fonctions à venir (enregistrer, fermer un fichier, aller au fichier) : ils n’ont pas encore d’effet.',
+          text: 'Vos raccourcis restent quand vous changez de jeu. Certains sont réservés aux fonctions à venir (aller au fichier, renommer un symbole) ; position précédente et suivante parcourent pour l’instant les positions du curseur dans le fichier.',
         },
       ],
     },

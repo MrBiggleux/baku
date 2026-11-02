@@ -46,6 +46,7 @@
 
 .segmented {
   display: inline-flex;
+  flex: none;
   padding: 2px;
   gap: 2px;
   border-radius: var(--radius);
@@ -54,6 +55,7 @@
 }
 .segmented button {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: 6px;
   height: 26px;
@@ -95,6 +97,12 @@
   gap: 2px;
   white-space: nowrap;
   color: var(--text-faint);
+}
+.keys-stroke {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: pre;
 }
 
 .spinner {

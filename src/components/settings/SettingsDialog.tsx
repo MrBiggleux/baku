@@ -1,12 +1,14 @@
 // Settings window. Structure and appearance section from Gitsune ae9906a
 // `src/components/dialogs/SettingsDialog.tsx`; differences: English comments, IDE sections
 // (general with workspace tabs, appearance, accessibility from Makeneko 08ae795, about), theme
-// previews showing code colours (`--syn-*`) instead of a commit graph.
+// previews showing code colours (`--syn-*`) instead of a commit graph, keymap section (issue #28,
+// KeymapSettings.tsx).
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Accessibility,
   Check,
   Info,
+  Keyboard,
   Monitor,
   Moon,
   Palette,
@@ -40,6 +42,7 @@ import {
 import { useSettingsDialog, type SettingsSection } from '../../store/settingsDialog';
 import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
+import { KeymapSettings } from './KeymapSettings';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
 import { UpdateSettings } from '../updates/UpdateSettings';
@@ -47,6 +50,7 @@ import { UpdateSettings } from '../updates/UpdateSettings';
 const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'general', icon: <SlidersHorizontal size={16} /> },
   { id: 'appearance', icon: <Palette size={16} /> },
+  { id: 'keymap', icon: <Keyboard size={16} /> },
   { id: 'accessibility', icon: <Accessibility size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
@@ -96,6 +100,7 @@ export default function SettingsDialog() {
             >
               {section === 'general' && <General />}
               {section === 'appearance' && <Appearance />}
+              {section === 'keymap' && <KeymapSettings />}
               {section === 'accessibility' && <AccessibilitySection />}
               {section === 'about' && <About />}
             </motion.div>

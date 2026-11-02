@@ -25,7 +25,8 @@ export const isMac =
       navigator.userAgent,
   );
 
-export interface Combo {
+/** One key press with its modifiers. */
+export interface Stroke {
   /** Ctrl (Windows, Linux) or ⌘ (macOS). */
   mod?: boolean;
   /** The Control key itself, on every system (⌃ on macOS). */
@@ -41,14 +42,22 @@ export interface Combo {
   code?: string;
 }
 
+/** A key combination: one stroke, or a chord of two (Ctrl+K Ctrl+C, as in Visual Studio). */
+export interface Combo extends Stroke {
+  /** Second stroke of a chord. */
+  chord?: Stroke;
+}
+
 /** A shortcut, with its optional macOS variant. */
 export interface Shortcut extends Combo {
   mac?: Combo;
 }
 
 /**
- * Default shortcuts of Baku (close to VS Code, which most .NET and web developers know). A preset
- * (Rider, Visual Studio: issue #28) only overrides some of them through `useShortcutBindings`.
+ * Default shortcuts of Baku (close to VS Code, which most .NET and web developers know, and to
+ * Monaco's own bindings). A preset (Rider, Visual Studio: `lib/keymaps.ts`, issue #28) and the
+ * user's own bindings override some of them through `useShortcutBindings`. The editor shortcuts
+ * (`EDITOR_COMMANDS` of keymaps.ts) are given to Monaco (editor/keybindings.ts).
  */
 export const SHORTCUTS = {
   commandPalette: { mod: true, shift: true, key: 'P' },
@@ -79,15 +88,54 @@ export const SHORTCUTS = {
   cutFile: { mod: true, key: 'X' },
   copyFile: { mod: true, key: 'C' },
   pasteFile: { mod: true, key: 'V' },
-  // Code intelligence (language servers, issue #25): Monaco's own bindings, declared here for
-  // the help and the shortcut table (a preset does not change them yet).
+  // Editor (Monaco commands, issue #28): VS Code's bindings, the ones Monaco has by default.
+  // Code intelligence (language servers, issue #25).
   triggerSuggest: { ctrl: true, key: 'Space' },
   parameterHints: { mod: true, shift: true, key: 'Space' },
   goToDefinition: { key: 'F12' },
   peekDefinition: { alt: true, key: 'F12' },
   goToImplementation: { mod: true, key: 'F12' },
   findReferences: { shift: true, key: 'F12' },
+  rename: { key: 'F2' },
   nextProblem: { key: 'F8' },
+  // Navigation.
+  goToLine: { mod: true, key: 'G', mac: { ctrl: true, key: 'G' } },
+  goToSymbol: { mod: true, shift: true, key: 'O' },
+  navigateBack: { alt: true, key: 'ArrowLeft', mac: { ctrl: true, key: '-', code: 'Minus' } },
+  navigateForward: {
+    alt: true,
+    key: 'ArrowRight',
+    mac: { ctrl: true, shift: true, key: '-', code: 'Minus' },
+  },
+  // Find in the file.
+  find: { mod: true, key: 'F' },
+  replace: { mod: true, key: 'H', mac: { mod: true, alt: true, key: 'F' } },
+  // Editing.
+  toggleLineComment: { mod: true, key: '/', code: 'Slash' },
+  addLineComment: { mod: true, key: 'K', chord: { mod: true, key: 'C' } },
+  removeLineComment: { mod: true, key: 'K', chord: { mod: true, key: 'U' } },
+  blockComment: { shift: true, alt: true, key: 'A' },
+  duplicateLine: { shift: true, alt: true, key: 'ArrowDown' },
+  deleteLine: { mod: true, shift: true, key: 'K' },
+  moveLineUp: { alt: true, key: 'ArrowUp' },
+  moveLineDown: { alt: true, key: 'ArrowDown' },
+  expandSelection: {
+    shift: true,
+    alt: true,
+    key: 'ArrowRight',
+    mac: { ctrl: true, shift: true, mod: true, key: 'ArrowRight' },
+  },
+  shrinkSelection: {
+    shift: true,
+    alt: true,
+    key: 'ArrowLeft',
+    mac: { ctrl: true, shift: true, mod: true, key: 'ArrowLeft' },
+  },
+  // Multiple cursors.
+  addCursorAbove: { mod: true, alt: true, key: 'ArrowUp' },
+  addCursorBelow: { mod: true, alt: true, key: 'ArrowDown' },
+  addNextOccurrence: { mod: true, key: 'D' },
+  selectAllOccurrences: { mod: true, shift: true, key: 'L' },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
@@ -161,8 +209,12 @@ const NAMED: Record<string, { mac: string; key: NamedKey }> = {
   ArrowRight: { mac: '→', key: 'right' },
 };
 
-/** Keys of a combination, one by one (for separate `<kbd>`). */
-export function comboKeys(combo: Combo, t: Translate, mac = isMac): string[] {
+/** Strokes of a combination: one, or two for a chord. */
+export const comboStrokes = (combo: Combo): Stroke[] =>
+  combo.chord ? [combo, combo.chord] : [combo];
+
+/** Keys of one stroke, one by one (for separate `<kbd>`). */
+export function comboKeys(combo: Stroke, t: Translate, mac = isMac): string[] {
   const named = NAMED[combo.key];
   if (mac) {
     return [
@@ -181,9 +233,14 @@ export function comboKeys(combo: Combo, t: Translate, mac = isMac): string[] {
   ];
 }
 
-/** Combination as text: "⇧⌘S" on macOS, "Ctrl+Maj+S" elsewhere. */
+/**
+ * Combination as text: "⇧⌘S" on macOS, "Ctrl+Maj+S" elsewhere; a chord "⌘K ⌘C" or
+ * "Ctrl+K, Ctrl+C".
+ */
 export const formatCombo = (combo: Combo, t: Translate, mac = isMac) =>
-  comboKeys(combo, t, mac).join(mac ? '' : '+');
+  comboStrokes(combo)
+    .map((stroke) => comboKeys(stroke, t, mac).join(mac ? '' : '+'))
+    .join(mac ? ' ' : ', ');
 
 /** Named shortcut as text, for this system; empty when it is unbound. */
 export function shortcutText(id: ShortcutId, t: Translate, mac = isMac): string {
@@ -210,8 +267,8 @@ export interface KeyEventLike {
   altKey: boolean;
 }
 
-/** Does the keyboard event match the combination (on this system)? */
-export function comboMatches(e: KeyEventLike, combo: Combo, mac = isMac): boolean {
+/** Does the keyboard event match one stroke (on this system)? */
+export function strokeMatches(e: KeyEventLike, combo: Stroke, mac = isMac): boolean {
   const expected = combo.key === 'Space' ? ' ' : combo.key;
   const same = combo.code
     ? e.code === combo.code
@@ -226,6 +283,32 @@ export function comboMatches(e: KeyEventLike, combo: Combo, mac = isMac): boolea
     ? !!combo.mod === e.metaKey && !!combo.ctrl === e.ctrlKey
     : !!(combo.mod || combo.ctrl) === e.ctrlKey && !e.metaKey;
 }
+
+/** Does the keyboard event match a single-stroke combination (never a chord)? */
+export const comboMatches = (e: KeyEventLike, combo: Combo, mac = isMac): boolean =>
+  !combo.chord && strokeMatches(e, combo, mac);
+
+/**
+ * A key press against a combination, knowing the first stroke of a chord already pressed
+ * (`pending`): `match` runs it, `prefix` waits for the second stroke of the chord.
+ */
+export function chordStep(
+  e: KeyEventLike,
+  combo: Combo,
+  pending: KeyEventLike | null,
+  mac = isMac,
+): 'match' | 'prefix' | null {
+  if (!combo.chord) return !pending && strokeMatches(e, combo, mac) ? 'match' : null;
+  if (pending)
+    return strokeMatches(pending, combo, mac) && strokeMatches(e, combo.chord, mac)
+      ? 'match'
+      : null;
+  return strokeMatches(e, combo, mac) ? 'prefix' : null;
+}
+
+/** Modifier pressed alone (before the key of a combination): never a shortcut by itself. */
+export const isModifierKey = (key: string) =>
+  key === 'Control' || key === 'Shift' || key === 'Alt' || key === 'Meta' || key === 'AltGraph';
 
 /** Does the keyboard event match the named shortcut (on this system, with the active preset)? */
 export function matches(

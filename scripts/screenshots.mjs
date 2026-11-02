@@ -98,6 +98,22 @@ scenarios.settings = async () => {
   await page.close();
 };
 
+// Settings › Keymap (issue #28): the Rider preset, its table of shortcuts and their scopes.
+scenarios.keymap = async () => {
+  const page = await session('dark');
+  await page.keyboard.press('Control+,');
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Raccourcis clavier' }).click();
+  await page.getByRole('radio', { name: 'Rider' }).click();
+  await page.waitForTimeout(500);
+  // The editor shortcuts, where Rider differs most from VS Code (the search reads the scopes).
+  await page.getByRole('button', { name: 'Agrandir' }).click();
+  await page.getByRole('searchbox').fill('éditeur');
+  await page.waitForTimeout(400);
+  await shot(page, 'keymap');
+  await page.close();
+};
+
 // Explorer: Solution view of a .NET + Angular solution, Files view with ignored files.
 scenarios.explorer = async () => {
   for (const scheme of ['dark', 'light']) {

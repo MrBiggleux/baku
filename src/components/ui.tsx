@@ -4,7 +4,15 @@
 // shortcut preset.
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useT } from '../i18n';
-import { comboKeys, comboOf, isMac, useShortcutBindings, type ShortcutId } from '../lib/shortcuts';
+import {
+  comboKeys,
+  comboOf,
+  comboStrokes,
+  isMac,
+  useShortcutBindings,
+  type Combo,
+  type ShortcutId,
+} from '../lib/shortcuts';
 
 /** On/off switch (`role="switch"`): named by `label`, or by the `<label>` around it. */
 export function Switch({
@@ -170,16 +178,25 @@ export const Kbd = ({ children }: { children: ReactNode }) => <kbd className="kb
  * active preset; nothing when the shortcut is unbound.
  */
 export function Keys({ id }: { id: ShortcutId }) {
-  const t = useT();
   const overrides = useShortcutBindings((s) => s.overrides);
   const combo = comboOf(id, isMac, overrides);
-  if (!combo) return null;
+  return combo ? <ComboKeys combo={combo} /> : null;
+}
+
+/** Keys of a combination; the two strokes of a chord separated by a comma (Ctrl+K, Ctrl+C). */
+export function ComboKeys({ combo }: { combo: Combo }) {
+  const t = useT();
   return (
     <span className="keys">
-      {comboKeys(combo, t).map((key, i) => (
-        <span key={i}>
-          {i > 0 && !isMac && '+'}
-          <Kbd>{key}</Kbd>
+      {comboStrokes(combo).map((stroke, s) => (
+        <span key={s} className="keys-stroke">
+          {s > 0 && (isMac ? ' ' : ', ')}
+          {comboKeys(stroke, t).map((key, i) => (
+            <span key={i}>
+              {i > 0 && !isMac && '+'}
+              <Kbd>{key}</Kbd>
+            </span>
+          ))}
         </span>
       ))}
     </span>

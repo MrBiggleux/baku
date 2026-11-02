@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { create } from 'zustand';
 import type { Translate } from '../i18n';
 import { fold } from './listbox';
-import { matches, type KeyEventLike, type ShortcutId } from './shortcuts';
+import { chordStep, comboOf, type KeyEventLike, type ShortcutId } from './shortcuts';
 
 /**
  * Commands: the actions offered by the command palette (components/CommandPalette.tsx) and run by
@@ -79,17 +79,38 @@ export function runCommand(id: string): boolean {
   return true;
 }
 
-/** Enabled command whose shortcut matches the keyboard event (the latest registered wins). */
+/**
+ * What a key press does to the registered commands: the enabled command whose shortcut it
+ * completes (the latest registered wins), or `prefix` when it starts a chord (Ctrl+K of
+ * Ctrl+K Ctrl+C). `pending`: the first stroke of a chord, pressed just before.
+ */
+export function resolveKey(
+  e: KeyEventLike,
+  pending: KeyEventLike | null = null,
+  commands: readonly Command[] = useCommandRegistry.getState().commands,
+  mac?: boolean,
+): Command | 'prefix' | undefined {
+  let prefix = false;
+  for (let i = commands.length - 1; i >= 0; i--) {
+    const c = commands[i];
+    if (!c.shortcut) continue;
+    const combo = comboOf(c.shortcut, mac);
+    const step = combo && chordStep(e, combo, pending, mac);
+    if (!step || !isEnabled(c)) continue;
+    if (step === 'match') return c;
+    prefix = true;
+  }
+  return prefix ? 'prefix' : undefined;
+}
+
+/** Enabled command whose single-stroke shortcut matches the keyboard event. */
 export function commandForKey(
   e: KeyEventLike,
   commands: readonly Command[] = useCommandRegistry.getState().commands,
   mac?: boolean,
 ): Command | undefined {
-  for (let i = commands.length - 1; i >= 0; i--) {
-    const c = commands[i];
-    if (c.shortcut && matches(e, c.shortcut, mac) && isEnabled(c)) return c;
-  }
-  return undefined;
+  const found = resolveKey(e, null, commands, mac);
+  return found === 'prefix' ? undefined : found;
 }
 
 /**

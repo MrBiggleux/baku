@@ -26,6 +26,11 @@ export const shell = {
     forget: 'Retirer de la liste',
     opening: 'Ouverture de {name}…',
     demo: 'Mode démonstration : espaces de travail simulés.',
+    keymapTitle: 'Vos habitudes au clavier',
+    keymapDesc:
+      'Choisissez les raccourcis de l’IDE que vous connaissez ; vous pourrez les changer un par un dans les Réglages.',
+    keymapLater: 'Plus tard',
+    keymapSettings: 'Voir tous les raccourcis',
   },
   home: {
     commandPalette: 'Toutes les commandes',

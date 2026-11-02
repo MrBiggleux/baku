@@ -635,17 +635,41 @@ export const sr: HelpContent = {
     },
     shortcuts: {
       title: 'Prečice tastature',
-      summary: 'Prečice Bakua, sa tasterima vašeg sistema.',
-      keywords: 'prečica prečice tastatura tasteri kombinacija pokret',
+      summary:
+        'Prečice Bakua, Ridera ili Visual Studija, sa tasterima vašeg sistema, i vaše sopstvene.',
+      keywords:
+        'prečica prečice tastatura tasteri kombinacija akord pokret skup rider visual studio vs code intellij resharper prilagodi',
       blocks: [
         {
           type: 'p',
-          text: 'Prečice se prikazuju sa tasterima vašeg sistema: Ctrl na Windowsu i Linuxu, ⌘ na macOS-u.',
+          text: 'Prečice se prikazuju sa tasterima vašeg sistema: Ctrl na Windowsu i Linuxu, ⌘ na macOS-u. Ova tabela prati izabrani skup prečica i vaše sopstvene tastere.',
+        },
+        { type: 'h', text: 'Skupovi prečica' },
+        {
+          type: 'list',
+          items: [
+            '**Baku**: tasteri VS Code-a, koje uređivač koristi.',
+            '**Rider**: podrazumevani skup JetBrains Ridera (Windows i Linux, i njegova macOS varijanta): idi na deklaraciju, pronađi upotrebe, preimenuj, dupliraj liniju, izgradi rešenje…',
+            '**Visual Studio**: skup Visual Studija 2022, sa akordima (dve kombinacije zaredom, za komentarisanje ili preimenovanje).',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Skup se bira pri prvom pokretanju, na početnoj stranici, a zatim bilo kada u **Podešavanjima** ({key:settings}), odeljak **Prečice tastature**. Uređivač, meniji, paleta ({key:commandPalette}) i ova pomoć odmah ga prate.',
         },
         { type: 'shortcuts' },
+        { type: 'h', text: 'Vaše sopstvene prečice' },
+        {
+          type: 'steps',
+          items: [
+            'U **Podešavanjima**, odeljak **Prečice tastature**, potražite komandu po imenu ili po tasterima.',
+            'Kliknite na olovku, pa pritisnite novu kombinaciju; druga kombinacija odmah posle pravi akord. **Enter** potvrđuje, **Escape** otkazuje.',
+            'Upozorenje označava tastere koji su već zauzeti na istom mestu (uređivač, pregledač, terminal ili svuda). Krstić uklanja prečicu; strelica vraća prečicu iz skupa.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'Neke prečice su rezervisane za funkcije koje tek dolaze (čuvanje, zatvaranje fajla, odlazak na fajl): još nemaju efekta.',
+          text: 'Vaše prečice ostaju kada promenite skup. Neke su rezervisane za funkcije koje tek dolaze (idi na fajl, preimenuj simbol); prethodna i sledeća pozicija za sada prolaze kroz pozicije kursora u fajlu.',
         },
       ],
     },
