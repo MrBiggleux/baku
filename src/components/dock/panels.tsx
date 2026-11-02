@@ -1,0 +1,47 @@
+// From Loginu d1cbe0a `src/components/dock/panels.tsx` (registry pattern); differences: English
+// comments, Baku panels, `component` optional (a placeholder until each panel is built).
+import {
+  CircleX,
+  FolderTree,
+  ListTodo,
+  ListTree,
+  ScrollText,
+  Search,
+  SquareTerminal,
+  type LucideIcon,
+} from 'lucide-react';
+import type { ComponentType } from 'react';
+import type { MessageKey } from '../../i18n';
+import type { Zone } from '../../lib/docking';
+import type { PanelId } from '../../lib/panels';
+
+/** Props of a panel component. */
+export interface PanelProps {
+  id: PanelId;
+  /** Docking zone, to adapt the layout (in width on the sides, in height at the bottom). */
+  zone: Zone;
+}
+
+export interface PanelDefinition {
+  titleKey: MessageKey;
+  icon: LucideIcon;
+  /** Content of the panel; absent: `PlaceholderPanel` (not built yet). */
+  component?: ComponentType<PanelProps>;
+  /** Milestone of the specification that brings the panel (shown by the placeholder). */
+  milestone?: string;
+}
+
+/**
+ * Registry of the panels. Adding one: its id in `PANEL_IDS` and its default place in
+ * `DEFAULT_DOCKING` (lib/panels.ts), its entry here, its title in the `dock` locale zone. Heavy
+ * panels (terminal…) will be loaded with `React.lazy`.
+ */
+export const PANELS: Record<PanelId, PanelDefinition> = {
+  explorer: { titleKey: 'dock.panels.explorer', icon: FolderTree, milestone: 'M1' },
+  search: { titleKey: 'dock.panels.search', icon: Search, milestone: 'M2' },
+  outline: { titleKey: 'dock.panels.outline', icon: ListTree, milestone: 'M3' },
+  output: { titleKey: 'dock.panels.output', icon: ScrollText, milestone: 'M2' },
+  errors: { titleKey: 'dock.panels.errors', icon: CircleX, milestone: 'M2' },
+  terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, milestone: 'M2' },
+  tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, milestone: 'M2' },
+};
