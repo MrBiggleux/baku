@@ -126,6 +126,24 @@ scenarios.explorer = async () => {
   }
 };
 
+// Find in files (Ctrl+Shift+F): results of `Order` in a .NET + Angular solution.
+scenarios.search = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+Shift+F');
+  await page.waitForTimeout(200);
+  await page.keyboard.type('Order');
+  await page.getByText(/résultats dans/).waitFor();
+  await page.waitForTimeout(600);
+  // A match selected, as when browsing the results with the keyboard.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(200);
+  await shot(page, 'search-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

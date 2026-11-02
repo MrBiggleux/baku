@@ -129,6 +129,49 @@ export const fr: HelpContent = {
         },
       ],
     },
+    search: {
+      title: 'Rechercher dans les fichiers',
+      summary:
+        'Trouver un texte ou une expression régulière dans tous les fichiers de l’espace de travail.',
+      keywords:
+        'recherche rechercher chercher trouver fichiers texte regex expression régulière casse mot entier inclure exclure glob ignorés',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le panneau **Recherche** ({key:findInFiles}) cherche dans les fichiers de l’espace de travail de l’onglet actif, en parallèle et hors de l’interface : les résultats arrivent au fil de l’eau, groupés par fichier. Chaque onglet garde sa propre recherche.',
+        },
+        { type: 'h', text: 'Chercher' },
+        {
+          type: 'list',
+          items: [
+            '{key:findInFiles} affiche le panneau et place le curseur dans le champ ; la recherche part dès que vous cessez de taper, **Entrée** la relance aussitôt.',
+            'Les trois boutons du champ : **Respecter la casse**, **Mot entier** et **Expression régulière** (syntaxe de Rust, comme ripgrep).',
+            'Le résumé donne le nombre de résultats et de fichiers. Au-delà de 20 000 résultats, la recherche s’arrête : précisez-la.',
+            'Le carré arrête une recherche longue (ou **Échap** dans le champ) ; la croix efface la recherche.',
+          ],
+        },
+        { type: 'h', text: 'Fichiers à inclure ou à exclure' },
+        {
+          type: 'list',
+          items: [
+            'Le bouton de filtre affiche deux champs : motifs séparés par des virgules, dans la syntaxe de `.gitignore` (`*.cs`, `src/**`, `tests/`).',
+            'Ce que `.gitignore` exclut (`bin`, `obj`, `node_modules`…) est ignoré ; le bouton en forme d’œil l’ajoute à la recherche. Les fichiers binaires et ceux de plus de 4 Mo sont toujours laissés de côté.',
+          ],
+        },
+        { type: 'h', text: 'Au clavier' },
+        {
+          type: 'list',
+          items: [
+            '**Flèche bas** depuis le champ passe aux résultats ; **flèches haut et bas**, **Début** et **Fin** s’y déplacent.',
+            '**Flèche droite** déplie un fichier, **flèche gauche** le replie ou remonte au fichier ; **Entrée** ouvre le résultat.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'En attendant l’éditeur, ouvrir un résultat sélectionne son fichier dans l’[Explorateur](#explorer). Le remplacement dans les fichiers viendra ensuite.',
+        },
+      ],
+    },
     panels: {
       title: 'Panneaux',
       summary:
@@ -162,7 +205,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Le bouton **Panneaux**, à droite de la barre de titre, liste tous les panneaux : une coche pour ceux qui sont ouverts, et leur zone. Le menu reste ouvert pour en basculer plusieurs.',
-            'Raccourcis : Explorateur {key:toggleSidebar}, Sortie {key:togglePanel}, Recherche {key:findInFiles}, Terminal {key:newTerminal}. Un raccourci affiche le panneau, ou le ferme s’il est déjà à l’écran.',
+            'Raccourcis : Explorateur {key:toggleSidebar}, Sortie {key:togglePanel}, Recherche {key:findInFiles}, Terminal {key:newTerminal}. Un raccourci affiche le panneau, ou le ferme s’il est déjà à l’écran ; celui de la Recherche l’affiche toujours et place le curseur dans son champ.',
             'La [palette de commandes](#commands) propose **Afficher le panneau** pour chacun.',
           ],
         },
