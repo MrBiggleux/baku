@@ -1,0 +1,29 @@
+# Releases (as Inkoi ADR 0011, local publication of the suite):
+# 1. release-please reads the commits of `main` (Conventional Commits, titles of the squashed
+#    PRs) and keeps a PR "chore(main): release x.y.z" up to date (CHANGELOG, versions of
+#    package.json and Cargo);
+# 2. merging that PR creates the tag and the GitHub release;
+# 3. installers (Windows, Linux, macOS Apple Silicon only) are built and signed on the
+#    author's machine with `npm run publication -- --release`, which uploads them and notifies
+#    the Bestiaire website. Nothing is compiled on Actions (counted minutes).
+# The CHANGELOG.md is also read by the application: release notes of the F1 help.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

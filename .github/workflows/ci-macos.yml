@@ -1,0 +1,37 @@
+# Core under macOS (costs 10× the Linux minutes on a private repository): only on demand,
+# with the `ci:macos` label on the PR (then on every push while it is there), or from
+# Actions › CI macOS › Run workflow. Separate from `ci.yml`: adding a label neither restarts
+# nor hides the other checks. From Gitsune ae9906a.
+name: CI macOS
+
+on:
+  pull_request:
+    types: [synchronize, reopened, ready_for_review, labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  # Another label added at the same time must not cancel the macOS run.
+  cancel-in-progress: ${{ github.event.action != 'labeled' }}
+
+permissions:
+  contents: read
+
+jobs:
+  core-macos:
+    name: Core under macOS
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.pull_request.draft &&
+      ((github.event.action == 'labeled' && github.event.label.name == 'ci:macos') ||
+      (github.event.action != 'labeled' &&
+      contains(github.event.pull_request.labels.*.name, 'ci:macos'))))
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p baku-core
