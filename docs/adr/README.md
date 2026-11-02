@@ -1,14 +1,14 @@
 # Architecture decision records
 
-| # | Decision | Status |
-|---|---|---|
-| [0001](0001-editor-monaco.md) | Editor component: Monaco | Accepted (2026-11-02) |
-| [0002](0002-highlighting-textmate.md) | Lexical highlighting: TextMate grammars, semantic tokens from LSP | Accepted (2026-11-02) |
-| [0003](0003-language-servers-on-demand.md) | Language servers and debug adapters downloaded on first use | Accepted (2026-11-02) |
-| [0004](0004-shared-packages-in-bestiaire.md) | Shared Bestiaire packages live in the `bestiaire` repository | Accepted (2026-11-02) |
-| [0005](0005-github-split-with-gitsune.md) | GitHub features: what Baku shows, what it hands off to Gitsune | Proposed |
-| [0006](0006-markdown-confluence-fidelity.md) | Markdown ↔ Confluence fidelity policy | Proposed (decided at v1.x) |
-| [0007](0007-external-runtimes.md) | .NET SDK and Node.js used from the machine, never bundled | Proposed |
-| [0008](0008-performance-in-ci.md) | How performance targets are measured | Proposed |
+| #                                            | Decision                                                          | Status                               |
+| -------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
+| [0001](0001-editor-monaco.md)                | Editor component: Monaco                                          | Accepted (2026-11-02)                |
+| [0002](0002-highlighting-textmate.md)        | Lexical highlighting: TextMate grammars, semantic tokens from LSP | Accepted (2026-11-02)                |
+| [0003](0003-language-servers-on-demand.md)   | Language servers and debug adapters downloaded on first use       | Accepted (2026-11-02)                |
+| [0004](0004-shared-packages-in-bestiaire.md) | Shared Bestiaire packages live in the `bestiaire` repository      | Accepted (2026-11-02)                |
+| [0005](0005-github-split-with-gitsune.md)    | GitHub features: what Baku shows, what it hands off to Gitsune    | Accepted (2026-11-02)                |
+| [0006](0006-markdown-confluence-fidelity.md) | Markdown ↔ Confluence fidelity policy                             | Accepted (2026-11-02; built at v1.x) |
+| [0007](0007-external-runtimes.md)            | .NET SDK and Node.js used from the machine, never bundled         | Accepted (2026-11-02)                |
+| [0008](0008-performance-in-ci.md)            | How performance targets are measured                              | Accepted (2026-11-02)                |
 
 A proposed decision is not implemented before it is accepted.

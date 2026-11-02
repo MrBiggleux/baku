@@ -12,12 +12,12 @@ Connectors and the log engine are the first candidates for that shared repositor
 
 ### 1.1 What exists
 
-| Connector | Inkoi (`crates/notylus-connectors`) | Gitsune |
-|---|---|---|
-| Jira | **Read-only, broad**: issues (batched `key in (…)` with retry dropping missing keys), JQL search (Cloud `/rest/api/3/search/jql` + `nextPageToken`, DC `/rest/api/2/search` + `startAt`), saved filters, boards, mentions (ADF), refs / keys from URLs. Auth: anonymous, Basic (Cloud email + API token / DC user + password), Bearer (DC PAT); several sites. 23 tests, 15 against a local HTTP mock. | **Not merged**: branch `claude/jolly-turing-klsrc2` (`src-tauri/src/jira.rs`, "repris d'Inkoi"): a subset (batched issues, "my open issues", connection test) with **coded errors**, an **explicit deployment choice** (Cloud / Server) instead of guessing from the host, URL normalisation, status category for colours. On `main`, Jira is only a link rule (`src/lib/links.ts`). |
-| Confluence | Favourite / watched pages through CQL (Cloud and DC), pages by id, changes, watch / unwatch. **Metadata only**: no page body, no storage format ↔ Markdown conversion. Shares `Deployment` / `JiraAuth` with Jira. 15 tests. | — |
-| Webhooks | `post` only, SSRF guard (`notylus-net`), 15 s timeout, no signing, no retry. 2 tests. | — |
-| GitHub | **None** (planned: Inkoi ROADMAP C3, ADR 0001 `bestiaire-github`). | **Rich** (`src-tauri/src/providers/github*.rs`): GitHub Enterprise Server, scope diagnosis, repositories, PRs with reviews and checks (GraphQL), issues (GraphQL reads, REST writes), Projects v2, PR review (files, viewed state, comments, submit / reply / resolve), org PRs, Copilot agent tasks. **PAT only** (no device flow), no retry / rate-limit handling, JSON-parsing tests only (no HTTP mock). |
+| Connector  | Inkoi (`crates/notylus-connectors`)                                                                                                                                                                                                                                                                                                                                                                    | Gitsune                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Jira       | **Read-only, broad**: issues (batched `key in (…)` with retry dropping missing keys), JQL search (Cloud `/rest/api/3/search/jql` + `nextPageToken`, DC `/rest/api/2/search` + `startAt`), saved filters, boards, mentions (ADF), refs / keys from URLs. Auth: anonymous, Basic (Cloud email + API token / DC user + password), Bearer (DC PAT); several sites. 23 tests, 15 against a local HTTP mock. | **Not merged**: branch `claude/jolly-turing-klsrc2` (`src-tauri/src/jira.rs`, "repris d'Inkoi"): a subset (batched issues, "my open issues", connection test) with **coded errors**, an **explicit deployment choice** (Cloud / Server) instead of guessing from the host, URL normalisation, status category for colours. On `main`, Jira is only a link rule (`src/lib/links.ts`).                         |
+| Confluence | Favourite / watched pages through CQL (Cloud and DC), pages by id, changes, watch / unwatch. **Metadata only**: no page body, no storage format ↔ Markdown conversion. Shares `Deployment` / `JiraAuth` with Jira. 15 tests.                                                                                                                                                                           | —                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Webhooks   | `post` only, SSRF guard (`notylus-net`), 15 s timeout, no signing, no retry. 2 tests.                                                                                                                                                                                                                                                                                                                  | —                                                                                                                                                                                                                                                                                                                                                                                                            |
+| GitHub     | **None** (planned: Inkoi ROADMAP C3, ADR 0001 `bestiaire-github`).                                                                                                                                                                                                                                                                                                                                     | **Rich** (`src-tauri/src/providers/github*.rs`): GitHub Enterprise Server, scope diagnosis, repositories, PRs with reviews and checks (GraphQL), issues (GraphQL reads, REST writes), Projects v2, PR review (files, viewed state, comments, submit / reply / resolve), org PRs, Copilot agent tasks. **PAT only** (no device flow), no retry / rate-limit handling, JSON-parsing tests only (no HTTP mock). |
 
 Neither implementation handles **429 / Retry-After**, OAuth 3LO, Jira writes (transition,
 comment, assign, worklog) or Confluence page bodies.
@@ -34,12 +34,12 @@ comment, assign, worklog) or Confluence page bodies.
 
 ### 1.3 Proposed packages
 
-| Package | Content | From |
-|---|---|---|
-| `bestiaire-net` (Rust) | One `reqwest` 0.13 client builder (rustls, user agent from `AppIdentity`, timeouts), SSRF guard (opt-out for DC on the local network), retry with backoff + `Retry-After`, coded errors | `notylus-net`, Gitsune `providers/mod.rs` |
-| `bestiaire-secrets` (Rust) | `SecretStore`, keyring with cache, memory store | Inkoi (already generic) |
-| `bestiaire-connectors` (Rust) | `Connector` trait, manifest, registry; modules `atlassian` (shared site / auth / deployment), `jira`, `confluence`, `webhook`, `github` | Inkoi + Gitsune |
-| `@bestiaire/connectors` (TS) | Types of the Rust contract, key / reference parsing (`PROJ-123`, `#42`, Confluence URLs), hover card data model; no app-specific UI | Inkoi `src/lib/{jira,confluence}.ts`, Gitsune `src/lib/links.ts` |
+| Package                       | Content                                                                                                                                                                                 | From                                                             |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `bestiaire-net` (Rust)        | One `reqwest` 0.13 client builder (rustls, user agent from `AppIdentity`, timeouts), SSRF guard (opt-out for DC on the local network), retry with backoff + `Retry-After`, coded errors | `notylus-net`, Gitsune `providers/mod.rs`                        |
+| `bestiaire-secrets` (Rust)    | `SecretStore`, keyring with cache, memory store                                                                                                                                         | Inkoi (already generic)                                          |
+| `bestiaire-connectors` (Rust) | `Connector` trait, manifest, registry; modules `atlassian` (shared site / auth / deployment), `jira`, `confluence`, `webhook`, `github`                                                 | Inkoi + Gitsune                                                  |
+| `@bestiaire/connectors` (TS)  | Types of the Rust contract, key / reference parsing (`PROJ-123`, `#42`, Confluence URLs), hover card data model; no app-specific UI                                                     | Inkoi `src/lib/{jira,confluence}.ts`, Gitsune `src/lib/links.ts` |
 
 Prerequisites in the source repositories (one issue each):
 
@@ -69,10 +69,10 @@ Prerequisites in the source repositories (one issue each):
 
 ### 2.2 Proposed packages
 
-| Package | Content |
-|---|---|
-| `bestiaire-logparse` (Rust) | `parser`, `formats`, `level`, `time`, `encoding`, `detect` from `loginu-core`; a public byte-oriented `LineDecoder` (`push(&[u8]) -> Vec<Entry>`, `flush()`); `detect_format_bytes`; single-entry query matching; **built-in profiles moved from `presets.ts` to Rust** (one source of truth); ANSI stripped before parsing with colour spans kept; new profiles npm / Angular CLI / MSBuild / tsc |
-| `@bestiaire/log-render` (TS) | Stateless `<LogLines>` (react-virtual) with `onPathClick`, `<SyntaxText>` with settings as props, ANSI renderer, level tones and CSS on theme variables |
+| Package                      | Content                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bestiaire-logparse` (Rust)  | `parser`, `formats`, `level`, `time`, `encoding`, `detect` from `loginu-core`; a public byte-oriented `LineDecoder` (`push(&[u8]) -> Vec<Entry>`, `flush()`); `detect_format_bytes`; single-entry query matching; **built-in profiles moved from `presets.ts` to Rust** (one source of truth); ANSI stripped before parsing with colour spans kept; new profiles npm / Angular CLI / MSBuild / tsc |
+| `@bestiaire/log-render` (TS) | Stateless `<LogLines>` (react-virtual) with `onPathClick`, `<SyntaxText>` with settings as props, ANSI renderer, level tones and CSS on theme variables                                                                                                                                                                                                                                            |
 
 Prerequisites in Loginu (one issue each): split `Source` into decoder + file / stream reader;
 remove the global statics (`STREAMS`, `progress`); move profiles to Rust with a single level
@@ -84,25 +84,25 @@ table; extract the stateless rendering components out of `LogTable` / `SyntaxTex
 Copied into Baku at the start (M0), with a provenance header, and extracted later when two
 apps share the same split (Inkoi ADR 0001). Best source per foundation:
 
-| Foundation | Best source | Notes |
-|---|---|---|
-| AI providers | Inkoi `crates/bestiaire-ai` (extracted from Gitsune `ae2c599`, no Tauri) | Gitsune remains the reference for the UI (`AiSettings`, `AiWritePanel`, `store/assist.ts`) |
-| Secrets | Inkoi `crates/bestiaire-secrets` | |
-| i18n engine | Inkoi `src/bestiaire/i18n/` (`createI18n`) | Locales FR / EN / SR as Gitsune |
-| Themes | Gitsune `themes.css` / `themes.ts` / `useTheme.ts` + WCAG test | Add Makeneko's VS palettes; Baku adds lavender `#9B7BEA` palettes and `--syn-*` / semantic token colours |
-| Docking | Makeneko `lib/docking.ts` (latest fixes) + Loginu `PanelsMenu`, legacy migration | The two copies diverged (317-line diff): merge |
-| Select / Combobox, listbox | Gitsune (identical in Gitsune, Makeneko, Loginu) | |
-| Menu, Modal, confirm | Inkoi `src/bestiaire/` (focus trap, keyboard, `askConfirm`) | |
-| Tooltips | Loginu `TooltipLayer` | |
-| Toasts, notification centre | Gitsune `store/toasts.ts` + Makeneko `lib/notify.ts` | |
-| Shortcuts | Makeneko `lib/shortcuts.ts` (newest) | |
-| Help F1, release notes, translated changelog | Gitsune `src/help/`, `lib/releaseNotes.ts`, `src/help/changelog/` | Makeneko's `TourDialog` for the first start |
-| Command palette | Gitsune `CommandPalette.tsx` | |
-| Updater | Gitsune `src-tauri/src/updater.rs` (site manifest, SHA-256, minisign) | Site address to settle: `bestiaire-apps.runasp.net` (code) vs `mrbiggleux.github.io/bestiaire` (site README) |
-| Backend contract, `check-bundle`, chunking | Gitsune | |
-| CI, release-please, publication | Gitsune (`ci.yml`, `ci-macos.yml`, `pr-title.yml`, `scripts/publication.mjs`) | |
-| Screenshots | Makeneko `scripts/screenshots.mjs` (Playwright, demo mode, 1440 × 900) | |
-| File-type icons | — | Material Icon Theme subset (MIT), not Gitsune's tinted Lucide shapes |
+| Foundation                                   | Best source                                                                      | Notes                                                                                                        |
+| -------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| AI providers                                 | Inkoi `crates/bestiaire-ai` (extracted from Gitsune `ae2c599`, no Tauri)         | Gitsune remains the reference for the UI (`AiSettings`, `AiWritePanel`, `store/assist.ts`)                   |
+| Secrets                                      | Inkoi `crates/bestiaire-secrets`                                                 |                                                                                                              |
+| i18n engine                                  | Inkoi `src/bestiaire/i18n/` (`createI18n`)                                       | Locales FR / EN / SR as Gitsune                                                                              |
+| Themes                                       | Gitsune `themes.css` / `themes.ts` / `useTheme.ts` + WCAG test                   | Add Makeneko's VS palettes; Baku adds lavender `#9B7BEA` palettes and `--syn-*` / semantic token colours     |
+| Docking                                      | Makeneko `lib/docking.ts` (latest fixes) + Loginu `PanelsMenu`, legacy migration | The two copies diverged (317-line diff): merge                                                               |
+| Select / Combobox, listbox                   | Gitsune (identical in Gitsune, Makeneko, Loginu)                                 |                                                                                                              |
+| Menu, Modal, confirm                         | Inkoi `src/bestiaire/` (focus trap, keyboard, `askConfirm`)                      |                                                                                                              |
+| Tooltips                                     | Loginu `TooltipLayer`                                                            |                                                                                                              |
+| Toasts, notification centre                  | Gitsune `store/toasts.ts` + Makeneko `lib/notify.ts`                             |                                                                                                              |
+| Shortcuts                                    | Makeneko `lib/shortcuts.ts` (newest)                                             |                                                                                                              |
+| Help F1, release notes, translated changelog | Gitsune `src/help/`, `lib/releaseNotes.ts`, `src/help/changelog/`                | Makeneko's `TourDialog` for the first start                                                                  |
+| Command palette                              | Gitsune `CommandPalette.tsx`                                                     |                                                                                                              |
+| Updater                                      | Gitsune `src-tauri/src/updater.rs` (site manifest, SHA-256, minisign)            | Site address to settle: `bestiaire-apps.runasp.net` (code) vs `mrbiggleux.github.io/bestiaire` (site README) |
+| Backend contract, `check-bundle`, chunking   | Gitsune                                                                          |                                                                                                              |
+| CI, release-please, publication              | Gitsune (`ci.yml`, `ci-macos.yml`, `pr-title.yml`, `scripts/publication.mjs`)    |                                                                                                              |
+| Screenshots                                  | Makeneko `scripts/screenshots.mjs` (Playwright, demo mode, 1440 × 900)           |                                                                                                              |
+| File-type icons                              | —                                                                                | Material Icon Theme subset (MIT), not Gitsune's tinted Lucide shapes                                         |
 
 ## 4. Repository layout
 

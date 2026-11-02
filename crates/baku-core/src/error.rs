@@ -1,0 +1,106 @@
+//! Structured errors `{ code, subject?, detail? }`, translated by the UI (`describeError`),
+//! never displayed as raw engine text. Same contract as Gitsune and Inkoi.
+
+use serde::Serialize;
+use std::fmt;
+
+/// Stable error codes, serialised in kebab-case and translated by the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ErrorCode {
+    /// File or folder missing.
+    NotFound,
+    /// Access denied by the operating system.
+    PermissionDenied,
+    /// File content that cannot be read (encoding, format).
+    InvalidData,
+    /// Operation cancelled by the user.
+    Cancelled,
+    /// Any other input / output failure.
+    Io,
+    /// Unexpected failure; `detail` says more.
+    Internal,
+}
+
+/// Error returned by the engine and sent as is to the UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Error {
+    pub code: ErrorCode,
+    /// What the error is about (a path, a project name…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// Technical detail, shown under the translated message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl Error {
+    pub fn new(code: ErrorCode) -> Self {
+        Self {
+            code,
+            subject: None,
+            detail: None,
+        }
+    }
+
+    pub fn subject(mut self, subject: impl Into<String>) -> Self {
+        self.subject = Some(subject.into());
+        self
+    }
+
+    pub fn detail(mut self, detail: impl fmt::Display) -> Self {
+        self.detail = Some(detail.to_string());
+        self
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.code)?;
+        if let Some(subject) = &self.subject {
+            write!(f, " ({subject})")?;
+        }
+        if let Some(detail) = &self.detail {
+            write!(f, ": {detail}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        let code = match error.kind() {
+            std::io::ErrorKind::NotFound => ErrorCode::NotFound,
+            std::io::ErrorKind::PermissionDenied => ErrorCode::PermissionDenied,
+            std::io::ErrorKind::InvalidData => ErrorCode::InvalidData,
+            _ => ErrorCode::Io,
+        };
+        Error::new(code).detail(error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serialises_codes_in_kebab_case_without_empty_fields() {
+        let error = Error::new(ErrorCode::PermissionDenied).subject("a.sln");
+        let json = serde_json::to_value(&error).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "code": "permission-denied", "subject": "a.sln" })
+        );
+    }
+
+    #[test]
+    fn maps_io_errors() {
+        let io = std::io::Error::new(std::io::ErrorKind::NotFound, "missing");
+        let error = Error::from(io);
+        assert_eq!(error.code, ErrorCode::NotFound);
+        assert_eq!(error.detail.as_deref(), Some("missing"));
+    }
+}

@@ -1,6 +1,6 @@
 # 0006. Markdown ↔ Confluence fidelity
 
-- Status: **proposed** (to be accepted at v1.x, when publishing is built)
+- Status: **accepted** (2026-11-02)
 - Specification: §10b, open decision 6
 
 ## Proposal

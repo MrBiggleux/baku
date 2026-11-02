@@ -4,7 +4,7 @@ Review of [specification.md](specification.md) before any code: what is unrealis
 what changes, and the proposed answers to its open decisions (§13). Decisions are recorded as
 ADRs in [adr/](adr/) once accepted.
 
-Status: decisions 1–4 accepted (2026-11-02); 5 and 6 proposed. See [adr/](adr/README.md).
+Status: all decisions accepted (2026-11-02). See [adr/](adr/README.md).
 
 ## 1. Challenges to the specification
 
@@ -15,12 +15,12 @@ two highlighting layers, two language servers, Markdown, search, terminal, build
 It is achievable only if Baku **hosts** components (Monaco, xterm.js, language servers) and
 writes glue, never re-implements them. It is cut into milestones that each give a usable app:
 
-| Milestone | Content | Usable for |
-|---|---|---|
-| M0 Foundations | Repo, CI, suite shell (themes, i18n, dock, help, updater, settings), icon, demo backend | — |
-| M1 Read | Open folder / sln / slnx / csproj, explorer (Solution + Files, icons, watcher), editor tabs, TextMate highlighting, Markdown preview (GFM + Mermaid) | Reading code |
-| M2 Work | Global search, terminal with shell picker, output panels (ANSI), npm tasks, `dotnet build` + Error List | Editing without intelligence |
-| M3 Intelligence | LSP host, C# (Roslyn LS) and TypeScript: completion, diagnostics, definition, implementation, usages, semantic tokens | Daily driver (MVP done) |
+| Milestone       | Content                                                                                                                                              | Usable for                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| M0 Foundations  | Repo, CI, suite shell (themes, i18n, dock, help, updater, settings), icon, demo backend                                                              | —                            |
+| M1 Read         | Open folder / sln / slnx / csproj, explorer (Solution + Files, icons, watcher), editor tabs, TextMate highlighting, Markdown preview (GFM + Mermaid) | Reading code                 |
+| M2 Work         | Global search, terminal with shell picker, output panels (ANSI), npm tasks, `dotnet build` + Error List                                              | Editing without intelligence |
+| M3 Intelligence | LSP host, C# (Roslyn LS) and TypeScript: completion, diagnostics, definition, implementation, usages, semantic tokens                                | Daily driver (MVP done)      |
 
 ### 1.2 Performance targets (§11)
 
@@ -93,14 +93,14 @@ writes glue, never re-implements them. It is cut into milestones that each give 
 Decisions 1–4 were accepted as proposed except decision 4 (shared packages in the existing
 `bestiaire` repository, ADR 0004).
 
-| # | Decision | Proposal | Why |
-|---|---|---|---|
-| 1 | Editor component | **Monaco**, behind a thin `Editor` facade; 2-day spike on a 50 000-line file to confirm keystroke < 16 ms | Multi-cursor, column selection, minimap, sticky scroll, folding, find widget, **diff editor** (PR review, AI edits), semantic tokens and inline hints are built in. CodeMirror 6 would require writing most of them. Bundle size is irrelevant for a desktop app once lazy-loaded. |
-| 2 | Highlighting | **TextMate grammars** (`vscode-textmate` + `vscode-oniguruma`, WASM) for the lexical layer; LSP semantic tokens on top. Tree-sitter later in the Rust core for outline / folding if needed | VS Code grammars (MIT) exist and are battle-tested for every listed language, including Razor and Angular templates; Tree-sitter grammars for Razor, PL/SQL and Angular are weak, and Monaco has no native Tree-sitter integration. |
-| 3 | Language servers | **Download on first use**, pinned versions with SHA-256 checked, from the official sources (NuGet / Azure feed, npm, GitHub releases), stored in the app data folder; "offline bundle" zip for air-gapped machines | Keeps installers small (Roslyn LS is ~60–100 MB per platform), lets servers update without an app release, avoids redistributing third-party binaries. |
-| 4 | Shared packages | **Accepted**: in the `bestiaire` repository, consumed as a git submodule ([ADR 0004](adr/0004-shared-packages-in-bestiaire.md)) | |
-| 5 | GitHub split Baku / Gitsune | **Baku**: issues, PR list and checks, PR review comments shown inline in the editor, Actions logs (log engine). **Gitsune**: history, branches, graph, rich diff, merge / rebase, PR merge. Baku offers "open in Gitsune" for those | Baku stays an editor; Gitsune stays the git reference app (spec §10b). |
-| 6 | Markdown → Confluence | Decided at v1.x. Default policy: GFM core + code blocks (`code` macro) + alerts (info / note / warning panels) + Mermaid as PNG attachment with the source kept in the page; unknown Confluence macros preserved as opaque blocks on import; round trip tested on fixtures | Fidelity beyond that is a rabbit hole; the safe default is lossless for what Baku itself produces. |
+| #   | Decision                    | Proposal                                                                                                                                                                                                                                                                   | Why                                                                                                                                                                                                                                                                                |
+| --- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Editor component            | **Monaco**, behind a thin `Editor` facade; 2-day spike on a 50 000-line file to confirm keystroke < 16 ms                                                                                                                                                                  | Multi-cursor, column selection, minimap, sticky scroll, folding, find widget, **diff editor** (PR review, AI edits), semantic tokens and inline hints are built in. CodeMirror 6 would require writing most of them. Bundle size is irrelevant for a desktop app once lazy-loaded. |
+| 2   | Highlighting                | **TextMate grammars** (`vscode-textmate` + `vscode-oniguruma`, WASM) for the lexical layer; LSP semantic tokens on top. Tree-sitter later in the Rust core for outline / folding if needed                                                                                 | VS Code grammars (MIT) exist and are battle-tested for every listed language, including Razor and Angular templates; Tree-sitter grammars for Razor, PL/SQL and Angular are weak, and Monaco has no native Tree-sitter integration.                                                |
+| 3   | Language servers            | **Download on first use**, pinned versions with SHA-256 checked, from the official sources (NuGet / Azure feed, npm, GitHub releases), stored in the app data folder; "offline bundle" zip for air-gapped machines                                                         | Keeps installers small (Roslyn LS is ~60–100 MB per platform), lets servers update without an app release, avoids redistributing third-party binaries.                                                                                                                             |
+| 4   | Shared packages             | **Accepted**: in the `bestiaire` repository, consumed as a git submodule ([ADR 0004](adr/0004-shared-packages-in-bestiaire.md))                                                                                                                                            |                                                                                                                                                                                                                                                                                    |
+| 5   | GitHub split Baku / Gitsune | **Baku**: issues, PR list and checks, PR review comments shown inline in the editor, Actions logs (log engine). **Gitsune**: history, branches, graph, rich diff, merge / rebase, PR merge. Baku offers "open in Gitsune" for those                                        | Baku stays an editor; Gitsune stays the git reference app (spec §10b).                                                                                                                                                                                                             |
+| 6   | Markdown → Confluence       | Decided at v1.x. Default policy: GFM core + code blocks (`code` macro) + alerts (info / note / warning panels) + Mermaid as PNG attachment with the source kept in the page; unknown Confluence macros preserved as opaque blocks on import; round trip tested on fixtures | Fidelity beyond that is a rabbit hole; the safe default is lossless for what Baku itself produces.                                                                                                                                                                                 |
 
 ## 3. Shared Bestiaire packages
 

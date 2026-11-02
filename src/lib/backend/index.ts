@@ -1,0 +1,23 @@
+import type { AppInfo } from '../types';
+
+/**
+ * Contract between the UI and the engine. Two implementations:
+ * - `tauri.ts`: the Rust engine through Tauri commands (`src-tauri/src/commands.rs`);
+ * - `demo.ts`: simulated workspaces in memory, to develop and take screenshots of the whole
+ *   UI in a browser (`npm run dev`), without Tauri.
+ * Keep the three aligned with the Rust commands.
+ */
+export interface Backend {
+  /** Version and platform of the application. */
+  appInfo(): Promise<AppInfo>;
+}
+
+const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+// React tip: a top-level `await` in a module is resolved before any component that imports it
+// renders, so components can use `backend` synchronously, without a context provider.
+export const backend: Backend = isTauri
+  ? (await import('./tauri')).tauriBackend
+  : (await import('./demo')).demoBackend;
+
+export const inDemo = !isTauri;

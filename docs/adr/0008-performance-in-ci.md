@@ -1,6 +1,6 @@
 # 0008. Measuring performance
 
-- Status: **proposed**
+- Status: **accepted** (2026-11-02)
 - Specification: §11
 
 ## Proposal

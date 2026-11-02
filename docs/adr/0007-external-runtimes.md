@@ -1,6 +1,6 @@
 # 0007. .NET SDK and Node.js from the machine
 
-- Status: **proposed**
+- Status: **accepted** (2026-11-02)
 - Specification: §2, §4
 
 ## Proposal

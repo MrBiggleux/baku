@@ -1,0 +1,11 @@
+//! Baku engine, independent of Tauri so that it can be tested and benchmarked alone.
+//!
+//! Language-agnostic and performance-sensitive work lives here (workspace, solution parsing,
+//! search, tasks); the Tauri layer (`src-tauri`) only exposes it as commands.
+
+pub mod error;
+
+pub use error::{Error, ErrorCode};
+
+/// Version of the engine, the same as the application.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -1,0 +1,41 @@
+//! Tauri layer of Baku: commands exposing `baku-core` to the UI. The contract with the UI is
+//! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
+
+mod commands;
+
+use tauri::Manager;
+use tauri_plugin_window_state::StateFlags;
+
+/// Shows the main window, created hidden (tauri.conf.json) so that it appears directly at the
+/// size and position restored by window-state.
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        // First: a second launch is sent to this instance.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            show_main(app);
+        }))
+        // Visibility is not restored: a saved "hidden" state must never keep the window invisible.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            log::info!("Baku {} started", app.package_info().version);
+            show_main(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![commands::app_info])
+        .run(tauri::generate_context!())
+        .expect("error while running Baku");
+}
