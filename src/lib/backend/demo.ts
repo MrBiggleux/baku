@@ -11,6 +11,25 @@ import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
 
+/** Files saved during the session (kept in memory only), by `root\npath`. */
+const written = new Map<string, string>();
+
+/** Same rule as `baku_core::files::resolve_inside`: no absolute path, no `..`. */
+function checkInside(path: string) {
+  if (!path || path.startsWith('/') || /^[a-z]:/i.test(path) || path.split(/[\\/]/).includes('..'))
+    throw { code: 'outside-workspace', subject: path };
+}
+
+/** Content of a demo file: saved in this session, else written in demoFiles.ts (loaded once). */
+async function demoContent(root: string, path: string): Promise<string | undefined> {
+  const saved = written.get(`${root}\n${path}`);
+  if (saved !== undefined) return saved;
+  // Loaded on the first opening only: the start-up of the demo stays light.
+  const files = await import('./demoFiles');
+  if (root === files.HUGE_FILE.root && path === files.HUGE_FILE.path) return files.hugeCSharp();
+  return files.DEMO_CONTENTS[root]?.[path];
+}
+
 export const demoBackend: Backend = {
   appInfo: async () => structuredClone(info),
   // No-op in the browser: the browser's own zoom (Ctrl +) plays that role.
@@ -42,5 +61,18 @@ export const demoBackend: Backend = {
     return [...names]
       .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
       .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
+  },
+  readFile: async (root, path) => {
+    checkInside(path);
+    if (path.endsWith('.dll')) throw { code: 'invalid-data', subject: path, detail: 'binary file' };
+    const text = await demoContent(root, path);
+    if (text === undefined) throw { code: 'not-found', subject: path };
+    return { text, encoding: 'utf8' };
+  },
+  writeFile: async (root, path, text) => {
+    checkInside(path);
+    if (!(DEMO_FILES[root] ?? []).some((f) => f.path === path))
+      throw { code: 'not-found', subject: path };
+    written.set(`${root}\n${path}`, text);
   },
 };

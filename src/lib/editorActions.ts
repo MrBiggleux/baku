@@ -1,0 +1,37 @@
+// Actions on the open editors that need the user: closing modified documents asks for a
+// confirmation first. Opening is a plain store call (`useEditors.getState().open`).
+import { t } from '../i18n';
+import { useEditors } from '../store/editors';
+import { askConfirm } from './confirm';
+
+/** Last segment of a relative path. */
+export const fileName = (path: string) => path.split('/').pop() ?? path;
+
+/** Absolute path of a file of the workspace, with the separator of the root (`\` on Windows). */
+export function absolutePath(root: string, path: string): string {
+  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
+  return `${root.replace(/[\\/]+$/, '')}${separator}${path.split('/').join(separator)}`;
+}
+
+/**
+ * Closes documents of a main tab; when some have unsaved changes, asks first (their changes
+ * are lost). Returns false when the user cancels.
+ */
+export async function closeDocuments(tabId: string, paths: readonly string[]): Promise<boolean> {
+  const { of, close } = useEditors.getState();
+  const dirty = of(tabId).docs.filter((d) => d.dirty && paths.includes(d.path));
+  if (dirty.length) {
+    const ok = await askConfirm({
+      title: t('editor.confirmClose.title'),
+      message:
+        dirty.length === 1
+          ? t('editor.confirmClose.single', { name: fileName(dirty[0].path) })
+          : t('editor.confirmClose.many', { count: dirty.length }),
+      confirmLabel: t('editor.confirmClose.confirm'),
+      danger: true,
+    });
+    if (!ok) return false;
+  }
+  close(tabId, paths);
+  return true;
+}

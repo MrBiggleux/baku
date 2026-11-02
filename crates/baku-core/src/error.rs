@@ -16,6 +16,10 @@ pub enum ErrorCode {
     InvalidData,
     /// Operation cancelled by the user.
     Cancelled,
+    /// A path that leaves the workspace root (`..`, absolute path, link pointing outside).
+    OutsideWorkspace,
+    /// File too large to be opened in the editor.
+    TooLarge,
     /// Any other input / output failure.
     Io,
     /// Unexpected failure; `detail` says more.

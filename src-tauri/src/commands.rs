@@ -51,3 +51,26 @@ pub async fn files_list(
     .await
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
+
+/// Reads a text file of the workspace for the editor (`relative` to `root`).
+#[tauri::command]
+pub async fn files_read(
+    root: String,
+    path: String,
+) -> Result<baku_core::files::TextFile, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::files::read_text(std::path::Path::new(&root), &path)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Saves a text file of the workspace (atomic write, encoding of the existing file kept).
+#[tauri::command]
+pub async fn files_write(root: String, path: String, text: String) -> Result<(), baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::files::write_text(std::path::Path::new(&root), &path, &text)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}

@@ -1,4 +1,4 @@
-import type { AppInfo, FileEntry, Workspace } from '../types';
+import type { AppInfo, FileEntry, TextFile, Workspace } from '../types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -29,6 +29,14 @@ export interface Backend {
     exclusions: string[],
     showIgnored: boolean,
   ): Promise<FileEntry[]>;
+  /**
+   * Reads a text file of the workspace (`path` relative to `root`, `/` separators) for the
+   * editor. Paths leaving the root are refused (`outside-workspace`); binary or undecodable
+   * content is `invalid-data`.
+   */
+  readFile(root: string, path: string): Promise<TextFile>;
+  /** Saves a text file of the workspace (atomic write, encoding of the existing file kept). */
+  writeFile(root: string, path: string, text: string): Promise<void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

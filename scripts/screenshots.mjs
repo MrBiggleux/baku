@@ -115,6 +115,39 @@ scenarios.explorer = async () => {
   }
 };
 
+// Editor: tabs (pinned, preview in italics), TextMate highlighting of C#, TypeScript with an
+// inline Angular template, and an Angular HTML template; status bar position and language.
+scenarios.editor = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+    await item('OrdersController.cs').dblclick();
+    // Monaco is loaded with the first file.
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    for (const name of ['shop-web', 'src', 'app', 'orders']) await item(name).last().click();
+    await page.waitForTimeout(200);
+    await item('orders.component.ts').dblclick();
+    await item('app.component.html').dblclick();
+    for (const name of ['Contoso.Shop.Domain', 'Orders']) await item(name).click();
+    await page.waitForTimeout(200);
+    await item('Order.cs').click();
+    await page.waitForTimeout(600);
+    const tab = (name) => page.getByRole('tab', { name, exact: true });
+    await tab(scheme === 'dark' ? 'orders.component.ts' : 'app.component.html').click();
+    // Grammars load on demand: give the tokeniser a moment.
+    await page.waitForTimeout(1200);
+    await page.locator('.monaco-editor textarea').first().focus();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Control+Home');
+    await page.waitForTimeout(300);
+    await shot(page, `editor-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

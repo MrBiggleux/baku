@@ -8,9 +8,9 @@ import { StartPage } from './components/StartPage';
 import { Toasts } from './components/Toasts';
 import { TooltipLayer } from './components/TooltipLayer';
 import { Dock } from './components/dock/Dock';
+import { WorkspaceCenter } from './components/editor/WorkspaceCenter';
 import { StatusBar } from './components/shell/StatusBar';
 import { TitleBar } from './components/shell/TitleBar';
-import { WorkspaceHome } from './components/shell/WorkspaceHome';
 import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
@@ -47,7 +47,7 @@ export function App() {
       <div className="shell">
         <TitleBar />
         <div className="shell-body">
-          <Dock center={tab.path ? <WorkspaceHome key={tab.id} tab={tab} /> : <StartPage />} />
+          <Dock center={tab.path ? <WorkspaceCenter key={tab.id} tab={tab} /> : <StartPage />} />
         </div>
         <StatusBar />
       </div>

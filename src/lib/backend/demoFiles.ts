@@ -1,0 +1,1014 @@
+/*
+ * Contents of the files of the demo workspaces (demoData.ts), loaded by the demo engine the
+ * first time a file is opened. Fictitious code, written to show the editor and its
+ * highlighting: a .NET API with its domain, an Angular front end, project files, CI.
+ */
+
+const PROGRAM_CS = `using Contoso.Shop.Domain.Orders;
+using Contoso.Shop.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Services
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddDbContext<ShopDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("Shop")));
+builder.Services.AddScoped<IOrderRepository, OrderRepository>();
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
+    policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+app.UseCors();
+app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "healthy", at = DateTimeOffset.UtcNow }));
+
+await app.RunAsync();
+
+public partial class Program;
+`;
+
+const ORDERS_CONTROLLER_CS = `using System.ComponentModel.DataAnnotations;
+using Contoso.Shop.Domain.Orders;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Contoso.Shop.Api.Controllers;
+
+/// <summary>
+/// Orders of the shop: list, details, creation and cancellation.
+/// </summary>
+[ApiController]
+[Route("api/[controller]")]
+public sealed class OrdersController(IOrderRepository orders, ILogger<OrdersController> logger)
+    : ControllerBase
+{
+    private const int MaxPageSize = 100;
+
+    [HttpGet]
+    [ProducesResponseType<IReadOnlyList<OrderSummary>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<OrderSummary>>> List(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (page < 1 || pageSize is < 1 or > MaxPageSize)
+            return BadRequest($"pageSize must be between 1 and {MaxPageSize}.");
+
+        var result = await orders.ListAsync(page, pageSize, cancellationToken);
+        return Ok(result.Select(OrderSummary.From).ToList());
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<Order>> Get(Guid id, CancellationToken cancellationToken)
+    {
+        var order = await orders.FindAsync(id, cancellationToken);
+        return order is null ? NotFound() : Ok(order);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<Order>> Create(
+        CreateOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        var order = Order.Create(request.CustomerId);
+        foreach (var line in request.Lines)
+            order.AddLine(line.ProductId, line.Quantity, line.UnitPrice);
+
+        await orders.AddAsync(order, cancellationToken);
+        logger.LogInformation("Order {OrderId} created with {Count} lines", order.Id, order.Lines.Count);
+        return CreatedAtAction(nameof(Get), new { id = order.Id }, order);
+    }
+
+    [HttpPost("{id:guid}/cancel")]
+    public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
+    {
+        var order = await orders.FindAsync(id, cancellationToken);
+        if (order is null)
+            return NotFound();
+        if (order.Status == OrderStatus.Shipped)
+            return Conflict("A shipped order cannot be cancelled.");
+
+        order.Cancel(reason: "Requested by the customer");
+        await orders.SaveAsync(cancellationToken);
+        return NoContent();
+    }
+}
+
+public sealed record CreateOrderRequest(
+    [Required] Guid CustomerId,
+    [MinLength(1)] IReadOnlyList<CreateOrderLine> Lines);
+
+public sealed record CreateOrderLine(Guid ProductId, int Quantity, decimal UnitPrice);
+
+public sealed record OrderSummary(Guid Id, OrderStatus Status, decimal Total, DateTimeOffset CreatedAt)
+{
+    public static OrderSummary From(Order order) =>
+        new(order.Id, order.Status, order.Total, order.CreatedAt);
+}
+`;
+
+const PRODUCTS_CONTROLLER_CS = `using Contoso.Shop.Domain.Products;
+using Contoso.Shop.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace Contoso.Shop.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public sealed class ProductsController(ShopDbContext db) : ControllerBase
+{
+    [HttpGet]
+    public async Task<IEnumerable<Product>> Search(string? query, CancellationToken cancellationToken) =>
+        await db.Products
+            .Where(p => query == null || EF.Functions.Like(p.Name, $"%{query}%"))
+            .OrderBy(p => p.Name)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+}
+`;
+
+const ORDER_CS = `namespace Contoso.Shop.Domain.Orders;
+
+public enum OrderStatus
+{
+    Draft,
+    Placed,
+    Shipped,
+    Cancelled,
+}
+
+/// <summary>An order of a customer, with its lines. Aggregate root.</summary>
+public class Order
+{
+    private readonly List<OrderLine> _lines = [];
+
+    private Order(Guid id, Guid customerId)
+    {
+        Id = id;
+        CustomerId = customerId;
+        CreatedAt = DateTimeOffset.UtcNow;
+    }
+
+    public Guid Id { get; }
+    public Guid CustomerId { get; }
+    public OrderStatus Status { get; private set; } = OrderStatus.Draft;
+    public DateTimeOffset CreatedAt { get; }
+    public string? CancellationReason { get; private set; }
+    public IReadOnlyList<OrderLine> Lines => _lines;
+    public decimal Total => _lines.Sum(l => l.Quantity * l.UnitPrice);
+
+    public static Order Create(Guid customerId) => new(Guid.NewGuid(), customerId);
+
+    public void AddLine(Guid productId, int quantity, decimal unitPrice)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        if (Status != OrderStatus.Draft)
+            throw new InvalidOperationException($"Order {Id} is {Status}: lines are locked.");
+
+        var existing = _lines.Find(l => l.ProductId == productId);
+        if (existing is not null)
+            existing.Increase(quantity);
+        else
+            _lines.Add(new OrderLine(productId, quantity, unitPrice));
+    }
+
+    public void Place() => Status = _lines.Count > 0
+        ? OrderStatus.Placed
+        : throw new InvalidOperationException("An empty order cannot be placed.");
+
+    public void Cancel(string reason)
+    {
+        Status = OrderStatus.Cancelled;
+        CancellationReason = reason;
+    }
+}
+`;
+
+const ORDER_LINE_CS = `namespace Contoso.Shop.Domain.Orders;
+
+public sealed class OrderLine(Guid productId, int quantity, decimal unitPrice)
+{
+    public Guid ProductId { get; } = productId;
+    public int Quantity { get; private set; } = quantity;
+    public decimal UnitPrice { get; } = unitPrice;
+
+    internal void Increase(int by) => Quantity += by;
+}
+`;
+
+const IORDER_REPOSITORY_CS = `namespace Contoso.Shop.Domain.Orders;
+
+public interface IOrderRepository
+{
+    Task<IReadOnlyList<Order>> ListAsync(int page, int pageSize, CancellationToken cancellationToken);
+    Task<Order?> FindAsync(Guid id, CancellationToken cancellationToken);
+    Task AddAsync(Order order, CancellationToken cancellationToken);
+    Task SaveAsync(CancellationToken cancellationToken);
+}
+`;
+
+const PRODUCT_CS = `namespace Contoso.Shop.Domain.Products;
+
+public sealed record Product(Guid Id, string Sku, string Name, decimal Price)
+{
+    public bool IsAvailable { get; init; } = true;
+
+    public Product WithPrice(decimal price) => price < 0
+        ? throw new ArgumentOutOfRangeException(nameof(price))
+        : this with { Price = price };
+}
+`;
+
+const DB_CONTEXT_CS = `using Contoso.Shop.Domain.Orders;
+using Contoso.Shop.Domain.Products;
+using Microsoft.EntityFrameworkCore;
+
+namespace Contoso.Shop.Infrastructure;
+
+public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbContext(options)
+{
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Product> Products => Set<Product>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Order>(order =>
+        {
+            order.HasKey(o => o.Id);
+            order.Property(o => o.Status).HasConversion<string>().HasMaxLength(16);
+            order.OwnsMany(o => o.Lines, line =>
+            {
+                line.WithOwner().HasForeignKey("OrderId");
+                line.Property(l => l.UnitPrice).HasPrecision(18, 2);
+            });
+        });
+        modelBuilder.Entity<Product>().HasIndex(p => p.Sku).IsUnique();
+    }
+}
+
+public sealed class OrderRepository(ShopDbContext db) : IOrderRepository
+{
+    public async Task<IReadOnlyList<Order>> ListAsync(int page, int pageSize, CancellationToken cancellationToken) =>
+        await db.Orders.OrderByDescending(o => o.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+    public Task<Order?> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Orders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public async Task AddAsync(Order order, CancellationToken cancellationToken)
+    {
+        db.Orders.Add(order);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+}
+`;
+
+const MIGRATION_CS = `using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Contoso.Shop.Infrastructure.Migrations;
+
+/// <inheritdoc />
+public partial class Initial : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.CreateTable(
+            name: "Products",
+            columns: table => new
+            {
+                Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                Sku = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
+                Name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                Price = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
+            },
+            constraints: table => table.PrimaryKey("PK_Products", x => x.Id));
+
+        migrationBuilder.Sql("""
+            INSERT INTO Products (Id, Sku, Name, Price)
+            VALUES (NEWID(), 'TEA-001', 'Green tea', 4.90);
+            """);
+    }
+
+    protected override void Down(MigrationBuilder migrationBuilder) =>
+        migrationBuilder.DropTable(name: "Products");
+}
+`;
+
+const ORDER_TESTS_CS = `using Contoso.Shop.Domain.Orders;
+using Xunit;
+
+namespace Contoso.Shop.Tests;
+
+public class OrderTests
+{
+    [Fact]
+    public void Total_sums_the_lines()
+    {
+        var order = Order.Create(Guid.NewGuid());
+        order.AddLine(Guid.NewGuid(), 2, 4.90m);
+        order.AddLine(Guid.NewGuid(), 1, 12.00m);
+
+        Assert.Equal(21.80m, order.Total);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void AddLine_refuses_a_quantity_below_one(int quantity)
+    {
+        var order = Order.Create(Guid.NewGuid());
+        Assert.Throws<ArgumentOutOfRangeException>(() => order.AddLine(Guid.NewGuid(), quantity, 1m));
+    }
+
+    [Fact]
+    public void An_empty_order_cannot_be_placed() =>
+        Assert.Throws<InvalidOperationException>(() => Order.Create(Guid.NewGuid()).Place());
+}
+`;
+
+const csproj = (sdk: string, body: string) => `<Project Sdk="${sdk}">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+${body}
+</Project>
+`;
+
+const API_CSPROJ = csproj(
+  'Microsoft.NET.Sdk.Web',
+  `
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\\Contoso.Shop.Domain\\Contoso.Shop.Domain.csproj" />
+    <ProjectReference Include="..\\Contoso.Shop.Infrastructure\\Contoso.Shop.Infrastructure.csproj" />
+  </ItemGroup>
+`,
+);
+
+const DOMAIN_CSPROJ = csproj('Microsoft.NET.Sdk', '');
+
+const INFRASTRUCTURE_CSPROJ = csproj(
+  'Microsoft.NET.Sdk',
+  `
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
+    <!-- Migrations are created from the API project. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.10" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\\Contoso.Shop.Domain\\Contoso.Shop.Domain.csproj" />
+  </ItemGroup>
+`,
+);
+
+const TESTS_CSPROJ = csproj(
+  'Microsoft.NET.Sdk',
+  `
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\\..\\src\\Contoso.Shop.Domain\\Contoso.Shop.Domain.csproj" />
+  </ItemGroup>
+`,
+);
+
+const DIRECTORY_BUILD_PROPS = `<Project>
+  <!-- Shared by every project of the solution. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Company>Contoso</Company>
+    <Version>1.4.0</Version>
+  </PropertyGroup>
+</Project>
+`;
+
+const SHOP_SLN = `
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.12.35527.113
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Contoso.Shop.Api", "src\\Contoso.Shop.Api\\Contoso.Shop.Api.csproj", "{6F1C7C2A-1B44-4C51-9C0E-0D6A1E51B001}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Contoso.Shop.Domain", "src\\Contoso.Shop.Domain\\Contoso.Shop.Domain.csproj", "{6F1C7C2A-1B44-4C51-9C0E-0D6A1E51B002}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+EndGlobal
+`;
+
+const APPSETTINGS_JSON = `{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  // Local SQL Server; overridden by the environment in production.
+  "ConnectionStrings": {
+    "Shop": "Server=(localdb)\\\\MSSQLLocalDB;Database=ContosoShop;Trusted_Connection=True"
+  },
+  "Shop": {
+    "Currency": "EUR",
+    "MaxOrderLines": 50,
+    "FreeShippingFrom": 49.9,
+    "Features": ["gift-wrap", "express-delivery"],
+    "Maintenance": false
+  },
+  "AllowedHosts": "*"
+}
+`;
+
+const APPSETTINGS_DEV_JSON = `{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Debug"
+    }
+  }
+}
+`;
+
+const LAUNCH_SETTINGS_JSON = `{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "https": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "swagger",
+      "applicationUrl": "https://localhost:7043;http://localhost:5043",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
+`;
+
+const README_MD = `# Contoso.Shop
+
+Online shop of Contoso: an ASP.NET Core API (\`src/Contoso.Shop.Api\`) and an Angular front end
+(\`src/shop-web\`).
+
+## Getting started
+
+1. Install the **.NET 9 SDK** and **Node.js 22**.
+2. Create the database:
+
+   \`\`\`bash
+   dotnet ef database update --project src/Contoso.Shop.Infrastructure
+   \`\`\`
+
+3. Run the API and the front end:
+
+   \`\`\`bash
+   dotnet run --project src/Contoso.Shop.Api
+   cd src/shop-web && npm start
+   \`\`\`
+
+## Architecture
+
+| Project | Role |
+| --- | --- |
+| \`Contoso.Shop.Domain\` | Orders, products, rules — no dependencies |
+| \`Contoso.Shop.Infrastructure\` | EF Core, SQL Server |
+| \`Contoso.Shop.Api\` | HTTP endpoints |
+
+See [docs/architecture.md](docs/architecture.md) and the [decisions](docs/adr/).
+
+> Orders are *never* deleted: they are cancelled.
+`;
+
+const ARCHITECTURE_MD = `# Architecture
+
+A modular monolith: one deployable API, modules separated by namespaces and by project.
+
+- The **domain** knows nothing about the database.
+- The **infrastructure** implements the repositories with EF Core.
+- The **API** only maps HTTP to the domain.
+`;
+
+const ADR_MD = `# 0001. Modular monolith
+
+- Status: accepted (2026-10-12)
+
+## Decision
+
+One API, split into modules, rather than micro-services: the team is small and the load is
+known.
+`;
+
+const CI_YML = `name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet build --configuration Release
+      - run: dotnet test --no-build --configuration Release
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/shop-web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/shop-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint && npm test -- --watch=false
+      - run: npm run build # production build
+`;
+
+const EDITORCONFIG = `root = true
+
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,yml,ts,html,scss}]
+indent_size = 2
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_sort_system_directives_first = true
+`;
+
+const GITIGNORE = `bin/
+obj/
+.vs/
+*.user
+node_modules/
+dist/
+.angular/
+`;
+
+const ANGULAR_JSON = `{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "newProjectRoot": "projects",
+  "projects": {
+    "shop-web": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "shop",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "styles": ["src/styles.scss"]
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": { "proxyConfig": "proxy.conf.json" }
+        }
+      }
+    }
+  }
+}
+`;
+
+const PACKAGE_JSON = `{
+  "name": "shop-web",
+  "version": "1.4.0",
+  "private": true,
+  "scripts": {
+    "start": "ng serve",
+    "build": "ng build",
+    "test": "ng test",
+    "lint": "ng lint"
+  },
+  "dependencies": {
+    "@angular/common": "^20.3.0",
+    "@angular/core": "^20.3.0",
+    "@angular/forms": "^20.3.0",
+    "@angular/platform-browser": "^20.3.0",
+    "@angular/router": "^20.3.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.8.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^20.3.0",
+    "@angular/cli": "^20.3.0",
+    "typescript": "~5.9.0"
+  }
+}
+`;
+
+const TSCONFIG_JSON = `/* To learn more about this file see: https://angular.dev/reference/configs/workspace-config. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "skipLibCheck": true,
+    "target": "ES2022",
+    "module": "preserve",
+  },
+  "angularCompilerOptions": {
+    "strictTemplates": true,
+  },
+}
+`;
+
+const MAIN_TS = `import { bootstrapApplication } from '@angular/platform-browser';
+import { provideHttpClient, withFetch } from '@angular/common/http';
+import { provideZonelessChangeDetection } from '@angular/core';
+import { AppComponent } from './app/app.component';
+
+bootstrapApplication(AppComponent, {
+  providers: [provideZonelessChangeDetection(), provideHttpClient(withFetch())],
+}).catch((error: unknown) => console.error(error));
+`;
+
+const INDEX_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Contoso Shop</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  </head>
+  <body>
+    <shop-root></shop-root>
+  </body>
+</html>
+`;
+
+const STYLES_SCSS = `@use 'sass:color';
+
+$brand: #5b3fd1;
+$radius: 6px;
+
+:root {
+  --shop-brand: #{$brand};
+  --shop-brand-soft: #{color.adjust($brand, $lightness: 35%)};
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.card {
+  border-radius: $radius;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+
+  &:hover {
+    outline: 2px solid var(--shop-brand-soft);
+  }
+
+  @media (max-width: 600px) {
+    padding: 0.75rem;
+  }
+}
+`;
+
+const APP_COMPONENT_TS = `import { Component, signal } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { OrdersComponent } from './orders/orders.component';
+
+@Component({
+  selector: 'shop-root',
+  imports: [RouterOutlet, RouterLink, OrdersComponent],
+  templateUrl: './app.component.html',
+})
+export class AppComponent {
+  protected readonly title = signal('Contoso Shop');
+  protected readonly menuOpen = signal(false);
+
+  toggleMenu(): void {
+    this.menuOpen.update((open) => !open);
+  }
+}
+`;
+
+const APP_COMPONENT_HTML = `<header class="toolbar">
+  <button type="button" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+    Menu
+  </button>
+  <h1>{{ title() }}</h1>
+  <nav>
+    <a routerLink="/orders" routerLinkActive="active">Orders</a>
+    <a routerLink="/products">Products</a>
+  </nav>
+</header>
+
+@if (menuOpen()) {
+  <aside class="menu">
+    <shop-orders [pageSize]="10" />
+  </aside>
+}
+
+<main>
+  <router-outlet />
+</main>
+`;
+
+const ORDERS_COMPONENT_TS = `import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { OrdersService, type OrderSummary } from './orders.service';
+
+@Component({
+  selector: 'shop-orders',
+  imports: [CurrencyPipe, DatePipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: \`
+    <ul>
+      @for (order of orders(); track order.id) {
+        <li [class.cancelled]="order.status === 'Cancelled'">
+          {{ order.createdAt | date: 'short' }} — {{ order.total | currency: 'EUR' }}
+        </li>
+      } @empty {
+        <li>No orders yet.</li>
+      }
+    </ul>
+    <p>Total: {{ total() | currency: 'EUR' }}</p>
+  \`,
+})
+export class OrdersComponent {
+  readonly pageSize = input(20);
+  private readonly service = inject(OrdersService);
+
+  protected readonly orders = toSignal(this.service.list(1, this.pageSize()), {
+    initialValue: [] as OrderSummary[],
+  });
+  protected readonly total = computed(() =>
+    this.orders().reduce((sum, order) => sum + order.total, 0),
+  );
+}
+`;
+
+const ORDERS_SERVICE_TS = `import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable, map, retry } from 'rxjs';
+
+export type OrderStatus = 'Draft' | 'Placed' | 'Shipped' | 'Cancelled';
+
+export interface OrderSummary {
+  id: string;
+  status: OrderStatus;
+  total: number;
+  createdAt: string;
+}
+
+const API = '/api/orders';
+
+@Injectable({ providedIn: 'root' })
+export class OrdersService {
+  private readonly http = inject(HttpClient);
+
+  list(page = 1, pageSize = 20): Observable<OrderSummary[]> {
+    const params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    return this.http.get<OrderSummary[]>(API, { params }).pipe(
+      retry({ count: 2, delay: 500 }),
+      map((orders) => orders.filter((o) => o.status !== 'Draft')),
+    );
+  }
+
+  cancel(id: string): Observable<void> {
+    return this.http.post<void>(\`\${API}/\${encodeURIComponent(id)}/cancel\`, null);
+  }
+}
+`;
+
+const LIBRARY_SLNX = `<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+  </Configurations>
+  <Project Path="src/Fabrikam.Logging/Fabrikam.Logging.csproj" />
+  <Project Path="tests/Fabrikam.Logging.Tests/Fabrikam.Logging.Tests.fsproj" />
+</Solution>
+`;
+
+const LOG_SINK_CS = `using System.Threading.Channels;
+
+namespace Fabrikam.Logging;
+
+/// <summary>Buffers log entries and writes them in batches on a background task.</summary>
+public sealed class LogSink : IAsyncDisposable
+{
+    private readonly Channel<LogEntry> _channel = Channel.CreateBounded<LogEntry>(
+        new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest });
+    private readonly Task _writer;
+
+    public LogSink(Func<IReadOnlyList<LogEntry>, Task> write) =>
+        _writer = Task.Run(async () =>
+        {
+            var batch = new List<LogEntry>(256);
+            await foreach (var entry in _channel.Reader.ReadAllAsync())
+            {
+                batch.Add(entry);
+                if (batch.Count < 256 && _channel.Reader.TryPeek(out _)) continue;
+                await write(batch);
+                batch.Clear();
+            }
+        });
+
+    public bool TryWrite(LogEntry entry) => _channel.Writer.TryWrite(entry);
+
+    public async ValueTask DisposeAsync()
+    {
+        _channel.Writer.Complete();
+        await _writer.ConfigureAwait(false);
+    }
+}
+
+public readonly record struct LogEntry(DateTimeOffset At, string Level, string Message);
+`;
+
+const SINK_TESTS_FS = `module Fabrikam.Logging.Tests.SinkTests
+
+open System
+open Xunit
+open Fabrikam.Logging
+
+[<Fact>]
+let \`\`writes every entry in batches\`\`() =
+    task {
+        let written = ResizeArray<LogEntry>()
+        let sink = new LogSink(fun batch -> task { written.AddRange batch })
+        for i in 1..1000 do
+            sink.TryWrite(LogEntry(DateTimeOffset.UtcNow, "Info", $"entry {i}")) |> ignore
+        do! sink.DisposeAsync()
+        Assert.Equal(1000, written.Count)
+    }
+`;
+
+const LIBRARY_CSPROJ = csproj('Microsoft.NET.Sdk', '');
+
+const FSPROJ = `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="SinkTests.fs" />
+  </ItemGroup>
+</Project>
+`;
+
+const MEETING_MD = `# Team meeting — 2026-10-28
+
+## Decisions
+
+- [x] Move the build to .NET 9
+- [ ] Review the **logging** batches (owner: _Ana_)
+
+## Notes
+
+The API p95 is \`180 ms\`; target: under 150 ms.
+`;
+
+const FLOW_MD = `# Order flow
+
+\`\`\`mermaid
+flowchart LR
+  Draft --> Placed --> Shipped
+  Draft --> Cancelled
+  Placed --> Cancelled
+\`\`\`
+`;
+
+/** Files of the demo workspaces: content by workspace root, then by relative path. */
+export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
+  '/demo/contoso-shop': {
+    '.editorconfig': EDITORCONFIG,
+    '.gitignore': GITIGNORE,
+    'Contoso.Shop.sln': SHOP_SLN,
+    'Directory.Build.props': DIRECTORY_BUILD_PROPS,
+    'README.md': README_MD,
+    '.github/workflows/ci.yml': CI_YML,
+    'docs/architecture.md': ARCHITECTURE_MD,
+    'docs/adr/0001-modular-monolith.md': ADR_MD,
+    'src/Contoso.Shop.Api/Contoso.Shop.Api.csproj': API_CSPROJ,
+    'src/Contoso.Shop.Api/Program.cs': PROGRAM_CS,
+    'src/Contoso.Shop.Api/appsettings.json': APPSETTINGS_JSON,
+    'src/Contoso.Shop.Api/appsettings.Development.json': APPSETTINGS_DEV_JSON,
+    'src/Contoso.Shop.Api/Controllers/OrdersController.cs': ORDERS_CONTROLLER_CS,
+    'src/Contoso.Shop.Api/Controllers/ProductsController.cs': PRODUCTS_CONTROLLER_CS,
+    'src/Contoso.Shop.Api/Properties/launchSettings.json': LAUNCH_SETTINGS_JSON,
+    'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj': DOMAIN_CSPROJ,
+    'src/Contoso.Shop.Domain/Orders/Order.cs': ORDER_CS,
+    'src/Contoso.Shop.Domain/Orders/OrderLine.cs': ORDER_LINE_CS,
+    'src/Contoso.Shop.Domain/Orders/IOrderRepository.cs': IORDER_REPOSITORY_CS,
+    'src/Contoso.Shop.Domain/Products/Product.cs': PRODUCT_CS,
+    'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj': INFRASTRUCTURE_CSPROJ,
+    'src/Contoso.Shop.Infrastructure/ShopDbContext.cs': DB_CONTEXT_CS,
+    'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs': MIGRATION_CS,
+    'src/shop-web/angular.json': ANGULAR_JSON,
+    'src/shop-web/package.json': PACKAGE_JSON,
+    'src/shop-web/tsconfig.json': TSCONFIG_JSON,
+    'src/shop-web/src/main.ts': MAIN_TS,
+    'src/shop-web/src/index.html': INDEX_HTML,
+    'src/shop-web/src/styles.scss': STYLES_SCSS,
+    'src/shop-web/src/app/app.component.ts': APP_COMPONENT_TS,
+    'src/shop-web/src/app/app.component.html': APP_COMPONENT_HTML,
+    'src/shop-web/src/app/orders/orders.component.ts': ORDERS_COMPONENT_TS,
+    'src/shop-web/src/app/orders/orders.service.ts': ORDERS_SERVICE_TS,
+    'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj': TESTS_CSPROJ,
+    'tests/Contoso.Shop.Tests/OrderTests.cs': ORDER_TESTS_CS,
+    'src/Contoso.Shop.Api/obj/project.assets.json': '{\n  "version": 3,\n  "targets": {}\n}\n',
+    'src/shop-web/node_modules/.package-lock.json':
+      '{\n  "name": "shop-web",\n  "lockfileVersion": 3\n}\n',
+  },
+  '/demo/fabrikam-logging': {
+    'Fabrikam.Logging.slnx': LIBRARY_SLNX,
+    'README.md': '# Fabrikam.Logging\n\nBatched, allocation-free logging sink for .NET.\n',
+    'src/Fabrikam.Logging/Fabrikam.Logging.csproj': LIBRARY_CSPROJ,
+    'src/Fabrikam.Logging/LogSink.cs': LOG_SINK_CS,
+    'tests/Fabrikam.Logging.Tests/Fabrikam.Logging.Tests.fsproj': FSPROJ,
+    'tests/Fabrikam.Logging.Tests/SinkTests.fs': SINK_TESTS_FS,
+  },
+  '/demo/team-notes': {
+    'README.md': '# Team notes\n\nMeeting minutes and diagrams of the team.\n',
+    'meetings/2026-10-28.md': MEETING_MD,
+    'diagrams/flow.md': FLOW_MD,
+  },
+};
+
+/** Generated file of the editor benchmark (scripts/bench-editor.mjs, issue #13). */
+export const HUGE_FILE = { root: '/demo/contoso-shop', path: 'src/Generated/Huge.cs' };
+
+/**
+ * A 50 000-line C# file (about 2 MB, under the large-file threshold so that it is
+ * highlighted): classes of properties and methods, as generated code often looks.
+ */
+export function hugeCSharp(lines = 50_000): string {
+  const out = ['// <auto-generated />', 'namespace Contoso.Shop.Generated;', ''];
+  for (let i = 0; out.length < lines; i++)
+    out.push(
+      `/// <summary>Generated entity ${i}.</summary>`,
+      `public sealed partial class Entity${i} : IEquatable<Entity${i}>`,
+      '{',
+      `    public int Id { get; init; } = ${i};`,
+      `    public string Name { get; set; } = "Entity ${i}";`,
+      '    public decimal Amount { get; set; } = 12.50m;',
+      '',
+      `    public bool Equals(Entity${i}? other) => other is not null && other.Id == Id;`,
+      `    public override int GetHashCode() => HashCode.Combine(Id, Name);`,
+      '    public override string ToString() => $"{Name} ({Id}): {Amount:C}";',
+      '}',
+      '',
+    );
+  return out.slice(0, lines).join('\n') + '\n';
+}

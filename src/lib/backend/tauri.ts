@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open } from '@tauri-apps/plugin-dialog';
-import type { AppInfo, FileEntry, Workspace } from '../types';
+import type { AppInfo, FileEntry, TextFile, Workspace } from '../types';
 import type { Backend } from './index';
 
 /**
@@ -28,4 +28,6 @@ export const tauriBackend: Backend = {
   },
   listFiles: (root, relative, exclusions, showIgnored) =>
     invoke<FileEntry[]>('files_list', { root, relative, exclusions, showIgnored }),
+  readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
+  writeFile: (root, path, text) => invoke<void>('files_write', { root, path, text }),
 };

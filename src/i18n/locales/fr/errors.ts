@@ -8,6 +8,8 @@ export const errors = {
   cancelled: 'Opération annulée ({subject}).',
   io: 'Lecture ou écriture impossible : {subject}.',
   internal: 'Erreur interne ({subject}).',
+  'outside-workspace': 'Chemin hors de l’espace de travail : {subject}.',
+  'too-large': 'Fichier trop volumineux pour l’éditeur : {subject}.',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -16,5 +18,7 @@ export const errors = {
     cancelled: 'Opération annulée.',
     io: 'Erreur de lecture ou d’écriture.',
     internal: 'Erreur interne.',
+    'outside-workspace': 'Chemin hors de l’espace de travail.',
+    'too-large': 'Fichier trop volumineux pour l’éditeur.',
   },
 };

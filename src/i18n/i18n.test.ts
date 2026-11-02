@@ -24,6 +24,8 @@ const ENGINE_CODES = [
   'permission-denied',
   'invalid-data',
   'cancelled',
+  'outside-workspace',
+  'too-large',
   'io',
   'internal',
 ];

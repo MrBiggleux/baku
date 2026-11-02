@@ -1,0 +1,235 @@
+// Editor facade (ADR 0001): the rest of the UI never imports Monaco, only this module, and only
+// through a lazy chunk (components/editor/EditorArea.tsx). It owns the Monaco models (one per
+// open document and main tab), their saved state, and the editor views.
+//
+// The open documents themselves are listed in the editors store (store/editors.ts): this module
+// follows it, and disposes the model of a document as soon as the store no longer lists it.
+import { backend } from '../lib/backend';
+import type { TextEncoding } from '../lib/types';
+import { useCursorStatus, useEditors } from '../store/editors';
+import { detectLanguage, PLAIN_TEXT, type LanguageDef } from './languages';
+import { monaco } from './monaco';
+import { registerLanguages } from './textmate';
+import { buildTheme, type ThemeBase } from './theme';
+
+export type { LanguageDef } from './languages';
+
+/** What the editor area shows about a document besides its text. */
+export interface DocumentInfo {
+  language: LanguageDef;
+  /** Large file: read-only plain text, without highlighting. */
+  tooLarge: boolean;
+  encoding?: TextEncoding;
+  /** Size of the text, in bytes (UTF-16 length × 2 is close enough for the banner). */
+  size: number;
+}
+
+interface Entry {
+  tabId: string;
+  path: string;
+  model: monaco.editor.ITextModel;
+  info: DocumentInfo;
+  /** `getAlternativeVersionId()` at the last save: undo back to it is "not modified". */
+  savedVersion: number;
+  dirty: boolean;
+  viewState: monaco.editor.ICodeEditorViewState | null;
+}
+
+const entries = new Map<string, Entry>();
+const loading = new Map<string, Promise<Entry>>();
+const keyOf = (tabId: string, path: string) => `${tabId}\n${path}`;
+
+registerLanguages();
+
+/**
+ * Loads a document of a main tab (once: later calls return the same model). Rejects with the
+ * engine error when the file cannot be read.
+ */
+export function loadDocument(tabId: string, root: string, path: string): Promise<DocumentInfo> {
+  const key = keyOf(tabId, path);
+  const existing = entries.get(key);
+  if (existing) return Promise.resolve(existing.info);
+  let pending = loading.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const file = await backend.readFile(root, path);
+      const tooLarge = !!file.tooLarge;
+      const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);
+      const language = tooLarge ? PLAIN_TEXT : detectLanguage(path, firstLine);
+      // A URI per tab and path: the same file in two main tabs gets two models.
+      const uri = monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` });
+      const model = monaco.editor.createModel(file.text, language.id, uri);
+      const entry: Entry = {
+        tabId,
+        path,
+        model,
+        info: { language, tooLarge, encoding: file.encoding, size: file.text.length },
+        savedVersion: model.getAlternativeVersionId(),
+        dirty: false,
+        viewState: null,
+      };
+      // Only a change of the "modified" flag reaches the store, never every keystroke.
+      model.onDidChangeContent(() => {
+        const dirty = model.getAlternativeVersionId() !== entry.savedVersion;
+        if (dirty === entry.dirty) return;
+        entry.dirty = dirty;
+        useEditors.getState().setDirty(tabId, path, dirty);
+      });
+      entries.set(key, entry);
+      return entry;
+    })().finally(() => loading.delete(key));
+    loading.set(key, pending);
+  }
+  return pending.then((entry) => entry.info);
+}
+
+/** Saves a document; rejects with the engine error (the caller notifies). */
+export async function saveDocument(tabId: string, root: string, path: string): Promise<void> {
+  const entry = entries.get(keyOf(tabId, path));
+  if (!entry || entry.info.tooLarge) return;
+  const version = entry.model.getAlternativeVersionId();
+  await backend.writeFile(root, path, entry.model.getValue());
+  entry.savedVersion = version;
+  const dirty = entry.model.getAlternativeVersionId() !== version;
+  entry.dirty = dirty;
+  useEditors.getState().setDirty(tabId, path, dirty);
+}
+
+// Documents closed in the store (tab closed, main tab closed): their models are disposed.
+useEditors.subscribe((state) => {
+  for (const [key, entry] of entries) {
+    const docs = state.tabs[entry.tabId]?.docs;
+    if (!docs?.some((d) => d.path === entry.path)) {
+      entry.model.dispose();
+      entries.delete(key);
+    }
+  }
+});
+
+/** Appearance options that follow the settings of Baku. */
+export interface ViewOptions {
+  fontFamily: string;
+  fontSize: number;
+  /** Smooth scrolling and cursor animation (off when animations are reduced). */
+  animations: boolean;
+}
+
+/** An editor view: one per editor area, showing one document at a time. */
+export interface EditorView {
+  /** Shows a loaded document (keeps the scroll and selection of the previous one). */
+  show(tabId: string, path: string): void;
+  focus(): void;
+  setOptions(options: ViewOptions): void;
+  dispose(): void;
+}
+
+/** Creates the editor in a container (its size follows the container). */
+export function createView(container: HTMLElement, options: ViewOptions): EditorView {
+  const editor = monaco.editor.create(container, {
+    model: null,
+    automaticLayout: true,
+    fontFamily: options.fontFamily,
+    fontSize: options.fontSize,
+    fontLigatures: true,
+    smoothScrolling: options.animations,
+    cursorSmoothCaretAnimation: options.animations ? 'explicit' : 'off',
+    minimap: { enabled: true, renderCharacters: false, maxColumn: 100 },
+    stickyScroll: { enabled: true },
+    bracketPairColorization: { enabled: true },
+    guides: { bracketPairs: 'active', indentation: true },
+    renderWhitespace: 'selection',
+    scrollBeyondLastLine: false,
+    // No language service yet (LSP in M3): no word-based suggestions either.
+    quickSuggestions: false,
+    wordBasedSuggestions: 'off',
+    'semanticHighlighting.enabled': false,
+    accessibilitySupport: 'auto',
+    fixedOverflowWidgets: true,
+  });
+  let current: Entry | undefined;
+
+  // Status bar: position and selection, at most once per frame.
+  let frame = 0;
+  const publish = () => {
+    frame = 0;
+    const selection = editor.getSelection();
+    if (!current || !selection) return;
+    useCursorStatus.setState({
+      status: {
+        tabId: current.tabId,
+        path: current.path,
+        line: selection.positionLineNumber,
+        column: selection.positionColumn,
+        selected: current.model.getValueLengthInRange(selection),
+        language: current.info.language.name,
+        readOnly: current.info.tooLarge,
+      },
+    });
+  };
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(publish);
+  };
+  editor.onDidChangeCursorSelection(schedule);
+
+  return {
+    show(tabId, path) {
+      const entry = entries.get(keyOf(tabId, path));
+      if (!entry || entry === current) return;
+      if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
+      current = entry;
+      editor.updateOptions({
+        readOnly: entry.info.tooLarge,
+        ariaLabel: path.split('/').pop() ?? path,
+      });
+      editor.setModel(entry.model);
+      if (entry.viewState) editor.restoreViewState(entry.viewState);
+      schedule();
+    },
+    focus: () => editor.focus(),
+    setOptions(next) {
+      editor.updateOptions({
+        fontFamily: next.fontFamily,
+        fontSize: next.fontSize,
+        smoothScrolling: next.animations,
+        cursorSmoothCaretAnimation: next.animations ? 'explicit' : 'off',
+      });
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
+      editor.dispose();
+      useCursorStatus.setState({ status: null });
+    },
+  };
+}
+
+const THEME_NAME = 'baku';
+
+/**
+ * (Re)builds the Monaco theme from the CSS variables of the palette applied on `<html>`
+ * (hooks/useTheme.ts). Called when the theme or the accent changes.
+ */
+export function applyTheme(kind: 'dark' | 'light', highContrast: boolean) {
+  const style = getComputedStyle(document.documentElement);
+  const base: ThemeBase = highContrast
+    ? kind === 'dark'
+      ? 'hc-black'
+      : 'hc-light'
+    : kind === 'dark'
+      ? 'vs-dark'
+      : 'vs';
+  monaco.editor.defineTheme(
+    THEME_NAME,
+    buildTheme((name) => style.getPropertyValue(name), base),
+  );
+  monaco.editor.setTheme(THEME_NAME);
+}
+
+/** Code font of the settings, as applied on `<html>` (`--font-code`). */
+export const codeFontFamily = () =>
+  getComputedStyle(document.documentElement).getPropertyValue('--font-code').trim() || 'monospace';
+
+/** Measures the fonts again once a web font is loaded (wrong cursor positions otherwise). */
+export function remeasureFonts() {
+  monaco.editor.remeasureFonts();
+}

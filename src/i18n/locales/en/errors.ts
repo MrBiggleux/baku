@@ -9,6 +9,8 @@ export const errors: Messages['errors'] = {
   cancelled: 'Operation cancelled ({subject}).',
   io: 'Cannot read or write: {subject}.',
   internal: 'Internal error ({subject}).',
+  'outside-workspace': 'Path outside the workspace: {subject}.',
+  'too-large': 'File too large for the editor: {subject}.',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -16,5 +18,7 @@ export const errors: Messages['errors'] = {
     cancelled: 'Operation cancelled.',
     io: 'Read or write error.',
     internal: 'Internal error.',
+    'outside-workspace': 'Path outside the workspace.',
+    'too-large': 'File too large for the editor.',
   },
 };
