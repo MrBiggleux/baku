@@ -154,6 +154,27 @@
 .editor-panes.preview > .editor-host {
   display: none;
 }
+/*
+ * Monaco draws its context menu in a shadow root hosted next to the editor, outside
+ * `.monaco-editor` where its theme variables are defined: without these, the menu had no
+ * background and black text. Shadow roots inherit custom properties from their host, so the
+ * menu colours are given here, from the palette.
+ */
+.editor-host {
+  --vscode-menu-background: var(--bg-elev);
+  --vscode-menu-foreground: var(--text);
+  --vscode-menu-border: var(--border-strong);
+  --vscode-menu-separatorBackground: var(--border);
+  --vscode-menu-selectionBorder: transparent;
+  --vscode-list-hoverBackground: var(--bg-hover);
+  --vscode-list-hoverForeground: var(--text);
+  --vscode-widget-shadow: var(--scrim);
+  --vscode-scrollbar-shadow: transparent;
+  --vscode-scrollbarSlider-background: var(--border);
+  --vscode-scrollbarSlider-hoverBackground: var(--border-strong);
+  --vscode-scrollbarSlider-activeBackground: var(--border-strong);
+  --vscode-keybindingLabel-foreground: var(--text-muted);
+}
 .editor-banner {
   flex: none;
   margin: 0;
