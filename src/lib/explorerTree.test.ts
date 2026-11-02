@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_WORKSPACES } from './backend/demoData';
-import { explorerRows, neededDirs, type DirListings } from './explorerTree';
+import {
+  explorerRows,
+  joinPath,
+  neededDirs,
+  type DependencyInfo,
+  type DirListings,
+} from './explorerTree';
+import type { EvaluatedProject } from './types';
 
 const shop = DEMO_WORKSPACES[0];
 const labels = (rows: { label: string; depth: number }[]) =>
@@ -44,5 +51,111 @@ describe('explorer tree', () => {
     const rows = explorerRows(shop, 'files', { '': 'loading' }, new Set());
     expect(rows.map((r) => r.kind)).toEqual(['loading']);
     expect(neededDirs(rows, 'files', false)).toEqual(['']);
+  });
+
+  it('resolves relative paths', () => {
+    expect(joinPath('src/A', '../B/B.csproj')).toBe('src/B/B.csproj');
+    expect(joinPath('tests/T', '../../src/./A/A.csproj')).toBe('src/A/A.csproj');
+    expect(joinPath('', 'a/b')).toBe('a/b');
+  });
+});
+
+describe('dependencies (MSBuild evaluation)', () => {
+  const api = 'src/Contoso.Shop.Api/Contoso.Shop.Api.csproj';
+  const labels = {
+    dependencies: 'Dependencies',
+    frameworks: 'Frameworks',
+    packages: 'Packages',
+    projects: 'Projects',
+    unavailable: 'Unavailable',
+  };
+  const evaluated: EvaluatedProject = {
+    path: api,
+    targetFrameworks: ['net9.0'],
+    packageReferences: [
+      { name: 'Serilog', version: '4.3.0', central: true, implicit: false },
+      { name: 'dapper', version: '2.1.66', central: false, implicit: false },
+      { name: 'NETStandard.Library', version: '2.0.3', central: false, implicit: true },
+    ],
+    projectReferences: ['../Contoso.Shop.Domain/Contoso.Shop.Domain.csproj'],
+    imports: [],
+    durationMs: 1,
+    cached: false,
+  };
+  const deps = (projects: Record<string, EvaluatedProject>, pending: 'loading' | 'unavailable') =>
+    ({ projects, pending, labels }) satisfies DependencyInfo;
+  const tree = (info: DependencyInfo, open: string[]) =>
+    explorerRows(shop, 'solution', {}, new Set(['sln:', 'sf:/src', `p:${api}`, ...open]), info);
+
+  it('adds a Dependencies node first under evaluable projects only', () => {
+    const rows = tree(deps({}, 'loading'), ['p:src/shop-web/shop-web.esproj']);
+    const kinds = rows.map((r) => `${r.kind}:${r.label}`);
+    expect(kinds.slice(3, 6)).toEqual([
+      'project:Contoso.Shop.Api',
+      'dependencies:Dependencies',
+      'project:Contoso.Shop.Domain',
+    ]);
+    // An Angular project (`.esproj`) has none.
+    const web = rows.findIndex((r) => r.label === 'shop-web');
+    expect(rows[web + 1]?.kind).not.toBe('dependencies');
+    // No evaluation at all (no `deps`): the tree of the fast stage.
+    const fast = explorerRows(shop, 'solution', {}, new Set(['sln:', 'sf:/src', `p:${api}`]));
+    expect(fast.some((r) => r.kind === 'dependencies')).toBe(false);
+  });
+
+  it('shows loading, then unavailable, then the evaluation error', () => {
+    const open = [`dp:${api}`];
+    const next = (info: DependencyInfo) => {
+      const rows = tree(info, open);
+      return rows[rows.findIndex((r) => r.kind === 'dependencies') + 1];
+    };
+    expect(next(deps({}, 'loading')).kind).toBe('loading');
+    expect(next(deps({}, 'unavailable'))).toMatchObject({ kind: 'dep-note', label: 'Unavailable' });
+    const failed = { ...evaluated, error: 'MSB4025: bad XML' };
+    expect(next(deps({ [api]: failed }, 'loading'))).toMatchObject({
+      kind: 'dep-note',
+      label: 'MSB4025: bad XML',
+    });
+  });
+
+  it('lists frameworks, packages with versions and referenced projects', () => {
+    const info = deps({ [api]: evaluated }, 'loading');
+    const collapsed = tree(info, [`dp:${api}`]);
+    const project = collapsed.find((r) => r.kind === 'project' && r.path === api);
+    // Target framework as a discreet suffix of the project row.
+    expect(project?.detail).toBe('net9.0');
+    expect(
+      collapsed.filter((r) => r.kind === 'dep-group').map((r) => `${r.label} ${r.detail}`),
+    ).toEqual(['Frameworks 1', 'Packages 3', 'Projects 1']);
+
+    const rows = tree(info, [
+      `dp:${api}`,
+      `dg:${api}|frameworks`,
+      `dg:${api}|packages`,
+      `dg:${api}|projects`,
+    ]);
+    const start = rows.findIndex((r) => r.kind === 'dependencies');
+    expect(
+      rows.slice(start, start + 10).map((r) => `${'  '.repeat(r.depth - 2)}${r.label}`),
+    ).toEqual([
+      '  Dependencies',
+      '    Frameworks',
+      '      net9.0',
+      '    Packages',
+      '      dapper',
+      '      NETStandard.Library',
+      '      Serilog',
+      '    Projects',
+      '      Contoso.Shop.Domain',
+      'Contoso.Shop.Domain',
+    ]);
+    const serilog = rows.find((r) => r.label === 'Serilog');
+    expect(serilog).toMatchObject({ kind: 'dep-package', detail: '4.3.0' });
+    expect(rows.find((r) => r.label === 'NETStandard.Library')?.ignored).toBe(true);
+    expect(rows.find((r) => r.kind === 'dep-project')?.path).toBe(
+      'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj',
+    );
+    // Keys stay unique.
+    expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
   });
 });

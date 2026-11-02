@@ -7,6 +7,7 @@
  */
 import type { AppInfo } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -87,4 +88,9 @@ export const demoBackend: Backend = {
   openUrl: async (url) => {
     window.open(url, '_blank', 'noopener');
   },
+  // Simulated .NET workspace host (demoDotnet.ts).
+  dotnetStatus: demoDotnetStatus,
+  evaluateProjects: (tabId, solutionPath, projectPaths) =>
+    demoEvaluateProjects(tabId, solutionPath, projectPaths),
+  dotnetStop: demoDotnetStop,
 };

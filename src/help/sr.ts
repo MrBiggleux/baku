@@ -98,7 +98,7 @@ export const sr: HelpContent = {
       title: 'Pregledač',
       summary: 'Rešenje i njegovi projekti, ili fajlovi fascikle, sa ikonom za svaku vrstu fajla.',
       keywords:
-        'pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules',
+        'pregledač rešenje projekat fajlovi fascikla ikone stablo ignorisani git bin obj node_modules zavisnosti paketi nuget frejmvorci reference msbuild sdk',
       blocks: [
         {
           type: 'p',
@@ -111,6 +111,15 @@ export const sr: HelpContent = {
             '**Rešenje**: rešenje, njegove fascikle rešenja i projekti, kao u Rideru ili Visual Studiju. Otvoren projekat prikazuje fajlove svoje fascikle.',
             '**Fajlovi**: fascikla onakva kakva je na disku. Fascikla otvorena samostalno (bez rešenja) uvek se ovako prikazuje.',
           ],
+        },
+        { type: 'h', text: 'Zavisnosti (MSBuild)' },
+        {
+          type: 'p',
+          text: 'Projekti se prikazuju odmah; trenutak kasnije MSBuild (iz instaliranog **.NET SDK-a**) ih evaluira u pozadini. Svaki prošireni C#, F# ili Visual Basic projekat tada prikazuje čvor **Zavisnosti**: njegove **frejmvorke**, NuGet **pakete** sa verzijama (uključujući one iz `Directory.Packages.props`) i **projekte** koje referencira. Ciljni frejmvork se diskretno prikazuje i posle imena projekta.',
+        },
+        {
+          type: 'tip',
+          text: 'Statusna traka prikazuje verziju MSBuild-a koja se koristi. Bez .NET SDK-a (verzija 8 ili novija) prikazuje „.NET SDK nije pronađen”: pregledač ostaje upotrebljiv, bez zavisnosti. Rezultati se čuvaju u kešu i ponovo računaju kada se promeni fajl projekta ili `Directory.Build.props`.',
         },
         { type: 'h', text: 'Ignorisani fajlovi' },
         {

@@ -1,5 +1,7 @@
 import type {
   AppInfo,
+  DotnetEvaluation,
+  DotnetStatus,
   DownloadProgress,
   FileEntry,
   InstallOutcome,
@@ -44,6 +46,21 @@ export interface Backend {
   installUpdate(): Promise<InstallOutcome>;
   /** Opens an `https://` address in the default browser. */
   openUrl(url: string): Promise<void>;
+  /** .NET SDK, workspace host and MSBuild of a main tab; never starts the host. */
+  dotnetStatus(tabId: string): Promise<DotnetStatus>;
+  /**
+   * MSBuild evaluation of projects (paths relative to the solution directory) by the workspace
+   * host of the tab, started on first use; cached on disk. Slow (seconds): call it after
+   * start-up, in small batches.
+   */
+  evaluateProjects(
+    tabId: string,
+    solutionPath: string,
+    projectPaths: string[],
+    configuration?: string,
+  ): Promise<DotnetEvaluation>;
+  /** Stops the workspace host of a tab (the tab was closed). */
+  dotnetStop(tabId: string): Promise<void>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

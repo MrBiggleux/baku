@@ -1,14 +1,32 @@
 // Rows of the explorer tree (Solution and Files views), computed from the workspace, the
-// expanded nodes and the directory listings loaded so far. Pure functions, tested; the panel
+// expanded nodes, the directory listings loaded so far and the MSBuild evaluations received
+// (Dependencies node of the projects). Pure functions, tested; the panel
 // (components/explorer/) renders the rows in a virtualised list.
-import type { FileEntry, ProjectKind, SolutionNode, Workspace } from './types';
+import type { EvaluatedProject, FileEntry, ProjectKind, SolutionNode, Workspace } from './types';
 
 export type ExplorerView = 'solution' | 'files';
 
 /** Listing of a directory (relative path, '' for the root): entries, or loading. */
 export type DirListings = Record<string, FileEntry[] | 'loading'>;
 
-export type RowKind = 'solution' | 'solution-folder' | 'project' | 'folder' | 'file' | 'loading';
+export type RowKind =
+  | 'solution'
+  | 'solution-folder'
+  | 'project'
+  | 'folder'
+  | 'file'
+  | 'loading'
+  // Dependencies of a project (MSBuild evaluation): the node, its groups, their items, and a
+  // note when the evaluation failed or is unavailable.
+  | 'dependencies'
+  | 'dep-group'
+  | 'dep-framework'
+  | 'dep-package'
+  | 'dep-project'
+  | 'dep-note';
+
+/** Groups of the Dependencies node, in display order. */
+export type DependencyGroup = 'frameworks' | 'packages' | 'projects';
 
 export interface ExplorerRow {
   /** Unique and stable key: `sln:`, `sf:<path of names>`, `p:<project path>`, `d:` / `f:<path>`. */
@@ -21,15 +39,160 @@ export interface ExplorerRow {
   /** File or folder path relative to the workspace root, `/` separators (folders, files, projects). */
   path?: string;
   projectKind?: ProjectKind;
-  /** Excluded by `.gitignore` (shown dimmed). */
+  /** Excluded by `.gitignore`, or a package added by the SDK (shown dimmed). */
   ignored?: boolean;
+  /** Discreet text after the label: target frameworks of a project, package version, count. */
+  detail?: string;
+  /** Group of a `dep-group` row. */
+  group?: DependencyGroup;
 }
+
+/** Second stage of the explorer: MSBuild evaluations received so far for a workspace. */
+export interface DependencyInfo {
+  /** Evaluated projects, by project path (relative to the workspace root). */
+  projects: Readonly<Record<string, EvaluatedProject>>;
+  /** For a project not evaluated yet: in progress, or not possible (no .NET SDK…). */
+  pending: 'loading' | 'unavailable';
+  /** Translated labels of the rows (`explorer.dependencies` locale zone). */
+  labels: Readonly<Record<'dependencies' | DependencyGroup | 'unavailable', string>>;
+}
+
+/** Projects that MSBuild evaluates (C#, F#, Visual Basic); others have no Dependencies node. */
+export const isEvaluable = (kind: ProjectKind) => kind !== 'other';
 
 /** Directory of a relative file path (`src/A/A.csproj` → `src/A`, `a.sln` → ''). */
 export const dirOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
 /** Last segment of a path. */
 export const baseName = (path: string) => path.split('/').pop() ?? path;
+
+/** `dir` + relative `path`, `.` and `..` resolved (`src/A` + `../B/B.csproj` → `src/B/B.csproj`). */
+export function joinPath(dir: string, path: string): string {
+  const parts = dir ? dir.split('/') : [];
+  for (const part of path.split('/')) {
+    if (part === '..') parts.pop();
+    else if (part && part !== '.') parts.push(part);
+  }
+  return parts.join('/');
+}
+
+/** Target frameworks shown after a project name (`net9.0`, `net8.0, netstandard2.0`). */
+export const frameworksText = (project: EvaluatedProject | undefined) =>
+  project && !project.error && project.targetFrameworks.length
+    ? project.targetFrameworks.join(', ')
+    : undefined;
+
+/** Rows of the Dependencies node of an expanded project (the node itself first). */
+function dependencyRows(
+  path: string,
+  depth: number,
+  deps: DependencyInfo,
+  expanded: ReadonlySet<string>,
+  out: ExplorerRow[],
+) {
+  const key = `dp:${path}`;
+  const open = expanded.has(key);
+  out.push({
+    key,
+    kind: 'dependencies',
+    label: deps.labels.dependencies,
+    depth,
+    expandable: true,
+    expanded: open,
+  });
+  if (!open) return;
+  const project = deps.projects[path];
+  const note = (label: string) =>
+    out.push({
+      key: `dn:${path}`,
+      kind: 'dep-note',
+      label,
+      depth: depth + 1,
+      expandable: false,
+      expanded: false,
+      ignored: true,
+    });
+  if (!project) {
+    if (deps.pending === 'loading')
+      out.push({
+        key: `l:${key}`,
+        kind: 'loading',
+        label: '',
+        depth: depth + 1,
+        expandable: false,
+        expanded: false,
+      });
+    else note(deps.labels.unavailable);
+    return;
+  }
+  if (project.error) {
+    note(project.error);
+    return;
+  }
+  const dir = dirOf(path);
+  const byName = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' });
+  const groups: [DependencyGroup, ExplorerRow[]][] = [
+    [
+      'frameworks',
+      project.targetFrameworks.map((framework) => ({
+        key: `df:${path}|${framework}`,
+        kind: 'dep-framework',
+        label: framework,
+        depth: depth + 2,
+        expandable: false,
+        expanded: false,
+      })),
+    ],
+    [
+      'packages',
+      [...project.packageReferences]
+        .sort((a, b) => byName(a.name, b.name))
+        .map((p) => ({
+          key: `dk:${path}|${p.name}`,
+          kind: 'dep-package',
+          label: p.name,
+          depth: depth + 2,
+          expandable: false,
+          expanded: false,
+          detail: p.version,
+          ignored: p.implicit || undefined,
+        })),
+    ],
+    [
+      'projects',
+      [...project.projectReferences]
+        .sort((a, b) => byName(baseName(a), baseName(b)))
+        .map((reference) => {
+          const target = joinPath(dir, reference);
+          return {
+            key: `dr:${path}|${target}`,
+            kind: 'dep-project',
+            label: baseName(target).replace(/\.[^.]+$/, ''),
+            depth: depth + 2,
+            expandable: false,
+            expanded: false,
+            path: target,
+          };
+        }),
+    ],
+  ];
+  for (const [group, items] of groups) {
+    if (!items.length) continue;
+    const groupKey = `dg:${path}|${group}`;
+    const groupOpen = expanded.has(groupKey);
+    out.push({
+      key: groupKey,
+      kind: 'dep-group',
+      label: deps.labels[group],
+      depth: depth + 1,
+      expandable: true,
+      expanded: groupOpen,
+      detail: String(items.length),
+      group,
+    });
+    if (groupOpen) out.push(...items);
+  }
+}
 
 /** Rows of the files of a directory (and of its expanded sub-directories), depth first. */
 function fileRows(
@@ -76,6 +239,7 @@ function solutionRows(
   dirs: DirListings,
   expanded: ReadonlySet<string>,
   out: ExplorerRow[],
+  deps: DependencyInfo | undefined,
 ) {
   for (const node of nodes) {
     if (node.type === 'folder') {
@@ -90,7 +254,7 @@ function solutionRows(
         expanded: open,
       });
       if (open)
-        solutionRows(node.children, depth + 1, `${parent}/${node.name}`, dirs, expanded, out);
+        solutionRows(node.children, depth + 1, `${parent}/${node.name}`, dirs, expanded, out, deps);
     } else if (node.type === 'project') {
       const key = `p:${node.path}`;
       const open = expanded.has(key);
@@ -103,9 +267,13 @@ function solutionRows(
         expanded: open,
         path: node.path,
         projectKind: node.kind,
+        detail: frameworksText(deps?.projects[node.path]),
       });
-      // The content of a project: the files of its directory, except the project file itself.
+      // The content of a project: its dependencies (MSBuild evaluation), then the files of its
+      // directory, except the project file itself.
       if (open) {
+        if (deps && isEvaluable(node.kind))
+          dependencyRows(node.path, depth + 1, deps, expanded, out);
         const before = out.length;
         fileRows(dirOf(node.path), depth + 1, dirs, expanded, out);
         const own = out.findIndex((r, i) => i >= before && r.path === node.path);
@@ -127,14 +295,15 @@ function solutionRows(
 
 /**
  * Visible rows of the explorer. Solution view: the solution, its folders and projects (whose
- * content is the files of their directory); a folder workspace has no solution, so it always
- * uses the Files view.
+ * content is their Dependencies node when `deps` is given, then the files of their directory);
+ * a folder workspace has no solution, so it always uses the Files view.
  */
 export function explorerRows(
   workspace: Workspace,
   view: ExplorerView,
   dirs: DirListings,
   expanded: ReadonlySet<string>,
+  deps?: DependencyInfo,
 ): ExplorerRow[] {
   const out: ExplorerRow[] = [];
   if (view === 'files' || workspace.kind === 'folder') {
@@ -151,7 +320,7 @@ export function explorerRows(
     expanded: open,
     path: baseName(workspace.path),
   });
-  if (open) solutionRows(workspace.solution.nodes, 1, '', dirs, expanded, out);
+  if (open) solutionRows(workspace.solution.nodes, 1, '', dirs, expanded, out, deps);
   return out;
 }
 

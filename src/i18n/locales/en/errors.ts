@@ -15,6 +15,9 @@ export const errors: Messages['errors'] = {
   'update-checksum':
     'The downloaded file ({subject}) does not match the published one: it was not installed.',
   'update-signature': 'The update’s signature is missing or invalid ({subject}).',
+  'dotnet-sdk-missing': '.NET SDK not found ({subject}).',
+  'dotnet-host-missing': 'Baku’s .NET host was not found: {subject}.',
+  'dotnet-host-failed': 'The .NET host failed ({subject}).',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -28,5 +31,9 @@ export const errors: Messages['errors'] = {
     'update-checksum':
       'The downloaded file does not match the published one: it was not installed.',
     'update-signature': 'The update’s signature is missing or invalid: it was not installed.',
+    'dotnet-sdk-missing':
+      '.NET SDK not found: install the .NET 8 SDK or newer for MSBuild evaluation.',
+    'dotnet-host-missing': 'Baku’s .NET host is missing from the installation.',
+    'dotnet-host-failed': 'Baku’s .NET host failed.',
   },
 };

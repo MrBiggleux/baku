@@ -126,6 +126,26 @@ scenarios.explorer = async () => {
   }
 };
 
+// Explorer, second stage: Dependencies of a project from the MSBuild evaluation (simulated
+// workspace host), MSBuild version in the status bar.
+scenarios.dependencies = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Api').click();
+  await item('Dépendances').first().click();
+  // Evaluated after start-up: wait for the groups.
+  await item('Paquets').first().waitFor({ timeout: 15_000 });
+  await item('Frameworks').first().click();
+  await item('Projets').first().click();
+  await item('Paquets').first().click();
+  await page.waitForTimeout(400);
+  await shot(page, 'explorer-dependencies-dark');
+  await page.close();
+};
+
 // Updates: title bar badge (the demo always publishes a newer version, found 20 s after launch)
 // and the update window.
 scenarios.updates = async () => {

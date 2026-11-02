@@ -2,6 +2,7 @@ import { Boxes, CircleCheck, FolderTree } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n';
 import { useActiveTab } from '../../store/workspace';
+import { DotnetStatus } from './DotnetStatus';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
@@ -42,6 +43,7 @@ export function StatusBar() {
         <span className="status-item faint">{t('shell.status.noWorkspace')}</span>
       )}
       <span className="grow" />
+      {workspace && workspace.kind !== 'folder' && <DotnetStatus tabId={tab.id} />}
       {workspace && workspace.solution.configurations[0] && (
         <span className="status-item" data-tip={t('shell.status.configuration')}>
           {workspace.solution.configurations[0]}

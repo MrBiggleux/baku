@@ -8,4 +8,22 @@ export const explorer: Messages['explorer'] = {
   hideIgnored: 'Hide files ignored by Git',
   collapseAll: 'Collapse all',
   refresh: 'Refresh',
+  dependencies: {
+    dependencies: 'Dependencies',
+    frameworks: 'Frameworks',
+    packages: 'Packages',
+    projects: 'Projects',
+    unavailable: 'MSBuild evaluation unavailable',
+  },
+  dotnet: {
+    msbuild: 'MSBuild {version}',
+    sdk: '.NET SDK {version}',
+    missing: '.NET SDK not found',
+    evaluating: 'MSBuild evaluation…',
+    msbuildTip: 'MSBuild {version} of the .NET SDK {sdk}\n{path}',
+    sdkTip:
+      'Installed .NET SDKs: {sdks}\nMSBuild evaluates the projects when a solution is first opened.',
+    missingTip:
+      'Install the .NET 8 SDK or newer (dot.net). The explorer stays available, without the MSBuild evaluation (frameworks, packages, references).',
+  },
 };

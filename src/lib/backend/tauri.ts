@@ -4,6 +4,8 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
+  DotnetEvaluation,
+  DotnetStatus,
   DownloadProgress,
   FileEntry,
   InstallOutcome,
@@ -46,4 +48,13 @@ export const tauriBackend: Backend = {
   installUpdate: () => invoke<InstallOutcome>('update_install'),
   // Permission `opener:allow-open-url` (https only, capabilities/default.json).
   openUrl: (url) => openUrl(url),
+  dotnetStatus: (tabId) => invoke<DotnetStatus>('dotnet_status', { tabId }),
+  evaluateProjects: (tabId, solutionPath, projectPaths, configuration) =>
+    invoke<DotnetEvaluation>('dotnet_evaluate_projects', {
+      tabId,
+      solutionPath,
+      projectPaths,
+      configuration: configuration ?? null,
+    }),
+  dotnetStop: (tabId) => invoke<void>('dotnet_stop', { tabId }),
 };

@@ -100,7 +100,7 @@ export const fr: HelpContent = {
       summary:
         'La solution et ses projets, ou les fichiers du dossier, avec une icône par type de fichier.',
       keywords:
-        'explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules',
+        'explorateur solution projet fichiers dossier icônes arborescence ignorés git bin obj node_modules dépendances paquets nuget frameworks références msbuild sdk',
       blocks: [
         {
           type: 'p',
@@ -113,6 +113,15 @@ export const fr: HelpContent = {
             '**Solution** : la solution, ses dossiers de solution et ses projets, comme dans Rider ou Visual Studio. Un projet déplié montre les fichiers de son dossier.',
             '**Fichiers** : le dossier tel qu’il est sur le disque. Un dossier ouvert seul (sans solution) s’affiche toujours ainsi.',
           ],
+        },
+        { type: 'h', text: 'Dépendances (MSBuild)' },
+        {
+          type: 'p',
+          text: 'Les projets s’affichent tout de suite ; un instant plus tard, MSBuild (celui du **SDK .NET** installé) les évalue en arrière-plan. Chaque projet C#, F# ou Visual Basic déplié montre alors un nœud **Dépendances** : ses **frameworks**, ses **paquets** NuGet avec leur version (y compris celles de `Directory.Packages.props`) et les **projets** qu’il référence. Le framework cible s’affiche aussi, discret, après le nom du projet.',
+        },
+        {
+          type: 'tip',
+          text: 'La barre d’état indique la version de MSBuild utilisée. Sans SDK .NET (version 8 ou plus récente), elle affiche « SDK .NET introuvable » : l’explorateur reste utilisable, sans les dépendances. Les résultats sont gardés en cache et recalculés quand un fichier de projet ou un `Directory.Build.props` change.',
         },
         { type: 'h', text: 'Fichiers ignorés' },
         {

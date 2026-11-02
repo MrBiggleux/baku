@@ -1,6 +1,8 @@
 // Explorer panel: Solution and Files views of the workspace of the active main tab, with
 // file-type icons (Material Icon Theme). Virtualised: a 100-project solution or a large
-// folder stays fluid; directories are listed on demand when expanded.
+// folder stays fluid; directories are listed on demand when expanded. Projects come from the
+// fast Rust stage at once; their Dependencies node and target frameworks are filled in by the
+// MSBuild evaluation of the .NET workspace host afterwards (store/dotnet.ts, ADR 0008).
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   ChevronRight,
@@ -8,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  Info,
   Loader2,
   RefreshCw,
 } from 'lucide-react';
@@ -17,11 +20,13 @@ import { useT } from '../../i18n';
 import {
   explorerRows,
   neededDirs,
+  type DependencyInfo,
   type ExplorerRow,
   type ExplorerView,
 } from '../../lib/explorerTree';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import type { ProjectKind } from '../../lib/types';
+import { useDotnet } from '../../store/dotnet';
 import { useExplorer } from '../../store/explorer';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useActiveTab } from '../../store/workspace';
@@ -48,6 +53,16 @@ function rowIcon(row: ExplorerRow): string {
       );
     case 'folder':
       return fileIconName(row.label, true, row.expanded);
+    case 'dependencies':
+      return row.expanded ? 'folder-lib-open' : 'folder-lib';
+    case 'dep-group':
+      return row.group === 'packages' ? 'nuget' : row.group === 'projects' ? 'visualstudio' : 'dll';
+    case 'dep-framework':
+      return 'dll';
+    case 'dep-package':
+      return 'nuget';
+    case 'dep-project':
+      return fileIconName(row.path ?? '', false);
     default:
       return fileIconName(row.label, false);
   }
@@ -86,9 +101,34 @@ function ExplorerTree({ tabId }: { tabId: string }) {
   const light = useThemeKind() === 'light';
   const rowHeight = ROW_HEIGHTS[useSettings((s) => s.density)];
 
+  // Second stage: MSBuild evaluations of this tab's projects (narrow selector, as above).
+  const dotnet = useDotnet((s) => s.tabs[tabId]);
+  useEffect(() => {
+    useDotnet.getState().evaluate(tabId, workspace);
+  }, [tabId, workspace]);
+  const evaluated = dotnet?.projects;
+  const pending = dotnet?.running !== false ? 'loading' : 'unavailable';
+  const deps = useMemo<DependencyInfo | undefined>(
+    () =>
+      isFolder
+        ? undefined
+        : {
+            projects: evaluated ?? {},
+            pending,
+            labels: {
+              dependencies: t('explorer.dependencies.dependencies'),
+              frameworks: t('explorer.dependencies.frameworks'),
+              packages: t('explorer.dependencies.packages'),
+              projects: t('explorer.dependencies.projects'),
+              unavailable: t('explorer.dependencies.unavailable'),
+            },
+          },
+    [isFolder, evaluated, pending, t],
+  );
+
   const rows = useMemo(
-    () => explorerRows(workspace, view, state.dirs, state.expanded),
-    [workspace, view, state.dirs, state.expanded],
+    () => explorerRows(workspace, view, state.dirs, state.expanded, deps),
+    [workspace, view, state.dirs, state.expanded, deps],
   );
 
   // Listings needed by the visible rows (expanded projects and folders), loaded on demand.
@@ -206,7 +246,10 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           className="icon-btn small"
           aria-label={t('explorer.refresh')}
           data-tip={t('explorer.refresh')}
-          onClick={() => s.refresh(tabId)}
+          onClick={() => {
+            s.refresh(tabId);
+            useDotnet.getState().evaluate(tabId, workspace, true);
+          }}
         >
           <RefreshCw size={14} />
         </button>
@@ -275,9 +318,12 @@ const TreeRow = memo(function TreeRow({
       aria-level={row.depth + 1}
       aria-expanded={row.expandable ? row.expanded : undefined}
       aria-selected={selected}
+      // The name is the label alone; the detail (framework, version, count) is its description.
+      aria-label={row.label || undefined}
+      aria-description={row.detail}
       className={`tree-row${selected ? ' selected' : ''}${row.ignored ? ' ignored' : ''}`}
       style={{ transform: `translateY(${top}px)`, height, paddingLeft: 6 + row.depth * 14 }}
-      title={row.path}
+      title={row.kind === 'dep-note' ? row.label : row.path}
       onClick={onClick}
     >
       <span className={`tree-twisty${row.expanded ? ' open' : ''}`} aria-hidden>
@@ -285,6 +331,8 @@ const TreeRow = memo(function TreeRow({
       </span>
       {row.kind === 'loading' ? (
         <Loader2 size={14} className="spin tree-loading" />
+      ) : row.kind === 'dep-note' ? (
+        <Info size={14} className="tree-loading" />
       ) : (
         <img className="tree-icon" src={icon} alt="" width={16} height={16} draggable={false} />
       )}
@@ -293,6 +341,7 @@ const TreeRow = memo(function TreeRow({
       >
         {row.label}
       </span>
+      {row.detail && <span className="tree-detail">{row.detail}</span>}
     </div>
   );
 });
