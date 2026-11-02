@@ -47,6 +47,11 @@ export interface SettingsState {
   strongFocus: boolean;
   /** UI animations (also off when the system reduces motion). */
   animations: boolean;
+  /**
+   * Workspaces in main tabs (ADR 0009): opening a solution opens a new tab. Off: it replaces
+   * the workspace of the current tab, as a single window.
+   */
+  workspaceTabs: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -67,6 +72,7 @@ export const useSettings = create<SettingsState>()(
       textScale: 1,
       strongFocus: false,
       animations: true,
+      workspaceTabs: true,
       set: (patch) => set(patch),
     }),
     {

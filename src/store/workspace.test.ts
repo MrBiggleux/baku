@@ -50,3 +50,27 @@ describe('workspaces in main tabs', () => {
     expect(active().workspace).toBeNull();
   });
 });
+
+describe('main tabs switched off', () => {
+  beforeEach(() => {
+    const { tabs } = useWorkspace.getState();
+    useWorkspace.getState().closeOthers(tabs[0].id);
+    useWorkspace.getState().close(tabs[0].id);
+  });
+
+  it('replaces the workspace of the current tab and closes the others', async () => {
+    const { useSettings } = await import('./settings');
+    const s = useWorkspace.getState();
+    await s.open(SHOP);
+    s.newTab();
+    await s.open(LOGGING);
+    expect(paths()).toEqual([SHOP, LOGGING]);
+    useSettings.getState().set({ workspaceTabs: false });
+    expect(paths()).toEqual([LOGGING]);
+    await useWorkspace.getState().open(SHOP);
+    expect(paths()).toEqual([SHOP]);
+    useWorkspace.getState().newTab();
+    expect(paths()).toEqual([SHOP]);
+    useSettings.getState().set({ workspaceTabs: true });
+  });
+});

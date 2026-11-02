@@ -132,6 +132,10 @@
 .ws-tab-close:hover {
   background: var(--bg-hover);
 }
+.ws-single {
+  padding: 0 6px;
+  font-weight: 550;
+}
 .ws-tabs-new {
   flex: none;
 }

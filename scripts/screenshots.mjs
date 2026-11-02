@@ -68,6 +68,18 @@ const scenarios = {
   },
 };
 
+// Settings: general (workspace tabs) and appearance (themes).
+scenarios.settings = async () => {
+  const page = await session('dark');
+  await page.keyboard.press('Control+,');
+  await page.waitForTimeout(600);
+  await shot(page, 'settings-general');
+  await page.getByRole('button', { name: 'Apparence' }).click();
+  await page.waitForTimeout(500);
+  await shot(page, 'settings-appearance');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

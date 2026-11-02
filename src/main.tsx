@@ -6,6 +6,7 @@ import './styles/app.css';
 import './styles/kit.css';
 import './styles/dock.css';
 import './styles/shell.css';
+import './styles/settings.css';
 import { restoreTabs, seedDemoRecent } from './store/workspace';
 
 // Demo mode (browser): the simulated workspaces appear as recent ones.

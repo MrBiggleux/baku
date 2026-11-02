@@ -3,9 +3,18 @@ import type { Messages } from '../../index';
 export const settings: Messages['settings'] = {
   title: 'Podešavanja',
   sections: {
+    general: 'Opšte',
     appearance: 'Izgled',
     accessibility: 'Pristupačnost',
+    about: 'O programu',
   },
+  workspaces: 'Radni prostori',
+  workspaceTabs: 'Kartice radnih prostora',
+  workspaceTabsDesc:
+    'Otvaranje rešenja ili fascikle otvara ga u novoj glavnoj kartici, kao Rider na macOS-u. Isključeno: zamenjuje radni prostor tekuće kartice, a ostale kartice se zatvaraju.',
+  display: 'Prikaz',
+  aboutLicence: 'Slobodan softver pod MIT licencom, deo paketa Bestiaire.',
+  aboutIcons: 'Komponente trećih strana i licence: docs/licenses.md.',
   language: 'Jezik',
   languageDesc: 'Jezik interfejsa; promena je trenutna.',
   theme: 'Tema',

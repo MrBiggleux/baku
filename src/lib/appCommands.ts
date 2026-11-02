@@ -1,10 +1,12 @@
 // Commands of the shell (workspace, panels), offered by the command palette and run by their
 // shortcuts. Features register their own commands where they are mounted.
-import { FolderOpen, FileCode2, LayoutTemplate, Plus, X } from 'lucide-react';
+import { FolderOpen, FileCode2, LayoutTemplate, Plus, Settings, X } from 'lucide-react';
 import { createElement } from 'react';
 import type { Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { useLayout } from '../store/layout';
+import { useSettings } from '../store/settings';
+import { useSettingsDialog } from '../store/settingsDialog';
 import { useWorkspace } from '../store/workspace';
 import { registerCommands, type Command } from './commands';
 import { PANEL_IDS, type PanelId } from './panels';
@@ -45,6 +47,7 @@ export function registerShellCommands(): () => void {
       group: workspace,
       icon: icon(Plus),
       shortcut: 'newWorkspaceTab',
+      enabled: () => useSettings.getState().workspaceTabs,
       run: () => useWorkspace.getState().newTab(),
     },
     {
@@ -82,6 +85,13 @@ export function registerShellCommands(): () => void {
       // A shortcut toggles its panel (shown, or closed when on screen); the palette shows it.
       run: () => useLayout.getState().toggle(panel),
     })),
+    {
+      id: 'app.settings',
+      label: (t) => t('shell.title.settings'),
+      icon: icon(Settings),
+      shortcut: 'settings',
+      run: () => useSettingsDialog.getState().show(),
+    },
     {
       id: 'view.resetLayout',
       label: (t) => t('dock.reset'),

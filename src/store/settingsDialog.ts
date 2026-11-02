@@ -1,0 +1,18 @@
+import { create } from 'zustand';
+
+export type SettingsSection = 'general' | 'appearance' | 'accessibility' | 'about';
+
+interface SettingsDialogState {
+  open: boolean;
+  section: SettingsSection;
+  show: (section?: SettingsSection) => void;
+  hide: () => void;
+}
+
+/** Settings window: open state and section (opened from anywhere: title bar, palette, help). */
+export const useSettingsDialog = create<SettingsDialogState>()((set) => ({
+  open: false,
+  section: 'general',
+  show: (section) => set((s) => ({ open: true, section: section ?? s.section })),
+  hide: () => set({ open: false }),
+}));

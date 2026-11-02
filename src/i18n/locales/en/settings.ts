@@ -3,9 +3,18 @@ import type { Messages } from '../../index';
 export const settings: Messages['settings'] = {
   title: 'Settings',
   sections: {
+    general: 'General',
     appearance: 'Appearance',
     accessibility: 'Accessibility',
+    about: 'About',
   },
+  workspaces: 'Workspaces',
+  workspaceTabs: 'Workspace tabs',
+  workspaceTabsDesc:
+    'Opening a solution or a folder opens it in a new main tab, as Rider on macOS. Off: it replaces the workspace of the current tab, and the other tabs are closed.',
+  display: 'Display',
+  aboutLicence: 'Free software under the MIT licence, member of the Bestiaire suite.',
+  aboutIcons: 'Third-party components and licences: docs/licenses.md.',
   language: 'Language',
   languageDesc: 'Interface language; the change is immediate.',
   theme: 'Theme',

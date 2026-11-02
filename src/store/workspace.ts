@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { backend, inDemo } from '../lib/backend';
+import { useSettings } from './settings';
 import type { Workspace, WorkspaceKind } from '../lib/types';
 
 export interface RecentWorkspace {
@@ -99,7 +100,9 @@ export const useWorkspace = create<WorkspaceState>()(
           }
           const active = tabs.find((t) => t.id === activeId);
           let id: string;
-          if (active && active.path === null) id = active.id;
+          // Start page tab, or main tabs switched off: the workspace replaces the current one.
+          if (active && (active.path === null || !useSettings.getState().workspaceTabs))
+            id = active.id;
           else {
             const tab = startTab();
             id = tab.id;
@@ -110,6 +113,7 @@ export const useWorkspace = create<WorkspaceState>()(
           await load(id, path);
         },
         newTab() {
+          if (!useSettings.getState().workspaceTabs) return;
           const existing = get().tabs.find((t) => t.path === null);
           if (existing) {
             set({ activeId: existing.id });
@@ -171,6 +175,14 @@ export const useWorkspace = create<WorkspaceState>()(
     },
   ),
 );
+
+// Main tabs switched off in the settings: only the active tab stays open.
+useSettings.subscribe((state, previous) => {
+  if (previous.workspaceTabs && !state.workspaceTabs) {
+    const { activeId, closeOthers } = useWorkspace.getState();
+    closeOthers(activeId);
+  }
+});
 
 /** Active tab (React tip: a narrow selector, so only its changes re-render the caller). */
 export const useActiveTab = () =>

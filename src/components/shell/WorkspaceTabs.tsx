@@ -6,7 +6,8 @@ import { memo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'r
 import { useT } from '../../i18n';
 import { openMenu, openMenuFrom } from '../../lib/contextMenu';
 import type { WorkspaceKind } from '../../lib/types';
-import { useWorkspace, type WorkspaceTab } from '../../store/workspace';
+import { useSettings } from '../../store/settings';
+import { useActiveTab, useWorkspace, type WorkspaceTab } from '../../store/workspace';
 
 const KIND_ICONS: Record<WorkspaceKind, typeof Folder> = {
   folder: Folder,
@@ -24,6 +25,37 @@ function tabName(tab: WorkspaceTab, start: string) {
 }
 
 export function WorkspaceTabs() {
+  const enabled = useSettings((s) => s.workspaceTabs);
+  // React tip: two components rather than an early return before hooks: the hooks of a
+  // component must run in the same order on every render.
+  return enabled ? <TabStrip /> : <SingleWorkspace />;
+}
+
+/** Main tabs switched off: the name of the only workspace, as a single window title. */
+function SingleWorkspace() {
+  const t = useT();
+  const tab = useActiveTab();
+  return (
+    <div className="ws-tabs">
+      <span className="ws-single ellipsis" title={tab.path ?? undefined}>
+        {tabName(tab, 'Baku')}
+      </span>
+      {tab.path && (
+        <button
+          type="button"
+          className="icon-btn small"
+          aria-label={t('shell.title.closeWorkspace')}
+          data-tip={t('shell.title.closeWorkspace')}
+          onClick={() => useWorkspace.getState().close(tab.id)}
+        >
+          <X size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TabStrip() {
   const t = useT();
   const tabs = useWorkspace((s) => s.tabs);
   const activeId = useWorkspace((s) => s.activeId);

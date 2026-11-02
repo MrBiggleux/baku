@@ -22,6 +22,9 @@ solutions at once (API, front-end, shared libraries) and wants the same in Baku.
 - Resources: language servers and the sidecar of a tab are started lazily (first use in that
   tab) and stopped when the tab closes. Background tabs keep their servers; an idle timeout
   may stop them later if memory requires it (measured, ADR 0008).
+- A setting (**Settings › General › Workspace tabs**, on by default) switches main tabs off:
+  opening a workspace then replaces the one of the current tab, as a single window, and the
+  other tabs are closed (requested by the author, 2026-11-02).
 - Multiple windows stay in v2; a main tab is the unit that a future "detach into a window"
   will move.
 

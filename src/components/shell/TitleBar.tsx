@@ -1,5 +1,6 @@
-import { FileCode2, FolderOpen } from 'lucide-react';
+import { FileCode2, FolderOpen, Settings } from 'lucide-react';
 import { useT } from '../../i18n';
+import { useSettingsDialog } from '../../store/settingsDialog';
 import { PanelsMenu } from '../dock/PanelsMenu';
 import { openWorkspaceWithDialog } from './openWorkspace';
 import { WorkspaceTabs } from './WorkspaceTabs';
@@ -30,6 +31,15 @@ export function TitleBar() {
         <FileCode2 size={16} />
       </button>
       <PanelsMenu />
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={t('shell.title.settings')}
+        data-tip={t('shell.title.settings')}
+        onClick={() => useSettingsDialog.getState().show()}
+      >
+        <Settings size={16} />
+      </button>
     </header>
   );
 }

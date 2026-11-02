@@ -1,5 +1,5 @@
 import { MotionConfig } from 'motion/react';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { ConfirmHost } from './components/ConfirmHost';
 import { DragGhost } from './components/DragGhost';
@@ -15,7 +15,11 @@ import { useCommandShortcuts } from './hooks/useCommandShortcuts';
 import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
 import { useSettings } from './store/settings';
+import { useSettingsDialog } from './store/settingsDialog';
 import { useActiveTab } from './store/workspace';
+
+// Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
+const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
 
 /** Application shell: title bar, dock panels around the centre (start page until the editor), status bar. */
 export function App() {
@@ -26,6 +30,7 @@ export function App() {
   const animations = useAnimations();
   const language = useSettings((s) => s.language);
   const tab = useActiveTab();
+  const settingsOpened = useSettingsDialog((s) => s.open);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
@@ -54,6 +59,11 @@ export function App() {
       <ContextMenu />
       <CommandPalette />
       <TooltipLayer />
+      {settingsOpened && (
+        <Suspense fallback={null}>
+          <SettingsDialog />
+        </Suspense>
+      )}
     </MotionConfig>
   );
 }
