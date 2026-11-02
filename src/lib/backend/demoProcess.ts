@@ -351,6 +351,26 @@ interface DemoDiagnostic {
 
 const DIAGNOSTICS: DemoDiagnostic[] = [
   {
+    project: DOMAIN,
+    file: `${SHOP}/src/Contoso.Shop.Domain/Orders/Order.cs`,
+    line: 12,
+    column: 19,
+    level: 'WARN',
+    code: 'CS8618',
+    message:
+      "Non-nullable property 'CustomerId' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.",
+  },
+  {
+    project: DOMAIN,
+    file: `${SHOP}/src/Contoso.Shop.Domain/Products/Product.cs`,
+    line: 9,
+    column: 19,
+    level: 'WARN',
+    code: 'CS8618',
+    message:
+      "Non-nullable property 'Name' must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring the property as nullable.",
+  },
+  {
     project: INFRASTRUCTURE,
     file: `${SHOP}/src/Contoso.Shop.Infrastructure/ShopDbContext.cs`,
     line: 42,
@@ -368,6 +388,16 @@ const DIAGNOSTICS: DemoDiagnostic[] = [
     code: 'CA1848',
     message:
       "For improved performance, use the LoggerMessage delegates instead of calling 'LoggerExtensions.LogInformation(ILogger, string?, params object?[])'",
+  },
+  {
+    project: API,
+    file: `${SHOP}/src/Contoso.Shop.Api/Controllers/OrdersController.cs`,
+    line: 31,
+    column: 33,
+    level: 'WARN',
+    code: 'CS1998',
+    message:
+      "This async method lacks 'await' operators and will run synchronously. Consider using the 'await' operator to await non-blocking API calls, or 'await Task.Run(...)' to do CPU-bound work on a background thread.",
   },
   {
     project: API,

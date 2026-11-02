@@ -263,7 +263,10 @@
 }
 .error-row {
   display: grid;
-  grid-template-columns: 22px 78px minmax(200px, 1fr) 170px 200px 52px;
+  /* Widths of the sized columns from the settings (`--err-*` on `.error-grid`, issue #40). */
+  grid-template-columns:
+    32px var(--err-code, 78px) minmax(120px, 1fr) var(--err-project, 170px)
+    var(--err-file, 200px) var(--err-line, 52px);
   align-items: center;
   gap: 8px;
   padding: 0 10px;
@@ -275,6 +278,97 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+.error-head-cell {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+.error-head-cell.error-line {
+  justify-content: flex-end;
+}
+/* Sort button: the whole header cell, as in Visual Studio. */
+.error-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.error-head-cell:not(.error-line) .error-sort {
+  flex: 1;
+}
+.error-sort:hover,
+.error-sort.active {
+  color: var(--text);
+}
+.error-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.error-sort-arrow {
+  flex: none;
+  color: var(--accent);
+}
+.error-list-toolbar .select.error-list-group {
+  width: auto;
+  min-width: 150px;
+  height: 24px;
+  font-size: 12px;
+}
+
+/* Column separators (components/ColumnResizer.tsx): in the 8 px gap between two headers. */
+.col-resizer {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  z-index: 2;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.col-resizer.right {
+  right: -8px;
+}
+.col-resizer.left {
+  left: -8px;
+}
+.col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.col-resizer:hover::after,
+.col-resizer.active::after,
+.col-resizer:focus-visible::after {
+  background: var(--accent);
+}
+.col-resizer:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+  border-radius: var(--radius-sm);
+}
+body.col-resizing,
+body.col-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
 .error-grid-scroll .error-row {
   position: absolute;
   left: 0;
@@ -292,6 +386,52 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.error-grid-scroll .error-group {
+  display: flex;
+  background: var(--bg-elev);
+  font-weight: 600;
+}
+.error-grid-scroll .error-group.selected {
+  background: var(--accent-soft);
+}
+.error-row > .error-group-cell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.error-group-label {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.error-group-count,
+.error-group-hint {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.error-group-hint {
+  min-width: 0;
+  font-size: 11.5px;
+}
+.error-group-summary {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.error-group-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+/* Diagnostics of a group: a guide on the left, under the chevron. */
+.error-grid-scroll .error-row.grouped {
+  box-shadow: inset 16px 0 0 -14px var(--border-strong);
 }
 .error-code {
   font-family: var(--font-code);

@@ -337,6 +337,29 @@ scenarios.build = async () => {
   await page.close();
 };
 
+// Error List (issue #40): the diagnostics of Contoso.Shop grouped by project, sorted by code
+// (arrow in the header), the Domain group collapsed.
+scenarios.errorlist = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await tallBottom(page, 430);
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.error-row', { hasText: 'CS0246' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  await page.locator('.error-list-group').click();
+  await page.getByRole('option', { name: 'Par projet' }).click();
+  await page.locator('.error-sort', { hasText: 'Code' }).click();
+  await page.locator('.error-group', { hasText: 'Contoso.Shop.Domain' }).click();
+  await page.locator('.error-row', { hasText: 'CS1998' }).click();
+  await page.waitForTimeout(1200);
+  await page.locator('.error-grid-scroll').focus();
+  await page.mouse.move(870, 140);
+  await page.waitForTimeout(300);
+  await shot(page, 'errorlist-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))
