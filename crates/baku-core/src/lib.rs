@@ -8,6 +8,7 @@ pub mod error;
 pub mod files;
 pub mod search;
 pub mod shells;
+pub mod tools;
 pub mod watch;
 pub mod workspace;
 

@@ -43,6 +43,16 @@ pub enum ErrorCode {
     DotnetHostMissing,
     /// The .NET workspace host failed (exited, protocol error); `detail` has its last messages.
     DotnetHostFailed,
+    /// A tool needs a newer .NET runtime than the installed ones; `subject` is the version
+    /// needed (`10.0`), `detail` the installed runtimes.
+    DotnetRuntimeMissing,
+    /// Downloaded tool whose size or SHA-256 differs from the manifest; `subject` is its name.
+    ToolChecksum,
+    /// No package of a tool for this platform, or not in the offline bundle; `subject` is its name.
+    ToolUnavailable,
+    /// A language server failed to start or stopped (crashed too often); `subject` is its
+    /// name, `detail` its last messages.
+    LspFailed,
 }
 
 /// Error returned by the engine and sent as is to the UI.

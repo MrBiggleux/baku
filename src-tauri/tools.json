@@ -1,0 +1,36 @@
+{
+  "tools": [
+    {
+      "name": "roslyn",
+      "displayName": "Roslyn Language Server",
+      "version": "5.13.0-1.26514.10",
+      "license": "MIT",
+      "source": "nuget.org: roslyn-language-server.<rid>",
+      "entry": "Microsoft.CodeAnalysis.LanguageServer.dll",
+      "dotnetRuntime": "10.0",
+      "platforms": {
+        "linux-x64": {
+          "url": "https://api.nuget.org/v3-flatcontainer/roslyn-language-server.linux-x64/5.13.0-1.26514.10/roslyn-language-server.linux-x64.5.13.0-1.26514.10.nupkg",
+          "sha256": "f8f880a763af02082ea07bd70923eace61bc2c5d03ed762fa5b2db95877ccf14",
+          "size": 66639284,
+          "archive": "nupkg",
+          "root": "tools/net10.0/linux-x64"
+        },
+        "win-x64": {
+          "url": "https://api.nuget.org/v3-flatcontainer/roslyn-language-server.win-x64/5.13.0-1.26514.10/roslyn-language-server.win-x64.5.13.0-1.26514.10.nupkg",
+          "sha256": "84422d583f0d5f6524c4758617042662dd30d3f600238546cfe937705d71d366",
+          "size": 66766070,
+          "archive": "nupkg",
+          "root": "tools/net10.0/win-x64"
+        },
+        "osx-arm64": {
+          "url": "https://api.nuget.org/v3-flatcontainer/roslyn-language-server.osx-arm64/5.13.0-1.26514.10/roslyn-language-server.osx-arm64.5.13.0-1.26514.10.nupkg",
+          "sha256": "2f90ba6f8cc80462d8dc166e910d40301f912eaf5202cded7de8511ac5e13304",
+          "size": 63391176,
+          "archive": "nupkg",
+          "root": "tools/net10.0/osx-arm64"
+        }
+      }
+    }
+  ]
+}

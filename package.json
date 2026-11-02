@@ -21,7 +21,8 @@
     "test:watch": "vitest",
     "screenshots": "node scripts/screenshots.mjs",
     "icons": "node scripts/file-icons.mjs && prettier --write src/lib/fileIconMap.generated.ts",
-    "publication": "node scripts/publication.mjs"
+    "publication": "node scripts/publication.mjs",
+    "tools:bundle": "node scripts/tools-bundle.mjs"
   },
   "publication": {
     "application": "baku",
