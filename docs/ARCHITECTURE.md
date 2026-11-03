@@ -1047,6 +1047,22 @@ MSBuild\**\Bin\MSBuild.exe` (`parse_vswhere`, pure; a found path is kept while i
   running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
   error and two warnings located in real demo files.
 
+## Environment of the login shell (macOS, Linux)
+
+Started from the Finder, the Dock or a desktop menu, Baku gets the launchd / session environment
+(`PATH=/usr/bin:/bin:/usr/sbin:/sbin` on macOS): no Homebrew, nvm, fnm, volta or
+`~/.dotnet/tools`. A `dotnet build` whose MSBuild targets run `npm` or `sass` then fails (a
+generated `wwwroot/css/*.min.css` is missing for the static web assets) while it succeeds in a
+terminal or in Rider, which loads the shell environment.
+
+`baku_core::shell_env::load_into_process`, the first call of `run()` (only thread, so
+`set_var` is sound), runs `$SHELL -i -l -c` once, reads `env -0` between two markers and adds it to
+Baku's environment, inherited by every child (builds, tasks, terminals, language servers,
+debuggers). `PATH` is replaced, other variables are only added. Skipped on Windows, when started
+from a shell (`SHLVL` set) and with `BAKU_SHELL_ENV=0`; the shell sees
+`BAKU_RESOLVING_ENVIRONMENT=1`; after 5 s it is killed with its process group and nothing changes.
+The outcome is logged at start-up.
+
 ## Process lifetime (issue #59)
 
 No process started by Baku outlives it, however Baku ends: closed normally, crashed, killed

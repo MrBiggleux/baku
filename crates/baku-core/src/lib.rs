@@ -35,6 +35,8 @@ pub mod plugins;
 pub mod process;
 pub mod replace;
 pub mod search;
+// Environment of the login shell for an app started from the Finder / Dock (macOS, Linux).
+pub mod shell_env;
 pub mod shells;
 // Original sources of decompiled documents, downloaded by SourceLink (issue #78).
 pub mod sourcelink;

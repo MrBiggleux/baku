@@ -47,6 +47,9 @@ fn show_main(app: &tauri::AppHandle) {
 }
 
 pub fn run() {
+    // First, while this is the only thread: started from the Finder or the Dock, Baku has the
+    // minimal launchd PATH; builds and tasks need the user's (npm, sass, dotnet tools…).
+    let shell_env = baku_core::shell_env::load_into_process();
     tauri::Builder::default()
         // First: a second launch is sent to this instance.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -80,8 +83,9 @@ pub fn run() {
         .manage(testing::Tests::default())
         // AI chat panel: the kit's AI service, built on first use (ai.rs, issue #58).
         .manage(ai::AiState::default())
-        .setup(|app| {
+        .setup(move |app| {
             log::info!("Baku {} started", app.package_info().version);
+            log::info!("{shell_env}");
             // Tasks and builds: running processes, by id (process.rs).
             app.manage(process::state(app.handle()));
             // Structured logs: documents of the Output channels and log files (logs.rs).
