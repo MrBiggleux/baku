@@ -305,6 +305,28 @@ Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `b
   `crates/baku-core/tests/dotnet_build.rs` builds a real project with an error and a warning
   through this path (ignored by default: `cargo test -p baku-core --test dotnet_build -- --ignored`,
   to run by hand on each system).
+- **.NET Framework compile check** (issue #37, design in
+  [spikes/netfx-build-on-macos.md](spikes/netfx-build-on-macos.md)): outside Windows, a target
+  with legacy (`TargetFrameworkVersion v4.x`) or SDK-style `net4x` projects is built by
+  `crates/baku-core/src/dotnet/netfx.rs` instead: `plan` reads the project files (no
+  evaluation) and lists the skipped projects (SSDT, C++, WPF / WinForms without
+  `Microsoft.NET.Sdk.WindowsDesktop`); `generate` writes MSBuild files into
+  `<app cache>/netfx/<target>-<hash>/` (templates in `dotnet/netfx/`), passed as global
+  properties of `dotnet msbuild check.proj -restore`: `netfx.props` (`DirectoryBuildPropsPath`,
+  re-imports the solution's own `Directory.Build.props`, `obj/` in the cache),
+  `netfx.before.targets` / `netfx.after.targets` (`CustomBefore/AfterMicrosoftCommonTargets`,
+  chaining the values the solution or the environment gives them: `bin/` in the cache,
+  reference assemblies, package assets read from `project.assets.json` by an inline task,
+  satellites with `Csc`, case fixes on Linux, WinFX targets), a restore-only project that
+  downloads `Microsoft.NETFramework.ReferenceAssemblies.<tfm>` and the `packages.config`
+  packages into `<app cache>/netfx/packages/` (the .NET SDK's NuGet does not restore
+  `packages.config`: `check.proj` copies them into the solution's `packages/`), and a solution
+  filter without the skipped projects. **Decision**: no SDK-internal targets
+  (`ResolvePackageAssets`), so no SDK band to pin; notes are MSBuild messages with `BAKU00x`
+  codes, read by the same profile and translated by the UI (`store/compileCheck.ts`). The UI
+  asks `dotnet_compile_check` for the status bar badge; the setting `netfxCompileCheck` turns
+  it off. `crates/baku-core/tests/netfx_build.rs` compile-checks the fixture solution
+  `tests/fixtures/netfx` for real (ignored by default, needs nuget.org).
 - **UI**: `store/output.ts` keeps one channel per task key and per tab (a new run replaces the
   output of its channel; 50 000 lines at most); events that arrive before `start` returns are
   kept and replayed. `store/build.ts` turns the entries with a code into diagnostics
