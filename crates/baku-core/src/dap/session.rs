@@ -279,7 +279,7 @@ pub(crate) struct Hooks {
 
 /// The adapter process.
 struct Adapter {
-    pid: u32,
+    tree: Arc<process::lifetime::Tree>,
     /// Set by the waiter thread when the process has exited.
     done: Arc<AtomicBool>,
     stderr: Arc<Mutex<VecDeque<String>>>,
@@ -401,26 +401,30 @@ impl DebugSession {
             command.current_dir(&config.cwd);
         }
         process::new_process_group(&mut command);
-        let mut child = command.spawn().map_err(|e| failed(&e))?;
-        let pid = child.id();
+        let (mut child, tree) = process::lifetime::spawn(command).map_err(|e| failed(&e))?;
+        let tree = Arc::new(tree);
         let done = Arc::new(AtomicBool::new(false));
         let (stdin, Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
-            let _ = child.kill();
             return Err(failed(&"pipes unavailable"));
         };
         let tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
         keep_lines(adapter.name.clone(), stderr, tail.clone(), |_| {});
         let exited = done.clone();
+        let waited = tree.clone();
         let _ = std::thread::Builder::new()
             .name("dap-waiter".into())
             .spawn(move || {
                 let _ = child.wait();
                 exited.store(true, Ordering::SeqCst);
+                // What the adapter launched (the program, js-debug's Node targets and browser)
+                // never outlives it.
+                waited.kill();
+                waited.release();
             });
         let stop = |error: Error| {
-            process::kill_tree(pid, done.clone());
+            tree.kill();
             let stderr: Vec<String> = lock(&tail).iter().cloned().collect();
             if stderr.is_empty() {
                 return error;
@@ -463,7 +467,7 @@ impl DebugSession {
         };
         let (writer, reader, address) = connection.map_err(stop)?;
         let process = Adapter {
-            pid,
+            tree: tree.clone(),
             done: done.clone(),
             stderr: tail.clone(),
         };
@@ -1266,9 +1270,7 @@ impl DebugSession {
             );
         }
         if let Some(adapter) = &self.adapter {
-            if !adapter.done.load(Ordering::SeqCst) {
-                process::kill_tree(adapter.pid, adapter.done.clone());
-            }
+            process::lifetime::stop_trees(&[(&adapter.tree, &adapter.done)], process::KILL_GRACE);
         }
     }
 
@@ -1285,7 +1287,7 @@ impl DebugSession {
 
     /// Process id of the adapter (js-debug's server for its child sessions: none).
     pub fn adapter_pid(&self) -> Option<u32> {
-        self.adapter.as_ref().map(|a| a.pid)
+        self.adapter.as_ref().map(|a| a.tree.pid())
     }
 
     /// Ids of the running child sessions.
@@ -1970,5 +1972,71 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    /// The adapter's process tree ends with the session (issue #59): netcoredbg and the program
+    /// it debugs, js-debug and the Node targets or browser it launched. The fake adapter answers
+    /// `disconnect`, then exits and leaves a child: that child is killed too.
+    #[cfg(unix)]
+    #[test]
+    fn the_adapter_tree_ends_with_the_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("fake-adapter.sh");
+        std::fs::write(
+            &script,
+            include_str!("../../tests/fixtures/lifetime/fake-server.sh"),
+        )
+        .unwrap();
+        let adapter = AdapterCommand {
+            name: "fake".into(),
+            program: "/bin/sh".into(),
+            args: vec![script.display().to_string()],
+            ..Default::default()
+        };
+        let config = DebugConfig {
+            name: "test".into(),
+            program: "/w/App.dll".into(),
+            cwd: dir.path().display().to_string(),
+            ..Default::default()
+        };
+        let session = DebugSession::start(
+            "d1",
+            "t1",
+            &adapter,
+            &config,
+            &Runtime::default(),
+            Hooks {
+                debug: Arc::new(|_| {}),
+                output: Arc::new(|_| {}),
+                registry: None,
+            },
+            Box::new(|| {}),
+        )
+        .unwrap();
+        let pids: Vec<i32> = loop {
+            if let Ok(text) = std::fs::read_to_string(dir.path().join("pids")) {
+                if text.ends_with('\n') {
+                    break text
+                        .split_whitespace()
+                        .filter_map(|p| p.parse().ok())
+                        .collect();
+                }
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        session.stop();
+        let alive = |pid: i32| {
+            std::fs::read_to_string(format!("/proc/{pid}/stat"))
+                .map(|s| s.rsplit(") ").next().is_some_and(|r| !r.starts_with('Z')))
+                // SAFETY: signal 0 only checks that the process exists (not Linux).
+                .unwrap_or_else(|_| {
+                    !cfg!(target_os = "linux") && unsafe { libc::kill(pid, 0) == 0 }
+                })
+        };
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pids.iter().any(|&p| alive(p)) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!pids.iter().any(|&p| alive(p)), "{pids:?}");
     }
 }

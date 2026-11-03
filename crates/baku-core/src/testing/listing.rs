@@ -8,9 +8,10 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 use super::TestCase;
+use crate::process::lifetime::Supervised;
 use crate::process::{resolve_program, ProcessSpec};
 use crate::{Error, ErrorCode};
 
@@ -86,21 +87,26 @@ pub fn extra_tests(known: &[TestCase], listed: &[String]) -> Vec<TestCase> {
 /// Runs a command to its end and returns its output (stdout then stderr); killed after
 /// `timeout`.
 pub fn capture(spec: &ProcessSpec, timeout: Duration) -> Result<String, Error> {
-    let mut child = Command::new(resolve_program(&spec.program))
+    let mut command = Command::new(resolve_program(&spec.program));
+    command
         .args(&spec.args)
         .current_dir(&spec.cwd)
         .envs(&spec.env)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| Error::from(e).subject(&spec.program))?;
+        .stderr(Stdio::piped());
+    // `dotnet test --list-tests` starts testhost, vitest its workers: killed with it on a
+    // timeout, and when Baku ends.
+    let mut child = Supervised::spawn(command)
+        .map_err(|e| Error::from(e).subject(&spec.program))?
+        .keep_leftovers();
+    let pipes = child.child();
     let readers: Vec<_> = [
-        child
+        pipes
             .stdout
             .take()
             .map(|p| Box::new(p) as Box<dyn Read + Send>),
-        child
+        pipes
             .stderr
             .take()
             .map(|p| Box::new(p) as Box<dyn Read + Send>),
@@ -115,17 +121,9 @@ pub fn capture(spec: &ProcessSpec, timeout: Duration) -> Result<String, Error> {
         })
     })
     .collect();
-    let started = Instant::now();
-    loop {
-        if child.try_wait().map_err(Error::from)?.is_some() {
-            break;
-        }
-        if started.elapsed() > timeout {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(Error::new(ErrorCode::Timeout).subject(&spec.program));
-        }
-        std::thread::sleep(Duration::from_millis(50));
+    if !child.wait_exit(timeout) {
+        child.kill();
+        return Err(Error::new(ErrorCode::Timeout).subject(&spec.program));
     }
     Ok(readers
         .into_iter()

@@ -5,9 +5,9 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 use super::locate::quiet;
 use super::rpc::{RpcClient, RpcError, MSBUILD_UNAVAILABLE};
 use super::{DotnetInstall, EvaluateManyResult, EvaluateRequest, InitializeResult, LoadedSolution};
+use crate::process::lifetime::Supervised;
 use crate::{Error, ErrorCode};
 
 /// File name of the host, launched by `dotnet`.
@@ -27,7 +28,7 @@ const STDERR_LINES: usize = 40;
 const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub struct HostProcess {
-    child: Mutex<Child>,
+    child: Mutex<Supervised>,
     client: RpcClient,
     stderr: Arc<Mutex<VecDeque<String>>>,
     /// Directory the host was started in (workspace root).
@@ -44,24 +45,24 @@ impl HostProcess {
                 Error::new(ErrorCode::DotnetHostMissing).subject(host_dll.display().to_string())
             );
         }
-        let mut child = quiet(&mut Command::new(&dotnet.executable))
+        let mut command = Command::new(&dotnet.executable);
+        quiet(&mut command)
             .arg(host_dll)
             .current_dir(cwd)
             // The host's MSBuild locator resolves the SDK of this installation.
             .env("DOTNET_ROOT", &dotnet.root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| {
-                Error::new(ErrorCode::DotnetSdkMissing)
-                    .subject(dotnet.executable.display().to_string())
-                    .detail(e)
-            })?;
+            .stderr(Stdio::piped());
+        let mut child = Supervised::spawn(command).map_err(|e| {
+            Error::new(ErrorCode::DotnetSdkMissing)
+                .subject(dotnet.executable.display().to_string())
+                .detail(e)
+        })?;
+        let pipes = child.child();
         let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+            (pipes.stdin.take(), pipes.stdout.take(), pipes.stderr.take())
         else {
-            let _ = child.kill();
             return Err(Error::new(ErrorCode::Internal).detail("host pipes unavailable"));
         };
 
@@ -114,7 +115,7 @@ impl HostProcess {
             && self
                 .child
                 .lock()
-                .map(|mut c| matches!(c.try_wait(), Ok(None)))
+                .map(|mut c| c.is_running())
                 .unwrap_or(false)
     }
 
@@ -270,8 +271,9 @@ impl HostProcess {
         )
     }
 
-    /// Asks the host to stop (`shutdown`, `exit`), then kills it if it is still there after
-    /// two seconds. Called when the tab closes, when Baku exits, and on drop.
+    /// Asks the host to stop (`shutdown`, `exit`), waits two seconds at most for its end, then
+    /// kills its process tree (MSBuild nodes it started). Called when the tab closes and when
+    /// Baku exits; a host dropped without it is killed.
     pub fn stop(&self) {
         if !self.client.is_closed() {
             let _ = self
@@ -279,28 +281,8 @@ impl HostProcess {
                 .request("shutdown", Value::Null, Duration::from_secs(2));
             let _ = self.client.notify("exit", Value::Null);
         }
-        let Ok(mut child) = self.child.lock() else {
-            return;
-        };
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while Instant::now() < deadline {
-            if !matches!(child.try_wait(), Ok(None)) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-}
-
-impl Drop for HostProcess {
-    fn drop(&mut self) {
-        if let Ok(mut child) = self.child.lock() {
-            if matches!(child.try_wait(), Ok(None)) {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-        }
+        let mut child = self.child.lock().unwrap_or_else(|e| e.into_inner());
+        child.wait_exit(Duration::from_secs(2));
+        child.kill();
     }
 }

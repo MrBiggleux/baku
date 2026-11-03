@@ -42,6 +42,8 @@ vendor/bestiaire/    Bestiaire kit (git submodule, ADR 0004): `bestiaire-logpars
                      `@bestiaire/log-render` (TS), see "Bestiaire kit" below
 crates/baku-core/src/process.rs  tasks and builds: piped processes, output decoded by the kit
                      (`LineDecoder`, ANSI, build profiles), batches every 50 ms, kill tree
+crates/baku-core/src/process/lifetime.rs  no child outlives Baku (#59): process trees, job
+                     objects, watchdog, death signal (see "Process lifetime")
 crates/baku-core/src/tasks.rs    npm / pnpm / yarn scripts of the package.json files, custom
                      tasks (`.baku/tasks.json`), `dotnet build | rebuild | clean` command line
 src-tauri/src/process.rs  process_* / tasks_* / dotnet_build commands, `baku://process` events
@@ -621,8 +623,8 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   `{ id, entries }`), then `{ id, exit: { code, killed, durationMs } }` once both pipes are
   closed (or 500 ms after the exit, when a grandchild keeps them open).
 - **Stop = kill tree**: on Unix the child leads its own process group (`process_group(0)`),
-  which receives `SIGTERM`, then `SIGKILL` after 1.5 s; on Windows `taskkill /PID … /T /F`
-  (no extra dependency; a job object would also catch processes that detach from the tree).
+  which receives `SIGTERM`, then `SIGKILL` after 1.5 s; on Windows its job object is terminated
+  (see "Process lifetime" below).
   `restart` stops, waits up to 5 s for the end (a dev server must free its port), then starts the
   same command again. On Windows, `npm` / `pnpm` / `yarn` (`.cmd` scripts) are found through
   `PATH` and `PATHEXT`.
@@ -675,6 +677,97 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
 - **Demo** (`lib/backend/demoProcess.ts`): `ng build` with a warning, `ng serve` that keeps
   running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
   error and two warnings located in real demo files.
+
+## Process lifetime (issue #59)
+
+No process started by Baku outlives it, however Baku ends: closed normally, crashed, killed
+(`kill -9`, Task Manager), or ended with the session (logout). `baku_core::process::lifetime`
+holds the design; every long-running child goes through it.
+
+- **Trees**: each child is the root of a `Tree`, the root and everything it starts.
+  `lifetime::spawn` starts a child as a root, `Supervised` keeps a root without a waiter thread
+  (its reaps go through it), `adopt_terminal` adopts a shell started by `portable-pty`.
+  `Tree::terminate` asks the tree to end (`SIGTERM`; `SIGHUP` + `SIGCONT` for a terminal's
+  session), `Tree::kill` kills it, `stop_trees` does both for several trees at once (grace
+  shared, so an exit waits once). A root that ends **by itself** releases its tree
+  (`Tree::release`): what it left on purpose (an MSBuild node or the compiler server after a
+  build, a background job after `exit` in a terminal) is not tracked any more, and a group id
+  that may be reused is never signalled again. A tree dropped without a release is killed.
+- **Windows**: one job object per tree, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` (and
+  `BREAKAWAY_OK`, so that a process asking to leave, such as an installer, starts instead of
+  failing), assigned right after the spawn (`windows-sys`); descendants join it by themselves,
+  including processes whose parent ended (which `taskkill /T` missed). Stop: `TerminateJobObject`.
+  When Baku dies, the system closes its handles and every job kills its processes. The
+  assignment happens just after `CreateProcess`: a child that starts a process in its first
+  microseconds could escape (std offers no suspended start); `taskkill /T /F` remains the
+  fallback when a job cannot be created.
+- **Unix**: the root leads its own process group (a terminal's shell its own session, found
+  with `ps -t <tty>`, POSIX: its jobs have groups of their own). Signals go to the group and to
+  the root itself (a shell with job control may leave its first group). `stop_trees` also stops
+  the descendants that left the group (`setsid`, Node's `detached`, as js-debug starts a
+  browser), found by parent with `ps` while their roots still run; after an abrupt end of Baku,
+  only the job object (Windows) still catches those.
+- **Abrupt end (Linux, macOS): the watchdog.** On the first tree, Baku starts `/bin/sh` with a
+  tiny loop (`watchdog::SCRIPT`), in its own process group, ignoring `HUP` / `INT` / `TERM`
+  (Ctrl+C in the terminal Baku was started from). Baku writes `+g<pgid>` / `-g<pgid>` (and
+  `s<sid>` for a terminal) on its stdin; when that pipe closes, which the kernel does whatever
+  the way Baku ends, the watchdog kills what is still listed (`kill -KILL -- -<pgid>`,
+  `pkill -KILL -s <sid>`) and exits. **Decision**: a pipe rather than kqueue `NOTE_EXIT` or a
+  helper binary: the same code on Linux and macOS, nothing to ship or sign, and it is never on
+  the start-up path. A watchdog that was killed is started again on the next tree, with the
+  whole list.
+- **Linux**, in addition: `PR_SET_PDEATHSIG = SIGKILL` on every root (in `pre_exec`, with a
+  check that Baku did not die before it), in case the watchdog itself was killed. The signal
+  follows the **thread** that spawned the child, not the process, so roots are spawned by one
+  `process-spawner` thread that lives as long as Baku: a root spawned by a Tokio blocking thread
+  would be killed when that thread retires after 10 s idle.
+- **Terminals** (`src-tauri/src/terminal.rs`): closing a terminal (or its tab) hangs up its
+  session, then kills what is left after 500 ms (a `nohup` job included), off the UI thread.
+  Closing the PTY alone was not enough: a job that ignores `SIGHUP`, or one in another process
+  group, kept running. On Unix, an abrupt end of Baku also hangs up the PTY (the kernel signals
+  the session) and the watchdog kills the session.
+- **Managers**: tasks and builds (`process.rs`; plugin processes, CodeQL / Sonar scanners and
+  NuGet restores run as tasks), test listings (`testing/listing.rs`, killed on time-out),
+  language servers (`lsp/server.rs`: `shutdown`, then `exit`, two seconds each at most, then the
+  tree: tsserver under typescript-language-server, the Angular server's own), the workspace host
+  (`dotnet/host.rs`), debug adapters (`dap/session.rs`: netcoredbg and its debuggee, js-debug
+  with its Node targets and browser; what an adapter leaves when it ends is killed with it),
+  plugin native sides (`plugins/native.rs`). Short commands that Baku waits for at once
+  (`node --version`, `ps`, the SDK list of `dotnet`) are left as they are; Loginu, opened from
+  the logs, and the installer started by the updater are meant to outlive Baku: not trees.
+- **Exit** (`src-tauri/src/lib.rs`, `RunEvent::Exit`): reached on every exit route Tauri
+  handles (last window closed, Cmd+Q, menu or Dock Quit, `app.exit` of the updater; a second
+  launch is handed to the running instance by the single-instance plugin and exits before
+  starting anything). The managers stop **together** (`std::thread::scope`), so the wait is the
+  longest graceful stop, not their sum: hosts, watchers, **terminals** (they were not stopped
+  before #59), tasks (`stop_all` now waits for the `SIGKILL` itself, which a thread left alone
+  lost when Baku exited), log files, language servers, debug sessions, plugins.
+- **Tests** (`crates/baku-core/tests/process_lifetime.rs`, Unix, in the default run, about
+  2 s): each manager starts a fake child that starts a grandchild
+  (`tests/fixtures/lifetime/fake-server.sh` answers JSON-RPC and DAP), is stopped or dropped,
+  and no pid of the tree may survive; a task ignoring `SIGTERM` is killed by `stop_all`, one
+  whose child left the group (`setsid`, Linux) too; a task that ends by itself releases its
+  leftovers; the test binary re-runs itself as a helper holding
+  a tree and is killed with `SIGKILL` (the watchdog kills the tree; on Linux, without the
+  watchdog, the root still dies by its death signal). The debug adapter (`dap::session`) and
+  the terminals (`src-tauri`, a `set -m` job ignoring `SIGHUP`) have the same tests next to
+  their code; the plugin native side's is in `plugins/native.rs`.
+
+**Manual checks** (no CI runs them; after a change to `lifetime.rs`, `terminal.rs` or the exit
+handler). Open a workspace with a .NET project and an Angular or Vite project, then start: a
+terminal running `npm start` plus a second one running `ping -t localhost` (Windows) or
+`nohup sleep 600 &` (macOS), the `ng serve` task, a .NET build, a C# and a TypeScript file
+(Roslyn, typescript-language-server and tsserver), a .NET debug session and a JavaScript one
+that opens Chrome. Note the processes: Task Manager › Details with the "Command line" column
+(Windows), `ps -axo pid,ppid,pgid,command` (macOS). Then check that none of them remains:
+
+1. after closing the window (Windows) / Cmd+Q, menu Baku › Quit and Dock › Quit (macOS);
+2. after ending Baku abruptly: Task Manager › End task, then End process tree on another run
+   (Windows); `kill -9 <pid of Baku>` and Activity Monitor › Force Quit (macOS);
+3. after an update installed from Settings (Windows: the installer must still run and restart
+   Baku);
+4. Windows only: Baku started from Windows Terminal, closed: the terminal's own processes
+   survive, Baku's do not; and logging off with Baku open.
 
 ## Structured logs (issue #57)
 
