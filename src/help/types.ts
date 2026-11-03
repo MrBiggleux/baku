@@ -28,6 +28,8 @@ export const HELP_TOPICS = [
   'netfx',
   'debug',
   'tests',
+  // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
+  'integrations',
   'commands',
   'appearance',
   'shortcuts',
@@ -59,6 +61,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   netfx: 'use',
   debug: 'use',
   tests: 'use',
+  integrations: 'use',
   commands: 'use',
   appearance: 'configure',
   shortcuts: 'reference',

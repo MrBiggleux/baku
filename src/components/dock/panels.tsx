@@ -8,6 +8,9 @@ import {
   Layers,
   SquareChevronRight,
   Variable,
+  BookOpen,
+  GitPullRequest,
+  Ticket,
   FolderTree,
   ListTodo,
   ListTree,
@@ -63,6 +66,17 @@ const TestsPanel = lazyPanel(() =>
   import('../tests/TestsPanel').then((m) => ({ default: m.TestsPanel })),
 );
 
+// Integrations (issue #49): Jira, GitHub, Confluence, loaded when first shown.
+const JiraPanel = lazyPanel(() =>
+  import('../connectors/JiraPanel').then((m) => ({ default: m.JiraPanel })),
+);
+const GitHubPanel = lazyPanel(() =>
+  import('../connectors/GitHubPanel').then((m) => ({ default: m.GitHubPanel })),
+);
+const ConfluencePanel = lazyPanel(() =>
+  import('../connectors/ConfluencePanel').then((m) => ({ default: m.ConfluencePanel })),
+);
+
 /** Props of a panel component. */
 export interface PanelProps {
   id: PanelId;
@@ -108,4 +122,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
     icon: SquareChevronRight,
     component: DebugConsolePanel,
   },
+  jira: { titleKey: 'dock.panels.jira', icon: Ticket, component: JiraPanel },
+  github: { titleKey: 'dock.panels.github', icon: GitPullRequest, component: GitHubPanel },
+  confluence: { titleKey: 'dock.panels.confluence', icon: BookOpen, component: ConfluencePanel },
 };

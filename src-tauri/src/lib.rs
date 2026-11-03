@@ -2,6 +2,7 @@
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
 mod commands;
+mod connectors;
 mod debug;
 mod dotnet_host;
 mod lsp;
@@ -63,6 +64,8 @@ pub fn run() {
             app.manage(process::state(app.handle()));
             // Folders attached to the workspaces (issue #38), in the application data.
             app.manage(commands::attached_store(app.handle()));
+            // Jira, Confluence, GitHub and webhooks (issue #49): built on first use.
+            app.manage(connectors::state(app.handle()));
             show_main(app.handle());
             Ok(())
         })
@@ -154,7 +157,42 @@ pub fn run() {
             testing::tests_discover,
             testing::tests_list,
             testing::tests_command,
-            testing::tests_results
+            testing::tests_results,
+            // Jira, Confluence, GitHub and webhooks through the Bestiaire kit (connectors/, #49).
+            connectors::connectors_state,
+            connectors::connectors_get_config,
+            connectors::connectors_set_config,
+            connectors::jira_test,
+            connectors::jira_my_issues,
+            connectors::jira_query,
+            connectors::jira_search,
+            connectors::jira_issue,
+            connectors::jira_issues,
+            connectors::jira_filters,
+            connectors::confluence_test,
+            connectors::confluence_search,
+            connectors::confluence_favourites,
+            connectors::confluence_resolve,
+            connectors::github_test,
+            connectors::github_login_start,
+            connectors::github_login_wait,
+            connectors::github_login_cancel,
+            connectors::github_repositories,
+            connectors::github_issues,
+            connectors::github_issue,
+            connectors::github_create_issue,
+            connectors::github_comment_issue,
+            connectors::github_pull_requests,
+            connectors::github_pull_request,
+            connectors::github_reply_thread,
+            connectors::github_resolve_thread,
+            connectors::github_workflow_runs,
+            connectors::github_run_jobs,
+            connectors::github_job_log,
+            connectors::repo::git_repo_info,
+            connectors::webhooks::webhooks_get,
+            connectors::webhooks::webhooks_set,
+            connectors::webhooks::webhooks_send
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")

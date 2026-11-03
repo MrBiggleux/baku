@@ -10,6 +10,7 @@ import './styles/settings.css';
 import './styles/updates.css';
 import { startFsWatch } from './store/fsWatch';
 import { restoreTabs, seedDemoRecent } from './store/workspace';
+import { startIntegrations } from './store/integrations';
 
 // Demo mode (browser): the simulated workspaces appear as recent ones.
 void seedDemoRecent();
@@ -17,6 +18,8 @@ void seedDemoRecent();
 restoreTabs();
 // Live sync with the file system: one watcher per workspace tab.
 startFsWatch();
+// Integrations (issue #49): only what is turned on (the webhook notifier), loaded lazily.
+startIntegrations();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,4 +1,5 @@
 import type { HelpContent } from './types';
+import { en as integrations } from './integrations';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -924,6 +925,7 @@ export const en: HelpContent = {
         },
       ],
     },
+    integrations,
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

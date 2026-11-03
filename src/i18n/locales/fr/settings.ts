@@ -6,6 +6,7 @@ export const settings = {
     appearance: 'Apparence',
     keymap: 'Raccourcis clavier',
     accessibility: 'Accessibilité',
+    integrations: 'Intégrations',
     about: 'À propos',
   },
   workspaces: 'Espaces de travail',

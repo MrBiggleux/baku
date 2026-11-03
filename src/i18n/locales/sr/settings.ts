@@ -7,6 +7,7 @@ export const settings: Messages['settings'] = {
     appearance: 'Izgled',
     keymap: 'Prečice tastature',
     accessibility: 'Pristupačnost',
+    integrations: 'Integracije',
     about: 'O programu',
   },
   workspaces: 'Radni prostori',
