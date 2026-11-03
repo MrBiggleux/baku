@@ -62,6 +62,7 @@ import { useNewFile } from '../../store/newFile';
 import { useProjectDialogs } from '../../store/projectDialogs';
 import { nugetMenuItems } from '../nuget/nugetMenu';
 import { retargetMenuItem } from '../retarget/retargetMenu';
+import { diagramMenuItems } from '../diagrams/diagramMenu';
 import { useWorkspace } from '../../store/workspace';
 
 const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
@@ -268,6 +269,8 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         editable(tabId) && addEntries(tabId, t, ''),
         ...nugetMenuItems(tabId, row, t),
         ...retargetMenuItem(tabId, t),
+        // Diagrams (issue #54).
+        ...diagramMenuItems(tabId, row, t),
         kind === 'sln' && {
           label: t('dotnet.solution.menu.migrate'),
           icon: <Repeat size={ICON} />,
@@ -293,6 +296,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         pasteEntry(path),
         '-',
         ...placeEntries(path),
+        ...diagramMenuItems(tabId, row, t),
         reveal(path),
         '-',
         ...paths(path),
@@ -367,6 +371,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...(row.projectKind && isEvaluable(row.projectKind)
           ? [...nugetMenuItems(tabId, row, t), ...retargetMenuItem(tabId, t, path)]
           : []),
+        ...diagramMenuItems(tabId, row, t),
         row.projectKind &&
           isEvaluable(row.projectKind) && {
             label: t('explorer.menu.properties'),
@@ -382,6 +387,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...editing(row, path),
         '-',
         ...placeEntries(path),
+        ...diagramMenuItems(tabId, row, t),
         reveal(path),
         '-',
         ...paths(path),
@@ -396,6 +402,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             useEditors.getState().open(tabId, path, { pin: true, focus: true });
           },
         },
+        ...diagramMenuItems(tabId, row, t),
         '-',
         ...editing(row, path),
         '-',

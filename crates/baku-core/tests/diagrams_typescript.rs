@@ -3,7 +3,8 @@
 //! server has no type hierarchy, the fallback of `src/lib/diagrams/classes.ts`: document symbols,
 //! `implementation` of a base type (its subtypes) and `definition` of a name of an `extends`
 //! clause (its supertype). Item parameters are sent back with the `path` the engine adds, as the
-//! UI does.
+//! UI does. With `BAKU_RECORD_DIAGRAMS=<file>`, the answers are written there (the fixture of
+//! `src/lib/diagrams/classes.test.ts` and `usages.test.ts`).
 //!
 //! Skipped unless the tools are in `BAKU_TOOLS_DIR` (see tests/typescript.rs); timings printed
 //! with `-- --nocapture` and recorded in docs/performance.md:
@@ -154,6 +155,7 @@ fn typescript_answers_the_diagram_requests() {
     let manager = LspManager::new(HashMap::from([("typescript".to_owned(), starter)]), sink);
     let cancel = AtomicBool::new(false);
     let timings = Mutex::new(Vec::<(String, f64)>::new());
+    let recorded = Mutex::new(Vec::<Value>::new());
     let request = |file: Option<&str>, method: &str, params: Value| {
         let start = Instant::now();
         let answer = manager
@@ -163,10 +165,16 @@ fn typescript_answers_the_diagram_requests() {
                 file,
                 file.map(|_| 1),
                 method,
-                params,
+                params.clone(),
                 &cancel,
             )
             .unwrap();
+        recorded.lock().unwrap().push(json!({
+            "file": file,
+            "method": method,
+            "params": params,
+            "answer": answer.clone(),
+        }));
         timings
             .lock()
             .unwrap()
@@ -185,12 +193,21 @@ fn typescript_answers_the_diagram_requests() {
     assert!(capabilities.get("typeHierarchyProvider").is_none());
 
     // Class diagram fallback: the types of a file…
-    let symbols = request(Some("src/shapes.ts"), "textDocument/documentSymbol", json!({}));
+    let symbols = request(
+        Some("src/shapes.ts"),
+        "textDocument/documentSymbol",
+        json!({}),
+    );
     let mut types: Vec<(String, u64)> = symbols
         .as_array()
         .unwrap()
         .iter()
-        .map(|s| (s["name"].as_str().unwrap().to_owned(), s["kind"].as_u64().unwrap()))
+        .map(|s| {
+            (
+                s["name"].as_str().unwrap().to_owned(),
+                s["kind"].as_u64().unwrap(),
+            )
+        })
         .collect();
     types.sort();
     // Class 5, interface 11.
@@ -261,7 +278,10 @@ fn typescript_answers_the_diagram_requests() {
     );
     let called = names(&calls, "to");
     assert!(called.contains(&"total".to_owned()), "{calls}");
-    assert!(called.iter().any(|n| n == "Circle" || n == "constructor"), "{calls}");
+    assert!(
+        called.iter().any(|n| n == "Circle" || n == "constructor"),
+        "{calls}"
+    );
     // References of `area` in the interface: its implementations and its calls.
     let references = request(
         Some("src/shapes.ts"),
@@ -278,11 +298,40 @@ fn typescript_answers_the_diagram_requests() {
         "{references}"
     );
 
+    // What the class diagram asks in the UI's replayed test: the definition of every base name
+    // of shapes.ts, the implementations of every type, the symbols of main.ts.
+    for (line, character) in [(4, 38), (9, 28), (14, 28)] {
+        let answer = request(
+            Some("src/shapes.ts"),
+            "textDocument/definition",
+            json!({ "position": { "line": line, "character": character } }),
+        );
+        assert!(!paths_and_lines(&answer).is_empty(), "{answer}");
+    }
+    for (line, character) in [(0, 17), (4, 22), (9, 13), (14, 13)] {
+        request(
+            Some("src/shapes.ts"),
+            "textDocument/implementation",
+            json!({ "position": { "line": line, "character": character } }),
+        );
+    }
+    request(
+        Some("src/main.ts"),
+        "textDocument/documentSymbol",
+        json!({}),
+    );
+
     let timings = timings.into_inner().unwrap();
     let text: Vec<String> = timings
         .iter()
         .map(|(method, ms)| format!("{method} {ms:.0} ms"))
         .collect();
     eprintln!("typescript-language-server diagrams: {}", text.join(", "));
+    // The answers, for the replayed test of the UI (src/lib/diagrams/fixtures/typescript.json).
+    if let Some(out) = std::env::var_os("BAKU_RECORD_DIAGRAMS") {
+        let record = json!({ "files": { "src/shapes.ts": SHAPES, "src/main.ts": MAIN },
+            "capabilities": { "callHierarchyProvider": true }, "requests": recorded.into_inner().unwrap() });
+        std::fs::write(out, serde_json::to_string_pretty(&record).unwrap()).unwrap();
+    }
     manager.stop_all();
 }

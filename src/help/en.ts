@@ -513,6 +513,46 @@ export const en: HelpContent = {
         },
       ],
     },
+    diagrams: {
+      title: 'Diagrams',
+      summary:
+        'Project dependencies, class diagrams and usages, explored with the keyboard or the mouse, and exported.',
+      keywords:
+        'diagram graph dependencies projects references cycle classes uml inheritance interface association calls usages callers hierarchy mermaid plantuml svg png export',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Three diagrams, shown in a window that can be maximised: right-click in the explorer (the solution, a project, a folder, a file), in the editor (**Show class diagram**, **Show usages diagram**) or in the palette ({key:commandPalette}, “Diagram: …”).',
+        },
+        { type: 'h', text: 'The three diagrams' },
+        {
+          type: 'list',
+          items: [
+            '**Project dependencies**: the references between the projects, read from their files, then refined by the MSBuild evaluation (target frameworks on each project). **Cycles** are flagged in red. Options: NuGet and npm packages, attached folders, a solution folder filter, and **highlight** the dependencies or the dependents of the chosen project.',
+            '**Class diagram** of a file, a folder, a project or the type at the cursor: the types with their members (visibility `+ # ~ -`, static underlined, abstract in italics), inheritance, implemented interfaces and associations (field and property types). **Add a type…** brings in another one.',
+            '**Usages** of the member at the cursor: its callers on the left, what it calls on the right, grouped by type and by project. The **+** of a node (or the **I** and **O** keys) shows the next level.',
+          ],
+        },
+        { type: 'h', text: 'Moving around' },
+        {
+          type: 'list',
+          items: [
+            'Drag the background to move the view, wheel to scroll, **Ctrl** + wheel to zoom; the overview at the bottom right shows where you are.',
+            'With the keyboard: **Tab** enters the diagram, the **arrows** go to the next node, **Enter** opens the code, **Space** selects, **+**, **-** and **0** zoom or fit, **Shift** + arrows move the view.',
+            'A click on a node or a relation shows its details on the right: members, relations, places in the code. A double click opens the code.',
+            'The **List** view shows the same graph as an accessible tree: each item and its relations.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Export**: SVG or PNG image (in the colours of the theme), Mermaid text (in a Markdown file the preview draws) or PlantUML, saved or copied.',
+        },
+        {
+          type: 'tip',
+          text: 'Class and usage diagrams come from the language servers (Roslyn for C#, TypeScript): they wait until the server has loaded the projects. A very big graph folds its biggest groups; a click on a folded group unfolds it.',
+        },
+      ],
+    },
     markdown: {
       title: 'Markdown preview',
       summary: 'The formatted document next to its source, or alone to read it.',

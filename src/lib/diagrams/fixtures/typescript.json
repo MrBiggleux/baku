@@ -1,0 +1,1352 @@
+{
+  "files": {
+    "src/shapes.ts": "export interface Shape {\n  area(): number;\n}\n\nexport abstract class Base implements Shape {\n  abstract area(): number;\n  describe(): string { return `${this.area()}`; }\n}\n\nexport class Circle extends Base {\n  constructor(private radius: number) { super(); }\n  area(): number { return Math.PI * this.radius ** 2; }\n}\n\nexport class Square extends Base {\n  side = 2;\n  area(): number { return this.side * this.side; }\n}\n",
+    "src/main.ts": "import { Circle, Square, type Shape } from './shapes';\n\nexport function total(shapes: Shape[]): number {\n  return shapes.reduce((sum, s) => sum + s.area(), 0);\n}\n\nexport function run(): number {\n  return total([new Circle(1), new Square()]);\n}\n"
+  },
+  "capabilities": {
+    "callHierarchyProvider": true
+  },
+  "requests": [
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/documentSymbol",
+      "params": {},
+      "answer": [
+        {
+          "name": "Base",
+          "detail": "",
+          "kind": 5,
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 0
+            },
+            "end": {
+              "line": 7,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 4,
+              "character": 22
+            },
+            "end": {
+              "line": 4,
+              "character": 26
+            }
+          },
+          "children": [
+            {
+              "name": "area",
+              "detail": "",
+              "kind": 6,
+              "range": {
+                "start": {
+                  "line": 5,
+                  "character": 2
+                },
+                "end": {
+                  "line": 5,
+                  "character": 26
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 5,
+                  "character": 11
+                },
+                "end": {
+                  "line": 5,
+                  "character": 15
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "describe",
+              "detail": "",
+              "kind": 6,
+              "range": {
+                "start": {
+                  "line": 6,
+                  "character": 2
+                },
+                "end": {
+                  "line": 6,
+                  "character": 49
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 6,
+                  "character": 2
+                },
+                "end": {
+                  "line": 6,
+                  "character": 10
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "Circle",
+          "detail": "",
+          "kind": 5,
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 0
+            },
+            "end": {
+              "line": 12,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 13
+            },
+            "end": {
+              "line": 9,
+              "character": 19
+            }
+          },
+          "children": [
+            {
+              "name": "constructor",
+              "detail": "",
+              "kind": 9,
+              "range": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 10,
+                  "character": 50
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 10,
+                  "character": 50
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "area",
+              "detail": "",
+              "kind": 6,
+              "range": {
+                "start": {
+                  "line": 11,
+                  "character": 2
+                },
+                "end": {
+                  "line": 11,
+                  "character": 55
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 11,
+                  "character": 2
+                },
+                "end": {
+                  "line": 11,
+                  "character": 6
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "radius",
+              "detail": "",
+              "kind": 7,
+              "range": {
+                "start": {
+                  "line": 10,
+                  "character": 14
+                },
+                "end": {
+                  "line": 10,
+                  "character": 36
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 10,
+                  "character": 22
+                },
+                "end": {
+                  "line": 10,
+                  "character": 28
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "Shape",
+          "detail": "",
+          "kind": 11,
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 0
+            },
+            "end": {
+              "line": 2,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 0,
+              "character": 17
+            },
+            "end": {
+              "line": 0,
+              "character": 22
+            }
+          },
+          "children": [
+            {
+              "name": "area",
+              "detail": "",
+              "kind": 6,
+              "range": {
+                "start": {
+                  "line": 1,
+                  "character": 2
+                },
+                "end": {
+                  "line": 1,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 1,
+                  "character": 2
+                },
+                "end": {
+                  "line": 1,
+                  "character": 6
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "Square",
+          "detail": "",
+          "kind": 5,
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 0
+            },
+            "end": {
+              "line": 17,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 13
+            },
+            "end": {
+              "line": 14,
+              "character": 19
+            }
+          },
+          "children": [
+            {
+              "name": "area",
+              "detail": "",
+              "kind": 6,
+              "range": {
+                "start": {
+                  "line": 16,
+                  "character": 2
+                },
+                "end": {
+                  "line": 16,
+                  "character": 50
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 16,
+                  "character": 2
+                },
+                "end": {
+                  "line": 16,
+                  "character": 6
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "side",
+              "detail": "",
+              "kind": 7,
+              "range": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 15,
+                  "character": 11
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 15,
+                  "character": 6
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/implementation",
+      "params": {
+        "position": {
+          "line": 4,
+          "character": 22
+        }
+      },
+      "answer": [
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 22
+            },
+            "end": {
+              "line": 4,
+              "character": 26
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 13
+            },
+            "end": {
+              "line": 9,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 13
+            },
+            "end": {
+              "line": 14,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/definition",
+      "params": {
+        "position": {
+          "line": 9,
+          "character": 29
+        }
+      },
+      "answer": [
+        {
+          "originSelectionRange": {
+            "start": {
+              "line": 9,
+              "character": 28
+            },
+            "end": {
+              "line": 9,
+              "character": 32
+            }
+          },
+          "targetRange": {
+            "start": {
+              "line": 4,
+              "character": 0
+            },
+            "end": {
+              "line": 7,
+              "character": 1
+            }
+          },
+          "targetUri": "file:///work/shapes/src/shapes.ts",
+          "targetSelectionRange": {
+            "start": {
+              "line": 4,
+              "character": 22
+            },
+            "end": {
+              "line": 4,
+              "character": 26
+            }
+          },
+          "targetPath": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/main.ts",
+      "method": "textDocument/prepareCallHierarchy",
+      "params": {
+        "position": {
+          "line": 2,
+          "character": 17
+        }
+      },
+      "answer": [
+        {
+          "kind": 12,
+          "name": "total",
+          "detail": "",
+          "uri": "file:///work/shapes/src/main.ts",
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 0
+            },
+            "end": {
+              "line": 4,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 2,
+              "character": 16
+            },
+            "end": {
+              "line": 2,
+              "character": 21
+            }
+          },
+          "path": "src/main.ts"
+        }
+      ]
+    },
+    {
+      "file": null,
+      "method": "callHierarchy/incomingCalls",
+      "params": {
+        "item": {
+          "kind": 12,
+          "name": "total",
+          "detail": "",
+          "uri": "file:///work/shapes/src/main.ts",
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 0
+            },
+            "end": {
+              "line": 4,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 2,
+              "character": 16
+            },
+            "end": {
+              "line": 2,
+              "character": 21
+            }
+          },
+          "path": "src/main.ts"
+        }
+      },
+      "answer": [
+        {
+          "from": {
+            "kind": 12,
+            "name": "run",
+            "detail": "",
+            "uri": "file:///work/shapes/src/main.ts",
+            "range": {
+              "start": {
+                "line": 6,
+                "character": 0
+              },
+              "end": {
+                "line": 8,
+                "character": 1
+              }
+            },
+            "selectionRange": {
+              "start": {
+                "line": 6,
+                "character": 16
+              },
+              "end": {
+                "line": 6,
+                "character": 19
+              }
+            },
+            "path": "src/main.ts"
+          },
+          "fromRanges": [
+            {
+              "start": {
+                "line": 7,
+                "character": 9
+              },
+              "end": {
+                "line": 7,
+                "character": 14
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": null,
+      "method": "callHierarchy/outgoingCalls",
+      "params": {
+        "item": {
+          "kind": 12,
+          "name": "total",
+          "detail": "",
+          "uri": "file:///work/shapes/src/main.ts",
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 0
+            },
+            "end": {
+              "line": 4,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 2,
+              "character": 16
+            },
+            "end": {
+              "line": 2,
+              "character": 21
+            }
+          },
+          "path": "src/main.ts"
+        }
+      },
+      "answer": [
+        {
+          "to": {
+            "kind": 6,
+            "name": "reduce",
+            "detail": "",
+            "uri": "file:///opt/baku/tools/typescript/6.0.3/lib/lib.es5.d.ts",
+            "range": {
+              "start": {
+                "line": 1480,
+                "character": 4
+              },
+              "end": {
+                "line": 1485,
+                "character": 102
+              }
+            },
+            "selectionRange": {
+              "start": {
+                "line": 1485,
+                "character": 4
+              },
+              "end": {
+                "line": 1485,
+                "character": 10
+              }
+            },
+            "path": "/opt/baku/tools/typescript/6.0.3/lib/lib.es5.d.ts"
+          },
+          "fromRanges": [
+            {
+              "start": {
+                "line": 3,
+                "character": 9
+              },
+              "end": {
+                "line": 3,
+                "character": 22
+              }
+            },
+            {
+              "start": {
+                "line": 3,
+                "character": 9
+              },
+              "end": {
+                "line": 3,
+                "character": 22
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "kind": 6,
+            "name": "area",
+            "detail": "",
+            "uri": "file:///work/shapes/src/shapes.ts",
+            "range": {
+              "start": {
+                "line": 1,
+                "character": 2
+              },
+              "end": {
+                "line": 1,
+                "character": 17
+              }
+            },
+            "selectionRange": {
+              "start": {
+                "line": 1,
+                "character": 2
+              },
+              "end": {
+                "line": 1,
+                "character": 6
+              }
+            },
+            "path": "src/shapes.ts"
+          },
+          "fromRanges": [
+            {
+              "start": {
+                "line": 3,
+                "character": 41
+              },
+              "end": {
+                "line": 3,
+                "character": 47
+              }
+            },
+            {
+              "start": {
+                "line": 3,
+                "character": 41
+              },
+              "end": {
+                "line": 3,
+                "character": 47
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "src/main.ts",
+      "method": "textDocument/prepareCallHierarchy",
+      "params": {
+        "position": {
+          "line": 6,
+          "character": 17
+        }
+      },
+      "answer": [
+        {
+          "kind": 12,
+          "name": "run",
+          "detail": "",
+          "uri": "file:///work/shapes/src/main.ts",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 0
+            },
+            "end": {
+              "line": 8,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 16
+            },
+            "end": {
+              "line": 6,
+              "character": 19
+            }
+          },
+          "path": "src/main.ts"
+        }
+      ]
+    },
+    {
+      "file": null,
+      "method": "callHierarchy/outgoingCalls",
+      "params": {
+        "item": {
+          "kind": 12,
+          "name": "run",
+          "detail": "",
+          "uri": "file:///work/shapes/src/main.ts",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 0
+            },
+            "end": {
+              "line": 8,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 16
+            },
+            "end": {
+              "line": 6,
+              "character": 19
+            }
+          },
+          "path": "src/main.ts"
+        }
+      },
+      "answer": [
+        {
+          "to": {
+            "kind": 12,
+            "name": "total",
+            "detail": "",
+            "uri": "file:///work/shapes/src/main.ts",
+            "range": {
+              "start": {
+                "line": 2,
+                "character": 0
+              },
+              "end": {
+                "line": 4,
+                "character": 1
+              }
+            },
+            "selectionRange": {
+              "start": {
+                "line": 2,
+                "character": 16
+              },
+              "end": {
+                "line": 2,
+                "character": 21
+              }
+            },
+            "path": "src/main.ts"
+          },
+          "fromRanges": [
+            {
+              "start": {
+                "line": 7,
+                "character": 9
+              },
+              "end": {
+                "line": 7,
+                "character": 14
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "kind": 5,
+            "name": "Circle",
+            "detail": "",
+            "uri": "file:///work/shapes/src/shapes.ts",
+            "range": {
+              "start": {
+                "line": 9,
+                "character": 0
+              },
+              "end": {
+                "line": 12,
+                "character": 1
+              }
+            },
+            "selectionRange": {
+              "start": {
+                "line": 9,
+                "character": 13
+              },
+              "end": {
+                "line": 9,
+                "character": 19
+              }
+            },
+            "path": "src/shapes.ts"
+          },
+          "fromRanges": [
+            {
+              "start": {
+                "line": 7,
+                "character": 20
+              },
+              "end": {
+                "line": 7,
+                "character": 26
+              }
+            }
+          ]
+        },
+        {
+          "to": {
+            "kind": 5,
+            "name": "Square",
+            "detail": "",
+            "uri": "file:///work/shapes/src/shapes.ts",
+            "range": {
+              "start": {
+                "line": 14,
+                "character": 0
+              },
+              "end": {
+                "line": 17,
+                "character": 1
+              }
+            },
+            "selectionRange": {
+              "start": {
+                "line": 14,
+                "character": 13
+              },
+              "end": {
+                "line": 14,
+                "character": 19
+              }
+            },
+            "path": "src/shapes.ts"
+          },
+          "fromRanges": [
+            {
+              "start": {
+                "line": 7,
+                "character": 35
+              },
+              "end": {
+                "line": 7,
+                "character": 41
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/references",
+      "params": {
+        "position": {
+          "line": 1,
+          "character": 3
+        },
+        "context": {
+          "includeDeclaration": false
+        }
+      },
+      "answer": [
+        {
+          "uri": "file:///work/shapes/src/main.ts",
+          "range": {
+            "start": {
+              "line": 3,
+              "character": 43
+            },
+            "end": {
+              "line": 3,
+              "character": 47
+            }
+          },
+          "path": "src/main.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 5,
+              "character": 11
+            },
+            "end": {
+              "line": 5,
+              "character": 15
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 38
+            },
+            "end": {
+              "line": 6,
+              "character": 42
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 11,
+              "character": 2
+            },
+            "end": {
+              "line": 11,
+              "character": 6
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 16,
+              "character": 2
+            },
+            "end": {
+              "line": 16,
+              "character": 6
+            }
+          },
+          "path": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/definition",
+      "params": {
+        "position": {
+          "line": 4,
+          "character": 38
+        }
+      },
+      "answer": [
+        {
+          "originSelectionRange": {
+            "start": {
+              "line": 4,
+              "character": 38
+            },
+            "end": {
+              "line": 4,
+              "character": 43
+            }
+          },
+          "targetRange": {
+            "start": {
+              "line": 0,
+              "character": 0
+            },
+            "end": {
+              "line": 2,
+              "character": 1
+            }
+          },
+          "targetUri": "file:///work/shapes/src/shapes.ts",
+          "targetSelectionRange": {
+            "start": {
+              "line": 0,
+              "character": 17
+            },
+            "end": {
+              "line": 0,
+              "character": 22
+            }
+          },
+          "targetPath": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/definition",
+      "params": {
+        "position": {
+          "line": 9,
+          "character": 28
+        }
+      },
+      "answer": [
+        {
+          "originSelectionRange": {
+            "start": {
+              "line": 9,
+              "character": 28
+            },
+            "end": {
+              "line": 9,
+              "character": 32
+            }
+          },
+          "targetRange": {
+            "start": {
+              "line": 4,
+              "character": 0
+            },
+            "end": {
+              "line": 7,
+              "character": 1
+            }
+          },
+          "targetUri": "file:///work/shapes/src/shapes.ts",
+          "targetSelectionRange": {
+            "start": {
+              "line": 4,
+              "character": 22
+            },
+            "end": {
+              "line": 4,
+              "character": 26
+            }
+          },
+          "targetPath": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/definition",
+      "params": {
+        "position": {
+          "line": 14,
+          "character": 28
+        }
+      },
+      "answer": [
+        {
+          "originSelectionRange": {
+            "start": {
+              "line": 14,
+              "character": 28
+            },
+            "end": {
+              "line": 14,
+              "character": 32
+            }
+          },
+          "targetRange": {
+            "start": {
+              "line": 4,
+              "character": 0
+            },
+            "end": {
+              "line": 7,
+              "character": 1
+            }
+          },
+          "targetUri": "file:///work/shapes/src/shapes.ts",
+          "targetSelectionRange": {
+            "start": {
+              "line": 4,
+              "character": 22
+            },
+            "end": {
+              "line": 4,
+              "character": 26
+            }
+          },
+          "targetPath": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/implementation",
+      "params": {
+        "position": {
+          "line": 0,
+          "character": 17
+        }
+      },
+      "answer": [
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 22
+            },
+            "end": {
+              "line": 4,
+              "character": 26
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 13
+            },
+            "end": {
+              "line": 9,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 13
+            },
+            "end": {
+              "line": 14,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/implementation",
+      "params": {
+        "position": {
+          "line": 4,
+          "character": 22
+        }
+      },
+      "answer": [
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 22
+            },
+            "end": {
+              "line": 4,
+              "character": 26
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 13
+            },
+            "end": {
+              "line": 9,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        },
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 13
+            },
+            "end": {
+              "line": 14,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/implementation",
+      "params": {
+        "position": {
+          "line": 9,
+          "character": 13
+        }
+      },
+      "answer": [
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 13
+            },
+            "end": {
+              "line": 9,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/shapes.ts",
+      "method": "textDocument/implementation",
+      "params": {
+        "position": {
+          "line": 14,
+          "character": 13
+        }
+      },
+      "answer": [
+        {
+          "uri": "file:///work/shapes/src/shapes.ts",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 13
+            },
+            "end": {
+              "line": 14,
+              "character": 19
+            }
+          },
+          "path": "src/shapes.ts"
+        }
+      ]
+    },
+    {
+      "file": "src/main.ts",
+      "method": "textDocument/documentSymbol",
+      "params": {},
+      "answer": [
+        {
+          "name": "run",
+          "detail": "",
+          "kind": 12,
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 0
+            },
+            "end": {
+              "line": 8,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 16
+            },
+            "end": {
+              "line": 6,
+              "character": 19
+            }
+          },
+          "children": []
+        },
+        {
+          "name": "total",
+          "detail": "",
+          "kind": 12,
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 0
+            },
+            "end": {
+              "line": 4,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 2,
+              "character": 16
+            },
+            "end": {
+              "line": 2,
+              "character": 21
+            }
+          },
+          "children": [
+            {
+              "name": "shapes.reduce() callback",
+              "detail": "",
+              "kind": 12,
+              "range": {
+                "start": {
+                  "line": 3,
+                  "character": 23
+                },
+                "end": {
+                  "line": 3,
+                  "character": 49
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 3,
+                  "character": 23
+                },
+                "end": {
+                  "line": 3,
+                  "character": 49
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

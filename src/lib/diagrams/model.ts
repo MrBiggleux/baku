@@ -73,13 +73,7 @@ export interface DiagramNode {
 }
 
 export type EdgeKind =
-  | 'reference'
-  | 'package'
-  | 'inherits'
-  | 'implements'
-  | 'association'
-  | 'calls'
-  | 'references';
+  'reference' | 'package' | 'inherits' | 'implements' | 'association' | 'calls' | 'references';
 
 export interface DiagramEdge {
   id: string;

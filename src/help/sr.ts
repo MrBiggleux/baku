@@ -512,6 +512,46 @@ export const sr: HelpContent = {
         },
       ],
     },
+    diagrams: {
+      title: 'Dijagrami',
+      summary:
+        'Zavisnosti projekata, dijagrami klasa i upotreba, za istraživanje tastaturom ili mišem i za izvoz.',
+      keywords:
+        'dijagram graf zavisnosti projekti reference ciklus klase uml nasleđivanje interfejs asocijacija pozivi upotrebe hijerarhija mermaid plantuml svg png izvoz',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Tri dijagrama, u prozoru koji može da se uveća: desnim klikom u istraživaču (rešenje, projekat, fascikla, datoteka), u uređivaču (**Prikaži dijagram klasa**, **Prikaži dijagram upotreba**) ili u paleti ({key:commandPalette}, „Dijagram: …”).',
+        },
+        { type: 'h', text: 'Tri dijagrama' },
+        {
+          type: 'list',
+          items: [
+            '**Zavisnosti projekata**: reference između projekata, pročitane iz njihovih datoteka, pa precizirane MSBuild procenom (ciljni okviri na svakom projektu). **Ciklusi** su označeni crvenom bojom. Opcije: NuGet i npm paketi, pridružene fascikle, filter po fascikli rešenja i **isticanje** zavisnosti ili zavisnih projekata izabranog projekta.',
+            '**Dijagram klasa** datoteke, fascikle, projekta ili tipa pod kursorom: tipovi sa članovima (vidljivost `+ # ~ -`, statički podvučeni, apstraktni u kurzivu), nasleđivanje, implementirani interfejsi i asocijacije (tipovi polja i svojstava). **Dodaj tip…** dodaje još jedan.',
+            '**Upotrebe** člana pod kursorom: pozivaoci levo, ono što poziva desno, grupisano po tipu i projektu. **+** na čvoru (ili tasteri **I** i **O**) prikazuje sledeći nivo.',
+          ],
+        },
+        { type: 'h', text: 'Kretanje' },
+        {
+          type: 'list',
+          items: [
+            'Prevucite pozadinu da pomerite prikaz, točkić za pomeranje, **Ctrl** + točkić za zum; pregled dole desno pokazuje gde ste.',
+            'Tastaturom: **Tab** ulazi u dijagram, **strelice** idu na susedni čvor, **Enter** otvara kod, **Razmak** bira, **+**, **-** i **0** zumiraju ili uklapaju, **Shift** + strelice pomeraju prikaz.',
+            'Klik na čvor ili vezu prikazuje detalje desno: članove, veze, mesta u kodu. Dvostruki klik otvara kod.',
+            'Prikaz **Lista** prikazuje isti graf kao pristupačno stablo: svaki element i njegove veze.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Izvoz**: SVG ili PNG slika (u bojama teme), Mermaid tekst (u Markdown datoteci koju pregled crta) ili PlantUML, za čuvanje ili kopiranje.',
+        },
+        {
+          type: 'tip',
+          text: 'Dijagrami klasa i upotreba dolaze od jezičkih servera (Roslyn za C#, TypeScript): čekaju da server učita projekte. Veoma veliki graf skuplja najveće grupe; klik na skupljenu grupu je otvara.',
+        },
+      ],
+    },
     markdown: {
       title: 'Markdown pregled',
       summary: 'Formatiran dokument pored izvora, ili sam, za čitanje.',

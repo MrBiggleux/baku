@@ -516,6 +516,46 @@ export const fr: HelpContent = {
         },
       ],
     },
+    diagrams: {
+      title: 'Diagrammes',
+      summary:
+        'Dépendances des projets, diagrammes de classes et des utilisations, à explorer au clavier ou à la souris et à exporter.',
+      keywords:
+        'diagramme graphe dépendances projets références cycle classes uml héritage interface association appels utilisations hiérarchie mermaid plantuml svg png exporter',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Trois diagrammes, ouverts dans une fenêtre que l’on peut agrandir : par un clic droit dans l’explorateur (la solution, un projet, un dossier, un fichier), dans l’éditeur (**Afficher le diagramme de classes**, **Afficher le diagramme des utilisations**) ou dans la palette ({key:commandPalette}, « Diagramme : … »).',
+        },
+        { type: 'h', text: 'Les trois diagrammes' },
+        {
+          type: 'list',
+          items: [
+            '**Dépendances des projets** : les références entre les projets, lues dans leurs fichiers puis précisées par l’évaluation MSBuild (frameworks cibles sur chaque projet). Les **cycles** sont signalés en rouge. Options : paquets NuGet et npm, dossiers attachés, filtre par dossier de solution, et **surligner** les dépendances ou les dépendants du projet choisi.',
+            '**Diagramme de classes** d’un fichier, d’un dossier, d’un projet ou du type sous le curseur : les types avec leurs membres (visibilité `+ # ~ -`, statique souligné, abstrait en italique), l’héritage, les interfaces implémentées et les associations (types des champs et des propriétés). **Ajouter un type…** en complète un autre.',
+            '**Utilisations** du membre sous le curseur : ses appelants à gauche, ce qu’il appelle à droite, regroupés par type et par projet. Le **+** d’un nœud (ou les touches **I** et **O**) affiche le niveau suivant.',
+          ],
+        },
+        { type: 'h', text: 'Se déplacer' },
+        {
+          type: 'list',
+          items: [
+            'Glisser le fond pour déplacer la vue, molette pour défiler, **Ctrl** + molette pour zoomer ; la vue d’ensemble en bas à droite montre où l’on est.',
+            'Au clavier : **Tab** entre dans le diagramme, les **flèches** vont au nœud voisin, **Entrée** ouvre le code, **Espace** sélectionne, **+**, **-** et **0** zooment ou ajustent, **Maj** + flèches déplacent la vue.',
+            'Un clic sur un nœud ou une relation affiche ses détails à droite : membres, relations, emplacements dans le code. Un double clic ouvre le code.',
+            'La vue **Liste** présente le même graphe sous forme d’arbre accessible : chaque élément et ses relations.',
+          ],
+        },
+        {
+          type: 'p',
+          text: '**Exporter** : image SVG ou PNG (aux couleurs de la palette), texte Mermaid (dans un fichier Markdown que l’aperçu dessine) ou PlantUML, à enregistrer ou à copier.',
+        },
+        {
+          type: 'tip',
+          text: 'Les diagrammes de classes et des utilisations viennent des serveurs de langage (Roslyn pour C#, TypeScript) : ils attendent que le serveur ait chargé les projets. Un très grand graphe replie ses plus grands groupes ; un clic sur un groupe replié le déplie.',
+        },
+      ],
+    },
     markdown: {
       title: 'Aperçu Markdown',
       summary: 'Le document mis en forme à côté du source, ou seul pour le lire.',

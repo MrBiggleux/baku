@@ -60,6 +60,16 @@ export interface LspPort {
   text(path: string): Promise<string | null>;
 }
 
+/**
+ * The real port, registered by the editor's bridge when the editor chunk loads (the diagram
+ * window loads that chunk when no editor was shown yet): no static import of the editor here.
+ */
+let factory: ((tabId: string, root: string) => LspPort) | null = null;
+export function setPortFactory(next: (tabId: string, root: string) => LspPort) {
+  factory = next;
+}
+export const portFactory = () => factory;
+
 /** Thrown when the diagram was closed or asked again: the builders stop. */
 export class Cancelled extends Error {
   constructor() {
@@ -159,7 +169,12 @@ export const SK = {
   event: 24,
 } as const;
 
-export const TYPE_KINDS: ReadonlySet<number> = new Set([SK.class, SK.enum, SK.interface, SK.struct]);
+export const TYPE_KINDS: ReadonlySet<number> = new Set([
+  SK.class,
+  SK.enum,
+  SK.interface,
+  SK.struct,
+]);
 export const CALLABLE_KINDS: ReadonlySet<number> = new Set([
   SK.method,
   SK.constructor,

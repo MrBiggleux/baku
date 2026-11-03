@@ -26,6 +26,8 @@ import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
 // Code actions and formatting (issue #50): providers registered with the bridge's.
 import './codeActions';
+// "Show class diagram" and "Show usages diagram" in the editor menu (issue #54).
+import './diagrams';
 import { formatBeforeSave } from './formatting';
 import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';

@@ -1254,6 +1254,83 @@ scenarios['search-everywhere'] = async () => {
   }
 };
 
+// Diagrams (issue #54): the project dependencies of Contoso.Shop (Api selected, its dependencies
+// highlighted), the class diagram of the Orders domain (explorer menu of the folder), and the
+// usages of `OrderService.PlaceOrder` (editor menu), one caller expanded.
+async function openDiagramWindow(page) {
+  await page.locator('.diagram-window .dg-node').first().waitFor({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Agrandir' }).click();
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Ajuster à la fenêtre' }).click();
+  await page.waitForTimeout(400);
+}
+
+scenarios['diagram-projects'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page
+    .getByRole('treeitem', { name: 'Contoso.Shop', exact: true })
+    .first()
+    .click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Diagramme des dépendances' }).click();
+  await openDiagramWindow(page);
+  await page.locator('.dg-node-head', { hasText: 'Contoso.Shop.Api' }).first().click();
+  await page.getByRole('radio', { name: 'Dépendances' }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'diagram-projects');
+  await page.close();
+};
+
+scenarios['diagram-classes'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Domain').click();
+  await item('Orders').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Diagramme de classes' }).click();
+  await openDiagramWindow(page);
+  await page.locator('.dg-node-head', { hasText: 'IOrderRepository' }).first().click();
+  await page.waitForTimeout(400);
+  await shot(page, 'diagram-classes');
+  await page.close();
+};
+
+scenarios['diagram-usages'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Domain', 'Orders']) await item(name).click();
+  await item('OrderService.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor({ timeout: 20000 });
+  const name = page.locator('.monaco-editor .view-line span', { hasText: /^PlaceOrder$/ }).first();
+  await name.click();
+  await name.click({ button: 'right' });
+  await page.waitForTimeout(500);
+  const entry = page.getByRole('menuitem', { name: 'Afficher le diagramme des utilisations' });
+  await entry.hover();
+  await page.waitForTimeout(200);
+  await entry.click();
+  await openDiagramWindow(page);
+  // One level more: the callers of Reorder.
+  await page.locator('.dg-node-head', { hasText: 'Reorder' }).first().click();
+  await page
+    .locator('.diagram-details')
+    .getByRole('button', { name: 'Afficher les appelants' })
+    .click();
+  await page.locator('.dg-node', { hasText: 'Again' }).first().waitFor();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Ajuster à la fenêtre' }).click();
+  await page.locator('.dg-node-head', { hasText: 'PlaceOrder' }).first().click();
+  await page.waitForTimeout(400);
+  await shot(page, 'diagram-usages');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

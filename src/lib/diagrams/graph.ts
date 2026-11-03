@@ -88,7 +88,7 @@ function cycleThrough(first: string, members: Set<string>, next: Map<string, str
       if (!members.has(child)) continue;
       if (child === first) {
         const path = [id];
-        for (let at = id; at !== first; ) {
+        for (let at = id; at !== first;) {
           at = previous.get(at)!;
           path.push(at);
         }

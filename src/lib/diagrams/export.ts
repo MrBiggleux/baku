@@ -16,7 +16,10 @@ const mermaidText = (text: string) =>
 
 /** Mermaid writes generics with tildes: `List~OrderLine~`. */
 const mermaidType = (type: string) =>
-  type.replace(/</g, '~').replace(/>/g, '~').replace(/[[\]]/g, (c) => (c === '[' ? '[' : ']'));
+  type
+    .replace(/</g, '~')
+    .replace(/>/g, '~')
+    .replace(/[[\]]/g, (c) => (c === '[' ? '[' : ']'));
 
 const VISIBILITY: Record<Visibility, string> = {
   public: '+',
@@ -54,14 +57,18 @@ function mermaidFlowchart(graph: DiagramGraph): string {
     if (!found) children.set(key, (found = { groups: [], nodes: [] }));
     return found;
   };
-  for (const g of graph.groups) slot(g.parent && groupIds.has(g.parent) ? g.parent : undefined).groups.push(g.id);
-  for (const n of graph.nodes) slot(n.group && groupIds.has(n.group) ? n.group : undefined).nodes.push(n);
+  for (const g of graph.groups)
+    slot(g.parent && groupIds.has(g.parent) ? g.parent : undefined).groups.push(g.id);
+  for (const n of graph.nodes)
+    slot(n.group && groupIds.has(n.group) ? n.group : undefined).nodes.push(n);
   const labels = new Map(graph.groups.map((g) => [g.id, g.label]));
   const write = (key: string | undefined, indent: string) => {
     const here = children.get(key);
     if (!here) return;
     for (const group of here.groups) {
-      out.push(`${indent}subgraph ${groupIds.get(group)}["${mermaidText(labels.get(group) ?? group)}"]`);
+      out.push(
+        `${indent}subgraph ${groupIds.get(group)}["${mermaidText(labels.get(group) ?? group)}"]`,
+      );
       write(group, `${indent}  `);
       out.push(`${indent}end`);
     }
@@ -151,7 +158,8 @@ const plantText = (text: string) => text.replace(/"/g, "'");
 export function toPlantUml(graph: DiagramGraph): string {
   const ids = shortIds(graph);
   const out = ['@startuml', `title ${plantText(graph.title)}`];
-  if (graph.kind !== 'classes') out.push(graph.kind === 'usages' ? 'left to right direction' : 'top to bottom direction');
+  if (graph.kind !== 'classes')
+    out.push(graph.kind === 'usages' ? 'left to right direction' : 'top to bottom direction');
   const groupLabels = new Map(graph.groups.map((g) => [g.id, g]));
   const byGroup = new Map<string | undefined, DiagramNode[]>();
   for (const node of graph.nodes) {
@@ -159,7 +167,9 @@ export function toPlantUml(graph: DiagramGraph): string {
     byGroup.set(key, [...(byGroup.get(key) ?? []), node]);
   }
   const childGroups = (parent: string | undefined) =>
-    graph.groups.filter((g) => (g.parent && groupLabels.has(g.parent) ? g.parent : undefined) === parent);
+    graph.groups.filter(
+      (g) => (g.parent && groupLabels.has(g.parent) ? g.parent : undefined) === parent,
+    );
   const nodeLine = (node: DiagramNode, indent: string) => {
     const id = ids.get(node.id)!;
     if (graph.kind === 'classes') {
@@ -171,9 +181,12 @@ export function toPlantUml(graph: DiagramGraph): string {
             : node.badges?.includes('abstract')
               ? 'abstract class'
               : 'class';
-      const stereotype = node.kind === 'record' || node.kind === 'struct' ? ` <<${node.kind}>>` : '';
+      const stereotype =
+        node.kind === 'record' || node.kind === 'struct' ? ` <<${node.kind}>>` : '';
       const members = node.members ?? [];
-      out.push(`${indent}${keyword} "${plantText(node.label)}" as ${id}${stereotype}${members.length ? ' {' : ''}`);
+      out.push(
+        `${indent}${keyword} "${plantText(node.label)}" as ${id}${stereotype}${members.length ? ' {' : ''}`,
+      );
       if (!members.length) return;
       for (const m of members) {
         const visibility = m.visibility ? VISIBILITY[m.visibility] : '';
@@ -189,13 +202,20 @@ export function toPlantUml(graph: DiagramGraph): string {
       out.push(`${indent}}`);
       return;
     }
-    const element = node.kind === 'nuget' || node.kind === 'npm' ? 'artifact' : node.kind === 'folder' ? 'folder' : 'component';
+    const element =
+      node.kind === 'nuget' || node.kind === 'npm'
+        ? 'artifact'
+        : node.kind === 'folder'
+          ? 'folder'
+          : 'component';
     const label = nodeLabel(node).map(plantText).join('\\n');
     out.push(`${indent}${element} "${label}" as ${id}`);
   };
   const write = (group: string | undefined, indent: string) => {
     for (const child of childGroups(group)) {
-      out.push(`${indent}${graph.kind === 'classes' ? 'namespace' : 'package'} "${plantText(child.label)}" {`);
+      out.push(
+        `${indent}${graph.kind === 'classes' ? 'namespace' : 'package'} "${plantText(child.label)}" {`,
+      );
       write(child.id, `${indent}  `);
       out.push(`${indent}}`);
     }
@@ -273,7 +293,8 @@ export function toSvg(graph: DiagramGraph, layout: LayoutResult, palette: SvgPal
     const edge = edges.get(path.id);
     if (!edge || path.points.length < 2) continue;
     const d = path.points.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
-    const dashed = edge.kind === 'implements' || edge.kind === 'package' || edge.kind === 'references';
+    const dashed =
+      edge.kind === 'implements' || edge.kind === 'package' || edge.kind === 'references';
     const marker = edge.kind === 'inherits' || edge.kind === 'implements' ? 'triangle' : 'arrow';
     const color = edge.cyclic ? palette.danger : palette.edge;
     parts.push(
@@ -282,7 +303,9 @@ export function toSvg(graph: DiagramGraph, layout: LayoutResult, palette: SvgPal
     const label = edge.many ? `${edge.label ?? ''} *`.trim() : edge.label;
     if (label) {
       const [x, y] = path.points[Math.floor(path.points.length / 2)];
-      parts.push(`<text x="${x + 4}" y="${y - 4}" fill="${palette.muted}" font-size="11">${xml(label)}</text>`);
+      parts.push(
+        `<text x="${x + 4}" y="${y - 4}" fill="${palette.muted}" font-size="11">${xml(label)}</text>`,
+      );
     }
   }
   for (const box of layout.nodes) {
@@ -308,7 +331,9 @@ export function toSvg(graph: DiagramGraph, layout: LayoutResult, palette: SvgPal
     const methods = members.filter((m) => m.kind === 'method' || m.kind === 'constructor');
     for (const list of [fields, methods]) {
       if (!list.length) continue;
-      parts.push(`<line x1="${box.x}" x2="${box.x + box.w}" y1="${y + 2}" y2="${y + 2}" stroke="${palette.border}"/>`);
+      parts.push(
+        `<line x1="${box.x}" x2="${box.x + box.w}" y1="${y + 2}" y2="${y + 2}" stroke="${palette.border}"/>`,
+      );
       y += section;
       for (const m of list) {
         y += member;

@@ -112,9 +112,7 @@ export async function buildClassGraph(
   const symbolsOf = (path: string) => {
     let found = symbolsCache.get(path);
     if (!found) {
-      found = port
-        .file(path, 'textDocument/documentSymbol', {}, signal)
-        .then((a) => symbolTree(a));
+      found = port.file(path, 'textDocument/documentSymbol', {}, signal).then((a) => symbolTree(a));
       symbolsCache.set(path, found);
     }
     return found;
@@ -218,7 +216,8 @@ export async function buildClassGraph(
       list
         .filter((t) => t.symbol.range && rangeContains(t.symbol.range, at))
         .reduce<T | null>(
-          (best, t) => (!best || rangeContains(best.symbol.range!, t.symbol.range!.start) ? t : best),
+          (best, t) =>
+            !best || rangeContains(best.symbol.range!, t.symbol.range!.start) ? t : best,
           null,
         );
     const known = innermost([...types.values()].filter((t) => t.path === path));
@@ -235,7 +234,12 @@ export async function buildClassGraph(
         path: '',
         symbol: { name, kind },
         server: null,
-        node: { id, label: name, kind: 'external-type', detail: kind === SK.interface ? 'interface' : undefined },
+        node: {
+          id,
+          label: name,
+          kind: 'external-type',
+          detail: kind === SK.interface ? 'interface' : undefined,
+        },
       });
     return id;
   };
@@ -244,7 +248,8 @@ export async function buildClassGraph(
     if (sub.id === superId) return;
     const target = types.get(superId);
     const interfaceTarget =
-      superKind === SK.interface || target?.node.kind === 'interface' ||
+      superKind === SK.interface ||
+      target?.node.kind === 'interface' ||
       (target?.node.kind === 'external-type' && target.node.detail === 'interface');
     const kind = interfaceTarget && sub.node.kind !== 'interface' ? 'implements' : 'inherits';
     const id = `${kind}:${sub.id}->${superId}`;
@@ -267,7 +272,8 @@ export async function buildClassGraph(
       4,
       async (path) => {
         for (const { symbol, container } of typesOf(await symbolsOf(path)))
-          await addType(path, symbol, container, true);
+          // Every type of the files is the subject: none is marked (`root` is for types picked one by one).
+          await addType(path, symbol, container, false);
       },
       signal,
     );
@@ -375,7 +381,8 @@ export async function buildClassGraph(
               : /^I[A-Z]/.test(base.name)
                 ? SK.interface
                 : SK.class;
-        if (target) relate(info, target.id, target.node.kind === 'interface' ? SK.interface : kind, position);
+        if (target)
+          relate(info, target.id, target.node.kind === 'interface' ? SK.interface : kind, position);
         else relate(info, external(base.name, kind), kind, position);
       }
       if (options.hierarchy && (info.node.kind === 'class' || info.node.kind === 'interface')) {
@@ -415,7 +422,8 @@ export async function buildClassGraph(
 
   // 4. Associations: member types (and primary constructor parameters) naming a shown type.
   const byName = new Map<string, TypeInfo>();
-  for (const info of types.values()) if (!byName.has(info.node.label)) byName.set(info.node.label, info);
+  for (const info of types.values())
+    if (!byName.has(info.node.label)) byName.set(info.node.label, info);
   for (const info of types.values()) {
     const sources: { label: string; type: string; place?: Member['place'] }[] = [];
     for (const m of info.node.members ?? [])
@@ -425,7 +433,11 @@ export async function buildClassGraph(
       const text = (await textOf(info.path)) ?? '';
       const at = info.symbol.selectionRange?.start;
       if (text && at && languageOfPath(info.path) === 'csharp' && info.node.kind !== 'record') {
-        const primary = parseTypeDeclaration('csharp', text, offsetOf(text, at.line, at.character)).primary;
+        const primary = parseTypeDeclaration(
+          'csharp',
+          text,
+          offsetOf(text, at.line, at.character),
+        ).primary;
         for (const param of primary?.split(',') ?? []) {
           const m = /^\s*(?:\[[^\]]*\]\s*)*(.+?)\s+(\w+)\s*(=.*)?$/.exec(param);
           if (m) sources.push({ label: m[2], type: m[1], place: info.node.place });
@@ -449,10 +461,32 @@ export async function buildClassGraph(
       }
   }
 
+  // `Circle → Shape` is implied by `Circle → Base → Shape` (TypeScript's implementations are
+  // transitive): only the direct relations are drawn.
+  const hierarchy = [...edges.values()].filter(
+    (e) => e.kind === 'inherits' || e.kind === 'implements',
+  );
+  const supers = new Map<string, string[]>();
+  for (const e of hierarchy) supers.set(e.from, [...(supers.get(e.from) ?? []), e.to]);
+  const reaches = (from: string, to: string, skip: string) => {
+    const seen = new Set<string>();
+    const stack = (supers.get(from) ?? []).filter((s) => s !== skip);
+    while (stack.length) {
+      const id = stack.pop()!;
+      if (id === to) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      stack.push(...(supers.get(id) ?? []));
+    }
+    return false;
+  };
+  for (const e of hierarchy) if (reaches(e.from, e.to, e.to)) edges.delete(e.id);
+
   // Groups: the namespace (C#) or the folder (TypeScript) of the types.
   const groups = new Map<string, { id: string; label: string; kind: 'namespace' }>();
   const nodes = [...types.values()].map((info) => {
-    const label = info.node.detail ?? (info.path ? info.path.split('/').slice(0, -1).join('/') : '');
+    const label =
+      info.node.detail ?? (info.path ? info.path.split('/').slice(0, -1).join('/') : '');
     if (!info.path || !label) return info.node;
     const id = `ns:${label}`;
     if (!groups.has(id)) groups.set(id, { id, label, kind: 'namespace' });
@@ -463,7 +497,7 @@ export async function buildClassGraph(
     title: scope.title,
     nodes,
     edges: [...edges.values()],
-    groups: groups.size > 1 ? [...groups.values()] : [],
+    groups: [...groups.values()],
     partial,
   };
 }

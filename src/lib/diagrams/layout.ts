@@ -10,6 +10,8 @@ import type { DiagramGraph, DiagramKind, DiagramNode, Member } from './model';
 export const METRICS = {
   /** Average width of a character of the UI font at 12 px, and of the code font at 11.5 px. */
   char: 6.9,
+  /** Bold title: wider. */
+  titleChar: 7.6,
   codeChar: 6.9,
   padX: 12,
   title: 22,
@@ -66,13 +68,27 @@ export const memberText = (m: Member) => {
 };
 
 /** Size of a node, from its texts (estimated: the worker cannot measure the DOM). */
-export function measureNode(node: DiagramNode, showMembers = true): { w: number; h: number } {
+/**
+ * Whether the second line of a node is drawn: not when it repeats the title of its group (the
+ * type of a member drawn inside that type's frame).
+ */
+export const showsDetail = (node: DiagramNode, groupLabel?: string) =>
+  !!node.detail && node.detail !== groupLabel;
+
+export function measureNode(
+  node: DiagramNode,
+  showMembers = true,
+  groupLabel?: string,
+): { w: number; h: number } {
   const { char, codeChar, padX, title, detail, member, section, minWidth, maxWidth } = METRICS;
-  const badges = (node.badges ?? []).join('  ').length;
-  let w = (node.label.length + (badges ? badges + 3 : 0)) * char + 2 * padX + 8;
+  // Icon, title, then each badge (text and frame).
+  const badges = (node.badges ?? []).reduce((sum, b) => sum + b.length * 6.2 + 16, 0);
+  // The expand buttons of a usage, on each side of the title.
+  const buttons = (node.expandable?.incoming ? 18 : 0) + (node.expandable?.outgoing ? 18 : 0);
+  let w = 13 + 6 + node.label.length * METRICS.titleChar + badges + buttons + 2 * padX + 4;
   let h = title + 8;
-  if (node.detail) {
-    w = Math.max(w, node.detail.length * char * 0.92 + 2 * padX);
+  if (showsDetail(node, groupLabel)) {
+    w = Math.max(w, node.detail!.length * char * 0.92 + 2 * padX);
     h += detail;
   }
   if (node.folded) h += detail;
@@ -91,12 +107,13 @@ export function measureNode(node: DiagramNode, showMembers = true): { w: number;
 
 /** The layout input of a graph (sizes measured here, on the UI thread: cheap). */
 export function layoutInput(graph: DiagramGraph, showMembers = true): LayoutInput {
+  const labels = new Map(graph.groups.map((g) => [g.id, g.label]));
   const groups = new Set(graph.groups.map((g) => g.id));
   return {
     kind: graph.kind,
     nodes: graph.nodes.map((n) => ({
       id: n.id,
-      ...measureNode(n, showMembers),
+      ...measureNode(n, showMembers, labels.get(n.group ?? '')),
       group: n.group && groups.has(n.group) ? n.group : undefined,
     })),
     groups: graph.groups.map((g) => ({
@@ -107,10 +124,24 @@ export function layoutInput(graph: DiagramGraph, showMembers = true): LayoutInpu
   };
 }
 
-/** Lays a graph out (synchronous: call it in the worker). */
+/**
+ * Lays a graph out (synchronous: call it in the worker). Groups are compound nodes; dagre's
+ * compound layout fails on some graphs (two nodes of different groups placed at the same point:
+ * "Not possible to find intersection inside of the rectangle"), which are then laid out flat,
+ * keeping the frames of the groups that still hold only their own nodes.
+ */
 export function layoutGraph(input: LayoutInput): LayoutResult {
+  if (input.groups.length)
+    try {
+      return layoutOnce(input, true);
+    } catch {
+      // Flat below.
+    }
+  return layoutOnce(input, false);
+}
+
+function layoutOnce(input: LayoutInput, compound: boolean): LayoutResult {
   const { groupPad, groupHead } = METRICS;
-  const compound = input.groups.length > 0;
   const g = new graphlib.Graph({ multigraph: true, compound });
   const horizontal = RANKDIR[input.kind] === 'LR';
   g.setGraph({
@@ -125,17 +156,21 @@ export function layoutGraph(input: LayoutInput): LayoutResult {
   g.setDefaultEdgeLabel(() => ({}));
   const ids = new Set(input.nodes.map((n) => n.id));
   // Groups as compound nodes: dagre keeps their nodes together.
-  for (const group of input.groups) g.setNode(group.id, { width: 0, height: 0 });
-  for (const group of input.groups) if (group.parent) g.setParent(group.id, group.parent);
+  const groupIds = new Set(input.groups.map((gr) => gr.id));
+  if (compound) {
+    for (const group of input.groups) g.setNode(group.id, { width: 0, height: 0 });
+    for (const group of input.groups) if (group.parent) g.setParent(group.id, group.parent);
+  }
   for (const node of input.nodes) {
     g.setNode(node.id, { width: node.w, height: node.h });
-    if (node.group) g.setParent(node.id, node.group);
+    if (compound && node.group) g.setParent(node.id, node.group);
   }
   for (const edge of input.edges)
     if (ids.has(edge.from) && ids.has(edge.to) && edge.from !== edge.to)
       g.setEdge(edge.from, edge.to, { id: edge.id }, edge.id);
   // Empty groups (their nodes folded or filtered out) would be laid out as points.
-  for (const group of input.groups) if (!g.children(group.id)?.length) g.removeNode(group.id);
+  if (compound)
+    for (const group of input.groups) if (!g.children(group.id)?.length) g.removeNode(group.id);
   dagreLayout(g);
 
   const box = (id: string): NodeBox => {
@@ -145,11 +180,18 @@ export function layoutGraph(input: LayoutInput): LayoutResult {
   const nodes = input.nodes.map((n) => box(n.id));
   // Frames of the groups: around their nodes and inner groups, with a title band.
   const byId = new Map(nodes.map((n) => [n.id, n]));
+  const children = new Map<string, string[]>();
+  for (const n of input.nodes)
+    if (n.group && groupIds.has(n.group))
+      children.set(n.group, [...(children.get(n.group) ?? []), n.id]);
+  for (const gr of input.groups)
+    if (gr.parent && groupIds.has(gr.parent))
+      children.set(gr.parent, [...(children.get(gr.parent) ?? []), gr.id]);
   const frames = new Map<string, NodeBox>();
   const frame = (id: string): NodeBox | null => {
     if (frames.has(id)) return frames.get(id)!;
-    const inside = (g.children(id) ?? [])
-      .map((child) => byId.get(child) ?? (g.children(child)?.length ? frame(child) : null))
+    const inside = (children.get(id) ?? [])
+      .map((child) => byId.get(child) ?? (groupIds.has(child) ? frame(child) : null))
       .filter((b): b is NodeBox => !!b);
     if (!inside.length) return null;
     const x = Math.min(...inside.map((b) => b.x)) - groupPad;
@@ -160,15 +202,34 @@ export function layoutGraph(input: LayoutInput): LayoutResult {
     frames.set(id, result);
     return result;
   };
+  // Members of each group, inner groups included (a flat layout keeps only clean frames).
+  const members = (id: string, out = new Set<string>()) => {
+    for (const child of children.get(id) ?? [])
+      if (groupIds.has(child)) members(child, out);
+      else out.add(child);
+    return out;
+  };
+  const clean = (b: NodeBox) => {
+    const own = members(b.id);
+    return nodes.every(
+      (n) =>
+        own.has(n.id) ||
+        n.x >= b.x + b.w ||
+        n.x + n.w <= b.x ||
+        n.y >= b.y + b.h ||
+        n.y + n.h <= b.y,
+    );
+  };
   const groups = input.groups
-    .filter((gr) => g.hasNode(gr.id))
     .map((gr) => frame(gr.id))
-    .filter((b): b is NodeBox => !!b);
+    .filter((b): b is NodeBox => !!b && (compound || clean(b)));
   const edges: EdgePath[] = g.edges().map((e) => {
     const label = g.edge(e) as { id: string; points?: { x: number; y: number }[] };
     return {
       id: label.id,
-      points: (label.points ?? []).map((p) => [Math.round(p.x), Math.round(p.y)] as [number, number]),
+      points: (label.points ?? []).map(
+        (p) => [Math.round(p.x), Math.round(p.y)] as [number, number],
+      ),
     };
   });
   // Frames may reach above or left of the margin: everything is moved into view.

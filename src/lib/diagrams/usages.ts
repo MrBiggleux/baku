@@ -61,6 +61,9 @@ const KIND_OF: Record<number, NodeKind> = {
   [SK.event]: 'field',
   [SK.variable]: 'field',
   [SK.constant]: 'field',
+  // `new Circle()` in TypeScript's call hierarchy: the class itself.
+  [SK.class]: 'class',
+  [SK.struct]: 'struct',
 };
 
 const nodeId = (path: string, at: LspPosition) => `${path}:${at.line}:${at.character}`;
@@ -132,8 +135,10 @@ async function itemNode(ctx: Context, built: Built, server: string, item: Hierar
   const id = nodeId(path, at);
   const known = built.nodes.get(id);
   if (known) return known;
-  const { type } = await enclosing(ctx, path, at);
-  const typeName = type ? bareName(type.name) : detailType(item.detail);
+  // A type itself (`new Circle()` in TypeScript): grouped by its project only.
+  const isType = TYPE_KINDS.has(item.kind);
+  const { type } = isType ? { type: null } : await enclosing(ctx, path, at);
+  const typeName = isType ? null : type ? bareName(type.name) : detailType(item.detail);
   const node: DiagramNode = {
     id,
     label: item.kind === SK.constructor && typeName ? typeName : bareName(item.name),
@@ -155,7 +160,13 @@ function detailType(detail?: string) {
 }
 
 /** A node for the member a reference is in (or its file, at the top level). */
-async function referenceNode(ctx: Context, built: Built, server: string, path: string, at: LspPosition) {
+async function referenceNode(
+  ctx: Context,
+  built: Built,
+  server: string,
+  path: string,
+  at: LspPosition,
+) {
   const { member, type } = await enclosing(ctx, path, at);
   const typeName = type ? bareName(type.name) : null;
   if (member) {
@@ -201,9 +212,22 @@ function addEdge(
   const places = ranges.map((r) => placeOf(path, r.start));
   const known = built.edges.get(id);
   if (known) {
-    known.places = [...(known.places ?? []), ...places];
-    known.label = String(known.places.length);
-  } else built.edges.set(id, { id, from, to, kind, places, label: places.length > 1 ? String(places.length) : undefined });
+    // The same call seen from both ends (callers of one, callees of the other): once.
+    const seen = new Set((known.places ?? []).map((p) => `${p.path}:${p.line}:${p.column}`));
+    known.places = [
+      ...(known.places ?? []),
+      ...places.filter((p) => !seen.has(`${p.path}:${p.line}:${p.column}`)),
+    ];
+    known.label = known.places.length > 1 ? String(known.places.length) : undefined;
+  } else
+    built.edges.set(id, {
+      id,
+      from,
+      to,
+      kind,
+      places,
+      label: places.length > 1 ? String(places.length) : undefined,
+    });
 }
 
 /** One level of calls around `node` (its handle), in `directions`. */
@@ -297,7 +321,12 @@ export async function buildUsageGraph(
   const built = emptyBuilt();
   const capabilities = await port.capabilities(server);
   const prepared = capabilities?.callHierarchyProvider
-    ? await port.file<HierarchyItem[]>(path, 'textDocument/prepareCallHierarchy', { position: at }, signal)
+    ? await port.file<HierarchyItem[]>(
+        path,
+        'textDocument/prepareCallHierarchy',
+        { position: at },
+        signal,
+      )
     : null;
   checkSignal(signal);
   const item = prepared?.find((i) => inWorkspace(i.path)) ?? null;
@@ -316,7 +345,9 @@ export async function buildUsageGraph(
     root = {
       id,
       label: symbol ? bareName(symbol.name) : (await wordAt(port, path, at)) || path,
-      kind: symbol ? (KIND_OF[symbol.kind] ?? (TYPE_KINDS.has(symbol.kind) ? 'class' : 'method')) : 'reference',
+      kind: symbol
+        ? (KIND_OF[symbol.kind] ?? (TYPE_KINDS.has(symbol.kind) ? 'class' : 'method'))
+        : 'reference',
       detail: symbol === typeAtCursor ? undefined : (typeName ?? undefined),
       group: groupFor(ctx, built, path, symbol === typeAtCursor ? null : typeName),
       place: placeOf(path, start),

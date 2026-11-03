@@ -250,7 +250,8 @@ function scanMembers(code: string, open: number, close: number, typeName: string
     lineDepth = depth;
     if (startDepth !== 0) continue;
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('[') || /^[{}]/.test(trimmed)) continue;
+    // Attributes, braces and the continuation of an expression (`: throw …`, `.Where(…)`).
+    if (!/^[A-Za-z_]/.test(trimmed)) continue;
     const indent = line.length - line.trimStart().length;
     const lead = MODIFIERS.exec(trimmed)?.[0] ?? '';
     const rest = trimmed.slice(lead.length);
@@ -408,9 +409,7 @@ function item(root: string, found: Indexed) {
   return {
     name: named.name,
     kind: named.kind,
-    detail: member
-      ? `${type.namespace}.${type.name}`
-      : type.namespace || undefined,
+    detail: member ? `${type.namespace}.${type.name}` : type.namespace || undefined,
     uri: `file://${root}/${source.path}`,
     path: source.path,
     range: range(source.text, named.start, named.end),
@@ -453,7 +452,9 @@ function callsOf(found: Indexed, types: Indexed[]): [Indexed, number][] {
     if (NOT_CALLS.has(name) || /\bnew\s*$/.test(code.slice(0, m.index))) continue;
     const owner = !receiver || receiver === 'this' ? type.name : (RECEIVERS[receiver] ?? receiver);
     const callee = types.find((t) => t.type.name === owner);
-    const target = callee?.type.members.find((c) => c.name === name && (c.kind === 6 || c.kind === 9));
+    const target = callee?.type.members.find(
+      (c) => c.name === name && (c.kind === 6 || c.kind === 9),
+    );
     if (callee && target)
       out.push([{ ...callee, member: target }, base + m.index + m[0].lastIndexOf(name)]);
   }
@@ -461,13 +462,20 @@ function callsOf(found: Indexed, types: Indexed[]): [Indexed, number][] {
 }
 
 const sameItem = (a: Indexed, b: Indexed) =>
-  a.source.path === b.source.path && a.type.name === b.type.name && a.member?.name === b.member?.name;
+  a.source.path === b.source.path &&
+  a.type.name === b.type.name &&
+  a.member?.name === b.member?.name;
 
 /** Simulated hierarchy requests of the C# server; `undefined`: not one of them. */
 export async function demoHierarchy(
   method: string,
   params: unknown,
-  context: { root: string; path: string | null; text?: string; sources: () => Promise<DemoSource[]> },
+  context: {
+    root: string;
+    path: string | null;
+    text?: string;
+    sources: () => Promise<DemoSource[]>;
+  },
 ): Promise<unknown> {
   const p = (params ?? {}) as {
     position?: Position;
@@ -521,7 +529,9 @@ export async function demoHierarchy(
     }
     case 'typeHierarchy/subtypes': {
       const name = p.item?.data?.type;
-      return types.filter((t) => t.type.bases.some((b) => b.name === name)).map((t) => item(root, t));
+      return types
+        .filter((t) => t.type.bases.some((b) => b.name === name))
+        .map((t) => item(root, t));
     }
     case 'callHierarchy/outgoingCalls': {
       const found = resolveItem();

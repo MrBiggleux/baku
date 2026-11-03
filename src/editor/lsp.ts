@@ -32,6 +32,7 @@ import {
 import { openLocation } from '../lib/navigation';
 import type { SymbolEntry } from '../lib/quickOpen';
 import { setEditorBridge } from '../lib/symbols';
+import { setPortFactory, type LspPort } from '../lib/diagrams/lspPort';
 import type { LspEvent } from '../lib/types';
 import { useEditors } from '../store/editors';
 import { useOutline } from '../store/outline';
@@ -470,6 +471,7 @@ async function ensureModels(doc: Doc, places: Place[]) {
 /** Disposes the peek model of a file that is now opened for real (facade). */
 export function releasePeekModel(uri: monaco.Uri) {
   const key = uri.toString();
+  releaseDiagramModel(key);
   if (!peekModels.delete(key)) return;
   monaco.editor.getModel(uri)?.dispose();
 }
@@ -830,3 +832,133 @@ function registerLanguage(language: string, server: string) {
     releaseDocumentSemanticTokens() {},
   });
 }
+
+// --- Requests of other views (diagrams, issue #54) ----------------------------------------
+
+/**
+ * Models of files a diagram asked about without the editor having them open: attached to their
+ * server like a document (so `request` merges the Angular companion's answers), released a
+ * minute after their last use, or when the file opens in the editor (`releasePeekModel`).
+ */
+const diagramModels = new Map<string, number>();
+const DIAGRAM_MODEL_MS = 60_000;
+
+function releaseDiagramModel(key: string) {
+  if (!diagramModels.has(key)) return;
+  clearTimeout(diagramModels.get(key));
+  diagramModels.delete(key);
+  const model = monaco.editor.getModel(monaco.Uri.parse(key));
+  if (!model) return;
+  detachDocument(model);
+  model.dispose();
+}
+
+/** The attached document of a file of a tab, loaded for a diagram if needed. */
+async function diagramDoc(tabId: string, root: string, path: string): Promise<Doc | null> {
+  const uri = uriOf(tabId, path);
+  const key = uri.toString();
+  let model = monaco.editor.getModel(uri);
+  if (!model) {
+    try {
+      const file = await backend.readFile(...onDisk(root, path));
+      if (file.tooLarge) return null;
+      model =
+        monaco.editor.getModel(uri) ??
+        monaco.editor.createModel(file.text, detectLanguage(path).id, uri);
+      if (!diagramModels.has(key)) diagramModels.set(key, 0);
+    } catch {
+      return null;
+    }
+  }
+  if (diagramModels.has(key)) {
+    clearTimeout(diagramModels.get(key));
+    diagramModels.set(
+      key,
+      window.setTimeout(() => releaseDiagramModel(key), DIAGRAM_MODEL_MS),
+    );
+  }
+  if (!docs.has(key)) await attachDocument(tabId, root, path, model);
+  const doc = docs.get(key);
+  if (!doc) return null;
+  // `didOpen` answered (the server may have started for it), its companion's too.
+  await doc.chain;
+  await companions.get(key)?.chain;
+  return doc.opened ? doc : null;
+}
+
+/** Locations instead of the server's paths, everywhere in an answer (`path`, `targetPath`). */
+function localPaths(language: string, value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((v) => localPaths(language, v));
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value))
+    out[k] =
+      (k === 'path' || k === 'targetPath') && typeof v === 'string'
+        ? fromServerKeyPath(language, v)
+        : localPaths(language, v);
+  return out;
+}
+
+/** Monaco's cancellation from a signal. */
+function tokenOf(signal?: AbortSignal) {
+  const source = new monaco.CancellationTokenSource();
+  if (signal?.aborted) source.cancel();
+  else signal?.addEventListener('abort', () => source.cancel(), { once: true });
+  return source.token;
+}
+
+/**
+ * The language servers of a tab for the diagrams (lib/diagrams/lspPort.ts): requests about a
+ * file go through `request` (open document, Angular companion merged), requests about the items
+ * of the type and call hierarchies straight to the server that gave the item.
+ */
+export function diagramPort(tabId: string, root: string): LspPort {
+  return {
+    async serverOf(path) {
+      return (await diagramDoc(tabId, root, path))?.language ?? null;
+    },
+    async capabilities(server) {
+      const answer = await backend.lspCapabilities(tabId, server).catch(() => null);
+      return (answer as Record<string, unknown> | null) ?? null;
+    },
+    async file<T>(path: string, method: string, params: object, signal?: AbortSignal) {
+      const doc = await diagramDoc(tabId, root, path);
+      if (!doc || signal?.aborted) return null;
+      const answer = await request(doc.model, method, { ...params }, tokenOf(signal));
+      return localPaths(doc.language, answer) as T | null;
+    },
+    async item<T>(server: string, method: string, params: object, signal?: AbortSignal) {
+      if (signal?.aborted) return null;
+      const id = nextRequest++;
+      const cancel = () => void backend.lspCancel(id);
+      signal?.addEventListener('abort', cancel, { once: true });
+      try {
+        const answer = await backend.lspRequest(
+          tabId,
+          server,
+          null,
+          null,
+          method,
+          { ...params },
+          id,
+        );
+        return localPaths(server, answer) as T | null;
+      } catch {
+        return null;
+      } finally {
+        signal?.removeEventListener('abort', cancel);
+      }
+    },
+    async text(path) {
+      const model = monaco.editor.getModel(uriOf(tabId, path));
+      if (model) return model.getValue();
+      try {
+        return (await backend.readFile(...onDisk(root, path))).text;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+setPortFactory(diagramPort);

@@ -102,7 +102,10 @@ mod tests {
             resolve_reference("App.csproj", "../Shared/Shared.csproj"),
             "../Shared/Shared.csproj"
         );
-        assert_eq!(resolve_reference("A/A.csproj", "Sub/B.csproj"), "A/Sub/B.csproj");
+        assert_eq!(
+            resolve_reference("A/A.csproj", "Sub/B.csproj"),
+            "A/Sub/B.csproj"
+        );
     }
 
     #[test]

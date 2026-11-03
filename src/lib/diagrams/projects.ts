@@ -6,6 +6,7 @@
 // project references stay, faded).
 import type {
   AttachedFolder,
+  ProjectKind,
   EvaluatedProject,
   ProjectFacts,
   SolutionNode,
@@ -58,12 +59,13 @@ const fileName = (path: string) =>
 export function solutionProjects(
   nodes: readonly SolutionNode[],
   folder = '',
-  out: { path: string; name: string; folder: string }[] = [],
+  out: { path: string; name: string; folder: string; kind: ProjectKind }[] = [],
 ) {
   for (const node of nodes)
     if (node.type === 'folder')
       solutionProjects(node.children, folder ? `${folder}/${node.name}` : node.name, out);
-    else if (node.type === 'project') out.push({ path: node.path, name: node.name, folder });
+    else if (node.type === 'project')
+      out.push({ path: node.path, name: node.name, folder, kind: node.kind });
   return out;
 }
 
@@ -123,13 +125,16 @@ export function buildProjectGraph(input: ProjectGraphInput): DiagramGraph {
         ? [evaluated.targetFramework]
         : (fact?.targetFrameworks ?? []);
     const sdk = evaluated?.sdk ?? fact?.sdk ?? undefined;
+    // A project MSBuild does not evaluate (`.esproj`, `.sqlproj`…): its file may hold no
+    // reference, not an error.
+    const failed = !!(evaluated?.error || (fact?.error && project?.kind !== 'other'));
     const output = evaluated?.outputType ?? fact?.outputType ?? undefined;
     const badges = [
       output && /exe/i.test(output) ? 'Exe' : null,
       sdk && /\.Web$/.test(sdk) ? 'Web' : null,
-      evaluated?.error || fact?.error ? '!' : null,
+      failed ? '!' : null,
     ].filter((b): b is string => !!b);
-    if (evaluated?.error || fact?.error) partial = true;
+    if (failed) partial = true;
     return {
       id: path,
       label: project?.name ?? fileName(path),

@@ -33,8 +33,12 @@ export function declarationAt(text: string, nameOffset: number) {
   for (; end < text.length && end < nameOffset + 600; end++) {
     const c = text[end];
     if (c === '(' || c === '<' || c === '[') depth++;
-    else if (c === ')' || c === '>' || c === ']') depth = Math.max(0, depth - 1);
-    else if (depth === 0 && (c === '{' || c === ';' || (c === '=' && text[end + 1] !== '='))) break;
+    else if (c === ')' || c === '>' || c === ']') {
+      // The end of the list the name is in (a constructor parameter property).
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && (c === '{' || c === ';' || (c === '=' && text[end + 1] !== '=')))
+      break;
   }
   const head = text.slice(start, nameOffset);
   const tail = text.slice(nameOffset, end);
@@ -143,7 +147,10 @@ export function parseMember(
   inInterface = false,
 ): Partial<Member> {
   const { before, after } = declaration;
-  const { modifiers, rest } = splitModifiers(before, language === 'csharp' ? CS_MODIFIERS : TS_MODIFIERS);
+  const { modifiers, rest } = splitModifiers(
+    before,
+    language === 'csharp' ? CS_MODIFIERS : TS_MODIFIERS,
+  );
   const out: Partial<Member> = {
     visibility:
       visibilityOf(modifiers) ??
@@ -259,7 +266,11 @@ export function parseTypeDeclaration(
   const primary = language === 'csharp' ? skip('(', ')') : '';
   if (primary.trim()) out.primary = primary.replace(/\s+/g, ' ').trim();
   const rest = header.slice(i);
-  const add = (list: string, offset: number, clause: TypeDeclaration['bases'][number]['clause']) => {
+  const add = (
+    list: string,
+    offset: number,
+    clause: TypeDeclaration['bases'][number]['clause'],
+  ) => {
     for (const [part, at] of splitList(list)) {
       const id = /[A-Za-z_$][\w$.]*/.exec(part);
       if (!id || /^(where|class|struct|new|notnull|unmanaged)$/.test(id[0])) continue;
@@ -284,7 +295,11 @@ export function parseTypeDeclaration(
   for (const m of rest.matchAll(/\b(extends|implements)\b/g)) {
     const from = m.index + m[0].length;
     const next = rest.slice(from).search(/\b(extends|implements)\b/);
-    add(rest.slice(from, next < 0 ? undefined : from + next), from, m[1] as 'extends' | 'implements');
+    add(
+      rest.slice(from, next < 0 ? undefined : from + next),
+      from,
+      m[1] as 'extends' | 'implements',
+    );
   }
   return out;
 }
@@ -303,7 +318,13 @@ const COLLECTIONS =
  */
 export function associationTargets(type: string, known: (name: string) => boolean) {
   const names = typeNames(type);
-  const many = /\[\]/.test(type) || names.some((n) => /^(I?(Enumerable|ReadOnlyList|ReadOnlyCollection|List|Collection|Set)|HashSet|ReadonlyArray|Array|ImmutableArray|ImmutableList|DbSet|IQueryable|Map|Dictionary|IDictionary|IReadOnlyDictionary|Record)$/.test(n));
+  const many =
+    /\[\]/.test(type) ||
+    names.some((n) =>
+      /^(I?(Enumerable|ReadOnlyList|ReadOnlyCollection|List|Collection|Set)|HashSet|ReadonlyArray|Array|ImmutableArray|ImmutableList|DbSet|IQueryable|Map|Dictionary|IDictionary|IReadOnlyDictionary|Record)$/.test(
+        n,
+      ),
+    );
   return names
     .filter((n) => known(n) && !COLLECTIONS.test(n))
     .filter((n, i, all) => all.indexOf(n) === i)

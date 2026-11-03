@@ -3,6 +3,7 @@ import { build } from './build';
 import { connectors } from './connectors';
 import { common } from './common';
 import { debug } from './debug';
+import { diagrams } from './diagrams';
 import { dock } from './dock';
 import { dotnet } from './dotnet';
 import { editor } from './editor';
@@ -27,6 +28,7 @@ export const sr: Messages = {
   common,
   connectors,
   debug,
+  diagrams,
   dock,
   dotnet,
   editor,

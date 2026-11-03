@@ -2,9 +2,9 @@
 //! export (PNG) written where the user chose in the save dialog. The class and usage diagrams
 //! only use the language servers (lsp.rs).
 
-use base64::Engine;
 use baku_core::diagrams::ProjectFacts;
 use baku_core::{Error, ErrorCode};
+use base64::Engine;
 
 /// Project references, frameworks and packages of the projects (paths relative to `root`), as
 /// written in their files; on the blocking pool.
