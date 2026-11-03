@@ -1,0 +1,28 @@
+  <!-- E. Legacy WPF projects (type GUID 60dc8134-…): the XAML markup compiler of the official
+       .NET SDK (Microsoft.NET.Sdk.WindowsDesktop). The markup compiler loads the indirect
+       dependencies Visual Studio finds in the GAC: they are passed to its two passes only. -->
+  <Import Project="$(MSBuildSDKsPath)/Microsoft.NET.Sdk.WindowsDesktop/targets/Microsoft.WinFX.targets"
+          Condition="'$(UsingMicrosoftNETSdk)' != 'true' and $(ProjectTypeGuids.ToLowerInvariant().Contains('60dc8134-eba5-43b8-bcc9-bb4bc16c2548')) and Exists('$(MSBuildSDKsPath)/Microsoft.NET.Sdk.WindowsDesktop/targets/Microsoft.WinFX.targets')" />
+  <Target Name="BakuMarkupDeps" Condition="'@(ReferenceDependencyPaths)' != ''">
+    <ItemGroup>
+      <_BakuMarkupDeps Include="@(ReferenceDependencyPaths)" Exclude="@(ReferencePath)" />
+      <ReferencePath Include="@(_BakuMarkupDeps)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BakuMarkupDepsReAdd">
+    <ItemGroup>
+      <ReferencePath Include="@(_BakuMarkupDeps)" Exclude="@(ReferencePath)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BakuMarkupDepsPass1" BeforeTargets="MarkupCompilePass1" DependsOnTargets="BakuMarkupDeps" />
+  <Target Name="BakuMarkupDepsPass2" BeforeTargets="MarkupCompilePass2" DependsOnTargets="BakuMarkupDeps;BakuMarkupDepsReAdd" />
+  <Target Name="BakuMarkupDepsRemove1" AfterTargets="MarkupCompilePass1">
+    <ItemGroup>
+      <ReferencePath Remove="@(_BakuMarkupDeps)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BakuMarkupDepsRemove2" AfterTargets="MarkupCompilePass2">
+    <ItemGroup>
+      <ReferencePath Remove="@(_BakuMarkupDeps)" />
+    </ItemGroup>
+  </Target>

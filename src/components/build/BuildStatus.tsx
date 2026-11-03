@@ -9,6 +9,7 @@ import { useLayout } from '../../store/layout';
 import { useOutput } from '../../store/output';
 import { Select } from '../Select';
 import { BuildResultText } from './BuildResultText';
+import { CompileCheckBadge } from './CompileCheckBadge';
 
 export function BuildStatus({ tabId, workspace }: { tabId: string; workspace: Workspace }) {
   const t = useT();
@@ -52,6 +53,8 @@ export function BuildStatus({ tabId, workspace }: { tabId: string; workspace: Wo
 
   return (
     <>
+      {/* .NET Framework outside Windows: compile check (issue #37). */}
+      <CompileCheckBadge tabId={tabId} workspace={workspace} />
       {state}
       {configurations.length > 0 && (
         <span className="status-item" data-tip={t('build.configuration')}>

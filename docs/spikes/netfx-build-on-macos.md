@@ -1,7 +1,8 @@
 # Spike: compiling .NET Framework 4.8 solutions without Windows
 
-Date: 2026-11-02 · Status: research only, nothing implemented · Platform used: Linux x64 (proxy for
-macOS), 4 vCPU, no Mono, no Visual Studio.
+Date: 2026-11-02 · Status: implemented by issue #37 (`crates/baku-core/src/dotnet/netfx.rs`; fix B
+reads `project.assets.json`, `packages.config` packages are downloaded by Baku) · Platform used:
+Linux x64 (proxy for macOS), 4 vCPU, no Mono, no Visual Studio.
 
 Question: can Baku offer a ".NET Framework compile check" on macOS with only the .NET SDK, on a real
 solution (11 legacy non-SDK projects targeting v4.8, including an ASP.NET MVC 5 web application, an

@@ -511,6 +511,31 @@ export interface CustomTask {
 /** What a .NET build does (`dotnet_build`). */
 export type BuildAction = 'build' | 'rebuild' | 'clean';
 
+/** Why the compile check skips a project (`baku_core::dotnet::netfx::SkipReason`). */
+export type CompileCheckSkip = 'ssdt' | 'cpp' | 'windows-desktop-missing';
+
+/** A project of a compile check (`baku_core::dotnet::netfx::CheckedProject`). */
+export interface CompileCheckProject {
+  /** Absolute path of the project file. */
+  path: string;
+  name: string;
+  /** Not SDK-style. */
+  legacy: boolean;
+  /** .NET Framework target frameworks (`net48`). */
+  frameworks: string[];
+  netfx: boolean;
+  skipped?: CompileCheckSkip;
+}
+
+/**
+ * Compile check of .NET Framework projects outside Windows (issue #37, `dotnet_compile_check`):
+ * built with the .NET SDK alone, outputs in Baku's cache.
+ */
+export interface CompileCheck {
+  target: string;
+  projects: CompileCheckProject[];
+}
+
 /** Life of a language server (`baku_core::lsp::ServerState`). */
 export type LspServerState =
   'downloading' | 'starting' | 'loading' | 'ready' | 'restarting' | 'failed' | 'stopped';

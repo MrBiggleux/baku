@@ -9,6 +9,7 @@ import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
 import { nuget } from './nuget';
+import { netfx } from './netfx';
 import { output } from './output';
 import { search } from './search';
 import { settings } from './settings';
@@ -30,6 +31,7 @@ export const sr: Messages = {
   explorer,
   help,
   nuget,
+  netfx,
   output,
   search,
   settings,

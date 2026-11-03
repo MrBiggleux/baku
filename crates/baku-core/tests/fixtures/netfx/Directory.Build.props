@@ -1,0 +1,8 @@
+<Project>
+  <!-- Re-imported by Baku's netfx.props; its CustomAfterMicrosoftCommonTargets is chained. -->
+  <PropertyGroup>
+    <Company>Fixture</Company>
+    <FixtureProps>yes</FixtureProps>
+    <CustomAfterMicrosoftCommonTargets>$(MSBuildThisFileDirectory)build/fixture.after.targets</CustomAfterMicrosoftCommonTargets>
+  </PropertyGroup>
+</Project>

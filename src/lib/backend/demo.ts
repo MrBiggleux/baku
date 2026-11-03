@@ -21,6 +21,7 @@ import {
 } from './demoProjects';
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
+import { demoNetfx } from './demoNetfx';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
 import { demoLsp } from './demoLsp';
@@ -236,7 +237,9 @@ export const demoBackend: Backend = {
   discoverTasks: demoProcess.discover,
   readCustomTasks: demoProcess.readCustom,
   writeCustomTasks: demoProcess.writeCustom,
-  dotnetBuild: demoProcess.build,
+  // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).
+  dotnetBuild: demoNetfx.build,
+  dotnetCompileCheck: demoNetfx.check,
   // A download of the browser instead of the save dialog.
   saveText: async (defaultName, text) => {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));

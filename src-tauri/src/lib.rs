@@ -118,6 +118,7 @@ pub fn run() {
             process::tasks_custom_read,
             process::tasks_custom_write,
             process::dotnet_build,
+            process::dotnet_compile_check,
             process::files_save_as,
             // Language servers and downloaded tools (lsp.rs).
             lsp::lsp_open,

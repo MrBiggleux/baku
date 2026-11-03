@@ -688,6 +688,50 @@ export const fr: HelpContent = {
         },
       ],
     },
+    netfx: {
+      title: 'Vérification de compilation .NET Framework sous macOS et Linux',
+      summary:
+        'Hors de Windows, les solutions .NET Framework (anciens projets ou net4x) sont compilées avec le SDK .NET seul, en vrais assemblys, avec leurs erreurs dans la liste d’erreurs.',
+      keywords:
+        'net framework netfx ancien legacy net48 net472 vérification compilation compile check macos linux assemblys de référence packages.config wpf ssdt sqlproj msbuild windows mvc',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Sous macOS et Linux, le MSBuild de Visual Studio n’existe pas. Quand une solution a des projets **.NET Framework** (anciens projets `TargetFrameworkVersion v4.x`, ou projets SDK `net48`, `net472`…), Baku la génère en **vérification de compilation** : le SDK .NET seul compile de vrais assemblys .NET Framework, et les erreurs remplissent la [liste d’erreurs](#build) comme pour toute génération. La barre d’état affiche **Vérification de compilation** ; un clic ouvre cette page.',
+        },
+        { type: 'h', text: 'Ce qu’elle fait' },
+        {
+          type: 'list',
+          items: [
+            'Rien n’est modifié dans le dépôt : Baku écrit des fichiers MSBuild dans son cache et les passe à `dotnet msbuild`. `obj/` et les sorties vont dans le cache de Baku, **pas dans les dossiers bin/ des projets**.',
+            'Les **assemblys de référence** du .NET Framework (`Microsoft.NETFramework.ReferenceAssemblies`, MIT) sont téléchargés par NuGet à la première génération, dans le cache de Baku.',
+            'Paquets NuGet : les `PackageReference` des anciens projets sont lus dans le résultat de la restauration de NuGet ; les paquets d’un `packages.config` sont téléchargés puis copiés dans le dossier `packages` de la solution, comme Visual Studio les restaure.',
+            'Ressources en plusieurs cultures (assemblys satellites), applications ASP.NET MVC (les cibles web de Visual Studio sont ignorées : elles n’apportent rien à la compilation), anciens projets WPF (compilateur XAML du SDK .NET officiel).',
+            'Sous Linux seulement : un fichier dont le nom ne diffère du projet que par la casse (`HomeFilter.cs` pour `HomeFIlter.cs`) est compilé quand même, avec un avertissement.',
+            'Le `Directory.Build.props` de la solution est gardé, de même que les `CustomBeforeMicrosoftCommonTargets` et `CustomAfterMicrosoftCommonTargets` qu’elle définit.',
+          ],
+        },
+        { type: 'h', text: 'Ce qu’elle ne fait pas' },
+        {
+          type: 'list',
+          items: [
+            '**L’exécution, les tests et le débogage** des programmes .NET Framework demandent toujours Windows, comme IIS Express et la publication.',
+            'Les vues Razor ne sont pas compilées (comme dans une génération Visual Studio par défaut) ; les modèles T4 et le code EDMX ne sont pas régénérés (les fichiers enregistrés dans le dépôt sont compilés).',
+            'Ignorés, avec une note dans la liste d’erreurs : les projets de base de données SQL Server (SSDT, `.sqlproj`) et les projets C++, qui demandent Visual Studio.',
+            'WPF et Windows Forms demandent le SDK .NET de Microsoft : celui de certaines distributions Linux (recompilé depuis les sources) n’a pas la prise en charge du bureau Windows, et ces projets sont ignorés avec un avertissement qui le dit. Sous macOS, c’est toujours le SDK de Microsoft (installateur, `dotnet-install`, Homebrew).',
+          ],
+        },
+        { type: 'h', text: 'La désactiver' },
+        {
+          type: 'p',
+          text: '**Réglages › Général › Vérification de compilation .NET Framework** ({key:settings}) : désactivée, c’est la génération habituelle (`dotnet build`), qui échoue sur les projets .NET Framework hors de Windows.',
+        },
+        {
+          type: 'tip',
+          text: 'La première génération télécharge environ 140 Mo d’assemblys de référence par version du .NET Framework (une fois pour toutes les solutions) ; les suivantes prennent quelques secondes.',
+        },
+      ],
+    },
     debug: {
       title: 'Déboguer .NET, Node.js et le navigateur',
       summary:

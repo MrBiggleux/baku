@@ -3,6 +3,7 @@
  * first time a file is opened. Fictitious code, written to show the editor and its
  * highlighting: a .NET API with its domain, an Angular front end, project files, CI.
  */
+import { NETFX_CONTENTS, NETFX_ROOT } from './demoNetfxData';
 import { UI_CONTENTS } from './demoUiFiles';
 import {
   ORDERS_SERVICE_SPEC_TS,
@@ -1142,6 +1143,7 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'meetings/2026-10-28.md': MEETING_MD,
     'diagrams/flow.md': FLOW_MD,
   },
+  [NETFX_ROOT]: NETFX_CONTENTS,
 };
 
 /** Generated Markdown document of the preview measurement (docs/performance.md, issue #18). */

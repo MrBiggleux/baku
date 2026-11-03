@@ -9,6 +9,7 @@
 mod cache;
 mod host;
 mod locate;
+pub mod netfx;
 pub mod nuget;
 pub mod rpc;
 pub mod templates;

@@ -390,6 +390,33 @@ scenarios.build = async () => {
   await page.close();
 };
 
+// Compile check of .NET Framework outside Windows (issue #37): the legacy Tailspin.Intranet
+// solution built with Ctrl+Shift+B, its "Compile check" badge (tooltip) in the status bar, the
+// CS0246 error and the note of the skipped SSDT project in the Error List (messages shown), the
+// error opened; then its help topic, opened by a click on the badge.
+scenarios.netfx = async () => {
+  const page = await session('dark');
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(400);
+  await tallBottom(page, 520);
+  await page.locator('.compile-check').waitFor();
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.error-row', { hasText: 'CS0246' }).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  await page.locator('.error-list button', { hasText: 'message' }).first().click();
+  await page.locator('.error-row', { hasText: 'CS0246' }).click();
+  await page.locator('.monaco-editor .view-lines').first().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1500);
+  await page.locator('.compile-check').hover();
+  await page.waitForTimeout(700);
+  await shot(page, 'netfx-dark');
+  await page.locator('.compile-check').click();
+  await page.getByRole('dialog').waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'netfx-help-dark');
+  await page.close();
+};
+
 // Explorer context menu (issue #31): right click on a project (file operations, build, terminal,
 // reveal, paths), then the "New file" dialog with its templates.
 scenarios.contextmenu = async () => {
