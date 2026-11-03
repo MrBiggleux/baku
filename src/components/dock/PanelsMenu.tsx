@@ -1,10 +1,10 @@
 // From Loginu d1cbe0a `src/components/dock/PanelsMenu.tsx` and Makeneko 08ae795 `dockMenu`;
 // differences: English comments, local `DockMenu` (check box items, keyboard), no AI or focus
-// mode filters.
+// mode filters; unpinned panels (issue #68) checked while on their edge, slid out when chosen.
 import { PanelsTopLeft, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
-import { panelShown, zoneOf, zoneVisible } from '../../lib/docking';
+import { autoHidden, panelDocked, panelShown, zoneOf } from '../../lib/docking';
 import { PANEL_IDS, type PanelId } from '../../lib/panels';
 import { useLayout } from '../../store/layout';
 import { DockMenu, type DockMenuEntry } from './DockMenu';
@@ -20,9 +20,10 @@ export function PanelsMenu() {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
 
   const toggle = (id: PanelId) => {
-    const { show, hide } = useLayout.getState();
-    // Open but behind another tab or in a collapsed zone: brought to the front.
-    if (panelShown(docking, id)) hide(id);
+    const { show, hide, flyout } = useLayout.getState();
+    // Open but behind another tab or in a collapsed zone: brought to the front. Unpinned: slid
+    // out, or closed when it already is.
+    if (panelShown(docking, id) || (autoHidden(docking, id) && flyout?.panel === id)) hide(id);
     else show(id);
   };
 
@@ -33,7 +34,7 @@ export function PanelsMenu() {
       return {
         label: t(titleKey),
         icon: <Icon size={14} />,
-        checked: !docking.hidden.includes(id) && zoneVisible(docking, zone),
+        checked: panelDocked(docking, id),
         hint: t(`dock.zones.${zone}`),
         keepOpen: true,
         onSelect: () => toggle(id),

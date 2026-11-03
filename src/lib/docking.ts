@@ -5,7 +5,8 @@
 // `panelShown` checking `hidden` and `normalizeDocking` without duplicates in `hidden` from
 // Loginu; panels unknown to a saved layout whose default group is not their zone's first open
 // in that group (`normalizeDocking`, Baku's debug groups); no legacy formats (Makeneko's one list per zone, Loginu's `fromLegacyAreas`), since
-// Baku never saved them.
+// Baku never saved them; auto-hide groups (`autoHide`, `setAutoHide`, issue #68), which neither
+// app has.
 
 /**
  * Docking of the tool panels, like the tool windows of Visual Studio. Four zones: left and
@@ -32,6 +33,11 @@ export interface DockGroup<P extends string = string> {
   active: P | null;
   /** Share of the zone (relative to the other groups, average 1). */
   weight: number;
+  /**
+   * Unpinned (auto-hide, as in Visual Studio): the group leaves the zone's layout, its tabs wait
+   * in a strip on the window edge and the panel slides over the centre when asked for.
+   */
+  autoHide?: boolean;
 }
 
 export interface Docking<P extends string = string> {
@@ -76,9 +82,18 @@ export function groupActive<P extends string>(docking: Docking<P>, g: DockGroup<
   return g.active && open.includes(g.active) ? g.active : (open[0] ?? null);
 }
 
-/** Groups of a zone that have an open panel. */
+/** Pinned groups of a zone that have an open panel (the zone's layout). */
 export const visibleGroups = <P extends string>(docking: Docking<P>, zone: Zone) =>
-  docking.zones[zone].filter((g) => groupPanels(docking, g).length > 0);
+  docking.zones[zone].filter((g) => !g.autoHide && groupPanels(docking, g).length > 0);
+
+/** Unpinned groups of a zone that have an open panel (the tab strip on its edge). */
+export const autoHideGroups = <P extends string>(docking: Docking<P>, zone: Zone) =>
+  docking.zones[zone].filter((g) => g.autoHide && groupPanels(docking, g).length > 0);
+
+/** Open panel of an unpinned group: its tab waits on the window edge. */
+export function autoHidden<P extends string>(docking: Docking<P>, panel: P) {
+  return !docking.hidden.includes(panel) && !!locate(docking, panel).group.autoHide;
+}
 
 /** Open panels of a zone, all groups together. */
 export const openPanels = <P extends string>(docking: Docking<P>, zone: Zone) =>
@@ -88,19 +103,28 @@ export const openPanels = <P extends string>(docking: Docking<P>, zone: Zone) =>
 export const frontPanel = <P extends string>(docking: Docking<P>, panel: P) =>
   groupActive(docking, locate(docking, panel).group);
 
-/** Visible zone: at least one open panel, and not collapsed. */
+/** Visible zone: at least one open panel in a pinned group, and not collapsed. */
 export const zoneVisible = <P extends string>(docking: Docking<P>, zone: Zone) =>
-  !docking.collapsed.includes(zone) && openPanels(docking, zone).length > 0;
+  !docking.collapsed.includes(zone) && visibleGroups(docking, zone).length > 0;
 
-/** Panel on screen: open, displayed tab of its group, zone visible. */
+/**
+ * Panel on screen: open, displayed tab of its pinned group, zone visible. An unpinned panel is
+ * not (its flyout is a state of the window, not of the layout).
+ */
 export function panelShown<P extends string>(docking: Docking<P>, panel: P) {
-  const { zone } = locate(docking, panel);
+  const { zone, group } = locate(docking, panel);
   return (
     !docking.hidden.includes(panel) &&
+    !group.autoHide &&
     zoneVisible(docking, zone) &&
     frontPanel(docking, panel) === panel
   );
 }
+
+/** Panel within reach: open, and either in a visible zone or waiting on its edge (unpinned). */
+export const panelDocked = <P extends string>(docking: Docking<P>, panel: P) =>
+  autoHidden(docking, panel) ||
+  (!docking.hidden.includes(panel) && zoneVisible(docking, zoneOf(docking, panel)));
 
 /** Copy of the zones where `f` replaces a group (by its id). */
 function mapGroup<P extends string>(
@@ -113,14 +137,17 @@ function mapGroup<P extends string>(
   return { ...docking, zones };
 }
 
-/** Shows a panel: reopened, its zone expanded, its tab in front. */
+/**
+ * Shows a panel: reopened, its zone expanded, its tab in front. An unpinned panel stays on its
+ * edge (the zone's pinned groups stay as they were); the window slides it out.
+ */
 export function showPanel<P extends string>(docking: Docking<P>, panel: P): Docking<P> {
   const { zone, group: g } = locate(docking, panel);
   return mapGroup(
     {
       ...docking,
       hidden: docking.hidden.filter((p) => p !== panel),
-      collapsed: docking.collapsed.filter((z) => z !== zone),
+      collapsed: g.autoHide ? docking.collapsed : docking.collapsed.filter((z) => z !== zone),
     },
     g.id,
     (x) => ({ ...x, active: panel }),
@@ -152,21 +179,44 @@ export function setCollapsed<P extends string>(
 
 /**
  * Close button of a group (and `togglePanel`): collapses the zone when the group is alone in it
- * (its panels stay in place), otherwise closes the group.
+ * (its panels stay in place), otherwise closes the group. An unpinned group closes.
  */
 export function closeGroup<P extends string>(
   docking: Docking<P>,
   zone: Zone,
   id: string,
 ): Docking<P> {
-  return visibleGroups(docking, zone).length <= 1
+  const group = docking.zones[zone].find((g) => g.id === id);
+  return !group?.autoHide && visibleGroups(docking, zone).length <= 1
     ? setCollapsed(docking, zone, true)
     : hideGroup(docking, id);
 }
 
 /**
+ * Pin button of a group. Unpinned (`autoHide`), it leaves the zone's layout for a tab strip on
+ * the window edge; pinned again, it comes back at its place and its zone expands.
+ */
+export function setAutoHide<P extends string>(
+  docking: Docking<P>,
+  id: string,
+  autoHide: boolean,
+): Docking<P> {
+  const zone = ZONES.find((z) => docking.zones[z].some((g) => g.id === id));
+  if (!zone) return docking;
+  const next = mapGroup(docking, id, (g) => {
+    if (!!g.autoHide === autoHide) return g;
+    if (autoHide) return { ...g, autoHide: true };
+    // Pinned: the field leaves the saved layout.
+    const pinned = { ...g };
+    delete pinned.autoHide;
+    return pinned;
+  });
+  return autoHide ? next : setCollapsed(next, zone, false);
+}
+
+/**
  * Shortcut of a panel: shows it when it is not on screen, otherwise closes its group like its
- * close button.
+ * close button. An unpinned panel is only shown (its flyout is toggled by the window).
  */
 export function togglePanel<P extends string>(docking: Docking<P>, panel: P): Docking<P> {
   if (!panelShown(docking, panel)) return showPanel(docking, panel);
@@ -175,8 +225,8 @@ export function togglePanel<P extends string>(docking: Docking<P>, panel: P): Do
 }
 
 /**
- * Where to drop a panel: in a zone (its first group with an open panel, or a new group when it is
- * empty), in a group at position `index` of its tabs, or in a new group before or after a group
+ * Where to drop a panel: in a zone (its first pinned group with an open panel, or a new group
+ * when it has none), in a group at position `index` of its tabs, or in a new group before or after a group
  * (left / right at the bottom, above / below on the sides).
  */
 export type DockTarget =
@@ -211,10 +261,13 @@ export function movePanel<P extends string>(
 
   if ('zone' in target) {
     const list = zones[target.zone];
-    const first = list.find((g) => g.panels.some((p) => !docking.hidden.includes(p))) ?? list[0];
+    // Pinned groups only: a panel docked in a zone shows there, never in its edge strip.
+    const pinned = list.filter((g) => !g.autoHide);
+    const first =
+      pinned.find((g) => g.panels.some((p) => !docking.hidden.includes(p))) ?? pinned[0];
     zones[target.zone] = first
       ? list.map((g) => (g === first ? { ...g, panels: [...g.panels, panel] } : g))
-      : [dockGroup(newId(), [panel])];
+      : [...list, dockGroup(newId(), [panel])];
   } else {
     for (const zone of ZONES) {
       const index = zones[zone].findIndex((g) => g.id === target.group);
@@ -318,6 +371,7 @@ export function normalizeDocking<P extends string>(
         panels,
         active: isPanel(item.active) && panels.includes(item.active) ? item.active : panels[0],
         weight: typeof item.weight === 'number' && item.weight > 0 ? item.weight : 1,
+        ...(item.autoHide === true ? { autoHide: true } : {}),
       });
     }
   }

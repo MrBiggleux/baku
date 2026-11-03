@@ -45,6 +45,13 @@ export const dock: Messages['dock'] = {
   resizeZone: 'Drag or use the arrows to resize (double-click: default size)',
   resizeGroups: 'Drag or use the arrows to share the space (double-click: half and half)',
   dockHere: 'Dock here',
+  // Unpinned panels (auto-hide, issue #68).
+  autoHide: 'Auto hide (unpin)',
+  pin: 'Pin in place',
+  strip: 'Hidden panels ({zone})',
+  stripHint: 'Hover or click: show. Enter: show and go there. Escape: hide.',
+  slideOut: 'Show',
+  hideFlyout: 'Hide (Escape)',
   drop: {
     tabs: 'Add as a tab',
     left: 'New group on the left',

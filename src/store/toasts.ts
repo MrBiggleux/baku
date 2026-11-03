@@ -2,11 +2,12 @@
 // progress events from the engine: `withProgress` is driven by the action itself through
 // `progressStep`), `source` instead of a repository path, no front-end log (not in the backend
 // contract yet), no OS notifications (Makeneko's `lib/notify.ts` is about webhooks and
-// `@tauri-apps/plugin-notification` is not a dependency of Baku).
+// `@tauri-apps/plugin-notification` is not a dependency of Baku); `notify.event` for the key
+// events of the IDE, with an action naming a command (issue #68).
 import { create } from 'zustand';
 import { describeError, isEngineError, t } from '../i18n';
-import type { NotificationKind } from '../lib/notifications';
-import { useNotifications } from './notifications';
+import type { NotificationAction, NotificationKind } from '../lib/notifications';
+import { runNotificationAction, useNotifications } from './notifications';
 
 export type ToastKind = 'info' | 'success' | 'error' | 'progress';
 
@@ -84,10 +85,32 @@ function record(
   detail: string | undefined,
   error: unknown,
   context?: NotifyContext,
+  action?: NotificationAction,
 ) {
   const code = isEngineError(error) ? error.code : undefined;
-  useNotifications.getState().add({ kind, title, detail, code, source: context?.source });
+  useNotifications
+    .getState()
+    .add({ kind, title, detail, code, source: context?.source, ...(action ? { action } : {}) });
 }
+
+/** Key event of the IDE (`notify.event`). */
+export interface EventOptions extends NotifyContext {
+  detail?: string;
+  /** Engine error: its translated message becomes the detail, its code is kept. */
+  error?: unknown;
+  /** Button of the notification (and of its toast): a panel to show or a command. */
+  action?: NotificationAction;
+  /** Also a toast (failures); otherwise the history only, the bell rings. */
+  toast?: boolean;
+}
+
+/** How long a toast of each level stays (ms). */
+const TOAST_MS: Record<NotificationKind, number> = {
+  error: 8000,
+  warning: 6000,
+  info: 3500,
+  success: 3000,
+};
 
 /**
  * Notifications of the application: a toast (bottom right) and an entry in the history of the
@@ -118,6 +141,26 @@ export const notify = {
     const detail = error === undefined ? undefined : errorText(error);
     record('error', title, detail, error, context);
     return useToasts.getState().push({ kind: 'error', title, detail }, 8000);
+  },
+  /**
+   * Key event of the IDE (a build or a test run ends, a debug session ends, an AI request fails,
+   * an update is available): kept in the notification centre with its action; a toast only when
+   * `toast` is set, so routine events do not pile up over the editor.
+   */
+  event: (kind: NotificationKind, title: string, options: EventOptions = {}) => {
+    const { error, action } = options;
+    const detail = options.detail ?? (error === undefined ? undefined : errorText(error));
+    record(kind, title, detail, error, options, action);
+    if (!options.toast) return null;
+    return useToasts.getState().push(
+      {
+        kind: kind === 'warning' ? 'info' : kind,
+        title,
+        detail,
+        action: action && { label: action.label, run: () => runNotificationAction(action) },
+      },
+      action ? 10000 : TOAST_MS[kind],
+    );
   },
 };
 

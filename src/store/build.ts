@@ -124,6 +124,23 @@ export const useBuild = create<BuildState>()((set, get) => {
         }));
         // As in Visual Studio: the Error List comes forward when the build has errors.
         if (exit && !exit.killed && errors) useLayout.getState().show('errors');
+        // Notification centre (issue #68): the end of the build, a toast when it failed.
+        if (exit) {
+          const failed = !exit.killed && exit.code !== 0;
+          const duration = (exit.durationMs / 1000).toFixed(1);
+          notify.event(
+            exit.killed ? 'info' : failed ? 'error' : 'success',
+            t(exit.killed ? 'build.cancelled' : failed ? 'build.failed' : 'build.succeeded'),
+            {
+              detail: exit.killed ? undefined : t('build.summary', { errors, warnings, duration }),
+              source: targetName,
+              toast: failed,
+              action: failed
+                ? { label: t('ui.notifications.actions.errors'), panel: 'errors' }
+                : { label: t('ui.notifications.actions.output'), panel: 'output' },
+            },
+          );
+        }
       };
       const error = await useOutput.getState().run({
         tabId,

@@ -29,6 +29,8 @@ export const HELP_TOPICS = [
   'markdown',
   'search',
   'panels',
+  // Notification centre (issue #68, notifications.ts).
+  'notifications',
   'terminal',
   'tasks',
   // Structured logs and log files (issue #57, logs.ts).
@@ -75,6 +77,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   markdown: 'use',
   search: 'use',
   panels: 'use',
+  notifications: 'use',
   terminal: 'use',
   tasks: 'use',
   logs: 'use',

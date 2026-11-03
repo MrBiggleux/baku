@@ -5,6 +5,7 @@ import { fr as logs } from './logs';
 import { fr as logSources } from './logSources';
 import { fr as resources } from './resources';
 import { fr as patterns } from './patterns';
+import { fr as notifications } from './notifications';
 import { fr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -619,7 +620,7 @@ export const fr: HelpContent = {
       summary:
         'Explorateur, Recherche, Sortie, Terminal… : des panneaux ancrables autour du centre, à disposer à votre goût.',
       keywords:
-        'panneau panneaux ancrer ancrage disposition zone groupe glisser guides redimensionner replier explorateur recherche structure sortie erreurs terminal tâches réinitialiser',
+        'épingler désépingler masquer automatiquement panneau panneaux ancrer ancrage disposition zone groupe glisser guides redimensionner replier explorateur recherche structure sortie erreurs terminal tâches réinitialiser',
       blocks: [
         {
           type: 'p',
@@ -659,6 +660,16 @@ export const fr: HelpContent = {
             '**Glissez** l’onglet du panneau : des **guides** apparaissent sur les bords de la fenêtre et au centre de chaque groupe.',
             'Lâchez-le sur un guide de bord pour l’ancrer dans cette zone, ou sur un guide de groupe pour l’**ajouter en onglet** ou créer un **nouveau groupe** à gauche, à droite, au-dessus ou en dessous.',
             'Sans glisser : **clic droit** sur l’onglet (ou **Maj+F10**) pour l’ancrer ailleurs, l’afficher à part, le fermer ou replier sa zone.',
+          ],
+        },
+        { type: 'h', text: 'Épingler ou masquer automatiquement' },
+        {
+          type: 'list',
+          items: [
+            'L’**épingle** de l’en-tête d’un groupe le **désépingle**, comme dans Visual Studio : ses onglets se rangent dans une bande au bord de la fenêtre (à gauche, à droite ou en bas) et le centre reprend la place.',
+            'Survolez un onglet de la bande : son panneau glisse par-dessus l’éditeur, et se cache quand le pointeur s’en va. Un **clic** le garde ouvert jusqu’à un clic ou un focus ailleurs.',
+            'Clavier : **Tab** atteint les onglets de la bande, **Entrée** ouvre le panneau et y met le focus, **Échap** le cache et rend le focus là où il était. Les raccourcis et la commande **Afficher le panneau** l’ouvrent de la même façon.',
+            'L’épingle couchée du panneau ouvert (ou **clic droit** sur l’onglet de la bande) le remet à sa place. L’état épinglé est gardé avec la disposition ; avec « réduire les animations », le panneau paraît sans glisser.',
           ],
         },
         { type: 'h', text: 'Redimensionner' },
@@ -1006,6 +1017,7 @@ export const fr: HelpContent = {
     integrations,
     patterns,
     whitespace,
+    notifications,
     logs,
     logSources,
     resources,

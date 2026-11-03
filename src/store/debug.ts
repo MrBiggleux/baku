@@ -581,14 +581,17 @@ export const useDebug = create<DebugState>()(
         if (!session) return;
         remove(tabId, session.id);
         if (!session.parentId) {
-          print(
-            tabId,
-            'info',
+          const ended =
             event.exitCode === undefined
               ? t('debug.console.ended', { name: session.name })
-              : t('debug.console.exited', { name: session.name, code: event.exitCode }),
-          );
+              : t('debug.console.exited', { name: session.name, code: event.exitCode });
+          print(tabId, 'info', ended);
           if (event.error) notify.error(t('debug.failed'), event.error);
+          // Notification centre (issue #68): the end of a debug session.
+          else
+            notify.event('info', ended, {
+              action: { label: t('ui.notifications.actions.debugConsole'), panel: 'debugConsole' },
+            });
           // The rest of its compound goes with it.
           if (session.group && session.stopAll)
             for (const other of sessionsOf(tabId))

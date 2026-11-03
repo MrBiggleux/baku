@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Brush,
   CircleX,
+  Download,
   FolderOpen,
   FolderSymlink,
   Hammer,
@@ -32,6 +33,7 @@ import { canStep, stepHistory } from '../store/navigationHistory';
 import { focusSearch } from '../store/search';
 import { toggleWhitespace, useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
+import { useUpdates } from '../store/updates';
 import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
 import { useWorkspace } from '../store/workspace';
@@ -209,6 +211,14 @@ export function registerShellCommands(): () => void {
         useSettings
           .getState()
           .set({ invisibleCharacters: !useSettings.getState().invisibleCharacters }),
+    },
+    {
+      // Action of the "new version" notification (issue #68): the update window.
+      id: 'updates.show',
+      label: (t) => t('updates.title'),
+      icon: icon(Download),
+      enabled: () => !!useUpdates.getState().info,
+      run: () => useUpdates.getState().set({ dialog: true }),
     },
     {
       id: 'view.resetLayout',

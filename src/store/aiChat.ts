@@ -169,6 +169,18 @@ const stopped = new Set<string>();
 /** The request of a running spec review, by tab (cancelled by `stop`). */
 const reviewOps = new Map<string, string>();
 
+/**
+ * A request to the model failed (shown in the conversation): kept in the notification centre
+ * too (issue #68), a cancellation excepted.
+ */
+function aiFailed(error: unknown) {
+  if ((error as { code?: string } | null)?.code === 'cancelled') return;
+  notify.event('error', t('ui.notifications.events.aiFailed'), {
+    error,
+    action: { label: t('ui.notifications.actions.ai'), panel: 'ai' },
+  });
+}
+
 export const useAiChat = create<AiChatState>()((set, get) => {
   const chatOf = (tabId: string): TabChat => {
     const existing = get().tabs[tabId];
@@ -244,6 +256,7 @@ export const useAiChat = create<AiChatState>()((set, get) => {
           conversation: addItem(failed, { kind: 'error', id: newId('e'), error }),
           streaming: null,
         }));
+        aiFailed(error);
         return;
       }
       const finished = finishReply(conversation(tabId), streaming, reply);
@@ -423,6 +436,7 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         }
       } catch (error) {
         setConversation(tabId, (c) => addItem(c, { kind: 'error', id: newId('e'), error }));
+        aiFailed(error);
       } finally {
         update(tabId, () => ({ busy: false, streaming: null }));
         save(tabId);

@@ -2,6 +2,8 @@
 // fixture of panels independent of the app (the model is generic), cases of both merged.
 import { describe, expect, it } from 'vitest';
 import {
+  autoHidden,
+  autoHideGroups,
   balanced,
   closeGroup,
   dockGroup,
@@ -14,8 +16,10 @@ import {
   movePanel,
   normalizeDocking,
   openPanels,
+  panelDocked,
   panelShown,
   resizeGroups,
+  setAutoHide,
   setCollapsed,
   showPanel,
   togglePanel,
@@ -214,5 +218,66 @@ describe('docking', () => {
     // Layout with groups: read back as it is.
     const split = movePanel(DEFAULTS, 'problems', { group: 'bottom', split: 'after' });
     expect(normalizeDocking(JSON.parse(JSON.stringify(split)), DEFAULTS, IDS)).toEqual(split);
+  });
+
+  it('unpins a group to the edge of its zone, then pins it back', () => {
+    // Unpinned: the group leaves the zone's layout, the zone hides when it was alone.
+    let d = setAutoHide(DEFAULTS, 'left', true);
+    expect(d.zones.left[0].autoHide).toBe(true);
+    expect(autoHideGroups(d, 'left').map((g) => g.id)).toEqual(['left']);
+    expect(visibleGroups(d, 'left')).toEqual([]);
+    expect(zoneVisible(d, 'left')).toBe(false);
+    expect(autoHidden(d, 'files')).toBe(true);
+    // Within reach on the edge, but not on screen: the window slides it out.
+    expect(panelShown(d, 'files')).toBe(false);
+    expect(panelDocked(d, 'files')).toBe(true);
+    expect(setAutoHide(d, 'left', true)).toEqual(d);
+    // Shown, it stays unpinned and the collapsed zone stays collapsed.
+    d = setCollapsed(d, 'left', true);
+    d = showPanel(d, 'files');
+    expect(d.collapsed).toEqual(['left']);
+    expect(autoHidden(d, 'files')).toBe(true);
+    // Its close button closes it (no collapse), it leaves the edge.
+    const closed = closeGroup(d, 'left', 'left');
+    expect(closed.hidden).toContain('files');
+    expect(autoHideGroups(closed, 'left')).toEqual([]);
+    expect(autoHidden(closed, 'files')).toBe(false);
+    // Pinned back: in its zone again, the zone expanded; the field leaves the layout.
+    d = setAutoHide(d, 'left', false);
+    expect(d.zones.left[0]).toEqual(dockGroup('left', ['files']));
+    expect(zoneVisible(d, 'left')).toBe(true);
+    expect(panelShown(d, 'files')).toBe(true);
+    // Unknown group: nothing changes.
+    expect(setAutoHide(DEFAULTS, 'nope', true)).toBe(DEFAULTS);
+  });
+
+  it('keeps the pinned groups of a zone around an unpinned one', () => {
+    const split = movePanel(DEFAULTS, 'terminal', { group: 'bottom', split: 'after' });
+    const terminalGroup = locate(split, 'terminal').group.id;
+    const d = setAutoHide(split, terminalGroup, true);
+    expect(visibleGroups(d, 'bottom').map((g) => g.id)).toEqual(['bottom']);
+    // The pinned group alone in the zone: its close button collapses the zone.
+    expect(closeGroup(d, 'bottom', 'bottom').collapsed).toEqual(['bottom']);
+    // Docked in the zone: a pinned group, never the edge strip.
+    const moved = movePanel(d, 'files', { zone: 'bottom' });
+    expect(locate(moved, 'files').group.id).toBe('bottom');
+    const onlyUnpinned = movePanel(setAutoHide(d, 'bottom', true), 'files', { zone: 'bottom' });
+    const target = locate(onlyUnpinned, 'files').group;
+    expect(target.autoHide).toBeUndefined();
+    expect(autoHideGroups(onlyUnpinned, 'bottom')).toHaveLength(2);
+    // Moved out of its unpinned group: pinned in its new place.
+    const out = movePanel(d, 'terminal', { zone: 'right' });
+    expect(autoHidden(out, 'terminal')).toBe(false);
+    expect(panelShown(out, 'terminal')).toBe(true);
+  });
+
+  it('reads back the unpinned groups of a saved layout', () => {
+    const d = setAutoHide(DEFAULTS, 'bottom', true);
+    const read = normalizeDocking(JSON.parse(JSON.stringify(d)), DEFAULTS, IDS);
+    expect(read).toEqual(d);
+    expect(read.zones.bottom[0].autoHide).toBe(true);
+    // Anything but `true` is pinned.
+    const odd = { zones: { left: [{ id: 'l', panels: ['files'], autoHide: 'yes' }] } };
+    expect('autoHide' in normalizeDocking(odd, DEFAULTS, IDS).zones.left[0]).toBe(false);
   });
 });
