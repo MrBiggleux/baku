@@ -344,6 +344,42 @@ export const en: HelpContent = {
         },
       ],
     },
+    retarget: {
+      title: 'Change target framework',
+      summary:
+        'Move a whole solution (or a few projects) to another framework in one operation: net8.0 → net10.0, net48 → net481, multi-targeting.',
+      keywords:
+        'target framework retarget targetframework targetframeworks targetframeworkversion multi-targeting net10.0 net9.0 net8.0 netstandard net48 net481 .net framework directory.build.props global.json sdk langversion nullable packages.config requirereinstallation nu1701 upgrade',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Right-click the solution or a project, **Change target framework…**; also “Solution: change target framework…” in the palette ({key:commandPalette}) and the link of the Build section of the [project properties](#projects). Opened on a project, the window ticks only that one (and the projects that share its definition).',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Choose the **target framework**: the known frameworks and those of the installed SDKs; the SDK that builds it is shown.',
+            'Choose how it applies: **Same family** replaces net8.0 with net10.0 and keeps netstandard2.0, **Replace** keeps the target only, **Add** multi-targets.',
+            'Check each project: current → new frameworks, the file that changes (the project, or `Directory.Build.props` for every project that depends on it), the notes and the packages.',
+            'Untick what must not change, then apply: everything is written, or nothing. The packages are then restored in the **Output** panel and the explorer reads the projects again.',
+          ],
+        },
+        { type: 'h', text: 'What Baku checks' },
+        {
+          type: 'list',
+          items: [
+            '**Where the framework is defined**: it is changed once, where it is written (formatting and comments kept); `TargetFramework` becomes `TargetFrameworks` in place, and back. A computed or conditioned value is reported, to change by hand.',
+            '**NuGet packages**: those without files for the new framework, or with .NET Framework files only (warning NU1701), with the newest version that has some, to update in the same operation; platform packages (EF Core, Microsoft.Extensions…) can be aligned on the new .NET version.',
+            '**SDK**: a warning when no installed SDK builds the target, or when `global.json` pins an SDK that is too old (Baku offers to update it).',
+            '**C#**: the default C# version that changes, a pinned `LangVersion`, `Nullable` on a framework without its attributes (for information).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: '.NET Framework projects without SDK move from one version to another (`TargetFrameworkVersion`, v4.7.2 → v4.8.1); their `packages.config` follows, and the packages whose files change are marked `requireReinstallation`, as Visual Studio does. Converting them to SDK-style projects to move to .NET is a separate step this tool does not take.',
+        },
+      ],
+    },
     editor: {
       title: 'Editor',
       summary: 'File tabs, preview, highlighting, saving, go to file and back / forward.',

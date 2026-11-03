@@ -10,6 +10,7 @@ mod cache;
 mod host;
 mod locate;
 pub mod nuget;
+pub mod retarget;
 pub mod rpc;
 pub mod templates;
 

@@ -7,6 +7,7 @@ mod dotnet_host;
 mod lsp;
 mod nuget;
 mod process;
+mod retarget;
 mod search;
 mod terminal;
 mod updater;
@@ -103,6 +104,9 @@ pub fn run() {
             nuget::nuget_call,
             nuget::nuget_cancel,
             nuget::nuget_restore,
+            // Retargeting of the solution (issue #36, retarget.rs).
+            retarget::dotnet_retarget_frameworks,
+            retarget::dotnet_retarget,
             watch::watch_start,
             watch::watch_stop,
             watch::files_find,

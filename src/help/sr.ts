@@ -343,6 +343,42 @@ export const sr: HelpContent = {
         },
       ],
     },
+    retarget: {
+      title: 'Promena ciljnog frameworka',
+      summary:
+        'Prebacite celo rešenje (ili nekoliko projekata) na drugi framework jednom operacijom: net8.0 → net10.0, net48 → net481, više ciljeva.',
+      keywords:
+        'ciljni framework retarget targetframework targetframeworks targetframeworkversion vise ciljeva net10.0 net9.0 net8.0 netstandard net48 net481 .net framework directory.build.props global.json sdk langversion nullable packages.config requirereinstallation nu1701 nadogradnja',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Desni klik na rešenje ili projekat, **Promeni ciljni framework…**; takođe „Rešenje: promeni ciljni framework…“ u paleti ({key:commandPalette}) i veza u odeljku Gradnja [svojstava projekta](#projects). Otvoren na projektu, prozor čekira samo njega (i projekte koji dele njegovu definiciju).',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Izaberite **ciljni framework**: poznate frameworke i one iz instaliranih SDK-ova; prikazan je SDK koji ga pravi.',
+            'Izaberite kako se primenjuje: **Ista porodica** zamenjuje net8.0 sa net10.0 i zadržava netstandard2.0, **Zameni** zadržava samo cilj, **Dodaj** pravi više ciljeva.',
+            'Proverite svaki projekat: trenutni → novi frameworci, datoteka koja se menja (projekat, ili `Directory.Build.props` za sve projekte koji od njega zavise), napomene i paketi.',
+            'Odčekirajte ono što ne treba menjati, pa primenite: sve se upisuje, ili ništa. Paketi se zatim vraćaju u panelu **Izlaz**, a istraživač ponovo čita projekte.',
+          ],
+        },
+        { type: 'h', text: 'Šta Baku proverava' },
+        {
+          type: 'list',
+          items: [
+            '**Gde je framework definisan**: menja se jednom, tamo gde je upisan (formatiranje i komentari ostaju); `TargetFramework` postaje `TargetFrameworks` na istom mestu, i obratno. Izračunata ili uslovna vrednost se prijavljuje, da se promeni ručno.',
+            '**NuGet paketi**: oni bez datoteka za novi framework, ili samo sa .NET Framework datotekama (upozorenje NU1701), sa najnovijom verzijom koja ih ima, za ažuriranje u istoj operaciji; paketi platforme (EF Core, Microsoft.Extensions…) mogu se uskladiti sa novom verzijom .NET-a.',
+            '**SDK**: upozorenje kada nijedan instaliran SDK ne pravi cilj, ili kada `global.json` fiksira prestar SDK (Baku nudi da ga ažurira).',
+            '**C#**: podrazumevana verzija C# koja se menja, fiksiran `LangVersion`, `Nullable` na frameworku bez njegovih atributa (informativno).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: '.NET Framework projekti bez SDK-a prelaze sa jedne verzije na drugu (`TargetFrameworkVersion`, v4.7.2 → v4.8.1); njihov `packages.config` prati, a paketi čije se datoteke menjaju označavaju se sa `requireReinstallation`, kao u Visual Studiju. Pretvaranje u SDK projekte radi prelaska na .NET je poseban korak koji ovaj alat ne radi.',
+        },
+      ],
+    },
     editor: {
       title: 'Uređivač',
       summary: 'Kartice fajlova, pregled, isticanje, čuvanje, idi na fajl, nazad i napred.',

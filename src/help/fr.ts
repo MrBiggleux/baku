@@ -346,6 +346,42 @@ export const fr: HelpContent = {
         },
       ],
     },
+    retarget: {
+      title: 'Changer le framework cible',
+      summary:
+        'Passer toute une solution (ou quelques projets) à un autre framework en une opération : net8.0 → net10.0, net48 → net481, multi-ciblage.',
+      keywords:
+        'framework cible retarget targetframework targetframeworks targetframeworkversion multi-ciblage net10.0 net9.0 net8.0 netstandard net48 net481 .net framework directory.build.props global.json sdk langversion nullable packages.config requirereinstallation nu1701 mise à niveau',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Clic droit sur la solution ou sur un projet, **Changer le framework cible…** ; aussi « Solution : changer le framework cible… » dans la palette ({key:commandPalette}) et le lien de la section Génération des [propriétés du projet](#projects). Ouverte sur un projet, la fenêtre ne coche que lui (et les projets qui partagent sa définition).',
+        },
+        {
+          type: 'steps',
+          items: [
+            'Choisissez le **framework cible** : les frameworks connus et ceux des SDK installés ; le SDK qui le génère est indiqué.',
+            'Choisissez comment il s’applique : **Même famille** remplace net8.0 par net10.0 en gardant netstandard2.0, **Remplacer** ne garde que la cible, **Ajouter** fait du multi-ciblage.',
+            'Vérifiez chaque projet : frameworks actuels → nouveaux, le fichier qui change (le projet, ou `Directory.Build.props` pour tous les projets qui en dépendent), les remarques et les paquets.',
+            'Décochez ce qui ne doit pas changer, puis appliquez : tout est écrit, ou rien. Les paquets sont ensuite restaurés dans le panneau **Sortie** et l’explorateur relit les projets.',
+          ],
+        },
+        { type: 'h', text: 'Ce que Baku vérifie' },
+        {
+          type: 'list',
+          items: [
+            '**Où le framework est défini** : il est changé une seule fois, là où il est écrit (formatage et commentaires gardés) ; `TargetFramework` devient `TargetFrameworks` sur place, et inversement. Une valeur calculée ou conditionnée est signalée, à changer à la main.',
+            '**Paquets NuGet** : ceux qui n’ont aucun fichier pour le nouveau framework, ou seulement des fichiers .NET Framework (avertissement NU1701), avec la version la plus récente qui en a, à mettre à jour dans la même opération ; les paquets de la plateforme (EF Core, Microsoft.Extensions…) peuvent être alignés sur la nouvelle version de .NET.',
+            '**SDK** : un avertissement quand aucun SDK installé ne génère la cible, ou quand `global.json` fixe un SDK trop ancien (Baku propose de le mettre à jour).',
+            '**C#** : la version de C# par défaut qui change, un `LangVersion` fixé, `Nullable` sur un framework qui n’en a pas les attributs (pour information).',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Les projets .NET Framework sans SDK passent d’une version à l’autre (`TargetFrameworkVersion`, v4.7.2 → v4.8.1) ; leur `packages.config` suit, et les paquets dont les fichiers changent sont marqués `requireReinstallation`, comme le fait Visual Studio. Les convertir en projets SDK pour passer à .NET est une autre étape, que cet outil ne fait pas.',
+        },
+      ],
+    },
     editor: {
       title: 'Éditeur',
       summary:

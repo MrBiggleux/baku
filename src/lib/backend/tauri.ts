@@ -37,6 +37,7 @@ import type {
   Workspace,
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
+import type { FrameworksFacts, RetargetResult } from '../retarget/types';
 import type { Backend } from './index';
 
 /**
@@ -254,6 +255,11 @@ export const tauriBackend: Backend = {
   nugetCancel: (requestId) => invoke<void>('nuget_cancel', { requestId }),
   nugetRestore: (tabId, solutionPath, kind, projects) =>
     invoke<string>('nuget_restore', { tabId, solutionPath, kind, projects }),
+  // Retargeting of the solution (issue #36, src-tauri/src/retarget.rs).
+  retargetFrameworks: (tabId, solutionPath, projects) =>
+    invoke<FrameworksFacts>('dotnet_retarget_frameworks', { tabId, solutionPath, projects }),
+  retarget: (tabId, solutionPath, request) =>
+    invoke<RetargetResult>('dotnet_retarget', { tabId, solutionPath, request }),
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

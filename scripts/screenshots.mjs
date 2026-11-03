@@ -901,6 +901,26 @@ scenarios['nuget-updates'] = async () => {
   await page.close();
 };
 
+// Retargeting (issue #36): Contoso.Shop from net9.0 to net10.0, an internal package with
+// .NET Framework files only (update offered), EF Core and ASP.NET Core aligned on .NET 10.
+scenarios.retarget = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    await page
+      .getByRole('treeitem', { name: 'Contoso.Shop', exact: true })
+      .click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Changer le framework cible…' }).click();
+    await page.getByRole('dialog').waitFor();
+    await page.getByText('Contoso.Reporting 3.2.0').waitFor({ timeout: 10000 });
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    await shot(page, `retarget-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

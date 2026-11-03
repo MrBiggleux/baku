@@ -21,6 +21,8 @@ pub const METHODS: &[&str] = &[
     "nuget/projects",
     "nuget/edit",
     "nuget/clearCache",
+    // Packages against the new frameworks of a retargeting (issue #36).
+    "nuget/frameworkCheck",
 ];
 
 /// A method of the NuGet manager.

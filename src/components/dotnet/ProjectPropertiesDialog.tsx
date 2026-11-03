@@ -2,7 +2,7 @@
 // References sections; every value read from MSBuild by the workspace host with where it is
 // defined (badge), written back by the host with MSBuild's construction API where it is
 // defined, or in the project file. Save → host writes → evaluations refreshed (store/dotnet.ts).
-import { ExternalLink, FileCode2, Plus, Settings2, X } from 'lucide-react';
+import { Crosshair, ExternalLink, FileCode2, Plus, Settings2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { useT, type Translate } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -33,6 +33,7 @@ import { useDotnet } from '../../store/dotnet';
 import { useEditors } from '../../store/editors';
 import { useNuget } from '../../store/nuget';
 import { useProjectDialogs, type PropertiesTarget } from '../../store/projectDialogs';
+import { useRetarget } from '../../store/retarget';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
@@ -134,6 +135,21 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
     useEditors.getState().open(tabId, relative, { pin: true, focus: true });
   };
 
+  /** The solution's retargeting (issue #36), this project ticked (after asking to drop changes). */
+  const retarget = async () => {
+    if (
+      edit &&
+      !(await askConfirm({
+        title: t('dotnet.properties.discardTitle', { name }),
+        confirmLabel: t('dotnet.properties.discard'),
+        danger: true,
+      }))
+    )
+      return;
+    close();
+    useRetarget.getState().open({ tabId, projects: [project] });
+  };
+
   const projects = useMemo(
     () => allProjects(workspace?.solution.nodes ?? []).filter((p) => isEvaluable(p.kind)),
     [workspace],
@@ -228,6 +244,16 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
               />
             ) : (
               <>
+                {section === 'build' && (
+                  <button
+                    type="button"
+                    className="btn ghost small props-retarget"
+                    onClick={() => void retarget()}
+                  >
+                    <Crosshair size={13} />
+                    {t('retarget.propertiesLink')}
+                  </button>
+                )}
                 {section === 'build' && props.configurations.length > 1 && (
                   <div className="props-scope">
                     <span className="field-label">{t('dotnet.properties.configuration')}</span>

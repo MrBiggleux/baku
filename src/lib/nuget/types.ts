@@ -1,6 +1,7 @@
 // NuGet package manager (issue #35): messages of the `nuget/*` methods of the workspace host,
 // passed through by the engine (`src-tauri/src/nuget.rs`). Mirror of
 // `dotnet/Baku.WorkspaceHost.NuGet/Model.cs`: keep both aligned.
+import type { CheckedProject, FrameworkCheckParams } from '../retarget/types';
 
 /** A source of `nuget.config`; credentials stay in the host (only whether some exist). */
 export interface NugetSource {
@@ -196,6 +197,11 @@ export interface NugetMethods {
     result: NugetEditResult;
   };
   'nuget/clearCache': { params: Record<string, never>; result: unknown };
+  /** Retargeting (issue #36): the packages against the new frameworks of projects. */
+  'nuget/frameworkCheck': {
+    params: FrameworkCheckParams;
+    result: { projects: CheckedProject[] };
+  };
 }
 
 export type NugetMethod = keyof NugetMethods;

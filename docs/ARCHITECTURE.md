@@ -326,6 +326,67 @@ only shows and asks.
   install into an SDK project restored by `dotnet restore`, and into a `packages.config` project
   with signature verification.
 
+## Retargeting a solution (issue #36)
+
+"Change target framework…" moves a whole solution, or some projects, to another framework in
+one operation (net6.0 → net10.0, net48 → net481, multi-targeting). The UI decides, the workspace
+host reads and writes.
+
+- **Facts** (`project/frameworks { projects, solutionPath? }`, `Baku.WorkspaceHost/Retarget.cs`):
+  per project its evaluated frameworks (`TargetFramework`, `TargetFrameworks`, or
+  `TargetFrameworkVersion` of a project without SDK, as short names), the **element that holds
+  them** (`definition`: file, line, raw value; a value that is only `$(Other)` is followed to
+  where `Other` is defined), a `problem` when Baku cannot write it (`expression`, `conditioned`,
+  `not-defined`, `sdk`, `global`, `not-netfx`), its `packages.config`, `LangVersion` (and whether
+  it is set explicitly) and `Nullable`; and the solution's `global.json` (`sdk.version`,
+  `rollForward`).
+- **Preview** (`src/lib/retarget/preview.ts`, tested): the target list (known frameworks and
+  those of the installed SDKs), the new frameworks of each project by mode (`upgrade`: the
+  frameworks of the target's family, platform suffix kept; `replace`; `add`), the rows
+  (`change`, `unchanged`, `other-family`, `legacy-conversion`: a project without SDK is never
+  converted to .NET, `problem`…), projects sharing one element ticked together, SDK warnings
+  (no installed SDK builds the target, `global.json` pins an older one: an installed SDK is
+  proposed), C# notes (default version, pinned `LangVersion`, `Nullable` without the
+  attributes), the package items and the request.
+- **Packages** (`nuget/frameworkCheck`, `Baku.WorkspaceHost.NuGet/Retarget.cs`): every installed
+  package against the new frameworks, from the extracted package (global packages folder, or
+  the `packages/` folder of `packages.config`), else the dependency groups of the feed:
+  `compatible`, `fallback` (.NET Framework assets through the SDK's `AssetTargetFallback`,
+  NU1701), `incompatible`, `unknown`, `condition` (referenced only for a framework that goes);
+  the newest version with assets for every new framework (`update`, ticked by default), the
+  version of a platform package (`Microsoft.Extensions.*`, EF Core, ASP.NET Core…) for the new
+  .NET (`aligned`, not ticked), and for `packages.config` whether Visual Studio would ask to
+  reinstall it (the nearest `lib` / `build` group changes).
+- **Apply** (`project/retarget { changes[{ path, frameworks }], packageUpdates?, globalJsonVersion? }`):
+  every change is planned first (frameworks valid, definition writable, one value for an element
+  shared by several projects, a project without SDK only to one .NET Framework version), then
+  every file the operation may touch (projects, their imports, `packages.config`, `global.json`)
+  is kept in memory; the frameworks are written by the properties writer of issue #33
+  (`MsBuildProperties.WriteFiles`: once per element, formatting kept, `TargetFramework` ↔
+  `TargetFrameworks` renamed in place, `v4.8.1` for `TargetFrameworkVersion`), the package
+  updates by `nuget/edit` of the plugin (on the projects as they now are), the `packages.config`
+  entries by `nuget/retargetConfig` (`targetFramework`, `requireReinstallation="true"`), and
+  `global.json`'s `sdk.version` in place. Any failure puts every file back (packages already
+  extracted into `packages/` stay). Answers `{ written, restore, reinstall }`.
+- **UI**: `src/store/retarget.ts` (window, `applyRetarget`: evaluations and NuGet projects read
+  again, `dotnet restore` through the NuGet manager's `restore`, in the Output panel),
+  `src/components/retarget/` (lazy `RetargetDialog`, `RetargetHost` with the palette commands,
+  `retargetMenu` for the explorer's solution and project menus); a link in the Build section of
+  the properties window. Engine: `src-tauri/src/retarget.rs` (`dotnet_retarget_frameworks`,
+  `dotnet_retarget`), `baku_core::dotnet::retarget`; `nuget/frameworkCheck` goes through
+  `nuget_call`.
+- **Demo** (`src/lib/backend/demoRetarget.ts`): Contoso.Shop from net9.0 to net10.0 with the
+  internal `Contoso.Reporting` 3.2.0 (.NET Framework assets only, 4.0.0 offered) and EF Core /
+  ASP.NET Core aligned on .NET 10; applying writes the demo project files.
+- **Tests**: `RetargetTests.cs` (definitions in `Directory.Build.props` and through `$(…)`, a
+  shared element written once and two values refused, multi-targeting switched in place, a
+  classic project with `packages.config` and its reinstall flags, rollback after a failed
+  package update, `global.json`, package checks on a local feed: fallback with an update,
+  aligned platform package, incompatible); `src/lib/retarget/preview.test.ts`.
+- **Not done**: converting a project without SDK to SDK-style (or to .NET), `app.config` /
+  `web.config` (`supportedRuntime`, `httpRuntime targetFramework`), workloads and targeting
+  packs of platform frameworks (`net10.0-android`).
+
 ## Bestiaire kit (shared packages)
 
 Code shared by the apps of the suite lives in [`MrBiggleux/bestiaire`](https://github.com/MrBiggleux/bestiaire)

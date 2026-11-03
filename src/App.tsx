@@ -29,6 +29,7 @@ import { useSettingsDialog } from './store/settingsDialog';
 import { useActiveTab } from './store/workspace';
 // NuGet package manager (issue #35): commands, and its window on first use.
 import { NuGetHost } from './components/nuget/NuGetHost';
+import { RetargetHost } from './components/retarget/RetargetHost';
 
 // Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
 const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
@@ -114,6 +115,7 @@ export function App() {
         </Suspense>
       )}
       <NuGetHost />
+      <RetargetHost />
       {renameLoaded && (
         <Suspense fallback={null}>
           <RenameDialog />

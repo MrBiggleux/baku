@@ -10,6 +10,7 @@ import { explorer } from './explorer';
 import { help } from './help';
 import { nuget } from './nuget';
 import { output } from './output';
+import { retarget } from './retarget';
 import { search } from './search';
 import { settings } from './settings';
 import { shell } from './shell';
@@ -30,6 +31,7 @@ export const en: Messages = {
   help,
   nuget,
   output,
+  retarget,
   search,
   settings,
   shell,

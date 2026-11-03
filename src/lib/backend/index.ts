@@ -39,6 +39,7 @@ import type {
   Workspace,
 } from '../types';
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
+import type { FrameworksFacts, RetargetRequest, RetargetResult } from '../retarget/types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -389,6 +390,16 @@ export interface Backend {
     kind: NugetRestoreKind,
     projects: string[],
   ): Promise<string>;
+
+  /* Retargeting of the solution (issue #36, `src-tauri/src/retarget.rs`, lib/retarget/types.ts). */
+  /** Frameworks of projects (paths relative to the root), where each is defined, `global.json`. */
+  retargetFrameworks(
+    tabId: string,
+    solutionPath: string,
+    projects: string[],
+  ): Promise<FrameworksFacts>;
+  /** New frameworks, package updates and `global.json` in one operation, all or nothing. */
+  retarget(tabId: string, solutionPath: string, request: RetargetRequest): Promise<RetargetResult>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

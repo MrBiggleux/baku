@@ -371,3 +371,7 @@ button.origin-badge:hover {
     grid-template-columns: 1fr;
   }
 }
+/* Link to the solution's retargeting (issue #36). */
+.props-retarget {
+  float: right;
+}

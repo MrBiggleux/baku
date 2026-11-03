@@ -346,6 +346,18 @@ const CATALOGUE: DemoPackage[] = [
     source: INTERNAL,
     dependencies: { 'net8.0': [['Polly', '8.4.2']] },
   },
+  {
+    // Retargeting (issue #36, demoRetarget.ts): 3.2.0 has .NET Framework assets only.
+    id: 'Contoso.Reporting',
+    versions: ['3.1.0', '3.2.0', '4.0.0'],
+    description: 'Report rendering of the Contoso back office (internal feed).',
+    authors: 'Contoso Platform Team',
+    downloads: 1_208,
+    license: 'LicenseRef-Contoso',
+    tags: 'contoso reporting pdf internal',
+    source: INTERNAL,
+    dependencies: { 'net8.0': [], net48: [] },
+  },
 ];
 
 const byId = new Map(CATALOGUE.map((p) => [p.id.toLowerCase(), p]));
@@ -456,6 +468,7 @@ const SEEDS: Record<string, Record<string, NugetInstalled[]>> = {
     ],
     'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj': [
       { id: 'WindowsAzure.Storage', version: '9.3.3', central: true },
+      { id: 'Contoso.Reporting', version: '3.2.0', central: true },
     ],
     'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj': [
       { id: 'Serilog', version: '4.2.0', override: true },
@@ -789,3 +802,6 @@ export const demoNuget = {
     );
   },
 };
+
+/** For the simulated retargeting (demoRetarget.ts, issue #36). */
+export { byId as demoPackages, compare as compareDemoVersions, projectOf as demoNugetProject };

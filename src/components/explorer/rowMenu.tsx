@@ -61,6 +61,7 @@ import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
 import { useProjectDialogs } from '../../store/projectDialogs';
 import { nugetMenuItems } from '../nuget/nugetMenu';
+import { retargetMenuItem } from '../retarget/retargetMenu';
 import { useWorkspace } from '../../store/workspace';
 
 const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
@@ -266,6 +267,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         '-',
         editable(tabId) && addEntries(tabId, t, ''),
         ...nugetMenuItems(tabId, row, t),
+        ...retargetMenuItem(tabId, t),
         kind === 'sln' && {
           label: t('dotnet.solution.menu.migrate'),
           icon: <Repeat size={ICON} />,
@@ -362,7 +364,9 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
               '-' as const,
             ]
           : []),
-        ...(row.projectKind && isEvaluable(row.projectKind) ? nugetMenuItems(tabId, row, t) : []),
+        ...(row.projectKind && isEvaluable(row.projectKind)
+          ? [...nugetMenuItems(tabId, row, t), ...retargetMenuItem(tabId, t, path)]
+          : []),
         row.projectKind &&
           isEvaluable(row.projectKind) && {
             label: t('explorer.menu.properties'),

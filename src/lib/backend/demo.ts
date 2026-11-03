@@ -26,6 +26,8 @@ import { bestPaths } from './demoFuzzy';
 import { demoLsp } from './demoLsp';
 import { demoDebug } from './demoDebug';
 import { demoNuget } from './demoNuget';
+import { demoRetarget } from './demoRetarget';
+import type { FrameworkCheckParams } from '../retarget/types';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -285,9 +287,17 @@ export const demoBackend: Backend = {
   ],
   onDebugEvent: (listener) => demoDebug.listen(listener),
   // Simulated NuGet feeds and projects (demoNuget.ts, issue #35).
-  nugetCall: (_tabId, solutionPath, method, params) =>
-    demoNuget.call(solutionPath, method, params).then((r) => structuredClone(r)),
+  nugetCall: async (_tabId, solutionPath, method, params) =>
+    structuredClone(
+      method === 'nuget/frameworkCheck'
+        ? ((await demoRetarget.check(solutionPath, params as FrameworkCheckParams)) as never)
+        : await demoNuget.call(solutionPath, method, params),
+    ),
   nugetCancel: async (requestId) => demoNuget.cancel(requestId),
   nugetRestore: (tabId, solutionPath, kind, projects) =>
     demoNuget.restore(tabId, solutionPath, kind, projects),
+  // Simulated retargeting of a solution (demoRetarget.ts, issue #36).
+  retargetFrameworks: (_tabId, solutionPath, projects) =>
+    demoRetarget.frameworks(solutionPath, projects),
+  retarget: (_tabId, solutionPath, request) => demoRetarget.apply(solutionPath, request),
 };
