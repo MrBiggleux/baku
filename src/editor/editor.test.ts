@@ -29,6 +29,10 @@ describe('language detection', () => {
     expect(id('api.Dockerfile')).toBe('dockerfile');
     expect(id('.editorconfig')).toBe('ini');
     expect(id('requests.http')).toBe('http');
+    expect(id('.env')).toBe('dotenv');
+    expect(id('ClientApp/.env.local')).toBe('dotenv');
+    expect(id('db/orders_pkg.pkb')).toBe('plsql');
+    expect(id('db/schema.sql')).toBe('sql');
     expect(id('deploy', '#!/usr/bin/env bash')).toBe('shellscript');
     expect(id('build', '#!/usr/bin/env pwsh')).toBe('powershell');
     expect(id('Contoso.Shop.sln')).toBe('plaintext');

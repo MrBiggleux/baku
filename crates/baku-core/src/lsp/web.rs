@@ -238,7 +238,10 @@ mod tests {
         assert_eq!(css_language_id("theme.less"), "less");
         assert_eq!(css_language_id("@ui/site.css"), "css");
         assert_eq!(json_language_id("package.json"), "json");
-        assert_eq!(json_language_id("src/Api/appsettings.Development.json"), "jsonc");
+        assert_eq!(
+            json_language_id("src/Api/appsettings.Development.json"),
+            "jsonc"
+        );
         assert_eq!(json_language_id("C:\\w\\tsconfig.json"), "jsonc");
         assert_eq!(json_language_id(".vscode/extensions.jsonc"), "jsonc");
     }
@@ -253,8 +256,11 @@ mod tests {
 
     #[test]
     fn configures_formatting_and_schemas() {
-        let store = Arc::new(SchemaStore::new(std::env::temp_dir().join("baku-test-schemas")));
-        let associations = vec![json!({ "fileMatch": ["package.json"], "url": "https://x/p.json" })];
+        let store = Arc::new(SchemaStore::new(
+            std::env::temp_dir().join("baku-test-schemas"),
+        ));
+        let associations =
+            vec![json!({ "fileMatch": ["package.json"], "url": "https://x/p.json" })];
         let config = json_config(
             Path::new("node"),
             Path::new("json.js"),
@@ -263,10 +269,16 @@ mod tests {
             associations,
         );
         assert_eq!(config.initialization_options["provideFormatter"], true);
-        assert_eq!(config.initialization_options["handledSchemaProtocols"], json!(["file"]));
+        assert_eq!(
+            config.initialization_options["handledSchemaProtocols"],
+            json!(["file"])
+        );
         let (method, settings) = &config.after_initialized[0];
         assert_eq!(method, "workspace/didChangeConfiguration");
-        assert_eq!(settings["settings"]["json"]["schemas"][0]["url"], "https://x/p.json");
+        assert_eq!(
+            settings["settings"]["json"]["schemas"][0]["url"],
+            "https://x/p.json"
+        );
         assert_eq!(settings["settings"]["json"]["validate"]["enable"], true);
         assert!(config.requests.is_some());
         let css = css_config(Path::new("node"), Path::new("css.js"), Path::new("/w"));

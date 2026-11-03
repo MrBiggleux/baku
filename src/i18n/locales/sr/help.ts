@@ -83,6 +83,11 @@ export const help: Messages['help'] = {
     formatSelection: 'Formatiraj izbor',
     searchEverywhere: 'Pretraži svuda',
     toggleWhitespace: 'Prikaži razmake',
+    replaceInFiles: 'Zameni u fajlovima',
+    splitEditor: 'Podeli editor',
+    moveEditorToNextGroup: 'Premesti editor u sledeću grupu',
+    moveEditorToPreviousGroup: 'Premesti editor u prethodnu grupu',
+    pinTab: 'Prikači ili otkači karticu',
   },
   releases: {
     installed: 'Instalirana',

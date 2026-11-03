@@ -15,6 +15,8 @@ import { useWorkspace } from '../store/workspace';
 import { backend } from './backend';
 import { askConfirm, askConfirmOption } from './confirm';
 import { typeToRename } from './csharpTypes';
+import { typeRenamer } from './typeRenamePort';
+import { useSettings } from '../store/settings';
 import { nestedUnder, renamedChildren } from './nesting';
 import { nestFolderOf } from '../store/nesting';
 import { absolutePath } from './editorActions';
@@ -172,8 +174,8 @@ async function offerTypeRename(tabId: string, path: string, name: string) {
     cancelLabel: t('languages.rename.keep'),
   });
   if (!ok) return;
-  const { renameTypeOfFile } = await import('../editor/typeRename');
-  await renameTypeOfFile(tabId, rootOf(tabId), path, rename.from, rename.to);
+  const renamer = await typeRenamer(useSettings.getState().language);
+  await renamer?.(tabId, rootOf(tabId), path, rename.from, rename.to);
 }
 
 /** Closes the unmodified documents at or under a deleted path. */

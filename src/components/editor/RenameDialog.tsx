@@ -9,6 +9,7 @@ import { useT } from '../../i18n';
 import { useThemeKind } from '../../hooks/useTheme';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import type { LineChange } from '../../lib/rename';
+import { keptEdits, occurrenceKey } from '../../lib/replace';
 import { useRename, type RenameFile, type RenameRequest } from '../../store/rename';
 import { errorText, notify } from '../../store/toasts';
 import { Modal } from '../Modal';
@@ -63,10 +64,32 @@ function changedPart(before: string, after: string) {
   };
 }
 
-function ChangeLine({ change }: { change: LineChange }) {
+function ChangeLine({
+  change,
+  kept,
+  onToggle,
+  disabled,
+}: {
+  change: LineChange;
+  /** One occurrence of a replace (issue #71): its own checkbox. */
+  kept?: boolean;
+  onToggle?: () => void;
+  disabled?: boolean;
+}) {
+  const t = useT();
   const { head, removed, added, tail } = changedPart(change.before, change.after);
   return (
-    <li className="rename-line">
+    <li className={`rename-line${kept === false ? ' excluded' : ''}`}>
+      {onToggle && (
+        <input
+          type="checkbox"
+          className="rename-occurrence"
+          checked={kept}
+          disabled={disabled}
+          aria-label={t('editor.rename.occurrence', { line: change.line })}
+          onChange={onToggle}
+        />
+      )}
       <span className="rename-line-number">{change.line}</span>
       <code className="rename-line-text">
         {head.trimStart()}
@@ -87,6 +110,8 @@ function RenameForm({ request }: { request: RenameRequest }) {
   );
   const [error, setError] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  // Occurrences left out (`occurrenceKey`), for files with `occurrences` (replace in files).
+  const [excludedEdits, setExcludedEdits] = useState<ReadonlySet<string>>(new Set());
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const applyRef = useRef<HTMLButtonElement>(null);
@@ -101,9 +126,12 @@ function RenameForm({ request }: { request: RenameRequest }) {
   const kept = useMemo(
     () =>
       phase.step === 'preview' || phase.step === 'applying'
-        ? phase.files.filter((f) => !excluded.has(f.path))
+        ? phase.files
+            .filter((f) => !excluded.has(f.path))
+            .map((f) => (f.occurrences ? keptEdits(f, excludedEdits) : f))
+            .filter((f) => f.edits.length > 0)
         : [],
-    [phase, excluded],
+    [phase, excluded, excludedEdits],
   );
   const changes = kept.reduce((n, f) => n + f.edits.length, 0);
 
@@ -139,6 +167,7 @@ function RenameForm({ request }: { request: RenameRequest }) {
     useRename.getState().close();
     if (failed.length)
       notify.error(t('editor.rename.failedFiles', { count: failed.length }), failed.join('\n'));
+    else if (request.preview?.onApplied) request.preview.onApplied(summary(changes, kept.length));
     else if (request.preview) notify.success(request.preview.title, summary(changes, kept.length));
     else
       notify.success(t('editor.rename.done', { name: name.trim() }), summary(changes, kept.length));
@@ -237,9 +266,21 @@ function RenameForm({ request }: { request: RenameRequest }) {
                   </div>
                   {!folded && (
                     <ul className="rename-lines">
-                      {lines.map((change) => (
-                        <ChangeLine key={change.line} change={change} />
-                      ))}
+                      {lines.map((change, index) =>
+                        file.occurrences ? (
+                          <ChangeLine
+                            key={index}
+                            change={change}
+                            kept={!excludedEdits.has(occurrenceKey(file.path, index))}
+                            disabled={phase.step === 'applying' || excluded.has(file.path)}
+                            onToggle={() =>
+                              setExcludedEdits((x) => toggle(x, occurrenceKey(file.path, index)))
+                            }
+                          />
+                        ) : (
+                          <ChangeLine key={change.line} change={change} />
+                        ),
+                      )}
                       {lines.length < file.changes.length && (
                         <li>
                           <button

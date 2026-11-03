@@ -177,8 +177,7 @@ impl SchemaStore {
             Ok(text) => {
                 if is_stale(&path) {
                     self.background(CATALOG_URL, |store| {
-                        if let Err(e) = fetch(CATALOG_URL, &store.catalog_path(), CATALOG_TIMEOUT)
-                        {
+                        if let Err(e) = fetch(CATALOG_URL, &store.catalog_path(), CATALOG_TIMEOUT) {
                             log::info!("SchemaStore catalogue not refreshed: {e}");
                         }
                     });
@@ -201,7 +200,11 @@ impl SchemaStore {
     /// Answer of `vscode/content` (a schema the JSON server needs): the cached text, else an
     /// error while it is downloaded in the background (the server is then told to load it
     /// again through `notifier`).
-    pub fn content(self: &Arc<Self>, uri: &str, notifier: &Notifier) -> Result<Value, (i64, String)> {
+    pub fn content(
+        self: &Arc<Self>,
+        uri: &str,
+        notifier: &Notifier,
+    ) -> Result<Value, (i64, String)> {
         if !(uri.starts_with("https://") || uri.starts_with("http://")) {
             return Err((UNAVAILABLE, format!("unsupported schema location {uri}")));
         }
@@ -267,7 +270,12 @@ mod tests {
         let associations = store.associations();
         let package = associations
             .iter()
-            .find(|a| a["fileMatch"].as_array().unwrap().contains(&json!("package.json")))
+            .find(|a| {
+                a["fileMatch"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("package.json"))
+            })
             .expect("package.json");
         assert!(associations.len() > 200, "{}", associations.len());
         assert!(temp.path().join("catalog.json").is_file());

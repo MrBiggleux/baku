@@ -139,7 +139,15 @@ fn html_css_and_json_complete_and_report_problems() {
     let cancel = AtomicBool::new(false);
     let request = |language: &str, file: &str, method: &str, params: Value| {
         manager
-            .request("tab", language, Some(file), Some(1), method, params, &cancel)
+            .request(
+                "tab",
+                language,
+                Some(file),
+                Some(1),
+                method,
+                params,
+                &cancel,
+            )
             .unwrap()
     };
     let open = |language: &str, file: &str, text: &str| {
@@ -147,7 +155,10 @@ fn html_css_and_json_complete_and_report_problems() {
         manager
             .open("tab", language, &root, &root, file, 1, text)
             .expect("server started");
-        eprintln!("{language}: opened in {:.2} s", start.elapsed().as_secs_f64());
+        eprintln!(
+            "{language}: opened in {:.2} s",
+            start.elapsed().as_secs_f64()
+        );
     };
 
     // CSS: property names, and an unknown property.
@@ -191,7 +202,10 @@ fn html_css_and_json_complete_and_report_problems() {
         "textDocument/formatting",
         json!({ "options": { "tabSize": 2, "insertSpaces": true } }),
     );
-    assert!(formatted.as_array().is_some_and(|e| !e.is_empty()), "{formatted}");
+    assert!(
+        formatted.as_array().is_some_and(|e| !e.is_empty()),
+        "{formatted}"
+    );
 
     // JSON: a syntax error, then the schema given by Baku (from its cache).
     open("json", "data.json", "{ \"a\": 1, }\n");
@@ -199,9 +213,7 @@ fn html_css_and_json_complete_and_report_problems() {
     assert!(messages(&found).contains("Trailing comma"), "{found:?}");
     let config = "{\n  \"port\": \"eighty\",\n  \"\"\n}\n";
     open("json", "config.json", config);
-    let found = events.diagnostics("config.json", |d| {
-        messages(d).contains("Incorrect type")
-    });
+    let found = events.diagnostics("config.json", |d| messages(d).contains("Incorrect type"));
     assert!(messages(&found).contains("number"), "{found:?}");
     let answer = request(
         "json",

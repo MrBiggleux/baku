@@ -44,6 +44,24 @@ export const NETFX_BUILDS: readonly NetfxBuild[] = [
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
+/** Minimap of the editor (issue #71): shown, its side, its size (Monaco's `minimap.size`). */
+export interface MinimapSettings {
+  enabled: boolean;
+  side: 'right' | 'left';
+  size: 'proportional' | 'fill' | 'fit';
+}
+export const MINIMAP_SIZES: readonly MinimapSettings['size'][] = ['proportional', 'fill', 'fit'];
+const DEFAULT_MINIMAP: MinimapSettings = { enabled: true, side: 'right', size: 'proportional' };
+
+/** A saved minimap setting repaired (hand-edited, older version). */
+const validMinimap = (value: Partial<MinimapSettings> | undefined): MinimapSettings => ({
+  enabled: typeof value?.enabled === 'boolean' ? value.enabled : DEFAULT_MINIMAP.enabled,
+  side: value?.side === 'left' ? 'left' : 'right',
+  size: MINIMAP_SIZES.includes(value?.size as MinimapSettings['size'])
+    ? (value!.size as MinimapSettings['size'])
+    : 'proportional',
+});
+
 /** Fonts of the code (editor, terminal, diffs). */
 export const CODE_FONTS = {
   system: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
@@ -127,6 +145,10 @@ export interface SettingsState {
   outlineFollowCursor: boolean;
   /** Outline panel: order of the symbols (position in the document, name or kind). */
   outlineSort: OutlineSort;
+  /** Minimap of the editor (issue #71). */
+  minimap: MinimapSettings;
+  /** Open editors of each workspace reopened with it (issue #71). */
+  restoreEditors: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -167,6 +189,8 @@ export const useSettings = create<SettingsState>()(
       indentOverrides: DEFAULT_OVERRIDES,
       outlineFollowCursor: true,
       outlineSort: 'position',
+      minimap: DEFAULT_MINIMAP,
+      restoreEditors: true,
       set: (patch) => set(patch),
     }),
     {
@@ -196,6 +220,7 @@ export const useSettings = create<SettingsState>()(
           indentation: validIndent(state.indentation),
           indentOverrides: validIndentOverrides(state.indentOverrides),
           outlineSort: OUTLINE_SORTS.includes(state.outlineSort) ? state.outlineSort : 'position',
+          minimap: validMinimap(state.minimap),
         };
       },
     },

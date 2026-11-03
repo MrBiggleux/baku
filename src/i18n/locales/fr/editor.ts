@@ -91,6 +91,7 @@ export const editor = {
   },
   /** Rename symbol (issue #41): editor action and preview dialog. */
   rename: {
+    occurrence: 'Garder l’occurrence de la ligne {line}',
     action: 'Renommer le symbole',
     title: 'Renommer le symbole',
     noServer: 'Aucun serveur de langage ne peut renommer dans ce fichier.',

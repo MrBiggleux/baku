@@ -28,6 +28,9 @@ export interface SearchTabState {
   filters: SearchFilters;
   /** Include / exclude fields shown. */
   showFilters: boolean;
+  /** Replace field shown (issue #71), and its text (`$1`, `${name}` with a regex). */
+  showReplace: boolean;
+  replace: string;
   status: SearchStatus;
   /** Failure of the last search (`invalid-pattern`, `not-found`…). */
   error: unknown;
@@ -61,6 +64,8 @@ const initial = (): SearchTabState => ({
     includeIgnored: false,
   },
   showFilters: false,
+  showReplace: false,
+  replace: '',
   status: 'idle',
   error: null,
   files: [],
@@ -76,12 +81,16 @@ interface SearchState {
   tabs: Record<string, SearchTabState>;
   /** Incremented to ask the panel to focus its query field (`focusSearch`). */
   focusToken: number;
+  /** The request is for the replace field (`focusReplace`). */
+  focusReplace: boolean;
   of(tabId: string): SearchTabState;
   /** Query typed: searched after the debounce delay. */
   setQuery(tabId: string, query: string): void;
   /** Options changed: toggles search at once, glob fields after the debounce delay. */
   setFilters(tabId: string, patch: Partial<SearchFilters>, debounce?: boolean): void;
   setShowFilters(tabId: string, show: boolean): void;
+  setShowReplace(tabId: string, show: boolean): void;
+  setReplace(tabId: string, replace: string): void;
   /** Searches now (Enter, refresh button), cancelling the running search. */
   run(tabId: string): void;
   /** Stops the running search; the results found so far stay. */
@@ -222,6 +231,7 @@ export const useSearch = create<SearchState>()((set, get) => {
   return {
     tabs: {},
     focusToken: 0,
+    focusReplace: false,
     of: (tabId) => get().tabs[tabId] ?? initial(),
     setQuery(tabId, query) {
       update(tabId, () => ({ query }));
@@ -234,6 +244,8 @@ export const useSearch = create<SearchState>()((set, get) => {
       else void run(tabId);
     },
     setShowFilters: (tabId, show) => update(tabId, () => ({ showFilters: show })),
+    setShowReplace: (tabId, show) => update(tabId, () => ({ showReplace: show })),
+    setReplace: (tabId, replace) => update(tabId, () => ({ replace })),
     run: (tabId) => void run(tabId),
     cancel(tabId) {
       clearTimeout(timers.get(tabId));
@@ -244,7 +256,13 @@ export const useSearch = create<SearchState>()((set, get) => {
     },
     clear(tabId) {
       stop(tabId);
-      update(tabId, (s) => ({ ...initial(), filters: s.filters, showFilters: s.showFilters }));
+      update(tabId, (s) => ({
+        ...initial(),
+        filters: s.filters,
+        showFilters: s.showFilters,
+        showReplace: s.showReplace,
+        replace: s.replace,
+      }));
     },
     toggleFile: (tabId, path, open) =>
       update(tabId, (s) => {
@@ -293,7 +311,17 @@ export function mergeStats(stats: readonly SearchStats[]): SearchStats {
 /** Shows the Search panel and puts the cursor in its query field (`findInFiles` shortcut). */
 export function focusSearch() {
   useLayout.getState().show('search');
-  useSearch.setState((s) => ({ focusToken: s.focusToken + 1 }));
+  useSearch.setState((s) => ({ focusToken: s.focusToken + 1, focusReplace: false }));
+}
+
+/** Shows the Search panel with its replace field, the cursor in it (`replaceInFiles`, #71). */
+export function focusReplace() {
+  const tabId = useWorkspace.getState().activeId;
+  useSearch.getState().setShowReplace(tabId, true);
+  useLayout.getState().show('search');
+  // The query first when empty: there is nothing to replace yet.
+  const replace = !!useSearch.getState().of(tabId).query;
+  useSearch.setState((s) => ({ focusToken: s.focusToken + 1, focusReplace: replace }));
 }
 
 // A closed tab stops its search and forgets it; a tab whose workspace changed (opened in its

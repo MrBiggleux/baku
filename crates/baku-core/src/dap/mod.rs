@@ -231,6 +231,10 @@ pub struct DebugConfig {
     /// Browser: the folder the server serves, for the source maps (the cwd when absent).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_root: Option<String>,
+    /// Browser: served paths and the folders they come from (`/base/` → the workspace, for
+    /// the page Karma serves: issue #48); js-debug's `pathMapping`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub path_mapping: BTreeMap<String, String>,
     /// Attach (Node, browser): the inspector's port (9229, 9222).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub port: Option<u16>,

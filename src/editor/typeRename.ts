@@ -8,7 +8,11 @@ import { t } from '../i18n';
 import { askConfirm } from '../lib/confirm';
 import { fileToRename, topLevelTypes } from '../lib/csharpTypes';
 import { workspaceEditFiles } from '../lib/rename';
+import { renameEntry } from '../lib/fileActions';
+import { useEditors } from '../store/editors';
 import { notify } from '../store/toasts';
+// The facade's save (a cycle through rename.ts, used only when called).
+import { saveDocument } from './index';
 import { diagramPort, docOf, request, uriOf, type Doc } from './lsp';
 import { toPosition } from './lspConvert';
 import { monaco } from './monaco';
@@ -47,14 +51,12 @@ export async function renameTypeOfFile(
   const notApplied = await applyFileEdits(doc, files);
   if (notApplied.length) return failed();
   // An open document follows the file rename only when it is saved.
-  const { useEditors } = await import('../store/editors');
   if (
     useEditors
       .getState()
       .of(tabId)
       .docs.some((d) => d.path === path && d.dirty)
   ) {
-    const { saveDocument } = await import('./index');
     await saveDocument(tabId, root, path).catch(() => {});
   }
   return true;
@@ -77,8 +79,6 @@ export async function offerFileRename(doc: Doc, from: string, to: string) {
   });
   if (!ok) return;
   // Saved first: an open document follows its renamed file only when it is not modified.
-  const { saveDocument } = await import('./index');
   await saveDocument(doc.tabId, doc.root, doc.path).catch(() => {});
-  const { renameEntry } = await import('../lib/fileActions');
   await renameEntry(doc.tabId, doc.path, name);
 }

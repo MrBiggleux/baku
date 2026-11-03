@@ -9,6 +9,7 @@ import { dotnet } from './dotnet';
 import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
+import { groups } from './groups';
 import { help } from './help';
 import { languages } from './languages';
 import { logs } from './logs';
@@ -41,6 +42,7 @@ export const en: Messages = {
   editor,
   errors,
   explorer,
+  groups,
   help,
   languages,
   logs,

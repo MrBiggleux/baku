@@ -1007,7 +1007,12 @@ mod tests {
         fs::write(&zip_path, zip_bytes(&[(&name, &main), (&dep_name, &dep)])).unwrap();
         let other = ToolStore::new(temp.path().join("other"));
         other
-            .import_bundle(&manifest, &zip_path, &mut |_, _| {}, &AtomicBool::new(false))
+            .import_bundle(
+                &manifest,
+                &zip_path,
+                &mut |_, _| {},
+                &AtomicBool::new(false),
+            )
             .unwrap();
         assert!(other
             .dir(&spec)

@@ -113,7 +113,7 @@ export default defineConfig({
             // name rules of the file operations (lib/fileOps.ts, also applied by the demo engine).
             {
               name: 'contract',
-              test: /[\\/]src[\\/]lib[\\/](types|fileOps)\.ts/,
+              test: /[\\/]src[\\/]lib[\\/](types|fileOps|globs)\.ts/,
               priority: 3,
             },
             // Vite's preload helper of the `import()` calls: on its own, otherwise the bundler

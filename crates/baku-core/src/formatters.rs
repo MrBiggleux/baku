@@ -221,7 +221,12 @@ pub fn dotnet_format(
                 .arg("--include")
                 .arg(&path)
                 .current_dir(&folder);
-            run(command, "dotnet format", "", timeout.saturating_sub(started.elapsed()))?;
+            run(
+                command,
+                "dotnet format",
+                "",
+                timeout.saturating_sub(started.elapsed()),
+            )?;
         }
         Ok(crate::files::read_text(root, relative)?.text)
     })();
@@ -319,11 +324,14 @@ mod tests {
         .unwrap();
         std::fs::write(root.join("B.cs"), "// on disk\n").unwrap();
         let text = "namespace A\n{\nclass B\n{\n        void C()   {  }\n}\n}\n";
-        let out = dotnet_format(&dotnet, root, "B.cs", text, false, Duration::from_secs(120))
-            .unwrap();
+        let out =
+            dotnet_format(&dotnet, root, "B.cs", text, false, Duration::from_secs(120)).unwrap();
         assert!(out.contains("    class B\n"), "{out}");
         assert!(out.contains("        void C() { }"), "{out}");
         // The file on disk is untouched.
-        assert_eq!(std::fs::read_to_string(root.join("B.cs")).unwrap(), "// on disk\n");
+        assert_eq!(
+            std::fs::read_to_string(root.join("B.cs")).unwrap(),
+            "// on disk\n"
+        );
     }
 }

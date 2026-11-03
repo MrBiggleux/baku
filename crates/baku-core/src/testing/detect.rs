@@ -1,8 +1,19 @@
 //! Which projects are test projects, with which framework and platform.
+//!
+//! An Angular workspace (`angular.json`, or Nx `project.json` files) is read for the builder
+//! of each project's `test` target (issue #48): `@angular/build:unit-test` runs Vitest (or
+//! Karma with `runner: "karma"`) and the `:karma` builders run Karma, each through `ng test
+//! <project>`; a workspace without one of them falls back to the dependencies and config files
+//! (an Analog `vitest.config.ts` runs as plain Vitest).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use super::{DotnetProjectHint, TestFramework, TestPlatform, TestProject};
+use serde_json::Value;
+
+use super::{
+    AngularBuilder, AngularTarget, DotnetProjectHint, TestFramework, TestPlatform, TestProject,
+};
+use crate::dap::launch::strip_comments;
 use crate::tasks::{discover_npm, task_dir};
 use crate::Error;
 
@@ -155,6 +166,7 @@ pub fn dotnet_project(root: &Path, hint: &DotnetProjectHint) -> Option<TestProje
             path,
             dir,
             manager: None,
+            angular: None,
             tests: Vec::new(),
         }
     })
@@ -202,7 +214,7 @@ fn has_config(dir: &Path, stems: &[&str]) -> bool {
 
 /// Runners of a `package.json` folder: the unit runner (Vitest, then Jest, then Karma) and
 /// Playwright Test.
-pub fn js_runners(dir: &Path, package: &serde_json::Value) -> Vec<TestFramework> {
+pub fn js_runners(dir: &Path, package: &Value) -> Vec<TestFramework> {
     let has_dep = |name: &str| {
         ["dependencies", "devDependencies"]
             .iter()
@@ -225,15 +237,236 @@ pub fn js_runners(dir: &Path, package: &serde_json::Value) -> Vec<TestFramework>
     runners
 }
 
+/// Angular's test builders that Baku runs through `ng test`.
+fn angular_builder(name: &str) -> Option<AngularBuilder> {
+    match name.trim() {
+        "@angular/build:unit-test" => Some(AngularBuilder::UnitTest),
+        "@angular/build:karma" => Some(AngularBuilder::Karma),
+        "@angular-devkit/build-angular:karma" => Some(AngularBuilder::DevkitKarma),
+        _ => None,
+    }
+}
+
+/// JSON of a file, comments accepted (`angular.json` may have some).
+fn read_json(path: &Path) -> Option<Value> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&strip_comments(&text)).ok()
+}
+
+/// `a/b` as a relative path, empty parts left out.
+fn join_relative(a: &str, b: &str) -> String {
+    let (a, b) = (a.trim_matches('/'), b.trim_matches('/'));
+    match (a.is_empty(), b.is_empty()) {
+        (true, _) => b.to_owned(),
+        (_, true) => a.to_owned(),
+        _ => format!("{a}/{b}"),
+    }
+}
+
+/// Version of an npm package for a folder: the installed one (`node_modules`, up to the root),
+/// else the range of `package.json` without its operator (`^21.0.0` → `21.0.0`).
+pub fn package_version(root: &Path, dir: &Path, package: &Value, name: &str) -> Option<String> {
+    let mut current = Some(dir);
+    while let Some(folder) = current {
+        let file = folder.join("node_modules").join(name).join("package.json");
+        if let Some(version) = read_json(&file)
+            .as_ref()
+            .and_then(|json| json["version"].as_str())
+        {
+            return Some(version.to_owned());
+        }
+        if folder == root {
+            break;
+        }
+        current = folder.parent().filter(|p| p.starts_with(root));
+    }
+    ["devDependencies", "dependencies"]
+        .iter()
+        .find_map(|field| {
+            let range = package.get(field)?.get(name)?.as_str()?;
+            let version = range.trim_start_matches(|c: char| !c.is_ascii_digit());
+            (!version.is_empty()).then(|| version.to_owned())
+        })
+}
+
+/// The runner's own configuration file of a test target, relative to the workspace folder:
+/// Vitest's base config (`runnerConfig`: a path, or `true` for `vitest-base.config.*` in the
+/// project's root then the workspace's) or Karma's (`karmaConfig`; `runnerConfig`, `true`
+/// meaning the project's `karma.conf.js`).
+fn runner_config(
+    dir: &Path,
+    project_root: &str,
+    builder: AngularBuilder,
+    karma: bool,
+    options: &Value,
+) -> Option<String> {
+    let option = match builder {
+        AngularBuilder::UnitTest => &options["runnerConfig"],
+        _ => &options["karmaConfig"],
+    };
+    if let Some(path) = option.as_str().filter(|p| !p.trim().is_empty()) {
+        return Some(path.trim().trim_start_matches("./").to_owned());
+    }
+    if option.as_bool() != Some(true) {
+        return None;
+    }
+    let candidates: &[&str] = if karma {
+        &["karma.conf.js"]
+    } else {
+        &[
+            "vitest-base.config.ts",
+            "vitest-base.config.mts",
+            "vitest-base.config.cts",
+            "vitest-base.config.js",
+            "vitest-base.config.mjs",
+            "vitest-base.config.cjs",
+        ]
+    };
+    let folders: &[&str] = if karma {
+        &[project_root]
+    } else {
+        &[project_root, ""]
+    };
+    folders.iter().find_map(|folder| {
+        candidates
+            .iter()
+            .map(|name| join_relative(folder, name))
+            .find(|file| dir.join(file).is_file())
+    })
+}
+
+/// Test target of an Angular project (`architect.test` of `angular.json`, `targets.test` of an
+/// Nx `project.json`): its runner and the target, when its builder is one of Angular's.
+fn angular_target(
+    root: &Path,
+    dir: &Path,
+    package: &Value,
+    name: &str,
+    project: &Value,
+    nx: bool,
+) -> Option<(TestFramework, AngularTarget)> {
+    let target = project
+        .get("architect")
+        .or_else(|| project.get("targets"))?
+        .get("test")?;
+    let builder = target
+        .get("builder")
+        .or_else(|| target.get("executor"))?
+        .as_str()
+        .and_then(angular_builder)?;
+    let options = target.get("options").cloned().unwrap_or(Value::Null);
+    let project_root = project["root"].as_str().unwrap_or("").trim_matches('/');
+    let source_root = project["sourceRoot"]
+        .as_str()
+        .map(|s| s.trim_matches('/').to_owned())
+        .unwrap_or_else(|| join_relative(project_root, "src"));
+    let karma = match builder {
+        AngularBuilder::UnitTest => options["runner"].as_str() == Some("karma"),
+        _ => true,
+    };
+    let package_name = match builder {
+        AngularBuilder::DevkitKarma => "@angular-devkit/build-angular",
+        _ => "@angular/build",
+    };
+    let framework = if karma {
+        TestFramework::Karma
+    } else {
+        TestFramework::Vitest
+    };
+    Some((
+        framework,
+        AngularTarget {
+            project: name.to_owned(),
+            builder,
+            source_root,
+            version: package_version(root, dir, package, package_name),
+            config: runner_config(dir, project_root, builder, karma, &options),
+            nx,
+        },
+    ))
+}
+
+/// `project.json` files of an Nx workspace: the folder's own and those one or two levels
+/// below it (`apps/web`, `libs/ui`), `node_modules`, `dist` and hidden folders left out.
+fn nx_project_files(dir: &Path) -> Vec<PathBuf> {
+    fn children(dir: &Path) -> Vec<PathBuf> {
+        let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                !name.starts_with('.') && !matches!(name.as_str(), "node_modules" | "dist")
+            })
+            .map(|e| e.path())
+            .collect();
+        found.sort();
+        found
+    }
+    let mut files = vec![dir.join("project.json")];
+    for first in children(dir) {
+        files.push(first.join("project.json"));
+        files.extend(children(&first).iter().map(|f| f.join("project.json")));
+    }
+    files.retain(|f| f.is_file());
+    files
+}
+
+/// The Angular projects of a package folder whose `test` target uses one of Angular's test
+/// builders: `angular.json`, else the `project.json` files of an Nx workspace (`nx.json`).
+pub fn angular_targets(
+    root: &Path,
+    dir: &Path,
+    package: &Value,
+) -> Vec<(TestFramework, AngularTarget)> {
+    if let Some(workspace) = read_json(&dir.join("angular.json")) {
+        let mut found: Vec<_> = workspace["projects"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, project)| angular_target(root, dir, package, name, project, false))
+            .collect();
+        // By name, whatever order the JSON map keeps.
+        found.sort_by(|a, b| a.1.project.cmp(&b.1.project));
+        return found;
+    }
+    if !dir.join("nx.json").is_file() {
+        return Vec::new();
+    }
+    nx_project_files(dir)
+        .iter()
+        .filter_map(|file| {
+            let mut project = read_json(file)?;
+            let folder = file.parent()?;
+            let name = project["name"]
+                .as_str()
+                .map(str::to_owned)
+                .or_else(|| folder.file_name().map(|n| n.to_string_lossy().into_owned()))?;
+            // Nx paths (`root`, `sourceRoot`) are relative to the workspace.
+            if project["root"].as_str().is_none() {
+                let relative = folder
+                    .strip_prefix(dir)
+                    .map(|r| r.to_string_lossy().replace('\\', "/"))
+                    .unwrap_or_default();
+                project["root"] = Value::String(relative);
+            }
+            angular_target(root, dir, package, &name, &project, true)
+        })
+        .collect()
+}
+
 /// JavaScript test projects of a root: one per runner of each `package.json` that the Tasks
-/// panel lists (`tasks::discover_npm`: `.gitignore` honoured, `node_modules` skipped).
+/// panel lists (`tasks::discover_npm`: `.gitignore` honoured, `node_modules` skipped). An
+/// Angular workspace gives one per project whose test target uses Angular's builders (the
+/// package's name when there is one, `<package> › <project>` for several).
 pub fn js_projects(root: &Path) -> Result<Vec<TestProject>, Error> {
     let mut projects = Vec::new();
     for package in discover_npm(root)? {
         let dir = task_dir(root, &package.dir);
         let Some(json) = std::fs::read_to_string(root.join(&package.path))
             .ok()
-            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         else {
             continue;
         };
@@ -247,19 +480,44 @@ pub fn js_projects(root: &Path) -> Result<Vec<TestProject>, Error> {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default(),
             });
-        for framework in js_runners(&dir, &json) {
-            let suffix = match framework {
-                TestFramework::Playwright => " (Playwright)",
-                _ => "",
+        let angular = angular_targets(root, &dir, &json);
+        let several = angular.len() > 1;
+        let mut runners: Vec<(TestFramework, Option<AngularTarget>)> = Vec::new();
+        let others = js_runners(&dir, &json);
+        if angular.is_empty() {
+            runners.extend(others.into_iter().map(|framework| (framework, None)));
+        } else {
+            // The builders decide the unit runners; Playwright Test comes from the package.
+            runners.extend(
+                angular
+                    .into_iter()
+                    .map(|(framework, target)| (framework, Some(target))),
+            );
+            if others.contains(&TestFramework::Playwright) {
+                runners.push((TestFramework::Playwright, None));
+            }
+        }
+        for (framework, angular) in runners {
+            let base = format!("{}:{}", runner_id(framework), package.path);
+            let (id, name) = match &angular {
+                Some(target) if several => (
+                    format!("{base}#{}", target.project),
+                    format!("{label} › {}", target.project),
+                ),
+                _ if framework == TestFramework::Playwright => {
+                    (base, format!("{label} (Playwright)"))
+                }
+                _ => (base, label.clone()),
             };
             projects.push(TestProject {
-                id: format!("{}:{}", runner_id(framework), package.path),
-                name: format!("{label}{suffix}"),
+                id,
+                name,
                 framework,
                 platform: TestPlatform::Node,
                 path: package.path.clone(),
                 dir: package.dir.clone(),
                 manager: Some(package.manager),
+                angular,
                 tests: Vec::new(),
             });
         }
@@ -415,5 +673,148 @@ mod tests {
             ]
         );
         assert_eq!(projects[1].name, "web (Playwright)");
+        // The Karma builder of `angular.json` gives the target `ng test` runs.
+        let karma = projects[3].angular.as_ref().unwrap();
+        assert_eq!(karma.project, "a");
+        assert_eq!(karma.builder, AngularBuilder::DevkitKarma);
+        assert_eq!(karma.source_root, "src");
+    }
+
+    #[test]
+    fn angular_unit_test_builder_runs_vitest_through_ng_test() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        // Angular 21's `ng new`: Vitest in the dependencies, run by the builder.
+        std::fs::write(
+            root.join("package.json"),
+            r#"{ "name": "shop", "scripts": { "test": "ng test" },
+                 "devDependencies": { "@angular/build": "^21.0.1", "vitest": "^4.0.8",
+                                      "@playwright/test": "^1.50.0" } }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("angular.json"),
+            r#"{
+              // Comments are accepted.
+              "projects": {
+                "shop": { "root": "", "sourceRoot": "src",
+                  "architect": { "test": { "builder": "@angular/build:unit-test",
+                                           "options": { "runnerConfig": true } } } }
+              }
+            }"#,
+        )
+        .unwrap();
+        std::fs::write(root.join("vitest-base.config.ts"), "export default {};").unwrap();
+        let projects = js_projects(root).unwrap();
+        let found: Vec<_> = projects
+            .iter()
+            .map(|p| (p.id.as_str(), p.name.as_str(), p.framework))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("vitest:package.json", "shop", TestFramework::Vitest),
+                (
+                    "playwright:package.json",
+                    "shop (Playwright)",
+                    TestFramework::Playwright
+                ),
+            ]
+        );
+        let target = projects[0].angular.as_ref().unwrap();
+        assert_eq!(target.builder, AngularBuilder::UnitTest);
+        assert_eq!(target.version.as_deref(), Some("21.0.1"));
+        assert_eq!(target.major(), Some(21));
+        assert_eq!(target.config.as_deref(), Some("vitest-base.config.ts"));
+        assert!(!target.nx);
+        assert!(projects[1].angular.is_none());
+
+        // The installed builder's version wins over the range.
+        std::fs::create_dir_all(root.join("node_modules/@angular/build")).unwrap();
+        std::fs::write(
+            root.join("node_modules/@angular/build/package.json"),
+            r#"{ "version": "21.2.3" }"#,
+        )
+        .unwrap();
+        let projects = js_projects(root).unwrap();
+        assert_eq!(
+            projects[0].angular.as_ref().unwrap().version.as_deref(),
+            Some("21.2.3")
+        );
+    }
+
+    #[test]
+    fn several_angular_projects_and_the_karma_runner_of_the_unit_test_builder() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(
+            root.join("package.json"),
+            r#"{ "name": "suite", "scripts": { "test": "ng test" } }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("angular.json"),
+            r#"{ "projects": {
+                "web": { "root": "", "sourceRoot": "src",
+                  "architect": { "test": { "builder": "@angular/build:unit-test" } } },
+                "ui-kit": { "root": "projects/ui-kit",
+                  "architect": { "test": { "builder": "@angular/build:unit-test",
+                    "options": { "runner": "karma", "runnerConfig": "projects/ui-kit/karma.conf.js" } } } },
+                "docs": { "root": "projects/docs",
+                  "architect": { "test": { "builder": "@angular-builders/jest:run" } } }
+            } }"#,
+        )
+        .unwrap();
+        let projects = js_projects(root).unwrap();
+        let found: Vec<_> = projects
+            .iter()
+            .map(|p| (p.id.as_str(), p.name.as_str(), p.framework))
+            .collect();
+        // One per project with Angular's builders (sorted by name); others are not run.
+        assert_eq!(
+            found,
+            [
+                (
+                    "karma:package.json#ui-kit",
+                    "suite › ui-kit",
+                    TestFramework::Karma
+                ),
+                (
+                    "vitest:package.json#web",
+                    "suite › web",
+                    TestFramework::Vitest
+                ),
+            ]
+        );
+        let kit = projects[0].angular.as_ref().unwrap();
+        assert_eq!(kit.source_root, "projects/ui-kit/src");
+        assert_eq!(kit.config.as_deref(), Some("projects/ui-kit/karma.conf.js"));
+        assert_eq!(kit.version, None);
+    }
+
+    #[test]
+    fn nx_project_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(
+            root.join("package.json"),
+            r#"{ "name": "org", "scripts": { "test": "nx test" } }"#,
+        )
+        .unwrap();
+        std::fs::write(root.join("nx.json"), "{}").unwrap();
+        std::fs::create_dir_all(root.join("apps/store")).unwrap();
+        std::fs::write(
+            root.join("apps/store/project.json"),
+            r#"{ "name": "store", "sourceRoot": "apps/store/src",
+                 "targets": { "test": { "executor": "@angular/build:unit-test" } } }"#,
+        )
+        .unwrap();
+        let projects = js_projects(root).unwrap();
+        assert_eq!(projects.len(), 1);
+        let target = projects[0].angular.as_ref().unwrap();
+        assert!(target.nx);
+        assert_eq!(target.project, "store");
+        assert_eq!(target.source_root, "apps/store/src");
+        assert_eq!(projects[0].id, "vitest:package.json");
     }
 }

@@ -447,6 +447,60 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
   JSON syntax and the schemas of `package.json`, `tsconfig.json`, `appsettings*.json`,
   `launchSettings.json`, `global.json`), `demoLanguages.ts` the formatters and the exclusions.
 
+### Editor groups, replace in files, restored editors (issue #71)
+
+![Two editor groups, a tab dragged to the second one](screenshots/split-editor-dark.png)
+
+- **Groups** (`src/store/editors.ts`, pure operations tested in `editors.test.ts`): each main tab
+  has `groups` (their tab paths, pinned first, and the active one), `activeGroup`, `split` (`row`:
+  side by side, `column`: stacked; one direction for all the groups) and `weights` (flex shares).
+  `docs` keeps every open document once with its flags (preview, dirty, pinned) and `active` is the
+  active group's document, so that the features reading "the open files" and "the current file"
+  did not change. `openDoc` opens in the active group, or activates the group that already shows
+  the file (as Rider and Visual Studio); `splitGroup`, `moveToGroup` (another group, or a new one
+  beside a group), `closeInGroup` (a document still shown elsewhere stays open; an empty group
+  closes), `setPinned`, `joinGroups`. `closeGroupDocuments` (`lib/editorActions.ts`) asks only
+  for the modified documents no other group shows.
+- **Views** (`EditorArea.tsx`): one `EditorGroupView` per group with its tab strip and its own
+  Monaco view (`createView`), resizable `Splitter`s between them (sizes measured by a
+  `ResizeObserver`), the commands of the tab acting on the active group's view. A document has one
+  model shared by the groups; each view keeps its own view state per document (a `WeakMap`),
+  `entry.viewState` being the last one of any view. The focused view publishes the status bar.
+  Tabs move by the tab menu, the palette, shortcuts of the presets (`splitEditor`,
+  `moveEditorToNextGroup` / `Previous`, `pinTab`; Rider leaves the moves and the pin unbound) and
+  pointer drag (`DragData` kind `editor`): onto a strip at the marked index, onto the middle of an
+  editor into its group, onto an edge into a new group on that side.
+- **Pinned tabs**: kept first in their group, never replaced by a preview, left by "close
+  others"; their close button is a pin that unpins.
+- **Restored editors** (`src/store/editorSession.ts`, `snapshot` / `restoredState` tested): the
+  groups, files, pinned tabs, active file and each file's Monaco view state (cursor, scroll,
+  folding, collected through `ViewStatePort`) are kept per workspace path in `localStorage`
+  (`baku.editorSession`, 30 workspaces), saved 600 ms after a change or a cursor move and on
+  `pagehide`. Once a tab's workspace is loaded and the window idle (`requestIdleCallback`), only
+  the store is restored; the editor chunk then loads as for a file opened by hand (ADR 0008:
+  nothing of Monaco on the start-up path), and `loadDocument` applies the saved view state
+  (`takeViewState`) when the document is first shown. Setting `restoreEditors`.
+- **Replace in files** (`crates/baku-core/src/replace.rs`, tested): `preview` recomputes the
+  matches of the search (the same matcher) in the files of the results, in parallel, on the
+  editor's text for loaded documents (`DocumentPort`, `src/store/documents.ts`) or the disk's,
+  with the replacement interpolated by `grep-matcher` (`$1`, `${name}`, `$0`; Baku adds `$&`, and
+  `\n` / `\t`, `\n` being the file's own line end) and a fingerprint of the text (FNV-1a);
+  `apply` writes a closed file only if its fingerprint is unchanged (`changed-on-disk`), through
+  `write_text` (its encoding and BOM kept, #63), and returns the edits that undo it. Commands
+  `search_replace_preview` / `search_replace_apply`; demo: `demoReplace.ts`. The UI
+  (`lib/replace.ts`, `lib/replaceActions.ts`) shows the rename's multi-file preview (#41) with one
+  checkbox per occurrence (`RenameFile.occurrences`), edits the loaded documents through their
+  models (one undo step each) and the others through the engine; "Undo" (toast, palette) takes
+  the whole operation back while nothing changed since.
+- **Language override** (`src/store/languageOverrides.ts`, `LanguageDialog.tsx`): a language
+  chosen per file (absolute path) or per extension, from the status bar or the palette, kept in
+  `localStorage` (`baku.languages`); the facade re-languages the open models at once (TextMate,
+  rules, language server detached and attached again). `.env` (`dotenv`) and PL/SQL (`plsql`)
+  are detected by name, with their grammars from `tm-grammars`.
+- **Minimap** (`minimap` setting: shown, side, size), and a **Settings** tab in search everywhere
+  (`lib/settingsIndex.ts`: every setting by its title and description keys, opened in its section
+  and scrolled to).
+
 ## .NET workspace host (sidecar)
 
 The explorer has two stages (ADR 0008, spec review §1.2). The Rust core parses `.sln`, `.slnx`
@@ -1259,7 +1313,7 @@ vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debu
   (screenshots `debug-js`).
 - Timings of real Node.js and Chrome sessions: docs/performance.md.
 
-## Unit tests (issue #45)
+## Unit tests (issues #45, #48)
 
 A test explorer and runners for .NET and JavaScript / TypeScript: the **Tests** panel (lazy),
 "Run | Debug" lenses in the editor, palette commands. Logic in `baku_core::testing` (no Tauri);
@@ -1276,6 +1330,22 @@ the UI keeps the tree and the states (`store/tests.ts`, pure parts in `src/lib/t
   every root of the workspace), one unit runner each (Vitest, else Jest, else Karma: `karma`
   or a `:karma` builder in `angular.json`) and Playwright Test (`@playwright/test`, config
   files); a package with both shares its files out by the `@playwright/test` import.
+- **Angular's test builders (issue #48)**: an `angular.json` (comments accepted), or the Nx
+  `project.json` files of a folder with `nx.json` (its own, one and two levels down), is read
+  for the builder of each project's `test` target: `@angular/build:unit-test` (Vitest, or Karma
+  with `runner: "karma"`), `@angular/build:karma`, `@angular-devkit/build-angular:karma`. When
+  one of them is found, they decide the package's unit runners (Playwright Test still comes
+  from the package): one test project per Angular project (`TestProject.angular`: the project,
+  the builder, its `sourceRoot` where its tests are looked for, the version of `@angular/build`
+  or `@angular-devkit/build-angular` installed, else the range of `package.json`, the runner's
+  own config file: `runnerConfig`, `karmaConfig`, or `true` for `vitest-base.config.*` /
+  `karma.conf.js`), named after the package when it is the only one (`shop`), `<package> ›
+<project>` with an id `<runner>:<package.json>#<project>` for several. **Decision**: Angular
+  21's `ng new` puts `vitest` in the dependencies, but a plain `vitest run` fails on its specs
+  (`describe is not defined`: the builder supplies Vitest's globals, the Angular compilation,
+  the TestBed setup and the in-memory bundles): such a project always runs through `ng test`
+  (`nx test` for Nx). Other builders (Analog's `vitest.config.ts`, Jest builders) keep the
+  detection by dependencies.
 - **Discovery**. **Decision**: the tests come from a light scan of the sources (`scan.rs`), not
   from `--list-tests`: the panel and the lenses fill in at once, without a build, with the file
   and line of each test, and a C# test has the id TRX gives it (`Ns.Class.Method`, nested
@@ -1302,6 +1372,16 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
   - Vitest and Jest: the package's binary (`node_modules/.bin`, up to the root; else `npx
 --no-install`, `pnpm exec`, `yarn`), JSON reporter to a file, `-t ^(?:full name|…)$`;
     Playwright: `test <file>:<line>…`, `list,json` reporters; Karma: `ng test --watch=false`.
+    The `-t` pattern joins the suites and the title with a space (Jest, Vitest up to 4) or `>`
+    (Vitest 5 builds its full names that way): `^(?:math(?: > | )adds)$`;
+  - Angular's builders: `ng test <project> --watch=false --no-progress` (`nx test` for Nx).
+    Vitest under `@angular/build:unit-test` (21+): `--reporters=default --reporters=json
+--output-file=<dir>/vitest.json` (the builder passes them to Vitest; the report is the same
+    Jest-style JSON, its file names the `.spec.ts` sources), `--include <file>` relative to the
+    source root and `--filter <pattern>` (Vitest's `testNamePattern`) for a selection. Angular
+    20's experimental builder has none of `--output-file`, `--filter`, `--runner-config`: the
+    whole project runs, its results in the output only (the report is not found). Karma:
+    `--include` the same way, its output read as before.
     The engine builds the command (`tests_command`) and a fresh report folder under the system's
     temporary folder; the UI starts it with `process_start` (or hands it to a debugger), then
     `tests_results` reads the reports of that folder and removes it.
@@ -1335,17 +1415,41 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
     tab's sessions, also while js-debug is still being downloaded; the engine's stop kills the
     adapter's process tree, runner and workers included. Restarting the session from the debug
     toolbar does nothing: "Run again" in the Output panel or the Tests panel runs it again.
-  - **Karma: not debugged. Decision**: Karma starts its own browser (`ChromeHeadless` with a
-    fixed `--remote-debugging-port=9222`) and runs every spec as soon as the browser connects;
-    an attach through js-debug races the run (the first specs ran before the breakpoints bind),
-    and a port fixed at 9222 clashes with any other Chrome being debugged. The robust way is the
-    other one around: `ng test --browsers=false` and a `pwa-chrome` launch of
-    `http://localhost:9876/`, so that the page Karma captures is js-debug's from the start. It
-    depends on how Angular's Karma builder serves the bundles (`/_karma_webpack_/`, esbuild's
-    in-memory output) for the source maps to reach the `.spec.ts` files, which could not be
-    checked here without a full Angular install and a browser in CI; Angular 21 moved new
-    projects to Vitest. "Debug" stays disabled for Karma with a tooltip saying why
-    (`debugBlocker`), as for Playwright Test (listed, not debugged).
+  - Vitest under `@angular/build:unit-test` (issue #48): the same `pwa-node` launch, `ng test`
+    as the runtime. The builder accepts no Vitest command-line option, so a debug run writes a
+    runner config of Baku's in the report folder (`baku-vitest.config.mjs`, passed with
+    `--runner-config`): `fileParallelism: false`, `testTimeout: 0`, `hookTimeout: 0` over the
+    project's own config when it has one (imported by its absolute path: Vite bundles both, the
+    project's imports such as `vitest/config` resolved from its folder; a function config is
+    called). js-debug attaches to `ng`, then to Vitest's worker; breakpoints in `.spec.ts` bind
+    through the builder's source maps (its esbuild bundles, served in memory to Vitest).
+  - **Karma of Angular's builders (issue #48). Decision**: attaching to the browser Karma
+    starts races the run (Karma runs every spec as soon as the browser connects, before the
+    breakpoints bind) and needs a fixed `--remote-debugging-port`. It goes the other way round:
+    the run is a normal process `ng test <project> --watch=false --no-browsers
+--karma-config=<dir>/baku-karma.conf.cjs` (`--runner-config` for the unit-test builder's
+    Karma runner, whose `--browsers` takes names only), so Karma starts no browser and waits;
+    the store reads `server started at http://localhost:9876/` in its output (the port Karma
+    chose) and js-debug opens that page in Chrome (`pwa-chrome`, `JsTestDebugger.openPage`,
+    store/debug.ts `launchTestPage`), which Karma captures and runs the specs in: js-debug is
+    attached from the first script, and a breakpoint in a `.spec.ts` file binds before the spec
+    runs (js-debug pauses each script that has a source map until its breakpoints are set).
+    `tests_command` returns the page's `webRoot` (the workspace folder) and `pathMapping`
+    (`/base/` and `/_karma_webpack_/` → the workspace folder): the esbuild builders serve their
+    bundles from `/base/` with maps naming `src/app/…` relative to the workspace, webpack's
+    (`@angular-devkit/build-angular`, `builderMode: browser`, still its default) from
+    `/_karma_webpack_/` with `webpack:///src/app/…` sources. Baku's Karma config loads the
+    project's `karma.conf.js` when it has one, else rebuilds the builder's built-in one (the
+    `karma-jasmine`, `karma-chrome-launcher`, `karma-jasmine-html-reporter`, `karma-coverage`
+    plugins loaded from the workspace; webpack's framework and plugin in webpack mode), then
+    sets `browsers: []`, `browserNoActivityTimeout`, `pingTimeout` and Jasmine's
+    `timeoutInterval` to a day: Karma's defaults (30 s without a message, 5 s for the socket's
+    ping, 5 s for an async spec) would drop a page paused at a breakpoint. The page's session
+    stops when Karma ends; stopping it from the debug toolbar stops Karma; cancelling stops
+    Karma, then the page. Karma prints "Disconnected … server shutting down" at its end, as the
+    page is still open: the run's results are not affected. Karma without Angular's builders
+    (a `karma.conf.js` run another way) stays "not debugged" (`debugBlocker`), as Playwright
+    Test (listed, not debugged).
 - **Editor** (`src/editor/tests.ts`): a CodeLens provider for C#, F#, TypeScript and
   JavaScript; Monaco calls it after its own debounce, the lookup reads a few lines per test of
   the file (`lib/tests/lenses.ts`: the discovered line, else the nearest declaration) and puts
@@ -1353,9 +1457,20 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
 - **Demo** (`lib/backend/demoTests.ts`): Contoso.Shop.Tests (xUnit: a failure with its stack, a
   theory, a skipped test) and the Vitest specs of `shop-web` (Analog's Angular plugin,
   `vitest.config.ts`), found in the demo files; runs print as `dotnet test` and `vitest run`
-  do. A debugged Vitest run goes to the simulated js-debug (`demoJsDebug.ts`): `vitest` and its
+  do. The attached back-office `contoso-ui` is an Angular 21 app whose `test` target uses
+  `@angular/build:unit-test`: its specs run as `ng test contoso-ui` prints (the builder's
+  bundle, then Vitest with the project's name; screenshot `angular-tests`). A debugged Vitest run goes to the simulated js-debug (`demoJsDebug.ts`): `vitest` and its
   worker as child sessions, a stop at a breakpoint of `orders.service.spec.ts` ("sends the page
   size"), the results once continued (screenshot `tests-debug-js`).
+- **Real runs of Angular's builders**: `crates/baku-core/tests/angular_tests.rs` (ignored by
+  default, network, Node.js, Chrome for Karma, js-debug for the debug parts) makes an Angular 22
+  app with `ng new --defaults` (`--minimal` leaves the test runner out: no `test` target),
+  installs it, adds a failing spec, then discovers, runs the project and one test, reads the
+  JSON report and debugs the test under js-debug (breakpoint in the `.spec.ts` file held past
+  Vitest's timeout); then the same with an Angular 20 app (Karma, `@angular/build:karma`): a
+  run in a headless Chrome, then a debugged run through Karma's page, the breakpoint held 35 s
+  (past Karma's 30 s inactivity timeout). Also passed on an Angular 19 app
+  (`@angular-devkit/build-angular:karma`, webpack). Timings in docs/performance.md.
 - **Real runs**: `crates/baku-core/tests/unit_tests.rs` makes xUnit, NUnit and MSTest projects
   with `dotnet new`, an xUnit.net v3 project on the platform and a Vitest package, and runs
   them through this path (ignored by default, network needed:

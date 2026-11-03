@@ -112,9 +112,15 @@ pub fn js_project_tests(
     max: usize,
 ) -> Vec<TestCase> {
     let dir = crate::tasks::task_dir(root, &project.dir);
+    // An Angular project's builder only looks under its source root (several projects share
+    // the workspace folder).
+    let scanned_dir = match &project.angular {
+        Some(target) if !target.source_root.is_empty() => dir.join(&target.source_root),
+        _ => dir.clone(),
+    };
     let mut tests = Vec::new();
     let keep = |path: &Path| is_js_test_file(&path.to_string_lossy().replace('\\', "/"));
-    for file in files_in(&dir, keep, max) {
+    for file in files_in(&scanned_dir, keep, max) {
         let (Some(relative), Some(inside)) = (relative_to(root, &file), relative_to(&dir, &file))
         else {
             continue;
@@ -1099,6 +1105,7 @@ test.describe('checkout', () => {
             path: "web/package.json".into(),
             dir: "web".into(),
             manager: None,
+            angular: None,
             tests: Vec::new(),
         };
         let cache = DiscoveryCache::default();
