@@ -4,7 +4,8 @@
  * demoTypescript.ts (server keys `typescript` and `typescript@<folder id>`). It answers like Roslyn LS (LSP shapes,
  * Roslyn's token legend) from small tables about the Contoso.Shop demo files: completion of
  * the members of `orders`, `order`, `logger`…, hover, signatures, definitions in the other
- * demo files, symbols, semantic tokens, and diagnostics recomputed after each change.
+ * demo files and in decompiled assemblies (demoDecompiled.ts), symbols, semantic tokens, and
+ * diagnostics recomputed after each change.
  * Only depends on types (ENGINE_DEPENDENCIES, vite.config.ts).
  */
 import type { LspEvent, LspTextChange, ToolStatus } from '../types';
@@ -291,6 +292,11 @@ const HOVERS: Record<string, [signature: string, doc?: string]> = {
     'Orders of the shop: list, details, creation and cancellation.',
   ],
   MaxPageSize: ['(constant) int OrdersController.MaxPageSize = 100'],
+  // In the decompiled assembly too (demoDecompiled.ts, issue #78).
+  ILogger: [
+    'interface Microsoft.Extensions.Logging.ILogger',
+    'Represents a type used to perform logging.',
+  ],
 };
 for (const members of Object.values(MEMBERS))
   for (const [label, , detail, doc] of members) HOVERS[label] ??= [detail, doc];
@@ -851,6 +857,12 @@ export const demoLsp = {
       case 'textDocument/definition':
       case 'textDocument/implementation': {
         const { word } = wordAt(doc.text, offset);
+        // A type or method of an assembly: Roslyn's decompiled document (issue #78).
+        if (method === 'textDocument/definition') {
+          const { demoAssemblyLocation } = await import('./demoDecompiled');
+          const decompiled = demoAssemblyLocation(word);
+          if (decompiled) return [decompiled];
+        }
         const table = method === 'textDocument/definition' ? DECLARATIONS : IMPLEMENTATIONS;
         const target = table[word];
         const location = target && (await locationOf(doc.root, target));

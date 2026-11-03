@@ -34,6 +34,8 @@ pub mod process;
 pub mod replace;
 pub mod search;
 pub mod shells;
+// Original sources of decompiled documents, downloaded by SourceLink (issue #78).
+pub mod sourcelink;
 pub mod tasks;
 // Unit tests of the workspace: discovery, run commands, reports (issue #45).
 pub mod testing;

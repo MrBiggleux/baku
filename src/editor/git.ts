@@ -6,6 +6,7 @@
 // and only when the annotation is on. Nothing at all for a document outside a repository.
 import { currentLocale, t } from '../i18n';
 import { backend } from '../lib/backend';
+import { isDecompiled } from '../lib/decompiled';
 import { askConfirm } from '../lib/confirm';
 import { handOff } from '../lib/git/handoff';
 import type { FileBlame, LineChange } from '../lib/git/types';
@@ -37,10 +38,13 @@ function docOf(model: Model): { tabId: string; path: string } | null {
   return { tabId: model.uri.authority, path: model.uri.path.slice(1) };
 }
 
-/** The main root's documents only (an attached folder's `@id/…` is not the tab's repository). */
+/**
+ * The main root's documents only (an attached folder's `@id/…` is not the tab's repository, nor
+ * a document of an assembly, `decompiled:…`, issue #78).
+ */
 const repositoryOf = (model: Model) => {
   const doc = docOf(model);
-  if (!doc || doc.path.startsWith('@')) return null;
+  if (!doc || doc.path.startsWith('@') || isDecompiled(doc.path)) return null;
   const tab = gitTab(doc.tabId);
   return tab?.info ? { ...doc, root: tab.root, version: tab.version } : null;
 };

@@ -62,6 +62,8 @@ export const errors: Messages['errors'] = {
   'plugin-failed': 'The plugin {subject} failed or stopped answering.',
   'plugin-error': 'Error of the plugin ({subject}).',
   'format-failed': '{subject} could not format the document.',
+  'source-link-missing': 'No original source for {subject}: no PDB, or no SourceLink in it.',
+  'source-host-denied': 'Download refused: {subject} is not a well-known source host.',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -110,5 +112,7 @@ export const errors: Messages['errors'] = {
     'plugin-failed': 'The plugin failed or stopped answering.',
     'plugin-error': 'Error of the plugin.',
     'format-failed': 'The formatter could not format the document.',
+    'source-link-missing': 'No original source: no PDB, or no SourceLink in it.',
+    'source-host-denied': 'Download refused: not a well-known source host.',
   },
 };

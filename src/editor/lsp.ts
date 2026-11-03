@@ -22,7 +22,15 @@
 //   companion of its `.ts` files, whose answers are merged with TypeScript's (`companions`).
 // - HTML, CSS / SCSS / Less and JSON (issue #72): VS Code's servers (vscode-langservers-
 //   extracted), one each per tab in the main root; JSON schemas from the SchemaStore.
+// - Documents of assemblies (issue #78, lib/decompiled.ts): Roslyn's answers in its
+//   `MetadataAsSource` folder become `decompiled:` locations, opened read-only (after a notice
+//   on first use) and attached to the C# server by their absolute path; their diagnostics are
+//   not shown.
 import { backend } from '../lib/backend';
+import { askConfirm } from '../lib/confirm';
+import { decompiledPath, isDecompiled } from '../lib/decompiled';
+import { t } from '../i18n';
+import { useLanguages } from '../store/languages';
 import {
   attachedFolderOf,
   folderServerKey,
@@ -460,13 +468,16 @@ const MAX_PEEK_MODELS = 40;
  * model: the files not open in the tab are read once for that.
  */
 async function ensureModels(doc: Doc, places: Place[]) {
+  const shown = (p: string) => isRelative(p) || (isDecompiled(p) && decompileAccepted.now());
   const missing = [
-    ...new Set(places.map((p) => p.path).filter((p) => isRelative(p) && p !== doc.path)),
+    ...new Set(places.map((p) => p.path).filter((p) => shown(p) && p !== doc.path)),
   ].filter((path) => !monaco.editor.getModel(uriOf(doc.tabId, path)));
   await Promise.all(
     missing.map(async (path) => {
       try {
-        const { text } = await backend.readFile(...onDisk(doc.root, path));
+        const { text } = isDecompiled(path)
+          ? await backend.decompiled.read(decompiledPath(path))
+          : await backend.readFile(...onDisk(doc.root, path));
         const uri = uriOf(doc.tabId, path);
         if (monaco.editor.getModel(uri)) return;
         monaco.editor.createModel(text, detectLanguage(path).id, uri);
@@ -504,12 +515,45 @@ async function locations(
   if (!doc || !answer) return null;
   const places = toPlaces(answer)
     .map((p) => ({ ...p, path: fromServerKeyPath(doc.language, p.path) }))
-    .filter((p) => isRelative(p.path));
+    .filter((p) => isRelative(p.path) || isDecompiled(p.path));
   await ensureModels(doc, places);
   return places.map((p) => ({ uri: uriOf(doc.tabId, p.path), range: p.range }));
 }
 
-// Go to definition of a file that is not the one shown: opened in the tab like a search result.
+/** The notice of the first decompiled document, while it is shown. */
+let asking: Promise<boolean> | null = null;
+
+/**
+ * The notice of the first document of an assembly (issue #78, ADR 0015): the user is
+ * responsible for the right to decompile a third-party assembly. Asked once (then remembered),
+ * when such a document is opened, never on a hover; not with decompiled sources turned off
+ * (signatures only).
+ */
+export const decompileAccepted = Object.assign(
+  (): Promise<boolean> => {
+    if (decompileAccepted.now()) return Promise.resolve(true);
+    asking ??= askConfirm({
+      title: t('decompiled.notice.title'),
+      message: t('decompiled.notice.message'),
+      confirmLabel: t('decompiled.notice.confirm'),
+    }).then((ok) => {
+      asking = null;
+      if (ok) useLanguages.getState().set({ decompileNoticeAccepted: true });
+      return ok;
+    });
+    return asking;
+  },
+  {
+    /** Accepted already (or nothing decompiled): no question. */
+    now() {
+      const { decompileNoticeAccepted, decompiledSources } = useLanguages.getState();
+      return decompileNoticeAccepted || !decompiledSources;
+    },
+  },
+);
+
+// Go to definition of a file that is not the one shown: opened in the tab like a search result
+// (a document of an assembly after the notice of its first use).
 monaco.editor.registerEditorOpener({
   openCodeEditor(_source, resource, selection) {
     if (resource.scheme !== 'baku') return false;
@@ -520,7 +564,9 @@ monaco.editor.registerEditorOpener({
         : selection
           ? { line: selection.lineNumber, column: selection.column }
           : { line: 1, column: 1 };
-    openLocation(resource.authority, path, position.line, position.column);
+    const open = () => openLocation(resource.authority, path, position.line, position.column);
+    if (isDecompiled(path)) void decompileAccepted().then((ok) => ok && open());
+    else open();
     return true;
   },
 });
@@ -639,6 +685,8 @@ function onEvent(event: LspEvent) {
       const path = fromServerKeyPath(event.language, event.path);
       const model = monaco.editor.getModel(uriOf(event.tabId, path));
       const owner = ownerOf(event.language);
+      // A document of an assembly is not the user's code: its diagnostics are noise.
+      if (isDecompiled(path)) break;
       if (model && docs.has(model.uri.toString())) setMarkers(model, diagnostics, owner);
       else pendingMarkers.set(`${docKey(event.tabId, path)}\n${owner}`, diagnostics);
       break;

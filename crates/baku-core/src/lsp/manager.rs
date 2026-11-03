@@ -393,6 +393,28 @@ impl LspManager {
             .unwrap_or(Value::Null)
     }
 
+    /// Sends a notification to the running servers of a language, in every tab (server keys
+    /// `<language>@<folder>` included): `workspace/didChangeConfiguration` after a setting
+    /// changed, the servers then ask for their configuration again.
+    pub fn notify_all(&self, language: &str, method: &str, params: Value) {
+        let keys: Vec<Key> = self
+            .inner
+            .slots
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .filter(|(_, key)| base_language(key) == language)
+            .cloned()
+            .collect();
+        for (tab_id, key) in keys {
+            if let Some(server) = self.existing(&tab_id, &key) {
+                if let Err(e) = server.notify(method, params.clone()) {
+                    log::warn!("{method} to {key} of {tab_id}: {e}");
+                }
+            }
+        }
+    }
+
     /// Cancels the download that starts a server (the start holds the slot: the flag is
     /// kept apart).
     pub fn cancel_start(&self, tab_id: &str, language: &str) {

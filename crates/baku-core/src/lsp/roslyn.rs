@@ -21,9 +21,20 @@
 //!   `workspace/projectInitializationComplete` and each reopening). The issue is the ordering,
 //!   not implicit usings;
 //! - it also answers `null` when the member access is followed by a keyword on the next line
-//!   (`Console.` then `int x…`).
+//!   (`Console.` then `int x…`);
+//! - go to definition, implementation and type definition of a symbol of an assembly
+//!   (framework, NuGet package) answer a `file:` location in its `MetadataAsSource` folder of the
+//!   temporary directory (`decompiled.rs`): C# decompiled by its bundled ICSharpCode.Decompiler
+//!   when `navigation.dotnet_navigate_to_decompiled_sources` is on, the signatures only
+//!   (metadata) when it is off, and the original file when the PDB embeds it
+//!   (`navigation.dotnet_navigate_to_source_link_and_embedded_sources`). Its SourceLink
+//!   downloads go through C# Dev Kit's debugger services, absent here: the server never
+//!   downloads anything itself (Baku does, `sourcelink.rs`). The document then opens like any
+//!   other (`didOpen` of that `file:` URI): Roslyn adds it to its metadata workspace, and hover,
+//!   definition, references and symbols work inside it.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -57,19 +68,51 @@ pub fn target(workspace: &Path) -> Target {
     }
 }
 
+/// Options of the C# servers that follow the settings (Settings › Languages), read each time a
+/// server asks for its configuration: a change reaches the running servers with
+/// `workspace/didChangeConfiguration` (`LspManager::notify_all`).
+#[derive(Debug, Clone)]
+pub struct Options {
+    decompiled_sources: Arc<AtomicBool>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            decompiled_sources: Arc::new(AtomicBool::new(true)),
+        }
+    }
+}
+
+impl Options {
+    /// Go to definition into an assembly shows decompiled C# (on by default; off: the
+    /// signatures only, as metadata).
+    pub fn decompiled_sources(&self) -> bool {
+        self.decompiled_sources.load(Ordering::Relaxed)
+    }
+
+    pub fn set_decompiled_sources(&self, on: bool) {
+        self.decompiled_sources.store(on, Ordering::Relaxed);
+    }
+}
+
 /// Answers of `workspace/configuration`: the server's defaults, except what an IDE without
-/// these features yet should not do (code lens, inlay hints, decompiled sources).
-pub fn configuration(section: &str) -> Value {
+/// these features yet should not do (code lens, inlay hints), and the decompiled sources of the
+/// settings (`Options`, issue #78).
+pub fn configuration(section: &str, options: &Options) -> Value {
     // `csharp|completion.dotnet_…` and `visual_basic|…`: the same answers.
     let name = section.rsplit('|').next().unwrap_or(section);
     match name {
-        "completion.dotnet_show_completion_items_from_unimported_namespaces"
+        "navigation.dotnet_navigate_to_decompiled_sources" => json!(options.decompiled_sources()),
+        // Sources embedded in a PDB, or on disk where the PDB says: local only (no SourceLink
+        // download without C# Dev Kit, see above), the original code rather than decompiled.
+        "navigation.dotnet_navigate_to_source_link_and_embedded_sources"
+        | "completion.dotnet_show_completion_items_from_unimported_namespaces"
         | "completion.dotnet_show_name_completion_suggestions"
         | "completion.dotnet_provide_regex_completions"
         | "symbol_search.dotnet_search_reference_assemblies" => json!(true),
         "code_lens.dotnet_enable_references_code_lens"
         | "code_lens.dotnet_enable_tests_code_lens"
-        | "navigation.dotnet_navigate_to_decompiled_sources"
         | "formatting.dotnet_organize_imports_on_format" => json!(false),
         "background_analysis.dotnet_analyzer_diagnostics_scope"
         | "background_analysis.dotnet_compiler_diagnostics_scope" => json!("openFiles"),
@@ -85,6 +128,7 @@ pub fn config(
     root: &Path,
     workspace: &Path,
     log_dir: &Path,
+    options: &Options,
 ) -> ServerConfig {
     let mut args = vec![
         dll.display().to_string(),
@@ -143,7 +187,10 @@ pub fn config(
         env: vec![("DOTNET_ROOT".into(), dotnet.root.clone())],
         root: root.to_owned(),
         initialization_options: json!({}),
-        configuration: Arc::new(configuration),
+        configuration: {
+            let options = options.clone();
+            Arc::new(move |section| configuration(section, &options))
+        },
         after_initialized,
         ready_notification,
         // Before the first completion of a document: see the quirks above.
@@ -171,21 +218,29 @@ mod tests {
 
     #[test]
     fn answers_the_configuration() {
+        let options = Options::default();
+        let answer = |section: &str| configuration(section, &options);
         assert_eq!(
-            configuration("csharp|code_lens.dotnet_enable_references_code_lens"),
+            answer("csharp|code_lens.dotnet_enable_references_code_lens"),
             json!(false)
         );
         assert_eq!(
-            configuration("csharp|background_analysis.dotnet_compiler_diagnostics_scope"),
+            answer("csharp|background_analysis.dotnet_compiler_diagnostics_scope"),
             json!("openFiles")
         );
         assert_eq!(
-            configuration("visual_basic|inlay_hints.dotnet_enable_inlay_hints_for_parameters"),
+            answer("visual_basic|inlay_hints.dotnet_enable_inlay_hints_for_parameters"),
             json!(false)
         );
+        assert_eq!(answer("projects.dotnet_binary_log_path"), Value::Null);
+        // Decompiled sources follow the setting; embedded sources are always local.
+        let decompiled = "csharp|navigation.dotnet_navigate_to_decompiled_sources";
+        assert_eq!(answer(decompiled), json!(true));
+        options.set_decompiled_sources(false);
+        assert_eq!(answer(decompiled), json!(false));
         assert_eq!(
-            configuration("projects.dotnet_binary_log_path"),
-            Value::Null
+            answer("csharp|navigation.dotnet_navigate_to_source_link_and_embedded_sources"),
+            json!(true)
         );
     }
 
@@ -202,6 +257,7 @@ mod tests {
             Path::new("/w"),
             Path::new("/w/Shop.sln"),
             Path::new("/logs"),
+            &Options::default(),
         );
         assert_eq!(config.args.last().map(String::as_str), Some("--stdio"));
         assert!(config

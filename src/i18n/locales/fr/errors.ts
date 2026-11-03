@@ -64,6 +64,10 @@ export const errors = {
   'plugin-error': 'Erreur du plugin ({subject}).',
   'format-failed': '{subject} n’a pas pu mettre en forme le document.',
   /** Same messages when the error has no subject. */
+  'source-link-missing':
+    'Pas de source d’origine pour {subject} : pas de PDB, ou pas de SourceLink dedans.',
+  'source-host-denied':
+    'Téléchargement refusé : {subject} n’est pas un hébergeur de sources connu.',
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
     'permission-denied': 'Accès refusé par le système.',
@@ -114,5 +118,7 @@ export const errors = {
     'plugin-failed': 'Le plugin a échoué ou ne répond plus.',
     'plugin-error': 'Erreur du plugin.',
     'format-failed': 'Le formateur n’a pas pu mettre en forme le document.',
+    'source-link-missing': 'Pas de source d’origine : pas de PDB, ou pas de SourceLink dedans.',
+    'source-host-denied': 'Téléchargement refusé : hébergeur de sources inconnu.',
   },
 };

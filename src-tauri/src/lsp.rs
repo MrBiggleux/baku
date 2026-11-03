@@ -55,6 +55,8 @@ pub struct LanguageServers {
     node: Mutex<Option<NodeInstall>>,
     /// JSON schemas of the JSON server (SchemaStore, issue #72), cached in the app cache.
     schemas: OnceLock<Arc<SchemaStore>>,
+    /// Options of the C# servers from the settings (decompiled sources, issue #78).
+    roslyn: roslyn::Options,
 }
 
 fn internal(e: impl std::fmt::Display) -> Error {
@@ -222,6 +224,7 @@ fn roslyn_starter(app: AppHandle) -> Starter {
             &request.root,
             &request.workspace,
             &logs,
+            &state.roslyn,
         ))
     })
 }
@@ -305,6 +308,25 @@ fn web_starter(app: AppHandle, language: &'static str) -> Starter {
 #[tauri::command]
 pub fn lsp_schema_downloads(app: AppHandle, state: tauri::State<'_, LanguageServers>, on: bool) {
     state.schemas(&app).set_download(on);
+}
+
+/// "Go to definition into assemblies shows decompiled C#" (Settings › Languages, issue #78): the
+/// running C# servers ask for their configuration again.
+#[tauri::command]
+pub fn lsp_decompiled_sources(app: AppHandle, state: tauri::State<'_, LanguageServers>, on: bool) {
+    if state.roslyn.decompiled_sources() == on {
+        return;
+    }
+    state.roslyn.set_decompiled_sources(on);
+    let manager = state.manager(&app).clone();
+    // Off the command thread: a notification may wait for a busy server's input.
+    std::thread::spawn(move || {
+        manager.notify_all(
+            "csharp",
+            "workspace/didChangeConfiguration",
+            serde_json::json!({ "settings": null }),
+        )
+    });
 }
 
 /// Runs blocking work of the language servers off the async runtime.

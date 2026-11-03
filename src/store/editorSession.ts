@@ -6,6 +6,7 @@
 // Restored lazily (ADR 0008): once the workspace of a tab is loaded and the window is idle, only
 // the tabs come back; the editor chunk (Monaco) then loads like for a file opened by hand, and
 // each view state is applied when its document is first shown.
+import { isDecompiled } from '../lib/decompiled';
 import { EMPTY_EDITORS, useEditors, type EditorTabState, type SplitDirection } from './editors';
 import { useSettings } from './settings';
 import { useWorkspace } from './workspace';
@@ -54,10 +55,18 @@ export function snapshot(
 /** The editors state of a saved session (pure, tested): kept tabs, nothing modified. */
 export function restoredState(saved: SavedSession): EditorTabState {
   const groups = saved.groups
-    .filter((g) => Array.isArray(g.paths) && g.paths.length)
+    // Documents of assemblies (issue #78) are not restored: Roslyn's folder belongs to the
+    // server that wrote it.
+    .map((g) => ({
+      ...g,
+      paths: Array.isArray(g.paths)
+        ? g.paths.filter((p) => typeof p === 'string' && !isDecompiled(p))
+        : [],
+    }))
+    .filter((g) => g.paths.length)
     .map((g, i) => ({
       id: `g${i + 1}`,
-      paths: g.paths.filter((p) => typeof p === 'string'),
+      paths: g.paths,
       active: g.active && g.paths.includes(g.active) ? g.active : (g.paths[0] ?? null),
     }));
   if (!groups.length) return EMPTY_EDITORS;

@@ -105,6 +105,12 @@ pub enum ErrorCode {
     /// Prettier or `dotnet format` failed (issue #72); `subject` is the formatter, `detail`
     /// what it printed (a syntax error…).
     FormatFailed,
+    /// The assembly of a decompiled document has no PDB, no SourceLink in it, or no file of the
+    /// type that SourceLink maps (issue #78); `subject` is the assembly, `detail` which.
+    SourceLinkMissing,
+    /// A SourceLink address is not on a well-known source host over `https` (issue #78):
+    /// nothing is downloaded; `subject` is the host.
+    SourceHostDenied,
     /// A coded error of the Bestiaire kit, kept as the kit names it (camelCase:
     /// `tokenRejected`, `projectNotFound`…) and translated by the UI with the kit's codes
     /// (`connectorErrors`, `analysisErrors`). Serialised as the bare code.

@@ -507,6 +507,39 @@ the solution (`codeAction/resolveFixAll`). 2026-11-03, same VM, three runs:
 | `textDocument/formatting` (one line out of shape)       | 10–11 ms   |
 | First `workspace/symbol` after the load                 | 84–94 ms   |
 
+### Decompiled sources and SourceLink (issue #78)
+
+```bash
+# The same Roslyn LS and .NET 10 runtime, network for the NuGet restore and the download:
+BAKU_TOOLS_DIR=<tools> DOTNET_ROOT=<dotnet with SDK 8+ and runtime 10> \
+  cargo test -p baku-core --test roslyn_decompiled -- --ignored --nocapture
+```
+
+A console project (`net8.0`) referencing Ardalis.GuardClauses 5.0.0 (its PDB beside the
+assembly has SourceLink): go to definition of `Console.WriteLine` and of `Guard`, both
+decompiled by Roslyn into its `MetadataAsSource` folder; the decompiled `Console.cs` opened like
+the editor opens it (hover, symbols, references, definition of `TextWriter` inside it); the
+package's PDB read by the workspace host (`pdb/sources`) and `Guard.cs` downloaded from
+raw.githubusercontent.com; decompiled sources then turned off (`workspace/didChangeConfiguration`):
+the metadata view. 2026-11-03, same VM, Roslyn LS 5.13.0-1.26514.10 on .NET 10.0.14, SDK 8.0.133,
+three runs (the request alone):
+
+| Step                                                                           | Time        |
+| ------------------------------------------------------------------------------ | ----------- |
+| First go to definition into an assembly (`Console.WriteLine`, decompiler JIT)  | 1.98–2.22 s |
+| Next one, a NuGet type (`Guard`)                                               | 48–62 ms    |
+| Definition of another type from the decompiled document (`TextWriter`)         | 546–722 ms  |
+| Metadata view after turning decompiled sources off (`Console`)                 | 463–552 ms  |
+| `didOpen` of the decompiled document + first hover in it                       | 141–156 ms  |
+| Document symbols of the decompiled `Console.cs` (about 800 lines)              | 25–35 ms    |
+| References of `WriteLine` from the decompiled document (workspace searched)    | 1.46–1.60 s |
+| `pdb/sources` of the workspace host (Ardalis.GuardClauses.pdb)                 | 26–44 ms    |
+| SourceLink download of `Guard.cs` (raw.githubusercontent.com, through a proxy) | 439–488 ms  |
+
+The first decompilation pays for the decompiler's JIT and the type system of the reference
+assemblies; the editor shows the decompiled tab as soon as the answer comes. Reopening a cached
+SourceLink file makes no request.
+
 ## TypeScript / JavaScript server (typescript-language-server, issue #27)
 
 ```bash

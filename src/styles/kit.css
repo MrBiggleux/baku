@@ -489,6 +489,8 @@
   color: var(--text-muted);
   line-height: 1.5;
   white-space: pre-line;
+  /* A long address (SourceLink, issue #78) wraps instead of overflowing. */
+  overflow-wrap: anywhere;
   user-select: text;
 }
 .confirm-option {

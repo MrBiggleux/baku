@@ -8,7 +8,7 @@ namespace Baku.WorkspaceHost;
 /// Methods of the workspace host (docs/ARCHITECTURE.md, ".NET workspace host"):
 /// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>,
 /// <c>project/properties</c> and <c>project/setProperties</c> (issue #33), <c>solution/edit</c> and
-/// <c>solution/migrate</c> (issue #34), <c>project/frameworks</c> and <c>project/retarget</c> (issue #36), <c>resx/generate</c> and <c>settings/generate</c> (issue #62), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
+/// <c>solution/migrate</c> (issue #34), <c>project/frameworks</c> and <c>project/retarget</c> (issue #36), <c>resx/generate</c> and <c>settings/generate</c> (issue #62), <c>pdb/sources</c> (issue #78), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
 /// <c>shutdown</c>, <c>exit</c> and <c>$/cancelRequest</c> are handled by <see cref="JsonRpcServer"/>.
 /// </summary>
 internal static class HostMethods
@@ -65,6 +65,8 @@ internal static class HostMethods
             await ResxGenerator.GenerateAsync(Parse<GenerateParams>(parameters), cancellationToken).ConfigureAwait(false),
         ["settings/generate"] = async (parameters, cancellationToken) =>
             await SettingsGenerator.GenerateAsync(Parse<GenerateParams>(parameters), cancellationToken).ConfigureAwait(false),
+        // Source files of a type and SourceLink of a PDB (issue #78, PdbSources.cs).
+        ["pdb/sources"] = (parameters, _) => Task.FromResult<object?>(PdbSources.Read(Parse<PdbSourcesParams>(parameters))),
     };
 
     internal static InitializeResult Initialize()

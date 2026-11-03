@@ -8,6 +8,8 @@ mod code_scanning;
 mod commands;
 mod connectors;
 mod debug;
+// Decompiled documents and their SourceLink sources (issue #78).
+mod decompiled;
 mod diagrams;
 mod dotnet_host;
 mod git;
@@ -204,6 +206,11 @@ pub fn run() {
             lsp::tools_status,
             lsp::tools_import,
             lsp::lsp_schema_downloads,
+            lsp::lsp_decompiled_sources,
+            // Documents of assemblies, SourceLink (decompiled.rs, issue #78).
+            decompiled::decompiled_read,
+            decompiled::source_link_documents,
+            decompiled::source_link_fetch,
             languages::format_detect,
             languages::format_prettier,
             languages::format_dotnet,

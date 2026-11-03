@@ -7,6 +7,7 @@
 import { backend } from '../lib/backend';
 import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
 import { onDisk } from '../lib/locations';
+import { decompiledPath, isDecompiled, type DocumentOrigin } from '../lib/decompiled';
 import type { EditorConfigProps } from '../lib/editorconfig';
 import {
   indentationEdits,
@@ -85,6 +86,21 @@ export interface DocumentInfo {
   encoding?: TextEncoding;
   /** Size of the text, in bytes (UTF-16 length × 2 is close enough for the banner). */
   size: number;
+  /**
+   * A document of an assembly (`decompiled:` location, issue #78): where its text comes from.
+   * Read-only, never saved.
+   */
+  origin?: DocumentOrigin;
+}
+
+/** The document cannot be edited: too large, or a document of an assembly. */
+const isReadOnly = (info: DocumentInfo) => info.tooLarge || !!info.origin;
+
+/** Reads a document: a file of the workspace, or a document of an assembly (issue #78). */
+async function readDocument(root: string, path: string) {
+  if (!isDecompiled(path)) return backend.readFile(...onDisk(root, path));
+  const { text, origin } = await backend.decompiled.read(decompiledPath(path));
+  return { text, origin, tooLarge: false, encoding: undefined };
 }
 
 /** Indentation options of a model. */
@@ -186,7 +202,8 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
   let pending = loading.get(key);
   if (!pending) {
     pending = (async () => {
-      const file = await backend.readFile(...onDisk(root, path));
+      const file = await readDocument(root, path);
+      const origin = 'origin' in file ? file.origin : undefined;
       const tooLarge = !!file.tooLarge;
       const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);
       const language = tooLarge ? PLAIN_TEXT : languageOf(root, path, firstLine);
@@ -201,7 +218,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         root,
         path,
         model,
-        info: { language, tooLarge, encoding: file.encoding, size: file.text.length },
+        info: { language, tooLarge, encoding: file.encoding, size: file.text.length, origin },
         savedVersion: model.getAlternativeVersionId(),
         dirty: false,
         // Cursor and scroll of the last session (open editors restored, issue #71).
@@ -223,12 +240,16 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       });
       entries.set(key, entry);
       applyRules(entry);
-      // `.editorconfig` read (once per folder) without holding the opening back.
-      void editorConfigOf(root, path).then((config) => {
-        if (entries.get(key) !== entry) return;
-        entry.config = config;
-        applyRules(entry);
-      });
+      // The tab of a document of an assembly shows where it comes from (its badge).
+      if (origin?.kind) useEditors.getState().setOrigin(tabId, path, origin.kind);
+      // `.editorconfig` read (once per folder) without holding the opening back; none outside
+      // the workspace.
+      if (!origin)
+        void editorConfigOf(root, path).then((config) => {
+          if (entries.get(key) !== entry) return;
+          entry.config = config;
+          applyRules(entry);
+        });
       // Language servers (lsp.ts: C#, TypeScript / JavaScript, Angular): started with the first
       // document of their tab.
       if (!tooLarge) void attachDocument(tabId, root, path, model);
@@ -250,7 +271,7 @@ export async function saveDocument(
   encoding?: TextEncoding,
 ): Promise<void> {
   const entry = entries.get(keyOf(tabId, path));
-  if (!entry || entry.info.tooLarge) return;
+  if (!entry || isReadOnly(entry.info)) return;
   await formatBeforeSave(entry.model);
   if (entry.model.isDisposed()) return;
   // Whitespace rules (issue #63), after the formatting, in the same undo step for each.
@@ -320,7 +341,7 @@ function formatOf(entry: Entry): TextFormatStatus {
     encoding,
     saveEncoding: rules.encoding && rules.encoding !== encoding ? rules.encoding : undefined,
     eolFromConfig: rules.eol,
-    readOnly: entry.info.tooLarge,
+    readOnly: isReadOnly(entry.info),
   };
 }
 
@@ -707,7 +728,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
         column: selection.positionColumn,
         selected: current.model.getValueLengthInRange(selection),
         language: current.info.language.name,
-        readOnly: current.info.tooLarge,
+        readOnly: isReadOnly(current.info),
       },
     });
   };
@@ -806,7 +827,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       // Another document: its first cursor position is not a jump (opening records it).
       last = null;
       editor.updateOptions({
-        readOnly: entry.info.tooLarge,
+        readOnly: isReadOnly(entry.info),
         ariaLabel: path.split('/').pop() ?? path,
         quickSuggestions: suggestionsOf(entry),
       });

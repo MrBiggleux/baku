@@ -9,6 +9,7 @@ import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
 import { sr as notifications } from './notifications';
 import { sr as outline } from './outline';
+import { sr as decompiled } from './decompiled';
 import { sr as languages } from './languages';
 import { sr as whitespace } from './whitespace';
 
@@ -477,7 +478,7 @@ export const sr: HelpContent = {
             '**Dovršavanje** tokom kucanja, ili {key:triggerSuggest}; {key:triggerSuggest} ponovo prikazuje dokumentaciju izabrane stavke.',
             '**Parametri** metode pri otvaranju zagrade, ili {key:parameterHints}.',
             '**Opis**: prelazak mišem preko simbola prikazuje njegovu deklaraciju i dokumentaciju.',
-            '**Idi na definiciju**: {key:goToDefinition} ili {key:mod}+klik, i u drugom fajlu; {key:peekDefinition} je prikazuje u pregledu.',
+            '**Idi na definiciju**: {key:goToDefinition} ili {key:mod}+klik, i u drugom fajlu, ili u framework ili NuGet paket ([dekompajlirani izvori](#decompiled)); {key:peekDefinition} je prikazuje u pregledu.',
             '**Implementacije**: {key:goToImplementation}; **reference**: {key:findReferences}, u pregledu iz kog se otvara svaki fajl.',
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
             '**Preimenuj**: {key:rename} na simbolu (i u meniju desnog klika), pa novo ime: pregled navodi svaku izmenu, fajl po fajl, pre i posle; poništite izbor fajla da ga ostavite kakav jeste. Otvoreni fajlovi se menjaju u svom editoru (poništavanje tamo vraća preimenovanje), ostali se upisuju na disk.',
@@ -1148,6 +1149,7 @@ export const sr: HelpContent = {
     whitespace,
     notifications,
     outline,
+    decompiled,
     languages,
     logs,
     logSources,

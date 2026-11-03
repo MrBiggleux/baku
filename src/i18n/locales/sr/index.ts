@@ -3,6 +3,7 @@ import { ai } from './ai';
 import { build } from './build';
 import { common } from './common';
 import { debug } from './debug';
+import { decompiled } from './decompiled';
 import { diagrams } from './diagrams';
 import { dock } from './dock';
 import { dotnet } from './dotnet';
@@ -37,6 +38,7 @@ export const sr: Messages = {
   build,
   common,
   debug,
+  decompiled,
   diagrams,
   dock,
   dotnet,

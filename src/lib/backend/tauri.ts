@@ -63,6 +63,7 @@ import type { PluginBackend, PluginEvent } from '../../plugins/types';
 import type { AiStreamChunk, DeviceCode } from '@bestiaire/ai';
 import type { AiBackend } from '../ai/backend';
 import type { LanguagesBackend } from '../languages/backend';
+import type { ExternalDocument, SourceDocuments } from '../decompiled';
 import type { Backend } from './index';
 
 /**
@@ -393,6 +394,20 @@ export const tauriBackend: Backend = {
     openGitsune: (url) => invoke<void>('gitsune_open', { url }),
   },
   languages: tauriLanguages(),
+  decompiled: {
+    read: (path) => invoke<ExternalDocument>('decompiled_read', { path }),
+    sourceLinkDocuments: (tabId, root, origin) =>
+      invoke<SourceDocuments>('source_link_documents', {
+        tabId,
+        root,
+        assembly: origin.assembly,
+        file: origin.file,
+        typeName: origin.typeName,
+      }),
+    sourceLinkFetch: (url, name, origin) =>
+      invoke<string>('source_link_fetch', { url, name, origin }),
+    setDecompiledSources: (on) => invoke<void>('lsp_decompiled_sources', { on }),
+  },
 };
 
 /** Formatters, JSON schemas and exclusions (issue #72, src-tauri/src/languages.rs, lsp.rs). */

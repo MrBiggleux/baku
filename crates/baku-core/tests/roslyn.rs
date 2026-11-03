@@ -138,6 +138,7 @@ fn roslyn_opens_a_solution_and_answers() {
             &request.root,
             &request.workspace,
             &logs,
+            &roslyn::Options::default(),
         ))
     });
     let manager = LspManager::new(HashMap::from([("csharp".to_owned(), starter)]), sink);

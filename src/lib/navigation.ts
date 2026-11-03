@@ -4,6 +4,7 @@ import { useEditors } from '../store/editors';
 import { useExplorer } from '../store/explorer';
 import { recordNavigation } from '../store/navigationHistory';
 import { useWorkspace } from '../store/workspace';
+import { isDecompiled } from './decompiled';
 import { markedId } from './locations';
 import type { SolutionNode } from './types';
 
@@ -37,6 +38,8 @@ const folders = (path: string, from = '') => {
  * Files view; a file outside every project switches to the Files view).
  */
 export function revealInExplorer(tabId: string, path: string) {
+  // A document of an assembly (issue #78) is in no view of the explorer.
+  if (isDecompiled(path)) return;
   const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
   if (!workspace) return;
   const explorer = useExplorer.getState();

@@ -10,6 +10,7 @@
 //
 // A location is attached only when its first segment names a known attached folder: a real
 // `@types` folder at the root of the workspace stays an ordinary path.
+import { decompiledLocation, decompiledPath, isDecompiled, isMetadataPath } from './decompiled';
 import type { AttachedFolder, Workspace } from './types';
 
 /** Valid id of an attached folder (the same rule as `baku_core::workspace::AttachedStore`). */
@@ -140,8 +141,12 @@ export function fromServerKeyPath(key: string, path: string): string {
   return inAttached(key.slice(at + 1), path);
 }
 
-/** Path of a location for a language server: absolute in an attached folder, else unchanged. */
+/**
+ * Path of a location for a language server: absolute in an attached folder or for a document of
+ * an assembly (`decompiled:`, issue #78), else unchanged.
+ */
 export function serverPath(location: string): string {
+  if (isDecompiled(location)) return decompiledPath(location);
   const folder = attachedFolderOf(location);
   if (!folder) return location;
   const rest = location.slice(folder.id.length + 2);
@@ -151,10 +156,13 @@ export function serverPath(location: string): string {
 
 /**
  * Location of a path a language server returned: an absolute path inside a known attached
- * folder becomes `@<id>/…`; relative paths (main root) and other absolute ones are unchanged.
+ * folder becomes `@<id>/…`, a document of an assembly in Roslyn's `MetadataAsSource` folder a
+ * `decompiled:` location (issue #78); relative paths (main root) and other absolute ones are
+ * unchanged.
  */
 export function fromServerPath(path: string): string {
   if (!/^(\/|[a-z]:)/i.test(path)) return path;
+  if (isMetadataPath(path)) return decompiledLocation(path);
   const normal = path.replace(/\\/g, '/');
   for (const folder of known.values()) {
     const base = folder.path.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -169,6 +177,7 @@ export function fromServerPath(path: string): string {
 
 /** Path for people: the label of the attached folder instead of its id (`UI/src/a.ts`). */
 export function displayPath(location: string): string {
+  if (isDecompiled(location)) return decompiledPath(location);
   const folder = attachedFolderOf(location);
   if (!folder) return location;
   const rest = location.slice(folder.id.length + 2);

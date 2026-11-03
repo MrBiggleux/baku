@@ -299,6 +299,51 @@ next to an API) joins the workspace of a tab.
   the Search panel after 250 ms (streamed batches). Ranking `lib/everywhere.ts` (recent items first,
   per workspace root, `store/searchEverywhere.ts`); the list is virtualised.
 
+### Decompiled sources and SourceLink (issue #78, ADR 0015)
+
+- **Roslyn decompiles** (`crates/baku-core/src/lsp/roslyn.rs`): Baku answers
+  `navigation.dotnet_navigate_to_decompiled_sources` from `roslyn::Options` (Settings › Languages
+  and files, on by default; `lsp_decompiled_sources` changes it and sends
+  `workspace/didChangeConfiguration` to the running C# servers, `LspManager::notify_all`), and
+  `true` to `navigation.dotnet_navigate_to_source_link_and_embedded_sources` (sources embedded in
+  a PDB or on disk: local only, since Roslyn LS 5.13 downloads SourceLink sources only through C#
+  Dev Kit's debugger services, absent here). Go to definition, implementation, type definition
+  and peek on a symbol of an assembly answer a `file:` location in Roslyn's
+  `<temp>/MetadataAsSource/<guid>/DecompilationMetadataAsSourceFileProvider/<guid>/Console.cs`:
+  decompiled C# (ICSharpCode.Decompiler 9.1.0.7988 inside the server), or the signatures only
+  with decompiled sources off. Opening that file (`didOpen` of its URI) puts it in Roslyn's
+  metadata workspace: hover, definition (to another decompiled type), references (the
+  workspace's calls included), symbols and semantic tokens work inside it. Checked for real by
+  `crates/baku-core/tests/roslyn_decompiled.rs` (ignored by default; timings in
+  docs/performance.md).
+- **Read-only documents outside the workspace** (`src/lib/decompiled.ts`): their location is
+  `decompiled:<absolute path>`. `fromServerPath` turns Roslyn's `MetadataAsSource` paths into such
+  locations, `serverPath` back into the absolute path the engine sends as a URI. The editor facade
+  reads them with `decompiled_read` (`lsp::decompiled::read`: only files of that folder or of the
+  SourceLink cache, `outside-workspace` for any other path), never saves them (`isReadOnly`),
+  reads no `.editorconfig` for them, shows no diagnostics, does not reveal them in the explorer
+  and does not restore them with the session. The header of the text gives the `Origin`
+  (`decompiled`, `metadata`, `embedded`, `source-link`; assembly, version, file, decompiler, first
+  type): the banner (`DecompiledBanner`) and the tab's badge (`EditorDoc.origin`) show it.
+- **Notice** (`decompileAccepted` in `src/editor/lsp.ts`): the first document of an assembly opened
+  through the editor opener asks once that the user is responsible for the right to decompile
+  (`decompileNoticeAccepted`); never on a hover: until then, peeks list such places without
+  reading them.
+- **SourceLink** (opt-in, decision 12): the banner's "Original source" asks the workspace host of
+  the tab for `pdb/sources` (`PdbSources.cs`, `System.Reflection.Metadata`: the PDB embedded in the
+  assembly, named by its debug directory or beside it; the documents of the type's methods,
+  nested types and `TypeDefinitionDocuments`; the module's SourceLink JSON). `baku_core::sourcelink`
+  maps them to addresses (exact keys and `*` prefixes, longest first), refuses anything but
+  `https` on well-known hosts (`WELL_KNOWN_HOSTS`: GitHub, GitLab, Bitbucket, Azure DevOps,
+  Codeberg; `source-host-denied`), and downloads through the kit's `bestiaire-net` (public
+  internet, checked redirects to a well-known host only, 8 MB, 30 s) into
+  `<app cache>/sourcelink/<hash of the address>/<File.cs>` with its `.origin.json`. The UI asks
+  before each download unless `sourceLinkDownloads` is on, then opens the cached file read-only
+  at the type's declaration.
+- **Demo engine** (`demoDecompiled.ts`): go to definition of `ILogger` or `LogInformation` in the
+  demo controller answers a decompiled document of Microsoft.Extensions.Logging.Abstractions, and
+  its SourceLink original "downloads" from a simulated cache.
+
 ### Whitespace, indentation and .editorconfig (issue #63)
 
 ![Hidden symbols in a legacy C# file](screenshots/whitespace-dark.png)

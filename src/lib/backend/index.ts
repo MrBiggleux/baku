@@ -75,6 +75,7 @@ import type { PluginBackend } from '../../plugins/types';
 import type { AiBackend } from '../ai/backend';
 import type { GitBackend } from '../git/backend';
 import type { LanguagesBackend } from '../languages/backend';
+import type { DecompiledBackend } from '../decompiled';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -581,6 +582,9 @@ export interface Backend {
   git: GitBackend;
   /* Formatters, JSON schemas and exclusions (issue #72, lib/languages/backend.ts). */
   languages: LanguagesBackend;
+  /* Documents of assemblies and their SourceLink sources (issue #78, `src-tauri/src/
+     decompiled.rs`, lib/decompiled.ts). */
+  decompiled: DecompiledBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

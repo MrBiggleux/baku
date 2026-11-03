@@ -1,6 +1,6 @@
 // Settings › Languages and files (issue #72), persisted under `baku.languages`: the formatter of
-// each language, `dotnet format`'s code style, the SchemaStore downloads of the JSON server and
-// the user's exclusions (the workspace adds its own, store/workspaceSettings.ts). A store of
+// each language, `dotnet format`'s code style, the SchemaStore downloads of the JSON server, the
+// decompiled sources and SourceLink downloads (issue #78) and the user's exclusions (the workspace adds its own, store/workspaceSettings.ts). A store of
 // its own: store/settings.ts stays the appearance and editor display.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -22,6 +22,18 @@ export interface LanguagesState {
   schemaDownloads: boolean;
   /** `.gitignore`-style patterns left out of the explorer, the search and Go to file. */
   exclusions: string[];
+  /**
+   * Go to definition into an assembly shows the C# that Roslyn LS decompiles (issue #78); off,
+   * the signatures only (metadata).
+   */
+  decompiledSources: boolean;
+  /** The notice of the first decompiled document was accepted (the right to decompile). */
+  decompileNoticeAccepted: boolean;
+  /**
+   * SourceLink downloads without asking each time (opt-in, ADR 0015 decision 12): the original
+   * source of a decompiled type, from well-known source hosts only.
+   */
+  sourceLinkDownloads: boolean;
   set: (patch: Partial<Omit<LanguagesState, 'set'>>) => void;
 }
 
@@ -35,6 +47,9 @@ export const useLanguages = create<LanguagesState>()(
       dotnetFormatStyle: false,
       schemaDownloads: true,
       exclusions: [...DEFAULT_EXCLUSIONS],
+      decompiledSources: true,
+      decompileNoticeAccepted: false,
+      sourceLinkDownloads: false,
       set: (patch) => set(patch),
     }),
     {

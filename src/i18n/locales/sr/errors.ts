@@ -60,6 +60,9 @@ export const errors: Messages['errors'] = {
   'plugin-failed': 'Dodatak {subject} nije uspeo ili više ne odgovara.',
   'plugin-error': 'Greška dodatka ({subject}).',
   'format-failed': '{subject} nije uspeo da formatira dokument.',
+  'source-link-missing':
+    'Nema izvornog koda za {subject}: nema PDB-a, ili u njemu nema SourceLink-a.',
+  'source-host-denied': 'Preuzimanje odbijeno: {subject} nije poznat host izvornog koda.',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -106,5 +109,7 @@ export const errors: Messages['errors'] = {
     'plugin-failed': 'Dodatak nije uspeo ili više ne odgovara.',
     'plugin-error': 'Greška dodatka.',
     'format-failed': 'Formater nije uspeo da formatira dokument.',
+    'source-link-missing': 'Nema izvornog koda: nema PDB-a, ili u njemu nema SourceLink-a.',
+    'source-host-denied': 'Preuzimanje odbijeno: nepoznat host izvornog koda.',
   },
 };

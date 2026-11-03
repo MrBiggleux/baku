@@ -3,6 +3,7 @@
 import { t } from '../i18n';
 import { useEditors } from '../store/editors';
 import { askConfirm } from './confirm';
+import { decompiledPath, isDecompiled } from './decompiled';
 import { locate } from './locations';
 
 /** Last segment of a relative path. */
@@ -13,6 +14,8 @@ export const fileName = (path: string) => path.split('/').pop() ?? path;
  * `@<id>/…`, lib/locations.ts), with the separator of that root (`\` on Windows).
  */
 export function absolutePath(root: string, path: string): string {
+  // A document of an assembly (issue #78): its own absolute path.
+  if (isDecompiled(path)) return decompiledPath(path);
   const located = locate(root, path);
   const base = located.root;
   if (!located.path) return base;

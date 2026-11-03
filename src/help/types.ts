@@ -26,6 +26,8 @@ export const HELP_TOPICS = [
   // Hidden symbols, indentation and .editorconfig (issue #63, whitespace.ts).
   'whitespace',
   'intelligence',
+  // Decompiled sources and SourceLink (issue #78, decompiled.ts).
+  'decompiled',
   // Outline panel (issue #70, outline.ts).
   'outline',
   // HTML, CSS, JSON, formatters and exclusions (issue #72, languages.ts).
@@ -82,6 +84,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   groups: 'use',
   whitespace: 'use',
   intelligence: 'use',
+  decompiled: 'use',
   outline: 'use',
   languages: 'use',
   diagrams: 'use',

@@ -9,6 +9,7 @@ import { fr as resources } from './resources';
 import { fr as patterns } from './patterns';
 import { fr as notifications } from './notifications';
 import { fr as outline } from './outline';
+import { fr as decompiled } from './decompiled';
 import { fr as languages } from './languages';
 import { fr as whitespace } from './whitespace';
 
@@ -481,7 +482,7 @@ export const fr: HelpContent = {
             '**Complétion** pendant la frappe, ou {key:triggerSuggest} ; {key:triggerSuggest} à nouveau montre la documentation de l’élément choisi.',
             '**Paramètres** d’une méthode à l’ouverture de la parenthèse, ou {key:parameterHints}.',
             '**Infobulle** : survoler un symbole montre sa déclaration et sa documentation.',
-            '**Aller à la définition** : {key:goToDefinition} ou {key:mod}+clic, même dans un autre fichier ; {key:peekDefinition} l’affiche dans un aperçu.',
+            '**Aller à la définition** : {key:goToDefinition} ou {key:mod}+clic, même dans un autre fichier, ou dans le framework ou un paquet NuGet ([sources décompilées](#decompiled)) ; {key:peekDefinition} l’affiche dans un aperçu.',
             '**Implémentations** : {key:goToImplementation} ; **références** : {key:findReferences}, dans un aperçu d’où l’on ouvre chaque fichier.',
             '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
             '**Renommer** : {key:rename} sur un symbole (aussi dans le menu du clic droit), puis le nouveau nom : l’aperçu liste chaque modification, fichier par fichier, avant et après ; décochez un fichier pour le laisser tel quel. Les fichiers ouverts changent dans leur éditeur (y annuler défait le renommage), les autres sont écrits sur le disque.',
@@ -1168,6 +1169,7 @@ export const fr: HelpContent = {
     whitespace,
     notifications,
     outline,
+    decompiled,
     languages,
     logs,
     logSources,

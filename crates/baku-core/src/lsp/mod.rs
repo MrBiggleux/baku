@@ -12,6 +12,8 @@
 //!   system Node.js), one per TypeScript root of a tab (server keys `typescript@<folder>`);
 //! - `angular`: the Angular server (`@angular/language-server`) for templates and components,
 //!   next to the TypeScript server (server keys `angular`, `angular@<folder>`);
+//! - `decompiled`: the documents of compiled assemblies Roslyn LS answers (decompiled C#,
+//!   metadata, embedded sources), read-only outside the workspace (issue #78);
 //! - `web`: the HTML, CSS (SCSS, Less) and JSON servers of `vscode-langservers-extracted`
 //!   (server keys `html`, `css`, `json`), with the JSON schemas of `schemas` (SchemaStore).
 //!
@@ -20,6 +22,7 @@
 //! the results.
 
 pub mod angular;
+pub mod decompiled;
 mod manager;
 pub mod roslyn;
 pub mod schemas;

@@ -2830,6 +2830,51 @@ scenarios['pinned-tabs'] = async () => {
   await page.close();
 };
 
+// Decompiled sources (issue #78, simulated Roslyn): F12 on `ILogger` in the controller, the
+// notice of the first decompiled document, then the read-only `ILogger.cs` decompiled from
+// Microsoft.Extensions.Logging.Abstractions with its banner and badge; "Original source" asks
+// before the SourceLink download, then opens the original file.
+scenarios.decompiled = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await goToFile(page, 'OrdersController.cs');
+    await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+    await page.waitForTimeout(800);
+    await page
+      .locator('.monaco-editor .view-line span span', { hasText: /^ILogger$/ })
+      .first()
+      .click();
+    await page.keyboard.press('F12');
+    await page.getByRole('button', { name: 'Afficher le code décompilé' }).click();
+    await page.locator('.editor-decompiled').waitFor();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await page.waitForTimeout(800);
+    if (scheme === 'dark') {
+      // Hover inside the decompiled document: the server answers there too.
+      await page
+        .locator('.monaco-editor .view-line span span', { hasText: /^ILogger$/ })
+        .first()
+        .hover();
+      await page.locator('.monaco-hover').first().waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, 'decompiled-dark');
+    } else {
+      await page.getByRole('button', { name: 'Source d’origine' }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.waitForTimeout(400);
+      await shot(page, 'decompiled-sourcelink-ask-light');
+      await page.getByRole('button', { name: 'Télécharger', exact: true }).click();
+      await page.locator('.editor-tab.active', { hasText: 'ILogger.cs' }).waitFor();
+      await page.locator('.editor-decompiled', { hasText: 'SourceLink' }).waitFor();
+      await page.waitForTimeout(800);
+      await shot(page, 'decompiled-sourcelink-light');
+    }
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

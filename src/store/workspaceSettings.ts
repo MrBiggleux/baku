@@ -117,9 +117,14 @@ export function startLanguageSettings() {
     if (state.exclusions !== previous.exclusions) pushExclusions();
     if (state.schemaDownloads !== previous.schemaDownloads)
       void backend.languages.schemaDownloads(state.schemaDownloads).catch(() => {});
+    if (state.decompiledSources !== previous.decompiledSources)
+      void backend.decompiled.setDecompiledSources(state.decompiledSources).catch(() => {});
   });
   if (!useLanguages.getState().schemaDownloads)
     void backend.languages.schemaDownloads(false).catch(() => {});
+  // The engine starts with decompiled sources on (issue #78).
+  if (!useLanguages.getState().decompiledSources)
+    void backend.decompiled.setDecompiledSources(false).catch(() => {});
   onFilesChanged((_tabId, root, files) => {
     if (files === null || files.includes(WORKSPACE_SETTINGS_FILE))
       void useWorkspaceSettings.getState().load(root);

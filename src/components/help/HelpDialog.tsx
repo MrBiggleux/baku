@@ -4,6 +4,7 @@
 // contents, pager with tooltips.
 import {
   Bell,
+  Binary,
   Shapes,
   Bug,
   FlaskConical,
@@ -82,6 +83,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   groups: Columns2,
   whitespace: Pilcrow,
   intelligence: Sparkles,
+  decompiled: Binary,
   outline: ListTree,
   languages: FileCog,
   diagrams: Network,

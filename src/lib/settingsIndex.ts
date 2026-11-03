@@ -50,6 +50,9 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   S('editor', 'editor.settings.language', 'editor.settings.languageDesc'),
   // Languages and files (issue #72).
   S('languages', 'languages.servers.schemas', 'languages.servers.schemasDesc'),
+  // Decompiled sources and SourceLink (issue #78).
+  S('languages', 'decompiled.settings.decompiled', 'decompiled.settings.decompiledDesc'),
+  S('languages', 'decompiled.settings.sourceLink', 'decompiled.settings.sourceLinkDesc'),
   S('languages', 'languages.formatters.title', 'languages.formatters.hint'),
   S('languages', 'languages.formatters.dotnetStyle', 'languages.formatters.dotnetStyleDesc'),
   S('languages', 'languages.exclusions.user', 'languages.exclusions.help'),

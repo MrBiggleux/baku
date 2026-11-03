@@ -779,6 +779,13 @@ impl LanguageServer {
             .map_err(|e| self.error("textDocument/didSave", e))
     }
 
+    /// A notification outside of a document (`workspace/didChangeConfiguration`).
+    pub fn notify(&self, method: &str, params: Value) -> Result<(), Error> {
+        self.client
+            .notify(method, params)
+            .map_err(|e| self.error(method, e))
+    }
+
     /// `textDocument/didClose`.
     pub fn close(&self, path: &str) -> Result<(), Error> {
         let uri = self.uri(path);

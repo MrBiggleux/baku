@@ -42,6 +42,7 @@ import {
   fileName,
 } from '../../lib/editorActions';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
+import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
 import { isHighContrast } from '../../lib/themes';
 import { beginDrag, useDropSurface, useDropTarget, type DragData } from '../../store/drag';
@@ -73,6 +74,7 @@ import type { WorkspaceTab } from '../../store/workspace';
 import { useWorkspace } from '../../store/workspace';
 import '../../styles/editor.css';
 import '../../styles/editorGroups.css';
+import { DecompiledBanner } from './DecompiledBanner';
 import { DiskChangeNotice } from './DiskChangeNotice';
 import { LanguageDialog } from './LanguageDialog';
 import { Splitter } from '../Splitter';
@@ -832,6 +834,7 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
             {t('editor.largeFile', { size: (info.size / 1_048_576).toFixed(1) })}
           </p>
         )}
+        {info?.origin && <DecompiledBanner tabId={tabId} root={root} origin={info.origin} />}
         {active && !viewer && <DiskChangeNotice tabId={tabId} root={root} path={active} />}
         {resourceViewer && (
           <div className="editor-log-view">
@@ -1079,6 +1082,7 @@ function EditorTabs({
             preview={!!doc?.preview}
             dirty={!!doc?.dirty}
             pinned={!!doc?.pinned}
+            origin={doc?.origin}
             dropBefore={target === index}
             groupIndex={groupIndex}
             groupCount={groupCount}
@@ -1168,6 +1172,8 @@ interface ItemProps {
   preview: boolean;
   dirty: boolean;
   pinned: boolean;
+  /** A document of an assembly (issue #78): its badge. */
+  origin?: OriginKind;
   dropBefore: boolean;
   groupIndex: number;
   groupCount: number;
@@ -1208,7 +1214,8 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       close();
     }
   };
-  const label = [name, pinned && t('groups.pinned'), dirty && t('editor.modified')]
+  const badge = props.origin && t(`decompiled.badge.${props.origin}`);
+  const label = [name, badge, pinned && t('groups.pinned'), dirty && t('editor.modified')]
     .filter(Boolean)
     .join(', ');
 
@@ -1253,6 +1260,11 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       />
       <span className="editor-tab-name ellipsis">{name}</span>
       {props.hint && <span className="editor-tab-hint ellipsis">{props.hint}</span>}
+      {badge && (
+        <span className="editor-tab-badge" data-tip={t('decompiled.badgeTip')} aria-hidden>
+          {badge}
+        </span>
+      )}
       {pinned ? (
         // A pinned tab shows its pin; a click unpins it (closing: menu, middle click, Delete).
         <button

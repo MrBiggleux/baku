@@ -30,6 +30,7 @@ import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } fro
 import { bestPaths } from './demoFuzzy';
 import { demoAngular } from './demoAngular';
 import { demoLsp } from './demoLsp';
+import { demoDecompiled } from './demoDecompiled';
 import { demoDebug } from './demoDebug';
 import { demoNuget } from './demoNuget';
 import { demoRetarget } from './demoRetarget';
@@ -442,4 +443,6 @@ export const demoBackend: Backend = {
   git: demoGit,
   // Formatters, JSON schemas and exclusions (demoLanguages.ts, issue #72).
   languages: demoLanguages,
+  // Decompiled `ILogger` and its SourceLink original (demoDecompiled.ts, issue #78).
+  decompiled: demoDecompiled,
 };

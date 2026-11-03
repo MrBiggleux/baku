@@ -9,6 +9,7 @@ import { en as resources } from './resources';
 import { en as patterns } from './patterns';
 import { en as notifications } from './notifications';
 import { en as outline } from './outline';
+import { en as decompiled } from './decompiled';
 import { en as languages } from './languages';
 import { en as whitespace } from './whitespace';
 
@@ -478,7 +479,7 @@ export const en: HelpContent = {
             '**Completion** as you type, or {key:triggerSuggest}; {key:triggerSuggest} again shows the documentation of the selected item.',
             '**Parameters** of a method when the parenthesis opens, or {key:parameterHints}.',
             '**Hover**: pointing at a symbol shows its declaration and documentation.',
-            '**Go to definition**: {key:goToDefinition} or {key:mod}+click, even in another file; {key:peekDefinition} shows it in a peek.',
+            '**Go to definition**: {key:goToDefinition} or {key:mod}+click, even in another file, or into the framework or a NuGet package ([decompiled sources](#decompiled)); {key:peekDefinition} shows it in a peek.',
             '**Implementations**: {key:goToImplementation}; **references**: {key:findReferences}, in a peek from which each file opens.',
             '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
             '**Rename**: {key:rename} on a symbol (also in the right-click menu), type the new name: the preview lists every change, file by file, before and after; uncheck a file to leave it as it is. Open files change in their editor (undo there takes the rename back), the others are written to the disk.',
@@ -1149,6 +1150,7 @@ export const en: HelpContent = {
     whitespace,
     notifications,
     outline,
+    decompiled,
     languages,
     logs,
     logSources,

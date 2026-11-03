@@ -1,4 +1,5 @@
-// Settings › Languages and files (issue #72): the JSON schemas of the SchemaStore, the formatter
+// Settings › Languages and files (issue #72): the JSON schemas of the SchemaStore, the decompiled
+// sources and SourceLink downloads (issue #78), the formatter
 // of each language (automatic, language server, the workspace's Prettier, `dotnet format`), and
 // the exclusions of the explorer, the search and Go to file: the user's own, then those of the
 // workspace of the active tab (its `.baku/settings.json`, shared with the team through Git),
@@ -24,6 +25,8 @@ export function LanguagesSettings() {
   const style = useLanguages((s) => s.dotnetFormatStyle);
   const schemas = useLanguages((s) => s.schemaDownloads);
   const exclusions = useLanguages((s) => s.exclusions);
+  const decompiled = useLanguages((s) => s.decompiledSources);
+  const sourceLink = useLanguages((s) => s.sourceLinkDownloads);
   const set = useLanguages((s) => s.set);
   const choose = (group: FormatterGroup, choice: FormatterChoice) =>
     set({ formatters: { ...formatters, [group]: choice } });
@@ -36,6 +39,27 @@ export function LanguagesSettings() {
           label={t('languages.servers.schemas')}
           on={schemas}
           onChange={(on) => set({ schemaDownloads: on })}
+        />
+      </Setting>
+      {/* Documents of assemblies (issue #78): decompiled C#, SourceLink downloads (opt-in). */}
+      <Setting
+        title={t('decompiled.settings.decompiled')}
+        desc={t('decompiled.settings.decompiledDesc')}
+      >
+        <Switch
+          label={t('decompiled.settings.decompiled')}
+          on={decompiled}
+          onChange={(on) => set({ decompiledSources: on })}
+        />
+      </Setting>
+      <Setting
+        title={t('decompiled.settings.sourceLink')}
+        desc={t('decompiled.settings.sourceLinkDesc')}
+      >
+        <Switch
+          label={t('decompiled.settings.sourceLink')}
+          on={sourceLink}
+          onChange={(on) => set({ sourceLinkDownloads: on })}
         />
       </Setting>
 

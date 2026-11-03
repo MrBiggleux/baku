@@ -7,6 +7,7 @@
 // `docs` lists every open document once (its flags), `active` is the active document of the
 // active group: features that only need "the open files" and "the current file" read them.
 import { create } from 'zustand';
+import type { OriginKind } from '../lib/decompiled';
 import type { IndentSource } from '../lib/textRules';
 import type { TextEncoding } from '../lib/types';
 import { useWorkspace } from './workspace';
@@ -29,6 +30,11 @@ export interface EditorDoc {
   diskChanged?: boolean;
   /** Pinned tab (issue #71): kept first, never replaced, not closed by "close others". */
   pinned?: boolean;
+  /**
+   * A document of an assembly (`decompiled:` location, issue #78), once loaded: where its text
+   * comes from, shown as a badge on its tab.
+   */
+  origin?: OriginKind;
 }
 
 /** A group of the editor area: its tabs (pinned ones first) and the one it shows. */
@@ -121,6 +127,8 @@ interface EditorsState {
   setDirty(tabId: string, path: string, dirty: boolean): void;
   /** "Changed on disk" notice of a modified document, written only when it changes. */
   setDiskChanged(tabId: string, path: string, changed: boolean): void;
+  /** Origin of a loaded document of an assembly (its tab's badge), written once. */
+  setOrigin(tabId: string, path: string, origin: OriginKind): void;
   /** Closes documents in every group, without asking (see `closeDocuments`). */
   close(tabId: string, paths: readonly string[]): void;
   /** Closes tabs of one group (see `closeGroupDocuments`). */
@@ -483,6 +491,12 @@ export const useEditors = create<EditorsState>()((set, get) => {
         .docs.find((d) => d.path === path);
       if (!doc || !!doc.diskChanged === changed) return;
       flag(tabId, path, { diskChanged: changed });
+    },
+    setOrigin(tabId, path, origin) {
+      const doc = get()
+        .of(tabId)
+        .docs.find((d) => d.path === path);
+      if (doc && doc.origin !== origin) flag(tabId, path, { origin });
     },
     close: (tabId, paths) => update(tabId, (s) => closeDocs(s, paths)),
     closeInGroup: (tabId, group, paths) => update(tabId, (s) => closeInGroup(s, group, paths)),
