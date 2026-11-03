@@ -12,7 +12,7 @@ public static class Entry
 {
     /// <summary>Methods served (docs/ARCHITECTURE.md, "NuGet package manager").</summary>
     public static IReadOnlyList<string> Methods { get; } =
-        ["nuget/sources", "nuget/search", "nuget/metadata", "nuget/details", "nuget/projects", "nuget/edit", "nuget/clearCache"];
+        ["nuget/sources", "nuget/search", "nuget/metadata", "nuget/details", "nuget/projects", "nuget/edit", "nuget/clearCache", "nuget/frameworkCheck", "nuget/retargetConfig"];
 
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -89,6 +89,12 @@ public static class Entry
             case "nuget/clearCache":
                 Feeds.ClearCache();
                 return new { };
+            // Retargeting (issue #36, Retarget.cs): packages against the new frameworks, packages.config.
+            case "nuget/frameworkCheck":
+                return await Retarget.CheckAsync(Parse<FrameworkCheckParams>(parameters), baseDirectory, cancellationToken).ConfigureAwait(false);
+            case "nuget/retargetConfig":
+                var config = Parse<RetargetConfigParams>(parameters);
+                return await Task.Run(() => Retarget.RetargetConfig(config, baseDirectory, cancellationToken), cancellationToken).ConfigureAwait(false);
             default:
                 throw new NuGetException(-32601, $"unknown method: {method}");
         }

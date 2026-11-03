@@ -20,10 +20,11 @@ internal static class NuGetPlugin
     /// <summary>Methods of the plugin (its <c>Entry.Methods</c>, listed here so that the host
     /// knows them without loading it).</summary>
     public static readonly IReadOnlyList<string> Methods =
-        ["nuget/sources", "nuget/search", "nuget/metadata", "nuget/details", "nuget/projects", "nuget/edit", "nuget/clearCache"];
+        ["nuget/sources", "nuget/search", "nuget/metadata", "nuget/details", "nuget/projects", "nuget/edit", "nuget/clearCache", "nuget/frameworkCheck"];
 
-    /// <summary>Methods that read or write projects: MSBuild is registered before them.</summary>
-    private static readonly HashSet<string> NeedMsBuild = ["nuget/projects", "nuget/edit"];
+    /// <summary>Methods that read or write projects: MSBuild is registered before them
+    /// (<c>nuget/retargetConfig</c> is called by the host itself, Retarget.cs).</summary>
+    private static readonly HashSet<string> NeedMsBuild = ["nuget/projects", "nuget/edit", "nuget/frameworkCheck", "nuget/retargetConfig"];
 
     private static readonly Lazy<Assembly> Plugin = new(Load, LazyThreadSafetyMode.ExecutionAndPublication);
 

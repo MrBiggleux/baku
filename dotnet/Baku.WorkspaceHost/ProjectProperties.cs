@@ -187,7 +187,7 @@ internal static class MsBuildProperties
         }
     }
 
-    private static Project Load(ProjectCollection collection, EvaluationContext context, string full, string? solutionPath, string? configuration)
+    internal static Project Load(ProjectCollection collection, EvaluationContext context, string full, string? solutionPath, string? configuration)
     {
         var global = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (configuration is not null)
@@ -307,6 +307,16 @@ internal static class MsBuildProperties
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static SetPropertiesResult Write(SetPropertiesParams request, string baseDirectory, CancellationToken cancellationToken)
     {
+        var written = WriteFiles(request, baseDirectory, cancellationToken);
+        var full = Resolve(request.Path, request.SolutionPath, baseDirectory);
+        var properties = Read(full, request.SolutionPath, ProjectProperties.DefaultNames, cancellationToken);
+        return new SetPropertiesResult(written, properties);
+    }
+
+    /// <summary>The writes of <see cref="Write"/> without the reading that follows (also used
+    /// by the retargeting of issue #36); answers the files written.</summary>
+    internal static List<string> WriteFiles(SetPropertiesParams request, string baseDirectory, CancellationToken cancellationToken)
+    {
         var full = Resolve(request.Path, request.SolutionPath, baseDirectory);
         if (!File.Exists(full))
             throw new RpcException(RpcErrorCodes.InvalidParams, $"project not found: {full}");
@@ -416,9 +426,7 @@ internal static class MsBuildProperties
             }
             collection.UnloadAllProjects();
         }
-
-        var properties = Read(full, request.SolutionPath, ProjectProperties.DefaultNames, cancellationToken);
-        return new SetPropertiesResult(written, properties);
+        return written;
     }
 
     /// <summary>Sets (or removes, <paramref name="value"/> null) a property in a file, for every
@@ -542,7 +550,7 @@ internal static class MsBuildProperties
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────
 
-    private static string Resolve(string path, string? solutionPath, string baseDirectory)
+    internal static string Resolve(string path, string? solutionPath, string baseDirectory)
     {
         var root = solutionPath is null ? baseDirectory : Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? baseDirectory;
         return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(root, path));
@@ -550,7 +558,7 @@ internal static class MsBuildProperties
 
     private static string Native(string path) => path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
 
-    private static bool SamePath(string? a, string? b) => a is not null && b is not null && string.Equals(a, b, PathComparison);
+    internal static bool SamePath(string? a, string? b) => a is not null && b is not null && string.Equals(a, b, PathComparison);
 
     private static bool IsPropertyName(string name) =>
         char.IsAsciiLetter(name[0]) || name[0] == '_'
@@ -560,7 +568,7 @@ internal static class MsBuildProperties
     private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     /// <summary>Folders of the SDK, of MSBuild and of the NuGet cache: what they define is a default.</summary>
-    private sealed class SdkFiles
+    internal sealed class SdkFiles
     {
         private readonly List<string> prefixes = [];
 

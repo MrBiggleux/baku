@@ -8,7 +8,7 @@ namespace Baku.WorkspaceHost;
 /// Methods of the workspace host (docs/ARCHITECTURE.md, ".NET workspace host"):
 /// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>,
 /// <c>project/properties</c> and <c>project/setProperties</c> (issue #33), <c>solution/edit</c> and
-/// <c>solution/migrate</c> (issue #34), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
+/// <c>solution/migrate</c> (issue #34), <c>project/frameworks</c> and <c>project/retarget</c> (issue #36), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
 /// <c>shutdown</c>, <c>exit</c> and <c>$/cancelRequest</c> are handled by <see cref="JsonRpcServer"/>.
 /// </summary>
 internal static class HostMethods
@@ -55,6 +55,11 @@ internal static class HostMethods
             await SolutionEditor.EditAsync(Parse<SolutionEditParams>(parameters), cancellationToken).ConfigureAwait(false),
         ["solution/migrate"] = async (parameters, cancellationToken) =>
             await SolutionEditor.MigrateAsync(Parse<SolutionMigrateParams>(parameters), cancellationToken).ConfigureAwait(false),
+        // Retargeting of the solution (issue #36, Retarget.cs).
+        ["project/frameworks"] = async (parameters, cancellationToken) =>
+            await Retarget.ReadAsync(Parse<FrameworksParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        ["project/retarget"] = async (parameters, cancellationToken) =>
+            await Retarget.ApplyAsync(Parse<RetargetParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
     };
 
     internal static InitializeResult Initialize()

@@ -443,6 +443,24 @@ internal sealed class ConfigFile
         }
     }
 
+    /// <summary>Retargeting (issue #36): the entry's framework, and <c>requireReinstallation</c>
+    /// when its assets change (an existing flag stays).</summary>
+    public void Retarget(string id, string targetFramework, bool requireReinstallation)
+    {
+        if (Find(id) is not { } element)
+            return;
+        if ((string?)element.Attribute("targetFramework") != targetFramework)
+        {
+            element.SetAttributeValue("targetFramework", targetFramework);
+            changed = true;
+        }
+        if (requireReinstallation && (string?)element.Attribute("requireReinstallation") != "true")
+        {
+            element.SetAttributeValue("requireReinstallation", "true");
+            changed = true;
+        }
+    }
+
     public void Remove(string id)
     {
         if (Find(id) is not { } element)
