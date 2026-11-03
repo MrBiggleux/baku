@@ -334,7 +334,8 @@ code actions, search everywhere, keymap presets, tests runner, Angular language
 server, AI chat panel, Bestiaire integrations (Gitsune first), project properties window
 and solution editing (projects, solution folders; decided 2026-11-02, #33, #34), NuGet
 package manager for .NET and .NET Framework (moved from v2, #35), framework retargeting of
-the whole solution (#36).
+the whole solution (#36), plugin API (ADR 0010) with CodeQL and SonarQube as its first
+plugins (#52), unit test explorer (#45, #47).
 
 **v1.x**
 Markdown → Confluence publishing, .NET live counters, live preview of React and Angular

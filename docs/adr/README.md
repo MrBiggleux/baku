@@ -11,5 +11,6 @@
 | [0007](0007-external-runtimes.md)            | .NET SDK and Node.js used from the machine, never bundled         | Accepted (2026-11-02)                |
 | [0008](0008-performance-in-ci.md)            | How performance targets are measured                              | Accepted (2026-11-02)                |
 | [0009](0009-workspaces-in-main-tabs.md)      | Workspaces in main tabs (like Rider on macOS)                     | Accepted (2026-11-02)                |
+| [0010](0010-plugins.md)                      | Third-party plugins with Baku's own API                           | Accepted (2026-11-03)                |
 
 A proposed decision is not implemented before it is accepted.
