@@ -257,6 +257,18 @@ export interface EvaluatedPackage {
   implicit: boolean;
 }
 
+/** An assembly or COM reference written in the workspace (issue #65). */
+export interface EvaluatedAssembly {
+  /** As written (`System.Web`, `Newtonsoft.Json, Version=…`): what removes it. */
+  include: string;
+  /** Relative to the project directory, `/` separators. */
+  hintPath?: string;
+  /** A COM reference (legacy projects). */
+  com: boolean;
+  /** Written in the project file (removable), not in an import. */
+  inProject: boolean;
+}
+
 /** A project evaluated by MSBuild. */
 export interface EvaluatedProject {
   /** As requested: relative to the solution directory, `/` separators. */
@@ -279,6 +291,8 @@ export interface EvaluatedProject {
   packageReferences: EvaluatedPackage[];
   /** Relative to the project directory, `/` separators. */
   projectReferences: string[];
+  /** Assembly and COM references (issue #65); absent when there is none. */
+  assemblyReferences?: EvaluatedAssembly[];
   /** Absent for the outer evaluation of a multi-targeted project. */
   items?: { compile: number; none: number; content: number };
   /** Imported files outside the SDK (`Directory.Build.props`…), absolute paths. */
@@ -379,6 +393,10 @@ export interface ProjectEdit {
   /** Project references to add / remove, relative to the project directory. */
   addReferences: string[];
   removeReferences: string[];
+  /** Assembly files to reference (issue #65): absolute, or relative to the project directory. */
+  addAssemblies?: string[];
+  /** Assembly or COM references to remove (their `include`). */
+  removeAssemblies?: string[];
 }
 
 /** Answer of a save: files written (absolute) and the properties evaluated again. */

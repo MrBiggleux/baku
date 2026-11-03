@@ -66,6 +66,8 @@ export const explorer: Messages['explorer'] = {
     copyRelativePath: 'Copy relative path',
     copyName: 'Copy name',
     properties: 'Properties',
+    openFilesView: 'Open in the Files view',
+    sortAsFile: 'Solution file order',
   },
   newFolderName: 'NewFolder',
   renameLabel: 'New name of {name}',
@@ -131,6 +133,7 @@ export const explorer: Messages['explorer'] = {
     frameworks: 'Frameworks',
     packages: 'Packages',
     projects: 'Projects',
+    assemblies: 'Assemblies',
     unavailable: 'MSBuild evaluation unavailable',
   },
   dotnet: {

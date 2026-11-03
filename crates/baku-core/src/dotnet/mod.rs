@@ -60,6 +60,23 @@ pub struct EvaluatedPackage {
     pub implicit: bool,
 }
 
+/// An assembly or COM reference of a project (`Reference`, `COMReference` items), issue #65.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EvaluatedAssembly {
+    /// As written (`System.Web`, `Newtonsoft.Json, Version=…`): what removes it.
+    pub include: String,
+    /// Relative to the project directory, `/` separators.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint_path: Option<String>,
+    /// A COM reference (legacy projects).
+    #[serde(default)]
+    pub com: bool,
+    /// Written in the project file, not in an import.
+    #[serde(default)]
+    pub in_project: bool,
+}
+
 /// Counts of the main item types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -108,6 +125,9 @@ pub struct EvaluatedProject {
     /// Relative to the project directory, `/` separators.
     #[serde(default)]
     pub project_references: Vec<String>,
+    /// Assembly and COM references written in the workspace (issue #65).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assembly_references: Vec<EvaluatedAssembly>,
     /// Absent for the outer evaluation of a multi-targeted project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub items: Option<ItemCounts>,

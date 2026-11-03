@@ -1,6 +1,7 @@
 // Context menu of the explorer rows (issue #31), by kind of node: solution, solution folder,
-// project, folder, file, dependency, attached folder (issue #38); and of the empty area of the
-// Files view (the root).
+// project, folder, file, dependency, attached folder (issue #38), and of the root of the Files
+// view; references of a project (issue #65) in referenceMenu.tsx, the empty area of the
+// explorer (issue #66) in emptyMenu.tsx.
 import {
   Brush,
   ClipboardPaste,
@@ -63,6 +64,7 @@ import { useNewFile } from '../../store/newFile';
 import { usePatterns } from '../../store/patterns';
 import { useProjectDialogs } from '../../store/projectDialogs';
 import { nugetMenuItems } from '../nuget/nugetMenu';
+import { referenceMenuItems } from './referenceMenu';
 import { retargetMenuItem } from '../retarget/retargetMenu';
 import { diagramMenuItems } from '../diagrams/diagramMenu';
 import { useWorkspace } from '../../store/workspace';
@@ -94,7 +96,7 @@ function buildEntries(
 }
 
 /** "Add" submenu of the solution and of its folders (issue #34): projects, folders, items. */
-function addEntries(tabId: string, t: Translate, folder: string): MenuItem {
+export function addEntries(tabId: string, t: Translate, folder: string): MenuItem {
   const open = useProjectDialogs.getState().openSolution;
   return {
     label: t('dotnet.solution.menu.add'),
@@ -347,12 +349,20 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...copyName(row.label),
       ];
     }
+    case 'dependencies':
+      return referenceMenuItems(tabId, row, t);
     case 'dep-package':
     case 'dep-group':
-      // NuGet package manager (issue #35).
-      return [...nugetMenuItems(tabId, row, t), '-', ...copyName(row.label)];
-    case 'dep-framework':
     case 'dep-project':
+    case 'dep-assembly':
+      // NuGet package manager (issue #35), references (issue #65).
+      return [
+        ...nugetMenuItems(tabId, row, t),
+        ...referenceMenuItems(tabId, row, t),
+        '-',
+        ...copyName(row.label),
+      ];
+    case 'dep-framework':
       return copyName(row.label);
     case 'project': {
       const dir = dirOf(path);
@@ -380,7 +390,11 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             ]
           : []),
         ...(row.projectKind && isEvaluable(row.projectKind)
-          ? [...nugetMenuItems(tabId, row, t), ...retargetMenuItem(tabId, t, path)]
+          ? [
+              ...nugetMenuItems(tabId, row, t),
+              ...referenceMenuItems(tabId, row, t),
+              ...retargetMenuItem(tabId, t, path),
+            ]
           : []),
         ...diagramMenuItems(tabId, row, t),
         row.projectKind &&

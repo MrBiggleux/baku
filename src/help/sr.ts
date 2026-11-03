@@ -146,7 +146,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Zavisnosti (MSBuild)' },
         {
           type: 'p',
-          text: 'Projekti se prikazuju odmah; trenutak kasnije MSBuild (iz instaliranog **.NET SDK-a**) ih evaluira u pozadini. Svaki prošireni C#, F# ili Visual Basic projekat tada prikazuje čvor **Zavisnosti**: njegove **frejmvorke**, NuGet **pakete** sa verzijama (uključujući one iz `Directory.Packages.props`) i **projekte** koje referencira. Ciljni frejmvork se diskretno prikazuje i posle imena projekta.',
+          text: 'Projekti se prikazuju odmah; trenutak kasnije MSBuild (iz instaliranog **.NET SDK-a**) ih evaluira u pozadini. Svaki prošireni C#, F# ili Visual Basic projekat tada prikazuje čvor **Zavisnosti**: njegove **frejmvorke**, NuGet **pakete** sa verzijama (uključujući one iz `Directory.Packages.props`) **projekte** koje referencira i njegove **asemblije** (`.dll` fajlove i COM reference klasičnih projekata). Ciljni frejmvork se diskretno prikazuje i posle imena projekta.',
         },
         {
           type: 'tip',
@@ -165,7 +165,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            'U prikazu **Rešenje** priključene fascikle dolaze posle projekata, sa sopstvenom ikonom; u prikazu **Fajlovi** svaka fascikla je koren, fascikla radnog prostora prva.',
+            'Svaka priključena fascikla je **koren** istraživača, sa sopstvenom ikonom, redosledom priključivanja: pored rešenja u prikazu **Rešenje**, pored fascikle radnog prostora u prikazu **Fajlovi**. Svaka čuva svoje proširene fascikle, a otkrivanje nekog njenog fajla je proširuje.',
             'Sve tamo radi kao i drugde: otvaranje i čuvanje fajlova (opis kartice daje ime fascikle), praćenje diska, [pretraga](#search) (rezultati posle onih iz radnog prostora, ili ograničena na fasciklu sa **Pretraži fasciklu**), npm skripte njenih `package.json` fajlova u [zadacima](#tasks), **Otvori u terminalu**, linkovi pregleda Markdown-a.',
             '**Preimenuj oznaku** ({key:renameFile}) menja prikazano ime, ne ime fascikle; **Odvoji fasciklu** je uklanja iz radnog prostora bez brisanja bilo čega sa diska.',
           ],
@@ -185,7 +185,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Desni klik: napravi, preimenuj, premesti' },
         {
           type: 'p',
-          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. U prikazu **Fajlovi**, desni klik na prazan prostor deluje na koren.',
+          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. Desni klik na **prazan prostor** ispod redova (ili **Shift+F10** kada nijedan red nije izabran: **Escape** uklanja izbor) otvara meni prikaza. Prikaz **Rešenje**: **Dodaj** (novi projekat, postojeći projekat, fascikla rešenja), **Priključi fasciklu…**, **Otvori u prikazu Fajlovi**, **Skupi sve**, redosled sortiranja, **Osveži**. Prikaz **Fajlovi**: **Novi fajl…**, **Nova fascikla**, **Nalepi** u koren, **Priključi fasciklu…**, **Osveži**.',
         },
         {
           type: 'list',
@@ -255,7 +255,7 @@ export const sr: HelpContent = {
       summary:
         'Svojstva projekta (kao u Rideru) i izmena rešenja: projekti, fascikle rešenja, stavke.',
       keywords:
-        'svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
+        'svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference referenca dll asemblij hintpath com ciklus rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
       blocks: [
         {
           type: 'p',
@@ -278,6 +278,17 @@ export const sr: HelpContent = {
         {
           type: 'tip',
           text: 'Čuvanje upisuje vrednost tamo gde je definisana: u `Directory.Build.props` se menja za sve projekte ispod njega. Dugme **Upiši u projekat** je zadržava samo za ovaj projekat. Fajlovi zadržavaju formatiranje i komentare; menjaju se i klasični projekti (bez SDK-a, sa `packages.config`).',
+        },
+        { type: 'h', text: 'Reference' },
+        {
+          type: 'list',
+          items: [
+            'Desni klik na projekat, **Dodaj referencu**, ili na njegov čvor **Zavisnosti** ili jednu od njegovih grupa: **Dodaj NuGet paket…** otvara [NuGet menadžer](#nuget) na projektu, kartica Pregledaj.',
+            '**Dodaj referencu na projekat…**: označite jedan ili više projekata rešenja. Projekat koji bi zatvorio kružnu zavisnost (lanac je prikazan) ili čiji ciljni frejmvorci ne odgovaraju projektu (`net48` ne može da referencira `net8.0`) ne može se označiti, uz razlog.',
+            '**Dodaj referencu na asemblij ili fajl…**: `.dll` (ili `.exe`, `.winmd`) iz repozitorijuma, predložen dok kucate, ili pronađen sa **Pregledaj…**; projekat dobija `Reference` sa `HintPath` putanjom relativnom u odnosu na njega. COM reference klasičnih projekata se prikazuju i uklanjaju, ali ne dodaju.',
+            '**Ukloni referencu** na referenciranom projektu ili asembliju, posle potvrde; **Ukloni** na paketu (vidi [NuGet](#nuget)).',
+            'Baku upisuje fajl projekta uz očuvano formatiranje, zatim vraća pakete (panel Izlaz) i ponovo evaluira projekte. U paleti ({key:commandPalette}): „Projekat: dodaj referencu na projekat…”, „Projekat: dodaj referencu na asemblij…”.',
+          ],
         },
         { type: 'h', text: 'Izmena rešenja' },
         {

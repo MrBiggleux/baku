@@ -40,8 +40,8 @@ export async function attachFolder(tabId: string) {
   });
   if (!done) return;
   const key = `d:${attachedRoot(folder.id)}`;
+  // A root of both views, next to the solution (issue #66).
   const explorer = useExplorer.getState();
-  explorer.toggle(tabId, 'sln:', true);
   explorer.toggle(tabId, key, true);
   explorer.select(tabId, key);
 }

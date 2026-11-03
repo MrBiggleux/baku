@@ -147,7 +147,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Dependencies (MSBuild)' },
         {
           type: 'p',
-          text: 'Projects appear at once; a moment later, MSBuild (the one of the installed **.NET SDK**) evaluates them in the background. Each expanded C#, F# or Visual Basic project then shows a **Dependencies** node: its **frameworks**, its NuGet **packages** with their versions (including those of `Directory.Packages.props`) and the **projects** it references. The target framework also appears, discreetly, after the project name.',
+          text: 'Projects appear at once; a moment later, MSBuild (the one of the installed **.NET SDK**) evaluates them in the background. Each expanded C#, F# or Visual Basic project then shows a **Dependencies** node: its **frameworks**, its NuGet **packages** with their versions (including those of `Directory.Packages.props`) the **projects** it references and its **assemblies** (`.dll` files and COM references of classic projects). The target framework also appears, discreetly, after the project name.',
         },
         {
           type: 'tip',
@@ -166,7 +166,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'In the **Solution** view, attached folders come after the projects, with their own icon; in the **Files** view, each folder is a root, the workspace folder first.',
+            'Each attached folder is a **root** of the explorer, with its own icon, in the order of attachment: next to the solution in the **Solution** view, next to the workspace folder in the **Files** view. Each keeps its expanded folders, and revealing one of its files expands it.',
             'Everything works there as elsewhere: opening and saving files (the tooltip of a tab gives the folder name), disk sync, [search](#search) (results after those of the workspace, or limited to the folder with **Find in folder**), npm scripts of its `package.json` files in the [tasks](#tasks), **Open in terminal**, links of the Markdown preview.',
             '**Rename label** ({key:renameFile}) changes the name shown, not the folder’s; **Detach folder** removes it from the workspace without deleting anything on disk.',
           ],
@@ -186,7 +186,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Right click: create, rename, move' },
         {
           type: 'p',
-          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. In the **Files** view, a right click on the empty area acts on the root.',
+          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. A right click on the **empty area** below the rows (or **Shift+F10** with no row selected: **Escape** clears the selection) opens the menu of the view. **Solution** view: **Add** (new project, existing project, solution folder), **Attach folder…**, **Open in the Files view**, **Collapse all**, sort order, **Refresh**. **Files** view: **New file…**, **New folder**, **Paste** at the root, **Attach folder…**, **Refresh**.',
         },
         {
           type: 'list',
@@ -256,7 +256,7 @@ export const en: HelpContent = {
       summary:
         'Properties of a project (as in Rider), and editing the solution: projects, solution folders, items.',
       keywords:
-        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
+        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references reference dll assembly hintpath com cycle solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
       blocks: [
         {
           type: 'p',
@@ -279,6 +279,17 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'Saving writes the value where it is defined: in `Directory.Build.props`, it changes for every project below it. The **Write in the project** button keeps it for this project only. Files keep their formatting and comments; classic projects (without SDK, with `packages.config`) are edited too.',
+        },
+        { type: 'h', text: 'References' },
+        {
+          type: 'list',
+          items: [
+            'Right click on a project, **Add reference**, or on its **Dependencies** node or one of its groups: **Add NuGet package…** opens the [NuGet manager](#nuget) on the project, Browse tab.',
+            '**Add project reference…**: tick one or several projects of the solution. A project that would close a circular dependency (the chain is shown) or whose target frameworks do not suit the project’s (`net48` cannot reference `net8.0`) cannot be ticked, with the reason.',
+            '**Add assembly / file reference…**: a `.dll` (or `.exe`, `.winmd`) of the repository, suggested as you type, or found with **Browse…**; the project gets a `Reference` with a `HintPath` relative to it. COM references of classic projects are shown and removed, not added.',
+            '**Remove reference** on a referenced project or assembly, after a confirmation; **Remove** on a package (see [NuGet](#nuget)).',
+            'Baku writes the project file with its formatting kept, then restores the packages (Output panel) and evaluates the projects again. In the palette ({key:commandPalette}): “Project: add project reference…”, “Project: add assembly reference…”.',
+          ],
         },
         { type: 'h', text: 'Editing the solution' },
         {

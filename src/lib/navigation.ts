@@ -45,9 +45,8 @@ export function revealInExplorer(tabId: string, path: string) {
   let view = workspace.kind === 'folder' ? 'files' : state.view;
   const attachedId = markedId(path);
   if (attachedId !== null && workspace.attached?.some((f) => f.id === attachedId)) {
-    // An attached folder (issue #38): its row (`d:@<id>`, under the solution in the Solution
-    // view, a root of the Files view) and its folders, the same keys in both views.
-    if (view === 'solution') keys.push('sln:');
+    // An attached folder (issue #38): its row (`d:@<id>`, a root of both views since issue #66)
+    // and its folders, the same keys in both views.
     keys.push(...folders(path).map((d) => `d:${d}`));
     for (const key of keys) explorer.toggle(tabId, key, true);
     explorer.select(tabId, `f:${path}`);

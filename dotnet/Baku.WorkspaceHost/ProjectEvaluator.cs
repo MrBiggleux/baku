@@ -185,6 +185,7 @@ internal static class MsBuildEvaluator
             Nullable: Property("Nullable"),
             PackageReferences: packages,
             ProjectReferences: references,
+            AssemblyReferences: MsBuildProperties.AssemblyReferences(project),
             Items: items,
             Imports: UserImports(project),
             DependentUpon: outer ? null : DependentFiles(project, root),
