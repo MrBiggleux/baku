@@ -20,6 +20,9 @@ export const HELP_TOPICS = [
   'nuget',
   'retarget',
   'editor',
+  // Editor groups, pinned tabs, language mode, minimap, restored editors (issue #71,
+  // editorGroups.ts).
+  'groups',
   // Hidden symbols, indentation and .editorconfig (issue #63, whitespace.ts).
   'whitespace',
   'intelligence',
@@ -72,6 +75,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   nuget: 'use',
   retarget: 'use',
   editor: 'use',
+  groups: 'use',
   whitespace: 'use',
   intelligence: 'use',
   outline: 'use',

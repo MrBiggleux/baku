@@ -25,7 +25,9 @@ import type { SolutionItemRef } from '../lib/solutionEdit';
 export type DragData =
   | { kind: 'panel'; panel: PanelId }
   | { kind: 'files'; tabId: string; paths: string[] }
-  | { kind: 'solution'; tabId: string; item: SolutionItemRef };
+  | { kind: 'solution'; tabId: string; item: SolutionItemRef }
+  // A tab of an editor group (issue #71), to reorder it or move it to another group.
+  | { kind: 'editor'; tabId: string; group: string; path: string };
 
 /** Preview under the pointer (`DragGhost`). */
 export interface DragPreview {

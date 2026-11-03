@@ -14,6 +14,7 @@ import {
   Loader2,
   RefreshCw,
   Regex,
+  ReplaceAll,
   SquareStop,
   WholeWord,
   X,
@@ -32,12 +33,14 @@ import { describeError, useT } from '../../i18n';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { displayPath } from '../../lib/locations';
 import { openLocation } from '../../lib/navigation';
+import { previewReplaceInFiles } from '../../lib/replaceActions';
 import { previewParts, searchRows, type SearchRow } from '../../lib/searchResults';
 import { useSearch, type SearchTabState } from '../../store/search';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useActiveTab } from '../../store/workspace';
 import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import '../../styles/search.css';
+import '../../styles/editorGroups.css';
 
 /** Focus requests already handled (`focusSearch`), shared by the panels of every tab. */
 let handledFocus = 0;
@@ -69,6 +72,7 @@ function SearchView({ tabId }: { tabId: string }) {
   const state = useSearch((s) => s.tabs[tabId]) ?? useSearch.getState().of(tabId);
   const focusToken = useSearch((s) => s.focusToken);
   const input = useRef<HTMLInputElement>(null);
+  const replaceInput = useRef<HTMLInputElement>(null);
   const tree = useRef<HTMLDivElement>(null);
   const s = useSearch.getState();
 
@@ -78,8 +82,10 @@ function SearchView({ tabId }: { tabId: string }) {
     if (focusToken === handledFocus) return;
     handledFocus = focusToken;
     const frame = requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.select();
+      // The replace field when asked for it (`replaceInFiles`, issue #71).
+      const field = (useSearch.getState().focusReplace && replaceInput.current) || input.current;
+      field?.focus();
+      field?.select();
     });
     return () => cancelAnimationFrame(frame);
   }, [focusToken]);
@@ -107,10 +113,22 @@ function SearchView({ tabId }: { tabId: string }) {
     </button>
   );
 
+  const canReplace = !!state.query && state.files.length > 0 && state.status !== 'running';
   return (
     <div className="search">
       <div className="search-form">
         <div className="search-row">
+          <button
+            type="button"
+            className="icon-btn small search-replace-toggle"
+            aria-expanded={state.showReplace}
+            aria-controls={`search-replace-${tabId}`}
+            aria-label={t('search.replace.toggle')}
+            data-tip={t('search.replace.toggle')}
+            onClick={() => s.setShowReplace(tabId, !state.showReplace)}
+          >
+            <ChevronRight size={14} className={state.showReplace ? 'open' : undefined} />
+          </button>
           <div className="search-field">
             <input
               ref={input}
@@ -143,6 +161,45 @@ function SearchView({ tabId }: { tabId: string }) {
             <ListFilter size={14} />
           </button>
         </div>
+        {state.showReplace && (
+          // Replace in files (issue #71): previewed, then applied as one undoable operation.
+          <div className="search-row search-replace" id={`search-replace-${tabId}`}>
+            <div className="search-field">
+              <input
+                ref={replaceInput}
+                className="input search-input"
+                type="text"
+                spellCheck={false}
+                autoComplete="off"
+                placeholder={t('search.replace.placeholder')}
+                aria-label={t('search.replace.field')}
+                aria-describedby={state.filters.regex ? `search-replace-hint-${tabId}` : undefined}
+                value={state.replace}
+                onChange={(e) => s.setReplace(tabId, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || !canReplace) return;
+                  e.preventDefault();
+                  void previewReplaceInFiles(tabId);
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              className="icon-btn small"
+              disabled={!canReplace}
+              aria-label={t('search.replace.preview')}
+              data-tip={t('search.replace.previewTip')}
+              onClick={() => void previewReplaceInFiles(tabId)}
+            >
+              <ReplaceAll size={14} />
+            </button>
+          </div>
+        )}
+        {state.showReplace && state.filters.regex && (
+          <p className="search-replace-hint faint" id={`search-replace-hint-${tabId}`}>
+            {t('search.replace.regexHint')}
+          </p>
+        )}
         {state.showFilters && (
           <div className="search-filters" id={`search-filters-${tabId}`}>
             <GlobField tabId={tabId} field="include" label={t('search.include')} />

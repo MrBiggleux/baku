@@ -30,6 +30,7 @@ export const errors = {
   'already-exists': '« {subject} » existe déjà.',
   'invalid-name': 'Nom refusé par le système : « {subject} ».',
   'into-itself': 'Un dossier ne peut pas aller dans lui-même : {subject}.',
+  'changed-on-disk': 'Le fichier a changé depuis l’aperçu : {subject}.',
   'trash-failed': 'Corbeille du système indisponible ({subject}).',
   'dotnet-sdk-missing': 'SDK .NET introuvable ({subject}).',
   'dotnet-host-missing': 'L’hôte .NET de Baku est introuvable : {subject}.',
@@ -82,6 +83,7 @@ export const errors = {
     'already-exists': 'Un fichier ou un dossier de ce nom existe déjà.',
     'invalid-name': 'Nom refusé par le système.',
     'into-itself': 'Un dossier ne peut pas aller dans lui-même.',
+    'changed-on-disk': 'Le fichier a changé depuis l’aperçu.',
     'trash-failed': 'Corbeille du système indisponible.',
     'dotnet-sdk-missing':
       'SDK .NET introuvable : installez le SDK .NET 8 ou plus récent pour l’évaluation MSBuild.',

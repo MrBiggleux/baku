@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import { loadEditorMessages } from '../../editor/nls';
 import { useEditors } from '../../store/editors';
 import { useSettings } from '../../store/settings';
+// Open editors restored per workspace and saved as they change (issue #71); no Monaco.
+import '../../store/editorSession';
 import type { WorkspaceTab } from '../../store/workspace';
 import { WorkspaceHome } from '../shell/WorkspaceHome';
 

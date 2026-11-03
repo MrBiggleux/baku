@@ -30,6 +30,7 @@ export const errors: Messages['errors'] = {
   'already-exists': '“{subject}” already exists.',
   'invalid-name': 'Name refused by the system: “{subject}”.',
   'into-itself': 'A folder cannot go into itself: {subject}.',
+  'changed-on-disk': 'The file changed since the preview: {subject}.',
   'trash-failed': 'System trash unavailable ({subject}).',
   'dotnet-sdk-missing': '.NET SDK not found ({subject}).',
   'dotnet-host-missing': 'Baku’s .NET host was not found: {subject}.',
@@ -79,6 +80,7 @@ export const errors: Messages['errors'] = {
     'already-exists': 'A file or folder of that name already exists.',
     'invalid-name': 'Name refused by the system.',
     'into-itself': 'A folder cannot go into itself.',
+    'changed-on-disk': 'The file changed since the preview.',
     'trash-failed': 'System trash unavailable.',
     'dotnet-sdk-missing':
       '.NET SDK not found: install the .NET 8 SDK or newer for MSBuild evaluation.',

@@ -31,7 +31,9 @@
 //
 // The tests store debugs Vitest and Jest runs through `launchTests` (issue #47, registered
 // with lib/tests/debug.ts): the runner's command as a `pwa-node` launch, its output in the
-// test run's own channel rather than a "Debug" one.
+// test run's own channel rather than a "Debug" one (`ng test` too, for Vitest under Angular's
+// unit-test builder); a Karma run of Angular's builders gets its page opened in Chrome through
+// `launchTestPage` (issue #48), Karma's served folders mapped to the workspace.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
@@ -86,6 +88,7 @@ import type {
   InstallProgress,
   ProcessInfo,
   ProcessSpec,
+  TestDebugPage,
   Workspace,
 } from '../lib/types';
 import { breakpointsOf, useBreakpoints } from './breakpoints';
@@ -204,6 +207,15 @@ interface DebugState {
    * Output channel follows them); rejects when it cannot start (`cancelled` when stopped first).
    */
   launchTests(tabId: string, spec: ProcessSpec, name: string): Promise<string>;
+  /**
+   * Opens the page of a debugged Karma run in Chrome under js-debug (issue #48: Karma started
+   * without a browser of its own); resolves with the session id, rejects as `launchTests`.
+   */
+  launchTestPage(
+    tabId: string,
+    page: TestDebugPage & { url: string },
+    name: string,
+  ): Promise<string>;
   /** Stops every session of the tab. */
   stop(tabId: string): void;
   /** Stops a session (its root, and the rest of its compound when it stops all). */
@@ -1084,6 +1096,53 @@ export const useDebug = create<DebugState>()(
         });
       }
 
+      /** A root session of the tests store (no "Debug" channel): its id once started. */
+      async function launchForTests(
+        tabId: string,
+        name: string,
+        type: DebugType,
+        configOf: (workspace: Workspace) => DebugConfig,
+      ): Promise<string> {
+        listen();
+        const workspace = tabOf(tabId)?.workspace;
+        if (!workspace) throw { code: 'cancelled', subject: name };
+        if (sessionsOf(tabId).length)
+          throw { code: 'debug-failed', subject: name, detail: t('tests.debugBusy') };
+        const id = newId(tabId);
+        update(tabId, () => ({
+          sessions: [
+            newSession({
+              id,
+              type,
+              name,
+              target: name,
+              attach: false,
+              group: null,
+              stopAll: false,
+              launch: null,
+              status: 'starting',
+            }),
+          ],
+          focus: id,
+        }));
+        const config = configOf(workspace);
+        let started = false;
+        try {
+          const engineId = await backend.debugStart(tabId, id, config);
+          started = true;
+          if (cancelled.delete(id)) {
+            void backend.debugStop(engineId).catch(() => {});
+            throw { code: 'cancelled', subject: name };
+          }
+          return engineId;
+        } catch (error) {
+          cancelled.delete(id);
+          // Not started: nothing else will end it.
+          if (!started) remove(tabId, id);
+          throw error;
+        }
+      }
+
       return {
         tabs: {},
         choices: {},
@@ -1159,32 +1218,10 @@ export const useDebug = create<DebugState>()(
           );
         },
 
-        async launchTests(tabId, spec, name) {
-          listen();
-          const workspace = tabOf(tabId)?.workspace;
-          if (!workspace) throw { code: 'cancelled', subject: name };
-          if (sessionsOf(tabId).length)
-            throw { code: 'debug-failed', subject: name, detail: t('tests.debugBusy') };
-          const id = newId(tabId);
-          update(tabId, () => ({
-            sessions: [
-              newSession({
-                id,
-                type: 'node',
-                name,
-                target: name,
-                attach: false,
-                group: null,
-                stopAll: false,
-                launch: null,
-                status: 'starting',
-              }),
-            ],
-            focus: id,
-          }));
+        launchTests(tabId, spec, name) {
           // The runner as `npm run` scripts are launched: js-debug starts the program, attaches
           // to it and to its workers (child sessions), source maps resolved from the workspace.
-          const config: DebugConfig = {
+          return launchForTests(tabId, name, 'node', (workspace) => ({
             name,
             type: 'node',
             request: 'launch',
@@ -1195,22 +1232,24 @@ export const useDebug = create<DebugState>()(
             workspaceFolder: workspace.root,
             justMyCode: justMyCode(),
             ...breakpointsConfig(workspace, 'node', tabId),
-          };
-          let started = false;
-          try {
-            const engineId = await backend.debugStart(tabId, id, config);
-            started = true;
-            if (cancelled.delete(id)) {
-              void backend.debugStop(engineId).catch(() => {});
-              throw { code: 'cancelled', subject: name };
-            }
-            return engineId;
-          } catch (error) {
-            cancelled.delete(id);
-            // Not started: nothing else will end it.
-            if (!started) remove(tabId, id);
-            throw error;
-          }
+          }));
+        },
+
+        launchTestPage(tabId, page, name) {
+          // Karma's page in a Chrome of js-debug's (issue #48): the specs run in it from the
+          // start, its bundles' source maps resolved through Karma's served folders.
+          return launchForTests(tabId, name, 'chrome', (workspace) => ({
+            name,
+            type: 'chrome',
+            request: 'launch',
+            url: page.url,
+            webRoot: page.webRoot,
+            pathMapping: page.pathMapping,
+            cwd: page.webRoot,
+            workspaceFolder: workspace.root,
+            justMyCode: justMyCode(),
+            ...breakpointsConfig(workspace, 'chrome', tabId),
+          }));
         },
 
         stop(tabId) {
@@ -1426,9 +1465,11 @@ export const useDebug = create<DebugState>()(
   ),
 );
 
-// Vitest and Jest runs of the tests store are debugged here (issue #47).
+// Vitest and Jest runs of the tests store are debugged here (issue #47), and the page of a
+// Karma run of Angular's builders (issue #48).
 registerJsTestDebugger({
   start: (tabId, spec, name) => useDebug.getState().launchTests(tabId, spec, name),
+  openPage: (tabId, page, name) => useDebug.getState().launchTestPage(tabId, page, name),
   stop: (tabId) => useDebug.getState().stop(tabId),
 });
 

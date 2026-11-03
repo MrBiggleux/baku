@@ -101,6 +101,11 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   formatSelection: 'editor',
   searchEverywhere: 'global',
   toggleWhitespace: 'editor',
+  replaceInFiles: 'global',
+  splitEditor: 'global',
+  moveEditorToNextGroup: 'global',
+  moveEditorToPreviousGroup: 'global',
+  pinTab: 'global',
 };
 
 /**
@@ -236,6 +241,12 @@ export const KEYMAPS: Record<KeymapId, ShortcutOverrides> = {
     formatSelection: null,
     // Ctrl+R is Replace in Rider, which has no key for "Show Whitespaces".
     toggleWhitespace: null,
+    replaceInFiles: { mod: true, shift: true, key: 'R' }, // Replace in Files
+    // Rider has no keys for these (Ctrl+Alt+arrows are back / forward, Ctrl+K is Commit): the
+    // tab menu and the palette.
+    moveEditorToNextGroup: null,
+    moveEditorToPreviousGroup: null,
+    pinTab: null,
   },
   'visual-studio': {
     // Feature search; ⌘Q quits an application on macOS, so ⇧⌘P stays there.

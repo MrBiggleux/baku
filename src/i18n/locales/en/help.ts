@@ -88,6 +88,11 @@ export const help: Messages['help'] = {
     formatSelection: 'Format selection',
     searchEverywhere: 'Search everywhere',
     toggleWhitespace: 'Show whitespace',
+    replaceInFiles: 'Replace in files',
+    splitEditor: 'Split editor',
+    moveEditorToNextGroup: 'Move editor to next group',
+    moveEditorToPreviousGroup: 'Move editor to previous group',
+    pinTab: 'Pin or unpin tab',
   },
   releases: {
     installed: 'Installed',

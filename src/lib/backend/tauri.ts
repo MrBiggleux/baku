@@ -5,6 +5,8 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
+  FileReplacements,
+  ReplaceApplied,
   CompileCheck,
   CustomTask,
   DapBreakpoint,
@@ -112,6 +114,11 @@ export const tauriBackend: Backend = {
   // Permission `opener:allow-open-url` (http, https, mailto: capabilities/default.json).
   openUrl: (url) => openUrl(url),
   startSearch,
+  // Replace in files (`search.rs`, issue #71).
+  previewReplace: (root, options, replacement, files) =>
+    invoke<FileReplacements[]>('search_replace_preview', { root, options, replacement, files }),
+  applyReplace: (root, path, digest, edits) =>
+    invoke<ReplaceApplied>('search_replace_apply', { root, path, digest, edits }),
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
   writeFile: (root, path, text, encoding) =>
     invoke<void>('files_write', { root, path, text, encoding: encoding ?? null }),

@@ -33,6 +33,25 @@ export interface TestCase {
   skip?: boolean;
 }
 
+/** Builder of an Angular project's `test` target (`AngularBuilder`, issue #48). */
+export type AngularBuilder = 'unit-test' | 'karma' | 'devkit-karma';
+
+/** The Angular project whose `test` target runs a project's tests (`ng test <project>`). */
+export interface AngularTarget {
+  /** Name of the Angular project. */
+  project: string;
+  /** `unit-test`: `@angular/build:unit-test` (Vitest, or Karma with `runner: "karma"`); `karma`: `@angular/build:karma`; `devkit-karma`: `@angular-devkit/build-angular:karma`. */
+  builder: AngularBuilder;
+  /** Relative to the package folder; the tests are looked for under it. */
+  sourceRoot: string;
+  /** Version of the builder's package (installed, else the range of package.json). */
+  version?: string;
+  /** The runner's own config file (Vitest's `runnerConfig`, Karma's `karmaConfig`). */
+  config?: string;
+  /** Run by Nx (`nx test`). */
+  nx?: boolean;
+}
+
 /** A .NET test project, or a package with a test runner. */
 export interface TestProject {
   /** `<framework>:<path>`, unique in its root. */
@@ -45,6 +64,8 @@ export interface TestProject {
   /** Folder the runner starts in, relative to its root. */
   dir: string;
   manager?: PackageManager;
+  /** Angular's test builders (issue #48): run through `ng test <project>`. */
+  angular?: AngularTarget;
   tests: TestCase[];
 }
 
@@ -70,10 +91,21 @@ export interface TestRunRequest {
   debug: boolean;
 }
 
+/**
+ * The page of a debugged Karma run (`command::DebugPage`): js-debug opens it in Chrome once
+ * Karma prints its address, Karma's served folders mapped to the workspace for the source maps.
+ */
+export interface TestDebugPage {
+  webRoot: string;
+  pathMapping: Record<string, string>;
+}
+
 /** Command of a run (`tests_command`) and the folder its report goes to. */
 export interface TestCommand {
   spec: ProcessSpec;
   resultsDir: string;
+  /** A debugged Karma run: the page js-debug opens. */
+  page?: TestDebugPage;
 }
 
 export type TestOutcome = 'passed' | 'failed' | 'skipped';
