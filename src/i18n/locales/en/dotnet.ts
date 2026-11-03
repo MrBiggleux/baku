@@ -102,7 +102,6 @@ export const dotnet: Messages['dotnet'] = {
       central: 'central version',
       implicit: 'added by the SDK',
       manage: 'Manage NuGet packages…',
-      manageSoon: 'Comes with the NuGet manager (issue #35).',
     },
   },
   solution: {

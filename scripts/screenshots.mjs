@@ -719,6 +719,50 @@ scenarios['solution-edit'] = async () => {
   await page.close();
 };
 
+// NuGet package manager (issue #35): Browse with a search and the details of a package for the
+// whole solution; Updates with a vulnerable and a deprecated package; the explorer's badges.
+async function openNuget(scheme) {
+  const page = await session(scheme);
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page
+    .getByRole('treeitem', { name: 'Contoso.Shop', exact: true })
+    .click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Gérer les paquets NuGet de la solution…' }).click();
+  await page.getByRole('dialog').waitFor();
+  return page;
+}
+scenarios.nuget = async () => {
+  const page = await openNuget('dark');
+  await page.getByRole('searchbox').fill('serilog');
+  await page.getByRole('option', { name: /Serilog\.Sinks\.File/ }).click({ timeout: 10000 });
+  await page.getByText('Apache-2.0').waitFor({ timeout: 10000 });
+  await page.getByRole('checkbox', { name: /Contoso.Shop.Infrastructure/ }).check();
+  await page.waitForTimeout(500);
+  await shot(page, 'nuget-dark');
+  await page.close();
+};
+scenarios['nuget-updates'] = async () => {
+  const page = await openNuget('light');
+  await page.getByRole('radio', { name: /Mises à jour/ }).click();
+  await page.getByRole('option', { name: /Newtonsoft\.Json/ }).click({ timeout: 10000 });
+  await page.getByText(/Version installée 12.0.3/).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  await shot(page, 'nuget-updates-light');
+  await page.keyboard.press('Escape');
+  // Explorer: Dependencies › Packages of the API with its badges and the package menu.
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Api').click();
+  await item('Dépendances').first().click();
+  await item('Paquets').first().click();
+  await page.waitForTimeout(1500);
+  await item('Newtonsoft.Json').click({ button: 'right' });
+  await page.waitForTimeout(300);
+  await shot(page, 'nuget-explorer-light');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

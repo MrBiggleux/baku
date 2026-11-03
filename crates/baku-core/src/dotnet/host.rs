@@ -144,6 +144,20 @@ impl HostProcess {
         })
     }
 
+    /// Request that the caller may cancel (`cancel` set): cancelled on the host too
+    /// (`$/cancelRequest`), answered as `cancelled`. The NuGet manager's searches (issue #35).
+    pub fn call_cancellable(
+        &self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> Result<Value, Error> {
+        self.client
+            .request_with(method, params, timeout, Some(cancel))
+            .map_err(|e| self.error(method, e))
+    }
+
     fn error(&self, method: &str, error: RpcError) -> Error {
         match error {
             RpcError::Timeout => Error::new(ErrorCode::Timeout).subject("MSBuild"),

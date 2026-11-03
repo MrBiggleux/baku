@@ -60,6 +60,7 @@ import { recordNavigation } from '../../store/navigationHistory';
 import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
 import { useProjectDialogs } from '../../store/projectDialogs';
+import { nugetMenuItems } from '../nuget/nugetMenu';
 import { useWorkspace } from '../../store/workspace';
 
 const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
@@ -264,6 +265,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...buildEntries(tabId, t, 'solution'),
         '-',
         editable(tabId) && addEntries(tabId, t, ''),
+        ...nugetMenuItems(tabId, row, t),
         kind === 'sln' && {
           label: t('dotnet.solution.menu.migrate'),
           icon: <Repeat size={ICON} />,
@@ -328,8 +330,11 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...copyName(row.label),
       ];
     }
-    case 'dep-framework':
     case 'dep-package':
+    case 'dep-group':
+      // NuGet package manager (issue #35).
+      return [...nugetMenuItems(tabId, row, t), '-', ...copyName(row.label)];
+    case 'dep-framework':
     case 'dep-project':
       return copyName(row.label);
     case 'project': {
@@ -357,6 +362,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
               '-' as const,
             ]
           : []),
+        ...(row.projectKind && isEvaluable(row.projectKind) ? nugetMenuItems(tabId, row, t) : []),
         row.projectKind &&
           isEvaluable(row.projectKind) && {
             label: t('explorer.menu.properties'),

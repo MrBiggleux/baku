@@ -236,6 +236,90 @@ found, `-32002` unreadable solution, standard JSON-RPC codes otherwise.
   (60 s + 10 s per project). Without an SDK, the explorer keeps the fast stage and the status
   bar says “.NET SDK not found”.
 
+## NuGet package manager (issue #35)
+
+A window per solution or project (Browse, Installed, Updates, Consolidate), like Rider's NuGet
+tool window. Everything that touches feeds or project files runs in the workspace host; the UI
+only shows and asks.
+
+- **Plugin** (`dotnet/Baku.WorkspaceHost.NuGet`): the NuGet client libraries (NuGet.Protocol,
+  NuGet.Configuration, NuGet.Packaging, NuGet.Versioning, NuGet.Credentials 7.9.0,
+  docs/licenses.md) live in a plugin that the host loads on first use into **its own
+  `AssemblyLoadContext`** (`Baku.WorkspaceHost/NuGetPlugin.cs`), from the `nuget/` folder next
+  to the host (`dotnet/NuGetPlugin.targets` copies it on build and publish). MSBuild loads the
+  SDK's own NuGet.Frameworks into the default context for its property functions; a newer SDK
+  may ship a newer one than Baku's, and a single context would make one of them fail to load.
+  MSBuild itself is shared (the plugin's context defers `Microsoft.Build*` to the default one,
+  where Microsoft.Build.Locator resolves it). Only strings, tasks and a cancellation token cross
+  the boundary: `Entry.InvokeAsync(method, json)` answers `{ result }` or `{ error }`.
+- **Methods** (JSON shapes: the plugin's `Model.cs`, `src/lib/nuget/types.ts`):
+  `nuget/sources` (`nuget.config` hierarchy from the solution directory, then user and machine,
+  through NuGet.Configuration; credentials never answered, only `hasCredentials`),
+  `nuget/search` (every enabled source in parallel, merged by id, one more result than asked
+  tells whether a next page exists; a failing source is reported, the others still answer),
+  `nuget/metadata` (listed versions, latest stable and latest, deprecation and vulnerabilities of
+  the asked versions: one registration request per package, eight at a time, for a whole batch),
+  `nuget/details` (licence, authors, owners, dependency groups, and the compatibility of the
+  chosen projects' frameworks with the package's groups, by NuGet's `GetNearest`),
+  `nuget/projects` (installed packages read by MSBuild: `PackageReference` with `Version`,
+  `VersionOverride` or the central `PackageVersion`, the file that holds the version, references
+  conditioned on one framework of a multi-targeted project; or `packages.config`),
+  `nuget/edit` (operations `{ project, action: install | update | uninstall, id, version? }`),
+  `nuget/clearCache`. Answers are cached in the host (search two minutes, metadata five) on top
+  of NuGet's HTTP cache; `$/cancelRequest` cancels any of them.
+- **Edits** (`Edits.cs`, `PackagesConfig.cs`), all or nothing, every file written once at the
+  end through `ProjectRootElement` with its formatting kept (as the properties window):
+  `PackageReference` gets its `Version` where it is written (the project, or a file of the
+  workspace such as `Directory.Build.props`, reported as `defined-in-import`), else a new item
+  in the project; with central package management the `PackageVersion` of
+  `Directory.Packages.props` changes (one version for every project, `central-shared`), or the
+  project's `VersionOverride`, and a new reference has no version. Uninstall removes the
+  project's reference and leaves the central `PackageVersion`.
+- **packages.config** (.NET Framework): the package and its missing dependencies (lowest
+  version of each range, NuGet's default) are downloaded and extracted into the solution's
+  `packages/` folder (`repositoryPath` of `nuget.config`, else next to the solution; signatures
+  verified with the client policy of `nuget.config`); `packages.config` gets sorted entries with
+  the project's framework (`TargetFrameworkMoniker`); the project gets a `Reference` with its
+  `HintPath` for each assembly of the nearest `lib/` group (or the nuspec's `<references>`), the
+  framework assemblies the package asks for, the `build/<id>.props` / `.targets` imports with
+  Visual Studio's `EnsureNuGetPackageBuildImports` check. An update removes what the previous
+  version added; an uninstall removes the package only. **Not supported**: content files,
+  `install.ps1` / `uninstall.ps1` and `.transform` / `.xdt` config transformations (a
+  `content-skipped` note says so), cleaning the `packages/` folder, `-RemoveDependencies`.
+  A package without an assembly for the project's framework is refused.
+- **Restore**: after an edit, `dotnet restore` of the solution (or the edited project opened
+  alone) runs as a task of the tab (`nuget_restore`, Output panel, kit profile `dotnet-build`
+  so that `NU1101`, `NU1902`… are diagnostics). A `packages.config` edit downloads its packages
+  itself; the **Restore** button runs the host's command line for them,
+  `dotnet Baku.WorkspaceHost.dll restore-packages-config [--solution <sln>] <projects>`
+  (missing packages only).
+- **Credentials**: `nuget.config` credentials (decrypted by NuGet.Configuration) and NuGet's
+  credential providers (Azure Artifacts and other plugins, non-interactive) only; Baku stores
+  none, and nothing about them reaches the UI but `hasCredentials`.
+- **Signatures on Linux and macOS**: NuGet verifies signed packages against the root
+  certificates of the .NET SDK (`trustedroots/*.pem`, looked for in the application directory);
+  they are copied from the building SDK next to the host. Windows uses its own store.
+- **UI** (`src/store/nuget.ts`, `src/components/nuget/`, logic in `src/lib/nuget/`, tested):
+  the window is lazy (`NuGetHost`); searches are debounced (300 ms), cancelled when replaced
+  (`nuget_cancel`) and cached; the list is virtualised; the metadata of every installed package
+  is one request. Explorer: "Manage NuGet packages" on the solution, a project and its Packages
+  node; "Show in the NuGet manager", "Update to …" and "Remove" on a package; badges for an
+  update, a vulnerability or a deprecation (the metadata of the evaluated packages, asked once
+  per tab when the first package row shows).
+- **Engine** (`src-tauri/src/nuget.rs`): `nuget_call` passes the `nuget/*` methods through
+  (others refused), `nuget_cancel`, `nuget_restore` (`baku_core::dotnet::nuget::restore_spec`).
+- **Demo** (`src/lib/backend/demoNuget.ts`): a catalogue of real package names with plausible
+  versions (an update, a vulnerable and a deprecated version, prereleases, a private feed),
+  central package management in Contoso.Shop, edits that the explorer follows, a simulated
+  restore.
+- **Tests**: `NuGetTests.cs` with a local fake feed (hand-made `.nupkg`, `nuget.config` with
+  `<clear />`): sources, search, versions, details and compatibility, central versions and
+  overrides, `PackageReference` edits keeping comments, `packages.config` install with a
+  dependency, update, restore and uninstall. `NuGetNetworkTests.cs` runs against nuget.org
+  (`BAKU_NUGET_NETWORK=1 dotnet test dotnet/ --filter NuGetNetwork`): search, vulnerabilities,
+  install into an SDK project restored by `dotnet restore`, and into a `packages.config` project
+  with signature verification.
+
 ## Bestiaire kit (shared packages)
 
 Code shared by the apps of the suite lives in [`MrBiggleux/bestiaire`](https://github.com/MrBiggleux/bestiaire)

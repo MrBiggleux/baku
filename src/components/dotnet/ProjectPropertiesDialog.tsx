@@ -31,6 +31,7 @@ import { allProjects } from '../../lib/solutionEdit';
 import type { ProjectProperties, PropertyValue, Workspace } from '../../lib/types';
 import { useDotnet } from '../../store/dotnet';
 import { useEditors } from '../../store/editors';
+import { useNuget } from '../../store/nuget';
 import { useProjectDialogs, type PropertiesTarget } from '../../store/projectDialogs';
 import { attempt, errorText, notify } from '../../store/toasts';
 import { useWorkspace } from '../../store/workspace';
@@ -666,8 +667,12 @@ function ReferencesSection({
         <button
           type="button"
           className="btn small ghost"
-          aria-disabled
-          data-tip={t('dotnet.properties.references.manageSoon')}
+          onClick={() => {
+            // NuGet package manager (issue #35), on this project.
+            const tabId = useProjectDialogs.getState().properties?.tabId;
+            useProjectDialogs.getState().close();
+            if (tabId) useNuget.getState().open({ tabId, project, view: 'installed' });
+          }}
         >
           {t('dotnet.properties.references.manage')}
         </button>

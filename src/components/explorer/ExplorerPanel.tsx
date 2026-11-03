@@ -50,6 +50,7 @@ import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
 import { RenameInput } from './RenameInput';
 import { isEditable, rowMenu, targetDir } from './rowMenu';
+import { PackageBadge } from '../nuget/PackageBadge';
 import '../../styles/output.css';
 
 /**
@@ -618,6 +619,9 @@ const TreeRow = memo(function TreeRow({
         </span>
       )}
       {row.detail && <span className="tree-detail">{row.detail}</span>}
+      {row.kind === 'dep-package' && !row.ignored && (
+        <PackageBadge tabId={tabId} id={row.label} version={row.detail} />
+      )}
       {(errors > 0 || warnings > 0) && (
         <span className="tree-badges" data-tip={t('build.errors.badge', { errors, warnings })}>
           {errors > 0 && (

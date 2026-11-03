@@ -1,0 +1,344 @@
+/* NuGet package manager (issue #35): its window, and the badges of the explorer's packages. */
+
+/* ── Explorer badges (loaded with the explorer) ─────────────────────────── */
+
+.tree-badge.nuget-outdated {
+  color: var(--info);
+}
+.tree-badge.nuget-vuln {
+  color: var(--warn);
+}
+.tree-badge.nuget-vuln.high,
+.tree-badge.nuget-vuln.critical {
+  color: var(--error);
+}
+
+/* ── Window ─────────────────────────────────────────────────────────────── */
+
+.nuget-manager .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: min(620px, calc(var(--modal-h, 700px) - 110px));
+}
+.nuget-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.nuget-toolbar .select {
+  width: 260px;
+}
+.nuget-search {
+  display: flex;
+  flex: 1;
+  min-width: 240px;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.nuget-search .input {
+  flex: 1;
+}
+.nuget-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.nuget-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--text);
+  font-size: 12px;
+}
+.nuget-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+.nuget-list-wrap {
+  display: flex;
+  flex: 1 1 52%;
+  min-width: 0;
+  flex-direction: column;
+}
+.nuget-list {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.nuget-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.nuget-list-state {
+  display: flex;
+  flex: 1 1 52%;
+  align-items: center;
+  justify-content: center;
+}
+.nuget-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.nuget-row:hover {
+  background: var(--bg-hover);
+}
+.nuget-row.selected {
+  background: var(--accent-soft);
+}
+.nuget-row-icon {
+  flex: none;
+  color: var(--accent);
+}
+.nuget-row-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.nuget-row-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.nuget-row-sub {
+  font-size: 12px;
+}
+.nuget-row-side {
+  display: flex;
+  flex: none;
+  max-width: 45%;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 12px;
+}
+.nuget-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.nuget-verified {
+  flex: none;
+  color: var(--accent);
+}
+.nuget-more {
+  align-self: center;
+  margin-top: 4px;
+}
+.nuget-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.nuget-chip.update {
+  border-color: var(--info);
+  color: var(--info);
+}
+.nuget-chip.vuln,
+.nuget-chip.deprecated {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.nuget-chip.vuln.high,
+.nuget-chip.vuln.critical,
+.nuget-chip.bad {
+  border-color: var(--error);
+  color: var(--error);
+}
+.nuget-chip.good {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* ── Details ────────────────────────────────────────────────────────────── */
+
+.nuget-details {
+  display: flex;
+  flex: 1 1 48%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  padding: 2px 4px 2px 2px;
+}
+.nuget-details-empty {
+  align-items: center;
+  justify-content: center;
+}
+.nuget-details-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+}
+.nuget-details-head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+  word-break: break-all;
+}
+.nuget-version {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nuget-version .select {
+  width: 240px;
+}
+.nuget-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.nuget-project {
+  display: flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.nuget-project input {
+  accent-color: var(--accent);
+}
+.nuget-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nuget-note {
+  margin: 0;
+  font-size: 12px;
+}
+.nuget-compat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nuget-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nuget-alert {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--warn);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  font-size: 13px;
+}
+.nuget-alert.vuln {
+  border-left-color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+.nuget-alert p,
+.nuget-alert ul {
+  margin: 4px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+.nuget-description {
+  margin: 0;
+  line-height: 1.45;
+}
+.nuget-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 13px;
+}
+.nuget-facts dt {
+  color: var(--text-muted);
+}
+.nuget-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nuget-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.nuget-link:hover {
+  text-decoration: underline;
+}
+.nuget-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.nuget-deps summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.nuget-dep-group {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0 4px 12px;
+  font-size: 12px;
+}
+.nuget-dep-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nuget-footer {
+  margin: 0;
+  font-size: 11px;
+}
+
+@media (forced-colors: active) {
+  .nuget-row.selected {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .nuget-chip,
+  .nuget-alert {
+    border-color: ButtonText;
+  }
+}

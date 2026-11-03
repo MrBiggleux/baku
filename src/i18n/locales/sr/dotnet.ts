@@ -103,7 +103,6 @@ export const dotnet: Messages['dotnet'] = {
       central: 'centralna verzija',
       implicit: 'dodao SDK',
       manage: 'Upravljaj NuGet paketima…',
-      manageSoon: 'Stiže sa NuGet menadžerom (issue #35).',
     },
   },
   solution: {

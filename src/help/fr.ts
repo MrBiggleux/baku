@@ -248,7 +248,7 @@ export const fr: HelpContent = {
             '**Application** : nom de l’assembly, espace de noms racine, type de sortie, objet de démarrage.',
             '**Génération** : frameworks cibles (plusieurs : multi-ciblage), configurations, types référence nullables, usings implicites, version du langage, avertissements en erreur, symboles de compilation, optimisation.',
             '**Paquet** : identifiant, version, auteurs, description, licence, dépôt, création du paquet à chaque génération.',
-            '**Références** : les projets référencés (ajouter un projet de la solution, retirer) et la liste des paquets NuGet avec leur version.',
+            '**Références** : les projets référencés (ajouter un projet de la solution, retirer) et la liste des paquets NuGet avec leur version ; **Gérer** ouvre le [gestionnaire NuGet](#nuget).',
           ],
         },
         {
@@ -272,6 +272,64 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Les `.sln` et `.slnx` sont écrits par la bibliothèque de Visual Studio et du SDK .NET : les identifiants des projets et les configurations sont gardés. Une modification faite hors de Baku (projet ou solution) est prise en compte d’elle-même.',
+        },
+      ],
+    },
+    nuget: {
+      title: 'Paquets NuGet',
+      summary:
+        'Chercher, installer, mettre à jour, consolider et désinstaller des paquets NuGet dans un ou plusieurs projets, .NET ou .NET Framework.',
+      keywords:
+        'nuget paquet package packagereference packages.config directory.packages.props gestion centralisée versionoverride source flux nuget.config restaurer restore mise à jour consolider vulnérabilité obsolète préversion licence dépendances framework compatibilité azure artifacts github packages',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Clic droit sur la solution, **Gérer les paquets NuGet de la solution…**, ou sur un projet (ou son nœud **Paquets**), **Gérer les paquets NuGet…** ; aussi « NuGet : gérer les paquets… » dans la palette ({key:commandPalette}) et le bouton **Gérer** de la section Références des propriétés du projet. La **portée** choisit la solution entière ou un projet.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Parcourir** : recherche sur les sources de `nuget.config` (toutes, ou une seule), préversions comprises si l’interrupteur est activé.',
+            '**Installés** : les paquets des projets de la portée, avec leur version ; une pastille signale une mise à jour, une vulnérabilité connue ou un paquet obsolète.',
+            '**Mises à jour** : les paquets qui ont une version plus récente, et **Tout mettre à jour**.',
+            '**Consolider** : un même paquet en plusieurs versions selon les projets ; choisir la version et consolider.',
+          ],
+        },
+        {
+          type: 'steps',
+          items: [
+            'Choisir un paquet dans la liste : ses détails s’affichent (description, auteurs, licence, dépendances par framework, avis de sécurité, remplacement d’un paquet obsolète).',
+            'Choisir la version, puis cocher les projets : la compatibilité avec leurs frameworks s’affiche.',
+            'Installer, mettre à jour ou désinstaller : les projets sont modifiés, puis les paquets restaurés dans le panneau **Sortie**.',
+          ],
+        },
+        { type: 'h', text: 'Formats de projet' },
+        {
+          type: 'table',
+          head: ['Format', 'Ce que Baku modifie'],
+          rows: [
+            [
+              '`PackageReference` (SDK ou classique)',
+              'La version de la référence là où elle est écrite (le projet, ou `Directory.Build.props`), sinon une nouvelle référence dans le projet ; restauration par `dotnet restore`.',
+            ],
+            [
+              'Gestion centralisée (`Directory.Packages.props`)',
+              'Le `PackageVersion` central (une version pour tous les projets), ou le `VersionOverride` d’un projet qui en a un ; le projet reçoit une référence sans version.',
+            ],
+            [
+              '`packages.config` (.NET Framework)',
+              'Le paquet et ses dépendances sont téléchargés dans le dossier `packages/` ; `packages.config`, les références `HintPath` et les imports `build/` du projet sont mis à jour.',
+            ],
+          ],
+        },
+        {
+          type: 'tip',
+          text: '`packages.config` : les fichiers de contenu, les scripts `install.ps1` et les transformations de `web.config` ne sont pas appliqués (une notification le dit). Désinstaller un paquet laisse ses dépendances et le dossier `packages/`.',
+        },
+        { type: 'h', text: 'Sources et identifiants' },
+        {
+          type: 'p',
+          text: 'Les sources viennent des fichiers `nuget.config` (dossier de la solution et parents, puis ceux de l’utilisateur et de la machine), lus comme le fait `dotnet`. Les flux privés (Azure Artifacts, GitHub Packages…) utilisent les identifiants de `nuget.config` ou des fournisseurs d’identifiants NuGet installés : Baku n’en enregistre aucun et ne les affiche jamais. Les recherches attendent la fin de la frappe et gardent leurs réponses quelques minutes ; **Actualiser** relit tout.',
         },
       ],
     },

@@ -8,6 +8,7 @@ import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
+import { nuget } from './nuget';
 import { output } from './output';
 import { search } from './search';
 import { settings } from './settings';
@@ -27,6 +28,7 @@ export const sr: Messages = {
   errors,
   explorer,
   help,
+  nuget,
   output,
   search,
   settings,

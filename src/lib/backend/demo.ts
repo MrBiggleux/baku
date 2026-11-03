@@ -25,6 +25,7 @@ import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } fro
 import { bestPaths } from './demoFuzzy';
 import { demoLsp } from './demoLsp';
 import { demoDebug } from './demoDebug';
+import { demoNuget } from './demoNuget';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -276,4 +277,10 @@ export const demoBackend: Backend = {
   launchProfiles: demoDebug.launchProfiles,
   listProcesses: demoDebug.processes,
   onDebugEvent: (listener) => demoDebug.listen(listener),
+  // Simulated NuGet feeds and projects (demoNuget.ts, issue #35).
+  nugetCall: (_tabId, solutionPath, method, params) =>
+    demoNuget.call(solutionPath, method, params).then((r) => structuredClone(r)),
+  nugetCancel: async (requestId) => demoNuget.cancel(requestId),
+  nugetRestore: (tabId, solutionPath, kind, projects) =>
+    demoNuget.restore(tabId, solutionPath, kind, projects),
 };

@@ -1,0 +1,1056 @@
+// NuGet package manager (issue #35, like Rider's NuGet tool window): Browse (search on the
+// sources of nuget.config), Installed, Updates (with "update all") and Consolidate, for the
+// solution or one project; versions with a prerelease toggle, install / update / uninstall in
+// several projects at once, details with licence, dependencies per framework, deprecation,
+// vulnerabilities and compatibility with the chosen projects. Everything goes through the
+// workspace host (store/nuget.ts); loaded on first opening (App.tsx, `React.lazy`).
+import '../../styles/nuget.css';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import {
+  ArrowUpCircle,
+  BadgeCheck,
+  Download,
+  ExternalLink,
+  Package,
+  PackageSearch,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  TriangleAlert,
+} from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLocale, useT } from '../../i18n';
+import { backend } from '../../lib/backend';
+import { askConfirm } from '../../lib/confirm';
+import {
+  compareVersions,
+  installedRows,
+  latestOf,
+  operationsFor,
+  pickableVersions,
+  relativeProject,
+  requestedVersion,
+  rowStatus,
+  severityName,
+  stateOf,
+  toConsolidate,
+  updatable,
+  updateAll,
+  type InstalledRow,
+} from '../../lib/nuget/packages';
+import { debouncedSearch, newRequestId } from '../../lib/nuget/search';
+import type {
+  NugetAction,
+  NugetDetails,
+  NugetProject,
+  NugetSearchResult,
+} from '../../lib/nuget/types';
+import {
+  nugetCall,
+  nugetContext,
+  nugetErrorText,
+  useNuget,
+  type NugetTarget,
+  type NugetView,
+} from '../../store/nuget';
+import { useWorkspace } from '../../store/workspace';
+import { Modal } from '../Modal';
+import { Select } from '../Select';
+import { Empty, Segmented, Spinner, Switch } from '../ui';
+
+/** Results per page of a search. */
+const PAGE = 30;
+const ROW_HEIGHT = 58;
+
+const projectName = (path: string) =>
+  path
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/\.\w+proj$/, '');
+
+export default function NuGetManager() {
+  const target = useNuget((s) => s.window);
+  // The last target stays shown during the closing animation.
+  const [shown, setShown] = useState<NugetTarget | null>(target);
+  if (target && target !== shown) setShown(target);
+  if (!shown) return null;
+  // React tip: a new key (another tab, or "show in the manager" on another package) starts afresh.
+  return (
+    <ManagerWindow
+      key={`${shown.tabId}\n${shown.packageId ?? ''}`}
+      target={shown}
+      open={!!target}
+    />
+  );
+}
+
+/** One line of the list: a search result or an installed package. */
+interface Item {
+  id: string;
+  /** A search result (its latest version shown), else an installed package. */
+  browse?: boolean;
+  /** Latest (search) or installed versions. */
+  version: string;
+  description?: string;
+  authors?: string;
+  downloads?: number;
+  verified?: boolean;
+  installed?: string;
+  latest?: string;
+  outdated?: boolean;
+  severity: number;
+  deprecated?: boolean;
+}
+
+function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean }) {
+  const t = useT();
+  const { tabId, view } = target;
+  const workspace = useWorkspace((s) => s.tabs.find((tab) => tab.id === tabId)?.workspace);
+  const state = useNuget((s) => s.tabs[tabId]) ?? useNuget.getState().of(tabId);
+  const prerelease = useNuget((s) => s.prerelease);
+  const source = useNuget((s) => s.source);
+  const root = workspace?.root ?? '';
+  const scope = target.project ? `${root}/${target.project}` : null;
+  const projects = useMemo(() => state.projects ?? [], [state.projects]);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string | null>(target.packageId ?? null);
+  const close = () => useNuget.getState().close();
+
+  // Installed packages of the scope, with what the feeds say about them.
+  const rows = useMemo(() => installedRows(projects, scope), [projects, scope]);
+  const updates = useMemo(
+    () => updatable(rows, state.metadata, prerelease),
+    [rows, state.metadata, prerelease],
+  );
+  const consolidate = useMemo(() => (scope ? [] : toConsolidate(rows)), [rows, scope]);
+  const installedItem = useCallback(
+    (row: InstalledRow): Item => {
+      const meta = state.metadata[row.id.toLowerCase()];
+      const status = rowStatus(row, meta, prerelease);
+      return {
+        id: row.id,
+        version: row.versions.join(', '),
+        installed: row.versions.join(', '),
+        latest: status.latest,
+        outdated: status.outdated,
+        severity: status.severity,
+        deprecated: status.deprecated,
+      };
+    },
+    [state.metadata, prerelease],
+  );
+
+  // Browse: debounced, cancellable, cached searches.
+  // The answer (or failure) of the last search, with its key: searching while it differs.
+  const [answer, setAnswer] = useState<{
+    key: string;
+    result?: NugetSearchResult;
+    error?: string;
+  } | null>(null);
+  const [pages, setPages] = useState(1);
+  const searcher = useMemo(
+    () =>
+      debouncedSearch<NugetSearchResult>({
+        delay: 300,
+        cancelRequest: (id) => void backend.nugetCancel(id).catch(() => {}),
+      }),
+    [],
+  );
+  useEffect(() => {
+    return () => searcher.cancel();
+  }, [searcher]);
+  const take = PAGE * pages;
+  const searchKey = `${query.trim().toLowerCase()}\n${prerelease}\n${source}\n${take}`;
+  useEffect(() => {
+    if (view !== 'browse' || !workspace) return;
+    const key = searchKey;
+    searcher.search(
+      key,
+      (requestId) =>
+        nugetCall(
+          tabId,
+          workspace,
+          'nuget/search',
+          {
+            root,
+            query: query.trim(),
+            prerelease,
+            skip: 0,
+            take,
+            sources: source ? [source] : undefined,
+          },
+          requestId,
+        ),
+      (result) => setAnswer({ key, result }),
+      (error) => setAnswer((a) => ({ key, result: a?.result, error: nugetErrorText(error) })),
+    );
+    // React tip: `searchKey` already holds the query, the toggle, the source and the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, searchKey, workspace, tabId, root, searcher]);
+  const results = answer?.result ?? null;
+  const searchError = answer?.key === searchKey ? (answer.error ?? null) : null;
+  const searching = view === 'browse' && answer?.key !== searchKey;
+
+  const items = useMemo((): Item[] => {
+    const filter = (id: string) => id.toLowerCase().includes(query.trim().toLowerCase());
+    if (view === 'browse')
+      return (results?.packages ?? []).map((p) => {
+        const row = rows.find((r) => r.id.toLowerCase() === p.id.toLowerCase());
+        const status = row ? installedItem(row) : undefined;
+        return {
+          id: p.id,
+          browse: true,
+          version: p.version,
+          description: p.description,
+          authors: p.authors,
+          downloads: p.downloads,
+          verified: p.verified,
+          installed: status?.installed,
+          outdated: row ? row.versions.some((v) => compareVersions(v, p.version) < 0) : false,
+          severity: status?.severity ?? -1,
+          deprecated: status?.deprecated,
+        };
+      });
+    const list = view === 'installed' ? rows : view === 'updates' ? updates : consolidate;
+    return list.filter((r) => filter(r.id)).map(installedItem);
+  }, [view, results, rows, updates, consolidate, query, installedItem]);
+
+  // Keep a selection inside the list.
+  const selectedId = items.some((i) => i.id.toLowerCase() === selected?.toLowerCase())
+    ? selected
+    : (items[0]?.id ?? null);
+
+  const views: { value: NugetView; label: string }[] = [
+    { value: 'browse', label: t('nuget.views.browse') },
+    { value: 'installed', label: t('nuget.views.installed', { count: String(rows.length) }) },
+    { value: 'updates', label: t('nuget.views.updates', { count: String(updates.length) }) },
+    ...(scope
+      ? []
+      : [
+          {
+            value: 'consolidate' as const,
+            label: t('nuget.views.consolidate', { count: String(consolidate.length) }),
+          },
+        ]),
+  ];
+  const evaluable = projects;
+  const scopeOptions = [
+    { value: '', label: t('nuget.scope.solution') },
+    '-' as const,
+    ...evaluable.map((p) => ({
+      value: relativeProject(root, p.path),
+      label: projectName(p.path),
+      hint:
+        p.style === 'packagesConfig'
+          ? 'packages.config'
+          : p.style === 'central'
+            ? 'CPM'
+            : undefined,
+    })),
+  ];
+  const sourceOptions = [
+    { value: '', label: t('nuget.sources.all') },
+    ...(state.sources?.sources ?? [])
+      .filter((s) => s.enabled)
+      .map((s) => ({
+        value: s.name,
+        label: s.name,
+        hint: s.hasCredentials ? t('nuget.sources.authenticated') : undefined,
+      })),
+  ];
+  const scopeName = target.project ? projectName(target.project) : (workspace?.name ?? '');
+
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title={t('nuget.title', { name: scopeName })}
+      icon={<Package size={18} />}
+      width={1120}
+      resizable="nuget"
+      className="nuget-manager"
+    >
+      <div className="nuget-toolbar">
+        <Segmented
+          value={view}
+          aria-label={t('nuget.views.label')}
+          options={views}
+          onChange={(v) => useNuget.getState().setView(v)}
+        />
+        <span className="grow" />
+        <span className="field-label">{t('nuget.scope.label')}</span>
+        <Select
+          value={target.project ?? ''}
+          aria-label={t('nuget.scope.label')}
+          options={scopeOptions}
+          onChange={(project) => useNuget.getState().setScope(project || undefined)}
+        />
+      </div>
+      <div className="nuget-toolbar">
+        <label className="nuget-search">
+          <Search size={14} aria-hidden />
+          <input
+            className="input"
+            type="search"
+            data-autofocus
+            value={query}
+            placeholder={
+              view === 'browse' ? t('nuget.search.placeholder') : t('nuget.search.filter')
+            }
+            aria-label={
+              view === 'browse' ? t('nuget.search.placeholder') : t('nuget.search.filter')
+            }
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPages(1);
+            }}
+          />
+          {(searching || state.loading || state.metadataLoading) && <Spinner size={13} />}
+        </label>
+        <label className="nuget-switch">
+          <Switch
+            on={prerelease}
+            onChange={(on) => useNuget.getState().setPrerelease(on)}
+            label={t('nuget.prerelease')}
+          />
+          <span>{t('nuget.prerelease')}</span>
+        </label>
+        {view === 'browse' && (
+          <Select
+            value={source}
+            aria-label={t('nuget.sources.label')}
+            options={sourceOptions}
+            onChange={(s) => useNuget.getState().setSource(s)}
+          />
+        )}
+        {view === 'updates' && updates.length > 0 && (
+          <button
+            type="button"
+            className="btn small primary"
+            disabled={state.busy}
+            onClick={() =>
+              void useNuget.getState().apply(
+                tabId,
+                updateAll(
+                  updates,
+                  state.metadata,
+                  prerelease,
+                  projects.filter((p) => !scope || p.path === scope),
+                ),
+              )
+            }
+          >
+            <ArrowUpCircle size={14} />
+            {t('nuget.updateAll', { count: String(updates.length) })}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn small ghost"
+          data-tip={t('nuget.refresh')}
+          aria-label={t('nuget.refresh')}
+          onClick={() => {
+            searcher.clear();
+            setPages((p) => p);
+            void useNuget.getState().load(tabId, true);
+          }}
+        >
+          <RefreshCw size={14} />
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          disabled={state.busy || !projects.length}
+          onClick={() =>
+            void useNuget.getState().restore(
+              tabId,
+              projects.filter((p) => !scope || p.path === scope),
+            )
+          }
+        >
+          <Download size={14} />
+          {t('nuget.restore.action')}
+        </button>
+      </div>
+
+      {state.error ? (
+        <div className="nuget-message">
+          <TriangleAlert size={15} />
+          <span>{t('nuget.loadFailed', { error: nugetErrorText(state.error) })}</span>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => void useNuget.getState().load(tabId, true)}
+          >
+            {t('nuget.retry')}
+          </button>
+        </div>
+      ) : null}
+      {view === 'browse' && searchError && (
+        <div className="nuget-message" role="alert">
+          <TriangleAlert size={15} />
+          <span>{searchError}</span>
+        </div>
+      )}
+      {view === 'browse' &&
+        results?.errors.map((e) => (
+          <div key={e.source} className="nuget-message">
+            <TriangleAlert size={15} />
+            <span>{t('nuget.sourceFailed', { source: e.source, error: e.message })}</span>
+          </div>
+        ))}
+
+      <div className="nuget-body">
+        <PackageList
+          items={items}
+          selected={selectedId}
+          onSelect={setSelected}
+          loading={view === 'browse' ? searching && !results : state.loading && !state.projects}
+          empty={
+            view === 'browse'
+              ? t('nuget.empty.browse')
+              : view === 'updates'
+                ? t('nuget.empty.updates')
+                : view === 'consolidate'
+                  ? t('nuget.empty.consolidate')
+                  : t('nuget.empty.installed')
+          }
+          more={view === 'browse' && !!results?.hasMore ? () => setPages((p) => p + 1) : undefined}
+        />
+        {selectedId && workspace ? (
+          <PackageDetails
+            key={selectedId}
+            tabId={tabId}
+            id={selectedId}
+            browseVersion={items.find((i) => i.id === selectedId)?.version}
+            consolidating={view === 'consolidate'}
+            projects={scope ? projects.filter((p) => p.path === scope) : projects}
+            root={root}
+          />
+        ) : (
+          <div className="nuget-details nuget-details-empty">
+            <Empty icon={<PackageSearch size={28} />} title={t('nuget.noSelection')} />
+          </div>
+        )}
+      </div>
+      {state.sources && (
+        <p className="nuget-footer faint">
+          {t('nuget.configFiles', {
+            files: state.sources.configFiles.map((f) => relativeProject(root, f)).join(' · '),
+          })}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
+/* ── List ─────────────────────────────────────────────────────────────── */
+
+function PackageList({
+  items,
+  selected,
+  onSelect,
+  loading,
+  empty,
+  more,
+}: {
+  items: Item[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  loading: boolean;
+  empty: string;
+  more?: () => void;
+}) {
+  const t = useT();
+  const scroller = useRef<HTMLDivElement>(null);
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 8,
+  });
+  const index = items.findIndex((i) => i.id === selected);
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
+    const edge = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+    if (step === undefined && edge === null) return;
+    e.preventDefault();
+    const next = edge ?? Math.min(items.length - 1, Math.max(0, index + (step ?? 0)));
+    if (!items[next]) return;
+    onSelect(items[next].id);
+    virtualizer.scrollToIndex(next);
+  };
+  const listId = 'nuget-list';
+  if (loading)
+    return (
+      <div className="nuget-list nuget-list-state">
+        <Spinner />
+      </div>
+    );
+  if (!items.length)
+    return (
+      <div className="nuget-list nuget-list-state">
+        <Empty icon={<Package size={26} />} title={empty} />
+      </div>
+    );
+  return (
+    <div className="nuget-list-wrap">
+      <div
+        ref={scroller}
+        className="nuget-list"
+        role="listbox"
+        tabIndex={0}
+        aria-label={t('nuget.listLabel')}
+        aria-activedescendant={index >= 0 ? `${listId}-${index}` : undefined}
+        onKeyDown={onKeyDown}
+      >
+        <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+          {virtualizer.getVirtualItems().map((v) => (
+            <ListRow
+              key={items[v.index].id}
+              id={`${listId}-${v.index}`}
+              item={items[v.index]}
+              top={v.start}
+              selected={v.index === index}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      </div>
+      {more && (
+        <button type="button" className="btn small ghost nuget-more" onClick={more}>
+          {t('nuget.more')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// React tip: `memo` with stable props (`onSelect` is a state setter, `item` keeps its identity
+// while the list does not change): scrolling renders only the rows entering the view.
+const ListRow = memo(function ListRow({
+  id,
+  item,
+  top,
+  selected,
+  onSelect,
+}: {
+  id: string;
+  item: Item;
+  top: number;
+  selected: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const downloads = useMemo(
+    () =>
+      item.downloads === undefined
+        ? undefined
+        : new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
+            item.downloads,
+          ),
+    [item.downloads, locale],
+  );
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={selected}
+      className={`nuget-row${selected ? ' selected' : ''}`}
+      style={{ transform: `translateY(${top}px)`, height: ROW_HEIGHT }}
+      onClick={() => onSelect(item.id)}
+    >
+      <Package size={20} className="nuget-row-icon" aria-hidden />
+      <div className="nuget-row-main">
+        <div className="nuget-row-title">
+          <span className="strong ellipsis">{item.id}</span>
+          {item.verified && (
+            <BadgeCheck size={13} className="nuget-verified" aria-label={t('nuget.verified')} />
+          )}
+          {item.authors && (
+            <span className="faint ellipsis">{t('nuget.by', { authors: item.authors })}</span>
+          )}
+        </div>
+        <div className="nuget-row-sub faint ellipsis">
+          {item.description ??
+            (item.latest && item.outdated
+              ? t('nuget.updateTo', { version: item.latest })
+              : item.latest
+                ? t('nuget.upToDate')
+                : '')}
+        </div>
+      </div>
+      <div className="nuget-row-side">
+        <span className="mono">{item.browse ? item.version : item.installed}</span>
+        <span className="nuget-row-badges">
+          {item.severity >= 0 && (
+            <span className={`nuget-chip vuln ${severityName(item.severity)}`}>
+              <ShieldAlert size={11} aria-hidden />
+              {t(`nuget.severity.${severityName(item.severity)}`)}
+            </span>
+          )}
+          {item.deprecated && (
+            <span className="nuget-chip deprecated">{t('nuget.deprecated')}</span>
+          )}
+          {!item.browse && item.outdated && item.latest && (
+            <span className="nuget-chip update">
+              <ArrowUpCircle size={11} aria-hidden />
+              {item.latest}
+            </span>
+          )}
+          {item.browse && item.installed && (
+            <span className={`nuget-chip${item.outdated ? ' update' : ''}`}>
+              {t('nuget.installedVersions', { versions: item.installed })}
+            </span>
+          )}
+          {downloads && !item.installed && (
+            <span className="faint">{t('nuget.downloads', { count: downloads })}</span>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+});
+
+/* ── Details ──────────────────────────────────────────────────────────── */
+
+/** Details already read, by `id@version|frameworks` (the window reopens without a request). */
+const detailsCache = new Map<string, NugetDetails>();
+
+function PackageDetails({
+  tabId,
+  id,
+  browseVersion,
+  consolidating,
+  projects,
+  root,
+}: {
+  tabId: string;
+  id: string;
+  browseVersion?: string;
+  consolidating: boolean;
+  projects: NugetProject[];
+  root: string;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const key = id.toLowerCase();
+  const meta = useNuget((s) => s.tabs[tabId]?.metadata[key]);
+  const prerelease = useNuget((s) => s.prerelease);
+  const busy = useNuget((s) => s.tabs[tabId]?.busy ?? false);
+  const installed = useMemo(
+    () =>
+      projects.flatMap((p) => {
+        const found = p.packages.find((x) => x.id.toLowerCase() === key);
+        return found ? [{ project: p, pkg: found }] : [];
+      }),
+    [projects, key],
+  );
+  // Projects the action applies to: those that have it (or all for an install into one project).
+  const [chosen, setChosen] = useState<string[]>(() =>
+    installed.length
+      ? installed.map((i) => i.project.path)
+      : projects.length === 1
+        ? [projects[0].path]
+        : [],
+  );
+  const versions = pickableVersions(meta, prerelease, browseVersion);
+  const highestInstalled = installed
+    .map((i) => requestedVersion(i.pkg.version))
+    .filter((v): v is string => !!v)
+    .sort(compareVersions)
+    .pop();
+  const preferred = consolidating
+    ? highestInstalled
+    : (latestOf(meta, prerelease) ?? browseVersion);
+  const [version, setVersion] = useState<string | undefined>(undefined);
+  const current = version && versions.includes(version) ? version : (preferred ?? versions[0]);
+  const [details, setDetails] = useState<NugetDetails | null>(null);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+
+  // Versions of a package not installed (Browse): asked once.
+  useEffect(() => {
+    if (meta) return;
+    const context = nugetContext(tabId);
+    if (!context) return;
+    let cancelled = false;
+    nugetCall(tabId, context.workspace, 'nuget/metadata', {
+      root: context.root,
+      packages: [{ id, versions: [] }],
+    }).then(
+      (result) => {
+        if (cancelled) return;
+        const found = result.packages[0];
+        if (found)
+          useNuget.setState((s) => ({
+            tabs: {
+              ...s.tabs,
+              [tabId]: { ...s.tabs[tabId], metadata: { ...s.tabs[tabId]?.metadata, [key]: found } },
+            },
+          }));
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [meta, tabId, id, key]);
+
+  const frameworks = useMemo(
+    () => [
+      ...new Set(
+        projects.filter((p) => chosen.includes(p.path)).flatMap((p) => p.targetFrameworks),
+      ),
+    ],
+    [projects, chosen],
+  );
+  // Details of the chosen version, a moment after the selection settles (arrow keys).
+  const cacheKey = `${key}@${current}|${frameworks.join(';')}`;
+  const cached = detailsCache.get(cacheKey);
+  useEffect(() => {
+    if (!current || detailsCache.has(cacheKey)) return;
+    const context = nugetContext(tabId);
+    if (!context) return;
+    let cancelled = false;
+    let requestId = 0;
+    const timer = setTimeout(() => {
+      requestId = newRequestId();
+      nugetCall(
+        tabId,
+        context.workspace,
+        'nuget/details',
+        { root: context.root, id, version: current, targetFrameworks: frameworks },
+        requestId,
+      ).then(
+        (found) => {
+          detailsCache.set(cacheKey, found);
+          if (!cancelled) {
+            setDetails(found);
+            setDetailsError(null);
+          }
+        },
+        (error: unknown) => !cancelled && setDetailsError(nugetErrorText(error)),
+      );
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (requestId) void backend.nugetCancel(requestId).catch(() => {});
+    };
+  }, [tabId, id, current, frameworks, cacheKey]);
+
+  const run = async (action: NugetAction) => {
+    const operations = operationsFor(action, id, current, projects, chosen);
+    if (!operations.length) return;
+    if (action === 'uninstall') {
+      const ok = await askConfirm({
+        title: t('nuget.confirmUninstall', { id, count: String(operations.length) }),
+        confirmLabel: t('nuget.actions.uninstall'),
+        danger: true,
+      });
+      if (!ok) return;
+    } else if (details?.requireLicenseAcceptance) {
+      const ok = await askConfirm({
+        title: t('nuget.licenseTitle', { id }),
+        message: t('nuget.licenseMessage', {
+          license: details.license ?? details.licenseUrl ?? '',
+        }),
+        confirmLabel: t('nuget.licenseAccept'),
+      });
+      if (!ok) return;
+    }
+    await useNuget.getState().apply(tabId, operations);
+  };
+
+  const install = operationsFor('install', id, current, projects, chosen);
+  const removable = operationsFor('uninstall', id, undefined, projects, chosen);
+  const installs = install.filter((o) => o.action === 'install').length;
+  const updates = install.filter((o) => o.action === 'update').length;
+  const implicitOnly = installed.length > 0 && installed.every((i) => i.pkg.implicit);
+  const central = projects.some((p) => chosen.includes(p.path) && p.style === 'central');
+  const link = (url: string | undefined, label: string) =>
+    url ? (
+      <button type="button" className="nuget-link" onClick={() => void backend.openUrl(url)}>
+        {label}
+        <ExternalLink size={11} aria-hidden />
+      </button>
+    ) : null;
+  // Problems of the installed versions (Updates: the chosen version is the newer one).
+  const installedProblems = [
+    ...new Set(
+      installed.map((i) => requestedVersion(i.pkg.version)).filter((v): v is string => !!v),
+    ),
+  ]
+    .map((v) => stateOf(meta, v))
+    .filter((state) => !!state && (state.vulnerabilities.length > 0 || !!state.deprecation));
+  const fetched = details && details.version === current ? details : null;
+  const shown = cached ?? fetched;
+
+  return (
+    <section className="nuget-details" aria-label={t('nuget.detailsLabel', { id })}>
+      <header className="nuget-details-head">
+        <Package size={26} aria-hidden />
+        <div>
+          <h3>{id}</h3>
+          {meta?.source && (
+            <span className="faint">{t('nuget.fromSource', { source: meta.source })}</span>
+          )}
+        </div>
+      </header>
+
+      <div className="nuget-version">
+        <span className="field-label">{t('nuget.version')}</span>
+        <Select
+          value={current ?? ''}
+          aria-label={t('nuget.version')}
+          placeholder={meta ? t('nuget.noVersion') : t('ui.loading')}
+          options={versions.map((v) => ({
+            value: v,
+            label: v,
+            hint:
+              v === meta?.latestStable
+                ? t('nuget.latestStable')
+                : installed.some((i) => requestedVersion(i.pkg.version) === v)
+                  ? t('nuget.installedTag')
+                  : undefined,
+          }))}
+          onChange={setVersion}
+        />
+      </div>
+
+      {projects.length > 0 && (
+        <fieldset className="nuget-projects">
+          <legend className="field-label">{t('nuget.projects')}</legend>
+          {projects.map((p) => {
+            const pkg = p.packages.find((x) => x.id.toLowerCase() === key);
+            const checked = chosen.includes(p.path);
+            return (
+              <label key={p.path} className="nuget-project">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={projects.length === 1 || pkg?.implicit}
+                  onChange={() =>
+                    setChosen((list) =>
+                      checked ? list.filter((x) => x !== p.path) : [...list, p.path],
+                    )
+                  }
+                />
+                <span className="ellipsis" title={relativeProject(root, p.path)}>
+                  {projectName(p.path)}
+                </span>
+                <span className="faint mono">{p.targetFrameworks.join(', ')}</span>
+                <span className="grow" />
+                {p.style !== 'packageReference' && (
+                  <span className="nuget-chip">
+                    {p.style === 'central' ? t('nuget.style.central') : 'packages.config'}
+                  </span>
+                )}
+                {pkg?.override && <span className="nuget-chip">{t('nuget.style.override')}</span>}
+                <span className="mono">{pkg ? (pkg.version ?? '?') : '—'}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+
+      <div className="nuget-actions">
+        {implicitOnly ? (
+          <span className="faint">{t('nuget.implicit')}</span>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || !current || !install.length}
+              onClick={() => void run('install')}
+            >
+              {!chosen.length
+                ? t('nuget.actions.choose')
+                : consolidating
+                  ? t('nuget.actions.consolidate', { version: current ?? '' })
+                  : installs && !updates
+                    ? t('nuget.actions.install', { count: String(installs) })
+                    : updates && !installs
+                      ? t('nuget.actions.update', { count: String(updates) })
+                      : install.length
+                        ? t('nuget.actions.apply', { count: String(install.length) })
+                        : t('nuget.actions.installed')}
+            </button>
+            <button
+              type="button"
+              className="btn danger"
+              disabled={busy || !removable.length}
+              onClick={() => void run('uninstall')}
+            >
+              {t('nuget.actions.uninstall')}
+            </button>
+            {busy && <Spinner />}
+          </>
+        )}
+      </div>
+      {central && updates > 0 && <p className="nuget-note faint">{t('nuget.centralNote')}</p>}
+
+      {shown?.compatibility.length ? (
+        <div className="nuget-compat" aria-label={t('nuget.compatibility')}>
+          {shown.compatibility.map((c) => (
+            <span
+              key={c.targetFramework}
+              className={`nuget-chip ${c.compatible === false ? 'bad' : c.compatible ? 'good' : ''}`}
+              data-tip={
+                c.compatible === undefined
+                  ? t('nuget.compatUnknown')
+                  : c.compatible
+                    ? t('nuget.compatVia', { group: c.nearest ?? '' })
+                    : t('nuget.compatNone')
+              }
+            >
+              {c.targetFramework} {c.compatible === false ? '✕' : c.compatible ? '✓' : '?'}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {installedProblems.map((state) => (
+        <div key={state!.version} className="nuget-alert vuln" role="note">
+          <ShieldAlert size={15} aria-hidden />
+          <div>
+            <strong>
+              {t('nuget.installedProblem', {
+                version: state!.version,
+                problem: [
+                  ...state!.vulnerabilities.map((v) =>
+                    t(`nuget.severity.${severityName(v.severity)}`),
+                  ),
+                  ...(state!.deprecation ? [t('nuget.deprecated')] : []),
+                ].join(', '),
+              })}
+            </strong>
+            {state!.vulnerabilities.some((v) => v.advisoryUrl) && (
+              <p>
+                {state!.vulnerabilities.map((v, i) => (
+                  <span key={i}>{link(v.advisoryUrl, t('nuget.advisory'))} </span>
+                ))}
+              </p>
+            )}
+            {state!.deprecation?.alternateId && (
+              <p>{t('nuget.alternate', { id: state!.deprecation.alternateId })}</p>
+            )}
+          </div>
+        </div>
+      ))}
+      {detailsError && <p className="nuget-message">{detailsError}</p>}
+      {!shown && !detailsError && <Spinner />}
+      {shown && (
+        <div className="nuget-info">
+          {shown.deprecation && (
+            <div className="nuget-alert deprecated" role="note">
+              <TriangleAlert size={15} aria-hidden />
+              <div>
+                <strong>
+                  {t('nuget.deprecatedTitle', { reasons: shown.deprecation.reasons.join(', ') })}
+                </strong>
+                {shown.deprecation.message && <p>{shown.deprecation.message}</p>}
+                {shown.deprecation.alternateId && (
+                  <p>{t('nuget.alternate', { id: shown.deprecation.alternateId })}</p>
+                )}
+              </div>
+            </div>
+          )}
+          {shown.vulnerabilities.length > 0 && (
+            <div className="nuget-alert vuln" role="note">
+              <ShieldAlert size={15} aria-hidden />
+              <div>
+                <strong>
+                  {t('nuget.vulnerableTitle', { count: String(shown.vulnerabilities.length) })}
+                </strong>
+                <ul>
+                  {shown.vulnerabilities.map((v, i) => (
+                    <li key={i}>
+                      {t(`nuget.severity.${severityName(v.severity)}`)}{' '}
+                      {link(v.advisoryUrl, t('nuget.advisory'))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+          {shown.description && <p className="nuget-description">{shown.description}</p>}
+          <dl className="nuget-facts">
+            {shown.authors && (
+              <>
+                <dt>{t('nuget.facts.authors')}</dt>
+                <dd>{shown.authors}</dd>
+              </>
+            )}
+            {shown.owners && (
+              <>
+                <dt>{t('nuget.facts.owners')}</dt>
+                <dd>{shown.owners}</dd>
+              </>
+            )}
+            <dt>{t('nuget.facts.license')}</dt>
+            <dd>
+              {shown.license ?? (shown.licenseUrl ? '' : t('nuget.facts.licenseUnknown'))}{' '}
+              {link(shown.licenseUrl, t('nuget.facts.licenseView'))}
+            </dd>
+            {shown.published && (
+              <>
+                <dt>{t('nuget.facts.published')}</dt>
+                <dd>{new Date(shown.published).toLocaleDateString(locale)}</dd>
+              </>
+            )}
+            {shown.downloads !== undefined && (
+              <>
+                <dt>{t('nuget.facts.downloads')}</dt>
+                <dd>{new Intl.NumberFormat(locale).format(shown.downloads)}</dd>
+              </>
+            )}
+            {(shown.projectUrl || shown.packageUrl) && (
+              <>
+                <dt>{t('nuget.facts.links')}</dt>
+                <dd>
+                  {link(shown.projectUrl, t('nuget.facts.project'))}{' '}
+                  {link(shown.packageUrl, t('nuget.facts.page'))}
+                </dd>
+              </>
+            )}
+            {shown.tags && (
+              <>
+                <dt>{t('nuget.facts.tags')}</dt>
+                <dd className="faint">{shown.tags}</dd>
+              </>
+            )}
+          </dl>
+          <details className="nuget-deps" open={shown.dependencyGroups.length <= 3}>
+            <summary>
+              {t('nuget.dependencies', { count: String(shown.dependencyGroups.length) })}
+            </summary>
+            {shown.dependencyGroups.length === 0 ? (
+              <p className="faint">{t('nuget.noDependencies')}</p>
+            ) : (
+              shown.dependencyGroups.map((g) => (
+                <div key={g.targetFramework} className="nuget-dep-group">
+                  <span className="mono strong">{g.targetFramework}</span>
+                  {g.dependencies.length === 0 ? (
+                    <span className="faint">{t('nuget.noDependencies')}</span>
+                  ) : (
+                    <ul>
+                      {g.dependencies.map((d) => (
+                        <li key={d.id} className="mono">
+                          {d.id} <span className="faint">{d.range}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))
+            )}
+          </details>
+        </div>
+      )}
+    </section>
+  );
+}

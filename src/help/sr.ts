@@ -245,7 +245,7 @@ export const sr: HelpContent = {
             '**Aplikacija**: ime asemblija, korenski imenski prostor, tip izlaza, početni objekat.',
             '**Bildovanje**: ciljni frejmvorci (više njih: višestruko ciljanje), konfiguracije, nullable referentni tipovi, implicitni using-i, verzija jezika, upozorenja kao greške, simboli prevođenja, optimizacija.',
             '**Paket**: identifikator, verzija, autori, opis, licenca, repozitorijum, pravljenje paketa pri bildovanju.',
-            '**Reference**: referencirani projekti (dodaj projekat rešenja, ukloni) i spisak NuGet paketa sa verzijama.',
+            '**Reference**: referencirani projekti (dodaj projekat rešenja, ukloni) i spisak NuGet paketa sa verzijama; **Upravljaj** otvara [NuGet menadžer](#nuget).',
           ],
         },
         {
@@ -269,6 +269,64 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Fajlove `.sln` i `.slnx` upisuje biblioteka Visual Studija i .NET SDK-a: identifikatori projekata i konfiguracije se čuvaju. Izmena napravljena van Bakua (projekat ili rešenje) se sama uzima u obzir.',
+        },
+      ],
+    },
+    nuget: {
+      title: 'NuGet paketi',
+      summary:
+        'Pretraga, instalacija, ažuriranje, usklađivanje i deinstalacija NuGet paketa u jednom ili više projekata, .NET ili .NET Framework.',
+      keywords:
+        'nuget paket package packagereference packages.config directory.packages.props centralno upravljanje versionoverride izvor nuget.config vracanje restore azuriranje uskladivanje ranjivost zastareo pretpremijerna licenca zavisnosti frejmvork kompatibilnost azure artifacts github packages',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Desni klik na soluciju, **Upravljaj NuGet paketima solucije…**, ili na projekat (ili njegov čvor **Paketi**), **Upravljaj NuGet paketima…**; takođe „NuGet: upravljaj paketima…“ u paleti ({key:commandPalette}) i dugme **Upravljaj** u odeljku Reference svojstava projekta. **Opseg** bira celu soluciju ili jedan projekat.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Pretraga**: pretraga po izvorima iz `nuget.config` (svim, ili jednom), sa pretpremijernim verzijama kada je prekidač uključen.',
+            '**Instalirani**: paketi projekata u opsegu, sa verzijom; oznaka ukazuje na ažuriranje, poznatu ranjivost ili zastareo paket.',
+            '**Ažuriranja**: paketi koji imaju noviju verziju, i **Ažuriraj sve**.',
+            '**Usklađivanje**: isti paket u više verzija po projektima; izaberite verziju i uskladite.',
+          ],
+        },
+        {
+          type: 'steps',
+          items: [
+            'Izaberite paket na listi: prikazuju se detalji (opis, autori, licenca, zavisnosti po frejmvorku, bezbednosna upozorenja, zamena za zastareo paket).',
+            'Izaberite verziju, pa označite projekte: prikazuje se kompatibilnost sa njihovim frejmvorcima.',
+            'Instalirajte, ažurirajte ili deinstalirajte: projekti se menjaju, a paketi se vraćaju u panelu **Izlaz**.',
+          ],
+        },
+        { type: 'h', text: 'Formati projekata' },
+        {
+          type: 'table',
+          head: ['Format', 'Šta Baku menja'],
+          rows: [
+            [
+              '`PackageReference` (SDK ili klasičan)',
+              'Verziju reference tamo gde je upisana (projekat ili `Directory.Build.props`), inače novu referencu u projektu; vraćanje komandom `dotnet restore`.',
+            ],
+            [
+              'Centralno upravljanje (`Directory.Packages.props`)',
+              'Centralni `PackageVersion` (jedna verzija za sve projekte), ili `VersionOverride` projekta koji ga ima; projekat dobija referencu bez verzije.',
+            ],
+            [
+              '`packages.config` (.NET Framework)',
+              'Paket i njegove zavisnosti se preuzimaju u fasciklu `packages/`; ažuriraju se `packages.config`, `HintPath` reference i `build/` uvozi projekta.',
+            ],
+          ],
+        },
+        {
+          type: 'tip',
+          text: '`packages.config`: datoteke sadržaja, `install.ps1` skripte i transformacije `web.config` se ne primenjuju (obaveštenje to kaže). Deinstalacija paketa ostavlja njegove zavisnosti i fasciklu `packages/`.',
+        },
+        { type: 'h', text: 'Izvori i pristupni podaci' },
+        {
+          type: 'p',
+          text: 'Izvori dolaze iz datoteka `nuget.config` (fascikla solucije i nadređene, zatim korisnikove i sistemske), pročitanih kao što ih čita `dotnet`. Privatni izvori (Azure Artifacts, GitHub Packages…) koriste pristupne podatke iz `nuget.config` ili instaliranih NuGet dobavljača pristupnih podataka: Baku ih ne čuva i nikad ih ne prikazuje. Pretrage čekaju kraj kucanja i pamte odgovore nekoliko minuta; **Osveži** sve ponovo čita.',
         },
       ],
     },

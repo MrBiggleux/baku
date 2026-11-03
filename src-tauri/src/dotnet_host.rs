@@ -137,7 +137,7 @@ impl DotnetHosts {
 
 /// `Baku.WorkspaceHost.dll`: `BAKU_WORKSPACE_HOST`, the bundled resources, or (development)
 /// `src-tauri/resources/dotnet`, filled by `npm run dotnet:build`.
-fn host_dll(app: &tauri::AppHandle) -> PathBuf {
+pub(crate) fn host_dll(app: &tauri::AppHandle) -> PathBuf {
     if let Some(path) = std::env::var_os("BAKU_WORKSPACE_HOST") {
         return PathBuf::from(path);
     }
@@ -258,7 +258,7 @@ pub async fn dotnet_stop(app: tauri::AppHandle, tab_id: String) -> Result<(), Er
 }
 
 /// Root of a workspace (directory of the solution or project file) and the solution, if it is one.
-fn workspace_of(solution_path: &str) -> (PathBuf, PathBuf, bool) {
+pub(crate) fn workspace_of(solution_path: &str) -> (PathBuf, PathBuf, bool) {
     let solution = PathBuf::from(solution_path);
     let root = solution.parent().map(Path::to_owned).unwrap_or_default();
     let is_solution = solution
@@ -268,7 +268,11 @@ fn workspace_of(solution_path: &str) -> (PathBuf, PathBuf, bool) {
 }
 
 /// Host of a tab for the workspace of `solution_path`, started if needed.
-fn host_for(app: &tauri::AppHandle, tab_id: &str, root: &Path) -> Result<Arc<HostProcess>, Error> {
+pub(crate) fn host_for(
+    app: &tauri::AppHandle,
+    tab_id: &str,
+    root: &Path,
+) -> Result<Arc<HostProcess>, Error> {
     app.state::<DotnetHosts>()
         .host(tab_id, root, &host_dll(app))
 }

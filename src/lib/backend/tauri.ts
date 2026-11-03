@@ -34,6 +34,7 @@ import type {
   UpdateInfo,
   Workspace,
 } from '../types';
+import type { NugetMethods } from '../nuget/types';
 import type { Backend } from './index';
 
 /**
@@ -229,6 +230,24 @@ export const tauriBackend: Backend = {
     const stop = listen<DebugEvent>('baku://debug', (event) => listener(event.payload));
     return () => void stop.then((unlisten) => unlisten());
   },
+  // NuGet package manager (issue #35, src-tauri/src/nuget.rs).
+  nugetCall: <M extends keyof NugetMethods>(
+    tabId: string,
+    solutionPath: string,
+    method: M,
+    params: NugetMethods[M]['params'],
+    requestId: number,
+  ) =>
+    invoke<NugetMethods[M]['result']>('nuget_call', {
+      tabId,
+      solutionPath,
+      method,
+      params,
+      requestId,
+    }),
+  nugetCancel: (requestId) => invoke<void>('nuget_cancel', { requestId }),
+  nugetRestore: (tabId, solutionPath, kind, projects) =>
+    invoke<string>('nuget_restore', { tabId, solutionPath, kind, projects }),
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

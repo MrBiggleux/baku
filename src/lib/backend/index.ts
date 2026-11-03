@@ -36,6 +36,7 @@ import type {
   UpdateInfo,
   Workspace,
 } from '../types';
+import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -352,6 +353,32 @@ export interface Backend {
   listProcesses(): Promise<ProcessInfo[]>;
   /** Events of every debug session. Returns the function that stops listening. */
   onDebugEvent(listener: (event: DebugEvent) => void): () => void;
+
+  /* NuGet package manager (issue #35, `src-tauri/src/nuget.rs`, shapes in lib/nuget/types.ts). */
+  /**
+   * A `nuget/*` method of the tab's workspace host (started if needed): sources, search,
+   * versions, details, installed packages, edits. `requestId` (unique) is what `nugetCancel`
+   * takes; a cancelled call fails with `cancelled`.
+   */
+  nugetCall<M extends NugetMethod>(
+    tabId: string,
+    solutionPath: string,
+    method: M,
+    params: NugetMethods[M]['params'],
+    requestId: number,
+  ): Promise<NugetMethods[M]['result']>;
+  nugetCancel(requestId: number): Promise<void>;
+  /**
+   * Restores packages as a process of the tab (output through `onProcessEvent`): `dotnet
+   * restore` of the solution, or the host's restore of `packages.config` projects (paths
+   * relative to the workspace root). Returns the process id.
+   */
+  nugetRestore(
+    tabId: string,
+    solutionPath: string,
+    kind: NugetRestoreKind,
+    projects: string[],
+  ): Promise<string>;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

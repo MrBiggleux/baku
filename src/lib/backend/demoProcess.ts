@@ -689,3 +689,16 @@ export const demoProcess = {
     return launch(tabId, spec, () => dotnet(target, action, configuration));
   },
 };
+
+/**
+ * A simulated run with given lines (the NuGet restore of demoNuget.ts, issue #35): each step's
+ * lines, then its pause; ends with `exit`.
+ */
+export function demoSimulatedRun(
+  tabId: string,
+  spec: ProcessSpec,
+  steps: { lines: OutputEntry[]; wait?: number }[],
+  exit: number,
+): string {
+  return launch(tabId, spec, () => ({ steps, exit }));
+}

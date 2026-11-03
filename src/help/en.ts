@@ -246,7 +246,7 @@ export const en: HelpContent = {
             '**Application**: assembly name, root namespace, output type, startup object.',
             '**Build**: target frameworks (several: multi-targeting), configurations, nullable reference types, implicit usings, language version, warnings as errors, compilation symbols, optimization.',
             '**Package**: id, version, authors, description, license, repository, package generated on build.',
-            '**References**: the referenced projects (add a project of the solution, remove) and the list of NuGet packages with their versions.',
+            '**References**: the referenced projects (add a project of the solution, remove) and the list of NuGet packages with their versions; **Manage** opens the [NuGet manager](#nuget).',
           ],
         },
         {
@@ -270,6 +270,64 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'The `.sln` and `.slnx` files are written by the library of Visual Studio and of the .NET SDK: project ids and configurations are kept. A change made outside Baku (project or solution) is picked up by itself.',
+        },
+      ],
+    },
+    nuget: {
+      title: 'NuGet packages',
+      summary:
+        'Search, install, update, consolidate and uninstall NuGet packages in one or several projects, .NET or .NET Framework.',
+      keywords:
+        'nuget package packagereference packages.config directory.packages.props central package management versionoverride source feed nuget.config restore update consolidate vulnerability deprecated prerelease licence license dependencies framework compatibility azure artifacts github packages',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Right-click the solution, **Manage NuGet packages for the solution…**, or a project (or its **Packages** node), **Manage NuGet packages…**; also “NuGet: manage the packages…” in the palette ({key:commandPalette}) and the **Manage** button of the References section of the project properties. The **scope** chooses the whole solution or one project.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Browse**: search on the sources of `nuget.config` (all of them, or one), prereleases included when the switch is on.',
+            '**Installed**: the packages of the projects in scope, with their version; a badge tells of an update, a known vulnerability or a deprecated package.',
+            '**Updates**: the packages with a newer version, and **Update all**.',
+            '**Consolidate**: one package in several versions across the projects; choose the version and consolidate.',
+          ],
+        },
+        {
+          type: 'steps',
+          items: [
+            'Choose a package in the list: its details show (description, authors, licence, dependencies per framework, security advisories, replacement of a deprecated package).',
+            'Choose the version, then tick the projects: the compatibility with their frameworks shows.',
+            'Install, update or uninstall: the projects are changed, then the packages restored in the **Output** panel.',
+          ],
+        },
+        { type: 'h', text: 'Project formats' },
+        {
+          type: 'table',
+          head: ['Format', 'What Baku changes'],
+          rows: [
+            [
+              '`PackageReference` (SDK or classic)',
+              'The version of the reference where it is written (the project, or `Directory.Build.props`), else a new reference in the project; restored by `dotnet restore`.',
+            ],
+            [
+              'Central package management (`Directory.Packages.props`)',
+              'The central `PackageVersion` (one version for every project), or the `VersionOverride` of a project that has one; the project gets a reference without version.',
+            ],
+            [
+              '`packages.config` (.NET Framework)',
+              'The package and its dependencies are downloaded into the `packages/` folder; `packages.config`, the `HintPath` references and the `build/` imports of the project are updated.',
+            ],
+          ],
+        },
+        {
+          type: 'tip',
+          text: '`packages.config`: content files, `install.ps1` scripts and `web.config` transformations are not applied (a notification says so). Uninstalling a package leaves its dependencies and the `packages/` folder.',
+        },
+        { type: 'h', text: 'Sources and credentials' },
+        {
+          type: 'p',
+          text: 'Sources come from the `nuget.config` files (folder of the solution and its parents, then the user’s and the machine’s), read as `dotnet` reads them. Private feeds (Azure Artifacts, GitHub Packages…) use the credentials of `nuget.config` or of the installed NuGet credential providers: Baku stores none and never shows them. Searches wait for the typing to end and keep their answers a few minutes; **Refresh** reads everything again.',
         },
       ],
     },

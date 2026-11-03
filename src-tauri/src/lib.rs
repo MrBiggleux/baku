@@ -5,6 +5,7 @@ mod commands;
 mod debug;
 mod dotnet_host;
 mod lsp;
+mod nuget;
 mod process;
 mod search;
 mod terminal;
@@ -44,6 +45,8 @@ pub fn run() {
         .manage(search::Searches::default())
         // .NET workspace hosts, one per main tab (dotnet_host.rs).
         .manage(dotnet_host::DotnetHosts::default())
+        // NuGet manager (issue #35): cancellation flags of its requests (nuget.rs).
+        .manage(nuget::NugetRequests::default())
         // File watchers, one per main tab (watch.rs).
         .manage(watch::Watchers::default())
         // Language servers and the tools they are downloaded with (lsp.rs).
@@ -96,6 +99,10 @@ pub fn run() {
             dotnet_host::dotnet_project_templates,
             dotnet_host::dotnet_new_project,
             dotnet_host::dotnet_solution_migrate,
+            // NuGet package manager (issue #35, nuget.rs).
+            nuget::nuget_call,
+            nuget::nuget_cancel,
+            nuget::nuget_restore,
             watch::watch_start,
             watch::watch_stop,
             watch::files_find,

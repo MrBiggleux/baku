@@ -103,7 +103,6 @@ export const dotnet = {
       central: 'version centrale',
       implicit: 'ajouté par le SDK',
       manage: 'Gérer les paquets NuGet…',
-      manageSoon: 'Arrive avec le gestionnaire NuGet (issue #35).',
     },
   },
   solution: {
