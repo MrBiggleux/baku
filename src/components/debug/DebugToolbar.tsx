@@ -1,7 +1,9 @@
-// Debug toolbar of the title bar (issue #42). Without a session: the startup project of the
-// tab and its launch profile (remembered per workspace), "start debugging" and "attach to a
-// process". While a session runs: its state (build, download of the adapter, running, paused
-// and why), continue / pause, step over / into / out, restart and stop.
+// Debug toolbar of the title bar (issues #42, #43). Without a session: what to debug,
+// remembered per workspace (a startup project and its launch profile, or a configuration of
+// `.baku/launch.json`, a compound one included), "start debugging", the launch configuration
+// editor and "attach to a process". While sessions run: the state of the focused one (build,
+// download of the adapter, running, paused and why) and how many there are, continue / pause,
+// step over / into / out (on the focused session), restart and stop (all of them).
 import {
   ArrowDownToDot,
   ArrowUpFromDot,
@@ -12,17 +14,26 @@ import {
   Plug,
   RedoDot,
   RotateCcw,
+  Settings2,
   Square,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
+import { compoundKey, configKey, type LaunchKey } from '../../lib/debug/configurations';
 import { launchable, startupOf, startupProjects } from '../../lib/debug/launch';
 import { withShortcut, type ShortcutId } from '../../lib/shortcuts';
 import { joinPath } from '../../lib/tasks';
 import type { LaunchProfile } from '../../lib/types';
-import { useDebug, useDebugChoice, useDebugSession, type DebugSession } from '../../store/debug';
+import {
+  useDebug,
+  useDebugChoice,
+  useDebugSession,
+  useDebugSessions,
+  type DebugSession,
+} from '../../store/debug';
 import { useDotnet } from '../../store/dotnet';
+import { useLaunchConfigs, useLaunchFile } from '../../store/launchConfigs';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../Select';
 import '../../styles/debug.css';
@@ -82,7 +93,7 @@ function ToolButton({
   );
 }
 
-function SessionStatus({ session }: { session: DebugSession }) {
+function SessionStatus({ session, count }: { session: DebugSession; count: number }) {
   const t = useT();
   let text: string;
   switch (session.status) {
@@ -115,6 +126,9 @@ function SessionStatus({ session }: { session: DebugSession }) {
       {busy ? <Loader2 size={13} className="spin" aria-hidden /> : <Bug size={13} aria-hidden />}
       <span className="debug-status-target">{session.target}</span>
       <span className="debug-status-text">{text}</span>
+      {count > 1 && (
+        <span className="debug-status-count">{t('debug.sessions.count', { count })}</span>
+      )}
     </span>
   );
 }
@@ -124,32 +138,87 @@ export function DebugToolbar() {
   const tab = useActiveTab();
   const workspace = tab.workspace;
   const session = useDebugSession(tab.id);
+  const sessions = useDebugSessions(tab.id);
   const evaluations = useDotnet((s) => s.tabs[tab.id]?.projects);
   const choice = useDebugChoice(workspace?.path);
+  const launchFile = useLaunchFile(workspace?.root);
+  const root = workspace?.root;
+  useEffect(() => {
+    if (root) void useLaunchConfigs.getState().load(root);
+  }, [root]);
   // React tip: `useMemo` walks the solution again only when it or the evaluations change.
   const projects = useMemo(() => startupProjects(workspace, evaluations), [workspace, evaluations]);
   const startup = startupOf(projects, choice.project);
-  const projectFile = workspace && startup ? joinPath(workspace.root, startup.path) : null;
+  const entries = launchFile.configurations.length + launchFile.compounds.length;
+  // The chosen entry, while it exists; else the startup project, else the first entry.
+  const exists = (key: LaunchKey) =>
+    key.startsWith('config:')
+      ? launchFile.configurations.some((c) => configKey(c.name) === key)
+      : launchFile.compounds.some((c) => compoundKey(c.name) === key);
+  const chosen: LaunchKey =
+    choice.launch && choice.launch !== 'startup' && exists(choice.launch)
+      ? choice.launch
+      : startup || !entries
+        ? 'startup'
+        : launchFile.compounds[0]
+          ? compoundKey(launchFile.compounds[0].name)
+          : configKey(launchFile.configurations[0].name);
+  const projectFile =
+    workspace && startup && chosen === 'startup' ? joinPath(workspace.root, startup.path) : null;
   const profiles = useLaunchProfiles(session ? null : projectFile);
   const debug = useDebug.getState();
 
-  if (!workspace || (!projects.length && !session)) return null;
+  if (!workspace || (!projects.length && !entries && !session)) return null;
 
   if (!session) {
     const profile = profiles.find((p) => p.name === choice.profile) ?? profiles[0];
+    const value = chosen === 'startup' ? `project:${startup?.path ?? ''}` : chosen;
+    const options = [
+      ...(projects.length && entries ? [`#${t('debug.launch.startupGroup')}` as const] : []),
+      ...projects.map((p) => ({ value: `project:${p.path}`, label: p.name, hint: '.NET' })),
+      ...(entries
+        ? [
+            `#${t('debug.launch.configurationsGroup')}` as const,
+            ...launchFile.compounds.map((c) => ({
+              value: compoundKey(c.name) as string,
+              label: c.name,
+              hint: t('debug.launch.compound'),
+            })),
+            ...launchFile.configurations.map((c) => ({
+              value: configKey(c.name) as string,
+              label: c.name,
+              hint: t(`debug.types.${c.type}`),
+            })),
+          ]
+        : []),
+    ];
+    const edit = () =>
+      useLaunchConfigs.getState().edit({
+        tabId: tab.id,
+        root: workspace.root,
+        ...(chosen !== 'startup' ? { select: chosen.replace(/^\w+:/, '') } : {}),
+      });
     return (
       <div className="debug-toolbar" role="toolbar" aria-label={t('debug.toolbar')}>
-        {startup && (
+        {(startup || entries > 0) && (
           <Select
             className="debug-startup"
-            aria-label={t('debug.startup')}
-            title={t('debug.startup')}
-            value={startup.path}
-            options={projects.map((p) => ({ value: p.path, label: p.name }))}
-            onChange={(project) => debug.setChoice(workspace.path, { project, profile: null })}
+            aria-label={t('debug.launch.choose')}
+            title={t('debug.launch.choose')}
+            value={value}
+            options={options}
+            onChange={(next) => {
+              if (next.startsWith('project:'))
+                debug.setChoice(workspace.path, {
+                  project: next.slice('project:'.length),
+                  profile: next === value ? choice.profile : null,
+                  launch: 'startup',
+                });
+              else debug.setChoice(workspace.path, { launch: next as LaunchKey });
+            }}
           />
         )}
-        {profiles.length > 1 && profile && (
+        {chosen === 'startup' && profiles.length > 1 && profile && (
           <Select
             className="debug-profile"
             aria-label={t('debug.profile')}
@@ -170,6 +239,7 @@ export function DebugToolbar() {
           icon={<Play size={15} />}
           onClick={() => void debug.start(tab.id)}
         />
+        <ToolButton label={t('debug.launch.edit')} icon={<Settings2 size={15} />} onClick={edit} />
         <ToolButton
           label={t('debug.attach.title')}
           icon={<Plug size={15} />}
@@ -183,7 +253,7 @@ export function DebugToolbar() {
   const running = session.status === 'running';
   return (
     <div className="debug-toolbar active" role="toolbar" aria-label={t('debug.toolbar')}>
-      <SessionStatus session={session} />
+      <SessionStatus session={session} count={sessions.filter((s) => !s.parentId).length} />
       {stopped ? (
         <ToolButton
           label={t('debug.continue')}
@@ -236,7 +306,7 @@ export function DebugToolbar() {
         shortcut="debugStop"
         icon={<Square size={14} />}
         className="debug-stop"
-        disabled={session.status === 'stopping'}
+        disabled={sessions.every((s) => s.status === 'stopping')}
         onClick={() => debug.stop(tab.id)}
       />
     </div>

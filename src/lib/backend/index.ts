@@ -4,6 +4,7 @@ import type {
   BuildAction,
   CustomTask,
   DapBreakpoint,
+  BrowserInfo,
   DebugConfig,
   DebugEvent,
   DotnetEvaluation,
@@ -19,6 +20,7 @@ import type {
   FindFilesResult,
   FsEvent,
   InstallOutcome,
+  LaunchFile,
   LaunchProfile,
   LspEvent,
   LspTextChange,
@@ -316,14 +318,17 @@ export interface Backend {
   /** Installs the tools of an offline bundle; returns their names. */
   importTools(path: string): Promise<string[]>;
 
-  /* Debugging (issue #42, `src-tauri/src/debug.rs`), driven by store/debug.ts. */
+  /* Debugging (issues #42, #43, `src-tauri/src/debug.rs`), driven by store/debug.ts. */
   /**
-   * Starts a debug session for a main tab (netcoredbg downloaded on first use, progress through
-   * `download` events); resolves with its id once the program runs. The program's output comes
-   * through `onProcessEvent` with the session id as process id.
+   * Starts a debug session for a main tab under the id the UI chose (unique; its adapter,
+   * netcoredbg or js-debug, downloaded on first use, progress through `download` events);
+   * resolves with that id once the program runs. The program's output comes through
+   * `onProcessEvent` with the session id as process id, that of its child sessions too. js-debug
+   * spawns child sessions (a Node process, a page): `started` events with their `parentId`.
+   * `node-missing` without a recent enough Node.js, `browser-missing` without the browser.
    */
-  debugStart(tabId: string, config: DebugConfig): Promise<string>;
-  /** Cancels the download of the debug adapter for a tab. */
+  debugStart(tabId: string, sessionId: string, config: DebugConfig): Promise<string>;
+  /** Cancels what the starting sessions of a tab wait for (a download, a dev server). */
   debugCancelStart(tabId: string): Promise<void>;
   /** Stops a session (a launched program ends, an attached one is detached); `ended` follows. */
   debugStop(sessionId: string): Promise<void>;
@@ -351,6 +356,11 @@ export interface Backend {
   launchProfiles(project: string): Promise<LaunchProfile[]>;
   /** Processes of the machine, .NET ones first, for "attach to a process". */
   listProcesses(): Promise<ProcessInfo[]>;
+  /** Launch configurations of a workspace (`.baku/launch.json`; empty when absent). */
+  readLaunchConfigurations(root: string): Promise<LaunchFile>;
+  writeLaunchConfigurations(root: string, file: LaunchFile): Promise<void>;
+  /** Chrome and Edge on this machine, found or not. */
+  listBrowsers(): Promise<BrowserInfo[]>;
   /** Events of every debug session. Returns the function that stops listening. */
   onDebugEvent(listener: (event: DebugEvent) => void): () => void;
 

@@ -17,7 +17,8 @@ export const settings = {
   aboutIcons:
     'Icônes de fichiers : Material Icon Theme (licence MIT). Composants tiers et licences : docs/licenses.md.',
   language: 'Langue',
-  languageDesc: 'Langue de l’interface ; le changement est immédiat.',
+  languageDesc:
+    'Langue de l’interface ; le changement est immédiat, sauf pour les menus de l’éditeur de code (au prochain démarrage).',
   theme: 'Thème',
   mode: 'Mode',
   modeDesc: 'Le mode Système suit le réglage clair/sombre de l’OS.',

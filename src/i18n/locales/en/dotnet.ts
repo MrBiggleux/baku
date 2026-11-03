@@ -158,6 +158,13 @@ export const dotnet: Messages['dotnet'] = {
       folder: 'Solution folder',
       create: 'Create',
       creating: 'Creating…',
+      groups: {
+        web: 'Web',
+        desktop: 'Desktop and mobile',
+        tests: 'Tests',
+        libraries: 'Libraries',
+        other: 'Cloud and other',
+      },
     },
     root: 'Root of the solution',
     addExisting: {

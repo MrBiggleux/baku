@@ -1,6 +1,18 @@
 import type { HelpContent } from './types';
 
+/** Example of `.baku/launch.json` (debug topic; the same in every language). */
+const LAUNCH_EXAMPLE = `{
+  "version": 1,
+  "configurations": [
+    { "name": "API", "type": "dotnet", "project": "src/Shop.Api/Shop.Api.csproj", "profile": "https" },
+    { "name": "ng serve", "type": "node", "npmScript": "start", "cwd": "web" },
+    { "name": "Chrome", "type": "chrome", "url": "http://localhost:4200", "webRoot": "web" }
+  ],
+  "compounds": [{ "name": "API + web", "configurations": ["API", "ng serve", "Chrome"] }]
+}`;
+
 /** Help in English (same topics and same blocks as fr.ts, the reference). */
+
 export const en: HelpContent = {
   gestures: [
     ['Close a workspace tab', 'middle click, or Del on the tab'],
@@ -262,6 +274,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'Right click on the solution or a solution folder, **Add**: **New project…** (templates of `dotnet new`: library, console, web API, tests…), **Existing project…**, **New solution folder…**, **Existing item…** (in a folder).',
+            'In the **New project** window, the templates are grouped (Web, Desktop and mobile, Tests, Libraries, Cloud and other); each has an icon for its kind of project (console, web API, Blazor, xUnit, WPF, MAUI, Aspire…) and a badge for its language (C#, F#, VB), which follows the **Language** field.',
             'A solution folder can be **renamed** or **removed**; a project can be **removed from the solution**. Its files stay on disk, unless the box “also move its files to the trash” is ticked.',
             'Dragging a project or a solution folder onto another folder (or onto the solution) moves it there.',
             'A `.sln` solution can be **converted to .slnx** (right click on the solution): the `.slnx` is written next to it and opened in the tab.',
@@ -673,11 +686,11 @@ export const en: HelpContent = {
       ],
     },
     debug: {
-      title: 'Debug a .NET application',
+      title: 'Debug .NET, Node.js and the browser',
       summary:
-        'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg.',
+        'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg (.NET) and vscode-js-debug (Node.js, Chrome, Edge); compound sessions.',
       keywords:
-        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings startup f5 f9 f10 f11',
+        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect',
       blocks: [
         {
           type: 'p',
@@ -692,6 +705,25 @@ export const en: HelpContent = {
             'The program starts as with `dotnet run`: `applicationUrl` becomes `ASPNETCORE_URLS`, the project’s folder is the working directory. Its output shows in the **Debug** channel of the Output panel.',
             '**Attach to a process** (button of the title bar, or the palette): choose a running .NET process; stopping the debugger detaches it without ending it.',
           ],
+        },
+        { type: 'h', text: 'Node.js, the browser and compound sessions' },
+        {
+          type: 'p',
+          text: 'Node.js programs and web front-ends (Angular, React, Vite) are debugged with **vscode-js-debug** (MIT), downloaded on first use (1.2 MB, digest checked) and run on the Node.js of your machine (version 20 or newer). The browser is your **Chrome** or **Edge**, opened with a profile of its own; Baku says so when it does not find one.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Launch configurations** (⚙ button of the title bar, or the palette: *Launch configurations…*): a .NET project and its profile, a Node.js **script** or **npm script** (`npm start` runs `ng serve` or `vite`), an **attach** to `node --inspect`, a **browser** opened on the dev server’s address (`http://localhost:4200`) with the served folder for the source maps.',
+            'A **compound configuration** starts several together, for instance the ASP.NET Core API, `ng serve` and Chrome: one {key:debugStart}, one {key:debugStop} stops them all. The .NET projects are built first; the browser waits for its dev server to answer.',
+            'Choose what {key:debugStart} starts in the list of the title bar: a startup project, a configuration or a compound one. Breakpoints set in `.ts` files bind through the source maps.',
+            'The **Call Stack** shows every session: the processes and pages js-debug debugs under the session that started them, each with its own stack. A click on a session or a frame gives it the focus: the steps, the variables and the debug console follow it.',
+          ],
+        },
+        { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
+        {
+          type: 'tip',
+          text: 'The file `.baku/launch.json` is meant to be committed: everyone on the team gets the same configurations. Exceptions: **thrown** stops on every exception, **unhandled** on those your code does not catch (uncaught in JavaScript).',
         },
         { type: 'h', text: 'Breakpoints' },
         {
@@ -805,7 +837,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Language' },
         {
           type: 'p',
-          text: 'Baku speaks **French**, **English** and **Serbian** (Latin). At the first start, it takes the system language when available, otherwise English; changing it in the Settings is immediate, help included.',
+          text: 'Baku speaks **French**, **English** and **Serbian** (Latin). At the first start, it takes the system language when available, otherwise English; changing it in the Settings is immediate, help included. The code editor’s own menus and widgets (context menu, find, peek, hovers) switch at the next start of Baku; in Serbian, the rarest ones stay in English.',
         },
       ],
     },

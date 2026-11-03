@@ -120,6 +120,7 @@ export const DEMO_ATTACHED: Record<string, AttachedFolder[]> = {
 export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> = {
   '/demo/contoso-shop': [
     ...[
+      '.baku/launch.json',
       '.editorconfig',
       '.gitignore',
       'Contoso.Shop.sln',
@@ -145,6 +146,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs',
       'src/shop-web/angular.json',
       'src/shop-web/package.json',
+      'src/shop-web/proxy.conf.js',
       'src/shop-web/tsconfig.json',
       'src/shop-web/src/main.ts',
       'src/shop-web/src/index.html',

@@ -1,6 +1,18 @@
 import type { HelpContent } from './types';
 
+/** Example of `.baku/launch.json` (debug topic; the same in every language). */
+const LAUNCH_EXAMPLE = `{
+  "version": 1,
+  "configurations": [
+    { "name": "API", "type": "dotnet", "project": "src/Shop.Api/Shop.Api.csproj", "profile": "https" },
+    { "name": "ng serve", "type": "node", "npmScript": "start", "cwd": "web" },
+    { "name": "Chrome", "type": "chrome", "url": "http://localhost:4200", "webRoot": "web" }
+  ],
+  "compounds": [{ "name": "API + web", "configurations": ["API", "ng serve", "Chrome"] }]
+}`;
+
 /** Help in French (reference language: same topics and same blocks in en.ts and sr.ts). */
+
 export const fr: HelpContent = {
   gestures: [
     ['Fermer un onglet d’espace de travail', 'clic du milieu, ou Suppr sur l’onglet'],
@@ -264,6 +276,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Clic droit sur la solution ou un dossier de solution, **Ajouter** : **Nouveau projet…** (modèles de `dotnet new` : bibliothèque, console, API web, tests…), **Projet existant…**, **Nouveau dossier de solution…**, **Élément existant…** (dans un dossier).',
+            'Dans la fenêtre **Nouveau projet**, les modèles sont groupés (Web, Bureau et mobile, Tests, Bibliothèques, Cloud et autres) ; chacun a une icône pour son type de projet (console, API web, Blazor, xUnit, WPF, MAUI, Aspire…) et un badge pour son langage (C#, F#, VB), qui suit le champ **Langage**.',
             'Un dossier de solution se **renomme** ou se **retire** ; un projet se **retire de la solution**. Ses fichiers restent sur le disque, sauf si la case « mettre aussi ses fichiers à la corbeille » est cochée.',
             'Glisser un projet ou un dossier de solution sur un autre dossier (ou sur la solution) l’y déplace.',
             'Une solution `.sln` se **convertit en .slnx** (clic droit sur la solution) : le `.slnx` est écrit à côté et ouvert dans l’onglet.',
@@ -676,11 +689,11 @@ export const fr: HelpContent = {
       ],
     },
     debug: {
-      title: 'Déboguer une application .NET',
+      title: 'Déboguer .NET, Node.js et le navigateur',
       summary:
-        'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg.',
+        'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg (.NET) et vscode-js-debug (Node.js, Chrome, Edge) ; sessions composées.',
       keywords:
-        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings démarrage f5 f9 f10 f11',
+        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect',
       blocks: [
         {
           type: 'p',
@@ -695,6 +708,25 @@ export const fr: HelpContent = {
             'Le programme démarre comme avec `dotnet run` : `applicationUrl` devient `ASPNETCORE_URLS`, le dossier du projet est le dossier de travail. Sa sortie s’affiche dans le canal **Débogage** du panneau Sortie.',
             '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : choisissez un processus .NET déjà lancé ; l’arrêt du débogage le détache sans le terminer.',
           ],
+        },
+        { type: 'h', text: 'Node.js, le navigateur et les sessions composées' },
+        {
+          type: 'p',
+          text: 'Les programmes Node.js et les applications web (Angular, React, Vite) se déboguent avec **vscode-js-debug** (MIT), téléchargé à la première utilisation (1,2 Mo, empreinte vérifiée) et exécuté par le Node.js de votre machine (version 20 ou plus récente). Le navigateur est votre **Chrome** ou votre **Edge**, ouvert avec un profil à lui ; Baku le dit quand il n’en trouve aucun.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Configurations de lancement** (bouton ⚙ de la barre de titre, ou la palette : *Configurations de lancement…*) : un projet .NET et son profil, un **script** Node.js ou un **script npm** (`npm start` lance `ng serve` ou `vite`), un **attachement** à `node --inspect`, un **navigateur** ouvert sur l’adresse du serveur de développement (`http://localhost:4200`) avec le dossier servi pour les cartes de sources.',
+            'Une **configuration composée** en démarre plusieurs ensemble, par exemple l’API ASP.NET Core, `ng serve` et Chrome : un seul {key:debugStart}, un seul {key:debugStop} les arrête toutes. Les projets .NET sont générés d’abord ; le navigateur attend que son serveur de développement réponde.',
+            'Choisissez ce que démarre {key:debugStart} dans la liste de la barre de titre : un projet de démarrage, une configuration ou une configuration composée. Les points d’arrêt des fichiers `.ts` se placent grâce aux cartes de sources.',
+            'La **pile des appels** montre toutes les sessions : les processus et les pages que js-debug débogue sous la session qui les a démarrés, chacun avec sa pile. Un clic sur une session ou un cadre lui donne le focus : le pas à pas, les variables et la console de débogage la suivent.',
+          ],
+        },
+        { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
+        {
+          type: 'tip',
+          text: 'Le fichier `.baku/launch.json` est fait pour être validé : toute l’équipe a les mêmes configurations. Exceptions : **levées** arrête sur chaque exception, **non gérées** sur celles que votre code n’intercepte pas (non interceptées en JavaScript).',
         },
         { type: 'h', text: 'Points d’arrêt' },
         {
@@ -808,7 +840,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Langue' },
         {
           type: 'p',
-          text: 'Baku parle **français**, **anglais** et **serbe** (latin). Au premier démarrage, il prend la langue du système si elle est disponible, sinon l’anglais ; le changement dans les Réglages est immédiat, aide comprise.',
+          text: 'Baku parle **français**, **anglais** et **serbe** (latin). Au premier démarrage, il prend la langue du système si elle est disponible, sinon l’anglais ; le changement dans les Réglages est immédiat, aide comprise. Les menus et fenêtres propres à l’éditeur de code (menu contextuel, recherche, aperçus, infobulles) passent dans la nouvelle langue au prochain démarrage de Baku ; en serbe, les plus rares restent en anglais.',
         },
       ],
     },

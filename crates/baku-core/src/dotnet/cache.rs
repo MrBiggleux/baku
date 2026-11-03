@@ -132,6 +132,11 @@ impl EvaluationCache {
 
     /// Records an evaluation (best effort: a cache that cannot be written is only slower).
     pub fn put(&self, key: &EvaluationKey, project: &EvaluatedProject) {
+        // A failed evaluation (restore not run yet, SDK missing…) is not kept: it reports no
+        // imports, so nothing would invalidate it once the cause is fixed.
+        if project.error.is_some() {
+            return;
+        }
         let text = key.text();
         let entry = Entry {
             format: FORMAT,
@@ -218,6 +223,27 @@ mod tests {
         assert!(cache.get(&key, "x").is_some());
         touch(&project, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
         assert!(cache.get(&key, "x").is_none());
+    }
+
+    #[test]
+    fn never_keeps_a_failed_evaluation() {
+        let work = tempfile::tempdir().unwrap();
+        let cache = EvaluationCache::new(work.path().join("cache"), None);
+        let project = work.path().join("App.csproj");
+        std::fs::write(&project, "<Project />").unwrap();
+        let key = EvaluationKey {
+            project: &project,
+            solution: None,
+            configuration: None,
+            target_framework: None,
+        };
+        let failed = EvaluatedProject {
+            path: "App.csproj".into(),
+            error: Some("project.assets.json not found".into()),
+            ..Default::default()
+        };
+        cache.put(&key, &failed);
+        assert!(cache.get(&key, "App.csproj").is_none());
     }
 
     #[test]

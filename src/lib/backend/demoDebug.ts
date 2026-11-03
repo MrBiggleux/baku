@@ -11,6 +11,7 @@
  * a blank line as the adapter does.
  */
 import type {
+  LaunchFile,
   DapBreakpoint,
   DapStackFrame,
   DapVariable,
@@ -20,10 +21,13 @@ import type {
   ProcessInfo,
   SourceBreakpointSpec,
 } from '../types';
-import { demoContent } from './demoFs';
+import { demoContent, demoFs, isFile, setContent } from './demoFs';
+import { demoFilesChanged } from './demoWatch';
+import { demoJsDebug } from './demoJsDebug';
 import { demoLine, emitDemoProcessEvent } from './demoProcess';
 
 const SHOP = '/demo/contoso-shop';
+const LAUNCH_FILE = '.baku/launch.json';
 const CONTROLLER = 'src/Contoso.Shop.Api/Controllers/OrdersController.cs';
 const MAIN_THREAD = 4211;
 const WORKER = 4237;
@@ -58,7 +62,6 @@ interface DemoSession {
 
 const sessions = new Map<string, DemoSession>();
 const listeners = new Set<(event: DebugEvent) => void>();
-let nextId = 1;
 /** netcoredbg is "downloaded" once per page. */
 let installed = false;
 
@@ -440,17 +443,20 @@ const CAPABILITIES = {
 };
 
 export const demoDebug = {
-  async start(tabId: string, config: DebugConfig): Promise<string> {
+  async start(tabId: string, id: string, config: DebugConfig): Promise<string> {
+    // Node.js and the browsers: simulated js-debug (demoJsDebug.ts).
+    if (config.type && config.type !== 'dotnet') return demoJsDebug.start(tabId, id, config, emit);
     await sleep(120);
     if (!installed) {
       // First use: the simulated download of netcoredbg (3.5 MB).
       const total = 3_510_717;
-      emit({ kind: 'download', tabId });
+      emit({ kind: 'download', tabId, sessionId: id });
       for (const part of [0.35, 0.8, 1]) {
         await sleep(180);
         emit({
           kind: 'download',
           tabId,
+          sessionId: id,
           progress: { phase: part < 1 ? 'download' : 'unpack', received: total * part, total },
         });
       }
@@ -458,7 +464,6 @@ export const demoDebug = {
     }
     if (config.request === 'launch' && !config.program?.startsWith('/demo/'))
       throw { code: 'not-found', subject: config.program };
-    const id = `d${nextId++}`;
     const isApi = config.program?.includes('Contoso.Shop.Api') ?? false;
     const controller = isApi ? await demoContent(SHOP, CONTROLLER) : undefined;
     const current: DemoSession = {
@@ -477,7 +482,14 @@ export const demoDebug = {
     sessions.set(id, current);
     for (const file of config.breakpoints)
       await setBreakpoints(current, file.path, file.breakpoints);
-    emit({ kind: 'started', sessionId: id, tabId, capabilities: CAPABILITIES });
+    emit({
+      kind: 'started',
+      sessionId: id,
+      tabId,
+      name: config.name,
+      type: 'dotnet',
+      capabilities: CAPABILITIES,
+    });
     if (config.request === 'attach') {
       emit({
         kind: 'output',
@@ -507,19 +519,23 @@ export const demoDebug = {
   },
 
   async stop(id: string) {
+    if (demoJsDebug.has(id)) return demoJsDebug.stop(id, emit);
     const found = sessions.get(id);
     if (found) end(found, null);
   },
 
   async stopTab(tabId: string) {
+    demoJsDebug.stopTab(tabId, emit);
     for (const found of [...sessions.values()]) if (found.tabId === tabId) end(found, null);
   },
 
   async setBreakpoints(id: string, path: string, breakpoints: SourceBreakpointSpec[]) {
+    if (demoJsDebug.has(id)) return demoJsDebug.setBreakpoints(id, path, breakpoints);
     return { breakpoints: await setBreakpoints(session(id), path, breakpoints) };
   },
 
   async request(id: string, command: string, args: Record<string, unknown>): Promise<unknown> {
+    if (demoJsDebug.has(id)) return demoJsDebug.request(id, command, args, emit);
     const current = session(id);
     await sleep(15);
     const values = () =>
@@ -665,6 +681,27 @@ export const demoDebug = {
       { pid: 1820, name: 'docker', commandLine: 'docker compose up db', dotnet: false },
       { pid: 812, name: 'bash', commandLine: '/bin/bash --login', dotnet: false },
     ];
+  },
+
+  /** `.baku/launch.json` of a demo workspace (Contoso.Shop has one). */
+  async readLaunch(root: string): Promise<LaunchFile> {
+    const text = await demoContent(root, LAUNCH_FILE);
+    if (!text) return { version: 1, configurations: [], compounds: [] };
+    const file = JSON.parse(text) as Partial<LaunchFile>;
+    return {
+      version: 1,
+      configurations: file.configurations ?? [],
+      compounds: file.compounds ?? [],
+    };
+  },
+
+  async writeLaunch(root: string, file: LaunchFile) {
+    const text = `${JSON.stringify(file, null, 2)}\n`;
+    if (!isFile(root, LAUNCH_FILE)) await demoFs.createFile(root, LAUNCH_FILE, text);
+    else {
+      setContent(root, LAUNCH_FILE, text);
+      demoFilesChanged(root, [LAUNCH_FILE], ['.baku']);
+    }
   },
 
   listen(listener: (event: DebugEvent) => void) {

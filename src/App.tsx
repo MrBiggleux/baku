@@ -19,6 +19,7 @@ import { registerDebugCommands } from './lib/debugCommands';
 import { registerProjectCommands } from './lib/projectCommands';
 import { useBreakpoints } from './store/breakpoints';
 import { useDebug } from './store/debug';
+import { useLaunchConfigs } from './store/launchConfigs';
 import { useHelp } from './store/help';
 import { useNewFile } from './store/newFile';
 import { useProjectDialogs } from './store/projectDialogs';
@@ -41,6 +42,7 @@ const RenameDialog = lazy(() => import('./components/editor/RenameDialog'));
 // Debugging (issue #42): the breakpoint editor and the process picker, on first use.
 const BreakpointDialog = lazy(() => import('./components/debug/BreakpointDialog'));
 const AttachDialog = lazy(() => import('./components/debug/AttachDialog'));
+const LaunchConfigDialog = lazy(() => import('./components/debug/LaunchConfigDialog'));
 const HelpDialog = lazy(() =>
   import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
 );
@@ -61,6 +63,7 @@ export function App() {
   const projectDialogsLoaded = useProjectDialogs((s) => s.loaded);
   const editingBreakpoint = useBreakpoints((s) => s.editing !== null);
   const attaching = useDebug((s) => s.attachTab !== null);
+  const editingLaunch = useLaunchConfigs((s) => s.editing !== null);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
@@ -124,6 +127,11 @@ export function App() {
       {attaching && (
         <Suspense fallback={null}>
           <AttachDialog />
+        </Suspense>
+      )}
+      {editingLaunch && (
+        <Suspense fallback={null}>
+          <LaunchConfigDialog />
         </Suspense>
       )}
       {helpLoaded && (

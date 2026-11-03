@@ -106,6 +106,24 @@
           "entry": "netcoredbg.exe"
         }
       }
+    },
+    {
+      "name": "js-debug",
+      "displayName": "vscode-js-debug",
+      "version": "1.140.0",
+      "license": "MIT",
+      "source": "github.com: microsoft/vscode-js-debug releases (js-debug-dap)",
+      "entry": "src/dapDebugServer.js",
+      "nodeRuntime": "20.0",
+      "platforms": {
+        "any": {
+          "url": "https://github.com/microsoft/vscode-js-debug/releases/download/v1.140.0/js-debug-dap-v1.140.0.tar.gz",
+          "sha256": "27dab92937ec1ab35821ae955aac867544fe06a1b6307229049f2d789af10968",
+          "size": 1249709,
+          "archive": "tar-gz",
+          "root": "js-debug"
+        }
+      }
     }
   ]
 }

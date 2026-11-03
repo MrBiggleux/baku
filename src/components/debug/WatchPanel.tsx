@@ -28,6 +28,8 @@ export function WatchPanel() {
   const stopped = session?.status === 'stopped' && session.frameId !== null;
   const generation = session?.generation ?? 0;
   const frameId = session?.frameId ?? null;
+  // Another session focused (a compound one): its own values.
+  const sessionId = session?.id ?? null;
 
   useEffect(() => {
     let alive = true;
@@ -54,7 +56,7 @@ export function WatchPanel() {
     return () => {
       alive = false;
     };
-  }, [watches, stopped, tab.id, generation, frameId, t]);
+  }, [watches, stopped, tab.id, generation, frameId, sessionId, t]);
 
   const set = useCallback(
     (list: string[]) => workspace && useDebug.getState().setWatches(workspace, list),
@@ -124,6 +126,7 @@ export function WatchPanel() {
     <div className="debug-panel">
       {watches.length ? (
         <ValueTree
+          key={sessionId ?? ''}
           tabId={tab.id}
           roots={roots}
           generation={generation}

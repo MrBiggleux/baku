@@ -843,6 +843,15 @@ mod tests {
             );
         }
         assert!(netcoredbg.dotnet_runtime.is_none());
+        // js-debug (#43): one archive for every platform, its DAP server run by Node.js.
+        let js = manifest.get("js-debug").expect("js-debug");
+        let (key, package) = js.package_for("osx-arm64").expect("js-debug");
+        assert_eq!(key, ANY_PLATFORM);
+        assert_eq!(package.archive, ArchiveKind::TarGz);
+        assert_eq!(package.root, "js-debug");
+        assert_eq!(package.sha256.len(), 64);
+        assert_eq!(js.entry, "src/dapDebugServer.js");
+        assert!(js.node_runtime.is_some());
     }
 
     #[test]

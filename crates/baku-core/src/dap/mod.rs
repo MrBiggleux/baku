@@ -9,11 +9,18 @@
 //!   adapter cannot (netcoredbg 3.2), stop (`disconnect`, then the adapter's process tree);
 //! - `manager`: the sessions of every tab;
 //! - `launch`: launch profiles of a project (`Properties/launchSettings.json`);
+//! - `configurations`: the launch configurations of a workspace (`.baku/launch.json`), compound
+//!   ones included (issue #43);
+//! - `js`: vscode-js-debug, the adapter of Node.js and of the browsers (issue #43);
 //! - `processes`: processes of the machine, for "attach to a process".
 //!
 //! The adapter for .NET is netcoredbg (MIT, Samsung), downloaded on first use
 //! (`src-tauri/tools.json`, ADR 0003) and started with `--interpreter=vscode`; never vsdbg,
-//! licensed only for Microsoft's products (docs/licenses.md).
+//! licensed only for Microsoft's products (docs/licenses.md). Node.js, Chrome and Edge are
+//! debugged by vscode-js-debug's standalone DAP server (MIT, Microsoft), downloaded the same
+//! way and run on the system Node.js (ADR 0007): a TCP server where each session is a
+//! connection, the first one spawning child sessions (`startDebugging`) for the processes and
+//! pages it debugs.
 //!
 //! Program output (the adapter's `output` events of category `stdout` / `stderr`) is decoded by
 //! the log engine like a task's (`process::OutputDecoder`) and sent as `ProcessEvent`s whose id
@@ -22,12 +29,16 @@
 //! with absolute paths (the UI maps them to its locations).
 
 mod client;
+pub mod configurations;
+pub mod js;
 pub mod launch;
 mod manager;
 pub mod processes;
 mod session;
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -37,12 +48,60 @@ use crate::process::ProcessEvent;
 use crate::tools::InstallProgress;
 use crate::Error;
 
-pub use client::{DapClient, DapError, DapEvent, PendingRequest};
+pub use client::{DapClient, DapError, DapEvent, PendingRequest, ReverseHandler};
 pub use manager::DebugSessions;
-pub use session::{hit_condition_met, launch_arguments, log_message, AdapterCommand, DebugSession};
+pub use session::{
+    hit_condition_met, launch_arguments, log_message, AdapterCommand, DebugSession, Transport,
+};
 
 /// Name of the .NET debug adapter in `tools.json`.
 pub const NETCOREDBG: &str = "netcoredbg";
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+/// A new session id (`d<n>`): the child sessions of js-debug get theirs from the engine, the
+/// sessions the UI starts bring their own.
+pub fn next_session_id() -> String {
+    format!("d{}", NEXT_ID.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Which debug adapter a session needs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AdapterKind {
+    /// .NET (netcoredbg).
+    #[default]
+    Dotnet,
+    /// Node.js (js-debug `pwa-node`).
+    Node,
+    /// Google Chrome or Chromium (js-debug `pwa-chrome`).
+    Chrome,
+    /// Microsoft Edge (js-debug `pwa-msedge`).
+    Msedge,
+}
+
+impl AdapterKind {
+    /// Debugged by vscode-js-debug.
+    pub fn is_js(self) -> bool {
+        !matches!(self, AdapterKind::Dotnet)
+    }
+
+    /// A browser launched or attached by js-debug.
+    pub fn is_browser(self) -> bool {
+        matches!(self, AdapterKind::Chrome | AdapterKind::Msedge)
+    }
+}
+
+/// Programs a session needs besides its adapter, found by the caller on the machine.
+#[derive(Debug, Clone, Default)]
+pub struct Runtime {
+    /// `dotnet`, to start an `.dll`.
+    pub dotnet: Option<PathBuf>,
+    /// Node.js, the default runtime of a `pwa-node` launch.
+    pub node: Option<PathBuf>,
+    /// Chrome or Edge, for a browser launch.
+    pub browser: Option<PathBuf>,
+}
 
 /// Arguments of netcoredbg: speak DAP on stdio.
 pub fn netcoredbg_args() -> Vec<String> {
@@ -119,15 +178,20 @@ fn yes() -> bool {
     true
 }
 
-/// What to debug, built by the UI from a launch profile or the process picker.
+/// What to debug, built by the UI from a launch profile, a launch configuration of
+/// `.baku/launch.json` or the process picker.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DebugConfig {
     /// Shown in the UI and the adapter's messages (the profile's name).
     pub name: String,
+    /// The adapter (`dotnet` when absent).
+    #[serde(rename = "type", default)]
+    pub kind: AdapterKind,
     #[serde(default)]
     pub request: DebugRequest,
-    /// Launch: the program (an `.dll` is started with `dotnet`).
+    /// Launch: the program (.NET: an `.dll` is started with `dotnet`; Node: the script, absent
+    /// for an npm script).
     #[serde(default)]
     pub program: String,
     #[serde(default)]
@@ -150,9 +214,37 @@ pub struct DebugConfig {
     pub breakpoints: Vec<SourceBreakpoints>,
     #[serde(default)]
     pub function_breakpoints: Vec<FunctionBreakpoint>,
-    /// Exception filters of the adapter (netcoredbg: `all` = thrown, `user-unhandled`).
+    /// Exception filters of the adapter (netcoredbg: `all` = thrown, `user-unhandled`;
+    /// js-debug: `all`, `uncaught`).
     #[serde(default)]
     pub exception_filters: Vec<String>,
+    /// Node: the program that runs the script (`npm` for an npm script; the Node.js Baku found
+    /// when absent). Browser: the browser (the one Baku found when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_executable: Option<String>,
+    /// Node: arguments of the runtime (`run start` for npm); browser: of the browser.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runtime_args: Vec<String>,
+    /// Browser: the page to open (the dev server's `http://localhost:4200`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// Browser: the folder the server serves, for the source maps (the cwd when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub web_root: Option<String>,
+    /// Attach (Node, browser): the inspector's port (9229, 9222).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    /// Attach (Node, browser): the inspector's host (`localhost` when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    /// js-debug: the workspace's root (its `${workspaceFolder}`: where the compiled scripts and
+    /// their source maps are looked for); the cwd when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace_folder: Option<String>,
+    /// Browser launch: wait until the `url`'s server accepts connections (a dev server started
+    /// with it in a compound session) before opening the browser.
+    #[serde(default)]
+    pub wait_for_server: bool,
 }
 
 /// Event sent to the UI (`baku://debug`).
@@ -163,14 +255,23 @@ pub enum DebugEvent {
     #[serde(rename_all = "camelCase")]
     Download {
         tab_id: String,
+        session_id: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         progress: Option<InstallProgress>,
     },
-    /// The program runs (launched or attached), configuration done.
+    /// The program runs (launched or attached), configuration done. A child session of
+    /// js-debug (a Node process, a page) starts the same way, with its parent.
     #[serde(rename_all = "camelCase")]
     Started {
         session_id: String,
         tab_id: String,
+        /// The session that spawned this one (`startDebugging`); absent for those of the UI.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        parent_id: Option<String>,
+        /// Shown in the call stack (a profile, `server.js [4242]`, a page's title).
+        name: String,
+        #[serde(rename = "type")]
+        kind: AdapterKind,
         /// Capabilities of the adapter (`supportsSetVariable`, `exceptionBreakpointFilters`…).
         capabilities: Value,
     },
@@ -285,6 +386,33 @@ mod tests {
                 .unwrap();
         assert_eq!(attach.request, DebugRequest::Attach);
         assert_eq!(attach.process_id, Some(7));
+    }
+
+    #[test]
+    fn child_sessions_and_js_configs_for_the_ui() {
+        let event = DebugEvent::Started {
+            session_id: "d7".into(),
+            tab_id: "t1".into(),
+            parent_id: Some("t1:1".into()),
+            name: "app.js [42]".into(),
+            kind: AdapterKind::Node,
+            capabilities: json!({}),
+        };
+        assert_eq!(
+            serde_json::to_value(event).unwrap(),
+            json!({ "kind": "started", "sessionId": "d7", "tabId": "t1", "parentId": "t1:1",
+                "name": "app.js [42]", "type": "node", "capabilities": {} })
+        );
+        let config: DebugConfig = serde_json::from_value(json!({
+            "name": "Chrome", "type": "msedge", "url": "http://localhost:4200",
+            "webRoot": "/w/web", "waitForServer": true,
+        }))
+        .unwrap();
+        assert_eq!(config.kind, AdapterKind::Msedge);
+        assert!(config.kind.is_browser() && config.kind.is_js());
+        assert!(config.wait_for_server);
+        assert_eq!(config.web_root.as_deref(), Some("/w/web"));
+        assert!(!AdapterKind::Dotnet.is_js());
     }
 
     #[test]

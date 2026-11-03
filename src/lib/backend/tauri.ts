@@ -7,6 +7,7 @@ import type {
   AppInfo,
   CustomTask,
   DapBreakpoint,
+  BrowserInfo,
   DebugEvent,
   DotnetEvaluation,
   DotnetStatus,
@@ -19,6 +20,7 @@ import type {
   FindFilesResult,
   FsEvent,
   InstallOutcome,
+  LaunchFile,
   LaunchProfile,
   LspEvent,
   PackageTasks,
@@ -211,7 +213,8 @@ export const tauriBackend: Backend = {
   },
   importTools: (path) => invoke<string[]>('tools_import', { path }),
   // Debugging (`src-tauri/src/debug.rs`).
-  debugStart: (tabId, config) => invoke<string>('debug_start', { tabId, config }),
+  debugStart: (tabId, sessionId, config) =>
+    invoke<string>('debug_start', { tabId, sessionId, config }),
   debugCancelStart: (tabId) => invoke<void>('debug_cancel_start', { tabId }),
   debugStop: (sessionId) => invoke<void>('debug_stop', { sessionId }),
   debugStopTab: (tabId) => invoke<void>('debug_stop_tab', { tabId }),
@@ -226,6 +229,9 @@ export const tauriBackend: Backend = {
     }),
   launchProfiles: (project) => invoke<LaunchProfile[]>('debug_launch_profiles', { project }),
   listProcesses: () => invoke<ProcessInfo[]>('debug_processes'),
+  readLaunchConfigurations: (root) => invoke<LaunchFile>('debug_launch_read', { root }),
+  writeLaunchConfigurations: (root, file) => invoke<void>('debug_launch_write', { root, file }),
+  listBrowsers: () => invoke<BrowserInfo[]>('debug_browsers'),
   onDebugEvent: (listener) => {
     const stop = listen<DebugEvent>('baku://debug', (event) => listener(event.payload));
     return () => void stop.then((unlisten) => unlisten());

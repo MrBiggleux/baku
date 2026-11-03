@@ -148,3 +148,18 @@ export function moveLines(
 /** Location and line, for people: `OrdersController.cs:45`. */
 export const breakpointLabel = (breakpoint: Breakpoint) =>
   `${breakpoint.path.split('/').pop()}:${breakpoint.line}`;
+
+/**
+ * What the sessions of a tab say about each breakpoint, merged (a compound session: the API's
+ * netcoredbg and the browser's js-debug each answer for their files; a TypeScript breakpoint is
+ * bound when one session bound it). Later sessions win among equals.
+ */
+export function mergeRuntimes(
+  sessions: readonly Record<string, BreakpointRuntime>[],
+): Record<string, BreakpointRuntime> {
+  const out: Record<string, BreakpointRuntime> = {};
+  for (const entries of sessions)
+    for (const [id, runtime] of Object.entries(entries))
+      if (!out[id] || runtime.verified || !out[id].verified) out[id] = runtime;
+  return out;
+}

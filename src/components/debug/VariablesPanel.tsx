@@ -20,6 +20,8 @@ export function VariablesPanel() {
   const stopped = session?.status === 'stopped' && session.frameId !== null;
   const generation = session?.generation ?? 0;
   const frameId = session?.frameId ?? null;
+  // Another session focused (a compound one): its own values.
+  const sessionId = session?.id ?? null;
   const [roots, setRoots] = useState<TreeRoot[]>([]);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function VariablesPanel() {
     return () => {
       alive = false;
     };
-  }, [stopped, tab.id, generation, frameId]);
+  }, [stopped, tab.id, generation, frameId, sessionId]);
 
   const workspace = tab.workspace?.path ?? null;
   const onMenu = useCallback(
@@ -84,6 +86,7 @@ export function VariablesPanel() {
   return (
     <div className="debug-panel">
       <ValueTree
+        key={sessionId ?? ''}
         tabId={tab.id}
         roots={roots}
         generation={generation}

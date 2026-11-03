@@ -1,21 +1,22 @@
 //! A running debug session: the adapter process, the start sequence, the event pump, the
-//! breakpoints that Baku completes itself, and the stop.
+//! breakpoints that Baku completes itself, the child sessions of js-debug, and the stop.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-use super::client::{DapClient, DapError, DapEvent};
+use super::client::{DapClient, DapError, DapEvent, ReverseHandler};
 use super::{
-    DebugConfig, DebugEvent, DebugRequest, DebugSink, OutputSink, SourceBreakpoint,
-    SourceBreakpoints,
+    js, AdapterKind, DebugConfig, DebugEvent, DebugRequest, DebugSink, FunctionBreakpoint,
+    OutputSink, Runtime, SourceBreakpoint, SourceBreakpoints,
 };
 use crate::process::{self, ExitInfo, OutputDecoder, OutputEntry, ProcessEvent};
 use crate::{Error, ErrorCode};
@@ -32,18 +33,37 @@ const CONFIGURATION_TIMEOUT: Duration = Duration::from_secs(20);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// `disconnect` before the adapter is stopped anyway (netcoredbg does not exit by itself).
 const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(3);
+/// js-debug's server prints its port (Node.js starts in ~100 ms; slow disks, antivirus).
+const SERVER_TIMEOUT: Duration = Duration::from_secs(20);
+/// A connection to js-debug's server (local).
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Longest wait before program output is sent to the UI (as the processes' output).
 const FLUSH_EVERY: Duration = Duration::from_millis(50);
 /// Lines of the adapter's stderr kept for error reports.
 const STDERR_LINES: usize = 40;
 
+/// How the adapter speaks DAP.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Transport {
+    /// On its stdin / stdout (netcoredbg).
+    #[default]
+    Stdio,
+    /// As a TCP server on a local port it prints on its stdout (js-debug): each session, the
+    /// first one and its children, is a connection.
+    Server,
+}
+
 /// How to start the adapter.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct AdapterCommand {
-    /// Name in the errors (`netcoredbg`).
+    /// Name in the errors (`netcoredbg`, `js-debug`).
     pub name: String,
     pub program: PathBuf,
     pub args: Vec<String>,
+    pub transport: Transport,
+    /// Added to the adapter's environment (js-debug: `PATH` with the folder of Node.js, for
+    /// `npm`).
+    pub env: Vec<(String, String)>,
 }
 
 /// Arguments of `launch` / `attach` for netcoredbg (`type: coreclr`, as VS Code's C# extension
@@ -179,6 +199,84 @@ enum Decision {
     },
 }
 
+/// What a session starts: its `launch` / `attach`, and what is sent before
+/// `configurationDone`.
+#[derive(Debug, Clone)]
+struct Plan {
+    /// `adapterID` of `initialize` (`coreclr`, `pwa-node`…).
+    adapter_id: String,
+    /// `launch` or `attach`.
+    command: String,
+    arguments: Value,
+    /// `disconnect` ends the program (a launch); an attached one is only detached.
+    terminate: bool,
+    breakpoints: Vec<SourceBreakpoints>,
+    function_breakpoints: Vec<FunctionBreakpoint>,
+    exception_filters: Vec<String>,
+    /// The adapter may ask for child sessions (`startDebugging`: js-debug).
+    children: bool,
+}
+
+impl Plan {
+    fn of(config: &DebugConfig, runtime: &Runtime) -> Self {
+        let attach = config.request == DebugRequest::Attach;
+        let (adapter_id, arguments) = if config.kind.is_js() {
+            (
+                js::adapter_type(config.kind).to_owned(),
+                js::launch_arguments(config, runtime),
+            )
+        } else {
+            (
+                "coreclr".to_owned(),
+                launch_arguments(config, runtime.dotnet.as_deref()),
+            )
+        };
+        Self {
+            adapter_id,
+            command: if attach { "attach" } else { "launch" }.into(),
+            arguments,
+            terminate: !attach,
+            breakpoints: config.breakpoints.clone(),
+            function_breakpoints: config.function_breakpoints.clone(),
+            exception_filters: config.exception_filters.clone(),
+            children: config.kind.is_js(),
+        }
+    }
+}
+
+/// Who a session is.
+struct Identity<'a> {
+    id: &'a str,
+    tab_id: &'a str,
+    /// The adapter, in the errors (`netcoredbg`).
+    adapter: &'a str,
+    /// Shown in the UI (the profile, a page's title).
+    title: &'a str,
+}
+
+/// Where a session stands among the others.
+#[derive(Debug, Clone)]
+struct Link {
+    parent_id: Option<String>,
+    /// Id of its program output: its own, or its root's for a child session (the UI shows the
+    /// output of a compound member in one channel).
+    output_id: String,
+    kind: AdapterKind,
+    /// js-debug's server, where the child sessions connect.
+    server: Option<SocketAddr>,
+}
+
+/// The sessions by id (the manager's): child sessions register themselves.
+pub(crate) type Registry = Arc<Mutex<HashMap<String, Arc<DebugSession>>>>;
+
+/// Where a session sends what happens.
+#[derive(Clone)]
+pub(crate) struct Hooks {
+    pub debug: DebugSink,
+    pub output: OutputSink,
+    pub registry: Option<Registry>,
+}
+
 /// The adapter process.
 struct Adapter {
     pid: u32,
@@ -187,17 +285,42 @@ struct Adapter {
     stderr: Arc<Mutex<VecDeque<String>>>,
 }
 
+/// Breakpoints and exception filters last sent: a child session starts with them.
+#[derive(Default)]
+struct Current {
+    breakpoints: BTreeMap<String, Vec<SourceBreakpoint>>,
+    filters: Vec<String>,
+}
+
+type Waiting = (mpsc::Receiver<DapEvent>, Vec<DapEvent>);
+/// The two ends of a connection to the adapter, and the server's address (js-debug).
+type Connection = (
+    Box<dyn Write + Send>,
+    Box<dyn Read + Send>,
+    Option<SocketAddr>,
+);
+
 pub struct DebugSession {
     pub id: String,
     pub tab_id: String,
+    /// The session that spawned this one (js-debug's `startDebugging`).
+    pub parent_id: Option<String>,
+    pub kind: AdapterKind,
     /// Capabilities of the adapter (`initialize` answer).
     pub capabilities: Value,
+    /// The adapter's name, in the errors.
     name: String,
+    title: String,
     client: Arc<DapClient>,
-    attach: bool,
+    terminate: bool,
     adapter: Option<Adapter>,
+    output_id: String,
+    server: Option<SocketAddr>,
+    adapter_id: String,
     /// Breakpoints with a hit count or a log message, by file (`path_key`).
     emulated: Mutex<HashMap<String, Vec<Emulated>>>,
+    current: Mutex<Current>,
+    children: Mutex<Vec<Arc<DebugSession>>>,
     /// `continued` events of the resumes done by Baku itself (not shown).
     silent_resumes: AtomicUsize,
     stopping: AtomicBool,
@@ -207,6 +330,9 @@ pub struct DebugSession {
     started: Instant,
     debug: DebugSink,
     output: OutputSink,
+    registry: Option<Registry>,
+    /// The adapter's events until `run` starts the pump.
+    waiting: Mutex<Option<Waiting>>,
     /// Called once when the session ends (the manager forgets it).
     on_end: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
@@ -215,18 +341,43 @@ fn flag(value: &Value, name: &str) -> bool {
     value.get(name).and_then(Value::as_bool).unwrap_or(false)
 }
 
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Keeps the last lines of a stream of the adapter (error reports), logged at debug level.
+fn keep_lines(
+    name: String,
+    stream: impl Read + Send + 'static,
+    tail: Arc<Mutex<VecDeque<String>>>,
+    mut on_line: impl FnMut(&str) + Send + 'static,
+) {
+    let _ = std::thread::Builder::new()
+        .name("dap-adapter-output".into())
+        .spawn(move || {
+            for line in BufReader::new(stream).lines().map_while(Result::ok) {
+                log::debug!("{name}: {line}");
+                on_line(&line);
+                let mut lines = lock(&tail);
+                if lines.len() == STDERR_LINES {
+                    lines.pop_front();
+                }
+                lines.push_back(line);
+            }
+        });
+}
+
 impl DebugSession {
     /// Starts the adapter in its own process group (stopping the session stops the program it
-    /// launched too), then runs the start sequence. `dotnet` starts an `.dll` program.
-    #[allow(clippy::too_many_arguments)]
-    pub fn start(
+    /// launched too), connects to it (its stdio, or js-debug's server), then runs the start
+    /// sequence. `run` then announces the session and reads its events.
+    pub(crate) fn start(
         id: &str,
         tab_id: &str,
         adapter: &AdapterCommand,
         config: &DebugConfig,
-        dotnet: Option<&Path>,
-        debug: DebugSink,
-        output: OutputSink,
+        runtime: &Runtime,
+        hooks: Hooks,
         on_end: Box<dyn FnOnce() + Send>,
     ) -> Result<Arc<Self>, Error> {
         let failed = |detail: &dyn std::fmt::Display| {
@@ -234,10 +385,16 @@ impl DebugSession {
                 .subject(&adapter.name)
                 .detail(detail)
         };
+        let server = adapter.transport == Transport::Server;
         let mut command = Command::new(&adapter.program);
         command
             .args(&adapter.args)
-            .stdin(Stdio::piped())
+            .envs(adapter.env.iter().map(|(k, v)| (k, v)))
+            .stdin(if server {
+                Stdio::null()
+            } else {
+                Stdio::piped()
+            })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         if Path::new(&config.cwd).is_dir() {
@@ -247,28 +404,14 @@ impl DebugSession {
         let mut child = command.spawn().map_err(|e| failed(&e))?;
         let pid = child.id();
         let done = Arc::new(AtomicBool::new(false));
-        let (Some(stdin), Some(stdout), Some(stderr)) =
+        let (stdin, Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
             let _ = child.kill();
             return Err(failed(&"pipes unavailable"));
         };
         let tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
-        let lines = tail.clone();
-        let name = adapter.name.clone();
-        let _ = std::thread::Builder::new()
-            .name("dap-stderr".into())
-            .spawn(move || {
-                for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                    log::debug!("{name}: {line}");
-                    if let Ok(mut lines) = lines.lock() {
-                        if lines.len() == STDERR_LINES {
-                            lines.pop_front();
-                        }
-                        lines.push_back(line);
-                    }
-                }
-            });
+        keep_lines(adapter.name.clone(), stderr, tail.clone(), |_| {});
         let exited = done.clone();
         let _ = std::thread::Builder::new()
             .name("dap-waiter".into())
@@ -276,63 +419,117 @@ impl DebugSession {
                 let _ = child.wait();
                 exited.store(true, Ordering::SeqCst);
             });
+        let stop = |error: Error| {
+            process::kill_tree(pid, done.clone());
+            let stderr: Vec<String> = lock(&tail).iter().cloned().collect();
+            if stderr.is_empty() {
+                return error;
+            }
+            let mut error = error;
+            let detail = error.detail.take().unwrap_or_default();
+            error.detail(format!("{detail}\n{}", stderr.join("\n")))
+        };
+        let connection: Result<Connection, Error> = if server {
+            // js-debug: `Debug server listening at 127.0.0.1:<port>`, then a connection.
+            let (found, address) = mpsc::channel();
+            keep_lines(adapter.name.clone(), stdout, tail.clone(), move |line| {
+                if let Some(found_address) = js::listening_address(line) {
+                    let _ = found.send(found_address);
+                }
+            });
+            address
+                .recv_timeout(SERVER_TIMEOUT)
+                .map_err(|_| failed(&"the debug server did not start"))
+                .and_then(|address| {
+                    let stream = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT)
+                        .map_err(|e| failed(&e))?;
+                    let _ = stream.set_nodelay(true);
+                    let writer = stream.try_clone().map_err(|e| failed(&e))?;
+                    Ok((
+                        Box::new(writer) as Box<dyn Write + Send>,
+                        Box::new(stream) as Box<dyn Read + Send>,
+                        Some(address),
+                    ))
+                })
+        } else {
+            match stdin {
+                Some(stdin) => Ok((
+                    Box::new(stdin) as Box<dyn Write + Send>,
+                    Box::new(stdout) as Box<dyn Read + Send>,
+                    None,
+                )),
+                None => Err(failed(&"pipes unavailable")),
+            }
+        };
+        let (writer, reader, address) = connection.map_err(stop)?;
         let process = Adapter {
             pid,
             done: done.clone(),
             stderr: tail.clone(),
         };
         let result = Self::connect(
-            id,
-            tab_id,
-            &adapter.name,
-            Box::new(stdin),
-            Box::new(stdout),
+            Identity {
+                id,
+                tab_id,
+                adapter: &adapter.name,
+                title: &config.name,
+            },
+            writer,
+            reader,
             Some(process),
-            config,
-            dotnet,
-            debug,
-            output,
+            &Plan::of(config, runtime),
+            Link {
+                parent_id: None,
+                output_id: id.to_owned(),
+                kind: config.kind,
+                server: address,
+            },
+            hooks,
             on_end,
         );
-        if let Err(error) = &result {
+        result.map_err(|error| {
             log::warn!("debug session {id} failed to start: {error:?}");
-            process::kill_tree(pid, done);
-            let stderr: Vec<String> = tail
-                .lock()
-                .map(|t| t.iter().cloned().collect())
-                .unwrap_or_default();
-            if !stderr.is_empty() {
-                let mut error = error.clone();
-                let detail = error.detail.take().unwrap_or_default();
-                return Err(error.detail(format!("{detail}\n{}", stderr.join("\n"))));
-            }
-        }
-        result
+            stop(error)
+        })
     }
 
     /// The start sequence over a connected adapter: `initialize`, `launch` / `attach`, the
     /// `initialized` event, breakpoints and exception filters, `configurationDone`, the answer
-    /// of `launch` / `attach`; then the event pump runs.
+    /// of `launch` / `attach`. Child sessions asked for meanwhile start on their own thread.
     #[allow(clippy::too_many_arguments)]
     fn connect(
-        id: &str,
-        tab_id: &str,
-        name: &str,
+        who: Identity<'_>,
         writer: Box<dyn Write + Send>,
         reader: Box<dyn Read + Send>,
         adapter: Option<Adapter>,
-        config: &DebugConfig,
-        dotnet: Option<&Path>,
-        debug: DebugSink,
-        output: OutputSink,
+        plan: &Plan,
+        link: Link,
+        hooks: Hooks,
         on_end: Box<dyn FnOnce() + Send>,
     ) -> Result<Arc<Self>, Error> {
+        let Identity {
+            id,
+            tab_id,
+            adapter: name,
+            title,
+        } = who;
         let failed = |detail: &dyn std::fmt::Display| {
             Error::new(ErrorCode::DebugFailed)
                 .subject(name)
                 .detail(detail)
         };
-        let (client, events) = DapClient::new(writer, reader, &format!("dap-{id}"));
+        // `startDebugging` (js-debug): answered at once, the child started by another thread.
+        let (spawn, spawned) = mpsc::channel::<Value>();
+        let reverse: Option<ReverseHandler> = plan.children.then(|| {
+            Box::new(move |command: &str, arguments: &Value| {
+                (command == "startDebugging").then(|| {
+                    let _ = spawn.send(arguments.clone());
+                    json!({})
+                })
+            }) as ReverseHandler
+        });
+        let (client, events) =
+            DapClient::with_reverse(writer, reader, &format!("dap-{id}"), reverse);
         let client = Arc::new(client);
         let capabilities = client
             .request(
@@ -340,7 +537,7 @@ impl DebugSession {
                 json!({
                     "clientID": "baku",
                     "clientName": "Baku",
-                    "adapterID": "coreclr",
+                    "adapterID": plan.adapter_id,
                     "locale": "en",
                     "linesStartAt1": true,
                     "columnsStartAt1": true,
@@ -348,6 +545,7 @@ impl DebugSession {
                     "supportsVariableType": true,
                     "supportsVariablePaging": false,
                     "supportsRunInTerminalRequest": false,
+                    "supportsStartDebuggingRequest": plan.children,
                     "supportsProgressReporting": false,
                     "supportsInvalidatedEvent": false,
                 }),
@@ -355,12 +553,8 @@ impl DebugSession {
             )
             .map_err(|e| failed(&e))?;
         client.set_cancellable(flag(&capabilities, "supportsCancelRequest"));
-        let attach = config.request == DebugRequest::Attach;
         let launch = client
-            .send(
-                if attach { "attach" } else { "launch" },
-                launch_arguments(config, dotnet),
-            )
+            .send(&plan.command, plan.arguments.clone())
             .map_err(|e| failed(&e))?;
 
         // `initialized`: the adapter accepts the configuration. Events before it are replayed
@@ -386,63 +580,226 @@ impl DebugSession {
         let session = Arc::new(Self {
             id: id.to_owned(),
             tab_id: tab_id.to_owned(),
+            parent_id: link.parent_id,
+            kind: link.kind,
             capabilities: capabilities.clone(),
             name: name.to_owned(),
+            title: title.to_owned(),
             client: client.clone(),
-            attach,
+            terminate: plan.terminate,
             adapter,
+            output_id: link.output_id,
+            server: link.server,
+            adapter_id: plan.adapter_id.clone(),
             emulated: Mutex::default(),
+            current: Mutex::default(),
+            children: Mutex::default(),
             silent_resumes: AtomicUsize::new(0),
             stopping: AtomicBool::new(false),
             shut: AtomicBool::new(false),
             ended: AtomicBool::new(false),
             exit_code: Mutex::new(None),
             started: Instant::now(),
-            debug,
-            output,
+            debug: hooks.debug,
+            output: hooks.output,
+            registry: hooks.registry,
+            waiting: Mutex::new(Some((events, early))),
             on_end: Mutex::new(Some(on_end)),
         });
-        for file in &config.breakpoints {
+        if plan.children {
+            // Weak: the thread ends with the connection (the handler's sender goes with it).
+            let parent = Arc::downgrade(&session);
+            std::thread::Builder::new()
+                .name(format!("dap-{id}-children"))
+                .spawn(move || {
+                    for arguments in spawned {
+                        match parent.upgrade() {
+                            Some(parent) => parent.spawn_child(arguments),
+                            None => break,
+                        }
+                    }
+                })
+                .map_err(|e| failed(&e))?;
+        }
+        session.lock_filters(&plan.exception_filters);
+        for file in &plan.breakpoints {
             // A file the adapter refuses does not prevent the session.
             if let Err(e) = session.set_breakpoints(&file.path, &file.breakpoints) {
                 log::warn!("breakpoints of {}: {e:?}", file.path);
             }
         }
-        if !config.function_breakpoints.is_empty()
+        if !plan.function_breakpoints.is_empty()
             && flag(&capabilities, "supportsFunctionBreakpoints")
         {
             let _ = session.request(
                 "setFunctionBreakpoints",
-                json!({ "breakpoints": config.function_breakpoints }),
+                json!({ "breakpoints": plan.function_breakpoints }),
                 None,
             );
         }
         let _ = session.request(
             "setExceptionBreakpoints",
-            json!({ "filters": config.exception_filters }),
+            json!({ "filters": plan.exception_filters }),
             None,
         );
         if flag(&capabilities, "supportsConfigurationDoneRequest") {
-            client
-                .request("configurationDone", json!({}), CONFIGURATION_TIMEOUT)
-                .map_err(|e| failed(&e))?;
+            if let Err(e) = client.request("configurationDone", json!({}), CONFIGURATION_TIMEOUT) {
+                session.stopping.store(true, Ordering::SeqCst);
+                session.shutdown();
+                return Err(failed(&e));
+            }
         }
         if let Err(e) = client.wait(launch, LAUNCH_TIMEOUT, None) {
             session.stopping.store(true, Ordering::SeqCst);
             session.shutdown();
             return Err(failed(&e));
         }
-        (session.debug)(DebugEvent::Started {
-            session_id: id.to_owned(),
-            tab_id: tab_id.to_owned(),
-            capabilities,
-        });
-        let pump = session.clone();
-        std::thread::Builder::new()
-            .name(format!("dap-{id}-events"))
-            .spawn(move || pump.pump(events, early))
-            .map_err(|e| failed(&e))?;
         Ok(session)
+    }
+
+    /// Announces the session (`Started`) and reads its events until it ends. Called once it is
+    /// registered, so that the UI's first requests find it.
+    pub(crate) fn run(self: &Arc<Self>) {
+        let Some((events, early)) = lock(&self.waiting).take() else {
+            return;
+        };
+        self.emit(DebugEvent::Started {
+            session_id: self.id.clone(),
+            tab_id: self.tab_id.clone(),
+            parent_id: self.parent_id.clone(),
+            name: self.title.clone(),
+            kind: self.kind,
+            capabilities: self.capabilities.clone(),
+        });
+        let pump = self.clone();
+        let spawned = std::thread::Builder::new()
+            .name(format!("dap-{}-events", self.id))
+            .spawn(move || pump.pump(events, early));
+        if spawned.is_err() {
+            self.stop();
+        }
+    }
+
+    fn hooks(&self) -> Hooks {
+        Hooks {
+            debug: self.debug.clone(),
+            output: self.output.clone(),
+            registry: self.registry.clone(),
+        }
+    }
+
+    /// A child session asked by js-debug (`startDebugging` with its `configuration`): a new
+    /// connection to the server, the start sequence with the breakpoints of this session.
+    fn spawn_child(self: &Arc<Self>, arguments: Value) {
+        if self.stopping.load(Ordering::SeqCst) || self.is_ended() {
+            return;
+        }
+        let Some(server) = self.server else {
+            return;
+        };
+        let configuration = arguments
+            .get("configuration")
+            .cloned()
+            .unwrap_or_else(|| json!({}));
+        let command = match arguments.get("request").and_then(Value::as_str) {
+            Some("attach") => "attach",
+            _ => "launch",
+        };
+        let title = configuration
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|n| !n.is_empty())
+            .unwrap_or(&self.title)
+            .to_owned();
+        let (breakpoints, filters) = {
+            let current = lock(&self.current);
+            (
+                current
+                    .breakpoints
+                    .iter()
+                    .map(|(path, breakpoints)| SourceBreakpoints {
+                        path: path.clone(),
+                        breakpoints: breakpoints.clone(),
+                    })
+                    .collect(),
+                current.filters.clone(),
+            )
+        };
+        let plan = Plan {
+            adapter_id: self.adapter_id.clone(),
+            command: command.into(),
+            arguments: configuration,
+            terminate: self.terminate,
+            breakpoints,
+            function_breakpoints: Vec::new(),
+            exception_filters: filters,
+            children: true,
+        };
+        let id = super::next_session_id();
+        let report = |error: &dyn std::fmt::Display| {
+            log::warn!("child session {title} of {}: {error}", self.id);
+            self.emit(DebugEvent::Output {
+                session_id: self.id.clone(),
+                tab_id: self.tab_id.clone(),
+                category: "important".into(),
+                output: format!("{title}: {error}\n"),
+            });
+        };
+        let stream = match TcpStream::connect_timeout(&server, CONNECT_TIMEOUT) {
+            Ok(stream) => stream,
+            Err(e) => return report(&e),
+        };
+        let _ = stream.set_nodelay(true);
+        let writer = match stream.try_clone() {
+            Ok(writer) => writer,
+            Err(e) => return report(&e),
+        };
+        let registry = self.registry.clone();
+        let parent = Arc::downgrade(self);
+        let forget = id.clone();
+        let on_end = Box::new(move || {
+            if let Some(registry) = &registry {
+                lock(registry).remove(&forget);
+            }
+            if let Some(parent) = parent.upgrade() {
+                lock(&parent.children).retain(|c| c.id != forget);
+            }
+        });
+        let child = Self::connect(
+            Identity {
+                id: &id,
+                tab_id: &self.tab_id,
+                adapter: &self.name,
+                title: &title,
+            },
+            Box::new(writer),
+            Box::new(stream),
+            None,
+            &plan,
+            Link {
+                parent_id: Some(self.id.clone()),
+                output_id: self.output_id.clone(),
+                kind: self.kind,
+                server: Some(server),
+            },
+            self.hooks(),
+            on_end,
+        );
+        match child {
+            Ok(child) => {
+                if let Some(registry) = &self.registry {
+                    lock(registry).insert(id, child.clone());
+                }
+                lock(&self.children).push(child.clone());
+                // Stopped meanwhile: the child goes too.
+                if self.stopping.load(Ordering::SeqCst) {
+                    child.stop();
+                } else {
+                    child.run();
+                }
+            }
+            Err(error) => report(&error),
+        }
     }
 
     fn fail(&self, command: &str, error: DapError) -> Error {
@@ -458,6 +815,10 @@ impl DebugSession {
         }
     }
 
+    fn lock_filters(&self, filters: &[String]) {
+        lock(&self.current).filters = filters.to_vec();
+    }
+
     /// A request of the UI (`stackTrace`, `evaluate`…); its body as it is.
     pub fn request(
         &self,
@@ -465,6 +826,16 @@ impl DebugSession {
         arguments: Value,
         cancel: Option<&AtomicBool>,
     ) -> Result<Value, Error> {
+        if command == "setExceptionBreakpoints" {
+            // Kept for the child sessions to come.
+            if let Some(filters) = arguments.get("filters").and_then(Value::as_array) {
+                let filters: Vec<String> = filters
+                    .iter()
+                    .filter_map(|f| f.as_str().map(str::to_owned))
+                    .collect();
+                self.lock_filters(&filters);
+            }
+        }
         let pending = self
             .client
             .send(command, arguments)
@@ -482,6 +853,16 @@ impl DebugSession {
         path: &str,
         breakpoints: &[SourceBreakpoint],
     ) -> Result<Value, Error> {
+        {
+            let mut current = lock(&self.current);
+            if breakpoints.is_empty() {
+                current.breakpoints.remove(path);
+            } else {
+                current
+                    .breakpoints
+                    .insert(path.to_owned(), breakpoints.to_vec());
+            }
+        }
         let hits_native = flag(&self.capabilities, "supportsHitConditionalBreakpoints");
         let logs_native = flag(&self.capabilities, "supportsLogPoints");
         let sent: Vec<Value> = breakpoints
@@ -526,7 +907,7 @@ impl DebugSession {
             .cloned()
             .unwrap_or_default();
         let key = path_key(path);
-        let mut emulated = self.emulated.lock().unwrap_or_else(|e| e.into_inner());
+        let mut emulated = lock(&self.emulated);
         let previous = emulated.remove(&key).unwrap_or_default();
         let mut kept = Vec::new();
         for (index, breakpoint) in breakpoints.iter().enumerate() {
@@ -574,7 +955,7 @@ impl DebugSession {
 
     /// What to do with a stop at a breakpoint: Baku's hit counts and logpoints.
     fn decide(&self, thread_id: Option<i64>) -> Decision {
-        if self.emulated.lock().map(|e| e.is_empty()).unwrap_or(true) {
+        if lock(&self.emulated).is_empty() {
             return Decision::Stop;
         }
         let Some(thread_id) = thread_id else {
@@ -597,7 +978,7 @@ impl DebugSession {
         ) else {
             return Decision::Stop;
         };
-        let mut emulated = self.emulated.lock().unwrap_or_else(|e| e.into_inner());
+        let mut emulated = lock(&self.emulated);
         let Some(breakpoint) = emulated
             .get_mut(&path_key(path))
             .and_then(|list| list.iter_mut().find(|b| b.line == line))
@@ -639,7 +1020,7 @@ impl DebugSession {
     fn flush_output(&self, pending: &mut Vec<OutputEntry>) {
         if !pending.is_empty() {
             (self.output)(ProcessEvent::Output {
-                id: self.id.clone(),
+                id: self.output_id.clone(),
                 entries: std::mem::take(pending),
             });
         }
@@ -780,8 +1161,7 @@ impl DebugSession {
                         breakpoint.get("id").and_then(Value::as_i64),
                         breakpoint.get("line").and_then(Value::as_i64),
                     ) {
-                        let mut emulated = self.emulated.lock().unwrap_or_else(|e| e.into_inner());
-                        for b in emulated.values_mut().flatten() {
+                        for b in lock(&self.emulated).values_mut().flatten() {
                             if b.id == Some(bp_id) {
                                 b.line = line;
                             }
@@ -805,9 +1185,7 @@ impl DebugSession {
                     }
                 }
                 "exited" => {
-                    if let Ok(mut code) = self.exit_code.lock() {
-                        *code = body.get("exitCode").and_then(Value::as_i64);
-                    }
+                    *lock(&self.exit_code) = body.get("exitCode").and_then(Value::as_i64);
                 }
                 "terminated" => {
                     terminated = true;
@@ -820,16 +1198,14 @@ impl DebugSession {
             pending.extend(decoder.flush());
         }
         self.flush_output(&mut pending);
-        let error = (!terminated && !self.stopping.load(Ordering::SeqCst)).then(|| {
+        // A child connection closed by js-debug is the end of its target, not a failure.
+        let failed =
+            !terminated && !self.stopping.load(Ordering::SeqCst) && self.parent_id.is_none();
+        let error = failed.then(|| {
             let stderr = self
                 .adapter
                 .as_ref()
-                .and_then(|a| {
-                    a.stderr
-                        .lock()
-                        .ok()
-                        .map(|t| t.iter().cloned().collect::<Vec<_>>())
-                })
+                .map(|a| lock(&a.stderr).iter().cloned().collect::<Vec<_>>())
                 .unwrap_or_default();
             Error::new(ErrorCode::DebugFailed)
                 .subject(&self.name)
@@ -847,15 +1223,18 @@ impl DebugSession {
         if self.ended.swap(true, Ordering::SeqCst) {
             return;
         }
-        let exit_code = self.exit_code.lock().ok().and_then(|c| *c);
-        (self.output)(ProcessEvent::Exit {
-            id: self.id.clone(),
-            exit: ExitInfo {
-                code: exit_code.map(|c| c as i32),
-                killed: self.stopping.load(Ordering::SeqCst),
-                duration_ms: self.started.elapsed().as_millis() as u64,
-            },
-        });
+        let exit_code = *lock(&self.exit_code);
+        // The output channel is the root's: it ends with it.
+        if self.parent_id.is_none() {
+            (self.output)(ProcessEvent::Exit {
+                id: self.output_id.clone(),
+                exit: ExitInfo {
+                    code: exit_code.map(|c| c as i32),
+                    killed: self.stopping.load(Ordering::SeqCst),
+                    duration_ms: self.started.elapsed().as_millis() as u64,
+                },
+            });
+        }
         self.emit(DebugEvent::Ended {
             session_id: self.id.clone(),
             tab_id: self.tab_id.clone(),
@@ -863,21 +1242,26 @@ impl DebugSession {
             error,
         });
         self.shutdown();
-        if let Some(on_end) = self.on_end.lock().ok().and_then(|mut f| f.take()) {
+        if let Some(on_end) = lock(&self.on_end).take() {
             on_end();
         }
     }
 
-    /// `disconnect` (the program launched is terminated, an attached one only detached), then
-    /// the adapter's process tree is stopped: netcoredbg does not exit by itself.
+    /// The child sessions first, then `disconnect` (the program launched is terminated, an
+    /// attached one only detached), then the adapter's process tree is stopped: netcoredbg does
+    /// not exit by itself, js-debug's server serves until it is stopped.
     fn shutdown(&self) {
         if self.shut.swap(true, Ordering::SeqCst) {
             return;
         }
+        let children = std::mem::take(&mut *lock(&self.children));
+        for child in children {
+            child.stop();
+        }
         if !self.client.is_closed() {
             let _ = self.client.request(
                 "disconnect",
-                json!({ "restart": false, "terminateDebuggee": !self.attach }),
+                json!({ "restart": false, "terminateDebuggee": self.terminate }),
                 DISCONNECT_TIMEOUT,
             );
         }
@@ -888,7 +1272,7 @@ impl DebugSession {
         }
     }
 
-    /// Stops the session (the user, or its tab closed); `Ended` follows.
+    /// Stops the session (the user, or its tab closed) and its children; `Ended` follows.
     pub fn stop(&self) {
         self.stopping.store(true, Ordering::SeqCst);
         self.shutdown();
@@ -899,9 +1283,14 @@ impl DebugSession {
         self.ended.load(Ordering::SeqCst)
     }
 
-    /// Process id of the adapter.
+    /// Process id of the adapter (js-debug's server for its child sessions: none).
     pub fn adapter_pid(&self) -> Option<u32> {
         self.adapter.as_ref().map(|a| a.pid)
+    }
+
+    /// Ids of the running child sessions.
+    pub fn children(&self) -> Vec<String> {
+        lock(&self.children).iter().map(|c| c.id.clone()).collect()
     }
 }
 
@@ -909,7 +1298,6 @@ impl DebugSession {
 mod tests {
     use super::super::client::tests::{pipe, FakeAdapter};
     use super::*;
-    use crate::dap::FunctionBreakpoint;
 
     #[test]
     fn hit_conditions() {
@@ -983,6 +1371,44 @@ mod tests {
         assert_eq!(attach["processId"], 4242);
     }
 
+    /// A session over pipes (no adapter process), started and announced as the manager does.
+    fn connect_fake(
+        id: &str,
+        config: &DebugConfig,
+        writer: Box<dyn Write + Send>,
+        reader: Box<dyn Read + Send>,
+        debug: DebugSink,
+        output: OutputSink,
+        on_end: Box<dyn FnOnce() + Send>,
+    ) -> Result<Arc<DebugSession>, Error> {
+        let session = DebugSession::connect(
+            Identity {
+                id,
+                tab_id: "t1",
+                adapter: "fake",
+                title: &config.name,
+            },
+            writer,
+            reader,
+            None,
+            &Plan::of(config, &Runtime::default()),
+            Link {
+                parent_id: None,
+                output_id: id.to_owned(),
+                kind: config.kind,
+                server: None,
+            },
+            Hooks {
+                debug,
+                output,
+                registry: None,
+            },
+            on_end,
+        )?;
+        session.run();
+        Ok(session)
+    }
+
     /// A scripted adapter: answers the start sequence, then plays `script` with the requests of
     /// the session.
     struct Harness {
@@ -1048,15 +1474,11 @@ mod tests {
         let output: Arc<Mutex<Vec<ProcessEvent>>> = Arc::default();
         let ended = Arc::new(AtomicBool::new(false));
         let (e, o, d) = (events.clone(), output.clone(), ended.clone());
-        let session = DebugSession::connect(
+        let session = connect_fake(
             "d1",
-            "t1",
-            "fake",
+            &config,
             Box::new(client_out),
             Box::new(client_in),
-            None,
-            &config,
-            None,
             Arc::new(move |event| e.lock().unwrap().push(event)),
             Arc::new(move |event| o.lock().unwrap().push(event)),
             Box::new(move || d.store(true, Ordering::SeqCst)),
@@ -1290,15 +1712,11 @@ mod tests {
                 }
             }
         });
-        let session = DebugSession::connect(
+        let session = connect_fake(
             "d2",
-            "t1",
-            "fake",
+            &config,
             Box::new(client_out),
             Box::new(client_in),
-            None,
-            &config,
-            None,
             Arc::new(|_| {}),
             Arc::new(|_| {}),
             Box::new(|| {}),
@@ -1325,5 +1743,232 @@ mod tests {
         drop(seen);
         session.stop();
         assert!(session.is_ended());
+    }
+
+    /// js-debug's side of a TCP connection.
+    struct TcpAdapter {
+        input: BufReader<TcpStream>,
+        output: TcpStream,
+        seq: i64,
+    }
+
+    impl TcpAdapter {
+        fn new(stream: TcpStream) -> Self {
+            Self {
+                input: BufReader::new(stream.try_clone().unwrap()),
+                output: stream,
+                seq: 0,
+            }
+        }
+        fn read(&mut self) -> Option<Value> {
+            let body = crate::dotnet::rpc::read_frame(&mut self.input).ok()??;
+            serde_json::from_slice(&body).ok()
+        }
+        fn write(&mut self, mut message: Value) {
+            self.seq += 1;
+            message["seq"] = json!(self.seq);
+            let body = serde_json::to_vec(&message).unwrap();
+            let _ = crate::dotnet::rpc::write_frame(&mut self.output, &body);
+        }
+        fn respond(&mut self, request: &Value, body: Value) {
+            self.write(json!({
+                "type": "response", "request_seq": request["seq"], "command": request["command"],
+                "success": true, "body": body,
+            }));
+        }
+        /// The start sequence until `configurationDone`; returns `launch` (not answered) and
+        /// the `setBreakpoints` received.
+        fn configure(&mut self) -> (Value, Vec<Value>) {
+            let initialize = self.read().unwrap();
+            assert_eq!(initialize["command"], "initialize");
+            assert_eq!(initialize["arguments"]["adapterID"], "pwa-node");
+            assert_eq!(
+                initialize["arguments"]["supportsStartDebuggingRequest"],
+                true
+            );
+            self.respond(
+                &initialize,
+                json!({ "supportsConfigurationDoneRequest": true, "supportsLogPoints": true,
+                    "supportsHitConditionalBreakpoints": true }),
+            );
+            self.write(json!({ "type": "event", "event": "initialized" }));
+            let launch = self.read().unwrap();
+            let mut breakpoints = Vec::new();
+            loop {
+                let request = self.read().unwrap();
+                if request["command"] == "setBreakpoints" {
+                    breakpoints.push(request.clone());
+                }
+                self.respond(
+                    &request,
+                    json!({ "breakpoints": [{ "id": 1, "verified": true, "line": 3 }] }),
+                );
+                if request["command"] == "configurationDone" {
+                    break;
+                }
+            }
+            (launch, breakpoints)
+        }
+    }
+
+    #[test]
+    fn js_debug_child_sessions_connect_to_the_same_server() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let (seen_tx, seen) = mpsc::channel::<(&'static str, Value)>();
+        std::thread::spawn(move || {
+            // The first connection: the launcher.
+            let (stream, _) = listener.accept().unwrap();
+            let mut root = TcpAdapter::new(stream);
+            let (launch, _) = root.configure();
+            assert_eq!(launch["arguments"]["type"], "pwa-node");
+            root.write(json!({
+                "type": "request", "command": "startDebugging",
+                "arguments": { "request": "launch", "configuration": {
+                    "type": "pwa-node", "name": "server.js [4242]", "__pendingTargetId": "target-1" } },
+            }));
+            let answer = root.read().unwrap();
+            assert_eq!(answer["success"], true);
+            root.respond(&launch, json!({}));
+            // The child: a connection of its own, with the pending target and the breakpoints.
+            let (stream, _) = listener.accept().unwrap();
+            let mut child = TcpAdapter::new(stream);
+            let (launch, breakpoints) = child.configure();
+            seen_tx.send(("child-launch", launch.clone())).unwrap();
+            seen_tx
+                .send(("child-breakpoints", json!(breakpoints)))
+                .unwrap();
+            child.respond(&launch, json!({}));
+            child.write(json!({ "type": "event", "event": "stopped",
+                "body": { "reason": "breakpoint", "threadId": 1 } }));
+            child.write(json!({ "type": "event", "event": "output",
+                "body": { "category": "stdout", "output": "listening on 3000\n" } }));
+            // Stop: the child is disconnected first, then the launcher.
+            let disconnect = child.read().unwrap();
+            seen_tx
+                .send(("child-disconnect", disconnect.clone()))
+                .unwrap();
+            child.respond(&disconnect, json!({}));
+            let disconnect = root.read().unwrap();
+            seen_tx
+                .send(("root-disconnect", disconnect.clone()))
+                .unwrap();
+            root.respond(&disconnect, json!({}));
+        });
+        let config = DebugConfig {
+            name: "server".into(),
+            kind: AdapterKind::Node,
+            program: "/w/server.js".into(),
+            breakpoints: vec![SourceBreakpoints {
+                path: "/w/server.ts".into(),
+                breakpoints: vec![SourceBreakpoint {
+                    line: 3,
+                    ..Default::default()
+                }],
+            }],
+            exception_filters: vec!["uncaught".into()],
+            ..Default::default()
+        };
+        let events: Arc<Mutex<Vec<DebugEvent>>> = Arc::default();
+        let output: Arc<Mutex<Vec<ProcessEvent>>> = Arc::default();
+        let registry: Registry = Arc::default();
+        let (e, o) = (events.clone(), output.clone());
+        let stream = TcpStream::connect(address).unwrap();
+        let root = DebugSession::connect(
+            Identity {
+                id: "d1",
+                tab_id: "t1",
+                adapter: "js-debug",
+                title: "server",
+            },
+            Box::new(stream.try_clone().unwrap()),
+            Box::new(stream),
+            None,
+            &Plan::of(&config, &Runtime::default()),
+            Link {
+                parent_id: None,
+                output_id: "d1".into(),
+                kind: AdapterKind::Node,
+                server: Some(address),
+            },
+            Hooks {
+                debug: Arc::new(move |event| e.lock().unwrap().push(event)),
+                output: Arc::new(move |event| o.lock().unwrap().push(event)),
+                registry: Some(registry.clone()),
+            },
+            Box::new(|| {}),
+        )
+        .unwrap();
+        lock(&registry).insert("d1".into(), root.clone());
+        root.run();
+        let wait = |found: &dyn Fn(&[DebugEvent]) -> bool| {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while Instant::now() < deadline {
+                if found(&events.lock().unwrap()) {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            false
+        };
+        assert!(wait(&|list| list
+            .iter()
+            .any(|e| matches!(e, DebugEvent::Stopped { .. }))));
+        let (_, launch) = seen.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(launch["arguments"]["__pendingTargetId"], "target-1");
+        let (_, breakpoints) = seen.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(
+            breakpoints[0]["arguments"]["source"]["path"],
+            "/w/server.ts"
+        );
+        let child_id = root.children().pop().expect("a child session");
+        assert!(lock(&registry).contains_key(&child_id));
+        {
+            let events = events.lock().unwrap();
+            let started: Vec<_> = events
+                .iter()
+                .filter_map(|e| match e {
+                    DebugEvent::Started {
+                        session_id,
+                        parent_id,
+                        name,
+                        ..
+                    } => Some((session_id.clone(), parent_id.clone(), name.clone())),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(started[0], ("d1".to_owned(), None, "server".to_owned()));
+            assert_eq!(
+                started[1],
+                (
+                    child_id.clone(),
+                    Some("d1".to_owned()),
+                    "server.js [4242]".to_owned()
+                )
+            );
+            assert!(events.iter().any(
+                |e| matches!(e, DebugEvent::Stopped { session_id, .. } if *session_id == child_id)
+            ));
+        }
+        root.stop();
+        assert_eq!(
+            seen.recv_timeout(Duration::from_secs(5)).unwrap().0,
+            "child-disconnect"
+        );
+        let (_, disconnect) = seen.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(disconnect["arguments"]["terminateDebuggee"], true);
+        assert!(!lock(&registry).contains_key(&child_id));
+        // The child's program output went to the root's channel; only the root ends it.
+        let output = output.lock().unwrap();
+        assert!(output.iter().all(|e| match e {
+            ProcessEvent::Output { id, .. } | ProcessEvent::Exit { id, .. } => id == "d1",
+        }));
+        assert_eq!(
+            output
+                .iter()
+                .filter(|e| matches!(e, ProcessEvent::Exit { .. }))
+                .count(),
+            1
+        );
     }
 }

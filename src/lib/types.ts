@@ -590,12 +590,17 @@ export interface SourceBreakpointSpec {
   logMessage?: string;
 }
 
+/** Debug adapter of a session: netcoredbg (.NET) or js-debug (Node.js, Chrome, Edge). */
+export type DebugType = 'dotnet' | 'node' | 'chrome' | 'msedge';
+
 /** What to debug (`baku_core::dap::DebugConfig`); paths absolute. */
 export interface DebugConfig {
   /** Profile or process name, shown in the UI. */
   name: string;
+  /** `dotnet` when absent. */
+  type?: DebugType;
   request: 'launch' | 'attach';
-  /** Launch: the program; an `.dll` is started by `dotnet`. */
+  /** Launch: the program (.NET: an `.dll` is started by `dotnet`; Node: the script). */
   program?: string;
   args?: string[];
   cwd?: string;
@@ -606,8 +611,69 @@ export interface DebugConfig {
   justMyCode?: boolean;
   breakpoints: { path: string; breakpoints: SourceBreakpointSpec[] }[];
   functionBreakpoints: { name: string; condition?: string }[];
-  /** netcoredbg: `all` (thrown), `user-unhandled`. */
+  /** netcoredbg: `all` (thrown), `user-unhandled`; js-debug: `all`, `uncaught`. */
   exceptionFilters: string[];
+  /** Node: the runtime (`npm` for an npm script, Node.js found by Baku when absent); browser: its executable. */
+  runtimeExecutable?: string;
+  runtimeArgs?: string[];
+  /** Browser: the page to open. */
+  url?: string;
+  /** Browser: the folder the dev server serves (source maps). */
+  webRoot?: string;
+  /** Attach (Node, browser): the inspector's port and host. */
+  port?: number;
+  address?: string;
+  /** js-debug: the workspace root (where compiled scripts and their source maps are found). */
+  workspaceFolder?: string;
+  /** Browser launch: waits until the `url`'s server answers (a dev server of the same compound). */
+  waitForServer?: boolean;
+}
+
+/** A configuration of `.baku/launch.json` (`baku_core::dap::configurations`); paths relative to the root. */
+export interface LaunchConfiguration {
+  name: string;
+  type: DebugType;
+  /** `launch` when absent. */
+  request?: 'launch' | 'attach';
+  /** .NET: the project to build and launch, and its launch profile. */
+  project?: string;
+  profile?: string;
+  /** Node: a script, or an npm script of the `package.json` of `cwd`. */
+  program?: string;
+  npmScript?: string;
+  args?: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+  runtimeExecutable?: string;
+  runtimeArgs?: string[];
+  /** Browser: the page to open, the folder served. */
+  url?: string;
+  webRoot?: string;
+  /** Attach: the inspector. */
+  port?: number;
+  address?: string;
+  stopAtEntry?: boolean;
+}
+
+/** Configurations started together (the API, its front-end's dev server, the browser). */
+export interface CompoundConfiguration {
+  name: string;
+  configurations: string[];
+  /** Stopping or ending one stops the others (`true` when absent). */
+  stopAll?: boolean;
+}
+
+/** `.baku/launch.json`. */
+export interface LaunchFile {
+  version: number;
+  configurations: LaunchConfiguration[];
+  compounds: CompoundConfiguration[];
+}
+
+/** A browser of the machine (`baku_core::browsers::BrowserInfo`); no path: not installed. */
+export interface BrowserInfo {
+  type: 'chrome' | 'msedge';
+  path?: string;
 }
 
 /** A launch profile of a project (`Properties/launchSettings.json`). */
@@ -693,8 +759,17 @@ export interface DapBreakpoint {
 
 /** Events of the debug sessions (`baku://debug`, `baku_core::dap::DebugEvent`). */
 export type DebugEvent =
-  | { kind: 'download'; tabId: string; progress?: InstallProgress }
-  | { kind: 'started'; sessionId: string; tabId: string; capabilities: Record<string, unknown> }
+  | { kind: 'download'; tabId: string; sessionId: string; progress?: InstallProgress }
+  | {
+      kind: 'started';
+      sessionId: string;
+      tabId: string;
+      /** js-debug's child sessions (a Node process, a page): the session that spawned it. */
+      parentId?: string;
+      name: string;
+      type: DebugType;
+      capabilities: Record<string, unknown>;
+    }
   | {
       kind: 'stopped';
       sessionId: string;

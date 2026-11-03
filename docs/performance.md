@@ -422,3 +422,39 @@ milliseconds. Hit counts and logpoints done by Baku cost one `stackTrace` (and o
 per `{expression}`) at each pass: about 8 ms per stop here, invisible for a breakpoint in a
 loop of a few hundred passes, noticeable beyond (a condition, evaluated by netcoredbg itself,
 is cheaper).
+
+## JavaScript debugger (vscode-js-debug over DAP, issue #43)
+
+```bash
+# Downloads the pinned js-debug into the folder first (SHA-256 checked), compiles a small
+# TypeScript program with source maps (repository's node_modules), then debugs it on Node.js
+# and, as a page, in Chrome (headless; CHROME_PATH or the Chrome Baku finds):
+BAKU_TOOLS_DIR=/tmp/baku-tools cargo test -p baku-core --test js_debug -- --ignored --nocapture --test-threads 1
+```
+
+The Node test (`crates/baku-core/tests/js_debug.rs`) starts a session through the manager as
+Baku does: js-debug's server on a free loopback port, `launch` of the compiled script, then the
+child session js-debug asks for (`startDebugging`: a second connection) stops at a breakpoint set
+on the **`.ts`** file; its stack frame comes back in the `.ts` file at the breakpoint's line
+(source maps), the scopes, variables and an evaluation are read, and the program runs to its end
+(its output back through the log engine, the sessions ended). The browser test opens the same
+program as a page in headless Chrome and stops at the same TypeScript breakpoint, then stops the
+session (browser closed, server stopped). Neither runs in CI (ignored: network, Node.js,
+Chrome).
+
+2026-11-03, Linux cloud VM (4 vCPU Xeon 2.1 GHz), js-debug 1.140.0, Node.js 22.23.4, Chrome for
+Testing 153; two runs:
+
+| Step                                                                                | Time        |
+| ----------------------------------------------------------------------------------- | ----------- |
+| Download + check + unpack of js-debug (1.2 MB, first run only)                      | 0.64 s      |
+| Node: server started, `initialize` → `launch` answered                              | 0.23–0.37 s |
+| Node: breakpoint in the `.ts` file hit (child session), from the start              | 0.54–0.94 s |
+| Node: `stackTrace` + `scopes` + variables + `evaluate`                              | 142–177 ms  |
+| Node: continue → end of the program and of both sessions                            | 0.06–0.08 s |
+| Chrome: server started, browser launched, `launch` answered                         | 0.66–1.02 s |
+| Chrome: breakpoint in the `.ts` file hit (page loaded after 500 ms), from the start | 1.29–1.65 s |
+| Chrome: stop (pages, browser and server ended)                                      | 146–149 ms  |
+
+Each session the UI starts costs one Node.js process (js-debug's server) plus the program or the
+browser; the child sessions are connections to the same server.

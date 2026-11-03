@@ -20,8 +20,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use baku_core::dap::{
-    netcoredbg_args, AdapterCommand, DebugConfig, DebugEvent, DebugSessions, SourceBreakpoint,
-    SourceBreakpoints, NETCOREDBG,
+    netcoredbg_args, AdapterCommand, DebugConfig, DebugEvent, DebugSessions, Runtime,
+    SourceBreakpoint, SourceBreakpoints, NETCOREDBG,
 };
 use baku_core::process::ProcessEvent;
 use baku_core::tools::{Manifest, ToolStore};
@@ -84,6 +84,13 @@ fn netcoredbg() -> Option<PathBuf> {
         );
     }
     Some(entry)
+}
+
+fn runtime(dotnet: &Path) -> Runtime {
+    Runtime {
+        dotnet: Some(dotnet.to_path_buf()),
+        ..Default::default()
+    }
 }
 
 #[derive(Default)]
@@ -199,11 +206,12 @@ fn debugs_a_console_program() {
         name: NETCOREDBG.into(),
         program: adapter,
         args: netcoredbg_args(),
+        ..Default::default()
     };
 
     let started = Instant::now();
     let id = sessions
-        .start("t1", &command, &config, Some(&dotnet.executable))
+        .start("t1", "d1", &command, &config, &runtime(&dotnet.executable))
         .unwrap();
     let launched = started.elapsed();
     let session = sessions.get(&id).unwrap();
@@ -423,9 +431,10 @@ fn stopping_a_session_ends_the_program() {
         name: NETCOREDBG.into(),
         program: adapter,
         args: netcoredbg_args(),
+        ..Default::default()
     };
     let id = sessions
-        .start("t2", &command, &config, Some(&dotnet.executable))
+        .start("t2", "d2", &command, &config, &runtime(&dotnet.executable))
         .unwrap();
     assert!(wait(&seen, Duration::from_secs(30), |s| stops(s) == 1));
     let pid = sessions.get(&id).unwrap().adapter_pid();

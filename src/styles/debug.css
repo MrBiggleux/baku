@@ -494,3 +494,139 @@
   font-family: var(--font-code);
   font-size: 11.5px;
 }
+
+/* Sessions of a tab in the call stack (compound, js-debug's child sessions; issue #43). */
+.session-row {
+  font-family: var(--font-ui);
+}
+.session-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+.session-row .session-name {
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+.session-row.session-stopped .frame-place {
+  color: var(--warn);
+}
+.session-stop {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+}
+.session-row:hover .session-stop,
+.session-row.selected .session-stop,
+.session-stop:focus-visible {
+  opacity: 1;
+}
+.debug-status-count {
+  color: var(--text-faint);
+}
+
+/* Launch configuration editor. */
+.launch-editor {
+  display: grid;
+  grid-template-columns: minmax(180px, 32%) 1fr;
+  gap: 16px;
+  min-height: 360px;
+}
+.launch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+.launch-list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.launch-list-head .select.launch-add {
+  width: auto;
+  min-width: 44px;
+}
+.launch-items {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+}
+.launch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.launch-item:hover {
+  background: var(--bg-hover);
+}
+.launch-item.selected {
+  background: var(--editor-selection);
+}
+.launch-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.launch-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.launch-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.launch-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.launch-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.launch-members {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.launch-members .debug-check {
+  gap: 6px;
+}
+.launch-env {
+  resize: vertical;
+  font-family: var(--font-code);
+}
+.launch-warning {
+  color: var(--warn);
+}
+.launch-detail-foot {
+  display: flex;
+  margin-top: auto;
+  padding-top: 16px;
+}
+.launch-footer-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

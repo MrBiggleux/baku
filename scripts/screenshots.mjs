@@ -253,6 +253,43 @@ scenarios.editor = async () => {
   }
 };
 
+// Monaco's own UI in the language of Baku (issue #44): the editor context menu and the find /
+// replace widget in French, the context menu in Serbian.
+scenarios['editor-fr'] = async () => {
+  for (const [locale, name, find] of [
+    ['fr-FR', 'editor-fr', true],
+    ['sr-Latn-RS', 'editor-sr', false],
+  ]) {
+    const page = await session('dark', locale);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    const item = (label) => page.getByRole('treeitem', { name: label, exact: true });
+    for (const label of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(label).click();
+    await item('OrdersController.cs').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await page.waitForTimeout(1200);
+    const line = page.locator('.monaco-editor .view-line', { hasText: 'MaxPageSize = 100' });
+    await line.click({ button: 'right' });
+    // The "Peek" submenu open (definition, implementations, references).
+    await page.locator('.monaco-menu .monaco-submenu-item').first().hover();
+    await page.locator('.monaco-menu').nth(1).waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, `${name}-contextmenu`);
+    if (find) {
+      await page.keyboard.press('Escape');
+      await line.click();
+      await page.keyboard.press('Control+H');
+      await page.keyboard.type('order');
+      await page.locator('.monaco-editor .find-widget.visible').waitFor();
+      // The tooltip of the "match case" toggle.
+      await page.locator('.monaco-editor .find-widget .monaco-custom-toggle').first().hover();
+      await page.waitForTimeout(800);
+      await shot(page, `${name}-find`);
+    }
+    await page.close();
+  }
+};
+
 // Markdown preview (issue #18): README.md side by side with its preview (table, alerts,
 // highlighted C#, task list), then docs/architecture.md with its Mermaid flowchart and
 // sequence diagram, in both colour schemes.
@@ -675,6 +712,89 @@ scenarios.debug = async () => {
   await page.close();
 };
 
+// Node.js and browser debugging (issue #43, simulated js-debug and netcoredbg sessions): the
+// compound configuration "API + web" of Contoso.Shop's `.baku/launch.json` starts the ASP.NET
+// Core API, `ng serve` (npm start) and Chrome together. Breakpoints in OrdersController.cs, in
+// the dev server's proxy (proxy.conf.js) and in orders.component.ts (TypeScript, through the
+// source maps): the three sessions stop, each with its call stack (js-debug's child sessions
+// under their launcher). Then the launch configuration editor on the compound.
+scenarios['debug-js'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  const margin = async () => page.locator('.monaco-editor .glyph-margin').first().boundingBox();
+  /** Opens a file of the explorer. */
+  const open = async (folders, file) => {
+    for (const name of folders) {
+      const node = item(name).last();
+      if ((await node.getAttribute('aria-expanded')) !== 'true') await node.click();
+    }
+    await item(file).dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await page.waitForTimeout(600);
+  };
+  /** A breakpoint on the visible line holding `text`. */
+  const breakpoint = async (text) => {
+    const box = await margin();
+    const line = await page
+      .locator('.monaco-editor .view-line', { hasText: text })
+      .first()
+      .boundingBox();
+    await page.mouse.click(box.x + box.width / 2, line.y + line.height / 2);
+    await page.waitForTimeout(200);
+  };
+  await open(['src', 'shop-web'], 'proxy.conf.js');
+  await breakpoint('const isOrders');
+  await open(['src', 'app', 'orders'], 'orders.component.ts');
+  await breakpoint('this.orders().reduce(');
+  await open(['Contoso.Shop.Api', 'Controllers'], 'OrdersController.cs');
+  // `Create` is further down: go to its first statement.
+  await page.locator('.monaco-editor .view-line', { hasText: 'MaxPageSize = 100' }).click();
+  await page.keyboard.press('Control+G');
+  await page.keyboard.type('38');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  await breakpoint('var order = Order.Create(');
+  // The compound configuration in the debug toolbar, then F5.
+  await page.locator('.debug-startup').click();
+  await page.getByRole('option', { name: /API \+ web/ }).click();
+  await tallBottom(page, 470);
+  await page.keyboard.press('F5');
+  await page.getByRole('button', { name: 'Lancer quand même' }).click({ timeout: 20000 });
+  await page.waitForFunction(
+    () => document.querySelectorAll('.session-row.session-stopped').length === 3,
+    null,
+    {
+      timeout: 20000,
+    },
+  );
+  await page.waitForTimeout(800);
+  await page.mouse.move(870, 160);
+  await shot(page, 'debug-js-dark');
+  // The browser's session: its TypeScript frame in the editor.
+  await page.locator('.session-row', { hasText: 'Contoso Shop' }).click();
+  await page.waitForTimeout(300);
+  await page.locator('.frame-row', { hasText: 'computation' }).first().click();
+  await page.locator('.monaco-editor .debug-current-line').waitFor();
+  await page.waitForTimeout(600);
+  await page.mouse.move(870, 160);
+  await shot(page, 'debug-js-browser-dark');
+  // Stop all, then the launch configuration editor on the compound.
+  await page.keyboard.press('Shift+F5');
+  await page.waitForFunction(() => !document.querySelector('.session-row'), null, {
+    timeout: 10000,
+  });
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Configurations de lancement…' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page.waitForTimeout(400);
+  await page.locator('.launch-item', { hasText: 'Chrome' }).click();
+  await page.waitForTimeout(300);
+  await shot(page, 'debug-launch-dark');
+  await page.close();
+};
+
 // Project properties (issue #33): the Build section of Contoso.Shop.Api, values with their
 // origin (project file, Directory.Build.props, SDK default), per configuration.
 scenarios.properties = async () => {
@@ -694,10 +814,8 @@ scenarios.properties = async () => {
   await page.close();
 };
 
-// Solution editing (issue #34): the "Add" submenu of a solution folder, then the "New project"
-// window with the templates of `dotnet new`.
-scenarios['solution-edit'] = async () => {
-  const page = await session('dark');
+// Solution editing (issue #34): the "Add" submenu of a solution folder.
+const openAddMenu = async (page) => {
   await page.getByText('Contoso.Shop').first().click();
   await page.waitForTimeout(400);
   const item = (name) => page.getByRole('treeitem', { name, exact: true });
@@ -709,11 +827,31 @@ scenarios['solution-edit'] = async () => {
   await page.waitForTimeout(400);
   await page.getByRole('menuitem', { name: 'Nouveau projet…' }).hover();
   await page.waitForTimeout(300);
+};
+scenarios['solution-edit'] = async () => {
+  const page = await session('dark');
+  await openAddMenu(page);
   await shot(page, 'solution-edit-dark');
+  await page.close();
+};
+
+// The "New project" window (issues #34 and #46): the templates of `dotnet new` grouped by
+// category, with their icons and language badges; the xUnit project chosen in F#, the list
+// scrolled to the Desktop and Tests groups.
+scenarios['solution-newproject'] = async () => {
+  const page = await session('dark');
+  await openAddMenu(page);
   await page.getByRole('menuitem', { name: 'Nouveau projet…' }).click();
   await page.getByRole('dialog').waitFor();
-  await page.keyboard.type('Contoso.Shop.Billing');
-  await page.locator('[data-template="classlib"]').waitFor();
+  await page.keyboard.type('Contoso.Shop.Billing.Tests');
+  await page.locator('[data-template="xunit"]').click();
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Langage' }).click();
+  await page.getByRole('option', { name: 'F#' }).click();
+  await page.getByRole('group', { name: 'Bureau et mobile' }).evaluate((group) => {
+    const list = group.parentElement;
+    list.scrollTop = group.offsetTop - list.offsetTop;
+  });
+  await page.mouse.move(0, 0);
   await page.waitForTimeout(400);
   await shot(page, 'solution-newproject-dark');
   await page.close();

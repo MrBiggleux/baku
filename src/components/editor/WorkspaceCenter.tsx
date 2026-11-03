@@ -1,11 +1,15 @@
 import { lazy, Suspense } from 'react';
+import { loadEditorMessages } from '../../editor/nls';
 import { useEditors } from '../../store/editors';
+import { useSettings } from '../../store/settings';
 import type { WorkspaceTab } from '../../store/workspace';
 import { WorkspaceHome } from '../shell/WorkspaceHome';
 
 // Monaco and the editor area: a lazy chunk, loaded when the first file is opened (never at
-// start-up, CLAUDE.md "Performance").
-const EditorArea = lazy(() => import('./EditorArea'));
+// start-up, CLAUDE.md "Performance"). Monaco's texts in the UI language first (issue #44).
+const EditorArea = lazy(() =>
+  loadEditorMessages(useSettings.getState().language).then(() => import('./EditorArea')),
+);
 
 /**
  * Centre of a workspace tab: the editor area when at least one file is open, otherwise the

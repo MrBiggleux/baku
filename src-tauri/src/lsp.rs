@@ -98,7 +98,7 @@ impl LanguageServers {
     }
 
     /// Node.js of the machine, `minimum` or newer (ADR 0007).
-    fn node(&self, minimum: &str) -> Result<NodeInstall, Error> {
+    pub(crate) fn node(&self, minimum: &str) -> Result<NodeInstall, Error> {
         let mut node = self.node.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(found) = node
             .as_ref()

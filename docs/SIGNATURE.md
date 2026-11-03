@@ -49,18 +49,17 @@ npm run publication -- --release
   private key is set without the public key (signed installers, but updates checked by their
   digest only).
 
-## 3. Signatures on the website: not listed yet
+## 3. Signatures on the website
 
 Baku looks for the signature in the website manifest, under the installer's name followed by
-`.sig`. **The website does not list them today**: `bestiaire/scripts/lib/fichiers.mjs` ignores
-`*.sig` files when it builds `manifeste.json`, and `scripts/lib/releases.mjs` does not fetch
-them from the GitHub releases. A build with `BAKU_UPDATE_PUBKEY` compiled in would therefore
-refuse every update from the website ("signature missing").
+`.sig`. The website lists them since bestiaire#8 (`scripts/lib/fichiers.mjs` attaches each
+`.sig` to its installer with the nature `signature`; `scripts/lib/releases.mjs` fetches them
+from the GitHub releases), **once that change is merged and the website published**.
 
-Until the website lists the signatures, publish **without** `BAKU_UPDATE_PUBKEY`: Baku then
-checks the SHA-256 digest only, and the update window shows "Digest checked" instead of
-"Signed". Signing the installers (private key set) costs nothing and keeps the `.sig` files
-ready in the releases.
+Until then, publish **without** `BAKU_UPDATE_PUBKEY`: Baku then checks the SHA-256 digest only,
+and the update window shows "Digest checked" instead of "Signed". Afterwards, compile the key
+in: every release must then carry its `.sig` files (`npm run publication` signs the installers
+when the private key is set), or the update is refused.
 
 # macOS signing and notarisation
 

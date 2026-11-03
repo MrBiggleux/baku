@@ -605,13 +605,51 @@ export async function demoEditSolution(solutionPath: string, operations: Solutio
   demoFilesChanged(workspace.root, [workspace.path.slice(workspace.root.length + 1)]);
 }
 
+// What `dotnet new list --type project` prints with the SDK 9, the Aspire and MAUI workloads and
+// a community template (Avalonia, generic icon), sorted by name as `list_templates` does.
 const TEMPLATES: ProjectTemplate[] = [
+  {
+    name: '.NET Aspire App Host',
+    shortName: 'aspire-apphost',
+    languages: ['C#'],
+    tags: ['Common', '.NET Aspire', 'Cloud'],
+  },
+  {
+    name: '.NET MAUI App',
+    shortName: 'maui',
+    languages: ['C#'],
+    tags: ['MAUI', 'Android', 'iOS', 'macOS', 'Mac Catalyst', 'Windows'],
+  },
   { name: 'ASP.NET Core Empty', shortName: 'web', languages: ['C#', 'F#'], tags: ['Web', 'Empty'] },
+  {
+    name: 'ASP.NET Core gRPC Service',
+    shortName: 'grpc',
+    languages: ['C#'],
+    tags: ['Web', 'gRPC', 'API', 'Service'],
+  },
   {
     name: 'ASP.NET Core Web API',
     shortName: 'webapi',
     languages: ['C#', 'F#'],
     tags: ['Web', 'Web API', 'API', 'Service'],
+  },
+  {
+    name: 'ASP.NET Core Web App (Model-View-Controller)',
+    shortName: 'mvc',
+    languages: ['C#', 'F#'],
+    tags: ['Web', 'MVC'],
+  },
+  {
+    name: 'ASP.NET Core Web App (Razor Pages)',
+    shortName: 'webapp',
+    languages: ['C#'],
+    tags: ['Web', 'MVC', 'Razor Pages'],
+  },
+  {
+    name: 'Avalonia App',
+    shortName: 'avalonia.app',
+    languages: ['C#', 'F#'],
+    tags: ['Desktop', 'Xaml', 'Avalonia'],
   },
   {
     name: 'Blazor Web App',
@@ -650,10 +688,22 @@ const TEMPLATES: ProjectTemplate[] = [
     tags: ['Web', 'Razor', 'Library'],
   },
   {
+    name: 'Windows Forms App',
+    shortName: 'winforms',
+    languages: ['C#', 'VB'],
+    tags: ['Common', 'WinForms'],
+  },
+  {
     name: 'Worker Service',
     shortName: 'worker',
     languages: ['C#', 'F#'],
     tags: ['Common', 'Worker', 'Web'],
+  },
+  {
+    name: 'WPF Application',
+    shortName: 'wpf',
+    languages: ['C#', 'VB'],
+    tags: ['Common', 'WPF'],
   },
   {
     name: 'xUnit Test Project',

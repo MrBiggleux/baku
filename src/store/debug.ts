@@ -1,15 +1,21 @@
-// Debugging of each main tab (issue #42, ADR 0009: a tab owns its session, stopped with it).
+// Debugging of each main tab (issues #42, #43, ADR 0009: a tab owns its sessions, stopped with
+// it).
 //
-// Start (F5): the startup project of the tab is built first (store/build.ts: its output and
-// errors as any build), its launch profile read (`Properties/launchSettings.json`), its program
-// found (MSBuild's `TargetPath` through the workspace host, or `bin/<config>/<tfm>/…`), then the
-// engine starts netcoredbg (downloaded on first use) with the breakpoints of the workspace
-// (store/breakpoints.ts). The program's output goes to a "Debug" channel of the Output panel;
+// What F5 starts (remembered per workspace): the startup project, or an entry of the
+// workspace's `.baku/launch.json` (store/launchConfigs.ts): a .NET project, a Node.js program,
+// a browser, or a compound of several started together (an ASP.NET API, `ng serve`, Chrome),
+// stopped together. A .NET project is built first (store/build.ts), its launch profile read
+// (`Properties/launchSettings.json`), its program found (MSBuild's `TargetPath` through the
+// workspace host, or `bin/<config>/<tfm>/…`); Node.js and the browsers run under js-debug. Each
+// session gets the breakpoints of the files its adapter handles (store/breakpoints.ts). The
+// program's output goes to a "Debug" channel of the Output panel (one per launched session);
 // the debug console keeps the adapter's messages, the logpoints and the evaluations.
 //
-// When the program stops, the threads and the stack of the stopped thread are read, the top
-// frame of the user's code is selected and shown in the editor (src/editor/debug.ts draws the
-// current line); the Variables and Watch panels read their values for the selected frame.
+// A tab may hold several sessions: the roots it started, and js-debug's child sessions (a Node
+// process, a page) under them. One is focused: the toolbar, the stepping commands, the
+// Variables and Watch panels and the editor's current line follow it; a session that stops
+// takes the focus. When it stops, the threads and the stack of the stopped thread are read, the
+// top frame of the user's code is selected and shown in the editor (src/editor/debug.ts).
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
@@ -17,11 +23,22 @@ import { askConfirm } from '../lib/confirm';
 import { backend } from '../lib/backend';
 import {
   byFile,
-  exceptionFilters,
+  mergeRuntimes,
   runtimeOf,
   specOf,
   type Breakpoint,
+  type BreakpointRuntime,
 } from '../lib/debug/breakpoints';
+import {
+  compoundOf,
+  exceptionFiltersFor,
+  handles,
+  isJs,
+  jsConfig,
+  membersOf,
+  waitsForServer,
+  type LaunchKey,
+} from '../lib/debug/configurations';
 import {
   buildConfiguration,
   folderOf,
@@ -43,6 +60,7 @@ import type {
   DapVariable,
   DebugConfig,
   DebugEvent,
+  DebugType,
   InstallProgress,
   ProcessInfo,
   Workspace,
@@ -50,6 +68,7 @@ import type {
 import { breakpointsOf, useBreakpoints } from './breakpoints';
 import { configurationOf, useBuild } from './build';
 import { useDotnet } from './dotnet';
+import { useLaunchConfigs } from './launchConfigs';
 import { useLayout } from './layout';
 import { useOutput } from './output';
 import { notify } from './toasts';
@@ -69,14 +88,19 @@ export interface StopInfo {
 }
 
 export interface DebugSession {
-  /** Engine id (also the id of its program output); `null` until the engine started it. */
-  id: string | null;
-  /** Launch profile or process name. */
+  /** Engine id (also the id of its program output): chosen by the UI for the sessions it starts, by the engine for js-debug's children. */
+  id: string;
+  /** js-debug's child sessions: the session that spawned it. */
+  parentId: string | null;
+  type: DebugType;
+  /** Launch profile, configuration, process or page name. */
   name: string;
-  /** Startup project or process. */
+  /** Startup project, process or configuration. */
   target: string;
   attach: boolean;
   status: DebugStatus;
+  /** The engine announced it (`started`): it takes requests. */
+  started: boolean;
   /** Download of the debug adapter (first use). */
   download: InstallProgress | null;
   capabilities: Record<string, unknown>;
@@ -84,10 +108,16 @@ export interface DebugSession {
   threads: DapThread[];
   threadId: number | null;
   frames: DapStackFrame[];
-  /** Selected frame (frame ids start at 0). */
+  /** Selected frame (frame ids start at 0 with netcoredbg). */
   frameId: number | null;
   /** Incremented when the program stops or runs again: values read before are outdated. */
   generation: number;
+  /** Compound configuration the session belongs to (its name). */
+  group: string | null;
+  /** Stopping or ending one session of the group stops the others. */
+  stopAll: boolean;
+  /** What started it (restart); `null` for an attach to a process. */
+  launch: LaunchKey | null;
 }
 
 export type ConsoleKind = 'output' | 'error' | 'input' | 'result' | 'logpoint' | 'info';
@@ -99,23 +129,29 @@ export interface ConsoleLine {
 }
 
 interface TabDebug {
-  session: DebugSession | null;
+  /** Roots and child sessions, each child after its parent. */
+  sessions: readonly DebugSession[];
+  /** Focused session (`null`: the first stopped, else the first that runs code). */
+  focus: string | null;
   console: readonly ConsoleLine[];
 }
 
-/** Startup project and launch profile of a workspace. */
+/** What F5 starts in a workspace: the startup project and its launch profile, or an entry of `launch.json`. */
 export interface DebugChoice {
   project: string | null;
   profile: string | null;
+  /** `startup` (or absent): the startup project. */
+  launch?: LaunchKey | null;
 }
 
-/** Output channel of the program being debugged. */
+/** Output channel of the program being debugged (a launch configuration: `debug:<name>`). */
 export const DEBUG_CHANNEL = 'debug';
 /** Lines kept in the debug console. */
 const MAX_CONSOLE = 5_000;
 
-const EMPTY: TabDebug = { session: null, console: [] };
-const NO_CHOICE: DebugChoice = { project: null, profile: null };
+const NO_SESSIONS: readonly DebugSession[] = [];
+const EMPTY: TabDebug = { sessions: NO_SESSIONS, focus: null, console: [] };
+const NO_CHOICE: DebugChoice = { project: null, profile: null, launch: null };
 const NO_WATCHES: readonly string[] = [];
 
 interface DebugState {
@@ -127,17 +163,24 @@ interface DebugState {
   /** Tab whose "attach to a process" dialog is open. */
   attachTab: string | null;
 
-  /** F5: starts debugging the startup project, or continues a paused program. */
+  /** F5: starts what is chosen for the workspace, or continues the paused program. */
   start(tabId: string): Promise<void>;
+  /** Starts an entry: the startup project, a launch configuration or a compound. */
+  startLaunch(tabId: string, key: LaunchKey): Promise<void>;
   /** Attaches the debugger to a process. */
   attach(tabId: string, process: ProcessInfo): Promise<void>;
+  /** Stops every session of the tab. */
   stop(tabId: string): void;
+  /** Stops a session (its root, and the rest of its compound when it stops all). */
+  stopSession(tabId: string, sessionId: string): void;
   restart(tabId: string): void;
   resume(tabId: string): void;
   pause(tabId: string): void;
   step(tabId: string, kind: 'next' | 'stepIn' | 'stepOut'): void;
+  /** Focuses a session (the call stack): the panels and the commands follow it. */
+  focus(tabId: string, sessionId: string): void;
   selectThread(tabId: string, threadId: number): Promise<void>;
-  selectFrame(tabId: string, frameId: number, reveal?: boolean): void;
+  selectFrame(tabId: string, frameId: number, reveal?: boolean, sessionId?: string): void;
   /** Evaluates an expression in the selected frame (`context`: `watch`, `hover`, `repl`). */
   evaluate(tabId: string, expression: string, context: string): Promise<DapEvaluation>;
   /** Scopes of the selected frame (Locals…). */
@@ -150,20 +193,23 @@ interface DebugState {
   setChoice(workspace: string, choice: Partial<DebugChoice>): void;
   setWatches(workspace: string, watches: string[]): void;
   showAttach(tabId: string | null): void;
-  /** Sends the breakpoints changed since the last time to the session of a tab. */
+  /** Sends the breakpoints changed since the last time to the sessions of a tab. */
   sync(tabId: string): void;
 }
 
 let nextLine = 1;
 let nextRequest = 1;
+let nextSession = 1;
 /** Breakpoints last sent to each session, by session id: files (JSON by location), others. */
 const sent = new Map<
   string,
   { files: Map<string, string>; functions: string; exceptions: string }
 >();
-/** Tabs whose session must start again once it has ended (restart). */
-const restarting = new Set<string>();
-/** Tabs whose start was cancelled before the engine gave the session id. */
+/** What each session says about the breakpoints, by session id (merged into the store). */
+const runtimes = new Map<string, Record<string, BreakpointRuntime>>();
+/** Tabs whose sessions must start again once they have all ended (restart), and what. */
+const restarting = new Map<string, LaunchKey>();
+/** Sessions stopped before the engine started them. */
 const cancelled = new Set<string>();
 let listening = false;
 
@@ -179,6 +225,86 @@ export function frameLocation(workspace: Workspace | null | undefined, frame: Da
   const path = frame.source?.path;
   if (!workspace || !path) return null;
   return toWorkspacePath(workspace.root, workspace.root, path, workspace.attached);
+}
+
+const hasChildren = (sessions: readonly DebugSession[], id: string) =>
+  sessions.some((s) => s.parentId === id);
+
+/** The first session under `session` that runs code itself (js-debug's launcher does not). */
+function leafOf(sessions: readonly DebugSession[], session: DebugSession): DebugSession {
+  let current = session;
+  for (;;) {
+    const child = sessions.find((s) => s.parentId === current.id);
+    if (!child) return current;
+    current = child;
+  }
+}
+
+/** The focused session of a tab: the chosen one, else the first stopped, else the first that runs code. */
+export function focusedOf(tab: TabDebug | undefined): DebugSession | null {
+  const sessions = tab?.sessions ?? NO_SESSIONS;
+  if (!sessions.length) return null;
+  const chosen = tab?.focus ? sessions.find((s) => s.id === tab.focus) : undefined;
+  if (chosen) return leafOf(sessions, chosen);
+  return (
+    sessions.find((s) => s.status === 'stopped') ??
+    sessions.find((s) => !hasChildren(sessions, s.id) && s.started) ??
+    sessions[0]
+  );
+}
+
+/** Depth of a session in the tree of its tab (0: a root). */
+export function depthOf(sessions: readonly DebugSession[], session: DebugSession): number {
+  let depth = 0;
+  let parent = session.parentId;
+  while (parent) {
+    depth++;
+    parent = sessions.find((s) => s.id === parent)?.parentId ?? null;
+  }
+  return depth;
+}
+
+/** The root of a session. */
+function rootOf(sessions: readonly DebugSession[], session: DebugSession): DebugSession {
+  let current = session;
+  while (current.parentId) {
+    const parent = sessions.find((s) => s.id === current.parentId);
+    if (!parent) break;
+    current = parent;
+  }
+  return current;
+}
+
+/** A session and everything under it. */
+function subtree(sessions: readonly DebugSession[], id: string): Set<string> {
+  const ids = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const s of sessions)
+      if (s.parentId && ids.has(s.parentId) && !ids.has(s.id)) {
+        ids.add(s.id);
+        grew = true;
+      }
+  }
+  return ids;
+}
+
+/** The sessions with a child inserted after its parent's last descendant. */
+function withChild(sessions: readonly DebugSession[], child: DebugSession): DebugSession[] {
+  const family = subtree(sessions, child.parentId!);
+  let at = -1;
+  sessions.forEach((s, i) => {
+    if (family.has(s.id)) at = i;
+  });
+  const out = [...sessions];
+  out.splice(at + 1, 0, child);
+  return out;
+}
+
+/** Publishes the breakpoints' state merged across every session. */
+function publishRuntime() {
+  useBreakpoints.getState().replaceRuntime(mergeRuntimes([...runtimes.values()]));
 }
 
 /** Waits for the end of the build of a tab; its result (`null`: it did not run). */
@@ -204,6 +330,74 @@ function buildAndWait(tabId: string, project: string): Promise<'succeeded' | 'fa
   });
 }
 
+/** Breakpoints, function breakpoints and exception filters of a workspace for an adapter. */
+function breakpointsConfig(workspace: Workspace, type: DebugType) {
+  const { breakpoints, functions, exceptions } = breakpointsOf(workspace.path);
+  return {
+    breakpoints: [...byFile(breakpoints)]
+      .filter(([path]) => handles(type, path))
+      .map(([path, list]) => ({
+        path: absolutePath(workspace.root, path),
+        breakpoints: list.map(specOf),
+      })),
+    functionBreakpoints: isJs(type)
+      ? []
+      : functions
+          .filter((f) => f.enabled)
+          .map((f) => ({ name: f.name, ...(f.condition ? { condition: f.condition } : {}) })),
+    exceptionFilters: exceptionFiltersFor(exceptions, type),
+  };
+}
+
+/**
+ * What the engine launches for a .NET project of a workspace (relative path) and one of its
+ * launch profiles (the first when `profileName` is absent or gone).
+ */
+async function dotnetConfig(
+  tabId: string,
+  workspace: Workspace,
+  projectPath: string,
+  profileName: string | null | undefined,
+): Promise<{ config: DebugConfig; cwd: string }> {
+  const projectFile = joinPath(workspace.root, projectPath);
+  const configuration = buildConfiguration(
+    configurationOf(useBuild.getState().tabs[tabId], workspace),
+  );
+  let evaluation = useDotnet.getState().tabs[tabId]?.projects[projectPath];
+  // Why the evaluation failed (workspace host missing, MSBuild error): the reason shown when
+  // the program cannot be found, rather than a bare "not found".
+  let failure: unknown = evaluation?.error ? new Error(evaluation.error) : null;
+  if (!evaluation?.targetPath && workspace.kind !== 'folder')
+    evaluation =
+      (
+        await backend
+          .evaluateProjects(tabId, workspace.path, [projectPath], configuration)
+          .catch((error: unknown) => {
+            failure = error;
+            return null;
+          })
+      )?.projects[0] ?? evaluation;
+  if (evaluation?.error) failure = new Error(evaluation.error);
+  const program = programOf(projectFile, configuration, evaluation);
+  const name = projectPath
+    .split('/')
+    .pop()!
+    .replace(/\.\w+proj$/i, '');
+  if (!program) throw failure ?? { code: 'not-found', subject: `${name} (TargetPath)` };
+  const profiles = (await backend.launchProfiles(projectFile)).filter(launchable);
+  const profile = profiles.find((p) => p.name === profileName) ?? profiles[0] ?? null;
+  const base = launchConfig(projectFile, program, profile);
+  return {
+    config: {
+      ...base,
+      type: 'dotnet',
+      justMyCode: true,
+      ...breakpointsConfig(workspace, 'dotnet'),
+    },
+    cwd: base.cwd ?? folderOf(projectFile),
+  };
+}
+
 export const useDebug = create<DebugState>()(
   persist(
     (set, get) => {
@@ -214,33 +408,60 @@ export const useDebug = create<DebugState>()(
           const current = s.tabs[tabId] ?? EMPTY;
           return { tabs: { ...s.tabs, [tabId]: { ...current, ...change(current) } } };
         });
-      const patchSession = (tabId: string, change: (s: DebugSession) => Partial<DebugSession>) =>
+      const sessionsOf = (tabId: string) => get().tabs[tabId]?.sessions ?? NO_SESSIONS;
+      const sessionIn = (tabId: string, id: string) =>
+        sessionsOf(tabId).find((s) => s.id === id) ?? null;
+      const focused = (tabId: string) => focusedOf(get().tabs[tabId]);
+      const patch = (
+        tabId: string,
+        id: string,
+        change: (s: DebugSession) => Partial<DebugSession>,
+      ) =>
         update(tabId, (t) =>
-          t.session ? { session: { ...t.session, ...change(t.session) } } : {},
+          t.sessions.some((s) => s.id === id)
+            ? { sessions: t.sessions.map((s) => (s.id === id ? { ...s, ...change(s) } : s)) }
+            : {},
         );
-      const sessionOf = (tabId: string) => get().tabs[tabId]?.session ?? null;
+      /** Forgets a session and its children (ended, or never started). */
+      const remove = (tabId: string, id: string) => {
+        const gone = subtree(sessionsOf(tabId), id);
+        for (const sessionId of gone) {
+          sent.delete(sessionId);
+          runtimes.delete(sessionId);
+        }
+        publishRuntime();
+        update(tabId, (t) => ({
+          sessions: t.sessions.filter((s) => !gone.has(s.id)),
+          focus: t.focus && gone.has(t.focus) ? null : t.focus,
+        }));
+      };
       const print = (tabId: string, kind: ConsoleKind, text: string) =>
         update(tabId, (t) => {
           const console = [...t.console, { id: nextLine++, kind, text }];
           return { console: console.length > MAX_CONSOLE ? console.slice(-MAX_CONSOLE) : console };
         });
 
-      /** Sends the breakpoints that changed since the last time to the session of a tab. */
-      function syncBreakpoints(tabId: string) {
-        const session = sessionOf(tabId);
-        const workspace = tabOf(tabId)?.workspace;
-        if (!session?.id || !workspace || session.status === 'stopping') return;
-        const id = session.id;
+      /** Sends the breakpoints that changed since the last time to a session. */
+      function syncSession(tabId: string, session: DebugSession, workspace: Workspace) {
+        const { id, type } = session;
         const { breakpoints, functions, exceptions } = breakpointsOf(workspace.path);
         const previous = sent.get(id) ?? { files: new Map(), functions: '', exceptions: '' };
-        const files = byFile(breakpoints);
+        const files = new Map([...byFile(breakpoints)].filter(([path]) => handles(type, path)));
         const next = new Map<string, string>();
+        // js-debug's launcher only passes the breakpoints on to its children: its answers are
+        // always "pending".
+        const counts = !(isJs(type) && !session.parentId);
         const send = (path: string, list: Breakpoint[]) =>
           backend
             .debugSetBreakpoints(id, absolutePath(workspace.root, path), list.map(specOf))
-            .then((answer) =>
-              useBreakpoints.getState().setRuntime(runtimeOf(list, answer.breakpoints ?? [])),
-            )
+            .then((answer) => {
+              if (!counts || !sessionIn(tabId, id)) return;
+              runtimes.set(id, {
+                ...runtimes.get(id),
+                ...runtimeOf(list, answer.breakpoints ?? []),
+              });
+              publishRuntime();
+            })
             .catch(() => {});
         for (const [path, list] of files) {
           const json = JSON.stringify(list.map(specOf));
@@ -257,43 +478,50 @@ export const useDebug = create<DebugState>()(
           session.capabilities.supportsFunctionBreakpoints
         )
           void dap(id, 'setFunctionBreakpoints', { breakpoints: enabled }).catch(() => {});
-        const filters = exceptionFilters(exceptions);
+        const filters = exceptionFiltersFor(exceptions, type);
         const exceptionsJson = JSON.stringify(filters);
         if (exceptionsJson !== previous.exceptions)
           void dap(id, 'setExceptionBreakpoints', { filters }).catch(() => {});
         sent.set(id, { files: next, functions: functionsJson, exceptions: exceptionsJson });
       }
 
-      /** Shows the selected frame in the editor (when it is in the workspace). */
+      /** Sends the breakpoints that changed to every running session of a tab. */
+      function syncBreakpoints(tabId: string) {
+        const workspace = tabOf(tabId)?.workspace;
+        if (!workspace) return;
+        for (const session of sessionsOf(tabId))
+          if (session.started && session.status !== 'stopping')
+            syncSession(tabId, session, workspace);
+      }
+
+      /** Shows the selected frame of the focused session in the editor (when it is in the workspace). */
       function reveal(tabId: string) {
-        const session = sessionOf(tabId);
+        const session = focused(tabId);
         const frame = session?.frames.find((f) => f.id === session.frameId);
         const location = frame && frameLocation(tabOf(tabId)?.workspace, frame);
         if (frame && location) openLocation(tabId, location, frame.line, Math.max(1, frame.column));
       }
 
       async function loadFrames(tabId: string, sessionId: string, threadId: number) {
-        const generation = sessionOf(tabId)?.generation;
+        const generation = sessionIn(tabId, sessionId)?.generation;
         const answer = await dap<{ stackFrames?: DapStackFrame[] }>(sessionId, 'stackTrace', {
           threadId,
           startFrame: 0,
           levels: 200,
         });
-        const session = sessionOf(tabId);
-        if (session?.id !== sessionId || session.generation !== generation) return false;
+        const session = sessionIn(tabId, sessionId);
+        if (!session || session.generation !== generation) return false;
         const frames = answer.stackFrames ?? [];
         const workspace = tabOf(tabId)?.workspace;
         // The first frame of the user's code (an exception thrown in the framework).
         const top = frames.find((f) => frameLocation(workspace, f)) ?? frames[0];
-        patchSession(tabId, () => ({ frames, threadId, frameId: top?.id ?? null }));
+        patch(tabId, sessionId, () => ({ frames, threadId, frameId: top?.id ?? null }));
         return true;
       }
 
       async function onStopped(tabId: string, event: Extract<DebugEvent, { kind: 'stopped' }>) {
-        const before = sessionOf(tabId);
-        if (!before?.id) return;
-        const id = before.id;
-        patchSession(tabId, (s) => ({
+        const id = event.sessionId;
+        patch(tabId, id, (s) => ({
           status: 'stopped',
           stop: {
             reason: event.reason,
@@ -305,14 +533,16 @@ export const useDebug = create<DebugState>()(
           frames: [],
           frameId: null,
         }));
-        const generation = sessionOf(tabId)?.generation;
+        // As Visual Studio: the session that stops comes forward.
+        update(tabId, () => ({ focus: id }));
+        const generation = sessionIn(tabId, id)?.generation;
         try {
           const { threads = [] } = await dap<{ threads?: DapThread[] }>(id, 'threads');
-          if (sessionOf(tabId)?.generation !== generation) return;
-          patchSession(tabId, () => ({ threads }));
+          if (sessionIn(tabId, id)?.generation !== generation) return;
+          patch(tabId, id, () => ({ threads }));
           const threadId = event.threadId ?? threads[0]?.id;
           if (threadId === undefined || !(await loadFrames(tabId, id, threadId))) return;
-          reveal(tabId);
+          if (focused(tabId)?.id === id) reveal(tabId);
           if (event.reason === 'exception') {
             const info = await dap<{ exceptionId?: string; description?: string }>(
               id,
@@ -321,7 +551,7 @@ export const useDebug = create<DebugState>()(
             ).catch(() => null);
             const text = [info?.exceptionId, info?.description].filter(Boolean).join(': ');
             if (text) {
-              patchSession(tabId, (s) => ({ stop: s.stop && { ...s.stop, text } }));
+              patch(tabId, id, (s) => ({ stop: s.stop && { ...s.stop, text } }));
               print(tabId, 'error', text);
             }
           }
@@ -334,36 +564,91 @@ export const useDebug = create<DebugState>()(
         layout.show('callStack');
       }
 
+      function onEnded(tabId: string, event: Extract<DebugEvent, { kind: 'ended' }>) {
+        const session = sessionIn(tabId, event.sessionId);
+        if (!session) return;
+        remove(tabId, session.id);
+        if (!session.parentId) {
+          print(
+            tabId,
+            'info',
+            event.exitCode === undefined
+              ? t('debug.console.ended', { name: session.name })
+              : t('debug.console.exited', { name: session.name, code: event.exitCode }),
+          );
+          if (event.error) notify.error(t('debug.failed'), event.error);
+          // The rest of its compound goes with it.
+          if (session.group && session.stopAll)
+            for (const other of sessionsOf(tabId))
+              if (!other.parentId && other.group === session.group) stopRoot(tabId, other);
+        }
+        if (!sessionsOf(tabId).length) {
+          update(tabId, () => ({ focus: null }));
+          const again = restarting.get(tabId);
+          restarting.delete(tabId);
+          if (again) void get().startLaunch(tabId, again);
+        }
+      }
+
       function onEvent(event: DebugEvent) {
         const { tabId } = event;
-        const session = sessionOf(tabId);
+        const session = sessionIn(tabId, event.sessionId);
         if (event.kind === 'download') {
-          if (session && !session.id)
-            patchSession(tabId, () => ({
+          if (session && !session.started)
+            patch(tabId, session.id, () => ({
               status: 'downloading',
               download: event.progress ?? null,
             }));
           return;
         }
-        // Another session of the tab (an old one ending), or none.
-        if (!session || (session.id !== null && session.id !== event.sessionId)) return;
-        switch (event.kind) {
-          case 'started':
-            patchSession(tabId, () => ({
-              id: event.sessionId,
+        if (event.kind === 'started') {
+          if (session)
+            patch(tabId, session.id, () => ({
+              started: true,
               status: 'running',
               download: null,
               capabilities: event.capabilities,
             }));
-            // Its answers say which breakpoints are verified (the start sent them already).
-            sent.delete(event.sessionId);
-            syncBreakpoints(tabId);
-            break;
+          else {
+            // A child session of js-debug: a Node process, a page.
+            const parent = event.parentId ? sessionIn(tabId, event.parentId) : null;
+            if (!parent) return;
+            const child: DebugSession = {
+              ...newSession({
+                id: event.sessionId,
+                type: event.type,
+                name: event.name,
+                target: event.name,
+                attach: parent.attach,
+                group: parent.group,
+                stopAll: parent.stopAll,
+                launch: null,
+              }),
+              parentId: parent.id,
+              started: true,
+              status: 'running',
+              capabilities: event.capabilities,
+            };
+            update(tabId, (t) => ({
+              sessions: withChild(t.sessions, child),
+              // The launcher shows nothing: its child takes the focus it had.
+              focus: t.focus === parent.id ? child.id : t.focus,
+            }));
+          }
+          // Its answers say which breakpoints are verified (the start sent them already).
+          sent.delete(event.sessionId);
+          const workspace = tabOf(tabId)?.workspace;
+          const current = sessionIn(tabId, event.sessionId);
+          if (workspace && current) syncSession(tabId, current, workspace);
+          return;
+        }
+        if (!session) return;
+        switch (event.kind) {
           case 'stopped':
             void onStopped(tabId, event);
             break;
           case 'continued':
-            patchSession(tabId, (s) => ({
+            patch(tabId, session.id, (s) => ({
               status: s.status === 'stopping' ? s.status : 'running',
               stop: null,
               frames: [],
@@ -374,15 +659,28 @@ export const useDebug = create<DebugState>()(
           case 'output':
             print(tabId, event.category === 'logpoint' ? 'logpoint' : 'output', event.output);
             break;
-          case 'breakpoint':
-            if (event.breakpoint.id !== undefined)
-              useBreakpoints.getState().patchRuntime(event.breakpoint.id, {
-                verified: event.breakpoint.verified,
-                ...(event.breakpoint.line ? { line: event.breakpoint.line } : {}),
+          case 'breakpoint': {
+            const own = runtimes.get(session.id);
+            const adapterId = event.breakpoint.id;
+            const key =
+              own && adapterId !== undefined
+                ? Object.keys(own).find((k) => own[k].adapterId === adapterId)
+                : undefined;
+            if (own && key) {
+              runtimes.set(session.id, {
+                ...own,
+                [key]: {
+                  ...own[key],
+                  verified: event.breakpoint.verified,
+                  ...(event.breakpoint.line ? { line: event.breakpoint.line } : {}),
+                },
               });
+              publishRuntime();
+            }
             break;
+          }
           case 'thread':
-            patchSession(tabId, (s) =>
+            patch(tabId, session.id, (s) =>
               event.reason === 'exited'
                 ? { threads: s.threads.filter((th) => th.id !== event.threadId) }
                 : s.threads.some((th) => th.id === event.threadId)
@@ -390,21 +688,9 @@ export const useDebug = create<DebugState>()(
                   : { threads: [...s.threads, { id: event.threadId, name: `#${event.threadId}` }] },
             );
             break;
-          case 'ended': {
-            sent.delete(event.sessionId);
-            useBreakpoints.getState().clearRuntime();
-            update(tabId, () => ({ session: null }));
-            print(
-              tabId,
-              'info',
-              event.exitCode === undefined
-                ? t('debug.console.ended', { name: session.name })
-                : t('debug.console.exited', { name: session.name, code: event.exitCode }),
-            );
-            if (event.error) notify.error(t('debug.failed'), event.error);
-            if (restarting.delete(tabId)) void get().start(tabId);
+          case 'ended':
+            onEnded(tabId, event);
             break;
-          }
         }
       }
 
@@ -414,68 +700,69 @@ export const useDebug = create<DebugState>()(
         backend.onDebugEvent(onEvent);
       }
 
-      /** Starts a session in the engine, its program output in the "Debug" channel. */
-      async function launch(tabId: string, config: DebugConfig, target: string, cwd: string) {
-        const workspace = tabOf(tabId)?.workspace;
-        if (!workspace) return;
-        patchSession(tabId, () => ({ status: 'starting' }));
-        let started: string | null = null;
+      /** Starts a root session in the engine, its program output in its own "Debug" channel. */
+      async function launch(
+        tabId: string,
+        sessionId: string,
+        config: DebugConfig,
+        target: string,
+        cwd: string,
+        channel: string,
+      ) {
+        if (!sessionIn(tabId, sessionId)) return;
+        patch(tabId, sessionId, (s) => ({
+          status: s.status === 'building' ? 'starting' : s.status,
+        }));
+        let started = false;
         const begin = async () => {
-          const id = await backend.debugStart(tabId, config);
-          started = id;
-          if (cancelled.delete(tabId)) {
+          const id = await backend.debugStart(tabId, sessionId, config);
+          started = true;
+          if (cancelled.delete(sessionId)) {
             void backend.debugStop(id).catch(() => {});
             throw { code: 'cancelled', subject: config.name };
           }
-          if (sessionOf(tabId) && !sessionOf(tabId)!.id) patchSession(tabId, () => ({ id }));
           return id;
         };
+        // An attach to a .NET process has no output of its own.
         const error =
-          config.request === 'attach'
+          config.request === 'attach' && config.type === 'dotnet'
             ? await begin().then(
                 () => null,
                 (e: unknown) => e,
               )
             : await useOutput.getState().run({
                 tabId,
-                key: DEBUG_CHANNEL,
+                key: channel,
                 kind: 'debug',
                 label: t('debug.channel', { name: target }),
                 cwd,
                 start: begin,
-                stop: () => get().stop(tabId),
+                stop: () => get().stopSession(tabId, sessionId),
                 restart: async () => get().restart(tabId),
               });
         if (error) {
-          cancelled.delete(tabId);
+          cancelled.delete(sessionId);
           // Not started: nothing else will end it.
-          if (!started) update(tabId, () => ({ session: null }));
+          if (!started) remove(tabId, sessionId);
           const code = (error as { code?: string }).code;
           if (code !== 'cancelled') notify.error(t('debug.startFailed'), error);
         }
       }
 
-      /** Breakpoints, function breakpoints and exception filters of a workspace, for a start. */
-      function breakpointsConfig(workspace: Workspace) {
-        const { breakpoints, functions, exceptions } = breakpointsOf(workspace.path);
-        return {
-          breakpoints: [...byFile(breakpoints)].map(([path, list]) => ({
-            path: absolutePath(workspace.root, path),
-            breakpoints: list.map(specOf),
-          })),
-          functionBreakpoints: functions
-            .filter((f) => f.enabled)
-            .map((f) => ({ name: f.name, ...(f.condition ? { condition: f.condition } : {}) })),
-          exceptionFilters: exceptionFilters(exceptions),
-        };
-      }
-
-      const newSession = (name: string, target: string, attach: boolean): DebugSession => ({
-        id: null,
-        name,
-        target,
-        attach,
+      const newSession = (fields: {
+        id: string;
+        type: DebugType;
+        name: string;
+        target: string;
+        attach: boolean;
+        group: string | null;
+        stopAll: boolean;
+        launch: LaunchKey | null;
+        status?: DebugStatus;
+      }): DebugSession => ({
+        parentId: null,
         status: 'building',
+        started: false,
         download: null,
         capabilities: {},
         stop: null,
@@ -484,10 +771,183 @@ export const useDebug = create<DebugState>()(
         frames: [],
         frameId: null,
         generation: 0,
+        ...fields,
       });
+
+      const newId = (tabId: string) => `${tabId}:s${nextSession++}`;
 
       const threadOf = (session: DebugSession) =>
         session.threadId ?? session.stop?.threadId ?? session.threads[0]?.id ?? 0;
+
+      /** Stops a root session (and, in the engine, its children). */
+      function stopRoot(tabId: string, session: DebugSession) {
+        if (session.status === 'stopping') return;
+        if (!session.started) {
+          // Not started yet: the build is cancelled, the download or the start abandoned.
+          if (session.status === 'building') useBuild.getState().cancel(tabId);
+          else {
+            cancelled.add(session.id);
+            void backend.debugCancelStart(tabId).catch(() => {});
+          }
+          remove(tabId, session.id);
+          if (!sessionsOf(tabId).length) {
+            const again = restarting.get(tabId);
+            restarting.delete(tabId);
+            if (again) void get().startLaunch(tabId, again);
+          }
+          return;
+        }
+        patch(tabId, session.id, () => ({ status: 'stopping' }));
+        void backend.debugStop(session.id).catch(() => {});
+      }
+
+      /** The startup project of the tab, built first. */
+      async function startStartup(tabId: string) {
+        const tab = tabOf(tabId);
+        const workspace = tab?.workspace;
+        const projects = startupProjects(workspace, useDotnet.getState().tabs[tabId]?.projects);
+        const choice = (workspace && get().choices[workspace.path]) || NO_CHOICE;
+        const project = startupOf(projects, choice.project);
+        if (!workspace || !project) {
+          notify.info(t('debug.noProject'));
+          return;
+        }
+        const id = newId(tabId);
+        update(tabId, () => ({
+          sessions: [
+            newSession({
+              id,
+              type: 'dotnet',
+              name: project.name,
+              target: project.name,
+              attach: false,
+              group: null,
+              stopAll: false,
+              launch: 'startup',
+            }),
+          ],
+          focus: id,
+        }));
+        const outcome = await buildAndWait(tabId, project.path);
+        if (sessionIn(tabId, id)?.status !== 'building') return;
+        if (outcome !== 'succeeded') {
+          const go =
+            outcome === 'failed' &&
+            (await askConfirm({
+              title: t('debug.buildFailed.title'),
+              message: t('debug.buildFailed.message'),
+              confirmLabel: t('debug.buildFailed.confirm'),
+            }));
+          if (!go) {
+            remove(tabId, id);
+            return;
+          }
+        }
+        try {
+          const { config, cwd } = await dotnetConfig(
+            tabId,
+            workspace,
+            project.path,
+            choice.profile,
+          );
+          patch(tabId, id, () => ({ name: config.name }));
+          await launch(tabId, id, config, project.name, cwd, DEBUG_CHANNEL);
+        } catch (error) {
+          remove(tabId, id);
+          notify.error(t('debug.startFailed'), error);
+        }
+      }
+
+      /** A configuration or a compound of `.baku/launch.json`: its .NET projects built first, then every member at once. */
+      async function startEntry(tabId: string, key: LaunchKey) {
+        const workspace = tabOf(tabId)?.workspace;
+        if (!workspace) return;
+        const file = await useLaunchConfigs.getState().load(workspace.root);
+        const members = membersOf(file, key);
+        if (!members.length) {
+          notify.info(t('debug.launch.missing'));
+          return;
+        }
+        const compound = compoundOf(file, key);
+        const roots = members.map((member) =>
+          newSession({
+            id: newId(tabId),
+            type: member.type,
+            name: member.name,
+            target: member.name,
+            attach: (member.request ?? 'launch') === 'attach',
+            group: compound?.name ?? null,
+            stopAll: compound ? compound.stopAll !== false : false,
+            launch: key,
+            status: member.type === 'dotnet' ? 'building' : 'starting',
+          }),
+        );
+        update(tabId, () => ({ sessions: roots, focus: roots[0].id }));
+        const alive = () => roots.some((r) => sessionIn(tabId, r.id));
+        const projects = [
+          ...new Set(members.flatMap((m) => (m.type === 'dotnet' && m.project ? [m.project] : []))),
+        ];
+        let asked = false;
+        for (const project of projects) {
+          const outcome = await buildAndWait(tabId, project);
+          if (!alive()) return;
+          if (outcome !== 'succeeded' && !asked) {
+            asked = true;
+            const go =
+              outcome === 'failed' &&
+              (await askConfirm({
+                title: t('debug.buildFailed.title'),
+                message: t('debug.buildFailed.message'),
+                confirmLabel: t('debug.buildFailed.confirm'),
+              }));
+            if (!go) {
+              for (const root of roots) remove(tabId, root.id);
+              return;
+            }
+          }
+        }
+        members.forEach((member, index) => {
+          const root = roots[index];
+          const channel = `${DEBUG_CHANNEL}:${member.name}`;
+          void (async () => {
+            if (!sessionIn(tabId, root.id)) return;
+            try {
+              if (member.type === 'dotnet') {
+                const { config, cwd } = await dotnetConfig(
+                  tabId,
+                  workspace,
+                  member.project ?? '',
+                  member.profile,
+                );
+                const own: DebugConfig = {
+                  ...config,
+                  name: member.name,
+                  ...(member.args?.length ? { args: member.args } : {}),
+                  env: { ...config.env, ...member.env },
+                  stopAtEntry: !!member.stopAtEntry,
+                };
+                await launch(tabId, root.id, own, member.name, cwd, channel);
+              } else {
+                const config: DebugConfig = {
+                  ...jsConfig(member, workspace.root, waitsForServer(member, members)),
+                  ...breakpointsConfig(workspace, member.type),
+                };
+                await launch(
+                  tabId,
+                  root.id,
+                  config,
+                  member.name,
+                  config.cwd ?? workspace.root,
+                  channel,
+                );
+              }
+            } catch (error) {
+              remove(tabId, root.id);
+              notify.error(t('debug.startFailed'), error);
+            }
+          })();
+        });
+      }
 
       return {
         tabs: {},
@@ -497,163 +957,155 @@ export const useDebug = create<DebugState>()(
 
         async start(tabId) {
           listen();
-          const current = sessionOf(tabId);
-          if (current) {
-            if (current.status === 'stopped') get().resume(tabId);
-            return;
-          }
-          const tab = tabOf(tabId);
-          const workspace = tab?.workspace;
-          const projects = startupProjects(workspace, useDotnet.getState().tabs[tabId]?.projects);
-          const choice = (workspace && get().choices[workspace.path]) || NO_CHOICE;
-          const project = startupOf(projects, choice.project);
-          if (!workspace || !project) {
-            notify.info(t('debug.noProject'));
-            return;
-          }
-          cancelled.delete(tabId);
-          update(tabId, () => ({ session: newSession(project.name, project.name, false) }));
-          const outcome = await buildAndWait(tabId, project.path);
-          if (!sessionOf(tabId) || sessionOf(tabId)?.status !== 'building') return;
-          if (outcome !== 'succeeded') {
-            const go =
-              outcome === 'failed' &&
-              (await askConfirm({
-                title: t('debug.buildFailed.title'),
-                message: t('debug.buildFailed.message'),
-                confirmLabel: t('debug.buildFailed.confirm'),
-              }));
-            if (!go) {
-              update(tabId, () => ({ session: null }));
-              return;
+          const tab = get().tabs[tabId];
+          if (tab?.sessions.length) {
+            const current = focusedOf(tab);
+            if (current?.status === 'stopped') get().resume(tabId);
+            else {
+              const paused = tab.sessions.find((s) => s.status === 'stopped');
+              if (paused) {
+                get().focus(tabId, paused.id);
+                get().resume(tabId);
+              }
             }
+            return;
           }
-          const projectFile = joinPath(workspace.root, project.path);
-          const configuration = buildConfiguration(
-            configurationOf(useBuild.getState().tabs[tabId], workspace),
-          );
-          try {
-            let evaluation = useDotnet.getState().tabs[tabId]?.projects[project.path];
-            if (!evaluation?.targetPath && workspace.kind !== 'folder')
-              evaluation =
-                (
-                  await backend
-                    .evaluateProjects(tabId, workspace.path, [project.path], configuration)
-                    .catch(() => null)
-                )?.projects[0] ?? evaluation;
-            const program = programOf(projectFile, configuration, evaluation);
-            if (!program) throw { code: 'not-found', subject: `${project.name} (TargetPath)` };
-            const profiles = (await backend.launchProfiles(projectFile)).filter(launchable);
-            const profile = profiles.find((p) => p.name === choice.profile) ?? profiles[0] ?? null;
-            const base = launchConfig(projectFile, program, profile);
-            patchSession(tabId, () => ({ name: base.name }));
-            await launch(
-              tabId,
-              { ...base, justMyCode: true, ...breakpointsConfig(workspace) },
-              project.name,
-              base.cwd ?? folderOf(projectFile),
-            );
-          } catch (error) {
-            update(tabId, () => ({ session: null }));
-            notify.error(t('debug.startFailed'), error);
-          }
+          const workspace = tabOf(tabId)?.workspace;
+          const choice = (workspace && get().choices[workspace.path]) || NO_CHOICE;
+          await get().startLaunch(tabId, choice.launch ?? 'startup');
+        },
+
+        async startLaunch(tabId, key) {
+          listen();
+          if (sessionsOf(tabId).length) return;
+          if (key === 'startup') await startStartup(tabId);
+          else await startEntry(tabId, key);
         },
 
         async attach(tabId, process) {
           listen();
           const workspace = tabOf(tabId)?.workspace;
-          if (!workspace || sessionOf(tabId)) return;
-          cancelled.delete(tabId);
+          if (!workspace || sessionsOf(tabId).length) return;
+          const id = newId(tabId);
           update(tabId, () => ({
-            session: { ...newSession(process.name, `${process.name} (${process.pid})`, true) },
+            sessions: [
+              newSession({
+                id,
+                type: 'dotnet',
+                name: process.name,
+                target: `${process.name} (${process.pid})`,
+                attach: true,
+                group: null,
+                stopAll: false,
+                launch: null,
+                status: 'starting',
+              }),
+            ],
+            focus: id,
           }));
           await launch(
             tabId,
+            id,
             {
               name: process.name,
+              type: 'dotnet',
               request: 'attach',
               processId: process.pid,
               justMyCode: true,
-              ...breakpointsConfig(workspace),
+              ...breakpointsConfig(workspace, 'dotnet'),
             },
             process.name,
             workspace.root,
+            DEBUG_CHANNEL,
           );
         },
 
         stop(tabId) {
-          const session = sessionOf(tabId);
+          for (const session of sessionsOf(tabId)) if (!session.parentId) stopRoot(tabId, session);
+        },
+
+        stopSession(tabId, id) {
+          const sessions = sessionsOf(tabId);
+          const session = sessions.find((s) => s.id === id);
           if (!session) return;
-          if (!session.id) {
-            // Not started yet: the build is cancelled, the download or the start abandoned.
-            if (session.status === 'building') useBuild.getState().cancel(tabId);
-            else {
-              cancelled.add(tabId);
-              void backend.debugCancelStart(tabId).catch(() => {});
-            }
-            update(tabId, () => ({ session: null }));
-            return;
-          }
-          patchSession(tabId, () => ({ status: 'stopping' }));
-          void backend.debugStop(session.id).catch(() => {});
+          const root = rootOf(sessions, session);
+          if (root.group && root.stopAll) {
+            for (const other of sessions)
+              if (!other.parentId && other.group === root.group) stopRoot(tabId, other);
+          } else stopRoot(tabId, root);
         },
 
         restart(tabId) {
-          const session = sessionOf(tabId);
-          if (!session) {
+          const roots = sessionsOf(tabId).filter((s) => !s.parentId);
+          if (!roots.length) {
             void get().start(tabId);
             return;
           }
-          if (session.attach) return;
-          restarting.add(tabId);
+          const key = roots.find((r) => r.launch)?.launch;
+          if (!key) return;
+          restarting.set(tabId, key);
           get().stop(tabId);
-          // Not started yet: nothing will end it, start again at once.
-          if (!session.id && restarting.delete(tabId)) void get().start(tabId);
         },
 
         resume(tabId) {
-          const session = sessionOf(tabId);
-          if (!session?.id || session.status !== 'stopped') return;
+          const session = focused(tabId);
+          if (!session?.started || session.status !== 'stopped') return;
           const threadId = threadOf(session);
-          patchSession(tabId, () => ({ status: 'running', stop: null, frames: [], frameId: null }));
+          patch(tabId, session.id, () => ({
+            status: 'running',
+            stop: null,
+            frames: [],
+            frameId: null,
+          }));
           void dap(session.id, 'continue', { threadId }).catch((e: unknown) =>
             notify.error(t('debug.requestFailed'), e),
           );
         },
 
         pause(tabId) {
-          const session = sessionOf(tabId);
-          if (!session?.id || session.status !== 'running') return;
+          const session = focused(tabId);
+          if (!session?.started || session.status !== 'running') return;
           void dap(session.id, 'pause', { threadId: threadOf(session) }).catch((e: unknown) =>
             notify.error(t('debug.requestFailed'), e),
           );
         },
 
         step(tabId, kind) {
-          const session = sessionOf(tabId);
-          if (!session?.id || session.status !== 'stopped') return;
+          const session = focused(tabId);
+          if (!session?.started || session.status !== 'stopped') return;
           const threadId = threadOf(session);
-          patchSession(tabId, () => ({ status: 'running', stop: null }));
+          patch(tabId, session.id, () => ({ status: 'running', stop: null }));
           void dap(session.id, kind, { threadId }).catch((e: unknown) =>
             notify.error(t('debug.requestFailed'), e),
           );
         },
 
+        focus(tabId, id) {
+          if (!sessionIn(tabId, id) || get().tabs[tabId]?.focus === id) return;
+          update(tabId, () => ({ focus: id }));
+          reveal(tabId);
+        },
+
         async selectThread(tabId, threadId) {
-          const session = sessionOf(tabId);
-          if (!session?.id || session.status !== 'stopped') return;
-          patchSession(tabId, () => ({ threadId }));
+          const session = focused(tabId);
+          if (!session?.started || session.status !== 'stopped') return;
+          patch(tabId, session.id, () => ({ threadId }));
           if (await loadFrames(tabId, session.id, threadId).catch(() => false)) reveal(tabId);
         },
 
-        selectFrame(tabId, frameId, show = true) {
-          patchSession(tabId, () => ({ frameId }));
+        selectFrame(tabId, frameId, show = true, id) {
+          const target = id ? sessionIn(tabId, id) : focused(tabId);
+          if (!target) return;
+          update(tabId, (t) => ({
+            focus: target.id,
+            sessions: t.sessions.map((s) => (s.id === target.id ? { ...s, frameId } : s)),
+          }));
           if (show) reveal(tabId);
         },
 
         async evaluate(tabId, expression, context) {
-          const session = sessionOf(tabId);
-          if (!session?.id) throw { code: 'debug-failed', detail: t('debug.notRunning') };
+          const session = focused(tabId);
+          if (!session?.started) throw { code: 'debug-failed', detail: t('debug.notRunning') };
           return dap<DapEvaluation>(session.id, 'evaluate', {
             expression,
             context,
@@ -662,8 +1114,8 @@ export const useDebug = create<DebugState>()(
         },
 
         async scopes(tabId) {
-          const session = sessionOf(tabId);
-          if (!session?.id || session.frameId === null) return [];
+          const session = focused(tabId);
+          if (!session?.started || session.frameId === null) return [];
           const answer = await dap<{ scopes?: DapScope[] }>(session.id, 'scopes', {
             frameId: session.frameId,
           });
@@ -671,8 +1123,8 @@ export const useDebug = create<DebugState>()(
         },
 
         async variables(tabId, ref) {
-          const session = sessionOf(tabId);
-          if (!session?.id) return [];
+          const session = focused(tabId);
+          if (!session?.started) return [];
           const answer = await dap<{ variables?: DapVariable[] }>(session.id, 'variables', {
             variablesReference: ref,
           });
@@ -718,8 +1170,12 @@ export const useDebug = create<DebugState>()(
   ),
 );
 
-/** Session of a tab (React tip: a narrow selector, `null` when there is none). */
-export const useDebugSession = (tabId: string) => useDebug((s) => s.tabs[tabId]?.session ?? null);
+/** Focused session of a tab (React tip: a narrow selector, `null` when there is none). */
+export const useDebugSession = (tabId: string) => useDebug((s) => focusedOf(s.tabs[tabId]));
+
+/** Every session of a tab: roots, and js-debug's children after their parent. */
+export const useDebugSessions = (tabId: string) =>
+  useDebug((s) => s.tabs[tabId]?.sessions ?? NO_SESSIONS);
 
 /** Debug console of a tab. */
 export const useDebugConsole = (tabId: string) =>
@@ -732,10 +1188,16 @@ export const useDebugChoice = (workspace: string | null | undefined) =>
 export const useWatches = (workspace: string | null | undefined) =>
   useDebug((s) => (workspace && s.watches[workspace]) || NO_WATCHES);
 
-/** The active tab's session, for the commands. */
+/** The active tab's focused session, for the commands. */
 export const activeSession = () => {
   const { activeId } = useWorkspace.getState();
-  return useDebug.getState().tabs[activeId]?.session ?? null;
+  return focusedOf(useDebug.getState().tabs[activeId]);
+};
+
+/** The sessions of the active tab (started or starting). */
+export const activeSessions = () => {
+  const { activeId } = useWorkspace.getState();
+  return useDebug.getState().tabs[activeId]?.sessions ?? NO_SESSIONS;
 };
 
 // Breakpoints changed while sessions run: the changes are sent to them.
@@ -744,7 +1206,8 @@ useBreakpoints.subscribe((state, previous) => {
   const { tabs } = useDebug.getState();
   for (const [tabId, tab] of Object.entries(tabs)) {
     const path = tabOf(tabId)?.workspace?.path;
-    if (!tab.session?.id || !path || state.workspaces[path] === previous.workspaces[path]) continue;
+    if (!tab.sessions.some((s) => s.started) || !path) continue;
+    if (state.workspaces[path] === previous.workspaces[path]) continue;
     syncLater(tabId);
   }
 });
@@ -768,11 +1231,16 @@ useWorkspace.subscribe((state, previous) => {
   const open = new Set(state.tabs.map((tab) => tab.id));
   const closed = previous.tabs.filter((tab) => !open.has(tab.id)).map((tab) => tab.id);
   if (!closed.length) return;
+  const { tabs } = useDebug.getState();
   for (const tabId of closed) {
     restarting.delete(tabId);
+    for (const session of tabs[tabId]?.sessions ?? []) {
+      sent.delete(session.id);
+      runtimes.delete(session.id);
+    }
     void backend.debugStopTab(tabId).catch(() => {});
   }
-  const { tabs } = useDebug.getState();
+  publishRuntime();
   if (closed.some((id) => tabs[id]))
     useDebug.setState({
       tabs: Object.fromEntries(Object.entries(tabs).filter(([id]) => open.has(id))),
