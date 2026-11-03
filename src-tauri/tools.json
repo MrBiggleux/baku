@@ -69,6 +69,43 @@
       }
     },
     {
+      "name": "angular-language-server",
+      "displayName": "Angular Language Server",
+      "version": "22.2.4",
+      "license": "MIT AND Apache-2.0 AND BSD-3-Clause",
+      "source": "registry.npmjs.org: @angular/language-server",
+      "entry": "index.js",
+      "nodeRuntime": "22.22.3",
+      "platforms": {
+        "any": {
+          "url": "https://registry.npmjs.org/@angular/language-server/-/language-server-22.2.4.tgz",
+          "sha256": "f4fd0f8b40146a6bef60c2f4681f77a26d429bc9872ccb41018d55523a23fa7d",
+          "size": 2085307,
+          "archive": "tar-gz",
+          "root": "package"
+        }
+      }
+    },
+    {
+      "name": "angular-language-service",
+      "displayName": "Angular Language Service",
+      "version": "22.2.4",
+      "license": "MIT AND ISC",
+      "source": "registry.npmjs.org: @angular/language-service",
+      "entry": "node_modules/@angular/language-service/index.js",
+      "nodeRuntime": "22.22.3",
+      "platforms": {
+        "any": {
+          "url": "https://registry.npmjs.org/@angular/language-service/-/language-service-22.2.4.tgz",
+          "sha256": "4e852f00ca04eefa5285040c14f6ad165d480fdfb2182bd8bfeff38a4b294061",
+          "size": 2958742,
+          "archive": "tar-gz",
+          "root": "package",
+          "into": "node_modules/@angular/language-service"
+        }
+      }
+    },
+    {
       "name": "netcoredbg",
       "displayName": "netcoredbg",
       "version": "3.2.0-1092",
