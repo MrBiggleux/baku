@@ -1,6 +1,7 @@
 import type { HelpContent } from './types';
 import { fr as ai } from './ai';
 import { fr as integrations } from './integrations';
+import { fr as git } from './gitsune';
 import { fr as logs } from './logs';
 import { fr as logSources } from './logSources';
 import { fr as resources } from './resources';
@@ -1067,6 +1068,7 @@ export const fr: HelpContent = {
       ],
     },
     integrations,
+    git,
     patterns,
     whitespace,
     notifications,

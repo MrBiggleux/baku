@@ -10,6 +10,7 @@ mod connectors;
 mod debug;
 mod diagrams;
 mod dotnet_host;
+mod git;
 // Structured logs and log files (issue #57).
 mod logs;
 mod lsp;
@@ -63,6 +64,8 @@ pub fn run() {
         .manage(nuget::NugetRequests::default())
         // File watchers, one per main tab (watch.rs).
         .manage(watch::Watchers::default())
+        // Watchers of the Git directories, one per main tab in a repository (git.rs, #75).
+        .manage(git::GitWatchers::default())
         // Language servers and the tools they are downloaded with (lsp.rs).
         .manage(lsp::LanguageServers::default())
         // Debug sessions, one per run and main tab (debug.rs).
@@ -243,6 +246,15 @@ pub fn run() {
             plugins::findings_dismissals_write,
             // Branch and remotes of a workspace's repository (plugins' `workspace.current`).
             connectors::repo::git_repo_info,
+            // Git state and the Gitsune hand-off (git.rs, issue #75).
+            git::git_info,
+            git::git_status,
+            git::git_line_changes,
+            git::git_blame,
+            git::git_watch_start,
+            git::git_watch_stop,
+            git::gitsune_installed,
+            git::gitsune_open,
             // AI chat panel (ai.rs, issue #58).
             ai::ai_policy,
             ai::ai_key_status,
@@ -269,6 +281,7 @@ pub fn run() {
                     // say goodbye properly.
                     scope.spawn(|| app.state::<dotnet_host::DotnetHosts>().stop_all());
                     scope.spawn(|| app.state::<watch::Watchers>().stop_all());
+                    scope.spawn(|| app.state::<git::GitWatchers>().stop_all());
                     // Shells and what runs in them (`npm start`, `dotnet watch`…).
                     scope.spawn(|| app.state::<terminal::Terminals>().kill_all());
                     // Tasks (`ng serve`…) and builds never outlive Baku.

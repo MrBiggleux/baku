@@ -53,7 +53,7 @@ permissions it asks for), then run its command from the palette. The worker's er
 | `version`          | Semantic version. An update that asks for more permissions is approved again.                                                |
 | `license`          | SPDX identifier.                                                                                                             |
 | `engines.baku`     | Range of Baku versions (`>=0.2.0`).                                                                                          |
-| `engines.api`      | Range of the plugin API (`^1.2.0`); the API is `1.2.0` (`API_VERSION`, additions of 1.1 and 1.2 below).                      |
+| `engines.api`      | Range of the plugin API (`^1.3.0`); the API is `1.3.0` (`API_VERSION`, additions of 1.1 to 1.3 below).                       |
 | `main`             | Worker module, relative to the folder.                                                                                       |
 | `native`           | `{ command, args }`: a program of the folder (`bin/server`) or a runtime of `permissions.processes`.                         |
 | `activationEvents` | When the plugin starts (never at start-up), see below.                                                                       |
@@ -186,6 +186,13 @@ asking for `^1.2.0` needs Baku with this API):
   Markdown is then context like any other: visible as a chip with its size, removable,
   redacted, budgeted, sent as data. Messages `aiContext.search`, `aiContext.fetch`,
   `aiContext.comment` (`PluginMethods`).
+
+**Additions of API 1.3** (issue #75, Gitsune hand-off, ADR 0005): `baku.git.gitsune()` says
+whether Gitsune is installed; `baku.git.createBranch(name)` hands a branch for the active
+workspace's repository to Gitsune (`gitsune://branch?…&create=1`: Gitsune shows its creation
+dialog, nothing is created without the user), or copies the name when Gitsune is not installed
+(Baku says so, the plugin shows nothing more). Returns `'gitsune'` or `'copied'`. The Jira
+plugin's **Create the branch in Gitsune** uses it.
 
 A plugin written in TypeScript with dependencies is bundled into one module, as the built-in
 connector plugins are: `src/plugins/builtin/<name>/main.ts` (importing `@baku/plugin-api` and the

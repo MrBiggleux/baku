@@ -55,6 +55,10 @@ import { RenameInput } from './RenameInput';
 import { collapseAll, emptyMenu, refreshExplorer } from './emptyMenu';
 import { isEditable, rowMenu, targetDir } from './rowMenu';
 import { PackageBadge } from '../nuget/PackageBadge';
+import { GitBadge } from '../git/GitBadge';
+import { rowGitState } from '../../lib/git/decorations';
+import type { FileState } from '../../lib/git/types';
+import { useGit } from '../../store/git';
 import '../../styles/output.css';
 
 /**
@@ -204,6 +208,8 @@ function ExplorerTree({ tabId }: { tabId: string }) {
   // Errors and warnings of the last build on the projects (narrow selector: this tab's list).
   const diagnostics = useBuild((st) => st.tabs[tabId]?.diagnostics);
   const counts = useMemo(() => countsByProject(diagnostics ?? []), [diagnostics]);
+  // Git state of the rows (issue #75): decorations rebuilt once per batch of changes.
+  const gitDeco = useGit((st) => st.tabs[tabId]?.deco ?? null);
 
   // Listings needed by the visible rows (expanded projects and folders), loaded on demand.
   useEffect(() => {
@@ -497,6 +503,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
                 tabId={tabId}
                 errors={count?.errors ?? 0}
                 warnings={count?.warnings ?? 0}
+                git={gitDeco ? rowGitState(gitDeco, row) : undefined}
                 renaming={row.key === state.renaming}
                 cut={!!row.path && !!cutPaths?.has(row.path)}
                 dropTarget={
@@ -534,6 +541,8 @@ interface TreeRowProps {
   /** Errors and warnings of the last build (project rows). */
   errors: number;
   warnings: number;
+  /** Git state of the file or folder (issue #75). */
+  git?: FileState;
   /** Renamed in place (an input instead of the label). */
   renaming: boolean;
   /** Cut to the clipboard of the explorer (dimmed until pasted). */
@@ -556,6 +565,7 @@ const TreeRow = memo(function TreeRow({
   tabId,
   errors,
   warnings,
+  git,
   renaming,
   cut,
   dropTarget,
@@ -580,7 +590,7 @@ const TreeRow = memo(function TreeRow({
       // The name is the label alone; the detail (framework, version, count) is its description.
       aria-label={row.label || undefined}
       aria-description={attachedTip ?? row.detail}
-      className={`tree-row${selected ? ' selected' : ''}${row.ignored || cut ? ' ignored' : ''}${dropTarget ? ' drop-target' : ''}${renaming ? ' renaming' : ''}`}
+      className={`tree-row${selected ? ' selected' : ''}${row.ignored || cut ? ' ignored' : ''}${dropTarget ? ' drop-target' : ''}${renaming ? ' renaming' : ''}${git ? ` git-${git}` : ''}`}
       // Read by the drop surface of the tree (folder under the pointer).
       data-row-path={row.path}
       data-row-dir={
@@ -674,6 +684,7 @@ const TreeRow = memo(function TreeRow({
         </span>
       )}
       {row.detail && <span className="tree-detail">{row.detail}</span>}
+      {git && <GitBadge state={git} folder={row.kind !== 'file'} />}
       {row.kind === 'dep-package' && !row.ignored && (
         <PackageBadge tabId={tabId} id={row.label} version={row.detail} />
       )}

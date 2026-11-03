@@ -52,6 +52,8 @@ import { showPluginView, viewsOf } from './views';
 import { asPluginError, browserWorker, PluginRuntime, type WorkerFactory } from './runtime';
 import { askInput, askPick, useEditorContributions, usePluginDialogs, usePlugins } from './store';
 import type { PluginCall, PluginInfo } from './types';
+import { handOff } from '../lib/git/handoff';
+import { ensureGitsune } from '../store/git';
 
 interface Entry {
   id: string;
@@ -383,6 +385,20 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
     case 'window.copyText':
       await navigator.clipboard?.writeText(String(p.text ?? ''));
       return null;
+    // Gitsune (API 1.3, issue #75): the hand-off of lib/git/handoff.ts, copy as the fallback.
+    case 'git.gitsune':
+      return ensureGitsune();
+    case 'git.createBranch': {
+      const name = String(p.name ?? '');
+      const tab = activeTab();
+      const how = tab ? await handOff(tab.id, { action: 'branch', name, create: true }) : 'failed';
+      if (how === 'gitsune') return how;
+      if (how === 'failed') {
+        await navigator.clipboard?.writeText(name);
+        notify.info(t('git.gitsune.copied.branch', { text: name }));
+      }
+      return 'copied';
+    }
     case 'secrets.has':
       return backend.plugins.secretHas(id, String(p.name));
     case 'secrets.set':

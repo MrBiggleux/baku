@@ -65,7 +65,7 @@ export const fr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: '**Commit** rédige un message d’après `git diff` : **Copier pour Gitsune**, puis collez-le dans la zone de commit de Gitsune, qui fait le commit.',
+      text: '**Commit** rédige un message d’après `git diff` : **Envoyer à Gitsune** le préremplit dans sa zone de commit (avec la clé Jira de la branche), sinon **Copier pour Gitsune**, puis collez-le ; Gitsune fait le commit.',
     },
     { type: 'h', text: 'Historique et poste géré' },
     {
@@ -141,7 +141,7 @@ export const en: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: '**Commit** writes a message from `git diff`: **Copy for Gitsune**, then paste it in Gitsune’s commit box, which makes the commit.',
+      text: '**Commit** writes a message from `git diff`: **Send to Gitsune** prefills it in its commit box (with the Jira key of the branch), else **Copy for Gitsune**, then paste it; Gitsune makes the commit.',
     },
     { type: 'h', text: 'History and managed workstations' },
     {
@@ -217,7 +217,7 @@ export const sr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: '**Komit** piše poruku iz `git diff`: **Kopiraj za Gitsune**, pa je nalepite u polje za komit u Gitsuneu, koji pravi komit.',
+      text: '**Komit** piše poruku iz `git diff`: **Pošalji Gitsune-u** je popunjava u polju za komit (sa Jira ključem grane), inače **Kopiraj za Gitsune**, pa je nalepite; Gitsune pravi komit.',
     },
     { type: 'h', text: 'Istorija i upravljani računari' },
     {

@@ -127,6 +127,9 @@ export interface SettingsState {
   outlineFollowCursor: boolean;
   /** Outline panel: order of the symbols (position in the document, name or kind). */
   outlineSort: OutlineSort;
+  /** Git (issue #75): lines changed against HEAD in the gutter; blame of the cursor's line. */
+  gitGutter: boolean;
+  gitBlameLine: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -167,6 +170,8 @@ export const useSettings = create<SettingsState>()(
       indentOverrides: DEFAULT_OVERRIDES,
       outlineFollowCursor: true,
       outlineSort: 'position',
+      gitGutter: true,
+      gitBlameLine: false,
       set: (patch) => set(patch),
     }),
     {

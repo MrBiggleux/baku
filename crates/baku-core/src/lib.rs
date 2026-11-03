@@ -12,6 +12,8 @@ pub mod error;
 pub mod file_index;
 pub mod files;
 pub mod fuzzy;
+// Git state for the editor: status, gutter, blame, branch; Gitsune hand-off (issue #75).
+pub mod git;
 // Structured logs: Output channels and log files read by the kit (issue #57).
 pub mod logs;
 pub mod logs_dotnet;

@@ -55,6 +55,7 @@ import type {
   Workspace,
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
+import type { FileBlame, GitEvent, GitInfo, GitStatus, LineChange } from '../git/types';
 import type { FrameworksFacts, RetargetResult } from '../retarget/types';
 import type { PluginBackend, PluginEvent } from '../../plugins/types';
 import type { AiStreamChunk, DeviceCode } from '@bestiaire/ai';
@@ -365,6 +366,22 @@ export const tauriBackend: Backend = {
   templatesUserDir: () => invoke<string>('templates_user_dir'),
   plugins: tauriPlugins(),
   ai: tauriAi(),
+  // Git state and the Gitsune hand-off (src-tauri/src/git.rs, issue #75).
+  git: {
+    info: (root) => invoke<GitInfo | null>('git_info', { root }),
+    status: (root, paths) => invoke<GitStatus>('git_status', { root, paths }),
+    lineChanges: (root, path, content) =>
+      invoke<LineChange[]>('git_line_changes', { root, path, content }),
+    blame: (root, path, content) => invoke<FileBlame>('git_blame', { root, path, content }),
+    watch: (key, root) => invoke<void>('git_watch_start', { key, root }),
+    unwatch: (key) => invoke<void>('git_watch_stop', { key }),
+    onEvent: (listener) => {
+      const stop = listen<GitEvent>('baku://git', (event) => listener(event.payload));
+      return () => void stop.then((unlisten) => unlisten());
+    },
+    gitsuneInstalled: () => invoke<boolean>('gitsune_installed'),
+    openGitsune: (url) => invoke<void>('gitsune_open', { url }),
+  },
 };
 
 /** AI chat panel (issue #58, src-tauri/src/ai.rs): the kit's AI layer, keys in the keychain. */

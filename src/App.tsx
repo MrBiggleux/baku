@@ -40,6 +40,7 @@ import { SearchEverywhereHost } from './components/search/SearchEverywhereHost';
 import { PatternHost } from './components/templates/PatternHost';
 // AI chat (issue #58): palette commands once AI is on; the panel itself is lazy.
 import { AiHost } from './components/ai/AiHost';
+import { GitHost } from './components/git/GitHost';
 
 // Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
 const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
@@ -134,6 +135,7 @@ export function App() {
       <SearchEverywhereHost />
       <PatternHost />
       <AiHost />
+      <GitHost />
       {renameLoaded && (
         <Suspense fallback={null}>
           <RenameDialog />

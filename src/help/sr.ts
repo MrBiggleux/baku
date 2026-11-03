@@ -1,6 +1,7 @@
 import type { HelpContent } from './types';
 import { sr as ai } from './ai';
 import { sr as integrations } from './integrations';
+import { sr as git } from './gitsune';
 import { sr as logs } from './logs';
 import { sr as logSources } from './logSources';
 import { sr as resources } from './resources';
@@ -1055,6 +1056,7 @@ export const sr: HelpContent = {
       ],
     },
     integrations,
+    git,
     patterns,
     whitespace,
     notifications,

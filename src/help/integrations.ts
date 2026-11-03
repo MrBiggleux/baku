@@ -30,7 +30,7 @@ export const fr: HelpTopicContent = {
       type: 'list',
       items: [
         'La vue **Tickets** liste **mes tickets ouverts**, une **recherche**, le résultat d’une **requête JQL** ou d’un filtre enregistré. Le ticket de la branche courante (`feature/SHOP-142-…`) est proposé en tête.',
-        'Le détail montre la description en Markdown et les commentaires, avec **Changer l’état…**, **Attribuer…**, **Commenter…** (en Markdown), **Copier un nom de branche** (créez-la dans Gitsune) et **Ouvrir dans Jira**. Une transition qui demande des champs que Baku ne remplit pas propose d’ouvrir le ticket dans Jira.',
+        'Le détail montre la description en Markdown et les commentaires, avec **Changer l’état…**, **Attribuer…**, **Commenter…** (en Markdown), **Créer la branche dans Gitsune** (sans Gitsune : **Copier un nom de branche**, [Git et Gitsune](#git)) et **Ouvrir dans Jira**. Une transition qui demande des champs que Baku ne remplit pas propose d’ouvrir le ticket dans Jira.',
         'Dans l’éditeur, une clé comme `SHOP-142` (code, commentaire, chaîne) qui existe devient un lien vers le ticket, avec une info-bulle : titre, état, responsable. Les clés d’un document partent en une seule requête, mise en cache.',
       ],
     },
@@ -88,7 +88,7 @@ export const en: HelpTopicContent = {
       type: 'list',
       items: [
         'The **Issues** view lists **my open issues**, a **search**, the result of a **JQL query** or of a saved filter. The issue of the current branch (`feature/SHOP-142-…`) is offered first.',
-        'The detail shows the description in Markdown and the comments, with **Change status…**, **Assign…**, **Comment…** (in Markdown), **Copy a branch name** (create it in Gitsune) and **Open in Jira**. A transition asking for fields Baku does not fill offers to open the issue in Jira.',
+        'The detail shows the description in Markdown and the comments, with **Change status…**, **Assign…**, **Comment…** (in Markdown), **Create the branch in Gitsune** (without Gitsune: **Copy a branch name**, [Git and Gitsune](#git)) and **Open in Jira**. A transition asking for fields Baku does not fill offers to open the issue in Jira.',
         'In the editor, a key like `SHOP-142` (code, comment, string) that exists becomes a link to the issue, with a hover card: title, status, assignee. The keys of a document go in one cached request.',
       ],
     },
@@ -146,7 +146,7 @@ export const sr: HelpTopicContent = {
       type: 'list',
       items: [
         'Prikaz **Zadaci** navodi **moje otvorene zadatke**, **pretragu**, rezultat **JQL upita** ili sačuvanog filtera. Zadatak tekuće grane (`feature/SHOP-142-…`) je ponuđen prvi.',
-        'Detalji prikazuju opis u Markdownu i komentare, sa **Promeni status…**, **Dodeli…**, **Komentariši…** (u Markdownu), **Kopiraj naziv grane** (napravite je u Gitsuneu) i **Otvori u Jiri**. Prelaz koji traži polja koja Baku ne popunjava nudi otvaranje zadatka u Jiri.',
+        'Detalji prikazuju opis u Markdownu i komentare, sa **Promeni status…**, **Dodeli…**, **Komentariši…** (u Markdownu), **Napravi granu u Gitsuneu** (bez Gitsune-a: **Kopiraj naziv grane**, [Git i Gitsune](#git)) i **Otvori u Jiri**. Prelaz koji traži polja koja Baku ne popunjava nudi otvaranje zadatka u Jiri.',
         'U editoru, ključ poput `SHOP-142` (kod, komentar, string) koji postoji postaje link ka zadatku, sa karticom pri prelazu mišem: naslov, status, zadužen. Ključevi dokumenta idu u jednom keširanom zahtevu.',
       ],
     },

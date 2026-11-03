@@ -45,6 +45,8 @@ export const HELP_TOPICS = [
   'tests',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
+  // Git state and the Gitsune hand-off (issue #75, gitsune.ts).
+  'git',
   'plugins',
   // AI chat panel (issue #58, ai.ts).
   'ai',
@@ -90,6 +92,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   debug: 'use',
   tests: 'use',
   integrations: 'use',
+  git: 'use',
   plugins: 'use',
   ai: 'use',
   analysis: 'use',

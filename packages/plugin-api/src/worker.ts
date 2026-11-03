@@ -294,6 +294,10 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
       call: (service, method, params, token) =>
         request('services.call', { service, method, params }, token),
     },
+    git: {
+      gitsune: () => request('git.gitsune', null),
+      createBranch: (name) => request('git.createBranch', { name }),
+    },
     workspace: {
       current: () => request('workspace.current', null),
       readFile: (path, area) => request('workspace.readFile', { path, area }),

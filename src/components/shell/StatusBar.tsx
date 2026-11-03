@@ -9,6 +9,7 @@ import '../../styles/output.css';
 import { LanguageServerStatus } from './LanguageServerStatus';
 import { PluginStatusItems } from '../../plugins/PluginStatusItems';
 import { NotificationCenter } from '../NotificationCenter';
+import { GitStatusItem } from '../git/GitStatusItem';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
@@ -48,6 +49,8 @@ export function StatusBar() {
       ) : (
         <span className="status-item faint">{t('shell.status.noWorkspace')}</span>
       )}
+      {/* Branch and ahead / behind; a click opens Gitsune (issue #75). */}
+      {workspace && <GitStatusItem tabId={tab.id} />}
       <span className="grow" />
       {/* Status items of the plugins (issue #53). */}
       <PluginStatusItems />

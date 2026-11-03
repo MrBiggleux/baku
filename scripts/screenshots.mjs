@@ -2354,6 +2354,64 @@ scenarios.outline = async () => {
   await page.close();
 };
 
+// Git (issue #75), on the simulated repository of Contoso.Shop (feature branch, 2 ahead, 1 behind).
+async function gitSession(scheme) {
+  const page = await session(scheme);
+  await page.getByText('Contoso.Shop').first().click();
+  // The Git state starts on idle, after the workspace.
+  await page.locator('.statusbar .git-status').waitFor();
+  return page;
+}
+
+// Explorer decorations: modified, added, untracked, renamed and conflicted files, folders
+// aggregating their content, the branch in the status bar.
+scenarios['git-status'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await gitSession(scheme);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    for (const name of ['src', 'Contoso.Shop.Api', 'Controllers', 'Contoso.Shop.Infrastructure'])
+      await item(name).click();
+    await page.locator('.tree-row .git-badge').first().waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, `git-status-${scheme}`);
+    await page.close();
+  }
+};
+
+// Editor gutter: lines added, modified and deleted against HEAD; the inline change with Revert.
+scenarios['git-gutter'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await gitSession(scheme);
+    await openOrders(page);
+    const modified = page.locator('.monaco-editor .git-gutter.modified').first();
+    await modified.waitFor();
+    if (scheme === 'dark') {
+      const box = await modified.boundingBox();
+      await page.mouse.click(box.x + 2, box.y + box.height / 2);
+      await page.locator('.git-hunk').waitFor();
+    }
+    await page.waitForTimeout(500);
+    await shot(page, `git-gutter-${scheme}`);
+    await page.close();
+  }
+};
+
+// Blame: the annotation of the current line (setting on), then the blame view of the file.
+scenarios['git-blame'] = async () => {
+  const page = await gitSession('dark');
+  await openOrders(page);
+  await runCommand(page, 'blame de la ligne courante', 'Annotation de blame');
+  await page.locator('.monaco-editor .view-line', { hasText: 'return CreatedAtAction' }).click();
+  await page.locator('.monaco-editor .git-blame-inline').waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'git-blame-line');
+  await runCommand(page, 'Blame du fichier', 'Blame du fichier');
+  await page.locator('.git-blame-row .git-blame-sha').first().waitFor();
+  await page.waitForTimeout(500);
+  await shot(page, 'git-blame');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

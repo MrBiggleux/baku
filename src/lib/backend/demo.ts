@@ -37,6 +37,7 @@ import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
 import { demoPlugins } from './demoPlugins';
 import { demoAi } from './demoAi';
+import { demoGit } from './demoGit';
 import { demoProjectFacts } from './demoDiagrams';
 import { DEMO_USER_TEMPLATES } from './demoTemplates';
 import type { Backend } from './index';
@@ -396,4 +397,6 @@ export const demoBackend: Backend = {
   plugins: demoPlugins,
   // A simulated AI provider: a reply with a tool call and a multi-file edit (demoAi.ts, #58).
   ai: demoAi,
+  // A simulated repository: Contoso.Shop on a feature branch (demoGit.ts, issue #75).
+  git: demoGit,
 };

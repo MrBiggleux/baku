@@ -59,7 +59,7 @@
   "commentTitle": "Komentar na {key}",
   "commentHint": "Pišite u Markdownu… (Ctrl+Enter šalje)",
   "send": "Pošalji",
-  "branchCopied": "Naziv grane kopiran: napravite je u Gitsuneu",
+  "createBranch": "Napravi granu u Gitsuneu",
   "openIssueTitle": "Otvori zadatak (ključ)",
   "aiContext.issues": "Jira tiket",
   "aiContext.issuesHint": "Ključ, tekst, ili jql: upit (prazno: tiket grane i vaši)"

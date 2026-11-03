@@ -25,7 +25,7 @@ import type {
 export const PROTOCOL = 1;
 
 /** Version of the plugin API (semver): a plugin asks for a range in `engines.api`. */
-export const API_VERSION = '1.2.0';
+export const API_VERSION = '1.3.0';
 
 /** Coded error, as Baku's engine errors: `code`, what it is about, technical detail. */
 export interface PluginError {
@@ -172,6 +172,10 @@ export interface HostMethods {
   'window.pick': { params: PickOptions & { items: PickItem[] }; result: string | null };
   'window.input': { params: InputOptions; result: string | null };
   'window.copyText': { params: { text: string }; result: void };
+  /** API 1.3: Gitsune installed (its `gitsune:` links registered). */
+  'git.gitsune': { params: void; result: boolean };
+  /** API 1.3: a branch created in Gitsune (it confirms), else its name copied. */
+  'git.createBranch': { params: { name: string }; result: 'gitsune' | 'copied' };
   'output.append': { params: { channel?: string; lines: (string | OutputLine)[] }; result: void };
   'output.clear': { params: { channel?: string }; result: void };
   'output.show': { params: { channel?: string }; result: void };

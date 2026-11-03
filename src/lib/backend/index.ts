@@ -68,6 +68,7 @@ import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types
 import type { FrameworksFacts, RetargetRequest, RetargetResult } from '../retarget/types';
 import type { PluginBackend } from '../../plugins/types';
 import type { AiBackend } from '../ai/backend';
+import type { GitBackend } from '../git/backend';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -543,6 +544,9 @@ export interface Backend {
 
   /* AI chat panel (issue #58, `src-tauri/src/ai.rs`, lib/ai/backend.ts), driven by store/aiChat.ts. */
   ai: AiBackend;
+
+  /* Git state and the Gitsune hand-off (issue #75, `src-tauri/src/git.rs`, lib/git/backend.ts). */
+  git: GitBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

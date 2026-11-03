@@ -146,6 +146,16 @@ export interface Baku {
       token?: CancellationToken,
     ): Promise<unknown>;
   };
+  /** Gitsune, the Git application of the suite (API 1.3, ADR 0005). */
+  readonly git: {
+    /** Whether Gitsune is installed. */
+    gitsune(): Promise<boolean>;
+    /**
+     * A branch for the active workspace's repository, created in Gitsune (which asks first)
+     * when it is installed, else its name copied (Baku says so).
+     */
+    createBranch(name: string): Promise<'gitsune' | 'copied'>;
+  };
   readonly workspace: {
     current(): Promise<WorkspaceInfo | null>;
     readFile(path: string, area?: 'workspace' | 'cache'): Promise<string>;

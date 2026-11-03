@@ -48,6 +48,7 @@ import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';
 import './whitespace';
 import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
+import { installGit } from './git';
 // Plugins: findings as markers, decorations, comment threads, editor patterns (issue #53).
 import './plugins';
 // Live templates of the design patterns: `singleton`, `strategy`… (issue #55).
@@ -572,6 +573,8 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   });
   installEditorKeymap(editor);
   installDebugGutter(editor);
+  // Lines changed against HEAD, blame of the line (git.ts, issue #75).
+  installGit(editor);
   // "Run | Debug" over the tests (tests.ts, issue #45).
   installTestLenses();
   let current: Entry | undefined;

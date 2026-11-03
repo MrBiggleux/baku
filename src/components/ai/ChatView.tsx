@@ -31,6 +31,7 @@ import { openLocation } from '../../lib/navigation';
 import { reviewFile, runAction, useAiChat, useAiDialogs } from '../../store/aiChat';
 import { notify } from '../../store/toasts';
 import { ChatMarkdown } from './ChatMarkdown';
+import { SendToGitsune } from '../git/SendToGitsune';
 import { chipText } from './chipText';
 
 const ACTIONS: ChatAction[] = ['explain', 'fix', 'tests', 'commit'];
@@ -129,7 +130,7 @@ const Item = memo(function Item({ tabId, item }: { tabId: string; item: ChatItem
     case 'proposal':
       return <ProposalCard tabId={tabId} item={item} />;
     case 'commit':
-      return <CommitCard text={item.text} />;
+      return <CommitCard tabId={tabId} text={item.text} />;
     case 'review':
       return <ReviewCard tabId={tabId} item={item} />;
     case 'error':
@@ -428,8 +429,11 @@ function ReviewCard({
   );
 }
 
-/** The commit message, handed to Gitsune: copied, then pasted in its commit box. */
-function CommitCard({ text }: { text: string }) {
+/**
+ * The commit message, handed to Gitsune: sent to its commit box when it is installed (issue #75),
+ * else copied, then pasted there.
+ */
+function CommitCard({ tabId, text }: { tabId: string; text: string }) {
   const t = useT();
   const copy = () => {
     void navigator.clipboard.writeText(text).then(
@@ -445,6 +449,7 @@ function CommitCard({ text }: { text: string }) {
       </div>
       <pre className="ai-commit-text">{text}</pre>
       <div className="ai-row">
+        <SendToGitsune tabId={tabId} message={text} />
         <button type="button" className="btn small primary" onClick={copy}>
           <Copy size={13} /> {t('ai.commit.copy')}
         </button>

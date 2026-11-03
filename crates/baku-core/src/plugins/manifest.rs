@@ -13,7 +13,7 @@ use crate::{Error, ErrorCode};
 pub const MANIFEST_FILE: &str = "baku-plugin.json";
 
 /// Version of the plugin API implemented by this Baku (`API_VERSION` of `@baku/plugin-api`).
-pub const API_VERSION: &str = "1.2.0";
+pub const API_VERSION: &str = "1.3.0";
 
 /// Events a plugin can follow (`EVENT_NAMES` of `@baku/plugin-api`).
 pub const EVENT_NAMES: &[&str] = &[

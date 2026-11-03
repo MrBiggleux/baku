@@ -47,7 +47,7 @@ export function statusTone(category: string | undefined): Tone {
   return 'neutral';
 }
 
-/** Name of a branch for an issue (copied, then created in Gitsune: ADR 0005). */
+/** Name of a branch for an issue (created in Gitsune, or copied without it: ADR 0005). */
 export function branchName(issue: Pick<JiraIssue, 'key' | 'summary' | 'issueType'>): string {
   const kind = /bug/i.test(issue.issueType?.name ?? '') ? 'fix' : 'feature';
   const slug = issue.summary
@@ -269,7 +269,12 @@ export function activate(baku: Baku) {
         : []),
       { id: 'assign', title: t('assign'), icon: 'user' as const },
       { id: 'comment', title: t('comment'), icon: 'comment' as const },
-      { id: 'branch', title: t('copyBranch'), icon: 'git-branch' as const },
+      // Created in Gitsune when it is installed (API 1.3, issue #75), else the name copied.
+      {
+        id: 'branch',
+        title: t((await baku.git.gitsune()) ? 'createBranch' : 'copyBranch'),
+        icon: 'git-branch' as const,
+      },
       { id: 'open', title: t('openInJira'), icon: 'link' as const },
     ];
     return { markdown: detailMarkdown(d, t, language), actions };
@@ -360,9 +365,8 @@ export function activate(baku: Baku) {
           return comment(key);
         case 'branch': {
           const issue = known.get(key);
-          if (!issue) return;
-          await baku.window.copyText(branchName(issue));
-          await baku.window.showMessage('success', t('branchCopied'), branchName(issue));
+          // Gitsune confirms the creation; without it, Baku copies the name and says so.
+          if (issue) await baku.git.createBranch(branchName(issue));
           return;
         }
         case 'open': {

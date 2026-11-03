@@ -20,6 +20,9 @@ grep-matcher = "0.1.9"
 grep-regex = "0.1.14"
 grep-searcher = "0.1.17"
 log = "0.4"
+# Git state of the workspaces (issue #75): status, lines against HEAD, blame, branch; libgit2
+# built in, no network feature (MIT / Apache-2.0; libgit2: GPL-2.0 with linking exception).
+git2 = { version = "0.21", default-features = false }
 # File watcher of the workspaces (inotify, FSEvents, ReadDirectoryChangesW; CC0-1.0).
 notify = "8"
 # Output of tasks and builds: bytes to entries, ANSI colours, MSBuild / npm / tsc profiles.
@@ -58,7 +61,7 @@ libc = "0.2"
 [target.'cfg(windows)'.dependencies]
 # Job objects: the process trees never outlive Baku (process/lifetime.rs, issue #59; MIT /
 # Apache-2.0, already pulled by Tauri).
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -20,6 +20,7 @@ import {
 import { useSettings } from '../../store/settings';
 import { Select, type SelectOption } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
+import { GitSettings } from '../git/GitSettings';
 
 const SIZE_OPTIONS = INDENT_SIZES.map((n) => ({ value: String(n), label: String(n) }));
 
@@ -285,6 +286,7 @@ export function EditorSettings() {
           onChange={(on) => useSettings.getState().set({ formatOnSave: on })}
         />
       </Setting>
+      <GitSettings />
 
       <h3>{t('editor.settings.perLanguage')}</h3>
       <Setting title={t('editor.settings.language')} desc={t('editor.settings.languageDesc')}>

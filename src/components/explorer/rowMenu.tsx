@@ -67,6 +67,7 @@ import { nugetMenuItems } from '../nuget/nugetMenu';
 import { referenceMenuItems } from './referenceMenu';
 import { retargetMenuItem } from '../retarget/retargetMenu';
 import { diagramMenuItems } from '../diagrams/diagramMenu';
+import { gitMenuItems } from '../git/gitMenu';
 import { useWorkspace } from '../../store/workspace';
 
 const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
@@ -271,6 +272,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
       ...paths(''),
       '-',
       attach,
+      ...gitMenuItems(tabId, { kind: 'root' }, t),
     ];
   const path = row.path ?? '';
   switch (row.kind) {
@@ -300,6 +302,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...paths(path),
         '-',
         attach,
+        ...gitMenuItems(tabId, { kind: 'root' }, t),
       ];
     }
     case 'attached': {
@@ -439,6 +442,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         },
         '-',
         ...paths(path),
+        ...gitMenuItems(tabId, { kind: 'file', path }, t),
         // A solution item (Solution view, in a solution folder).
         ...(row.solutionFolder && editable(tabId)
           ? [
