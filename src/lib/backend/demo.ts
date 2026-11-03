@@ -21,6 +21,7 @@ import {
 } from './demoProjects';
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
+import { demoLogs } from './demoLogs';
 import { demoNetfx } from './demoNetfx';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
@@ -243,6 +244,19 @@ export const demoBackend: Backend = {
   restartProcess: demoProcess.restart,
   stopTabProcesses: demoProcess.stopTab,
   onProcessEvent: (listener) => demoProcess.listen(listener),
+  // Structured logs (demoLogs.ts, issue #57).
+  openLogFile: demoLogs.openFile,
+  createLog: demoLogs.create,
+  appendLog: demoLogs.append,
+  queryLog: demoLogs.query,
+  logRows: demoLogs.rows,
+  logFacets: demoLogs.facets,
+  closeLog: demoLogs.close,
+  closeTabLogs: demoLogs.closeTab,
+  onLogEvent: (listener) => demoLogs.listen(listener),
+  // Loginu is never installed in the demo.
+  locateLoginu: async () => null,
+  openInLoginu: async () => {},
   discoverTasks: demoProcess.discover,
   readCustomTasks: demoProcess.readCustom,
   writeCustomTasks: demoProcess.writeCustom,

@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { en as integrations } from './integrations';
+import { en as logs } from './logs';
 import { en as patterns } from './patterns';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -745,6 +746,7 @@ export const en: HelpContent = {
             'The **colours** of the tools are kept, in the palette of the appearance; errors and warnings are tinted. A `file:line:column` location is a link: a click opens the file at that line.',
             '**Filter** by level (all, warnings and errors, errors) or by text; **follow the end** resumes the automatic scrolling, paused as soon as you scroll up.',
             '**Clear**, **copy** or **save** the output to a file; the cross closes the channel (and stops its task). {key:togglePanel} shows or closes the panel.',
+            '**Structured view** reads the channel as logs: columns, levels, exceptions, filters by request ([Structured logs](#logs)).',
           ],
         },
         {
@@ -992,6 +994,7 @@ export const en: HelpContent = {
     },
     integrations,
     patterns,
+    logs,
     plugins: {
       title: 'Plugins',
       summary:

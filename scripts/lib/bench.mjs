@@ -177,12 +177,16 @@ export async function measureTyping(page, { keys = 200, line = 25000 } = {}) {
 }
 
 /**
- * Scrolling of the open editor: `steps` mouse wheel moves of `delta` px, `interval` ms apart,
+ * Scrolling of the open editor (or of the element `selector`): `steps` mouse wheel moves of
+ * `delta` px, `interval` ms apart,
  * while every animation frame is timed. Returns the sorted frame intervals (ms) and the long
  * tasks.
  */
-export async function measureScrolling(page, { steps = 80, delta = 240, interval = 25 } = {}) {
-  const box = await page.locator('.monaco-editor .view-lines').first().boundingBox();
+export async function measureScrolling(
+  page,
+  { steps = 80, delta = 240, interval = 25, selector = '.monaco-editor .view-lines' } = {},
+) {
+  const box = await page.locator(selector).first().boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + Math.min(300, box.height / 2));
   await page.evaluate(() => {
     const w = window;

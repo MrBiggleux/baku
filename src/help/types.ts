@@ -27,6 +27,8 @@ export const HELP_TOPICS = [
   'panels',
   'terminal',
   'tasks',
+  // Structured logs and log files (issue #57, logs.ts).
+  'logs',
   'build',
   'netfx',
   'debug',
@@ -65,6 +67,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   panels: 'use',
   terminal: 'use',
   tasks: 'use',
+  logs: 'use',
   build: 'use',
   netfx: 'use',
   debug: 'use',

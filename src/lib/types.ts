@@ -479,6 +479,82 @@ export interface ExitInfo {
 /** Event of a process (`baku://process`): a batch of output, or its end. */
 export type ProcessEvent = { id: string; entries: OutputEntry[] } | { id: string; exit: ExitInfo };
 
+/* Structured logs (issue #57, `baku_core::logs`). */
+
+/** Filters of a log document; empty fields keep everything. */
+export interface LogQuery {
+  /** Common levels shown; empty: all. Events without a level count as INFO. */
+  levels: string[];
+  /** Category prefix (sub-categories included), without case. */
+  category: string;
+  /** Text searched in the event and all its values, without case. */
+  text: string;
+  /** Only the events of this request (its `TraceId`, `RequestId`, `CorrelationId`…). */
+  correlation: string | null;
+}
+
+/** A log document: an Output channel in the structured view, or a log file. */
+export interface LogInfo {
+  id: string;
+  /** Profile of the kit used (`json`, `aspnetcore`, `serilog-console`…). */
+  profile: string;
+  /** The profile was detected rather than chosen. */
+  detected: boolean;
+  total: number;
+  matched: number;
+  lines: number;
+}
+
+/** New data in a document (`baku://logs` for a followed file, the answer of `appendLog`). */
+export interface LogUpdate {
+  id: string;
+  total: number;
+  matched: number;
+  /** First position of the filtered view that changed. */
+  from: number;
+  /** Everything changed (format detected again, file truncated or rotated). */
+  reset: boolean;
+  profile: string;
+}
+
+export interface LogProperty {
+  name: string;
+  value: string;
+}
+
+/** An event of a log document, ready to be drawn. */
+export interface LogRow {
+  /** Index of the event in the document (stable while it grows). */
+  index: number;
+  line: number;
+  lineCount: number;
+  /** Milliseconds (UTC), when the format has a time. */
+  ts?: number;
+  /** Time as written. */
+  time: string;
+  /** Common level. */
+  level?: string;
+  category: string;
+  /** Message, without the exception that follows it. */
+  message: string;
+  exception?: string;
+  correlation?: string;
+  properties: LogProperty[];
+  /** Matches of the text filter in the message (UTF-16 ranges). */
+  highlights?: [number, number][];
+}
+
+export interface LogCount {
+  name: string;
+  count: number;
+}
+
+/** Levels (common ones in order, then `""` without level) and the most frequent categories. */
+export interface LogFacets {
+  levels: LogCount[];
+  categories: LogCount[];
+}
+
 export type PackageManager = 'npm' | 'pnpm' | 'yarn';
 
 /* Unit tests (issue #45): their own file, next to their logic. */

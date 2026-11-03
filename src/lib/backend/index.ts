@@ -24,6 +24,11 @@ import type {
   InstallOutcome,
   LaunchFile,
   LaunchProfile,
+  LogFacets,
+  LogInfo,
+  LogQuery,
+  LogRow,
+  LogUpdate,
   LspEvent,
   LspTextChange,
   PackageTasks,
@@ -253,6 +258,30 @@ export interface Backend {
   stopTabProcesses(tabId: string): Promise<void>;
   /** Output and exit of every process. Returns the function that stops listening. */
   onProcessEvent(listener: (event: ProcessEvent) => void): () => void;
+
+  /* Structured logs (`src-tauri/src/logs.rs`, issue #57). */
+  /**
+   * Opens a log file of a root (`path` relative to `root`) for a main tab and follows it
+   * (`onLogEvent`); `profile` names a profile of the kit, `null` detects it.
+   */
+  openLogFile(tabId: string, root: string, path: string, profile: string | null): Promise<LogInfo>;
+  /** A document fed with the lines of an Output channel (`appendLog`). */
+  createLog(tabId: string, profile: string | null): Promise<LogInfo>;
+  appendLog(id: string, lines: string[]): Promise<LogUpdate>;
+  /** Applies filters; rejected with `cancelled` when a newer query replaced this one. */
+  queryLog(id: string, query: LogQuery): Promise<LogInfo>;
+  /** Rows of the filtered view from `start` (2 000 at most). */
+  logRows(id: string, start: number, count: number): Promise<LogRow[]>;
+  logFacets(id: string): Promise<LogFacets>;
+  closeLog(id: string): Promise<void>;
+  /** Closes the log documents of a closed main tab. */
+  closeTabLogs(tabId: string): Promise<void>;
+  /** Updates of the followed files. Returns the function that stops listening. */
+  onLogEvent(listener: (update: LogUpdate) => void): () => void;
+  /** Loginu's executable when it is installed (`null` otherwise, always in demo mode). */
+  locateLoginu(): Promise<string | null>;
+  /** Starts Loginu with a file of a root. */
+  openInLoginu(root: string, path: string): Promise<void>;
   /** Scripts of every `package.json` of a workspace (root first, `node_modules` skipped). */
   discoverTasks(root: string): Promise<PackageTasks[]>;
   /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */

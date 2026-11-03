@@ -35,6 +35,7 @@ import {
   ShieldCheck,
   Sparkles,
   SquareTerminal,
+  TableProperties,
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
@@ -76,6 +77,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   panels: PanelsTopLeft,
   terminal: SquareTerminal,
   tasks: ListTodo,
+  logs: TableProperties,
   build: Hammer,
   netfx: ScanSearch,
   debug: Bug,

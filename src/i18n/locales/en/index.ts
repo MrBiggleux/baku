@@ -9,6 +9,7 @@ import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
+import { logs } from './logs';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
 import { output } from './output';
@@ -35,6 +36,7 @@ export const en: Messages = {
   errors,
   explorer,
   help,
+  logs,
   nuget,
   netfx,
   output,

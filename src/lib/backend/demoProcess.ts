@@ -645,6 +645,27 @@ const customTasks = new Map<string, CustomTask[]>([
         cwd: '',
         env: { COMPOSE_PROFILES: 'dev' },
       },
+      // The API with structured console logs (issue #57, simulated in demoLogs.ts).
+      {
+        id: 'api-json',
+        name: 'API (JSON console logs)',
+        command: 'dotnet',
+        args: ['run', '--project', 'src/Contoso.Shop.Api'],
+        cwd: '',
+        env: {
+          Logging__Console__FormatterName: 'json',
+          Logging__Console__FormatterOptions__IncludeScopes: 'true',
+          Logging__Console__FormatterOptions__TimestampFormat: 'yyyy-MM-dd HH:mm:ss.fff',
+        },
+      },
+      {
+        id: 'api-serilog',
+        name: 'API (Serilog console)',
+        command: 'dotnet',
+        args: ['run', '--project', 'src/Contoso.Shop.Api', '--', '--serilog'],
+        cwd: '',
+        env: {},
+      },
       {
         id: 'migrations',
         name: 'Apply EF migrations',

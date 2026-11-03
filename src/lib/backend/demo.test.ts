@@ -24,10 +24,11 @@ describe('demo files', () => {
   it('lists one level, folders first, hiding ignored entries unless asked', async () => {
     const root = '/demo/contoso-shop';
     const top = await demoBackend.listFiles(root, '', [], false);
-    expect(top.slice(0, 5).map((e) => e.name)).toEqual([
+    expect(top.slice(0, 6).map((e) => e.name)).toEqual([
       '.baku',
       '.github',
       'docs',
+      'logs',
       'src',
       'tests',
     ]);

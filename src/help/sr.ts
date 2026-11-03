@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { sr as integrations } from './integrations';
+import { sr as logs } from './logs';
 import { sr as patterns } from './patterns';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -744,6 +745,7 @@ export const sr: HelpContent = {
             '**Boje** alata se čuvaju, u paleti izgleda; greške i upozorenja su obojeni. Lokacija `datoteka:linija:kolona` je veza: klik otvara datoteku na toj liniji.',
             '**Filtrirajte** po nivou (sve, upozorenja i greške, greške) ili po tekstu; **praćenje kraja** nastavlja automatsko pomeranje, pauzirano čim se pomerite nagore.',
             '**Obrišite**, **kopirajte** ili **sačuvajte** izlaz u datoteku; krstić zatvara kanal (i zaustavlja zadatak). {key:togglePanel} prikazuje ili zatvara panel.',
+            '**Strukturirani prikaz** čita kanal kao logove: kolone, nivoi, izuzeci, filteri po zahtevu ([Strukturirani logovi](#logs)).',
           ],
         },
         {
@@ -995,6 +997,7 @@ export const sr: HelpContent = {
     },
     integrations,
     patterns,
+    logs,
     plugins: {
       title: 'Dodaci',
       summary:

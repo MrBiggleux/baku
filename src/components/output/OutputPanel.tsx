@@ -2,7 +2,8 @@
 // the builds), rendered by `<LogLines>` of the Bestiaire kit (`@bestiaire/log-render`):
 // virtualised lines, ANSI colours from the theme (`--ansi-*`), level tones, clickable
 // `file:line[:col]` locations. Filter by level and text, pause the auto-scroll, clear, copy,
-// save.
+// save. "Structured view" (issue #57, per channel): the lines read as logs by the kit's log
+// engine (components/logs/, lazy).
 import { LogLines, type PathLocation } from '@bestiaire/log-render';
 import {
   ArrowDownToLine,
@@ -16,9 +17,10 @@ import {
   RotateCw,
   ScrollText,
   Square,
+  TableProperties,
   X,
 } from 'lucide-react';
-import { useCallback, useMemo, useState, type UIEvent } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type UIEvent } from 'react';
 import { describeError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { toWorkspacePath } from '../../lib/diagnostics';
@@ -31,6 +33,7 @@ import {
   useTabOutput,
   type OutputChannel,
 } from '../../store/output';
+import { useLogView } from '../../store/logView';
 import { notify } from '../../store/toasts';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../Select';
@@ -38,6 +41,9 @@ import { Empty } from '../ui';
 import { StatusText } from './StatusText';
 import '../../../vendor/bestiaire/packages/log-render/src/log-render.css';
 import '../../styles/output.css';
+
+// Structured log view (issue #57): its own chunk, loaded with the first structured channel.
+const LogView = lazy(() => import('../logs/LogView'));
 
 type LevelFilter = 'all' | 'warn' | 'error';
 
@@ -102,6 +108,7 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
   const { tabId, key } = channel;
   const running = isActive(channel.status);
   const output = useOutput.getState();
+  const structured = useLogView((s) => !!s.structured[key]);
 
   // React tip: `useMemo` filters again only when the lines or the filters change.
   const rows = useMemo(
@@ -202,35 +209,49 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
           </button>
         )}
         <span className="grow" />
-        <Select<LevelFilter>
-          className="output-level"
-          aria-label={t('output.levels.all')}
-          value={level}
-          options={[
-            { value: 'all', label: t('output.levels.all') },
-            { value: 'warn', label: t('output.levels.warn') },
-            { value: 'error', label: t('output.levels.error') },
-          ]}
-          onChange={setLevel}
-        />
-        <input
-          className="input output-filter"
-          type="search"
-          placeholder={t('output.filter')}
-          aria-label={t('output.filter')}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
         <button
           type="button"
-          className={`icon-btn small${follow ? ' active' : ''}`}
-          aria-pressed={follow}
-          aria-label={t(follow ? 'output.follow' : 'output.paused')}
-          data-tip={t(follow ? 'output.follow' : 'output.paused')}
-          onClick={() => setFollow(!follow)}
+          className={`btn small output-structured${structured ? ' active' : ''}`}
+          aria-pressed={structured}
+          data-tip={t(structured ? 'logs.textView' : 'logs.structuredTip')}
+          onClick={() => useLogView.getState().setStructured(key, !structured)}
         >
-          <ArrowDownToLine size={14} />
+          <TableProperties size={13} aria-hidden />
+          {t('logs.structured')}
         </button>
+        {!structured && (
+          <>
+            <Select<LevelFilter>
+              className="output-level"
+              aria-label={t('output.levels.all')}
+              value={level}
+              options={[
+                { value: 'all', label: t('output.levels.all') },
+                { value: 'warn', label: t('output.levels.warn') },
+                { value: 'error', label: t('output.levels.error') },
+              ]}
+              onChange={setLevel}
+            />
+            <input
+              className="input output-filter"
+              type="search"
+              placeholder={t('output.filter')}
+              aria-label={t('output.filter')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button
+              type="button"
+              className={`icon-btn small${follow ? ' active' : ''}`}
+              aria-pressed={follow}
+              aria-label={t(follow ? 'output.follow' : 'output.paused')}
+              data-tip={t(follow ? 'output.follow' : 'output.paused')}
+              onClick={() => setFollow(!follow)}
+            >
+              <ArrowDownToLine size={14} />
+            </button>
+          </>
+        )}
         <button
           type="button"
           className="icon-btn small"
@@ -280,19 +301,32 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
           {t('output.dropped', { count: channel.dropped, limit: MAX_LINES })}
         </p>
       )}
-      <div className="output-body" onScrollCapture={onScroll}>
-        {rows.length === 0 && channel.lines.length > 0 ? (
-          <p className="output-notice">{t('output.noMatch')}</p>
-        ) : (
-          <LogLines
-            rows={rows}
-            onPathClick={onPathClick}
-            follow={follow}
-            syntax={false}
-            label={t('output.lines')}
-          />
-        )}
-      </div>
+      {structured ? (
+        <div className="output-body structured">
+          <Suspense fallback={null}>
+            <LogView
+              tabId={tabId}
+              source={{ kind: 'channel', channel }}
+              root={root}
+              attached={attached}
+            />
+          </Suspense>
+        </div>
+      ) : (
+        <div className="output-body" onScrollCapture={onScroll}>
+          {rows.length === 0 && channel.lines.length > 0 ? (
+            <p className="output-notice">{t('output.noMatch')}</p>
+          ) : (
+            <LogLines
+              rows={rows}
+              onPathClick={onPathClick}
+              follow={follow}
+              syntax={false}
+              label={t('output.lines')}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

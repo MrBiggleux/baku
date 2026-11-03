@@ -40,6 +40,12 @@ export function checkInside(path: string) {
 export async function demoContent(root: string, path: string): Promise<string | undefined> {
   const saved = written.get(key(root, path));
   if (saved !== undefined) return saved;
+  // Log files of the structured log viewer (issue #57), in their own module.
+  if (root === '/demo/contoso-shop' && path.startsWith('logs/')) {
+    const logs = await import('./demoLogs');
+    if (path === logs.PERF_FILE.path) return logs.perfFileText();
+    return (await import('./demoLogFiles')).DEMO_LOG_FILES[path];
+  }
   // Loaded on the first opening only: the start-up of the demo stays light.
   const files = await import('./demoFiles');
   if (root === files.HUGE_FILE.root && path === files.HUGE_FILE.path) return files.hugeCSharp();

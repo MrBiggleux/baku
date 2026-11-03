@@ -1548,6 +1548,58 @@ scenarios['patterns-preview'] = async () => {
   await page.close();
 };
 
+// Structured logs (issue #57): the API run as a task with the JSON console of ASP.NET Core, its
+// Output channel in the structured view, filtered on the failed request (its TraceId), the
+// exception expanded with its own frames clickable and the framework frames folded.
+scenarios.logs = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await tallBottom(page, 230);
+  await page.getByRole('tab', { name: 'Tâches' }).click();
+  await page
+    .locator('.task-row', { hasText: 'API (JSON console logs)' })
+    .getByRole('button', { name: 'Lancer' })
+    .click();
+  await page.waitForTimeout(4500);
+  await page.getByRole('button', { name: 'Vue structurée' }).click();
+  await page.locator('.log-row', { hasText: 'unhandled exception' }).waitFor();
+  await page
+    .locator('.log-row', { hasText: 'unhandled exception' })
+    .locator('.log-correlation')
+    .click();
+  await page.waitForTimeout(500);
+  await page
+    .locator('.log-row', { hasText: 'unhandled exception' })
+    .locator('.log-row-main')
+    .click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(1000, 150);
+  await shot(page, 'logs-dark');
+  await page.close();
+};
+
+// Log file (issue #57): the API's Serilog compact JSON file in the log viewer (light theme), a
+// request every few seconds (live tail), the failed request expanded: exception and properties.
+scenarios['logs-file'] = async () => {
+  const page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('logs').click();
+  await item('api-20261103.clef').dblclick();
+  await page.locator('.log-row', { hasText: 'responded 500' }).waitFor();
+  // The bottom zone closed: the viewer takes the height of the editor area.
+  await page.keyboard.press('Control+j');
+  await page.waitForTimeout(6500);
+  await page.locator('.log-row', { hasText: 'responded 500' }).locator('.log-row-main').click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(1000, 600);
+  await shot(page, 'logs-file-light');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

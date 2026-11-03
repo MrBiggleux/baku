@@ -154,6 +154,16 @@
 .editor-panes.preview > .editor-host {
   display: none;
 }
+/* Log file in the log viewer (issue #57): Monaco stays mounted, hidden. */
+.editor-panes.hidden {
+  display: none;
+}
+.editor-log-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
 /*
  * Monaco draws its context menu in a shadow root hosted next to the editor, outside
  * `.monaco-editor` where its theme variables are defined: without these, the menu had no

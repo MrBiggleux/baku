@@ -130,6 +130,9 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       '.github/workflows/ci.yml',
       'docs/architecture.md',
       'docs/adr/0001-modular-monolith.md',
+      // Log files of the API (issue #57): Serilog compact JSON (followed) and text.
+      'logs/api-20261103.clef',
+      'logs/api-20261103.log',
       'src/Contoso.Shop.Api/Contoso.Shop.Api.csproj',
       'src/Contoso.Shop.Api/Program.cs',
       'src/Contoso.Shop.Api/appsettings.json',
@@ -172,6 +175,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     { path: 'src/Generated/Huge.cs', ignored: true },
     // Generated 5 000-line Markdown document of the preview measurement (issue #18).
     { path: 'docs/generated/Large.md', ignored: true },
+    // Generated log of 1 000 000 events of the log viewer measurement (demoLogs.ts, issue #57).
+    { path: 'logs/generated/perf-1m.log', ignored: true },
   ],
   '/demo/contoso-ui': [
     ...[

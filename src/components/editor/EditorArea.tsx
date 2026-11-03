@@ -1,7 +1,7 @@
 // Editor area of a workspace tab (issue #17): the tab strip of the open documents and the
 // Monaco editor (through the facade of src/editor/, ADR 0001). Loaded with `React.lazy` by
 // WorkspaceCenter: Monaco is never on the start-up path.
-import { BookOpen, Circle, Code2, Columns2, X } from 'lucide-react';
+import { BookOpen, Circle, Code2, Columns2, FileText, TableProperties, X } from 'lucide-react';
 import {
   lazy,
   memo,
@@ -32,12 +32,14 @@ import { registerCommands } from '../../lib/commands';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
 import { absolutePath, closeDocuments, fileName } from '../../lib/editorActions';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
-import { displayPath, relativePath } from '../../lib/locations';
+import { displayPath, onDisk, relativePath } from '../../lib/locations';
 import { isHighContrast } from '../../lib/themes';
 import { useEditors, type EditorDoc, type EditorTabState } from '../../store/editors';
+import { isLogPath, useLogView, type LogFileMode } from '../../store/logView';
 import { isMarkdownPath, useMarkdownView, type MarkdownMode } from '../../store/markdownView';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
+import type { AttachedFolder } from '../../lib/types';
 import type { WorkspaceTab } from '../../store/workspace';
 import { useWorkspace } from '../../store/workspace';
 import '../../styles/editor.css';
@@ -47,10 +49,15 @@ import { Segmented } from '../ui';
 // Markdown preview (issue #18): its own lazy chunk (markdown-it, styles), loaded with the first
 // Markdown document; Mermaid only with the first diagram.
 const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
+// Log viewer (issue #57): `*.log`, `*.clef` and `*.ndjson` files open in the structured log view
+// (its own chunk) rather than in Monaco, which only loads them in the "Text" mode.
+const LogView = lazy(() => import('../logs/LogView'));
+
 /** The editor facade as the preview uses it (a constant: stable prop). */
 const PREVIEW_ACCESS = { documentText, onDocumentChange, highlightCode };
 
 const NO_DOCS: EditorTabState = { docs: [], active: null, focusRequest: 0 };
+const NO_FOLDERS: readonly AttachedFolder[] = [];
 
 /** Load state of a document: loaded (its info) or failed (the engine error). */
 type Loaded = { info: DocumentInfo } | { error: unknown };
@@ -105,9 +112,15 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     view.current?.setOptions(options);
   }, [options]);
 
+  // Log file: the viewer by default (remembered per file), Monaco only in the "Text" mode.
+  const logFile = !!active && isLogPath(active);
+  const logKey = logFile ? absolutePath(root, active) : '';
+  const logText = useLogView((s) => (logKey ? !!s.textFiles[logKey] : false));
+  const logViewer = logFile && !logText;
+
   // Active document: loaded on demand, then shown.
   useEffect(() => {
-    if (!active || !root) return;
+    if (!active || !root || logViewer) return;
     let current = true;
     loadDocument(tabId, root, active).then(
       (info) => {
@@ -126,7 +139,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     return () => {
       current = false;
     };
-  }, [tabId, root, active]);
+  }, [tabId, root, active, logViewer]);
 
   // Focus asked by the explorer (double click, Enter): given once the document is shown.
   useEffect(() => {
@@ -256,6 +269,14 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             />
           </div>
         )}
+        {logFile && (
+          <div className="editor-tools">
+            <LogModes
+              value={logViewer ? 'viewer' : 'text'}
+              onChange={(m) => useLogView.getState().setFileMode(logKey, m)}
+            />
+          </div>
+        )}
       </div>
       <div
         className="editor-body"
@@ -268,8 +289,21 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             {t('editor.largeFile', { size: (info.size / 1_048_576).toFixed(1) })}
           </p>
         )}
-        {active && <DiskChangeNotice tabId={tabId} root={root} path={active} />}
-        <div className={`editor-panes ${mode}`}>
+        {active && !logViewer && <DiskChangeNotice tabId={tabId} root={root} path={active} />}
+        {logViewer && (
+          <div className="editor-log-view">
+            <Suspense fallback={null}>
+              <LogView
+                key={active}
+                tabId={tabId}
+                source={{ kind: 'file', location: active, onDisk: onDisk(root, active) }}
+                root={root}
+                attached={tab.workspace?.attached ?? NO_FOLDERS}
+              />
+            </Suspense>
+          </div>
+        )}
+        <div className={`editor-panes ${mode}${logViewer ? ' hidden' : ''}`}>
           <div ref={host} className="editor-host" />
           {previewable && (
             <Suspense fallback={null}>
@@ -284,12 +318,12 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             </Suspense>
           )}
         </div>
-        {active && !shown && (
+        {active && !shown && !logViewer && (
           <p className="editor-overlay faint" aria-live="polite">
             {t('editor.opening', { name: fileName(active) })}
           </p>
         )}
-        {shown && 'error' in shown && (
+        {shown && 'error' in shown && !logViewer && (
           <div className="editor-overlay" role="alert">
             <p className="strong">{t('editor.openFailed', { name: fileName(active!) })}</p>
             <p className="faint">{describeError(shown.error, t)}</p>
@@ -297,6 +331,42 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Segmented control of a log file: the log viewer or the text editor (keyboard: ←/→). */
+function LogModes({
+  value,
+  onChange,
+}: {
+  value: LogFileMode;
+  onChange: (mode: LogFileMode) => void;
+}) {
+  const t = useT();
+  const options = useMemo(
+    () =>
+      [
+        {
+          value: 'viewer',
+          icon: TableProperties,
+          label: t('logs.viewer'),
+          title: t('logs.viewerTip'),
+        },
+        { value: 'text', icon: FileText, label: t('logs.textMode'), title: t('logs.textModeTip') },
+      ].map((o) => ({
+        value: o.value as LogFileMode,
+        title: o.title,
+        label: (
+          <>
+            <o.icon size={13} aria-hidden />
+            {o.label}
+          </>
+        ),
+      })),
+    [t],
+  );
+  return (
+    <Segmented value={value} options={options} onChange={onChange} aria-label={t('logs.modes')} />
   );
 }
 

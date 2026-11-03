@@ -24,6 +24,10 @@ import type {
   InstallOutcome,
   LaunchFile,
   LaunchProfile,
+  LogFacets,
+  LogInfo,
+  LogRow,
+  LogUpdate,
   LspEvent,
   PackageTasks,
   ProcessEvent,
@@ -176,6 +180,22 @@ export const tauriBackend: Backend = {
     const stop = listen<ProcessEvent>('baku://process', (event) => listener(event.payload));
     return () => void stop.then((unlisten) => unlisten());
   },
+  // Structured logs (`src-tauri/src/logs.rs`, issue #57).
+  openLogFile: (tabId, root, path, profile) =>
+    invoke<LogInfo>('logs_open_file', { tabId, root, path, profile }),
+  createLog: (tabId, profile) => invoke<LogInfo>('logs_create', { tabId, profile }),
+  appendLog: (id, lines) => invoke<LogUpdate>('logs_append', { id, lines }),
+  queryLog: (id, query) => invoke<LogInfo>('logs_query', { id, query }),
+  logRows: (id, start, count) => invoke<LogRow[]>('logs_rows', { id, start, count }),
+  logFacets: (id) => invoke<LogFacets>('logs_facets', { id }),
+  closeLog: (id) => invoke<void>('logs_close', { id }),
+  closeTabLogs: (tabId) => invoke<void>('logs_close_tab', { tabId }),
+  onLogEvent: (listener) => {
+    const stop = listen<LogUpdate>('baku://logs', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+  locateLoginu: () => invoke<string | null>('loginu_locate'),
+  openInLoginu: (root, path) => invoke<void>('loginu_open', { root, path }),
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),

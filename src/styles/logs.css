@@ -1,0 +1,337 @@
+/*
+ * Structured log view (components/logs/, issue #57): filter bar, table of events, details.
+ * Theme variables only (`--error`, `--warn`, `--info`, `--syn-*`…); the texts of the events are
+ * coloured by `log-render.css` of the Bestiaire kit (`.bl-log`).
+ */
+
+.log-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+
+.log-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.log-levels {
+  display: inline-flex;
+  gap: 2px;
+}
+.log-level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+  font: 600 10.5px / 1 var(--font-code);
+  text-decoration: line-through;
+  cursor: pointer;
+}
+.log-level-chip.on {
+  color: var(--text);
+  text-decoration: none;
+  background: var(--bg-elev-2);
+}
+.log-level-chip.on.tone-error {
+  color: var(--error);
+}
+.log-level-chip.on.tone-warn {
+  color: var(--warn);
+}
+.log-level-chip.on.tone-info {
+  color: var(--info);
+}
+.log-level-chip:focus-visible,
+.log-request-chip:focus-visible,
+.log-correlation:focus-visible,
+.log-fold:focus-visible,
+.log-frame-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.log-chip-count {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.log-toolbar .log-category-filter,
+.log-toolbar .log-text-filter {
+  height: 24px;
+  font-size: 12px;
+}
+.log-toolbar .log-text-filter {
+  flex: 0 1 170px;
+  width: 170px;
+  min-width: 90px;
+}
+.log-toolbar .combobox:has(.log-category-filter) {
+  flex: 0 1 180px;
+  min-width: 110px;
+}
+.log-toolbar .select.log-profile {
+  width: auto;
+  min-width: 130px;
+  max-width: 260px;
+}
+.log-request-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.log-count {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.log-view-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--editor-bg);
+}
+
+/* Table: a grid of fixed columns (time, level, category), the message takes the rest. */
+.log-table {
+  --log-columns: 14px 92px 54px minmax(90px, 230px) minmax(200px, 1fr);
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font: 12px / 1.6 var(--font-code);
+  color: var(--text);
+  outline: none;
+}
+.log-table:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.log-head,
+.log-row-main {
+  display: grid;
+  grid-template-columns: var(--log-columns);
+  align-items: center;
+  column-gap: 8px;
+  padding: 0 8px;
+}
+.log-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 24px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font: 600 11px / 1 var(--font-ui, inherit);
+}
+.log-body {
+  position: relative;
+}
+.log-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+.log-row-main {
+  min-height: 21px;
+  cursor: default;
+}
+.log-cell {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.log-chevron {
+  display: flex;
+  color: var(--text-muted);
+}
+.log-time {
+  color: var(--text-muted);
+}
+.log-category {
+  color: var(--syn-type);
+}
+.log-message {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+.log-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.log-head .log-cell {
+  color: inherit;
+}
+.log-exception-hint {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--error);
+}
+.log-correlation {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 10.5px / 1.5 var(--font-code);
+  cursor: pointer;
+}
+.log-correlation:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.log-level {
+  display: inline-block;
+  min-width: 40px;
+  font-weight: 700;
+  font-size: 10.5px;
+}
+.log-level.tone-error {
+  color: var(--error);
+}
+.log-level.tone-warn {
+  color: var(--warn);
+}
+.log-level.tone-info {
+  color: var(--info);
+}
+.log-level.tone-debug,
+.log-level.tone-trace {
+  color: var(--text-muted);
+}
+
+.log-row.tone-error {
+  background: color-mix(in srgb, var(--error) 9%, transparent);
+}
+.log-row.tone-warn {
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+.log-row.tone-debug .log-message,
+.log-row.tone-trace .log-message {
+  color: var(--text-muted);
+}
+.log-row:hover {
+  box-shadow: inset 2px 0 0 var(--border-strong);
+}
+.log-row.selected {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.log-table:focus-visible .log-row.selected {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.log-row.loading .log-row-main {
+  display: block;
+}
+
+/* Details of an expanded event. */
+.log-details {
+  padding: 4px 12px 8px 30px;
+  cursor: auto;
+}
+.log-details-message {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 6px;
+}
+.log-exception {
+  margin: 2px 0 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--error);
+  background: color-mix(in srgb, var(--error) 6%, transparent);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-stack-line:first-child {
+  color: var(--error);
+  font-weight: 600;
+}
+.log-stack-line.frame.external {
+  color: var(--text-muted);
+}
+.log-frame-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--syn-path, var(--info));
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.log-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 1px 0 1px 18px;
+  padding: 0 6px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.log-properties {
+  display: grid;
+  grid-template-columns: minmax(110px, max-content) 1fr;
+  gap: 1px 12px;
+  margin: 0 0 6px;
+}
+.log-property {
+  display: contents;
+}
+.log-property dt {
+  color: var(--syn-key, var(--text-muted));
+}
+.log-property dd {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-ui, inherit);
+}
+.log-details-line {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .log-table {
+    scroll-behavior: auto;
+  }
+}

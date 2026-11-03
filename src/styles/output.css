@@ -514,3 +514,13 @@ button.status-item:hover {
 .tree-badge.warn {
   color: var(--warn);
 }
+
+/* Structured view of a channel (issue #57): the log view takes the whole body. */
+.output-body.structured {
+  display: flex;
+  flex-direction: column;
+}
+.output-toolbar .output-structured.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
