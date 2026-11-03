@@ -47,6 +47,8 @@ export const errors = {
   'dotnet-command-failed': 'La commande {subject} a échoué.',
   'browser-missing':
     '{subject} est introuvable sur cette machine : installez-le, ou indiquez son exécutable (variable CHROME_PATH ou EDGE_PATH, ou « Navigateur » de la configuration).',
+  'netfx-not-debuggable':
+    '{subject} est un processus .NET Framework : netcoredbg ne débogue que .NET (CoreCLR). Déboguez-le avec Visual Studio, ou ciblez .NET 8 ou plus récent.',
   // Log sources (issue #60).
   'companion-missing':
     'Compagnon .NET de Loginu introuvable ({subject}) : installez Loginu, ou réglez son chemin dans Réglages › Logs.',
@@ -97,6 +99,8 @@ export const errors = {
     'debug-failed': 'Le débogueur a échoué.',
     'dotnet-command-failed': 'Une commande dotnet a échoué.',
     'browser-missing': 'Navigateur introuvable : installez Chrome ou Edge.',
+    'netfx-not-debuggable':
+      'Les processus .NET Framework ne peuvent pas être débogués par netcoredbg.',
     // Log sources (issue #60).
     'companion-missing': 'Compagnon .NET de Loginu introuvable.',
     'companion-failed': 'Le compagnon .NET a échoué.',

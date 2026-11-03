@@ -500,6 +500,12 @@ export interface OutputSpan {
 }
 
 /** What to run (`process_start`). Paths are absolute; `env` is added to Baku's environment. */
+/** Options of a .NET build (issue #73). */
+export interface BuildOptions {
+  /** Target framework of a multi-targeted project (`dotnet build -f`). */
+  framework?: string;
+}
+
 export interface ProcessSpec {
   program: string;
   args: string[];
@@ -952,6 +958,12 @@ export interface DebugConfig {
   functionBreakpoints: { name: string; condition?: string }[];
   /** netcoredbg: `all` (thrown), `user-unhandled`; js-debug: `all`, `uncaught`. */
   exceptionFilters: string[];
+  /**
+   * Filters with a condition (issue #73): exception types for netcoredbg
+   * (`System.InvalidOperationException, System.FormatException`, `!` first: all but these), a
+   * JavaScript expression for js-debug. Sent as `filterOptions` (both adapters support them).
+   */
+  exceptionFilterOptions?: { filterId: string; condition?: string }[];
   /** Node: the runtime (`npm` for an npm script, Node.js found by Baku when absent); browser: its executable. */
   runtimeExecutable?: string;
   runtimeArgs?: string[];
@@ -1033,7 +1045,8 @@ export interface LaunchProfile {
 }
 
 /** What a process runs: `dotnet` (netcoredbg), `node` (js-debug), `other`. */
-export type ProcessKind = 'dotnet' | 'node' | 'other';
+/** `netfx`: a .NET Framework process (Windows), which netcoredbg cannot debug (issue #73). */
+export type ProcessKind = 'dotnet' | 'node' | 'netfx' | 'other';
 
 /** A process of the machine, for "attach to a process" (`baku_core::dap::processes`). */
 export interface ProcessInfo {

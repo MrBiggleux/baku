@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use baku_core::dotnet::netfx;
 use baku_core::process::{ProcessSpec, Processes};
-use baku_core::tasks::{self, BuildAction, CustomTask, PackageTasks};
+use baku_core::tasks::{self, BuildAction, BuildOptions, CustomTask, PackageTasks};
 use baku_core::{Error, ErrorCode};
 use tauri::{Emitter, Manager, State};
 
@@ -112,10 +112,15 @@ pub async fn dotnet_build(
     action: BuildAction,
     configuration: Option<String>,
     netfx: Option<netfx::NetfxSetting>,
+    options: Option<BuildOptions>,
 ) -> Result<String, Error> {
     blocking(move || {
         let target = PathBuf::from(target);
         let cwd = target.parent().map(Path::to_owned).unwrap_or_default();
+        let options = options.unwrap_or_default();
+        // Projects unloaded in the explorer (issue #73) are left out by a solution filter.
+        let filtered = baku_core::workspace::write_filter(&target, &builds_cache(&app)?)?;
+        let built = filtered.as_deref().unwrap_or(&target);
         let install = app.state::<DotnetHosts>().install().cloned();
         let host = netfx::Host::detect(install.as_ref());
         let setting = netfx.unwrap_or_default();
@@ -128,13 +133,14 @@ pub async fn dotnet_build(
             let msbuild = check.msbuild.as_deref().ok_or_else(|| {
                 Error::new(ErrorCode::ToolUnavailable).subject("MSBuild (Visual Studio)")
             })?;
-            let spec = netfx::msbuild::command_line(
+            let mut spec = netfx::msbuild::command_line(
                 msbuild,
-                &target,
+                built,
                 action,
                 configuration.as_deref(),
                 &cwd,
             );
+            options.apply(&mut spec, true);
             return app.state::<Processes>().start(&tab_id, spec);
         }
         let install = install
@@ -152,7 +158,10 @@ pub async fn dotnet_build(
                 netfx::prepare_planned(dotnet, &check, action, &options)?
             }
             None => {
-                tasks::dotnet_build_spec(dotnet, action, &target, configuration.as_deref(), &cwd)
+                let mut spec =
+                    tasks::dotnet_build_spec(dotnet, action, built, configuration.as_deref(), &cwd);
+                options.apply(&mut spec, false);
+                spec
             }
         };
         app.state::<Processes>().start(&tab_id, spec)
@@ -168,6 +177,11 @@ fn msbuild_for(setting: netfx::NetfxSetting) -> Option<PathBuf> {
     )
     .then(netfx::msbuild::locate)
     .flatten()
+}
+
+/// Folder of the solution filters of the builds (unloaded projects) in Baku's cache.
+fn builds_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
+    Ok(app.path().app_cache_dir().map_err(internal)?.join("builds"))
 }
 
 /// Folder of the compile checks in Baku's cache (generated MSBuild files, outputs, reference

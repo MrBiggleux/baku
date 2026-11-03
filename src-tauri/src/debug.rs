@@ -226,6 +226,16 @@ pub async fn debug_start(
     config: DebugConfig,
 ) -> Result<String, Error> {
     blocking(move || {
+        // netcoredbg only debugs the CoreCLR: a .NET Framework process is refused with why
+        // (issue #73) rather than with the adapter's bare failure.
+        if let (DebugRequest::Attach, Some(pid), false) =
+            (config.request, config.process_id, config.kind.is_js())
+        {
+            if processes::runtime_of(pid) == Some(processes::Runtime::Framework) {
+                return Err(Error::new(ErrorCode::NetfxNotDebuggable)
+                    .subject(format!("{} ({pid})", config.name)));
+            }
+        }
         let debuggers = app.state::<Debuggers>();
         let cancel = debuggers.start_flag(&tab_id);
         let (command, runtime) = prepare(&app, &tab_id, &session_id, &config, &cancel)?;

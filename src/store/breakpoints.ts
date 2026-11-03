@@ -16,6 +16,7 @@ import {
   type ExceptionSettings,
   type FunctionBreakpoint,
 } from '../lib/debug/breakpoints';
+import { validExceptions } from '../lib/debug/exceptions';
 
 export interface WorkspaceBreakpoints {
   breakpoints: Breakpoint[];
@@ -45,6 +46,8 @@ interface BreakpointsState {
   /** State in the running session, by breakpoint id. */
   runtime: Record<string, BreakpointRuntime>;
   editing: EditRequest | null;
+  /** Workspace whose "Exception Settings" window is open (issue #73). */
+  exceptionsOf: string | null;
   /** Adds or removes the breakpoint of a line. */
   toggle(workspace: string, path: string, line: number): void;
   /** Adds a breakpoint (or replaces the one of its line); returns its id. */
@@ -70,6 +73,8 @@ interface BreakpointsState {
   /** Replaces what the sessions say (merged by store/debug.ts across the sessions of the tabs). */
   replaceRuntime(entries: Record<string, BreakpointRuntime>): void;
   edit(request: EditRequest | null): void;
+  /** Opens (a workspace path) or closes (`null`) the "Exception Settings" window. */
+  editExceptions(workspace: string | null): void;
 }
 
 export const useBreakpoints = create<BreakpointsState>()(
@@ -89,6 +94,7 @@ export const useBreakpoints = create<BreakpointsState>()(
         workspaces: {},
         runtime: {},
         editing: null,
+        exceptionsOf: null,
         toggle: (workspace, path, line) =>
           breakpoints(workspace, (list) => toggleAt(list, path, line)),
         put(workspace, breakpoint) {
@@ -142,6 +148,7 @@ export const useBreakpoints = create<BreakpointsState>()(
         clearRuntime: () => set({ runtime: {} }),
         replaceRuntime: (runtime) => set({ runtime }),
         edit: (editing) => set({ editing }),
+        editExceptions: (exceptionsOf) => set({ exceptionsOf }),
       };
     },
     {
@@ -157,7 +164,7 @@ export const useBreakpoints = create<BreakpointsState>()(
           workspaces[path] = {
             breakpoints: Array.isArray(entry?.breakpoints) ? entry.breakpoints : [],
             functions: Array.isArray(entry?.functions) ? entry.functions : [],
-            exceptions: { ...DEFAULT_EXCEPTIONS, ...entry?.exceptions },
+            exceptions: validExceptions(entry?.exceptions),
           };
         return { ...current, workspaces };
       },

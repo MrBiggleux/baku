@@ -112,3 +112,58 @@
   /* Inside the view: no stray background around the canvas while resizing. */
   background: var(--editor-bg) !important;
 }
+
+/* Split terminals and find bar (issue #73). */
+.terminal-split {
+  display: flex;
+  height: 100%;
+}
+.terminal-pane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.terminal-pane + .terminal-pane {
+  border-left: 1px solid var(--border);
+}
+.terminal-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 4px 0 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+.terminal-pane-head .ellipsis {
+  flex: 1;
+}
+.terminal-pane.active .terminal-pane-head {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.terminal-pane-head + .terminal-view {
+  top: 28px;
+}
+.terminal-find {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.terminal-find .input {
+  width: 260px;
+  height: 24px;
+  font-size: 12px;
+}
+.terminal-find .input.invalid {
+  border-color: var(--error);
+}
+.terminal-find-none {
+  margin: 0 6px;
+  font-size: 12px;
+  color: var(--error);
+}

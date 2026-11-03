@@ -5,6 +5,38 @@ export const debug = {
   startup: 'Projet de démarrage',
   profile: 'Profil de lancement',
   start: 'Démarrer le débogage',
+  framework: 'Framework cible',
+  runToCursor: 'Exécuter jusqu’au curseur',
+  run: {
+    start: 'Exécuter sans débogage',
+    stop: { one: 'Arrêter le programme exécuté', other: 'Arrêter les {count} programmes exécutés' },
+    stopTip: 'Arrêter : {names}',
+    stopAll: 'Arrêter les programmes exécutés sans débogage',
+    channel: 'Exécution : {name}',
+    failed: 'Impossible d’exécuter le programme',
+  },
+  buildButton: {
+    project: 'Générer {name}',
+    solution: 'Solution',
+    more: 'Autres générations',
+  },
+  setNext: {
+    title: 'Définir l’instruction suivante',
+    notPaused: 'Le programme doit être en pause.',
+    unsupported:
+      'Le débogueur de cette session ne sait pas déplacer l’instruction suivante (netcoredbg et js-debug ne prennent pas en charge « gotoTargets »).',
+    noTarget: 'Aucune instruction ne peut s’exécuter à cette ligne.',
+  },
+  justMyCode: {
+    label: 'Uniquement mon code',
+    on: 'activé',
+    off: 'désactivé',
+    turnOn: 'Activer « Uniquement mon code »',
+    turnOff: 'Désactiver « Uniquement mon code »',
+    desc: 'Le pas à pas ne va pas dans le code du framework et des dépendances, et le débogueur s’arrête sur les exceptions que votre code ne gère pas. Un changement redémarre la session lancée.',
+    nextTime:
+      '« Uniquement mon code » s’appliquera à la prochaine session (un processus attaché ne redémarre pas).',
+  },
   continue: 'Continuer',
   pause: 'Interrompre',
   stop: 'Arrêter le débogage',
@@ -79,6 +111,24 @@ export const debug = {
   exceptions: {
     thrown: 'Exceptions levées',
     userUnhandled: 'Non gérées par mon code',
+    open: 'Paramètres des exceptions…',
+    title: 'Paramètres des exceptions',
+    dotnet: 'Exceptions .NET',
+    all: 'Toutes les exceptions .NET : arrêt à la levée',
+    thrownList: 'Arrêt à la levée, par type',
+    search: 'Rechercher un type d’exception',
+    noNamespace: '(sans espace de noms)',
+    none: 'Aucun type ne correspond.',
+    add: 'Ajouter le type',
+    remove: 'Retirer {name}',
+    dotnetHelp:
+      'Un type coché arrête le programme dès que l’exception est levée, même si elle est gérée ensuite ; le nom est comparé exactement (un type de base n’attrape pas les types dérivés).',
+    js: 'Exceptions JavaScript',
+    jsCaught: 'Exceptions interceptées (levées, gérées ensuite)',
+    jsUncaught: 'Exceptions non interceptées et promesses rejetées',
+    jsCondition: 'Condition',
+    jsConditionHelp: 'Expression JavaScript sur « error » ; vide : toutes les exceptions.',
+    restore: 'Valeurs par défaut',
   },
   editor: {
     newTitle: 'Nouveau point d’arrêt · {place}',
@@ -241,6 +291,8 @@ export const debug = {
     refresh: 'Actualiser',
     attach: 'Attacher',
     notDebuggable: 'Baku s’attache aux processus .NET et Node.js seulement.',
+    netfx:
+      'Processus .NET Framework : netcoredbg ne débogue que .NET (CoreCLR). Déboguez-le avec Visual Studio, ou ciblez .NET 8 ou plus récent.',
     resize: 'Redimensionner la colonne {column}',
     columns: {
       name: 'Nom',
@@ -250,6 +302,6 @@ export const debug = {
       kind: 'Type',
       session: 'Session',
     },
-    kinds: { dotnet: '.NET', node: 'Node.js', other: 'Autre' },
+    kinds: { dotnet: '.NET', node: 'Node.js', netfx: '.NET Framework', other: 'Autre' },
   },
 };

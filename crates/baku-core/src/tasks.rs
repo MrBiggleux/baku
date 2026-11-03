@@ -281,6 +281,34 @@ pub fn dotnet_build_spec(
     }
 }
 
+/// Options of a build given by the UI (issue #73).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildOptions {
+    /// Target framework of a multi-targeted project (`net8.0`): `-f` for `dotnet`,
+    /// `-p:TargetFramework` for Visual Studio's MSBuild.
+    #[serde(default)]
+    pub framework: Option<String>,
+}
+
+impl BuildOptions {
+    /// Adds the options to a build's command line (`msbuild`: Visual Studio's `MSBuild.exe`).
+    pub fn apply(&self, spec: &mut ProcessSpec, msbuild: bool) {
+        if let Some(framework) = self
+            .framework
+            .as_deref()
+            .map(str::trim)
+            .filter(|f| !f.is_empty())
+        {
+            if msbuild {
+                spec.args.push(format!("-p:TargetFramework={framework}"));
+            } else {
+                spec.args.extend(["-f".into(), framework.into()]);
+            }
+        }
+    }
+}
+
 /// Absolute path of `relative` (`/` separators) under `root`, for the folder of a task.
 pub fn task_dir(root: &Path, relative: &str) -> PathBuf {
     let relative = relative.trim_matches('/');
@@ -426,6 +454,16 @@ mod tests {
                 "-p:GenerateFullPaths=true"
             ]
         );
+        // A multi-targeted startup project built for one framework (issue #73).
+        let options = BuildOptions {
+            framework: Some("net8.0".into()),
+        };
+        let mut build = clean.clone();
+        options.apply(&mut build, false);
+        assert_eq!(build.args[build.args.len() - 2..], ["-f", "net8.0"]);
+        let mut msbuild = clean;
+        options.apply(&mut msbuild, true);
+        assert_eq!(msbuild.args.last().unwrap(), "-p:TargetFramework=net8.0");
         assert_eq!(task_dir(Path::new("/w"), ""), PathBuf::from("/w"));
         assert_eq!(
             task_dir(Path::new("/w"), "src/web/"),

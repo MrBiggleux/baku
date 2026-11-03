@@ -4,6 +4,8 @@
 // editor and "attach to a process". While sessions run: the state of the focused one (build,
 // download of the adapter, running, paused and why) and how many there are, continue / pause,
 // step over / into / out (on the focused session), restart and stop (all of them).
+// Issue #73: the framework of a multi-targeted startup project, "Build" (a split button), "Run
+// without debugging" and "Just My Code" (RunBuildButtons.tsx).
 import {
   ArrowDownToDot,
   ArrowUpFromDot,
@@ -39,10 +41,13 @@ import {
   type DebugSession,
 } from '../../store/debug';
 import { useDotnet } from '../../store/dotnet';
+import { isBuildable } from '../../store/build';
 import { useLaunchConfigs, useLaunchFile } from '../../store/launchConfigs';
+import { useProjectLoad, useUnloaded } from '../../store/projectLoad';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../Select';
 import { profileOptions } from './profileOptions';
+import { BuildButton, FrameworkSelect, JustMyCodeToggle, RunButtons } from './RunBuildButtons';
 import '../../styles/debug.css';
 
 /** Launch profiles read once per project file (they rarely change during a session of Baku). */
@@ -151,10 +156,16 @@ export function DebugToolbar() {
   const launchFile = useLaunchFile(workspace?.root);
   const root = workspace?.root;
   useEffect(() => {
-    if (root) void useLaunchConfigs.getState().load(root);
+    if (!root) return;
+    void useLaunchConfigs.getState().load(root);
+    void useProjectLoad.getState().load(root);
   }, [root]);
   // React tip: `useMemo` walks the solution again only when it or the evaluations change.
-  const projects = useMemo(() => startupProjects(workspace, evaluations), [workspace, evaluations]);
+  const unloaded = useUnloaded(root);
+  const projects = useMemo(
+    () => startupProjects(workspace, evaluations, unloaded),
+    [workspace, evaluations, unloaded],
+  );
   const startup = startupOf(projects, choice.project);
   const entries = launchFile.configurations.length + launchFile.compounds.length;
   // The chosen entry, while it exists; else the startup project, else the first entry.
@@ -175,7 +186,8 @@ export function DebugToolbar() {
   const profiles = useLaunchProfiles(session ? null : projectFile);
   const debug = useDebug.getState();
 
-  if (!workspace || (!projects.length && !entries && !session)) return null;
+  if (!workspace || (!projects.length && !entries && !session && !isBuildable(workspace)))
+    return null;
 
   if (!session) {
     const profile = profileOf(profiles, choice.profile);
@@ -246,13 +258,20 @@ export function DebugToolbar() {
             onChange={(name) => debug.setChoice(workspace.path, { profile: name })}
           />
         )}
+        {chosen === 'startup' && (
+          <FrameworkSelect tabId={tab.id} workspace={workspace} startup={startup} />
+        )}
+        <BuildButton tabId={tab.id} workspace={workspace} startup={startup} />
+        {(startup || entries > 0) && <RunButtons tabId={tab.id} />}
         <ToolButton
           label={t('debug.start')}
           shortcut="debugStart"
           className="debug-start"
           icon={<Play size={15} />}
+          disabled={!startup && !entries}
           onClick={() => void debug.start(tab.id)}
         />
+        <JustMyCodeToggle tabId={tab.id} />
         <ToolButton label={t('debug.launch.edit')} icon={<Settings2 size={15} />} onClick={edit} />
         <ToolButton
           label={t('debug.attach.title')}
@@ -323,6 +342,7 @@ export function DebugToolbar() {
         disabled={sessions.every((s) => s.status === 'stopping')}
         onClick={() => debug.stop(tab.id)}
       />
+      <JustMyCodeToggle tabId={tab.id} />
     </div>
   );
 }

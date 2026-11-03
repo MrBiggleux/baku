@@ -6,6 +6,41 @@ export const debug: Messages['debug'] = {
   startup: 'Početni projekat',
   profile: 'Profil pokretanja',
   start: 'Pokreni debagovanje',
+  framework: 'Ciljni framework',
+  runToCursor: 'Izvrši do kursora',
+  run: {
+    start: 'Pokreni bez debagovanja',
+    stop: {
+      one: 'Zaustavi pokrenuti program',
+      few: 'Zaustavi {count} pokrenuta programa',
+      other: 'Zaustavi {count} pokrenutih programa',
+    },
+    stopTip: 'Zaustavi: {names}',
+    stopAll: 'Zaustavi programe pokrenute bez debagovanja',
+    channel: 'Pokretanje: {name}',
+    failed: 'Program nije moguće pokrenuti',
+  },
+  buildButton: {
+    project: 'Izgradi {name}',
+    solution: 'Rešenje',
+    more: 'Ostale izgradnje',
+  },
+  setNext: {
+    title: 'Postavi sledeću naredbu',
+    notPaused: 'Program mora biti pauziran.',
+    unsupported:
+      'Debager ove sesije ne može da pomeri sledeću naredbu (netcoredbg i js-debug ne podržavaju „gotoTargets“).',
+    noTarget: 'Nijedna naredba ne može da se izvrši u ovom redu.',
+  },
+  justMyCode: {
+    label: 'Samo moj kod',
+    on: 'uključeno',
+    off: 'isključeno',
+    turnOn: 'Uključi „Samo moj kod“',
+    turnOff: 'Isključi „Samo moj kod“',
+    desc: 'Korak po korak preskače kod framework-a i zavisnosti, a debager se zaustavlja na izuzecima koje vaš kod ne obrađuje. Promena ponovo pokreće pokrenutu sesiju.',
+    nextTime: '„Samo moj kod“ važi od sledeće sesije (povezani proces se ne pokreće ponovo).',
+  },
   continue: 'Nastavi',
   pause: 'Prekini',
   stop: 'Zaustavi debagovanje',
@@ -79,6 +114,24 @@ export const debug: Messages['debug'] = {
   exceptions: {
     thrown: 'Bačeni izuzeci',
     userUnhandled: 'Neobrađeni u mom kodu',
+    open: 'Podešavanja izuzetaka…',
+    title: 'Podešavanja izuzetaka',
+    dotnet: '.NET izuzeci',
+    all: 'Svi .NET izuzeci: zaustavi pri bacanju',
+    thrownList: 'Zaustavi pri bacanju, po tipu',
+    search: 'Pretraži tip izuzetka',
+    noNamespace: '(bez imenskog prostora)',
+    none: 'Nijedan tip ne odgovara.',
+    add: 'Dodaj tip',
+    remove: 'Ukloni {name}',
+    dotnetHelp:
+      'Označen tip zaustavlja program čim se izuzetak baci, čak i ako se kasnije obradi; ime se poredi tačno (osnovni tip ne hvata izvedene tipove).',
+    js: 'JavaScript izuzeci',
+    jsCaught: 'Uhvaćeni izuzeci (bačeni, kasnije obrađeni)',
+    jsUncaught: 'Neuhvaćeni izuzeci i odbijena obećanja',
+    jsCondition: 'Uslov',
+    jsConditionHelp: 'JavaScript izraz nad „error“; prazno: svi izuzeci.',
+    restore: 'Podrazumevane vrednosti',
   },
   editor: {
     newTitle: 'Nova tačka prekida · {place}',
@@ -242,6 +295,8 @@ export const debug: Messages['debug'] = {
     refresh: 'Osveži',
     attach: 'Poveži',
     notDebuggable: 'Baku se povezuje samo sa .NET i Node.js procesima.',
+    netfx:
+      '.NET Framework proces: netcoredbg debaguje samo .NET (CoreCLR). Debagujte ga u Visual Studiju ili ciljajte .NET 8 ili noviji.',
     resize: 'Promeni širinu kolone {column}',
     columns: {
       name: 'Ime',
@@ -251,6 +306,6 @@ export const debug: Messages['debug'] = {
       kind: 'Vrsta',
       session: 'Sesija',
     },
-    kinds: { dotnet: '.NET', node: 'Node.js', other: 'Drugo' },
+    kinds: { dotnet: '.NET', node: 'Node.js', netfx: '.NET Framework', other: 'Drugo' },
   },
 };

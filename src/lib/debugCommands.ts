@@ -7,6 +7,11 @@ import {
   ArrowUpFromDot,
   CircleDot,
   CircleOff,
+  CirclePlay,
+  CornerDownRight,
+  MousePointerClick,
+  ShieldAlert,
+  UserCheck,
   Pause,
   Play,
   Plug,
@@ -21,7 +26,10 @@ import { startupProjects } from './debug/launch';
 import { registerCommands, type Command } from './commands';
 import { shortcutText } from './shortcuts';
 import { useBreakpoints } from '../store/breakpoints';
-import { activeSession, activeSessions, useDebug } from '../store/debug';
+import { activeSession, activeSessions, setNextBlocker, useDebug } from '../store/debug';
+import { unloadedOf } from '../store/projectLoad';
+import { useRun } from '../store/run';
+import { useSettings } from '../store/settings';
 import { useLaunchConfigs } from '../store/launchConfigs';
 import { useDotnet } from '../store/dotnet';
 import { useCursorStatus } from '../store/editors';
@@ -55,8 +63,26 @@ export function registerDebugCommands(): () => void {
   };
 }
 
+/** The editor's cursor in the active tab (run to cursor, set next statement). */
+const cursor = () => {
+  const status = useCursorStatus.getState().status;
+  return status?.tabId === activeId() ? status : null;
+};
+
 function registerDebugCommandList(): () => void {
   const debug = () => useDebug.getState();
+  const canLaunch = () => {
+    const tabId = activeId();
+    const workspace = activeWorkspace();
+    const file = workspace && useLaunchConfigs.getState().files[workspace.root];
+    return (
+      startupProjects(
+        workspace,
+        useDotnet.getState().tabs[tabId]?.projects,
+        unloadedOf(workspace?.root),
+      ).length > 0 || !!file?.configurations.length
+    );
+  };
   const steps: [
     string,
     'next' | 'stepIn' | 'stepOut',
@@ -77,15 +103,80 @@ function registerDebugCommandList(): () => void {
       enabled: () => {
         const sessions = activeSessions();
         if (sessions.length) return sessions.some((s) => s.status === 'stopped');
-        const tabId = activeId();
-        const workspace = activeWorkspace();
-        const file = workspace && useLaunchConfigs.getState().files[workspace.root];
-        return (
-          startupProjects(workspace, useDotnet.getState().tabs[tabId]?.projects).length > 0 ||
-          !!file?.configurations.length
-        );
+        return canLaunch();
       },
       run: () => debug().start(activeId()),
+    },
+    {
+      // Issue #73: Ctrl+F5 (Visual Studio), Shift+F10 (Rider).
+      id: 'debug.runWithoutDebugging',
+      label: (t) => t('debug.run.start'),
+      group,
+      icon: icon(CirclePlay),
+      shortcut: 'runWithoutDebugging',
+      enabled: canLaunch,
+      run: () => void useRun.getState().run(activeId()),
+    },
+    {
+      id: 'debug.stopRuns',
+      label: (t) => t('debug.run.stopAll'),
+      group,
+      icon: icon(Square),
+      enabled: () => !!useRun.getState().tabs[activeId()]?.length,
+      run: () => useRun.getState().stop(activeId()),
+    },
+    {
+      // In the editor, the key is Monaco's (src/editor/debug.ts); here, the cursor's line.
+      id: 'debug.runToCursor',
+      label: (t) => t('debug.runToCursor'),
+      hint: (t) => shortcutText('runToCursor', t),
+      group,
+      icon: icon(MousePointerClick),
+      enabled: () => !!cursor() && (activeSessions().length > 0 || canLaunch()),
+      run: () => {
+        const at = cursor();
+        if (at) void debug().runToCursor(activeId(), at.path, at.line);
+      },
+    },
+    {
+      id: 'debug.setNextStatement',
+      label: (t) => t('debug.setNext.title'),
+      hint: (t) => {
+        const blocker = setNextBlocker(activeSession());
+        return blocker === 'unsupported'
+          ? t('debug.setNext.unsupported')
+          : shortcutText('setNextStatement', t);
+      },
+      group,
+      icon: icon(CornerDownRight),
+      enabled: () => !!cursor() && !setNextBlocker(activeSession()),
+      run: () => {
+        const at = cursor();
+        if (at) void debug().setNextStatement(activeId(), at.path, at.line);
+      },
+    },
+    {
+      id: 'debug.exceptionSettings',
+      label: (t) => t('debug.exceptions.open'),
+      group,
+      icon: icon(ShieldAlert),
+      enabled: () => !!activeWorkspace(),
+      run: () => {
+        const workspace = activeWorkspace();
+        if (workspace) useBreakpoints.getState().editExceptions(workspace.path);
+      },
+    },
+    {
+      id: 'debug.justMyCode',
+      label: (t) =>
+        t(
+          useSettings.getState().justMyCode
+            ? 'debug.justMyCode.turnOff'
+            : 'debug.justMyCode.turnOn',
+        ),
+      group,
+      icon: icon(UserCheck),
+      run: () => debug().setJustMyCode(activeId(), !useSettings.getState().justMyCode),
     },
     {
       id: 'debug.attach',

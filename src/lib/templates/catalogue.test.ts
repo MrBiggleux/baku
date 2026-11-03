@@ -80,6 +80,7 @@ describe('built-in pattern templates', async () => {
     );
   });
 
+  // Type-checks every template with the TypeScript compiler API: slow on a loaded machine.
   it('generate TypeScript that type-checks, in plain and Angular workspaces', () => {
     const sources: Record<string, string> = { 'stubs.d.ts': ANGULAR_STUBS };
     for (const template of templates.filter((t) => t.manifest.language === 'typescript'))
@@ -145,5 +146,5 @@ describe('built-in pattern templates', async () => {
     expect(diagnostics).toEqual([]);
     // Every template was checked in several contexts.
     expect(Object.keys(sources).length).toBeGreaterThan(100);
-  });
+  }, 60_000);
 });

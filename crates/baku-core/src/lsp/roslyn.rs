@@ -105,7 +105,20 @@ pub fn config(
         std::process::id().to_string(),
         "--stdio".into(),
     ];
-    let (after_initialized, ready_notification) = match target(workspace) {
+    // Projects unloaded in the explorer (issue #73): the solution's other projects only.
+    let target = match crate::workspace::loaded_projects(workspace) {
+        Some(projects) => {
+            let folder = workspace.parent().unwrap_or(root);
+            Target::Projects(
+                projects
+                    .iter()
+                    .map(|p| path_to_uri(&folder.join(p)))
+                    .collect(),
+            )
+        }
+        None => target(workspace),
+    };
+    let (after_initialized, ready_notification) = match target {
         Target::Solution(uri) => (
             vec![("solution/open".to_owned(), json!({ "solution": uri }))],
             Some("workspace/projectInitializationComplete".to_owned()),

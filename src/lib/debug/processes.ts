@@ -80,13 +80,17 @@ export function validProcessView(saved: Partial<ProcessView> | null | undefined)
   };
 }
 
-/** A debugger attaches to it: netcoredbg (.NET) or js-debug (Node.js). */
-export const debuggable = (process: ProcessInfo) => process.kind !== 'other';
+/**
+ * A debugger attaches to it: netcoredbg (.NET) or js-debug (Node.js). A .NET Framework process
+ * is listed with them but cannot be attached: netcoredbg only debugs the CoreCLR (issue #73).
+ */
+export const debuggable = (process: ProcessInfo) =>
+  process.kind === 'dotnet' || process.kind === 'node';
 
 /** Text of the third column: the window's title, else the command line. */
 export const titleOf = (process: ProcessInfo) => process.title || process.commandLine;
 
-const KIND_RANK: Record<ProcessKind, number> = { dotnet: 0, node: 1, other: 2 };
+const KIND_RANK: Record<ProcessKind, number> = { dotnet: 0, node: 1, netfx: 2, other: 3 };
 
 /** Natural order without case (`App2` before `App10`); one collator, comparing is hot. */
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -127,7 +131,7 @@ export function processRows(
   const rows = processes.filter(
     (p) =>
       (!mineOnly || p.mine) &&
-      (!view.debuggable || debuggable(p)) &&
+      (!view.debuggable || p.kind !== 'other') &&
       (!q ||
         String(p.pid).includes(q) ||
         p.name.toLowerCase().includes(q) ||

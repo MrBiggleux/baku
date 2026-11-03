@@ -128,6 +128,9 @@ pub fn allowed(command: &str) -> bool {
             | "exceptionInfo"
             | "setFunctionBreakpoints"
             | "setExceptionBreakpoints"
+            // Set next statement (issue #73), when the adapter supports it.
+            | "gotoTargets"
+            | "goto"
     )
 }
 
@@ -178,6 +181,18 @@ fn yes() -> bool {
     true
 }
 
+/// An exception filter with a condition (DAP `ExceptionFilterOptions`, issue #73). netcoredbg
+/// reads the condition as exception types (`System.InvalidOperationException,
+/// System.FormatException`; `!` first: every type but these), js-debug as a JavaScript
+/// expression (`error.name == "MyError"`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExceptionFilterOption {
+    pub filter_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<String>,
+}
+
 /// What to debug, built by the UI from a launch profile, a launch configuration of
 /// `.baku/launch.json` or the process picker.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,6 +233,10 @@ pub struct DebugConfig {
     /// js-debug: `all`, `uncaught`).
     #[serde(default)]
     pub exception_filters: Vec<String>,
+    /// Filters with a condition (exception types for netcoredbg), sent as `filterOptions` when
+    /// the adapter supports them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exception_filter_options: Vec<ExceptionFilterOption>,
     /// Node: the program that runs the script (`npm` for an npm script; the Node.js Baku found
     /// when absent). Browser: the browser (the one Baku found when absent).
     #[serde(default, skip_serializing_if = "Option::is_none")]
