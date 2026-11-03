@@ -503,6 +503,8 @@ export interface LogInfo {
   total: number;
   matched: number;
   lines: number;
+  /** Sources of the view (files, files of the followed folders, network streams). */
+  sources: number;
 }
 
 /** New data in a document (`baku://logs` for a followed file, the answer of `appendLog`). */
@@ -515,6 +517,8 @@ export interface LogUpdate {
   /** Everything changed (format detected again, file truncated or rotated). */
   reset: boolean;
   profile: string;
+  /** Sources of the view: read again when the count changes (a new file in a folder). */
+  sources: number;
 }
 
 export interface LogProperty {
@@ -524,8 +528,10 @@ export interface LogProperty {
 
 /** An event of a log document, ready to be drawn. */
 export interface LogRow {
-  /** Index of the event in the document (stable while it grows). */
+  /** Index of the event in its source (stable while it grows). */
   index: number;
+  /** Source of the event in a view of several sources (`LogSourceInfo.index`). */
+  source?: number;
   line: number;
   lineCount: number;
   /** Milliseconds (UTC), when the format has a time. */
@@ -553,6 +559,163 @@ export interface LogCount {
 export interface LogFacets {
   levels: LogCount[];
   categories: LogCount[];
+}
+
+/* Log sources, network reception and traces (issue #60, `baku_core::logs_view`). */
+
+export type LogSourceKind = 'channel' | 'file' | 'folder' | 'stream';
+
+/** A source to add to a log view. */
+export interface LogSourceSpec {
+  kind: LogSourceKind;
+  /** File or folder (relative to the root, or absolute), or stream name. */
+  path: string;
+  /** Folder: file name patterns (`*.log;*.txt`). */
+  pattern?: string;
+  recursive?: boolean;
+  profile?: string | null;
+  /** Clock offset of the source, in minutes. */
+  offsetMinutes?: number;
+}
+
+export interface LogSourceInfo {
+  index: number;
+  kind: LogSourceKind;
+  name: string;
+  path: string;
+  folder?: number;
+  profile: string;
+  detected: boolean;
+  events: number;
+  offsetMinutes: number;
+  /** The file or the stream is gone: the events read stay. */
+  missing: boolean;
+  first?: number;
+  last?: number;
+}
+
+export interface LogFolderInfo {
+  index: number;
+  path: string;
+  pattern: string;
+  recursive: boolean;
+  offsetMinutes: number;
+  files: number;
+}
+
+export interface LogSources {
+  sources: LogSourceInfo[];
+  folders: LogFolderInfo[];
+}
+
+export interface TraceSpan {
+  source: number;
+  index: number;
+  /** Position in the filtered view, when kept by the filters. */
+  position?: number;
+  spanId: string;
+  parentSpanId: string;
+  name: string;
+  service: string;
+  kind: string;
+  operation: string;
+  status: string;
+  level?: string;
+  /** Start (ms UTC, offset included) and duration (ms). */
+  start: number;
+  duration: number;
+  attributes: LogProperty[];
+}
+
+export interface TraceLog {
+  source: number;
+  index: number;
+  position?: number;
+  spanId: string;
+  ts?: number;
+  level?: string;
+  message: string;
+}
+
+/** The events of one trace id, in every source of a view. */
+export interface LogTrace {
+  traceId: string;
+  spans: TraceSpan[];
+  logs: TraceLog[];
+  truncated: boolean;
+}
+
+/** Reception settings: one port per protocol (`null`: off), loopback unless `network`. */
+export interface IngestSettings {
+  http: number | null;
+  udp: number | null;
+  syslog: number | null;
+  otlp: number | null;
+  /** Accept other machines (all interfaces). */
+  network: boolean;
+  /** Size of each stream in memory (MB). */
+  maxMb: number;
+}
+
+export interface IngestFailure {
+  protocol: 'http' | 'otlp' | 'udp' | 'syslog';
+  address: string;
+  inUse: boolean;
+  denied: boolean;
+  detail: string;
+}
+
+/** Ports listening (`host:port`), and the ones that could not open. */
+export interface IngestStatus {
+  http: string | null;
+  udp: string | null;
+  syslog: string | null;
+  syslogTcp: string | null;
+  otlp: string | null;
+  error: string | null;
+  failures: IngestFailure[];
+}
+
+/** A stream received by the network (one per sender). */
+export interface LogStreamInfo {
+  name: string;
+  /** `stream://name`. */
+  path: string;
+  format: string;
+  /** `http`, `udp`, `tcp` or `otlp`. */
+  protocol: string;
+  remote: string;
+  events: number;
+  bytes: number;
+  firstSeen: number;
+  lastSeen: number;
+}
+
+/** A .NET process the profiler can attach to. */
+export interface DotnetProcessInfo {
+  pid: number;
+  name: string;
+  commandLine: string;
+}
+
+/** A run of Loginu's .NET companion: a profiler, or an application with SQL capture. */
+export interface CompanionSession {
+  id: number;
+  kind: 'profiler' | 'sql';
+  name: string;
+  pid?: number;
+  target?: string;
+  stream: string;
+  console?: string;
+  running: boolean;
+  message: string;
+}
+
+export interface SqlLaunchRequest {
+  target: string;
+  args: string[];
+  console: boolean;
+  profile: boolean;
 }
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn';

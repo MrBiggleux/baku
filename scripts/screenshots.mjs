@@ -1600,6 +1600,112 @@ scenarios['logs-file'] = async () => {
   await page.close();
 };
 
+// Log sources (issue #60): the Logs panel, shown through the palette.
+async function showLogsPanel(page) {
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Logs');
+  await page.locator('.palette [role="option"]', { hasText: 'panneau : Logs' }).last().click();
+  await page.waitForTimeout(500);
+}
+
+/** Reception turned on before the start (HTTP, syslog, OTLP), as Settings › Logs saves it. */
+async function receiving(page) {
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'baku.logIngest',
+      JSON.stringify({
+        state: {
+          prefs: {
+            enabled: true,
+            on: { http: true, udp: false, syslog: true, otlp: true },
+            ports: { http: 5341, udp: 7071, syslog: 5514, otlp: 4318 },
+            network: false,
+            maxMb: 32,
+            companionPath: '',
+          },
+        },
+        version: 1,
+      }),
+    ),
+  );
+  await page.reload();
+  await page.waitForTimeout(800);
+}
+
+// Several sources (issue #60): the `logs` folder of Contoso.Shop in the Logs panel (the API's two
+// files and the billing worker's), merged by time; the worker's clock is two minutes ahead, so its
+// file gets an offset of −2 minutes; its failed payment expanded.
+scenarios['logs-sources'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await showLogsPanel(page);
+  await tallBottom(page, 170);
+  await page.locator('.logs-start-form').getByRole('button', { name: 'Ouvrir' }).click();
+  await page.locator('li.log-source', { hasText: 'worker-20261103.clef' }).waitFor();
+  const offset = page
+    .locator('li.log-source', { hasText: 'worker-20261103.clef' })
+    .getByRole('spinbutton');
+  await offset.fill('-2');
+  await offset.press('Enter');
+  await page.waitForTimeout(600);
+  await page.locator('.log-row', { hasText: 'Payment of order' }).locator('.log-row-main').click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(1000, 120);
+  await shot(page, 'logs-sources-dark');
+  await page.close();
+};
+
+// Network reception (issue #60): Settings › Logs (light theme) with HTTP (Seq), syslog and OTLP
+// listening on the loopback, then the received streams opened together in the Logs panel.
+scenarios['logs-network'] = async () => {
+  const page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>Réglages');
+  await page.locator('.palette [role="option"]', { hasText: 'Réglages' }).first().click();
+  await page.waitForTimeout(500);
+  await page.locator('.settings-nav-item', { hasText: 'Logs' }).click();
+  await page.getByRole('switch', { name: 'Recevoir des logs' }).click();
+  await page.getByRole('switch', { name: 'Syslog (UDP et TCP)' }).click();
+  await page.waitForTimeout(600);
+  await shot(page, 'logs-network-settings-light');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  await showLogsPanel(page);
+  await tallBottom(page, 200);
+  await page.waitForTimeout(2500);
+  await page.getByRole('button', { name: 'Tout ouvrir ensemble' }).click();
+  await page.locator('.log-row').first().waitFor();
+  await page.waitForTimeout(4500);
+  await page.mouse.move(1000, 120);
+  await shot(page, 'logs-network-light');
+  await page.close();
+};
+
+// Trace view (issue #60): the OTLP stream of Contoso.Shop, a failed `POST /api/orders` request
+// expanded and its trace: server span, EF Core query and payment call in error, its logs.
+scenarios['logs-trace'] = async () => {
+  const page = await session('dark');
+  await receiving(page);
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await showLogsPanel(page);
+  await tallBottom(page, 120);
+  await page.getByRole('button', { name: /otel-contoso-shop/ }).click();
+  const failed = page.locator('.log-row.tone-error', { hasText: 'POST /api/orders' }).first();
+  await failed.waitFor();
+  await failed.locator('.log-row-main').click();
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: 'Voir la trace' }).first().click();
+  await page.locator('.trace-bar').first().waitFor();
+  await page.waitForTimeout(800);
+  await page.mouse.move(1000, 120);
+  await shot(page, 'logs-trace-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

@@ -4,12 +4,17 @@
 // frames (jump to source); filters by level, category and text, and "only this request" (the
 // correlation id of the event: TraceId, RequestId, CorrelationId…). The engine keeps the events
 // and filters them; this view only asks for the rows it draws. Loaded with `React.lazy`.
+// Issue #60: views of several sources (files, folders, network streams; the Sources pane, with a
+// clock offset per source), the Trace view of an event, and live refresh in batches: the lines of
+// a channel go to the engine by `LineBatcher`, the updates are merged until the next frame
+// (`frameBatcher`), the selection and the top row follow their event (`LogTable`).
 import { BUILTIN_PROFILES, levelTone, type PathLocation } from '@bestiaire/log-render';
-import { ArrowDownToLine, ExternalLink, FilterX, Waypoints, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownToLine, ExternalLink, FilterX, Layers, Waypoints, X } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { describeError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { inAttached } from '../../lib/locations';
+import { frameBatcher, LineBatcher } from '../../lib/logs/live';
 import { LOG_PROFILES, type ListedProfile } from '../../lib/logs/profiles';
 import { bestSuffixMatch, fileNameOf, workspaceLocation } from '../../lib/logs/source';
 import { openLocation } from '../../lib/navigation';
@@ -19,20 +24,37 @@ import type {
   LogInfo,
   LogQuery,
   LogRow,
+  LogSourceSpec,
+  LogSources,
   LogUpdate,
 } from '../../lib/types';
+import { useLogSessions } from '../../store/logSessions';
 import { useLogView } from '../../store/logView';
 import type { OutputChannel } from '../../store/output';
 import { notify } from '../../store/toasts';
 import { Combobox, Select, type SelectItem } from '../Select';
+import { LogSourcesPane } from './LogSourcesPane';
 import { LogTable } from './LogTable';
 import '../../../vendor/bestiaire/packages/log-render/src/log-render.css';
 import '../../styles/logs.css';
 
+// The waterfall of a trace: loaded when first shown.
+const LogTrace = lazy(() => import('./LogTrace'));
+
 export type LogSource =
   | { kind: 'channel'; channel: OutputChannel }
   /** A log file: its location in the workspace (`@<id>/…` in an attached folder). */
-  | { kind: 'file'; location: string; onDisk: [string, string] };
+  | { kind: 'file'; location: string; onDisk: [string, string] }
+  /**
+   * Several sources (the Logs panel): files, folders, network streams. `key` changes when the
+   * sources are replaced; sources added or removed in the view keep it.
+   */
+  | {
+      kind: 'sources';
+      key: string;
+      sources: readonly LogSourceSpec[];
+      onSources?: (sources: LogSourceSpec[]) => void;
+    };
 
 export interface LogViewProps {
   tabId: string;
@@ -60,7 +82,12 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export default function LogView({ tabId, source, root, attached }: LogViewProps) {
   const t = useT();
-  const profileKey = source.kind === 'channel' ? source.channel.key : source.location;
+  const profileKey =
+    source.kind === 'channel'
+      ? source.channel.key
+      : source.kind === 'file'
+        ? source.location
+        : `sources:${source.key}`;
   const chosen = useLogView((s) => s.profiles[profileKey] ?? null);
   // The document and the last error, each with the key of the document they belong to: a new
   // source, format or run shows nothing of the previous one (no state reset in an effect).
@@ -75,10 +102,17 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
   const [text, setText] = useState('');
   const [correlation, setCorrelation] = useState<string | null>(null);
   const [loginu, setLoginu] = useState(false);
+  const [sources, setSources] = useState<LogSources | null>(null);
+  const [showSources, setShowSources] = useState(source.kind === 'sources');
+  /** Event whose trace is shown (its source and index). */
+  const [traced, setTraced] = useState<{ source?: number; index: number } | null>(null);
   const invalidateRef = useRef<((from: number) => void) | null>(null);
+  const revealRef = useRef<((event: { source?: number; index: number }) => void) | null>(null);
+  /** Sources count of the last update: the list is read again when it changes. */
+  const [sourceCount, setSourceCount] = useState(0);
 
   /** New data in the document: counts, and the rows to read again. */
-  const apply = useCallback((update: LogUpdate) => {
+  const applyNow = useCallback((update: LogUpdate) => {
     setDoc((current) =>
       current && current.info.id === update.id
         ? {
@@ -92,18 +126,31 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
           }
         : current,
     );
+    setSourceCount(update.sources);
     if (update.reset) setGeneration((g) => g + 1);
     else invalidateRef.current?.(update.from);
   }, []);
+  // One batcher for the view: every update of a frame is one render. React tip: it lives in a
+  // ref (set by an effect, never during the render), behind a stable `apply`.
+  const batchRef = useRef<(update: LogUpdate) => void>(() => {});
+  useEffect(() => {
+    batchRef.current = frameBatcher(applyNow);
+  }, [applyNow]);
+  const apply = useCallback((update: LogUpdate) => batchRef.current(update), []);
 
   // The document: a file opened (and followed) by the engine, or a channel's lines sent to it.
   const channel = source.kind === 'channel' ? source.channel : null;
   /** Lines of the channel sent so far (dropped lines included). */
   const sent = useRef(0);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const batcher = useRef<LineBatcher | null>(null);
   const fileOnDisk = source.kind === 'file' ? source.onDisk : null;
   const [diskRoot, diskPath] = fileOnDisk ?? ['', ''];
-  const docKey = [source.kind, diskRoot, diskPath, chosen ?? '', epoch].join('\n');
+  const sessionKey = source.kind === 'sources' ? source.key : '';
+  // The sources of a view, as they were when it opened (later changes go through the pane).
+  const [initialSources] = useState<readonly LogSourceSpec[]>(() =>
+    source.kind === 'sources' ? source.sources : [],
+  );
+  const docKey = [source.kind, diskRoot, diskPath, sessionKey, chosen ?? '', epoch].join('\n');
   const info = doc?.key === docKey ? doc.info : null;
   const error = failure?.key === docKey ? failure.error : null;
   const id = info?.id ?? null;
@@ -111,11 +158,17 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
     let alive = true;
     let opened: string | null = null;
     sent.current = 0;
-    queue.current = Promise.resolve();
+    batcher.current = null;
     const open =
       source.kind === 'file'
         ? backend.openLogFile(tabId, diskRoot, diskPath, chosen)
-        : backend.createLog(tabId, chosen);
+        : source.kind === 'sources'
+          ? backend.openLogs(
+              tabId,
+              root,
+              initialSources.map((s) => (chosen ? { ...s, profile: chosen } : s)),
+            )
+          : backend.createLog(tabId, chosen);
     open.then(
       (opening) => {
         if (!alive) {
@@ -123,7 +176,10 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
           return;
         }
         opened = opening.id;
+        if (source.kind === 'channel')
+          batcher.current = new LineBatcher((lines) => backend.appendLog(opening.id, lines), apply);
         setDoc({ key: docKey, info: opening });
+        setSourceCount(opening.sources);
         setGeneration((g) => g + 1);
       },
       (e: unknown) => alive && setFailure({ key: docKey, error: e }),
@@ -133,13 +189,38 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
       if (opened) void backend.closeLog(opened).catch(() => {});
     };
     // A new document for another source, another format, or a new run of the channel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabId, source.kind, diskRoot, diskPath, chosen, docKey]);
 
-  // Followed file: its updates.
+  // Followed files, folders and streams: their updates (one per follower tick).
   useEffect(() => {
-    if (!id || source.kind !== 'file') return;
+    if (!id || source.kind === 'channel') return;
     return backend.onLogEvent((update) => update.id === id && apply(update));
   }, [id, source.kind, apply]);
+
+  // Sources of a view of several: read again when their count changes.
+  const reloadSources = useCallback(() => {
+    if (!id || source.kind !== 'sources') return;
+    void backend.logSources(id).then(setSources, () => {});
+  }, [id, source.kind]);
+  // Their event counts: at most once a second while events arrive (a new source: at once).
+  const sourceTotal = doc?.info.total ?? 0;
+  const lastSources = useRef(0);
+  const knownCount = useRef(-1);
+  useEffect(() => {
+    const now = knownCount.current !== sourceCount;
+    knownCount.current = sourceCount;
+    const wait = now ? 0 : Math.max(0, 1000 - (Date.now() - lastSources.current));
+    const timer = setTimeout(() => {
+      lastSources.current = Date.now();
+      reloadSources();
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [reloadSources, sourceCount, sourceTotal]);
+  const sourceNames = useMemo(
+    () => (sources && sources.sources.length > 1 ? sources.sources.map((s) => s.name) : undefined),
+    [sources],
+  );
 
   // Channel: its new lines go to the engine, one batch after the other.
   const lines = channel?.lines;
@@ -153,11 +234,11 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
       return;
     }
     const count = produced - sent.current;
-    if (!count) return;
+    if (!count || !batcher.current) return;
     const fresh = lines.slice(Math.max(0, lines.length - count)).map((l) => l.text);
     sent.current = produced;
-    queue.current = queue.current.then(() => backend.appendLog(id, fresh)).then(apply, () => {});
-  }, [id, lines, dropped, apply]);
+    batcher.current.push(fresh);
+  }, [id, lines, dropped]);
 
   // Filters: applied by the engine (the text ones after a pause in typing).
   const typedText = useDebounced(text, TYPING_MS);
@@ -244,6 +325,7 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
       },
       onRequest: (id: string) => setCorrelation(id),
       onCategory: (name: string) => setCategory(name),
+      onTrace: (row: LogRow) => setTraced({ source: row.source, index: row.index }),
       onCopy: (row: LogRow) => {
         const lines = [
           [row.time, row.level, row.category].filter(Boolean).join(' '),
@@ -303,6 +385,54 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
     } catch (e) {
       notify.error(t('logs.loginuFailed'), e);
     }
+  };
+
+  // A pending source of the Logs panel (asked from a log file's viewer).
+  const pending = useLogSessions((s) =>
+    source.kind === 'sources' ? s.tabs[tabId]?.pending : null,
+  );
+  const onSources = source.kind === 'sources' ? source.onSources : undefined;
+  const addSource = useCallback(
+    async (spec: LogSourceSpec) => {
+      if (!id) return;
+      try {
+        apply(await backend.addLogSource(id, root, spec));
+        const next = await backend.logSources(id);
+        setSources(next);
+        onSources?.(
+          next.sources
+            .filter((s) => s.folder === undefined)
+            .map((s): LogSourceSpec => ({
+              kind: s.kind,
+              path: s.path,
+              offsetMinutes: s.offsetMinutes,
+            }))
+            .concat(
+              next.folders.map((f) => ({
+                kind: 'folder',
+                path: f.path,
+                pattern: f.pattern,
+                recursive: f.recursive,
+                offsetMinutes: f.offsetMinutes,
+              })),
+            ),
+        );
+      } catch (e) {
+        notify.error(t('logs.sources.addFailed'), e);
+      }
+    },
+    [id, root, apply, onSources, t],
+  );
+  useEffect(() => {
+    if (!pending || !id) return;
+    useLogSessions.getState().done(tabId);
+    void Promise.resolve(pending).then(addSource);
+  }, [pending, id, tabId, addSource]);
+
+  /** A log file of the editor in the Logs panel, with other sources. */
+  const toPanel = () => {
+    if (source.kind !== 'file') return;
+    useLogSessions.getState().add(tabId, { kind: 'file', path: `${diskRoot}/${diskPath}` });
   };
 
   return (
@@ -395,6 +525,29 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
         >
           <ArrowDownToLine size={14} />
         </button>
+        {source.kind === 'sources' && (
+          <button
+            type="button"
+            className={`icon-btn small${showSources ? ' active' : ''}`}
+            aria-pressed={showSources}
+            aria-label={t('logs.sources.title')}
+            data-tip={t('logs.sources.title')}
+            onClick={() => setShowSources(!showSources)}
+          >
+            <Layers size={14} />
+          </button>
+        )}
+        {source.kind === 'file' && (
+          <button
+            type="button"
+            className="icon-btn small"
+            aria-label={t('logs.sources.toPanel')}
+            data-tip={t('logs.sources.toPanel')}
+            onClick={toPanel}
+          >
+            <Layers size={14} />
+          </button>
+        )}
         {loginu && (
           <button
             type="button"
@@ -412,20 +565,49 @@ export default function LogView({ tabId, source, root, attached }: LogViewProps)
           {describeError(error, t)}
         </p>
       )}
-      <div className="log-view-body">
-        {info && info.matched === 0 && info.total > 0 && (
-          <p className="output-notice">{t('logs.noMatch')}</p>
+      <div className="log-view-split">
+        {source.kind === 'sources' && showSources && (
+          <LogSourcesPane
+            id={id}
+            sources={sources}
+            onAdd={addSource}
+            onChanged={(update) => {
+              apply(update);
+              reloadSources();
+            }}
+          />
         )}
-        <LogTable
-          id={id}
-          matched={info?.matched ?? 0}
-          generation={generation}
-          follow={follow}
-          onFollowChange={setFollow}
-          actions={actions}
-          invalidateRef={invalidateRef}
-          label={t('logs.events')}
-        />
+        <div className="log-view-main">
+          <div className="log-view-body">
+            {info && info.matched === 0 && info.total > 0 && (
+              <p className="output-notice">{t('logs.noMatch')}</p>
+            )}
+            <LogTable
+              id={id}
+              sources={sourceNames}
+              matched={info?.matched ?? 0}
+              generation={generation}
+              follow={follow}
+              onFollowChange={setFollow}
+              actions={actions}
+              invalidateRef={invalidateRef}
+              revealRef={revealRef}
+              label={t('logs.events')}
+            />
+          </div>
+          {traced && id && (
+            <Suspense fallback={null}>
+              <LogTrace
+                id={id}
+                event={traced}
+                total={info?.total ?? 0}
+                onReveal={(event) => revealRef.current?.(event)}
+                onFilter={(traceId) => setCorrelation(traceId)}
+                onClose={() => setTraced(null)}
+              />
+            </Suspense>
+          )}
+        </div>
       </div>
     </div>
   );

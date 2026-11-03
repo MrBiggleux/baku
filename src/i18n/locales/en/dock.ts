@@ -17,6 +17,7 @@ export const dock: Messages['dock'] = {
     findings: 'Findings',
     pluginViews: 'Plugin views',
     debugConsole: 'Debug Console',
+    logs: 'Logs',
   },
   comingIn: 'Coming in milestone {milestone}.',
   menu: 'Panels: show or close',

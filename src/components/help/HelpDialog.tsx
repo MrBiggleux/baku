@@ -37,6 +37,7 @@ import {
   SquareTerminal,
   TableProperties,
   type LucideIcon,
+  Radio,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
@@ -78,6 +79,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   terminal: SquareTerminal,
   tasks: ListTodo,
   logs: TableProperties,
+  logSources: Radio,
   build: Hammer,
   netfx: ScanSearch,
   debug: Bug,

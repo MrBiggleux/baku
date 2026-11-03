@@ -7,6 +7,7 @@ export const settings = {
     keymap: 'Raccourcis clavier',
     accessibility: 'Accessibilité',
     plugins: 'Plugins',
+    logs: 'Logs',
     about: 'À propos',
   },
   workspaces: 'Espaces de travail',

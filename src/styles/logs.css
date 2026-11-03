@@ -335,3 +335,708 @@
     scroll-behavior: auto;
   }
 }
+
+/* ── Several sources, Logs panel, reception settings, .NET companion (issue #60). ── */
+.log-view-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.log-view-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.log-table.multi {
+  --log-columns: 14px 92px 54px minmax(70px, 140px) minmax(90px, 200px) minmax(200px, 1fr);
+}
+.log-source {
+  overflow: hidden;
+  color: var(--syn-namespace, var(--text-muted));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.log-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 290px;
+  min-width: 220px;
+  padding: 8px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 12px;
+}
+.log-sources-title {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.log-sources-hint {
+  margin: 0;
+}
+.log-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.log-source-list .log-source,
+li.log-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+li.log-source:hover {
+  background: var(--bg-hover);
+}
+li.log-source.in-folder {
+  padding-left: 18px;
+}
+li.log-source.missing .log-source-name {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.log-source-missing {
+  margin-left: 4px;
+  color: var(--warn);
+  vertical-align: -2px;
+}
+.log-source-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.input.log-offset {
+  width: 62px;
+  min-height: 26px;
+  padding: 2px 4px;
+  text-align: right;
+}
+.log-source-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+}
+.log-source-add .btn.primary {
+  align-self: flex-start;
+}
+.log-source-path {
+  display: flex;
+  gap: 6px;
+}
+.log-source-path .combobox {
+  flex: 1;
+  min-width: 0;
+}
+.log-source-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+}
+.log-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.log-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.log-live-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.log-source.stream .log-live-dot,
+.logs-start-streams .log-live-dot,
+.log-ingest-status.on .log-live-dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .log-source.stream .log-live-dot {
+    animation: log-live 1.6s var(--ease) infinite;
+  }
+}
+@keyframes log-live {
+  50% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 25%, transparent);
+  }
+}
+.logs-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.logs-panel > .log-view {
+  flex: 1;
+  min-height: 0;
+}
+.logs-panel-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.logs-ingest-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.logs-ingest-state.on {
+  color: var(--ok);
+}
+.logs-ingest-state.error {
+  color: var(--error);
+}
+.logs-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  overflow: auto;
+}
+.logs-start-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.logs-start-form .combobox {
+  flex: 1;
+  min-width: 220px;
+  max-width: 480px;
+}
+.logs-start-streams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.logs-start-streams .btn {
+  gap: 6px;
+}
+.log-ingest-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.log-ingest-status.on {
+  color: var(--text);
+}
+.setting-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.input.port-input {
+  width: 86px;
+}
+.select.log-buffer {
+  width: 140px;
+}
+.code-sample {
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--editor-bg);
+  color: var(--text);
+  font: 12px / 1.5 var(--font-code);
+  white-space: pre;
+}
+.companion-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.companion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.companion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.companion-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+.companion-list li:hover {
+  background: var(--bg-hover);
+}
+.companion-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.companion-running {
+  color: var(--ok);
+}
+.companion-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.companion-form label:not(.log-source-check) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.companion-form .btn.primary {
+  align-self: flex-start;
+}
+
+/* ── Trace view (issue #60). From Loginu 6e6cf01 `src/styles/app.css` (trace panel); differences:
+   operation colours from Baku's palette (`--ft-*`), code font of Baku, level tones as the log
+   table's (`tone-*`), a pane under the table. ── */
+.log-trace {
+  display: flex;
+  flex-direction: column;
+  height: 42%;
+  min-height: 160px;
+  border-top: 1px solid var(--border-strong);
+  background: var(--bg);
+}
+.log-trace-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+}
+.trace-panel {
+  --op-http: var(--ft-blue);
+  --op-db: var(--ft-purple);
+  --op-rpc: var(--ft-cyan);
+  --op-messaging: var(--ft-orange);
+  --op-internal: var(--ft-grey);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: 12px;
+}
+.trace-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.trace-header .grow {
+  flex: 1;
+}
+.trace-id {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11px;
+}
+.trace-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.trace-stat.strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.trace-stat.error {
+  color: color-mix(in srgb, var(--error) 85%, var(--text));
+}
+.trace-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.trace-toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.trace-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.trace-zoom .zoom-value {
+  min-width: 34px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.trace-zoom .zoom-value:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.trace-note {
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+}
+.trace-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.trace-grid {
+  position: relative;
+  min-width: 100%;
+  padding-bottom: 8px;
+}
+.trace-axis,
+.trace-row {
+  display: grid;
+  grid-template-columns: var(--label-width) 1fr;
+  height: var(--row-height);
+}
+.trace-axis {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.trace-label {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 8px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.trace-track {
+  position: relative;
+  margin: 0 6px;
+}
+.trace-axis .tick {
+  position: absolute;
+  bottom: 4px;
+  padding-left: 4px;
+  border-left: 1px solid var(--border-strong);
+  color: var(--text-faint);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.trace-row:hover,
+.trace-row:hover .trace-label {
+  background: var(--bg-hover);
+}
+.trace-row.selected,
+.trace-row.selected .trace-label {
+  background: var(--accent-soft);
+}
+.trace-row .caret {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.trace-row button.caret:hover {
+  background: var(--bg-elev-2);
+  color: var(--text);
+}
+.trace-label .name {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.trace-label .name.faint {
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  cursor: default;
+}
+.trace-label .name.error {
+  color: color-mix(in srgb, var(--error) 85%, var(--text));
+}
+.trace-label .service {
+  flex: none;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+.op-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.op-dot.op-http,
+.trace-bar.op-http,
+.flame-node.op-http {
+  --op: var(--op-http);
+}
+.op-dot.op-db,
+.trace-bar.op-db,
+.flame-node.op-db {
+  --op: var(--op-db);
+}
+.op-dot.op-rpc,
+.trace-bar.op-rpc,
+.flame-node.op-rpc {
+  --op: var(--op-rpc);
+}
+.op-dot.op-messaging,
+.trace-bar.op-messaging,
+.flame-node.op-messaging {
+  --op: var(--op-messaging);
+}
+.op-dot.op-internal,
+.trace-bar.op-internal,
+.flame-node.op-internal {
+  --op: var(--op-internal);
+}
+.op-dot {
+  background: var(--op, var(--op-internal));
+}
+.op-dot.error {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--error) 0 2px,
+    color-mix(in srgb, var(--error) 35%, transparent) 2px 4px
+  );
+}
+.trace-bar {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  min-width: 2px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--op) 80%, var(--text));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--op) 55%, transparent);
+  cursor: pointer;
+  transform-origin: left center;
+  transition:
+    filter 0.15s,
+    box-shadow 0.15s;
+}
+.trace-bar:hover {
+  filter: brightness(1.15);
+}
+/* Erreur : rayures rouges, lisibles aussi sans la couleur (motif). */
+.trace-bar.error {
+  border-color: var(--error);
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--error) 60%, transparent) 0 4px,
+    color-mix(in srgb, var(--error) 25%, transparent) 4px 8px
+  );
+}
+.trace-bar.critical {
+  box-shadow:
+    0 0 0 1px var(--bg-elev),
+    0 0 0 2.5px var(--accent);
+}
+.trace-duration {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.trace-duration.inside {
+  top: 7px;
+  bottom: 7px;
+  z-index: 1;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  color: var(--text);
+}
+.trace-log {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  padding: 0;
+  border: 1.5px solid var(--bg-elev);
+  border-radius: 50%;
+  background: var(--text-muted);
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+.trace-log:hover,
+.trace-log.selected {
+  transform: scale(1.5);
+}
+.trace-log.tone-error {
+  background: var(--error);
+}
+.trace-log.tone-warn {
+  background: var(--warn);
+}
+.trace-log.tone-info {
+  background: var(--info);
+}
+.logs-row .trace-track {
+  border-bottom: 1px dashed var(--border);
+}
+.trace-card {
+  position: fixed;
+  z-index: 60;
+  max-width: 360px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  font-size: 11.5px;
+  pointer-events: none;
+}
+.trace-card .card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-code);
+  word-break: break-word;
+}
+.trace-card .card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+.trace-card .card-meta strong {
+  color: var(--text);
+}
+.trace-card dl {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.trace-card dl div {
+  display: grid;
+  grid-template-columns: minmax(80px, auto) 1fr;
+  gap: 8px;
+}
+.trace-card dt {
+  color: var(--text-muted);
+}
+.trace-card dd {
+  max-height: 6em;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-code);
+  word-break: break-all;
+}
+.trace-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.trace-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.trace-legend .faint {
+  margin-left: auto;
+  color: var(--text-faint);
+}

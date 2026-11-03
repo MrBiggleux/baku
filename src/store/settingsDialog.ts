@@ -7,6 +7,8 @@ export type SettingsSection =
   | 'accessibility'
   // Plugins (issue #53), and the built-in Jira, Confluence, GitHub and webhooks (issue #56).
   | 'plugins'
+  // Log reception and the .NET companion (issue #60).
+  | 'logs'
   | 'about';
 
 interface SettingsDialogState {

@@ -29,6 +29,15 @@ import type {
   LogQuery,
   LogRow,
   LogUpdate,
+  LogSourceSpec,
+  LogSources,
+  LogStreamInfo,
+  LogTrace,
+  IngestSettings,
+  IngestStatus,
+  DotnetProcessInfo,
+  CompanionSession,
+  SqlLaunchRequest,
   LspEvent,
   LspTextChange,
   PackageTasks,
@@ -278,6 +287,37 @@ export interface Backend {
   closeTabLogs(tabId: string): Promise<void>;
   /** Updates of the followed files. Returns the function that stops listening. */
   onLogEvent(listener: (update: LogUpdate) => void): () => void;
+  /* Log sources, network reception, traces and the .NET companion (issue #60). */
+  /** Opens a view of several sources (files and folders of `root` or absolute, streams). */
+  openLogs(tabId: string, root: string, sources: LogSourceSpec[]): Promise<LogInfo>;
+  addLogSource(id: string, root: string, source: LogSourceSpec): Promise<LogUpdate>;
+  /** Removes a source, or a followed folder and its files. */
+  removeLogSource(id: string, target: { source: number } | { folder: number }): Promise<LogUpdate>;
+  /** Clock offset (minutes) of a source, or of a folder and its files. */
+  setLogOffset(
+    id: string,
+    target: { source: number } | { folder: number },
+    minutes: number,
+  ): Promise<LogUpdate>;
+  logSources(id: string): Promise<LogSources>;
+  /** Position of an event in the filtered view (`null`: filtered out). */
+  locateLog(id: string, source: number, index: number): Promise<number | null>;
+  /** The trace of an event (its trace id in every source); `null` without one. */
+  logTrace(id: string, source: number, index: number): Promise<LogTrace | null>;
+  /** Applies the reception settings (nothing listens while every port is off). */
+  configureIngest(settings: IngestSettings): Promise<IngestStatus>;
+  ingestStatus(): Promise<IngestStatus>;
+  /** Streams received (one per sender). */
+  logStreams(): Promise<LogStreamInfo[]>;
+  removeLogStream(name: string): Promise<boolean>;
+  /** .NET processes (Loginu's companion; `path`: set in Settings, empty: found). */
+  dotnetProcesses(path: string): Promise<DotnetProcessInfo[]>;
+  /** Profiles a .NET process (its stacks arrive as a stream: HTTP reception needed). */
+  profileDotnet(path: string, pid: number, name: string): Promise<CompanionSession>;
+  /** Starts a .NET application with SQL capture (EF queries as a stream). */
+  launchWithSql(path: string, request: SqlLaunchRequest): Promise<CompanionSession>;
+  stopCompanion(id: number): Promise<void>;
+  companionSessions(): Promise<CompanionSession[]>;
   /** Loginu's executable when it is installed (`null` otherwise, always in demo mode). */
   locateLoginu(): Promise<string | null>;
   /** Starts Loginu with a file of a root. */

@@ -24,6 +24,8 @@ export const PANEL_IDS = [
   // Plugins (issue #53): findings (CodeQL, SonarQube…) and the plugins' views.
   'findings',
   'pluginViews',
+  // Log sources: files, folders, network streams and traces (issue #60).
+  'logs',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -43,6 +45,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
         'tests',
         'debugConsole',
         'findings',
+        'logs',
       ]),
       // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
       // right, next to the output (closed until a session needs them).
@@ -62,6 +65,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'debugConsole',
     'findings',
     'pluginViews',
+    'logs',
   ],
   collapsed: [],
 };

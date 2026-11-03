@@ -41,6 +41,11 @@ export const errors: Messages['errors'] = {
   'dotnet-command-failed': 'Komanda {subject} nije uspela.',
   'browser-missing':
     '{subject} nije pronađen na ovom računaru: instalirajte ga ili navedite njegov izvršni fajl (promenljiva CHROME_PATH ili EDGE_PATH, ili „Pregledač” u konfiguraciji).',
+  // Log sources (issue #60).
+  'companion-missing':
+    'Loginuov .NET pratilac nije pronađen ({subject}): instalirajte Loginu ili podesite njegovu putanju u Podešavanja › Logovi.',
+  'companion-failed': '.NET pratilac nije uspeo ({subject}).',
+  'ingest-off': 'HTTP prijem logova je isključen: uključite ga u Podešavanja › Logovi.',
   // Plugins (issue #53).
   'plugin-invalid': 'Dodatak je odbijen: {subject} nije ispravan.',
   'plugin-incompatible': 'Dodatak {subject} traži drugu verziju Baku-a ili njegovog API-ja.',
@@ -80,6 +85,10 @@ export const errors: Messages['errors'] = {
     'debug-failed': 'Debager nije uspeo.',
     'dotnet-command-failed': 'Komanda dotnet nije uspela.',
     'browser-missing': 'Pregledač nije pronađen: instalirajte Chrome ili Edge.',
+    // Log sources (issue #60).
+    'companion-missing': 'Loginuov .NET pratilac nije pronađen.',
+    'companion-failed': '.NET pratilac nije uspeo.',
+    'ingest-off': 'HTTP prijem logova je isključen.',
     // Plugins (issue #53).
     'plugin-invalid': 'Dodatak je odbijen: manifest ili paket nije ispravan.',
     'plugin-incompatible': 'Dodatak traži drugu verziju Baku-a ili njegovog API-ja.',

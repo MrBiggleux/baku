@@ -43,6 +43,11 @@ export const errors = {
   'dotnet-command-failed': 'La commande {subject} a échoué.',
   'browser-missing':
     '{subject} est introuvable sur cette machine : installez-le, ou indiquez son exécutable (variable CHROME_PATH ou EDGE_PATH, ou « Navigateur » de la configuration).',
+  // Log sources (issue #60).
+  'companion-missing':
+    'Compagnon .NET de Loginu introuvable ({subject}) : installez Loginu, ou réglez son chemin dans Réglages › Logs.',
+  'companion-failed': 'Le compagnon .NET a échoué ({subject}).',
+  'ingest-off': 'La réception HTTP des logs est désactivée : activez-la dans Réglages › Logs.',
   // Plugins (issue #53).
   'plugin-invalid': 'Plugin refusé : {subject} n’est pas valide.',
   'plugin-incompatible': 'Le plugin {subject} demande une autre version de Baku ou de son API.',
@@ -87,6 +92,10 @@ export const errors = {
     'debug-failed': 'Le débogueur a échoué.',
     'dotnet-command-failed': 'Une commande dotnet a échoué.',
     'browser-missing': 'Navigateur introuvable : installez Chrome ou Edge.',
+    // Log sources (issue #60).
+    'companion-missing': 'Compagnon .NET de Loginu introuvable.',
+    'companion-failed': 'Le compagnon .NET a échoué.',
+    'ingest-off': 'La réception HTTP des logs est désactivée.',
     // Plugins (issue #53).
     'plugin-invalid': 'Plugin refusé : manifeste ou paquet non valide.',
     'plugin-incompatible': 'Le plugin demande une autre version de Baku ou de son API.',

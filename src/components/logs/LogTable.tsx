@@ -3,6 +3,10 @@
 // are asked for, by blocks of 200: `useLogRows`), rows that expand to their details. Keyboard: ↑ ↓,
 // Page Up / Page Down, Home / End move; Enter, Space, → / ← expand and fold; Menu key or
 // Shift+F10 opens the actions of the event.
+// Live (issue #60): the selection and the expanded rows belong to an event (its source and
+// index), not to a position: when events arrive before it (a merged view of several sources,
+// new filters), the engine says where it went (`locateLog`) and the selection, and the row at the
+// top of the screen when the end is not followed, follow it.
 import { levelTone, SyntaxText } from '@bestiaire/log-render';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -19,9 +23,14 @@ import {
 import { useLocale, useT } from '../../i18n';
 import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
 import { firstLine } from '../../lib/logs/exception';
+import { rowKey } from '../../lib/logs/live';
+import { backend } from '../../lib/backend';
 import type { LogRow } from '../../lib/types';
 import { LogDetails, type DetailActions } from './LogDetails';
 import { useLogRows } from './useLogRows';
+
+/** Stable empty list (React tip: a new `[]` at each render would change the props). */
+const NO_SOURCES: readonly string[] = [];
 
 /** Height of a folded row (px): one line of the code font. */
 const ROW_HEIGHT = 22;
@@ -36,6 +45,8 @@ function shortTime(row: LogRow) {
 
 export interface LogTableProps {
   id: string | null;
+  /** Names of the sources of a view of several (a badge on each row); empty: one source. */
+  sources?: readonly string[];
   matched: number;
   generation: number;
   follow: boolean;
@@ -43,6 +54,10 @@ export interface LogTableProps {
   actions: DetailActions;
   /** Rows of new data are to be read again from this position (set by the caller). */
   invalidateRef: { current: ((from: number) => void) | null };
+  /** Selects an event and shows it (set by the caller: the Trace view). */
+  revealRef?: { current: ((event: { source?: number; index: number }) => void) | null };
+  /** The selected event changed. */
+  onSelect?: (row: LogRow | null) => void;
   label: string;
 }
 
@@ -58,6 +73,7 @@ interface RowProps {
   onMenu: (event: MouseEvent, row: LogRow) => void;
   measure: (element: HTMLElement | null) => void;
   domId: string;
+  sourceName?: string;
 }
 
 /**
@@ -76,6 +92,7 @@ const Row = memo(function Row({
   onMenu,
   measure,
   domId,
+  sourceName,
 }: RowProps) {
   const t = useT();
   if (!row)
@@ -135,6 +152,11 @@ const Row = memo(function Row({
         <span className="log-cell log-level-cell" role="gridcell">
           {row.level && <span className={`log-level tone-${tone ?? 'info'}`}>{row.level}</span>}
         </span>
+        {sourceName !== undefined && (
+          <span className="log-cell log-source" role="gridcell" data-tip={sourceName}>
+            {sourceName}
+          </span>
+        )}
         <span
           className="log-cell log-category"
           role="gridcell"
@@ -170,20 +192,26 @@ const Row = memo(function Row({
 
 export function LogTable({
   id,
+  sources = NO_SOURCES,
   matched,
   generation,
   follow,
   onFollowChange,
   actions,
   invalidateRef,
+  revealRef,
+  onSelect,
   label,
 }: LogTableProps) {
   const t = useT();
   const locale = useLocale();
   const scroller = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  /** Expanded events, by index in the document (they stay expanded when the filters change). */
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  /** The selected event (it keeps the selection when its position changes). */
+  const selectedEvent = useRef<{ source?: number; index: number } | null>(null);
+  /** Expanded events, by key (they stay expanded when the filters change or events arrive). */
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const multi = sources.length > 1;
 
   // TanStack Virtual, as the other lists: its functions are read at each render (no memo).
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -201,18 +229,90 @@ export function LogTable({
     start: items[0]?.index ?? 0,
     end: items.at(-1)?.index ?? 0,
   });
+  /**
+   * Where the selected event (and, without following, the event at the top of the screen) went
+   * after new data or new filters: asked to the engine; `null`: filtered out.
+   */
+  const relocate = useCallback(
+    (anchor: { source?: number; index: number } | null) => {
+      const event = selectedEvent.current;
+      if (!id || (!event && !anchor)) return;
+      const ask = (e: { source?: number; index: number }) =>
+        backend.locateLog(id, e.source ?? 0, e.index).catch(() => null);
+      void Promise.all([event && ask(event), anchor && ask(anchor)]).then(([to, top]) => {
+        if (event && selectedEvent.current === event) {
+          setSelected(to ?? null);
+          if (to === null || to === undefined) selectedEvent.current = null;
+        }
+        if (top !== null && top !== undefined) virtualizer.scrollToIndex(top, { align: 'start' });
+      });
+    },
+    [id, virtualizer],
+  );
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  /** Event at the top of the screen, when the end is not followed. */
+  const topEvent = () => {
+    if (followRef.current || !scroller.current) return null;
+    const top = virtualizer
+      .getVirtualItems()
+      .find((item) => item.end > (scroller.current?.scrollTop ?? 0));
+    const row = top ? getRow(top.index) : undefined;
+    return row ? { position: top!.index, event: { source: row.source, index: row.index } } : null;
+  };
+  const topRef = useRef(topEvent);
+  topRef.current = topEvent;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   useEffect(() => {
-    invalidateRef.current = invalidate;
+    invalidateRef.current = (from: number) => {
+      const top = topRef.current();
+      invalidate(from);
+      const moved = selectedRef.current !== null && from <= selectedRef.current;
+      const anchor = top && from <= top.position ? top.event : null;
+      if (moved || anchor) relocate(anchor);
+    };
     return () => {
       invalidateRef.current = null;
     };
-  }, [invalidate, invalidateRef]);
+  }, [invalidate, invalidateRef, relocate]);
 
-  // New filters: other events at the same positions, measured again; no selection.
+  // New filters or everything changed: other events at the same positions, measured again;
+  // the selected event is found again.
+  const shownId = useRef(id);
   useEffect(() => {
     virtualizer.measure();
-    setSelected(null);
-  }, [generation, id, virtualizer]);
+    if (shownId.current !== id) {
+      shownId.current = id;
+      selectedEvent.current = null;
+      setSelected(null);
+    } else relocate(null);
+  }, [generation, id, virtualizer, relocate]);
+
+  useEffect(() => {
+    if (!revealRef) return;
+    revealRef.current = (event) => {
+      selectedEvent.current = event;
+      if (followRef.current) onFollowChange(false);
+      if (!id) return;
+      void backend
+        .locateLog(id, event.source ?? 0, event.index)
+        .then((to) => {
+          if (to === null || selectedEvent.current !== event) return;
+          setSelected(to);
+          virtualizer.scrollToIndex(to, { align: 'center' });
+        })
+        .catch(() => {});
+    };
+    return () => {
+      revealRef.current = null;
+    };
+  }, [revealRef, id, virtualizer, onFollowChange]);
+
+  const selectedRow = selected !== null ? getRow(selected) : undefined;
+  useEffect(() => {
+    onSelect?.(selectedRow ?? null);
+  }, [selectedRow, onSelect]);
 
   // Following the end: the last event stays visible as events arrive.
   useEffect(() => {
@@ -227,15 +327,21 @@ export function LogTable({
 
   const toggle = useCallback((position: number, row: LogRow) => {
     setSelected(position);
+    selectedEvent.current = { source: row.source, index: row.index };
     setExpanded((current) => {
       const next = new Set(current);
-      if (!next.delete(row.index)) next.add(row.index);
+      const key = rowKey(row);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
   }, []);
 
   const menuItems = useCallback(
     (row: LogRow): MenuItem[] => [
+      row.correlation && {
+        label: t('logs.trace.show'),
+        onClick: () => actions.onTrace(row),
+      },
       row.correlation && {
         label: t('logs.onlyRequest'),
         onClick: () => actions.onRequest(row.correlation!),
@@ -258,6 +364,8 @@ export function LogTable({
     if (!matched) return;
     const position = Math.max(0, Math.min(matched - 1, to));
     setSelected(position);
+    const row = getRow(position);
+    selectedEvent.current = row ? { source: row.source, index: row.index } : null;
     virtualizer.scrollToIndex(position, { align: 'auto' });
     if (position < matched - 1 && follow) onFollowChange(false);
   };
@@ -282,7 +390,7 @@ export function LogTable({
       toggle(selected!, row);
     } else if (row && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
-      const open = expanded.has(row.index);
+      const open = expanded.has(rowKey(row));
       if (open !== (e.key === 'ArrowRight')) toggle(selected!, row);
     } else if (row && isMenuKey(e)) {
       e.preventDefault();
@@ -294,7 +402,7 @@ export function LogTable({
   return (
     <div
       ref={scroller}
-      className="log-table bl-log"
+      className={`log-table bl-log${multi ? ' multi' : ''}`}
       role="grid"
       aria-label={label}
       aria-rowcount={matched + 1}
@@ -311,6 +419,11 @@ export function LogTable({
         <span className="log-cell log-level-cell" role="columnheader">
           {t('logs.columns.level')}
         </span>
+        {multi && (
+          <span className="log-cell log-source" role="columnheader">
+            {t('logs.columns.source')}
+          </span>
+        )}
         <span className="log-cell log-category" role="columnheader">
           {t('logs.columns.category')}
         </span>
@@ -328,13 +441,14 @@ export function LogTable({
               position={item.index}
               top={item.start}
               selected={selected === item.index}
-              expanded={!!row && expanded.has(row.index)}
+              expanded={!!row && expanded.has(rowKey(row))}
               locale={locale}
               actions={actions}
               onToggle={toggle}
               onMenu={onMenu}
               measure={virtualizer.measureElement}
               domId={rowId(item.index)}
+              sourceName={multi && row ? (sources[row.source ?? 0] ?? '') : undefined}
             />
           );
         })}

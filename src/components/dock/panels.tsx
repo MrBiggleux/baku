@@ -11,6 +11,7 @@ import {
   FolderTree,
   ListTodo,
   Puzzle,
+  Radio,
   ShieldAlert,
   ListTree,
   ScrollText,
@@ -65,6 +66,9 @@ const TestsPanel = lazyPanel(() =>
   import('../tests/TestsPanel').then((m) => ({ default: m.TestsPanel })),
 );
 
+// Log sources and traces (issue #60), loaded when first shown.
+const LogsPanel = lazyPanel(() => import('../logs/LogsPanel'));
+
 // Plugins (issue #53): findings and the plugins' views, loaded when first shown.
 const FindingsPanel = lazyPanel(() => import('../../plugins/ui/FindingsPanel'));
 const PluginViewsPanel = lazyPanel(() => import('../../plugins/ui/PluginViewsPanel'));
@@ -116,4 +120,5 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   },
   findings: { titleKey: 'dock.panels.findings', icon: ShieldAlert, component: FindingsPanel },
   pluginViews: { titleKey: 'dock.panels.pluginViews', icon: Puzzle, component: PluginViewsPanel },
+  logs: { titleKey: 'dock.panels.logs', icon: Radio, component: LogsPanel },
 };

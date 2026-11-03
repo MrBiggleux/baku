@@ -13,16 +13,22 @@
 import type {
   LogCount,
   LogFacets,
+  LogFolderInfo,
   LogInfo,
   LogProperty,
   LogQuery,
   LogRow,
+  LogSourceKind,
+  LogSourceSpec,
+  LogSources,
+  LogTrace,
   LogUpdate,
   OutputEntry,
   ProcessSpec,
 } from '../types';
 import { addDemoSimulation, demoLine, type DemoSimulation } from './demoProcess';
 import { demoContent } from './demoFs';
+import { streamLines, streamRevision } from './demoLogSources';
 
 const LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'] as const;
 
@@ -167,6 +173,7 @@ interface TextFormat {
   id: string;
   header: RegExp;
   read(match: RegExpExecArray): {
+    ts?: number;
     time: string;
     level?: string;
     category: string;
@@ -175,7 +182,29 @@ interface TextFormat {
   };
 }
 
+/** Syslog severity (`PRI % 8`) as a common level. */
+const SYSLOG_LEVELS = ['FATAL', 'FATAL', 'FATAL', 'ERROR', 'WARN', 'INFO', 'INFO', 'DEBUG'];
+
 const TEXT_FORMATS: TextFormat[] = [
+  {
+    // RFC 5424 (issue #60: the syslog stream of the demo reception).
+    id: 'syslog5424',
+    header: /^<(\d{1,3})>1 (\S+) (\S+) (\S+) (\S+) (\S+) (?:-|\[.*?\]) ?(.*)$/,
+    read: (m) => {
+      const ts = Date.parse(m[2]);
+      return {
+        ...(Number.isNaN(ts) ? {} : { ts }),
+        time: Number.isNaN(ts) ? m[2] : localTime(ts),
+        level: SYSLOG_LEVELS[Number(m[1]) % 8],
+        category: m[4],
+        message: m[7],
+        properties: [
+          { name: 'host', value: m[3] },
+          { name: 'procId', value: m[5] },
+        ],
+      };
+    },
+  },
   {
     id: 'aspnetcore',
     header: /^(trce|dbug|info|warn|fail|crit): ([^\s[]+)\[(\d+)\]/,
@@ -203,13 +232,18 @@ const TEXT_FORMATS: TextFormat[] = [
     id: 'serilog',
     header:
       /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+ [+-]\d{2}:\d{2}) \[(VRB|DBG|INF|WRN|ERR|FTL)\] (.*)$/,
-    read: (m) => ({
-      time: m[1],
-      level: levelOf(m[2]),
-      category: '',
-      message: m[3],
-      properties: [],
-    }),
+    read: (m) => {
+      // `2026-11-03 08:41:02.338 +00:00`: a time with its zone (merged with other sources).
+      const ts = Date.parse(m[1].replace(' ', 'T').replace(' ', ''));
+      return {
+        ...(Number.isNaN(ts) ? {} : { ts }),
+        time: m[1],
+        level: levelOf(m[2]),
+        category: '',
+        message: m[3],
+        properties: [],
+      };
+    },
   },
 ];
 
@@ -366,6 +400,26 @@ interface Doc {
   /** Lowercased text of each event (search), made on first use. */
   texts: (string | undefined)[];
   timer?: ReturnType<typeof setInterval>;
+  /** A view of several sources (issue #60): its sources and the merged order of their events. */
+  parts?: DemoPart[];
+  folders?: LogFolderInfo[];
+  order?: { source: number; index: number }[];
+  revision?: number;
+}
+
+/** A source of a demo view. */
+interface DemoPart {
+  kind: LogSourceKind;
+  name: string;
+  path: string;
+  profile: string;
+  detected: boolean;
+  lines: string[];
+  events: DemoEvent[];
+  offset: number;
+  folder?: number;
+  missing: boolean;
+  stream?: string;
 }
 
 const docs = new Map<string, Doc>();
@@ -407,7 +461,8 @@ const info = (doc: Doc): LogInfo => ({
   detected: doc.detected,
   total: doc.count(),
   matched: doc.matched.length,
-  lines: doc.lines.length,
+  lines: doc.parts ? doc.parts.reduce((n, p) => n + p.lines.length, 0) : doc.lines.length,
+  sources: doc.parts?.length ?? 1,
 });
 
 function newDoc(tabId: string, profile: string | null, lines: string[]): Doc {
@@ -453,11 +508,15 @@ function grow(doc: Doc, lines: string[]): LogUpdate {
     from: reset ? 0 : from < 0 ? doc.matched.length : from,
     reset,
     profile: doc.profile,
+    sources: 1,
   };
 }
 
-function rowOf(doc: Doc, index: number): LogRow {
-  const e = doc.at(index);
+function rowOf(doc: Doc, position: number): LogRow {
+  const e = doc.at(position);
+  const place = doc.order?.[position];
+  const index = place ? place.index : position;
+  const source = place && doc.parts!.length > 1 ? { source: place.source } : {};
   const needle = doc.query.text.trim().toLowerCase();
   const highlights: [number, number][] = [];
   if (needle) {
@@ -467,6 +526,7 @@ function rowOf(doc: Doc, index: number): LogRow {
   }
   return {
     index,
+    ...source,
     line: e.line,
     lineCount: e.lineCount,
     ...(e.ts !== undefined ? { ts: e.ts } : {}),
@@ -516,6 +576,217 @@ function liveRequest(): string[] {
     }),
   ];
 }
+
+/* ── Views of several sources (issue #60) ───────────────────────────────── */
+
+/** Events of every source in the order of their times (offsets included), as `logs_view`. */
+function merge(doc: Doc) {
+  const keyed: { key: number; source: number; index: number }[] = [];
+  doc.parts!.forEach((part, source) => {
+    let previous = -Infinity;
+    const offset = part.offset * 60_000;
+    part.events.forEach((event, index) => {
+      if (event.ts !== undefined) previous = Math.max(previous, event.ts + offset);
+      keyed.push({ key: previous, source, index });
+    });
+  });
+  keyed.sort((a, b) => a.key - b.key || a.source - b.source || a.index - b.index);
+  doc.order = keyed.map(({ source, index }) => ({ source, index }));
+  doc.events = keyed.map(({ source, index }) => {
+    const part = doc.parts![source];
+    const event = part.events[index];
+    const offset = part.offset * 60_000;
+    return offset && event.ts !== undefined
+      ? { ...event, ts: event.ts + offset, time: localTime(event.ts + offset) }
+      : event;
+  });
+  doc.texts = [];
+  doc.profile = doc.parts![0]?.profile ?? 'raw';
+}
+
+const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
+/** Folder pattern (`*.log;*.clef`) as a test of a file name. */
+function patternTest(pattern: string) {
+  const parts = pattern
+    .split(/[;,]/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(
+      (p) =>
+        new RegExp(
+          `^${p
+            .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+            .replace(/\*/g, '.*')
+            .replace(/\?/g, '.')}$`,
+          'i',
+        ),
+    );
+  return (name: string) => !parts.length || parts.some((re) => re.test(name));
+}
+
+async function demoPart(
+  root: string,
+  spec: LogSourceSpec,
+  folder?: number,
+  name?: string,
+): Promise<DemoPart> {
+  const chosen = spec.profile || null;
+  let lines: string[];
+  let stream: string | undefined;
+  if (spec.kind === 'stream') {
+    stream = spec.path.replace(/^stream:\/\//, '');
+    const received = streamLines(stream);
+    if (!received) throw { code: 'not-found', subject: stream };
+    lines = [...received];
+  } else {
+    const text = await demoContent(root, spec.path);
+    if (text === undefined) throw { code: 'not-found', subject: spec.path };
+    lines = text.replace(/\n$/, '').split('\n');
+  }
+  const profile = chosen ?? detect(lines);
+  return {
+    kind: spec.kind === 'stream' ? 'stream' : 'file',
+    name: name ?? stream ?? fileName(spec.path),
+    path: stream ? `stream://${stream}` : spec.path,
+    profile,
+    detected: !chosen,
+    lines,
+    events: decode(profile, lines),
+    offset: spec.offsetMinutes ?? 0,
+    ...(folder !== undefined ? { folder } : {}),
+    missing: false,
+    ...(stream ? { stream } : {}),
+  };
+}
+
+/** Adds a source (a folder adds its log files) to a view. */
+async function addSource(doc: Doc, root: string, spec: LogSourceSpec) {
+  if (spec.kind === 'folder') {
+    const { DEMO_LOG_FILES } = await import('./demoLogFiles');
+    const folder = spec.path.replace(/\/+$/, '');
+    const test = patternTest(spec.pattern ?? '');
+    const files = Object.keys(DEMO_LOG_FILES).filter(
+      (f) =>
+        f.startsWith(`${folder}/`) &&
+        (spec.recursive || !f.slice(folder.length + 1).includes('/')) &&
+        test(fileName(f)),
+    );
+    const index = (doc.folders ??= []).length;
+    doc.folders.push({
+      index,
+      path: folder,
+      pattern: spec.pattern ?? '',
+      recursive: !!spec.recursive,
+      offsetMinutes: spec.offsetMinutes ?? 0,
+      files: files.length,
+    });
+    for (const file of files)
+      doc.parts!.push(
+        await demoPart(
+          root,
+          { ...spec, kind: 'file', path: file },
+          index,
+          file.slice(folder.length + 1),
+        ),
+      );
+    return;
+  }
+  if (doc.parts!.some((p) => p.path === spec.path || p.stream === spec.path))
+    throw { code: 'already-exists', subject: spec.path };
+  doc.parts!.push(await demoPart(root, spec));
+}
+
+const changed = (doc: Doc): LogUpdate => {
+  merge(doc);
+  refilter(doc);
+  return { ...update(doc, 0), reset: true };
+};
+
+const update = (doc: Doc, from: number): LogUpdate => ({
+  id: doc.id,
+  total: doc.count(),
+  matched: doc.matched.length,
+  from,
+  reset: false,
+  profile: doc.profile,
+  sources: doc.parts?.length ?? 1,
+});
+
+/** New events of the streams of a view (polled every second, as the engine's follower). */
+function pollStreams(doc: Doc) {
+  if (doc.revision === streamRevision()) return;
+  doc.revision = streamRevision();
+  let grown = false;
+  for (const part of doc.parts!) {
+    if (!part.stream) continue;
+    const lines = streamLines(part.stream);
+    part.missing = !lines;
+    if (!lines || lines.length === part.lines.length) continue;
+    part.lines = [...lines];
+    part.events = decode(part.profile, part.lines);
+    grown = true;
+  }
+  if (!grown) return;
+  const before = doc.order ?? [];
+  merge(doc);
+  let first = 0;
+  const after = doc.order!;
+  while (
+    first < before.length &&
+    before[first].source === after[first].source &&
+    before[first].index === after[first].index
+  )
+    first++;
+  refilter(doc, first);
+  const from = doc.matched.findIndex((i) => i >= first);
+  const event = update(doc, from < 0 ? doc.matched.length : from);
+  for (const listener of listeners) listener(event);
+}
+
+function getView(id: string) {
+  const doc = get(id);
+  if (!doc.parts) {
+    // A single file or channel becomes a view of several sources when one is added.
+    throw { code: 'invalid-data', subject: id };
+  }
+  return doc;
+}
+
+const isSpan = (e: DemoEvent) =>
+  e.ts !== undefined &&
+  e.properties.some((p) => p.name === 'spanId') &&
+  e.properties.some((p) => p.name === 'duration');
+const prop = (e: DemoEvent, name: string) => e.properties.find((p) => p.name === name)?.value ?? '';
+
+/** Position of an event (source, index) in the filtered view. */
+function locate(doc: Doc, source: number, index: number): number | null {
+  const position = doc.order
+    ? doc.order.findIndex((o) => o.source === source && o.index === index)
+    : index;
+  if (position < 0) return null;
+  let lo = 0;
+  let hi = doc.matched.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (doc.matched[mid] < position) lo = mid + 1;
+    else hi = mid;
+  }
+  return doc.matched[lo] === position ? lo : null;
+}
+
+const SPAN_FIELDS = new Set([
+  'type',
+  'service',
+  'name',
+  'kind',
+  'operation',
+  'duration',
+  'status',
+  'traceId',
+  'spanId',
+  'parentSpanId',
+]);
 
 /** File followed in the demo (new requests appended while it is open). */
 export const LIVE_FILE = 'logs/api-20261103.clef';
@@ -587,6 +858,132 @@ export const demoLogs = {
         .map(([name, count]) => ({ name, count: Math.round(count * scale) }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     };
+  },
+  async open(tabId: string, root: string, sources: LogSourceSpec[]) {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const doc: Doc = {
+      id: `demo-log-${nextId++}`,
+      tabId,
+      profile: 'raw',
+      detected: true,
+      lines: [],
+      events: [],
+      count: () => doc.events.length,
+      at: (i) => doc.events[i],
+      query: EMPTY_QUERY,
+      matched: [],
+      texts: [],
+      parts: [],
+      folders: [],
+      revision: streamRevision(),
+    };
+    for (const spec of sources) await addSource(doc, root, spec);
+    if (!doc.parts!.length) throw { code: 'not-found', subject: sources[0]?.path ?? '' };
+    merge(doc);
+    refilter(doc);
+    docs.set(doc.id, doc);
+    doc.timer = setInterval(() => pollStreams(doc), 1_000);
+    return info(doc);
+  },
+  async addSource(id: string, root: string, spec: LogSourceSpec) {
+    const doc = getView(id);
+    await addSource(doc, root, spec);
+    return changed(doc);
+  },
+  async removeSource(id: string, target: { source: number } | { folder: number }) {
+    const doc = getView(id);
+    if ('folder' in target) {
+      doc.parts = doc.parts!.filter((p) => p.folder !== target.folder);
+      doc.folders = doc.folders!.filter((f) => f.index !== target.folder);
+    } else if (doc.parts!.length > 1) doc.parts!.splice(target.source, 1);
+    return changed(doc);
+  },
+  async setOffset(id: string, target: { source: number } | { folder: number }, minutes: number) {
+    const doc = getView(id);
+    for (const [i, part] of doc.parts!.entries())
+      if ('folder' in target ? part.folder === target.folder : i === target.source)
+        part.offset = minutes;
+    const folder = 'folder' in target ? doc.folders!.find((f) => f.index === target.folder) : null;
+    if (folder) folder.offsetMinutes = minutes;
+    return changed(doc);
+  },
+  async sources(id: string): Promise<LogSources> {
+    const doc = get(id);
+    if (!doc.parts) return { sources: [], folders: [] };
+    return {
+      sources: doc.parts.map((p, index) => {
+        const times = p.events.flatMap((e) =>
+          e.ts === undefined ? [] : [e.ts + p.offset * 60_000],
+        );
+        return {
+          index,
+          kind: p.kind,
+          name: p.name,
+          path: p.path,
+          ...(p.folder !== undefined ? { folder: p.folder } : {}),
+          profile: p.profile,
+          detected: p.detected,
+          events: p.events.length,
+          offsetMinutes: p.offset,
+          missing: p.missing,
+          ...(times.length ? { first: times[0], last: times[times.length - 1] } : {}),
+        };
+      }),
+      folders: (doc.folders ?? []).map((f) => ({
+        ...f,
+        files: doc.parts!.filter((p) => p.folder === f.index).length,
+      })),
+    };
+  },
+  async locate(id: string, source: number, index: number) {
+    return locate(get(id), source, index);
+  },
+  async trace(id: string, source: number, index: number): Promise<LogTrace | null> {
+    const doc = get(id);
+    const parts = doc.parts ?? [{ events: doc.events, offset: 0 } as unknown as DemoPart];
+    const event = parts[source]?.events[index];
+    const traceId = event?.correlation;
+    if (!traceId) return null;
+    const trace: LogTrace = { traceId, spans: [], logs: [], truncated: false };
+    parts.forEach((part, p) => {
+      const offset = part.offset * 60_000;
+      part.events.forEach((e, i) => {
+        if (e.correlation !== traceId) return;
+        const position = locate(doc, p, i) ?? undefined;
+        const ts = e.ts === undefined ? undefined : e.ts + offset;
+        const level = e.level ? { level: e.level } : {};
+        if (isSpan(e))
+          trace.spans.push({
+            source: p,
+            index: i,
+            ...(position !== undefined ? { position } : {}),
+            spanId: prop(e, 'spanId'),
+            parentSpanId: prop(e, 'parentSpanId'),
+            name: e.message || prop(e, 'name'),
+            service: prop(e, 'service'),
+            kind: prop(e, 'kind'),
+            operation: prop(e, 'operation'),
+            status: prop(e, 'status'),
+            ...level,
+            start: ts!,
+            duration: Number(prop(e, 'duration')),
+            attributes: e.properties.filter((a) => !SPAN_FIELDS.has(a.name)),
+          });
+        else
+          trace.logs.push({
+            source: p,
+            index: i,
+            ...(position !== undefined ? { position } : {}),
+            spanId: prop(e, 'spanId'),
+            ...(ts !== undefined ? { ts } : {}),
+            ...level,
+            message: e.message.split('\n')[0],
+          });
+      });
+    });
+    trace.spans.sort((a, b) => a.start - b.start || b.duration - a.duration);
+    trace.logs.sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0));
+    return trace;
   },
   async close(id: string) {
     const doc = docs.get(id);

@@ -28,6 +28,12 @@ import type {
   LogInfo,
   LogRow,
   LogUpdate,
+  LogSources,
+  LogStreamInfo,
+  LogTrace,
+  IngestStatus,
+  DotnetProcessInfo,
+  CompanionSession,
   LspEvent,
   PackageTasks,
   ProcessEvent,
@@ -194,6 +200,35 @@ export const tauriBackend: Backend = {
     const stop = listen<LogUpdate>('baku://logs', (event) => listener(event.payload));
     return () => void stop.then((unlisten) => unlisten());
   },
+  openLogs: (tabId, root, sources) => invoke<LogInfo>('logs_open', { tabId, root, sources }),
+  addLogSource: (id, root, source) => invoke<LogUpdate>('logs_add_source', { id, root, source }),
+  removeLogSource: (id, target) =>
+    invoke<LogUpdate>('logs_remove_source', {
+      id,
+      source: 'source' in target ? target.source : null,
+      folder: 'folder' in target ? target.folder : null,
+    }),
+  setLogOffset: (id, target, minutes) =>
+    invoke<LogUpdate>('logs_set_offset', {
+      id,
+      source: 'source' in target ? target.source : null,
+      folder: 'folder' in target ? target.folder : null,
+      minutes,
+    }),
+  logSources: (id) => invoke<LogSources>('logs_sources', { id }),
+  locateLog: (id, source, index) => invoke<number | null>('logs_locate', { id, source, index }),
+  logTrace: (id, source, index) => invoke<LogTrace | null>('logs_trace', { id, source, index }),
+  configureIngest: (settings) => invoke<IngestStatus>('logs_ingest_configure', { settings }),
+  ingestStatus: () => invoke<IngestStatus>('logs_ingest_status'),
+  logStreams: () => invoke<LogStreamInfo[]>('logs_streams'),
+  removeLogStream: (name) => invoke<boolean>('logs_remove_stream', { name }),
+  dotnetProcesses: (path) => invoke<DotnetProcessInfo[]>('logs_dotnet_processes', { path }),
+  profileDotnet: (path, pid, name) =>
+    invoke<CompanionSession>('logs_dotnet_profile', { path, pid, name }),
+  launchWithSql: (path, request) =>
+    invoke<CompanionSession>('logs_dotnet_launch', { path, request }),
+  stopCompanion: (id) => invoke<void>('logs_dotnet_stop', { id }),
+  companionSessions: () => invoke<CompanionSession[]>('logs_dotnet_sessions'),
   locateLoginu: () => invoke<string | null>('loginu_locate'),
   openInLoginu: (root, path) => invoke<void>('loginu_open', { root, path }),
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),

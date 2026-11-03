@@ -22,6 +22,7 @@ import {
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
 import { demoLogs } from './demoLogs';
+import { demoLogSources } from './demoLogSources';
 import { demoNetfx } from './demoNetfx';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
@@ -254,6 +255,23 @@ export const demoBackend: Backend = {
   closeLog: demoLogs.close,
   closeTabLogs: demoLogs.closeTab,
   onLogEvent: (listener) => demoLogs.listen(listener),
+  // Log sources, reception, traces and the .NET companion (demoLogSources.ts, issue #60).
+  openLogs: demoLogs.open,
+  addLogSource: demoLogs.addSource,
+  removeLogSource: demoLogs.removeSource,
+  setLogOffset: demoLogs.setOffset,
+  logSources: demoLogs.sources,
+  locateLog: demoLogs.locate,
+  logTrace: demoLogs.trace,
+  configureIngest: demoLogSources.configure,
+  ingestStatus: demoLogSources.status,
+  logStreams: demoLogSources.streams,
+  removeLogStream: demoLogSources.removeStream,
+  dotnetProcesses: demoLogSources.processes,
+  profileDotnet: demoLogSources.profile,
+  launchWithSql: demoLogSources.launch,
+  stopCompanion: demoLogSources.stop,
+  companionSessions: demoLogSources.sessions,
   // Loginu is never installed in the demo.
   locateLoginu: async () => null,
   openInLoginu: async () => {},

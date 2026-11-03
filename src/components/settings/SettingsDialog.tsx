@@ -14,6 +14,7 @@ import {
   Palette,
   Plus,
   Puzzle,
+  Radio,
   RotateCcw,
   Settings,
   SlidersHorizontal,
@@ -44,6 +45,7 @@ import { useSettingsDialog, type SettingsSection } from '../../store/settingsDia
 import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { KeymapSettings } from './KeymapSettings';
+import { LogSettings } from './LogSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
@@ -56,6 +58,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'keymap', icon: <Keyboard size={16} /> },
   { id: 'accessibility', icon: <Accessibility size={16} /> },
   { id: 'plugins', icon: <Puzzle size={16} /> },
+  { id: 'logs', icon: <Radio size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
 
@@ -107,6 +110,7 @@ export default function SettingsDialog() {
               {section === 'keymap' && <KeymapSettings />}
               {section === 'accessibility' && <AccessibilitySection />}
               {section === 'plugins' && <PluginsSettings />}
+              {section === 'logs' && <LogSettings />}
               {section === 'about' && <About />}
             </motion.div>
           </AnimatePresence>

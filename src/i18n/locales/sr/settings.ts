@@ -8,6 +8,7 @@ export const settings: Messages['settings'] = {
     keymap: 'Prečice tastature',
     accessibility: 'Pristupačnost',
     plugins: 'Dodaci',
+    logs: 'Logovi',
     about: 'O programu',
   },
   workspaces: 'Radni prostori',

@@ -3,9 +3,11 @@
 // go through the history). Lines are virtualised (5 000 kept). The program's own output is in
 // its "Debug" channel of the Output panel; "Program output" shows that channel here too, in the
 // structured log view (issue #57: columns, filters, exceptions, jump to source).
+// Live (issue #60): the end is followed until the user scrolls up ("follow" toggle); then the line
+// at the top of the screen stays there while lines arrive or the oldest ones are dropped.
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Eraser, ScrollText, SquareChevronRight } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ArrowDownToLine, Eraser, ScrollText, SquareChevronRight } from 'lucide-react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import type { AttachedFolder } from '../../lib/types';
 import { DEBUG_CHANNEL, useDebug, useDebugConsole, useDebugSession } from '../../store/debug';
@@ -70,10 +72,28 @@ export function DebugConsolePanel() {
     overscan: 12,
   });
 
-  // New lines: the end stays in view.
+  const [follow, setFollow] = useState(true);
+  // New lines: the end stays in view while followed.
   useEffect(() => {
-    if (lines.length) virtualizer.scrollToIndex(lines.length - 1, { align: 'end' });
-  }, [lines.length, virtualizer]);
+    if (follow && lines.length) virtualizer.scrollToIndex(lines.length - 1, { align: 'end' });
+  }, [follow, lines.length, virtualizer]);
+  // Not followed: the line at the top of the screen (by id) stays there when the oldest lines
+  // are dropped (5 000 kept). React tip: a layout effect scrolls before the browser paints.
+  const anchor = useRef<{ id: number; index: number } | null>(null);
+  const remember = () => {
+    const top = virtualizer
+      .getVirtualItems()
+      .find((item) => item.end > (scroller.current?.scrollTop ?? 0));
+    anchor.current = top && lines[top.index] ? { id: lines[top.index].id, index: top.index } : null;
+  };
+  useLayoutEffect(() => {
+    const kept = anchor.current;
+    if (follow || !kept || lines[kept.index]?.id === kept.id) return;
+    let index = Math.min(kept.index, lines.length - 1);
+    while (index >= 0 && lines[index].id !== kept.id) index--;
+    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'start' });
+    anchor.current = index >= 0 ? { id: kept.id, index } : null;
+  }, [lines, follow, virtualizer]);
 
   const evaluate = () => {
     const text = draft.trim();
@@ -100,6 +120,18 @@ export function DebugConsolePanel() {
           {session ? `${session.target} · ${session.name}` : t('debug.console.idle')}
         </span>
         <span className="grow" />
+        {view === 'console' && (
+          <button
+            type="button"
+            className={`icon-btn small${follow ? ' active' : ''}`}
+            aria-pressed={follow}
+            aria-label={t(follow ? 'logs.follow' : 'logs.paused')}
+            data-tip={t(follow ? 'logs.follow' : 'logs.paused')}
+            onClick={() => setFollow(!follow)}
+          >
+            <ArrowDownToLine size={14} />
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn small"
@@ -120,6 +152,12 @@ export function DebugConsolePanel() {
           role="log"
           aria-label={t('dock.panels.debugConsole')}
           tabIndex={0}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+            if (atBottom !== follow) setFollow(atBottom);
+            remember();
+          }}
         >
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
             {virtualizer.getVirtualItems().map((item) => {

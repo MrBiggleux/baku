@@ -16,6 +16,7 @@ export const dock = {
     findings: 'Analyse',
     pluginViews: 'Vues des plugins',
     debugConsole: 'Console de débogage',
+    logs: 'Logs',
   },
   comingIn: 'Arrive au jalon {milestone}.',
   menu: 'Panneaux : afficher ou fermer',

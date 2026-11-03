@@ -133,6 +133,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       // Log files of the API (issue #57): Serilog compact JSON (followed) and text.
       'logs/api-20261103.clef',
       'logs/api-20261103.log',
+      'logs/worker-20261103.clef',
       'src/Contoso.Shop.Api/Contoso.Shop.Api.csproj',
       'src/Contoso.Shop.Api/Program.cs',
       'src/Contoso.Shop.Api/appsettings.json',

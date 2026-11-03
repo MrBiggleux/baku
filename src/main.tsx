@@ -9,6 +9,7 @@ import './styles/shell.css';
 import './styles/settings.css';
 import './styles/updates.css';
 import { startFsWatch } from './store/fsWatch';
+import { startIngest } from './store/logIngest';
 import { restoreTabs, seedDemoRecent } from './store/workspace';
 
 // Demo mode (browser): the simulated workspaces appear as recent ones.
@@ -17,6 +18,8 @@ void seedDemoRecent();
 restoreTabs();
 // Live sync with the file system: one watcher per workspace tab.
 startFsWatch();
+// Network reception of logs (issue #60), only when the user turned it on.
+startIngest();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

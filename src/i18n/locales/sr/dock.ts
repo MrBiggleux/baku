@@ -17,6 +17,7 @@ export const dock: Messages['dock'] = {
     findings: 'Nalazi',
     pluginViews: 'Prikazi dodataka',
     debugConsole: 'Konzola debagovanja',
+    logs: 'Logovi',
   },
   comingIn: 'Stiže u etapi {milestone}.',
   menu: 'Paneli: prikaži ili zatvori',

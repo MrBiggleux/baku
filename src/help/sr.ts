@@ -1,6 +1,7 @@
 import type { HelpContent } from './types';
 import { sr as integrations } from './integrations';
 import { sr as logs } from './logs';
+import { sr as logSources } from './logSources';
 import { sr as patterns } from './patterns';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -998,6 +999,7 @@ export const sr: HelpContent = {
     integrations,
     patterns,
     logs,
+    logSources,
     plugins: {
       title: 'Dodaci',
       summary:

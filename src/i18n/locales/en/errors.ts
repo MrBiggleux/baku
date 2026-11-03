@@ -43,6 +43,11 @@ export const errors: Messages['errors'] = {
   'dotnet-command-failed': 'The command {subject} failed.',
   'browser-missing':
     '{subject} was not found on this machine: install it, or give its executable (CHROME_PATH or EDGE_PATH variable, or the configuration’s “Browser”).',
+  // Log sources (issue #60).
+  'companion-missing':
+    'Loginu’s .NET companion was not found ({subject}): install Loginu, or set its path in Settings › Logs.',
+  'companion-failed': 'The .NET companion failed ({subject}).',
+  'ingest-off': 'The HTTP log reception is off: turn it on in Settings › Logs.',
   // Plugins (issue #53).
   'plugin-invalid': 'Plugin refused: {subject} is not valid.',
   'plugin-incompatible': 'The plugin {subject} needs another version of Baku or of its API.',
@@ -84,6 +89,10 @@ export const errors: Messages['errors'] = {
     'debug-failed': 'The debugger failed.',
     'dotnet-command-failed': 'A dotnet command failed.',
     'browser-missing': 'Browser not found: install Chrome or Edge.',
+    // Log sources (issue #60).
+    'companion-missing': 'Loginu’s .NET companion was not found.',
+    'companion-failed': 'The .NET companion failed.',
+    'ingest-off': 'The HTTP log reception is off.',
     // Plugins (issue #53).
     'plugin-invalid': 'Plugin refused: invalid manifest or package.',
     'plugin-incompatible': 'The plugin needs another version of Baku or of its API.',

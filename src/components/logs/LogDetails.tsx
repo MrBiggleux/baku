@@ -2,7 +2,7 @@
 // its framework frames folded and its own frames clickable (jump to source), the properties
 // (`TraceId`, `RequestId`, State values…) and the actions on the event.
 import { SyntaxText, type PathLocation } from '@bestiaire/log-render';
-import { ChevronRight, Copy, ListFilter, Waypoints } from 'lucide-react';
+import { ChartGantt, ChevronRight, Copy, ListFilter, Waypoints } from 'lucide-react';
 import { memo, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { foldStack, parseException } from '../../lib/logs/exception';
@@ -13,6 +13,8 @@ export interface DetailActions {
   onRequest: (correlation: string) => void;
   onCategory: (category: string) => void;
   onCopy: (row: LogRow) => void;
+  /** Shows the trace of the event (its trace id in every source). */
+  onTrace: (row: LogRow) => void;
 }
 
 /** Exception text: header lines, frames (own ones clickable), framework runs folded. */
@@ -111,6 +113,12 @@ export const LogDetails = memo(function LogDetails({
         </dl>
       )}
       <div className="log-details-actions">
+        {row.correlation && (
+          <button type="button" className="btn small" onClick={() => actions.onTrace(row)}>
+            <ChartGantt size={13} aria-hidden />
+            {t('logs.trace.show')}
+          </button>
+        )}
         {row.correlation && (
           <button
             type="button"

@@ -135,8 +135,51 @@ const SERILOG_LINES = [
   `${local(9_402)} [DBG] Health check database completed after 3.1ms with status Healthy`,
 ];
 
+/**
+ * The billing worker's Serilog file (issue #60: a second source of the Logs panel). Its machine's
+ * clock is two minutes ahead: an offset of −2 minutes lines its events up with the API's.
+ */
+const WORKER_EVENTS: Record<string, unknown>[] = [
+  [
+    5_100,
+    'Information',
+    'Worker started, polling the order queue every {Interval}',
+    { Interval: '00:00:02' },
+  ],
+  [6_400, 'Information', 'Order {OrderId} received from the queue', { OrderId: 4211 }],
+  [
+    6_520,
+    'Information',
+    'Invoice {InvoiceId} created for order {OrderId}',
+    { InvoiceId: 'INV-2026-0912', OrderId: 4211 },
+  ],
+  [
+    8_000,
+    'Warning',
+    'Order {OrderId} waited {Seconds} s in the queue',
+    { OrderId: 4212, Seconds: 1.8 },
+  ],
+  [
+    8_200,
+    'Error',
+    'Payment of order {OrderId} refused by the provider',
+    {
+      OrderId: 4212,
+      '@x': 'Contoso.Billing.PaymentRefusedException: insufficient funds\n   at Contoso.Billing.Worker.ChargeAsync(Order order) in /src/Contoso.Billing/Worker.cs:line 88',
+    },
+  ],
+  [9_900, 'Information', 'Order {OrderId} received from the queue', { OrderId: 4213 }],
+].map(([ms, level, template, props]) => ({
+  '@t': new Date(T0 + 120_000 + (ms as number)).toISOString(),
+  ...(level !== 'Information' ? { '@l': level } : {}),
+  '@mt': template,
+  SourceContext: 'Contoso.Billing.Worker',
+  ...(props as Record<string, unknown>),
+}));
+
 /** Contents by path relative to Contoso.Shop's root. */
 export const DEMO_LOG_FILES: Record<string, string> = {
   'logs/api-20261103.clef': `${CLEF_EVENTS.map((e) => JSON.stringify(e)).join('\n')}\n`,
   'logs/api-20261103.log': `${SERILOG_LINES.join('\n')}\n`,
+  'logs/worker-20261103.clef': `${WORKER_EVENTS.map((e) => JSON.stringify(e)).join('\n')}\n`,
 };
