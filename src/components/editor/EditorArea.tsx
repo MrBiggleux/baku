@@ -37,6 +37,14 @@ import { isHighContrast } from '../../lib/themes';
 import { useEditors, type EditorDoc, type EditorTabState } from '../../store/editors';
 import { isLogPath, useLogView, type LogFileMode } from '../../store/logView';
 import { isMarkdownPath, useMarkdownView, type MarkdownMode } from '../../store/markdownView';
+import {
+  modeOf,
+  resourceKind,
+  saveResourceView,
+  switchResourceMode,
+  useResourceView,
+} from '../../store/resourceView';
+import { ResourceModes } from '../resx/ResourceModes';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import type { AttachedFolder } from '../../lib/types';
@@ -52,6 +60,9 @@ const MarkdownPreview = lazy(() => import('./MarkdownPreview'));
 // Log viewer (issue #57): `*.log`, `*.clef` and `*.ndjson` files open in the structured log view
 // (its own chunk) rather than in Monaco, which only loads them in the "Text" mode.
 const LogView = lazy(() => import('../logs/LogView'));
+// .NET resource editors (issue #62): `.resx` and `.settings` tables by default, the effective
+// configuration of `appsettings.json` on demand (their own chunk); Monaco only in the text mode.
+const ResourceView = lazy(() => import('../resx/ResourceView'));
 
 /** The editor facade as the preview uses it (a constant: stable prop). */
 const PREVIEW_ACCESS = { documentText, onDocumentChange, highlightCode };
@@ -117,10 +128,16 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   const logKey = logFile ? absolutePath(root, active) : '';
   const logText = useLogView((s) => (logKey ? !!s.textFiles[logKey] : false));
   const logViewer = logFile && !logText;
+  // .NET resource file: its view or its text (remembered per file, store/resourceView.ts).
+  const resource = active ? resourceKind(active) : null;
+  const resourceKey = resource ? absolutePath(root, active!) : '';
+  const resourceMode = useResourceView((s) => (resourceKey ? s.modes[resourceKey] : undefined));
+  const resourceViewer = !!resource && modeOf(resource, resourceMode) === 'view';
+  const viewer = logViewer || resourceViewer;
 
   // Active document: loaded on demand, then shown.
   useEffect(() => {
-    if (!active || !root || logViewer) return;
+    if (!active || !root || viewer) return;
     let current = true;
     loadDocument(tabId, root, active).then(
       (info) => {
@@ -139,7 +156,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     return () => {
       current = false;
     };
-  }, [tabId, root, active, logViewer]);
+  }, [tabId, root, active, viewer]);
 
   // Focus asked by the explorer (double click, Enter): given once the document is shown.
   useEffect(() => {
@@ -163,6 +180,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     // later): the place must not go to the previous one (back / forward, issue #41).
     view.current?.show(tabId, reveal.path);
     view.current?.reveal(reveal.line, reveal.column, reveal.length);
+    if (reveal.references) view.current?.findReferences();
   }, [tabId, reveal, shownReveal]);
 
   // Commands of the editor (palette and shortcuts), registered while the area is mounted.
@@ -219,6 +237,13 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
         run: () => {
           const path = current().active;
           if (!path) return;
+          // A .resx or .settings shown in its table: the table's session saves (issue #62).
+          const kind = resourceKind(path);
+          if (
+            (kind === 'resx' || kind === 'settings') &&
+            modeOf(kind, useResourceView.getState().modes[absolutePath(root, path)]) === 'view'
+          )
+            return saveResourceView(tabId, path);
           return saveDocument(tabId, root, path).catch((error: unknown) => {
             notify.error(translate('editor.saveFailed', { name: fileName(path) }), error);
           });
@@ -269,6 +294,24 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             />
           </div>
         )}
+        {resource && (
+          <div className="editor-tools">
+            <ResourceModes
+              kind={resource}
+              value={resourceViewer ? 'view' : 'text'}
+              onChange={(m) =>
+                void switchResourceMode(
+                  tabId,
+                  active!,
+                  resourceKey,
+                  m,
+                  !!state.docs.find((d) => d.path === active)?.dirty,
+                  () => saveDocument(tabId, root, active!),
+                )
+              }
+            />
+          </div>
+        )}
         {logFile && (
           <div className="editor-tools">
             <LogModes
@@ -289,7 +332,20 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             {t('editor.largeFile', { size: (info.size / 1_048_576).toFixed(1) })}
           </p>
         )}
-        {active && !logViewer && <DiskChangeNotice tabId={tabId} root={root} path={active} />}
+        {active && !viewer && <DiskChangeNotice tabId={tabId} root={root} path={active} />}
+        {resourceViewer && (
+          <div className="editor-log-view">
+            <Suspense fallback={null}>
+              <ResourceView
+                kind={resource!}
+                tabId={tabId}
+                root={root}
+                path={active!}
+                documentText={documentText}
+              />
+            </Suspense>
+          </div>
+        )}
         {logViewer && (
           <div className="editor-log-view">
             <Suspense fallback={null}>
@@ -303,7 +359,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             </Suspense>
           </div>
         )}
-        <div className={`editor-panes ${mode}${logViewer ? ' hidden' : ''}`}>
+        <div className={`editor-panes ${mode}${viewer ? ' hidden' : ''}`}>
           <div ref={host} className="editor-host" />
           {previewable && (
             <Suspense fallback={null}>
@@ -318,12 +374,12 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
             </Suspense>
           )}
         </div>
-        {active && !shown && !logViewer && (
+        {active && !shown && !viewer && (
           <p className="editor-overlay faint" aria-live="polite">
             {t('editor.opening', { name: fileName(active) })}
           </p>
         )}
-        {shown && 'error' in shown && !logViewer && (
+        {shown && 'error' in shown && !viewer && (
           <div className="editor-overlay" role="alert">
             <p className="strong">{t('editor.openFailed', { name: fileName(active!) })}</p>
             <p className="faint">{describeError(shown.error, t)}</p>

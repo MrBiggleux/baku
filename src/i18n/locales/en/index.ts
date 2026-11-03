@@ -16,6 +16,7 @@ import { netfx } from './netfx';
 import { output } from './output';
 import { patterns } from './patterns';
 import { plugins } from './plugins';
+import { resx } from './resx';
 import { retarget } from './retarget';
 import { search } from './search';
 import { settings } from './settings';
@@ -44,6 +45,7 @@ export const en: Messages = {
   output,
   patterns,
   plugins,
+  resx,
   retarget,
   search,
   settings,

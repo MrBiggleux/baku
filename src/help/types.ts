@@ -15,6 +15,8 @@ export const HELP_TOPICS = [
   'tabs',
   'explorer',
   'projects',
+  // .resx and .settings editors, effective configuration of appsettings (issue #62, resources.ts).
+  'resources',
   'nuget',
   'retarget',
   'editor',
@@ -58,6 +60,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   tabs: 'use',
   explorer: 'use',
   projects: 'use',
+  resources: 'use',
   nuget: 'use',
   retarget: 'use',
   editor: 'use',

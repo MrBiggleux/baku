@@ -155,6 +155,7 @@ function LanguageSelect() {
 function General() {
   const t = useT();
   const workspaceTabs = useSettings((s) => s.workspaceTabs);
+  const fileNesting = useSettings((s) => s.fileNesting);
   const formatOnSave = useSettings((s) => s.formatOnSave);
   return (
     <div className="settings-section">
@@ -167,6 +168,13 @@ function General() {
           label={t('settings.workspaceTabs')}
           on={workspaceTabs}
           onChange={(on) => useSettings.getState().set({ workspaceTabs: on })}
+        />
+      </Setting>
+      <Setting title={t('explorer.nesting.label')} desc={t('explorer.nesting.desc')}>
+        <Switch
+          label={t('explorer.nesting.label')}
+          on={fileNesting}
+          onChange={(on) => useSettings.getState().set({ fileNesting: on })}
         />
       </Setting>
       <h3>{t('editor.settings.group')}</h3>

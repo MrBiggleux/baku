@@ -13,7 +13,9 @@ import { terminalIn } from '../store/terminal';
 import { attempt, notify } from '../store/toasts';
 import { useWorkspace } from '../store/workspace';
 import { backend } from './backend';
-import { askConfirm } from './confirm';
+import { askConfirm, askConfirmOption } from './confirm';
+import { nestedUnder, renamedChildren } from './nesting';
+import { nestFolderOf } from '../store/nesting';
 import { absolutePath } from './editorActions';
 import { freeName, isInside, joinName, nameOf, parentOf } from './fileOps';
 import { displayPath, onDisk, onDiskAll, relativePath, relocate, sameRoot } from './locations';
@@ -36,6 +38,21 @@ export function siblingsOf(tabId: string, dir: string): string[] {
   const listing = useExplorer.getState().of(tabId).dirs[dir];
   return Array.isArray(listing) ? listing.map((e) => e.name) : [];
 }
+
+/**
+ * Files nested under a file in the explorer (issue #61), at any depth, as the tree shows them
+ * (listing of its folder, current rules): an empty list when nesting is off.
+ */
+export function nestedFiles(tabId: string, path: string): string[] {
+  const listing = useExplorer.getState().of(tabId).dirs[parentOf(path)];
+  const nest = nestFolderOf(tabId);
+  if (!nest || !Array.isArray(listing)) return [];
+  return nestedUnder(nest(parentOf(path), listing), path);
+}
+
+/** Names of nested files for a confirmation (the first five). */
+const fileList = (paths: readonly string[]) =>
+  paths.slice(0, 5).map(nameOf).join(', ') + (paths.length > 5 ? ', …' : '');
 
 /** Label of "Reveal in …": the file manager of the system. */
 export function revealLabel(): string {
@@ -92,16 +109,40 @@ export async function newFolder(tabId: string, dir: string) {
 export async function renameEntry(tabId: string, path: string, name: string): Promise<boolean> {
   const to = joinName(parentOf(path), name);
   if (to === path) return true;
+  // Nested files named after their parent (`Strings.fr.resx` of `Strings.resx`, issue #61):
+  // renamed with it when the user agrees.
+  const dir = parentOf(path);
+  const children = renamedChildren(nameOf(path), name, nestedFiles(tabId, path).map(nameOf));
+  const moves: [string, string][] = [[path, to]];
+  if (children.length) {
+    const ok = await askConfirm({
+      title: t('explorer.nesting.renameTitle'),
+      message: t('explorer.nesting.renameMessage', {
+        name: nameOf(path),
+        count: children.length,
+        files: fileList(children.map(([from]) => from)),
+      }),
+      confirmLabel: t('explorer.nesting.renameConfirm'),
+      cancelLabel: t('explorer.nesting.renameOnly'),
+    });
+    if (ok)
+      for (const [from, target] of children)
+        moves.push([joinName(dir, from), joinName(dir, target)]);
+  }
   const done = await attempt(t('explorer.failed.rename', { name: nameOf(path) }), async () => {
-    const [root, [from, target]] = onDiskAll(rootOf(tabId), [path, to]);
-    await backend.renameFile(root, from, target);
+    for (const [source, target] of moves) {
+      const [root, [from, into]] = onDiskAll(rootOf(tabId), [source, target]);
+      await backend.renameFile(root, from, into);
+    }
     return true;
   });
   if (!done) return false;
-  useExplorer.getState().movePath(tabId, path, to);
-  useEditors.getState().followMove(tabId, path, to);
-  followMoveInHistory(tabId, path, to);
-  reload(tabId, [parentOf(path)]);
+  for (const [from, target] of moves) {
+    useExplorer.getState().movePath(tabId, from, target);
+    useEditors.getState().followMove(tabId, from, target);
+    followMoveInHistory(tabId, from, target);
+  }
+  reload(tabId, [dir]);
   return true;
 }
 
@@ -120,17 +161,29 @@ function closeDeleted(tabId: string, path: string) {
  */
 export async function deleteEntry(tabId: string, path: string, isDir: boolean) {
   const name = nameOf(path);
-  const ok = await askConfirm({
+  // A file with nested files (issue #61): a box offers to delete them too.
+  const nested = isDir ? [] : nestedFiles(tabId, path);
+  const confirmation = {
     title: t('explorer.confirmDelete.title'),
     message: t(isDir ? 'explorer.confirmDelete.folder' : 'explorer.confirmDelete.file', { name }),
     confirmLabel: t('explorer.confirmDelete.confirm'),
     danger: true,
-  });
-  if (!ok) return;
-  const [root, relative] = onDisk(rootOf(tabId), path);
+  };
+  const answer = nested.length
+    ? await askConfirmOption({
+        ...confirmation,
+        option: t('explorer.nesting.deleteOption', {
+          count: nested.length,
+          files: fileList(nested),
+        }),
+      })
+    : { ok: await askConfirm(confirmation), option: false };
+  if (!answer.ok) return;
+  const victims = answer.option ? [path, ...nested] : [path];
+  const [root, relatives] = onDiskAll(rootOf(tabId), victims);
   const failed = t('explorer.failed.delete', { name });
   try {
-    await backend.trashFiles(root, [relative]);
+    await backend.trashFiles(root, relatives);
   } catch (error) {
     if (!isEngineError(error) || error.code !== 'trash-failed') {
       notify.error(failed, error);
@@ -144,12 +197,12 @@ export async function deleteEntry(tabId: string, path: string, isDir: boolean) {
     });
     if (!permanent) return;
     const done = await attempt(failed, async () => {
-      await backend.deleteFiles(root, [relative]);
+      await backend.deleteFiles(root, relatives);
       return true;
     });
     if (!done) return;
   }
-  closeDeleted(tabId, path);
+  for (const victim of victims) closeDeleted(tabId, victim);
   reload(tabId, [parentOf(path)]);
 }
 
@@ -206,7 +259,23 @@ export async function moveEntry(tabId: string, path: string, dir: string, isDir:
     });
     if (!ok) return;
   }
-  await transfer(tabId, [path], dir, false, t('explorer.failed.move', { name: nameOf(path) }));
+  // A file with nested files (issue #61): moved with them when the user agrees.
+  const nested = isDir ? [] : nestedFiles(tabId, path);
+  let paths = [path];
+  if (nested.length) {
+    const ok = await askConfirm({
+      title: t('explorer.nesting.moveTitle'),
+      message: t('explorer.nesting.moveMessage', {
+        name: nameOf(path),
+        count: nested.length,
+        files: fileList(nested),
+      }),
+      confirmLabel: t('explorer.nesting.moveConfirm'),
+      cancelLabel: t('explorer.nesting.moveOnly'),
+    });
+    if (ok) paths = [path, ...nested];
+  }
+  await transfer(tabId, paths, dir, false, t('explorer.failed.move', { name: nameOf(path) }));
 }
 
 /** Shows an entry ('' = the root) in the file manager of the system. */

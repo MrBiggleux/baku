@@ -13,6 +13,7 @@ import {
   EyeOff,
   FolderOpen,
   Info,
+  ListTree,
   Loader2,
   RefreshCw,
   TriangleAlert,
@@ -32,6 +33,7 @@ import {
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { deleteEntry, moveEntry, paste, putInClipboard } from '../../lib/fileActions';
 import { isInside, parentOf } from '../../lib/fileOps';
+import { nestingChain } from '../../lib/nesting';
 import { sameRoot } from '../../lib/locations';
 import { moveItem } from '../../lib/solutionActions';
 import { canMove, hasSolutionFile } from '../../lib/solutionEdit';
@@ -42,6 +44,7 @@ import { beginDrag, useDropSurface, useDropTarget } from '../../store/drag';
 import { useEditors } from '../../store/editors';
 import { useDotnet } from '../../store/dotnet';
 import { ROOT_KEYS, useExplorer } from '../../store/explorer';
+import { nestFolder, useNesting } from '../../store/nesting';
 import { useFileClipboard } from '../../store/fileClipboard';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { recordNavigation } from '../../store/navigationHistory';
@@ -165,10 +168,35 @@ function ExplorerTree({ tabId }: { tabId: string }) {
     [isFolder, evaluated, pending, t],
   );
 
-  const rows = useMemo(
-    () => explorerRows(workspace, view, state.dirs, state.expanded, deps, solutionSort),
-    [workspace, view, state.dirs, state.expanded, deps, solutionSort],
+  // File nesting (issue #61): sources read once per workspace; the nesting of each listed folder
+  // is computed once and cached by `nest` (the same function while its sources do not change).
+  const fileNesting = useSettings((s) => s.fileNesting);
+  const nestingTab = useNesting((s) => s.tabs[tabId]);
+  useEffect(() => {
+    if (fileNesting) useNesting.getState().load(tabId, workspace);
+  }, [tabId, workspace, fileNesting]);
+  const nest = useMemo(
+    () => nestFolder(fileNesting, nestingTab, evaluated),
+    [fileNesting, nestingTab, evaluated],
   );
+
+  const rows = useMemo(
+    () => explorerRows(workspace, view, state.dirs, state.expanded, deps, solutionSort, nest),
+    [workspace, view, state.dirs, state.expanded, deps, solutionSort, nest],
+  );
+
+  // A selected file hidden under its nesting parent (reveal, search, a new file): the parents are
+  // expanded once for that selection, so that collapsing them later is not undone.
+  const selectedPath = state.selected?.startsWith('f:') ? state.selected.slice(2) : null;
+  const selectedListing = selectedPath ? state.dirs[parentOf(selectedPath)] : undefined;
+  const revealedNesting = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedPath || !nest || !Array.isArray(selectedListing)) return;
+    if (revealedNesting.current === selectedPath) return;
+    revealedNesting.current = selectedPath;
+    const chain = nestingChain(nest(parentOf(selectedPath), selectedListing), selectedPath);
+    for (const parent of chain) useExplorer.getState().toggle(tabId, `f:${parent}`, true);
+  }, [tabId, selectedPath, selectedListing, nest]);
 
   // Errors and warnings of the last build on the projects (narrow selector: this tab's list).
   const diagnostics = useBuild((st) => st.tabs[tabId]?.diagnostics);
@@ -197,7 +225,8 @@ function ExplorerTree({ tabId }: { tabId: string }) {
   const s = useExplorer.getState();
   const activate = (row: ExplorerRow) => {
     s.select(tabId, row.key);
-    if (row.expandable) s.toggle(tabId, row.key);
+    // A file with nested files opens; its twisty or → / ← expand it (issue #61).
+    if (row.expandable && row.kind !== 'file') s.toggle(tabId, row.key);
   };
 
   const filesView = view === 'files';
@@ -392,6 +421,16 @@ function ExplorerTree({ tabId }: { tabId: string }) {
         )}
         <button
           type="button"
+          className={`icon-btn small${fileNesting ? ' active' : ''}`}
+          aria-pressed={fileNesting}
+          aria-label={t('explorer.nesting.label')}
+          data-tip={t(fileNesting ? 'explorer.nesting.on' : 'explorer.nesting.off')}
+          onClick={() => useSettings.getState().set({ fileNesting: !fileNesting })}
+        >
+          <ListTree size={14} />
+        </button>
+        <button
+          type="button"
           className={`icon-btn small${state.showIgnored ? ' active' : ''}`}
           aria-pressed={state.showIgnored}
           aria-label={t(state.showIgnored ? 'explorer.hideIgnored' : 'explorer.showIgnored')}
@@ -525,7 +564,7 @@ const TreeRow = memo(function TreeRow({
   const onClick = () => {
     const s = useExplorer.getState();
     s.select(tabId, row.key);
-    if (row.expandable) s.toggle(tabId, row.key);
+    if (row.expandable && row.kind !== 'file') s.toggle(tabId, row.key);
     openRow(tabId, row, false);
   };
   return (
@@ -593,7 +632,20 @@ const TreeRow = memo(function TreeRow({
           : undefined
       }
     >
-      <span className={`tree-twisty${row.expanded ? ' open' : ''}`} aria-hidden>
+      <span
+        className={`tree-twisty${row.expanded ? ' open' : ''}`}
+        aria-hidden
+        // A file with nested files (issue #61): its twisty expands it, a click elsewhere opens it.
+        onClick={
+          row.kind === 'file' && row.expandable
+            ? (e) => {
+                e.stopPropagation();
+                useExplorer.getState().select(tabId, row.key);
+                useExplorer.getState().toggle(tabId, row.key);
+              }
+            : undefined
+        }
+      >
         {row.expandable && <ChevronRight size={13} />}
       </span>
       {row.kind === 'loading' ? (

@@ -17,6 +17,8 @@ mod nuget;
 // Plugin host (ADR 0010, issue #53).
 mod plugins;
 mod process;
+// File nesting and the .resx / .settings editors (issues #61, #62).
+mod resources;
 mod retarget;
 mod search;
 mod terminal;
@@ -128,6 +130,11 @@ pub fn run() {
             // Retargeting of the solution (issue #36, retarget.rs).
             retarget::dotnet_retarget_frameworks,
             retarget::dotnet_retarget,
+            // File nesting and the .resx / .settings editors (issues #61, #62, resources.rs).
+            resources::nesting_read,
+            resources::files_read_base64,
+            resources::dotnet_resx_generate,
+            resources::dotnet_settings_generate,
             watch::watch_start,
             watch::watch_stop,
             watch::files_find,

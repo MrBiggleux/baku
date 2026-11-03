@@ -35,7 +35,15 @@ export interface EditorTabState {
    * Place to show once the document is loaded (search result, error list…); `seq` changes on
    * each request so that the same place can be asked twice.
    */
-  reveal?: { path: string; line: number; column: number; length: number; seq: number };
+  reveal?: {
+    path: string;
+    line: number;
+    column: number;
+    length: number;
+    seq: number;
+    /** Then show the references of the symbol there (find usages of a `.resx` key, #62). */
+    references?: boolean;
+  };
 }
 
 const EMPTY: EditorTabState = { docs: [], active: null, focusRequest: 0 };
@@ -46,7 +54,7 @@ export interface OpenOptions {
   /** Moves the keyboard focus to the editor. */
   focus?: boolean;
   /** Place to select once shown (1-based line and column, length of the selection). */
-  at?: { line: number; column: number; length?: number };
+  at?: { line: number; column: number; length?: number; references?: boolean };
 }
 
 interface EditorsState {
@@ -89,6 +97,7 @@ export function openDoc(
         column: place.column,
         length: place.length ?? 0,
         seq: (state.reveal?.seq ?? 0) + 1,
+        references: place.references,
       }
     : state.reveal;
   const existing = state.docs.find((d) => d.path === path);

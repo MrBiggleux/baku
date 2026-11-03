@@ -12,6 +12,33 @@ export const explorer: Messages['explorer'] = {
     'Sortirano po imenu (fascikle, pa projekti, pa stavke). Klik: redosled iz fajla rešenja.',
   sortedAsFile: 'Redosled iz fajla rešenja. Klik: sortiraj po imenu.',
   refresh: 'Osveži',
+  nesting: {
+    on: 'Ugnežđene datoteke: uključeno (Designer.cs ispod .resx, appsettings.*.json…). Klik: ravno.',
+    off: 'Ravne datoteke. Klik: ugnezdi povezane datoteke.',
+    label: 'Ugnezdi povezane datoteke',
+    desc: 'U pregledaču su povezane datoteke ispod svoje glavne datoteke, kao u Visual Studiju i Rideru: ugrađena pravila, `DependentUpon` projekata i datoteke `.filenesting.json`.',
+    renameTitle: 'Preimenovati i ugnežđene datoteke?',
+    renameMessage: {
+      one: '„{name}” ima {count} ugnežđenu datoteku sa njegovim imenom: {files}',
+      few: '„{name}” ima {count} ugnežđene datoteke sa njegovim imenom: {files}',
+      other: '„{name}” ima {count} ugnežđenih datoteka sa njegovim imenom: {files}',
+    },
+    renameConfirm: 'Preimenuj i njih',
+    renameOnly: 'Samo ovu datoteku',
+    deleteOption: {
+      one: 'Obriši i ugnežđenu datoteku ({files})',
+      few: 'Obriši i {count} ugnežđene datoteke ({files})',
+      other: 'Obriši i {count} ugnežđenih datoteka ({files})',
+    },
+    moveTitle: 'Premestiti i ugnežđene datoteke?',
+    moveMessage: {
+      one: '„{name}” ima {count} ugnežđenu datoteku: {files}',
+      few: '„{name}” ima {count} ugnežđene datoteke: {files}',
+      other: '„{name}” ima {count} ugnežđenih datoteka: {files}',
+    },
+    moveConfirm: 'Premesti i njih',
+    moveOnly: 'Samo ovu datoteku',
+  },
   watchFailed: 'Praćenje datoteka nije dostupno: osvežite Pregledač ručno.',
   /** Folders attached to the workspace (issue #38), saved by Baku, never in the solution. */
   attached: {
