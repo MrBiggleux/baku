@@ -13,6 +13,7 @@ import { help } from './help';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
 import { output } from './output';
+import { patterns } from './patterns';
 import { plugins } from './plugins';
 import { retarget } from './retarget';
 import { search } from './search';
@@ -39,6 +40,7 @@ export const sr: Messages = {
   nuget,
   netfx,
   output,
+  patterns,
   plugins,
   retarget,
   search,

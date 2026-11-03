@@ -101,6 +101,8 @@ pub fn run() {
             commands::files_trash,
             commands::files_delete,
             commands::files_reveal,
+            // Pattern templates: the user's folder (issue #55).
+            commands::templates_user_dir,
             dotnet_host::dotnet_status,
             dotnet_host::dotnet_evaluate_projects,
             dotnet_host::dotnet_stop,
