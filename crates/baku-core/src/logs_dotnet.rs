@@ -12,20 +12,25 @@
 //! an installed Loginu, see `loginu.rs`), `loginu-dotnet` on `PATH` (`dotnet tool install`).
 //! Baku does not bundle it yet: its sources live in Loginu's repository.
 //!
+//! Each run is a supervised process tree (`process::lifetime`, issue #59): the companion and the
+//! application it starts never outlive Baku.
+//!
 //! From Loginu 6e6cf01 `src-tauri/src/profiler.rs`; differences: English, Baku's errors, the
-//! companion also looked for in Loginu's installation, no one-shot commands (`env`, `ef6`, `sql`).
+//! companion also looked for in Loginu's installation, no one-shot commands (`env`, `ef6`, `sql`),
+//! process trees of `process::lifetime`.
 
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use bestiaire_logingest::stream::sanitize_name;
 use serde::{Deserialize, Serialize};
 
+use crate::process::lifetime::Supervised;
 use crate::{Error, ErrorCode};
 
 /// Global .NET tool, when no path is set and no Loginu is installed.
@@ -172,7 +177,7 @@ fn launch_name(target: &str) -> String {
 
 struct Running {
     session: CompanionSession,
-    child: Child,
+    process: Supervised,
     stderr: Arc<Mutex<String>>,
     /// SQL capture: closing it stops the companion and the application.
     stdin: Option<ChildStdin>,
@@ -181,7 +186,7 @@ struct Running {
 impl Running {
     fn snapshot(&mut self) -> CompanionSession {
         let mut session = self.session.clone();
-        session.running = matches!(self.child.try_wait(), Ok(None));
+        session.running = self.process.is_running();
         let text = lock(&self.stderr);
         let lines: Vec<&str> = text.lines().rev().take(4).collect();
         session.message = lines.into_iter().rev().collect::<Vec<_>>().join("\n");
@@ -241,7 +246,7 @@ impl Companions {
     ) -> Result<CompanionSession, Error> {
         let mut runs = lock(&self.runs);
         for running in runs.values_mut() {
-            if running.session.pid == Some(pid) && matches!(running.child.try_wait(), Ok(None)) {
+            if running.session.pid == Some(pid) && running.process.is_running() {
                 return Ok(running.snapshot());
             }
         }
@@ -355,8 +360,8 @@ fn spawn(
     session: CompanionSession,
 ) -> Result<Running, Error> {
     let companion = companion(path);
-    let mut child = companion
-        .command()
+    let mut command = companion.command();
+    command
         .args(args)
         .stdin(if attached {
             Stdio::piped()
@@ -364,9 +369,9 @@ fn spawn(
             Stdio::null()
         })
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| companion.spawn_error(&e))?;
+        .stderr(Stdio::piped());
+    let mut process = Supervised::spawn(command).map_err(|e| companion.spawn_error(&e))?;
+    let child = process.child();
     let stderr = Arc::new(Mutex::new(String::new()));
     if let Some(mut pipe) = child.stderr.take() {
         let sink = Arc::clone(&stderr);
@@ -391,45 +396,26 @@ fn spawn(
     let stdin = child.stdin.take();
     Ok(Running {
         session,
-        child,
+        process,
         stderr,
         stdin,
     })
 }
 
-/// Clean stop: input closed (SQL capture) or SIGTERM on Unix (the companion sends its last
-/// window), killed beyond `STOP_GRACE`.
+/// Clean stop: input closed (SQL capture: the companion stops the application) or the tree asked
+/// to end (the profiler sends its last window), killed beyond `STOP_GRACE`.
 fn terminate(running: &mut Running) {
-    let graceful = running.stdin.take().is_some() || ask_to_stop(&running.child);
-    let child = &mut running.child;
-    if graceful {
-        let deadline = Instant::now() + STOP_GRACE;
-        while Instant::now() < deadline {
-            if !matches!(child.try_wait(), Ok(None)) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+    if running.stdin.take().is_some() && running.process.wait_exit(STOP_GRACE) {
+        return;
     }
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
-#[cfg(unix)]
-fn ask_to_stop(child: &Child) -> bool {
-    // SAFETY: `kill` with a pid of a child we own and a standard signal number.
-    unsafe { libc::kill(child.id() as libc::pid_t, libc::SIGTERM) == 0 }
-}
-
-#[cfg(not(unix))]
-fn ask_to_stop(_child: &Child) -> bool {
-    false
+    running.process.stop(STOP_GRACE);
 }
 
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+    use std::time::Instant;
 
     /// Fake companion: `ps --json` lists one process, `profile` runs until stopped, `run` until
     /// its input closes.
