@@ -20,7 +20,6 @@ export const dock: Messages['dock'] = {
     debugConsole: 'Konzola debagovanja',
     logs: 'Logovi',
   },
-  comingIn: 'Stiže u etapi {milestone}.',
   menu: 'Paneli: prikaži ili zatvori',
   menuTitle: 'Paneli',
   zones: {

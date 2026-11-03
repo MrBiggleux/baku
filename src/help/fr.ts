@@ -6,6 +6,7 @@ import { fr as logSources } from './logSources';
 import { fr as resources } from './resources';
 import { fr as patterns } from './patterns';
 import { fr as notifications } from './notifications';
+import { fr as outline } from './outline';
 import { fr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -639,20 +640,28 @@ export const fr: HelpContent = {
         },
         {
           type: 'table',
-          head: ['Panneau', 'Place d’origine', 'Disponible'],
+          head: ['Panneau', 'Place d’origine', 'Contenu'],
           rows: [
-            ['Explorateur', 'à gauche', 'jalon M1'],
-            ['Recherche', 'à gauche', 'jalon M2'],
-            ['Structure', 'à droite (fermé)', 'jalon M3'],
-            ['Sortie', 'en bas', 'jalon M2'],
-            ['Liste d’erreurs', 'en bas', 'jalon M2'],
-            ['Terminal', 'en bas', 'jalon M2'],
-            ['Tâches', 'en bas', 'jalon M2'],
+            ['Explorateur', 'à gauche', 'les fichiers et les projets : [Explorateur](#explorer)'],
+            [
+              'Recherche',
+              'à gauche',
+              'rechercher et remplacer dans les fichiers : [Recherche](#search)',
+            ],
+            [
+              'Structure',
+              'à droite (fermé)',
+              'les symboles du document actif : [Structure](#outline)',
+            ],
+            ['Sortie', 'en bas', 'la sortie des tâches et des générations : [Tâches](#tasks)'],
+            ['Liste d’erreurs', 'en bas', 'les erreurs et avertissements : [Génération](#build)'],
+            ['Terminal', 'en bas', 'les shells : [Terminal](#terminal)'],
+            ['Tâches', 'en bas', 'les scripts et les tâches : [Tâches](#tasks)'],
           ],
         },
         {
           type: 'p',
-          text: 'Les panneaux sont déjà en place et se disposent librement ; tant que leur contenu n’est pas prêt, ils indiquent le jalon qui l’apporte.',
+          text: 'Le débogage, les tests, les journaux, les plugins et l’assistant IA apportent leurs propres panneaux, fermés tant qu’on n’en a pas besoin : le menu **Panneaux** les liste tous.',
         },
         { type: 'h', text: 'Afficher ou fermer' },
         {
@@ -1044,6 +1053,7 @@ export const fr: HelpContent = {
     patterns,
     whitespace,
     notifications,
+    outline,
     logs,
     logSources,
     resources,

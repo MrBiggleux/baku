@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   completionItems,
+  nest,
   outlineOf,
   toCompletionItem,
   toMarkdown,
@@ -136,9 +137,31 @@ describe('LSP → Monaco conversions', () => {
       kind: 4,
       children: [{ name: 'Main', kind: 5 }],
     });
+    // The outline keeps the tree, LSP kinds (1-based), whole ranges and the name to select.
     expect(outlineOf(symbols)).toEqual([
-      { level: 1, text: 'Program', line: 2 },
-      { level: 2, text: 'Main', line: 4 },
+      {
+        name: 'Program',
+        detail: '',
+        kind: 5,
+        deprecated: undefined,
+        start: { line: 3, column: 1 },
+        end: { line: 11, column: 2 },
+        at: { line: 3, column: 14 },
+        length: 7,
+        children: [
+          {
+            name: 'Main',
+            detail: '',
+            kind: 6,
+            deprecated: undefined,
+            start: { line: 5, column: 5 },
+            end: { line: 8, column: 6 },
+            at: { line: 5, column: 24 },
+            length: 4,
+            children: [],
+          },
+        ],
+      },
     ]);
 
     expect(
@@ -160,6 +183,64 @@ describe('LSP → Monaco conversions', () => {
       code: 'CS0029',
       tags: [1],
     });
+  });
+});
+
+describe('document symbols (Outline panel, issue #70)', () => {
+  const info = (
+    name: string,
+    kind: number,
+    r: ReturnType<typeof range>,
+    containerName?: string,
+  ) => ({ name, kind, containerName, location: { uri: 'file:///a.ts', range: r } });
+
+  it('nests flat SymbolInformation by range, whatever their order', () => {
+    const symbols = toSymbols([
+      info('Save', 6, range(5, 2, 8, 3), 'Order'),
+      info('Order', 5, range(1, 0, 20, 1)),
+      info('Lines', 7, range(2, 2, 2, 30), 'Order'),
+      info('helper', 12, range(22, 0, 24, 1)),
+      info('Total', 7, range(10, 2, 12, 3), 'Order'),
+      info('value', 13, range(11, 4, 11, 20), 'Total'),
+    ]);
+    const shape = (list: typeof symbols): unknown =>
+      list.map((s) => (s.children.length ? { [s.name]: shape(s.children) } : s.name));
+    expect(shape(symbols)).toEqual([{ Order: ['Lines', 'Save', { Total: ['value'] }] }, 'helper']);
+    // Monaco kinds (0-based); `containerName` is not a detail.
+    expect(symbols[0]).toMatchObject({ kind: 4, detail: '' });
+  });
+
+  it('falls back on containerName when the ranges are only the names', () => {
+    const symbols = toSymbols([
+      info('Order', 5, range(1, 13, 1, 18)),
+      info('Save', 6, range(5, 14, 5, 18), 'Order'),
+      info('Id', 7, range(3, 14, 3, 16), 'Order'),
+      info('Main', 12, range(30, 9, 30, 13)),
+    ]);
+    expect(symbols.map((s) => s.name)).toEqual(['Order', 'Main']);
+    expect(symbols[0].children.map((s) => s.name)).toEqual(['Id', 'Save']);
+  });
+
+  it('keeps hierarchical DocumentSymbol as they are, deprecated ones marked', () => {
+    const symbols = toSymbols([
+      {
+        name: 'Old',
+        kind: 12,
+        tags: [1],
+        range: range(0, 0, 3, 1),
+        selectionRange: range(0, 9, 0, 12),
+        children: [],
+      },
+      { name: 'B', kind: 5, deprecated: true, range: range(4, 0, 5, 1), children: [] },
+    ]);
+    const outline = outlineOf(symbols);
+    expect(outline.map((s) => [s.name, s.kind, s.deprecated])).toEqual([
+      ['Old', 12, true],
+      ['B', 5, true],
+    ]);
+    // Without a selection range, the whole range: the name to select spans lines, length 0.
+    expect(outline[1]).toMatchObject({ at: { line: 5, column: 1 }, length: 0 });
+    expect(nest([], [])).toEqual([]);
   });
 });
 

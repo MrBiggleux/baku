@@ -1,56 +1,66 @@
-// Outline of the active document of each main tab (ADR 0009: keyed by tab id). Published by the
-// Markdown preview for now (headings, issue #18); read by the future Outline panel (M3), which
-// will also receive the symbols of the language servers.
+// Outline of the active document of each main tab (ADR 0009: keyed by tab id), read by the
+// Outline panel (issue #70). Published by the language server bridge (editor/lsp.ts), the
+// Markdown preview (headings) and the structural outlines of JSON and XML (editor/outline.ts),
+// never on the keystroke path (each producer debounces its refresh).
 import { create } from 'zustand';
+import { panelDocked } from '../lib/docking';
+import { sameSymbols, type DocumentOutline } from '../lib/outline';
+import { useLayout } from './layout';
 import { useWorkspace } from './workspace';
 
-/** An entry of the outline: a Markdown heading for now. */
-export interface OutlineItem {
-  /** Depth, from 1 (`#`) to 6. */
-  level: number;
-  text: string;
-  /** First line, 0-based. */
-  line: number;
-  /** Anchor in the preview (`getting-started`). */
-  anchor: string;
-}
-
-export interface DocumentOutline {
-  /** Document, relative to the workspace root. */
-  path: string;
-  items: readonly OutlineItem[];
-}
+export type { DocumentOutline } from '../lib/outline';
 
 interface OutlineState {
   byTab: Record<string, DocumentOutline | undefined>;
+  /**
+   * Heading to show in the Markdown preview (a click in the outline while only the preview is
+   * on screen); `seq` changes on each request.
+   */
+  anchor: { tabId: string; path: string; anchor: string; seq: number } | null;
   /** Publishes the outline of a document; nothing is written when it did not change. */
   publish(tabId: string, outline: DocumentOutline): void;
   /** Forgets the outline of a tab, if it is still the one of `path`. */
   clear(tabId: string, path: string): void;
+  revealAnchor(tabId: string, path: string, anchor: string): void;
 }
-
-const sameItems = (a: readonly OutlineItem[], b: readonly OutlineItem[]) =>
-  a.length === b.length &&
-  a.every(
-    (x, i) =>
-      x.level === b[i].level &&
-      x.text === b[i].text &&
-      x.line === b[i].line &&
-      x.anchor === b[i].anchor,
-  );
 
 export const useOutline = create<OutlineState>()((set, get) => ({
   byTab: {},
+  anchor: null,
   publish(tabId, outline) {
     const current = get().byTab[tabId];
-    if (current?.path === outline.path && sameItems(current.items, outline.items)) return;
+    if (
+      current?.path === outline.path &&
+      current.source === outline.source &&
+      !!current.truncated === !!outline.truncated &&
+      sameSymbols(current.symbols, outline.symbols)
+    )
+      return;
     set((s) => ({ byTab: { ...s.byTab, [tabId]: outline } }));
   },
   clear(tabId, path) {
     if (get().byTab[tabId]?.path !== path) return;
     set((s) => ({ byTab: { ...s.byTab, [tabId]: undefined } }));
   },
+  revealAnchor(tabId, path, anchor) {
+    set((s) => ({ anchor: { tabId, path, anchor, seq: (s.anchor?.seq ?? 0) + 1 } }));
+  },
 }));
+
+/**
+ * The Outline panel is open (on screen, or waiting on its edge when unpinned): the producers
+ * that cost something (a language server request, a parse) only run then.
+ */
+export const outlineWanted = () => panelDocked(useLayout.getState().docking, 'outline');
+
+/** Calls `listener` when the Outline panel opens (the producers refresh the active documents). */
+export function onOutlineWanted(listener: () => void): () => void {
+  return useLayout.subscribe((state, previous) => {
+    if (state.docking === previous.docking) return;
+    if (panelDocked(state.docking, 'outline') && !panelDocked(previous.docking, 'outline'))
+      listener();
+  });
+}
 
 // A closed main tab forgets its outline.
 useWorkspace.subscribe((state) => {

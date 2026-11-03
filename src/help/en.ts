@@ -6,6 +6,7 @@ import { en as logSources } from './logSources';
 import { en as resources } from './resources';
 import { en as patterns } from './patterns';
 import { en as notifications } from './notifications';
+import { en as outline } from './outline';
 import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -636,20 +637,24 @@ export const en: HelpContent = {
         },
         {
           type: 'table',
-          head: ['Panel', 'Default place', 'Available'],
+          head: ['Panel', 'Default place', 'Content'],
           rows: [
-            ['Explorer', 'left', 'milestone M1'],
-            ['Search', 'left', 'milestone M2'],
-            ['Outline', 'right (closed)', 'milestone M3'],
-            ['Output', 'bottom', 'milestone M2'],
-            ['Error List', 'bottom', 'milestone M2'],
-            ['Terminal', 'bottom', 'milestone M2'],
-            ['Tasks', 'bottom', 'milestone M2'],
+            ['Explorer', 'left', 'the files and projects: [Explorer](#explorer)'],
+            ['Search', 'left', 'find and replace in files: [Search](#search)'],
+            [
+              'Outline',
+              'right (closed)',
+              'the symbols of the active document: [Outline](#outline)',
+            ],
+            ['Output', 'bottom', 'the output of tasks and builds: [Tasks](#tasks)'],
+            ['Error List', 'bottom', 'errors and warnings: [Build](#build)'],
+            ['Terminal', 'bottom', 'shells: [Terminal](#terminal)'],
+            ['Tasks', 'bottom', 'scripts and tasks: [Tasks](#tasks)'],
           ],
         },
         {
           type: 'p',
-          text: 'The panels are already in place and can be arranged freely; until their content is ready, they show the milestone that brings it.',
+          text: 'Debugging, tests, logs, plugins and the AI assistant bring their own panels, closed until they are needed: the **Panels** menu lists them all.',
         },
         { type: 'h', text: 'Show or close' },
         {
@@ -1041,6 +1046,7 @@ export const en: HelpContent = {
     patterns,
     whitespace,
     notifications,
+    outline,
     logs,
     logSources,
     resources,

@@ -2264,6 +2264,57 @@ scenarios.notifications = async () => {
   await page.close();
 };
 
+// Outline panel (issue #70): the symbols of Order.cs from the (simulated) C# server, the cursor
+// in `AddLine` followed by the panel; then, in the light theme, the XML structure of a project
+// file, the cursor on a package reference.
+scenarios.outline = async () => {
+  const showOutline = async (page) => {
+    await page.keyboard.press('Control+Shift+P');
+    await page.locator('.palette [role="combobox"]').last().fill('>panneau : Structure');
+    await page
+      .locator('.palette [role="option"]', { hasText: 'panneau : Structure' })
+      .last()
+      .click();
+    await page.locator('.outline-panel').waitFor();
+  };
+  let page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Domain', 'Orders']) await item(name).click();
+  await item('Order.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+  await showOutline(page);
+  await page.locator('.outline-row', { hasText: 'AddLine' }).waitFor();
+  // A click on a symbol, then the cursor moved into its body: the row follows.
+  await page.locator('.outline-row', { hasText: 'AddLine' }).click();
+  await page.waitForTimeout(300);
+  await page.locator('.monaco-editor .view-line', { hasText: 'var existing = _lines' }).click();
+  await page.waitForTimeout(500);
+  await shot(page, 'outline-dark');
+  await page.close();
+
+  page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const open = async (name) => {
+    await page.keyboard.press('Control+P');
+    await page.keyboard.type(name, { delay: 20 });
+    await page.locator('.palette-item').first().waitFor();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Enter');
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+  };
+  await open('Contoso.Shop.Api.csproj');
+  await showOutline(page);
+  await page.locator('.outline-row', { hasText: 'PackageReference' }).first().waitFor();
+  await page.locator('.monaco-editor .view-line', { hasText: 'Swashbuckle' }).click();
+  await page.waitForTimeout(500);
+  await shot(page, 'outline-light');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

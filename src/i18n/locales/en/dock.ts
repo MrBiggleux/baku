@@ -20,7 +20,6 @@ export const dock: Messages['dock'] = {
     debugConsole: 'Debug Console',
     logs: 'Logs',
   },
-  comingIn: 'Coming in milestone {milestone}.',
   menu: 'Panels: show or close',
   menuTitle: 'Panels',
   zones: {

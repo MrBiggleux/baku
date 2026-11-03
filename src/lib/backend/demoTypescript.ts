@@ -496,9 +496,29 @@ export function tsSignatureHelp(text: string, offset: number) {
   return null;
 }
 
-/** Document symbols of a TypeScript text: classes and interfaces with their members. */
+/**
+ * End of a declaration starting at `start` (in `code`, strings and comments blanked): the first
+ * `;` or line end outside brackets, so a body or a multi-line initialiser is part of it.
+ */
+function declarationEnd(code: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < code.length; i++) {
+    const c = code[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (depth <= 0 && (c === ';' || c === '\n')) return c === ';' ? i + 1 : i;
+  }
+  return code.length;
+}
+
+/**
+ * Document symbols of a TypeScript text: classes and interfaces with their members, functions
+ * and constants, as typescript-language-server gives them (`DocumentSymbol`, the whole
+ * declaration as `range`, its name as `selectionRange`: the Outline panel follows the cursor).
+ */
 export function tsSymbols(text: string) {
   const s = symbolsOf(text);
+  const code = codeOnly(text);
   const out: {
     name: string;
     kind: number;
@@ -507,14 +527,18 @@ export function tsSymbols(text: string) {
     children: unknown[];
   }[] = [];
   const starts: number[] = [];
-  for (const m of text.matchAll(/\b(class|interface)\s+(\w+)[^{]*\{/g)) {
-    const start = m.index + m[0].indexOf(m[2], m[1].length);
-    const range = rangeOf(text, start, m[2].length);
+  const declared = (from: number, name: string, at: number) => ({
+    range: rangeOf(text, from, declarationEnd(code, from) - from),
+    selectionRange: rangeOf(text, at, name.length),
+  });
+  for (const m of text.matchAll(
+    /^(?:export\s+)?(?:abstract\s+)?(class|interface)\s+(\w+)[^{]*\{/gm,
+  )) {
+    const at = m.index + m[0].indexOf(m[2], m[0].indexOf(m[1]) + m[1].length);
     out.push({
       name: m[2],
       kind: m[1] === 'class' ? 5 : 11,
-      range,
-      selectionRange: range,
+      ...declared(m.index, m[2], at),
       children: [],
     });
     starts.push(m.index);
@@ -526,27 +550,24 @@ export function tsSymbols(text: string) {
     // In the last class or interface declared before it (none: a decorator's keys).
     const owner = starts.findLastIndex((start) => start < m.index);
     if (owner < 0 || KEYWORDS.has(name)) continue;
-    const start = m.index + m[0].lastIndexOf(name);
-    const range = rangeOf(text, start, name.length);
+    const from = m.index + 2;
     out[owner].children.push({
       name,
       kind: s.methods.has(name) ? 6 : 7,
-      range,
-      selectionRange: range,
+      ...declared(from, name, m.index + m[0].lastIndexOf(name)),
     });
   }
   for (const m of text.matchAll(/^(?:export\s+)?(const|function)\s+(\w+)/gm)) {
-    const start = m.index + m[0].length - m[2].length;
-    const range = rangeOf(text, start, m[2].length);
+    const at = m.index + m[0].length - m[2].length;
     out.push({
       name: m[2],
       kind: m[1] === 'const' ? 14 : 12,
-      range,
-      selectionRange: range,
+      ...declared(m.index, m[2], at),
       children: [],
     });
   }
-  return out;
+  // In the order of the document, as the server gives them.
+  return out.sort((a, b) => a.range.start.line - b.range.start.line);
 }
 
 /** Simulated type checker: a string assigned to a number. */

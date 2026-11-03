@@ -54,6 +54,8 @@ import './plugins';
 import './snippets';
 // The AI chat's side of the editor (issue #58): selection, edits, diff editor.
 import './ai';
+// Structural outlines of JSON and XML documents (Outline panel, issue #70).
+import './outline';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';

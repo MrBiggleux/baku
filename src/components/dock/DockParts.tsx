@@ -9,7 +9,6 @@ import type { PanelId } from '../../lib/panels';
 import { DEFAULT_SIZES, useLayout } from '../../store/layout';
 import { paneId, tabId } from './ids';
 import { PANELS } from './panels';
-import { PlaceholderPanel } from './PlaceholderPanel';
 
 /**
  * Content of a panel. Every open panel of a group stays mounted (hidden behind the displayed
@@ -25,7 +24,7 @@ export const PanelPane = memo(function PanelPane({
   zone: Zone;
   active: boolean;
 }) {
-  const Panel = PANELS[id].component ?? PlaceholderPanel;
+  const Panel = PANELS[id].component;
   return (
     <div
       className="dock-pane"

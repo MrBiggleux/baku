@@ -12,6 +12,7 @@ import { help } from './help';
 import { logs } from './logs';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
+import { outline } from './outline';
 import { output } from './output';
 import { patterns } from './patterns';
 import { plugins } from './plugins';
@@ -43,6 +44,7 @@ export const fr = {
   logs,
   nuget,
   netfx,
+  outline,
   output,
   patterns,
   plugins,

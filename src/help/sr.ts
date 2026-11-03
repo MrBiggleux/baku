@@ -6,6 +6,7 @@ import { sr as logSources } from './logSources';
 import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
 import { sr as notifications } from './notifications';
+import { sr as outline } from './outline';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -635,20 +636,20 @@ export const sr: HelpContent = {
         },
         {
           type: 'table',
-          head: ['Panel', 'Početno mesto', 'Dostupno'],
+          head: ['Panel', 'Početno mesto', 'Sadržaj'],
           rows: [
-            ['Pregledač', 'levo', 'etapa M1'],
-            ['Pretraga', 'levo', 'etapa M2'],
-            ['Struktura', 'desno (zatvoren)', 'etapa M3'],
-            ['Izlaz', 'dole', 'etapa M2'],
-            ['Lista grešaka', 'dole', 'etapa M2'],
-            ['Terminal', 'dole', 'etapa M2'],
-            ['Zadaci', 'dole', 'etapa M2'],
+            ['Pregledač', 'levo', 'fajlovi i projekti: [Pregledač](#explorer)'],
+            ['Pretraga', 'levo', 'pretraga i zamena u fajlovima: [Pretraga](#search)'],
+            ['Struktura', 'desno (zatvoren)', 'simboli aktivnog dokumenta: [Struktura](#outline)'],
+            ['Izlaz', 'dole', 'izlaz zadataka i buildova: [Zadaci](#tasks)'],
+            ['Lista grešaka', 'dole', 'greške i upozorenja: [Build](#build)'],
+            ['Terminal', 'dole', 'šelovi: [Terminal](#terminal)'],
+            ['Zadaci', 'dole', 'skripte i zadaci: [Zadaci](#tasks)'],
           ],
         },
         {
           type: 'p',
-          text: 'Paneli su već na mestu i slobodno se raspoređuju; dok njihov sadržaj nije spreman, prikazuju etapu koja ga donosi.',
+          text: 'Debagovanje, testovi, logovi, plaginovi i AI asistent donose svoje panele, zatvorene dok nisu potrebni: meni **Paneli** ih sve prikazuje.',
         },
         { type: 'h', text: 'Prikazivanje i zatvaranje' },
         {
@@ -1044,6 +1045,7 @@ export const sr: HelpContent = {
     patterns,
     whitespace,
     notifications,
+    outline,
     logs,
     logSources,
     resources,

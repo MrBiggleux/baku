@@ -19,7 +19,6 @@ export const dock = {
     debugConsole: 'Console de débogage',
     logs: 'Logs',
   },
-  comingIn: 'Arrive au jalon {milestone}.',
   menu: 'Panneaux : afficher ou fermer',
   menuTitle: 'Panneaux',
   zones: {

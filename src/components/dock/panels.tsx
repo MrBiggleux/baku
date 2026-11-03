@@ -1,5 +1,5 @@
 // From Loginu d1cbe0a `src/components/dock/panels.tsx` (registry pattern); differences: English
-// comments, Baku panels, `component` optional (a placeholder until each panel is built).
+// comments, Baku panels.
 import {
   CircleDot,
   CircleX,
@@ -74,6 +74,9 @@ const LogsPanel = lazyPanel(() => import('../logs/LogsPanel'));
 const FindingsPanel = lazyPanel(() => import('../../plugins/ui/FindingsPanel'));
 const PluginViewsPanel = lazyPanel(() => import('../../plugins/ui/PluginViewsPanel'));
 
+// Outline (issue #70), loaded when first shown.
+const OutlinePanel = lazyPanel(() => import('../outline/OutlinePanel'));
+
 // AI chat (issue #58): the panel, its store and the kit's AI layer, loaded when first shown.
 const AiPanel = lazyPanel(() => import('../ai/aiEntry').then((m) => ({ default: m.AiPanel })));
 
@@ -87,10 +90,7 @@ export interface PanelProps {
 export interface PanelDefinition {
   titleKey: MessageKey;
   icon: LucideIcon;
-  /** Content of the panel; absent: `PlaceholderPanel` (not built yet). */
-  component?: ComponentType<PanelProps>;
-  /** Milestone of the specification that brings the panel (shown by the placeholder). */
-  milestone?: string;
+  component: ComponentType<PanelProps>;
 }
 
 /**
@@ -101,7 +101,8 @@ export interface PanelDefinition {
 export const PANELS: Record<PanelId, PanelDefinition> = {
   explorer: { titleKey: 'dock.panels.explorer', icon: FolderTree, component: ExplorerPanel },
   search: { titleKey: 'dock.panels.search', icon: Search, component: SearchPanel },
-  outline: { titleKey: 'dock.panels.outline', icon: ListTree, milestone: 'M3' },
+  // Symbols of the active document (issue #70).
+  outline: { titleKey: 'dock.panels.outline', icon: ListTree, component: OutlinePanel },
   // Output of the tasks and builds, rendered by the Bestiaire kit (`@bestiaire/log-render`).
   output: { titleKey: 'dock.panels.output', icon: ScrollText, component: OutputPanel },
   errors: { titleKey: 'dock.panels.errors', icon: CircleX, component: ErrorListPanel },

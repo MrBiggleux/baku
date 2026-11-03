@@ -3,6 +3,7 @@
 //
 // LSP positions are 0-based (line, UTF-16 character), Monaco's 1-based (line, column in UTF-16
 // units too): only an offset of one, no re-encoding.
+import type { OutlineSymbol } from '../lib/outline';
 import type { LspTextChange } from '../lib/types';
 
 export interface LspPosition {
@@ -297,10 +298,11 @@ export interface DocSymbol {
   children: DocSymbol[];
 }
 
-/** `DocumentSymbol[]` (hierarchical) or `SymbolInformation[]` → Monaco symbols. */
+/** `DocumentSymbol[]` (hierarchical) or `SymbolInformation[]` (flat, nested here) → Monaco symbols. */
 export function toSymbols(answer: unknown): DocSymbol[] {
   if (!Array.isArray(answer)) return [];
-  return answer.map((s: Record<string, unknown>): DocSymbol => {
+  const flat = answer.some((s) => !!s && typeof s === 'object' && 'location' in s);
+  const symbols = answer.map((s: Record<string, unknown>): DocSymbol => {
     const range = toRange(
       (s.range ?? (s.location as { range: LspRange } | undefined)?.range) as LspRange,
     );
@@ -314,17 +316,69 @@ export function toSymbols(answer: unknown): DocSymbol[] {
       children: toSymbols(s.children),
     };
   });
+  return flat
+    ? nest(
+        symbols,
+        answer.map((s: { containerName?: unknown }) =>
+          typeof s.containerName === 'string' ? s.containerName : '',
+        ),
+      )
+    : symbols;
 }
 
-/** Outline entries of symbols: depth from 1, first line 0-based. */
-export function outlineOf(
-  symbols: DocSymbol[],
-  level = 1,
-): { level: number; text: string; line: number }[] {
-  return symbols.flatMap((s) => [
-    { level, text: s.name, line: s.selectionRange.startLineNumber - 1 },
-    ...outlineOf(s.children, level + 1),
-  ]);
+const startsBefore = (a: MonacoRange, b: MonacoRange) =>
+  a.startLineNumber - b.startLineNumber || a.startColumn - b.startColumn;
+const endsAfter = (a: MonacoRange, b: MonacoRange) =>
+  a.endLineNumber - b.endLineNumber || a.endColumn - b.endColumn;
+
+/** `outer` holds `inner` (and is not the same range). */
+const holds = (outer: MonacoRange, inner: MonacoRange) =>
+  startsBefore(outer, inner) <= 0 &&
+  endsAfter(outer, inner) >= 0 &&
+  (startsBefore(outer, inner) !== 0 || endsAfter(outer, inner) !== 0);
+
+/**
+ * Flat `SymbolInformation` → tree: each symbol goes into the innermost one whose range holds
+ * its own; a server that only gives the range of the names is nested by `containerName` (the
+ * last symbol of that name before it).
+ */
+export function nest(symbols: DocSymbol[], containers: string[]): DocSymbol[] {
+  const order = symbols
+    .map((symbol, i) => ({ symbol, container: containers[i] ?? '' }))
+    .sort(
+      (a, b) =>
+        startsBefore(a.symbol.range, b.symbol.range) || -endsAfter(a.symbol.range, b.symbol.range),
+    );
+  const roots: DocSymbol[] = [];
+  const stack: DocSymbol[] = [];
+  const byName = new Map<string, DocSymbol>();
+  for (const { symbol, container } of order) {
+    while (stack.length && !holds(stack[stack.length - 1].range, symbol.range)) stack.pop();
+    const parent =
+      stack[stack.length - 1] ?? (container ? byName.get(container) : undefined) ?? null;
+    (parent ? parent.children : roots).push(symbol);
+    stack.push(symbol);
+    byName.set(symbol.name, symbol);
+  }
+  return roots;
+}
+
+/** Monaco symbols → the outline's (Outline panel, issue #70); LSP kinds again (1-based). */
+export function outlineOf(symbols: DocSymbol[]): OutlineSymbol[] {
+  return symbols.map((s) => ({
+    name: s.name,
+    detail: s.detail,
+    kind: s.kind + 1,
+    deprecated: s.tags.includes(1) || undefined,
+    start: { line: s.range.startLineNumber, column: s.range.startColumn },
+    end: { line: s.range.endLineNumber, column: s.range.endColumn },
+    at: { line: s.selectionRange.startLineNumber, column: s.selectionRange.startColumn },
+    length:
+      s.selectionRange.startLineNumber === s.selectionRange.endLineNumber
+        ? s.selectionRange.endColumn - s.selectionRange.startColumn
+        : 0,
+    children: outlineOf(s.children),
+  }));
 }
 
 /** LSP diagnostic, as the server sends it. */

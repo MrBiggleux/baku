@@ -35,7 +35,7 @@ import { setEditorBridge } from '../lib/symbols';
 import { setPortFactory, type LspPort } from '../lib/diagrams/lspPort';
 import type { LspEvent } from '../lib/types';
 import { useEditors } from '../store/editors';
-import { useOutline } from '../store/outline';
+import { onOutlineWanted, outlineWanted, useOutline } from '../store/outline';
 import { useWorkspace } from '../store/workspace';
 import {
   type DocSymbol,
@@ -510,19 +510,36 @@ monaco.editor.registerEditorOpener({
 
 // --- Outline ------------------------------------------------------------------------------
 
-/** Publishes the symbols of the active document of a tab (store/outline.ts). */
-function scheduleOutline(doc: Doc, delay = 1200) {
+/** Pause after the last edit before the outline is asked again (never on the keystroke path). */
+const OUTLINE_DELAY = 700;
+
+/**
+ * Publishes the symbols of the active document of a tab (store/outline.ts), while the Outline
+ * panel is open: a hierarchical `DocumentSymbol[]` or a flat `SymbolInformation[]` nested by
+ * `toSymbols`; TypeScript's and Angular's answers merged by `request`.
+ */
+function scheduleOutline(doc: Doc, delay = OUTLINE_DELAY) {
   clearTimeout(doc.outlineTimer);
+  if (!outlineWanted()) return;
   doc.outlineTimer = window.setTimeout(async () => {
     if (useEditors.getState().of(doc.tabId).active !== doc.path) return;
     const answer = await request(doc.model, 'textDocument/documentSymbol', {});
     if (!answer || !docs.has(doc.model.uri.toString())) return;
-    const items = outlineOf(toSymbols(answer)).map((i) => ({ ...i, anchor: '' }));
-    useOutline.getState().publish(doc.tabId, { path: doc.path, items });
+    useOutline
+      .getState()
+      .publish(doc.tabId, { path: doc.path, source: 'lsp', symbols: outlineOf(toSymbols(answer)) });
   }, delay);
 }
 
-// The outline follows the active document.
+/** The active documents of the tabs that have a server. */
+function activeDocs() {
+  return Object.entries(useEditors.getState().tabs).flatMap(([tabId, tab]) => {
+    const doc = tab.active ? docs.get(uriOf(tabId, tab.active).toString()) : undefined;
+    return doc?.opened ? [doc] : [];
+  });
+}
+
+// The outline follows the active document, and is asked when the panel opens.
 useEditors.subscribe((state, previous) => {
   for (const [tabId, tab] of Object.entries(state.tabs)) {
     if (tab.active === previous.tabs[tabId]?.active || !tab.active) continue;
@@ -530,6 +547,7 @@ useEditors.subscribe((state, previous) => {
     if (doc?.opened) scheduleOutline(doc, 0);
   }
 });
+onOutlineWanted(() => activeDocs().forEach((doc) => scheduleOutline(doc, 0)));
 
 // --- Go to symbol in file (palette `@`, issue #41) ------------------------------------------
 
@@ -628,8 +646,10 @@ function onEvent(event: LspEvent) {
         for (const doc of mine) open(doc);
         if (event.state === 'ready') tokenRefresh.fire();
       } else if (event.state === 'ready') {
-        // Projects loaded: the colours of the symbols are now known.
+        // Projects loaded: the colours of the symbols are now known, and the outline complete.
         tokenRefresh.fire();
+        for (const doc of mine)
+          if (docs.get(doc.model.uri.toString()) === doc) scheduleOutline(doc, 0);
       }
       break;
     }

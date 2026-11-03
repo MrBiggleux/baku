@@ -27,6 +27,7 @@ import { lineOfTop, normalizeAnchors, topOfLine, type LineAnchor } from '../../m
 import { useEditors } from '../../store/editors';
 import { recordNavigation } from '../../store/navigationHistory';
 import type { MarkdownMode } from '../../store/markdownView';
+import { markdownOutline } from '../../lib/outline';
 import { useOutline } from '../../store/outline';
 import { useSettings } from '../../store/settings';
 import '../../styles/markdown.css';
@@ -132,18 +133,23 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
       timer = 0;
       const text = editor.documentText(tabId, path);
       if (text === undefined) return;
+      const lines = text.split('\n').length;
       if (!shown || !body.current) {
-        const headings = markdownHeadings(text);
-        outline.publish(tabId, { path, items: headings });
+        const symbols = markdownOutline(markdownHeadings(text), lines);
+        outline.publish(tabId, { path, source: 'markdown', symbols });
         return;
       }
       performance.mark('markdown:render-start');
       const { blocks, headings } = renderMarkdown(text, alertTitles);
       patchBlocks(body.current, blocks);
       performance.measure('markdown:render', 'markdown:render-start');
-      lineCount.current = text.split('\n').length;
+      lineCount.current = lines;
       anchors.current = null;
-      outline.publish(tabId, { path, items: headings });
+      outline.publish(tabId, {
+        path,
+        source: 'markdown',
+        symbols: markdownOutline(headings, lines),
+      });
       enhance();
       const anchor = pendingAnchors.get(`${tabId}\n${path}`);
       if (anchor !== undefined) {
@@ -167,6 +173,18 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
   useEffect(() => {
     return () => useOutline.getState().clear(tabId, path);
   }, [tabId, path]);
+
+  // A heading chosen in the Outline panel: the editor goes there, and the preview too when it is
+  // alone on screen (the split mode follows the editor's scrolling by itself).
+  useEffect(() => {
+    const stop = useOutline.subscribe((state, previous) => {
+      const request = state.anchor;
+      if (!request || request === previous.anchor || mode !== 'preview') return;
+      if (request.tabId === tabId && request.path === path)
+        scrollToAnchor(container.current, request.anchor);
+    });
+    return stop;
+  }, [tabId, path, mode]);
 
   // Theme or accent changed: the diagrams are drawn again with the new colours.
   const themed = useRef(false);

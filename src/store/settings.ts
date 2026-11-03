@@ -28,6 +28,7 @@ import {
   type IndentSettings,
   type WhitespaceMode,
 } from '../lib/textRules';
+import { OUTLINE_SORTS, type OutlineSort } from '../lib/outline';
 import { DEFAULT_THEMES } from '../lib/themes';
 import type { NetfxBuild } from '../lib/types';
 
@@ -122,6 +123,10 @@ export interface SettingsState {
   indentation: IndentSettings;
   /** Indentation and save rules per language, over `indentation`. */
   indentOverrides: IndentOverrides;
+  /** Outline panel (issue #70): the symbol under the cursor is highlighted and revealed. */
+  outlineFollowCursor: boolean;
+  /** Outline panel: order of the symbols (position in the document, name or kind). */
+  outlineSort: OutlineSort;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -160,6 +165,8 @@ export const useSettings = create<SettingsState>()(
       rulers: [],
       indentation: DEFAULT_INDENT,
       indentOverrides: DEFAULT_OVERRIDES,
+      outlineFollowCursor: true,
+      outlineSort: 'position',
       set: (patch) => set(patch),
     }),
     {
@@ -188,6 +195,7 @@ export const useSettings = create<SettingsState>()(
           rulers: validRulers(state.rulers),
           indentation: validIndent(state.indentation),
           indentOverrides: validIndentOverrides(state.indentOverrides),
+          outlineSort: OUTLINE_SORTS.includes(state.outlineSort) ? state.outlineSort : 'position',
         };
       },
     },

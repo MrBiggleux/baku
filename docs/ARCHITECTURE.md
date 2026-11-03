@@ -341,6 +341,44 @@ next to an API) joins the workspace of a tab.
   `ReportService.cs` (tabs, a line of spaces, trailing whitespace, a no-break and a zero-width
   space); its C# files read as UTF-8 with a BOM, "Save with encoding" remembered (`demo.ts`).
 
+### Outline panel (issue #70)
+
+![Outline of a C# file, following the cursor](screenshots/outline-dark.png)
+
+- **Model** (`src/lib/outline.ts`, pure, tested): an `OutlineSymbol` tree (name, detail, kind,
+  whole range with its end included, the name to select, a Markdown anchor) whatever the source;
+  kinds are LSP's `SymbolKind` plus Baku's own `OUTLINE_KINDS.heading` and `.element`, drawn by
+  `SymbolIcon` (shared with Go to symbol and search everywhere). `keyed` gives each symbol a key
+  stable across edits (the path of names, `#2` for an overload), `outlineRows` the visible rows
+  (sort by position, name or kind per level, collapsed nodes, a filter that keeps the ancestors
+  of the matches), `symbolAt` the innermost symbol under a position.
+- **Store** (`src/store/outline.ts`): the outline of the active document of each main tab, written
+  only when it changed (`sameSymbols`). Producers, each off the keystroke path and only while the
+  panel is docked (`outlineWanted`, `onOutlineWanted` refreshes when it opens):
+  - the language server bridge (`scheduleOutline` in `src/editor/lsp.ts`): `textDocument/documentSymbol`
+    700 ms after the last edit, at once on a tab switch, when the document is opened and when its
+    server becomes ready; hierarchical `DocumentSymbol[]` as they come, flat `SymbolInformation[]`
+    nested by `nest` in `lspConvert.ts` (by range, `containerName` when the ranges are only the
+    names; Go to symbol and Monaco's own outline get the tree too);
+  - the Markdown preview: the headings of each rendering (`markdownOutline`: nested by level, a
+    section runs to the next heading of its level or higher); a click in the panel while only the
+    preview is shown scrolls it to the anchor (`revealAnchor`);
+  - `src/editor/outline.ts` for JSON and XML models without a server (`.json`, `.jsonc`, `.csproj`,
+    `.props`, `.resx`, `.config`, XAML…): `jsonOutline` / `xmlOutline` (`src/lib/outlineStructure.ts`),
+    a tolerant linear scan (sticky expressions, no copies of the text) that stops at `MAX_NODES`
+    (10,000), 400 ms after the last edit. About 3 ms for a 170 kB `package-lock.json`, 15 ms for
+    10,000 nodes: no worker needed; a document over 4 M characters is not scanned.
+- **Panel** (`src/components/outline/OutlinePanel.tsx`, `React.lazy`): toolbar (filter, `Select` of
+  the order, "Follow the cursor", expand / collapse all; order and follow in the settings,
+  `outlineSort`, `outlineFollowCursor`), one virtualised list of `memo` rows. Following the cursor
+  reads `useCursorStatus` (once a frame at most) through a selector that returns the key of the
+  symbol: moving inside a symbol renders nothing; a new one is selected, revealed (its ancestors
+  expanded) and scrolled to. Click or Space goes to the symbol (`useEditors.open` with `at`,
+  recorded in the navigation history), Enter also focuses the editor.
+- **Demo**: the C# files of the demo give their types and members with whole ranges
+  (`demoDocumentSymbols`), the TypeScript ones their classes, interfaces, members, functions and
+  constants (`tsSymbols`, whole declarations).
+
 ## .NET workspace host (sidecar)
 
 The explorer has two stages (ADR 0008, spec review §1.2). The Rust core parses `.sln`, `.slnx`
@@ -1478,7 +1516,7 @@ shared packages).
 | `src/lib/docking.ts`, `docking.test.ts`                                                                                                          | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | Generic over the panel ids (`Docking<P>`, app ids in `lib/panels.ts`); `balanced` / `groupShare` from Makeneko; `closeGroup`, `togglePanel`, `panelShown` and `hidden` fixes from Loginu; no legacy formats; auto-hide (#68): Baku’s own               |
 | `src/store/layout.ts`, `layout.test.ts`                                                                                                          | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | `createLayoutStore` factory; docking and zone sizes only (Loginu's minimums, no fixed maximum); key `baku.layout` v2 (auto-hide, #68); `mergeLayout` instead of the legacy migrations                                                                  |
 | `src/store/drag.ts`, `src/components/DragGhost.tsx`                                                                                              | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | Makeneko's version (accepts, preview, auto-scroll, hold) with the `panel` and explorer `files` kinds; surfaces without `accepts` take everything; `pointercancel`; CSS fade instead of `motion`                                                        |
-| `src/components/dock/` (`Dock`, `PanelsMenu`, `panels`), `src/styles/dock.css`                                                                   | Loginu `d1cbe0a`, Makeneko `08ae795`                                                        | Centre slot; mounted panes (Makeneko); keyboard tabs, tab menu (Shift+F10) and handles; local `DockMenu` until the UI kit's menu; placeholders; forced colours; `AutoHide`, `DockParts` (#68)                                                          |
+| `src/components/dock/` (`Dock`, `PanelsMenu`, `panels`), `src/styles/dock.css`                                                                   | Loginu `d1cbe0a`, Makeneko `08ae795`                                                        | Centre slot; mounted panes (Makeneko); keyboard tabs, tab menu (Shift+F10) and handles; local `DockMenu` until the UI kit's menu; forced colours; `AutoHide`, `DockParts` (#68)                                                                        |
 | `src/components/Select.tsx`, `src/lib/listbox.ts` (+ test)                                                                                       | Gitsune `ae9906a` (identical in Makeneko `08ae795`, Loginu `d1cbe0a`, Inkoi `d5ddf2a`)      | English comments                                                                                                                                                                                                                                       |
 | `src/components/Menu.tsx`, `src/lib/contextMenu.ts`                                                                                              | Inkoi `d5ddf2a` (`src/bestiaire/`), Gitsune `ae9906a`                                       | Keyboard opening and focus return from Inkoi; Gitsune class names; named shortcuts shown for the system; `tip` of an entry (focusable when disabled); `openMenuFrom` can give the focus back elsewhere; `openMenuAbove` (status bar items, #63)        |
 | `src/components/Modal.tsx`, `src/hooks/useModalSize.ts` (+ test)                                                                                 | Inkoi `d5ddf2a`, Loginu `d1cbe0a`, Gitsune `ae9906a`                                        | Focus trap from Inkoi; icon, `modal-body`, maximise and remembered size (`baku.modal.<key>`); translated labels; `aria-labelledby`                                                                                                                     |

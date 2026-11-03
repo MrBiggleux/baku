@@ -23,6 +23,8 @@ export const HELP_TOPICS = [
   // Hidden symbols, indentation and .editorconfig (issue #63, whitespace.ts).
   'whitespace',
   'intelligence',
+  // Outline panel (issue #70, outline.ts).
+  'outline',
   'diagrams',
   // Design pattern templates (issue #55, patterns.ts).
   'patterns',
@@ -72,6 +74,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   editor: 'use',
   whitespace: 'use',
   intelligence: 'use',
+  outline: 'use',
   diagrams: 'use',
   patterns: 'use',
   markdown: 'use',
