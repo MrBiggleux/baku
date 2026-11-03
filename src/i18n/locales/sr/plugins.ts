@@ -112,6 +112,11 @@ export const plugins: Messages['plugins'] = {
     search: 'Pretraga',
     detail: 'Detalji',
     show: 'Prikaz: {name}',
+    menu: 'Prikazi dodataka',
+    open: 'Otvori {view}',
+    ready: '{name} je uključen',
+    readyDetail:
+      'Njegovi prikazi se otvaraju u panelu Prikazi dodataka: dugme prikaza u naslovnoj traci, paleta (Prikaz: …) ili Podešavanja › Dodaci.',
   },
   pick: {
     filter: 'Filtriraj',

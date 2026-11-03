@@ -2,7 +2,15 @@
 // default), enabled for the user or for the workspace of the active tab, their permissions
 // (approved when enabling, again when an update asks for more), their own settings (secrets
 // go to the keychain), install from a folder or a `.bakuplugin` file, uninstall.
-import { FolderOpen, Package, Puzzle, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  FolderOpen,
+  LayoutList,
+  Package,
+  Puzzle,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { SettingContribution } from '@baku/plugin-api';
 import { describeError, useT } from '../../i18n';
@@ -23,6 +31,8 @@ import {
 import { addedPermissions, manifestText, permissionLines, permissionText } from '../model';
 import { usePlugins } from '../store';
 import type { PluginInfo } from '../types';
+import { showPluginView, viewsOf } from '../views';
+import { useSettingsDialog } from '../../store/settingsDialog';
 import { ListSetting } from './ListSetting';
 import './plugins.css';
 
@@ -176,6 +186,21 @@ function PluginCard({ info, workspace }: { info: PluginInfo; workspace: string |
           </details>
         )}
         <div className="plugins-toolbar">
+          {/* Where its views are: one button each, the Plugin views panel comes forward. */}
+          {info.active &&
+            viewsOf(info, language).map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  useSettingsDialog.getState().hide();
+                  showPluginView(v.pluginId, v.view);
+                }}
+              >
+                <LayoutList size={14} aria-hidden /> {t('plugins.views.open', { view: v.title })}
+              </button>
+            ))}
           {runtime?.state === 'failed' && (
             <button type="button" className="btn small" onClick={() => void restartPlugin(info)}>
               <RotateCcw size={14} aria-hidden /> {t('plugins.restart')}

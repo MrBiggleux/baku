@@ -548,6 +548,9 @@
 .toast-title {
   font-weight: 600;
 }
+.toast-action {
+  margin-top: 6px;
+}
 .toast-detail {
   margin-top: 2px;
   font-size: 12px;

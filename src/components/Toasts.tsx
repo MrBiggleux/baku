@@ -40,6 +40,18 @@ export function Toasts() {
             <div className="toast-text">
               <div className="toast-title">{toast.title}</div>
               {toast.detail && <div className="toast-detail">{toast.detail}</div>}
+              {toast.action && (
+                <button
+                  type="button"
+                  className="btn small toast-action"
+                  onClick={() => {
+                    dismiss(toast.id);
+                    toast.action?.run();
+                  }}
+                >
+                  {toast.action.label}
+                </button>
+              )}
               {toast.kind === 'progress' && (
                 <div
                   className="toast-bar"

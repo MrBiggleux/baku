@@ -1031,6 +1031,14 @@ export const sr: HelpContent = {
             'Dodatak koji se sruši ili prestane da odgovara zaustavlja se bez uticaja na Baku; **Pokreni ponovo** ga ponovo pokreće.',
           ],
         },
+        { type: 'h', text: 'Prikazi dodataka' },
+        {
+          type: 'list',
+          items: [
+            'Prikazi dodatka (Tiketi u Jiri, Stranice u Confluenceu, GitHub, quality gate SonarQubea) pojavljuju se u panelu **Prikazi dodataka**, desno. Kada se dodatak uključi, njegov prvi prikaz se otvori jednom, uz obaveštenje za povratak na njega.',
+            'Da ih ponovo otvorite: dugme **Prikazi dodataka** (deo slagalice) u naslovnoj traci, koje ih sve navodi; paleta ({key:commandPalette}, **Prikaz: Jira · Tiketi**…); ili dugmad **Otvori …** dodatka u **Podešavanja › Dodaci**.',
+          ],
+        },
         { type: 'h', text: 'Nalazi' },
         {
           type: 'p',

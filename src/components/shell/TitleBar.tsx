@@ -4,6 +4,7 @@ import { useSettingsDialog } from '../../store/settingsDialog';
 import { withShortcut } from '../../lib/shortcuts';
 import { useHelp } from '../../store/help';
 import { PanelsMenu } from '../dock/PanelsMenu';
+import { PluginViewsMenu } from '../../plugins/ui/PluginViewsMenu';
 import { DebugToolbar } from '../debug/DebugToolbar';
 import { UpdateBadge } from '../updates/UpdateBadge';
 import { openWorkspaceWithDialog } from './openWorkspace';
@@ -45,6 +46,7 @@ export function TitleBar() {
       >
         <CircleHelp size={16} />
       </button>
+      <PluginViewsMenu />
       <PanelsMenu />
       <UpdateBadge />
       <button

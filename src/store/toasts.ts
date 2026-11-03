@@ -17,6 +17,13 @@ export interface Toast {
   detail?: string;
   /** Progress 0–1 (long operations), `null`: indeterminate. */
   progress?: number | null;
+  /** A button of the toast (`Open`), which also dismisses it. */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 interface ToastsState {
@@ -101,6 +108,11 @@ export const notify = {
   warning: (title: string, detail?: string, context?: NotifyContext) => {
     record('warning', title, detail, undefined, context);
     return useToasts.getState().push({ kind: 'info', title, detail }, 6000);
+  },
+  /** Information with a button (`Open the view`): kept longer, so that it can be reached. */
+  action: (title: string, detail: string | undefined, action: ToastAction) => {
+    record('info', title, detail, undefined);
+    return useToasts.getState().push({ kind: 'info', title, detail, action }, 10000);
   },
   error: (title: string, error?: unknown, context?: NotifyContext) => {
     const detail = error === undefined ? undefined : errorText(error);

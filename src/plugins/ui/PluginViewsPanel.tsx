@@ -24,18 +24,13 @@ import { notify } from '../../store/toasts';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../../components/Select';
 import { Empty } from '../../components/ui';
-import { manifestText } from '../model';
 import { usePlugins } from '../store';
+import { activeViews, type PluginViewRef } from '../views';
 import { PluginIcon } from './icons';
 import { PluginMarkdown } from './Markdown';
 import './plugins.css';
 
-interface ViewRef {
-  key: string;
-  pluginId: string;
-  view: string;
-  label: string;
-}
+type ViewRef = PluginViewRef;
 
 async function ask<T>(
   pluginId: string,
@@ -50,20 +45,7 @@ export default function PluginViewsPanel() {
   const t = useT();
   const language = useSettings((s) => s.language);
   const plugins = usePlugins((s) => s.list.plugins);
-  const views: ViewRef[] = useMemo(
-    () =>
-      plugins
-        .filter((p) => p.active)
-        .flatMap((p) =>
-          (p.manifest.contributes?.views ?? []).map((v) => ({
-            key: `${p.manifest.id}\n${v.id}`,
-            pluginId: p.manifest.id,
-            view: v.id,
-            label: `${manifestText(p, p.manifest.name, language)} · ${manifestText(p, v.title, language)}`,
-          })),
-        ),
-    [plugins, language],
-  );
+  const views: ViewRef[] = useMemo(() => activeViews(plugins, language), [plugins, language]);
   const [chosen, setChosen] = useState<string | null>(null);
   // `views.reveal` of a plugin: that view, its item selected (the request's `n` changes).
   const reveal = usePlugins((s) => s.reveal);

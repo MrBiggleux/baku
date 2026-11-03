@@ -1957,6 +1957,17 @@ scenarios['spec-review'] = async () => {
   await page.close();
 };
 
+// Where the plugin views are (issue #53): the "Plugin views" button of the title bar, with the
+// views of the enabled Jira, Confluence and GitHub plugins.
+scenarios['plugins-views-entry'] = async () => {
+  const page = await integrationsSession('dark');
+  await page.locator('header button[aria-label="Vues des plugins"]').click();
+  await page.getByRole('menuitem', { name: 'Jira · Tickets' }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot(page, 'plugins-views-entry');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

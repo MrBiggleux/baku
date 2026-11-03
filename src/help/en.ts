@@ -1028,6 +1028,14 @@ export const en: HelpContent = {
             'A plugin that crashes or stops answering is stopped without affecting Baku; **Restart** starts it again.',
           ],
         },
+        { type: 'h', text: 'Plugin views' },
+        {
+          type: 'list',
+          items: [
+            'A plugin’s views (Jira’s Issues, Confluence’s Pages, GitHub, SonarQube’s quality gate) show in the **Plugin views** panel, on the right. When a plugin is enabled, its first view opens once, with a notification to come back to it.',
+            'To open them again: the **Plugin views** button (a puzzle piece) of the title bar, which lists them all; the palette ({key:commandPalette}, **View: Jira · Issues**…); or the plugin’s **Open …** buttons in **Settings › Plugins**.',
+          ],
+        },
         { type: 'h', text: 'Findings' },
         {
           type: 'p',

@@ -113,6 +113,11 @@ export const plugins = {
     search: 'Rechercher',
     detail: 'Détail',
     show: 'Vue : {name}',
+    menu: 'Vues des plugins',
+    open: 'Ouvrir {view}',
+    ready: '{name} est activé',
+    readyDetail:
+      'Ses vues s’ouvrent dans le panneau Vues des plugins : bouton des vues dans la barre de titre, palette (Vue : …) ou Réglages › Plugins.',
   },
   pick: {
     filter: 'Filtrer',

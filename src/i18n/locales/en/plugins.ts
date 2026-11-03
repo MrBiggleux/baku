@@ -112,6 +112,11 @@ export const plugins: Messages['plugins'] = {
     search: 'Search',
     detail: 'Detail',
     show: 'View: {name}',
+    menu: 'Plugin views',
+    open: 'Open {view}',
+    ready: '{name} is enabled',
+    readyDetail:
+      'Its views open in the Plugin views panel: the views button of the title bar, the palette (View: …) or Settings › Plugins.',
   },
   pick: {
     filter: 'Filter',

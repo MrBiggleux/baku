@@ -8,6 +8,7 @@ import { notify } from '../store/toasts';
 import { pluginName } from './model';
 import { askApproval, usePlugins } from './store';
 import type { PluginInfo } from './types';
+import { introduceViews } from './views';
 import { useSettings } from '../store/settings';
 
 /** Reads the list again and applies it to the running workers. */
@@ -35,6 +36,9 @@ export async function setPluginEnabled(
     const updated = await backend.plugins.setEnabled(info.manifest.id, workspace, value, approve);
     usePlugins.getState().put(updated);
     await refreshPlugins();
+    // Enabled with its permissions approved: its first view opens once (where to find them).
+    const now = usePlugins.getState().list.plugins.find((p) => p.manifest.id === info.manifest.id);
+    if (value === true && now) introduceViews(now, useSettings.getState().language);
   } catch (e) {
     notify.error(t('plugins.enableFailed'), e);
   }

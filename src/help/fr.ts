@@ -1031,6 +1031,14 @@ export const fr: HelpContent = {
             'Un plugin qui plante ou ne répond plus est arrêté sans gêner Baku ; **Redémarrer** le relance.',
           ],
         },
+        { type: 'h', text: 'Vues des plugins' },
+        {
+          type: 'list',
+          items: [
+            'Les vues d’un plugin (Tickets de Jira, Pages de Confluence, GitHub, quality gate de SonarQube) s’affichent dans le panneau **Vues des plugins**, à droite. À l’activation d’un plugin, sa première vue s’ouvre une fois, avec une notification pour y revenir.',
+            'Pour les rouvrir : le bouton **Vues des plugins** (pièce de puzzle) de la barre de titre, qui les liste toutes ; la palette ({key:commandPalette}, **Vue : Jira · Tickets**…) ; ou les boutons **Ouvrir …** du plugin dans **Réglages › Plugins**.',
+          ],
+        },
         { type: 'h', text: 'Résultats d’analyse' },
         {
           type: 'p',

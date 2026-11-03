@@ -48,6 +48,7 @@ import {
   pluginName,
 } from './model';
 import { migrateIntegrations } from './migrate';
+import { showPluginView, viewsOf } from './views';
 import { asPluginError, browserWorker, PluginRuntime, type WorkerFactory } from './runtime';
 import { askInput, askPick, useEditorContributions, usePluginDialogs, usePlugins } from './store';
 import type { PluginCall, PluginInfo } from './types';
@@ -598,18 +599,11 @@ function syncCommands() {
       run: () => runPluginCommand(info.manifest.id, c.id),
     })),
     // Each view of the plugin: shown in the Plugin views panel.
-    ...(info.manifest.contributes?.views ?? []).map((v) => ({
-      id: commandId(info.manifest.id, `view:${v.id}`),
-      label: (tr: typeof t) =>
-        tr('plugins.views.show', {
-          name: `${pluginName(info, language())} · ${manifestText(info, v.title, language())}`,
-        }),
+    ...viewsOf(info, language()).map((v) => ({
+      id: commandId(info.manifest.id, `view:${v.view}`),
+      label: (tr: typeof t) => tr('plugins.views.show', { name: v.label }),
       group: (tr: typeof t) => tr('plugins.group'),
-      run: () => {
-        usePlugins.getState().revealItem(info.manifest.id, v.id, '');
-        useLayout.getState().show('pluginViews');
-        trigger(`onView:${v.id}`);
-      },
+      run: () => showPluginView(v.pluginId, v.view),
     })),
   ]);
   unregister = commands.length ? registerCommands(...commands) : null;
