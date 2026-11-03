@@ -25,11 +25,17 @@ use crate::dotnet_host::DotnetHosts;
 const MANIFEST: &str = include_str!("../tools.json");
 
 /// Methods the UI may send (requests about documents, completion resolution, symbols of the
-/// workspace).
+/// workspace, code actions resolved and their commands run).
 fn allowed(method: &str) -> bool {
     method.starts_with("textDocument/")
-        || method == "completionItem/resolve"
-        || method == "workspace/symbol"
+        || matches!(
+            method,
+            "completionItem/resolve"
+                | "workspace/symbol"
+                | "codeAction/resolve"
+                | "codeAction/resolveFixAll"
+                | "workspace/executeCommand"
+        )
 }
 
 #[derive(Default)]

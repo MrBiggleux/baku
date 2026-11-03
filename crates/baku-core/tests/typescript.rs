@@ -406,3 +406,203 @@ fn typescript_completes_and_navigates_across_files() {
     manager.stop_all();
     eprintln!("stopped in {:.2} s", stop.elapsed().as_secs_f64());
 }
+
+/// A call of `greet` without its import (line 0, characters 21–32 are `greet('Ada')`), and a
+/// badly spaced constant (line 1).
+const USE: &str = "export const text = greet('Ada');
+export const   twice=text+text ;
+";
+
+/// Code actions and formatting (issue #50): an import added by a quick fix (the edit comes with
+/// the action), a constant extracted by a refactoring (a command: its edit comes back through
+/// `workspace/applyEdit`), the imports organised, the document formatted.
+#[test]
+fn typescript_code_actions_and_formatting() {
+    let Some((cli, tsserver, node_runtime)) = tools() else {
+        eprintln!("skipped: typescript-language-server not installed (BAKU_TOOLS_DIR)");
+        return;
+    };
+    let Ok(node) = baku_core::node::locate(node_runtime.as_deref().unwrap_or("0")) else {
+        eprintln!("skipped: no Node.js");
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let file = "src/use.ts";
+    write(
+        &root,
+        &[
+            ("tsconfig.json", TSCONFIG),
+            ("src/util.ts", UTIL),
+            (file, USE),
+        ],
+    );
+    // `BAKU_LSP_RECORD=<dir>`: the answers saved there (temporary root as `/w`), the fixtures
+    // of src/editor/codeActions.test.ts.
+    let root_uri = baku_core::lsp::path_to_uri(&root);
+    let record = |name: &str, value: &Value| {
+        if let Some(dir) = std::env::var_os("BAKU_LSP_RECORD") {
+            let text = serde_json::to_string_pretty(value)
+                .unwrap()
+                .replace(&root_uri, "file:///w")
+                .replace(&root.display().to_string(), "/w");
+            std::fs::write(PathBuf::from(dir).join(format!("{name}.json")), text).unwrap();
+        }
+    };
+    let events = Arc::new(Events(Mutex::default()));
+    let recorded = events.clone();
+    let sink: EventSink = Arc::new(move |event| recorded.0.lock().unwrap().push(event));
+    let starter: Starter = Arc::new(move |request, _sink| {
+        Ok(typescript::config(
+            &node.executable,
+            &cli,
+            &tsserver,
+            &request.root,
+        ))
+    });
+    let manager = LspManager::new(HashMap::from([("typescript".to_owned(), starter)]), sink);
+    let cancel = AtomicBool::new(false);
+    let request = |method: &str, params: Value| {
+        manager
+            .request(
+                "tab",
+                "typescript",
+                Some(file),
+                Some(1),
+                method,
+                params,
+                &cancel,
+            )
+            .unwrap()
+    };
+    let at = |line: u32, start: u32, end: u32| json!({ "start": { "line": line, "character": start }, "end": { "line": line, "character": end } });
+    manager
+        .open("tab", "typescript", &root, &root, file, 1, USE)
+        .expect("server started");
+    let missing = |e: &LspEvent| match e {
+        LspEvent::Diagnostics { diagnostics, .. } => diagnostics.to_string().contains("2304"),
+        _ => false,
+    };
+    assert!(
+        events.wait(Duration::from_secs(30), missing),
+        "no TS2304 diagnostic"
+    );
+    let diagnostic = events
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            LspEvent::Diagnostics { diagnostics, .. } => diagnostics
+                .as_array()
+                .and_then(|d| d.iter().find(|d| d["code"] == 2304).cloned()),
+            _ => None,
+        })
+        .unwrap();
+
+    let fixes_start = Instant::now();
+    let fixes = request(
+        "textDocument/codeAction",
+        json!({ "range": at(0, 20, 25), "context": { "diagnostics": [diagnostic], "triggerKind": 1 } }),
+    );
+    let fixes_time = fixes_start.elapsed();
+    record("typescript-quickfixes", &fixes);
+    let import = fixes
+        .as_array()
+        .and_then(|a| {
+            a.iter()
+                .find(|a| a["title"].as_str().is_some_and(|t| t.contains("./util")))
+        })
+        .unwrap_or_else(|| panic!("no import fix in {fixes}"));
+    let change = &import["edit"]["documentChanges"][0];
+    assert_eq!(change["textDocument"]["path"], file, "{import}");
+    assert!(change["edits"].to_string().contains("import { greet }"));
+
+    // Refactorings of `greet('Ada')`: a command, run by the server, which applies its edit.
+    let refactors = request(
+        "textDocument/codeAction",
+        json!({ "range": at(0, 20, 32), "context": { "diagnostics": [], "only": ["refactor"], "triggerKind": 1 } }),
+    );
+    record("typescript-refactors", &refactors);
+    let extract = refactors
+        .as_array()
+        .and_then(|a| {
+            a.iter().find(|a| {
+                a["kind"]
+                    .as_str()
+                    .is_some_and(|k| k.starts_with("refactor.extract.constant"))
+            })
+        })
+        .unwrap_or_else(|| panic!("no constant extraction in {refactors}"));
+    let command = &extract["command"];
+    let command_start = Instant::now();
+    let answer = request(
+        "workspace/executeCommand",
+        json!({ "command": command["command"], "arguments": command["arguments"] }),
+    );
+    let command_time = command_start.elapsed();
+    record("typescript-command", &answer);
+    let edits = answer["edits"].as_array().cloned().unwrap_or_default();
+    assert_eq!(edits.len(), 1, "{answer}");
+    assert_eq!(edits[0]["documentChanges"][0]["textDocument"]["path"], file);
+    // Then the server asks to rename the new constant (`_typescript.rename`).
+    assert_eq!(answer["rename"]["textDocument"]["path"], file, "{answer}");
+
+    // Organise the imports of a file: typescript-language-server sorts and combines them (its
+    // "remove unused" is a kind of its own), and only when asked for that kind (`only`).
+    let other = "src/imports.ts";
+    let imports = "import { greet, farewell } from './util';\nexport const x = greet('a');\n";
+    write(&root, &[(other, imports)]);
+    manager
+        .open("tab", "typescript", &root, &root, other, 1, imports)
+        .unwrap();
+    let organize = manager
+        .request(
+            "tab",
+            "typescript",
+            Some(other),
+            Some(1),
+            "textDocument/codeAction",
+            json!({ "range": at(0, 0, 0), "context": { "diagnostics": [], "only": ["source.organizeImports"], "triggerKind": 1 } }),
+            &cancel,
+        )
+        .unwrap();
+    record("typescript-organize", &organize);
+    let action = &organize[0];
+    assert!(
+        action["kind"]
+            .as_str()
+            .is_some_and(|k| k.starts_with("source.organizeImports")),
+        "{organize}"
+    );
+    assert!(
+        action
+            .to_string()
+            .contains("import { farewell, greet } from"),
+        "{organize}"
+    );
+
+    let format_start = Instant::now();
+    let format = request(
+        "textDocument/formatting",
+        json!({ "options": { "tabSize": 2, "insertSpaces": true } }),
+    );
+    let format_time = format_start.elapsed();
+    record("typescript-formatting", &format);
+    assert!(format.as_array().is_some_and(|e| !e.is_empty()), "{format}");
+    let range = request(
+        "textDocument/rangeFormatting",
+        json!({ "range": at(0, 0, 32), "options": { "tabSize": 2, "insertSpaces": true } }),
+    );
+    assert_eq!(range, json!([]), "line 0 is formatted already");
+
+    eprintln!(
+        "typescript-language-server code actions: quick fixes {:.0} ms, command with its edit \
+         {:.0} ms, formatting {:.0} ms",
+        fixes_time.as_secs_f64() * 1000.0,
+        command_time.as_secs_f64() * 1000.0,
+        format_time.as_secs_f64() * 1000.0,
+    );
+    manager.stop_all();
+}
