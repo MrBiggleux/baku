@@ -67,7 +67,7 @@ export const tests: Messages['tests'] = {
   noneInFile: 'No test in this file.',
   debugUnavailable: {
     karma:
-      'Karma tests cannot be debugged yet: Karma starts its own browser and runs the specs as soon as it connects. Move to Vitest or Jest to debug them.',
+      'These Karma tests cannot be debugged: without Angular’s test builders, Karma starts its own browser and runs the specs as soon as it connects. Run them through `ng test` (a `:karma` or `@angular/build:unit-test` builder in angular.json) to debug them.',
     playwright: 'Playwright tests can be run, not debugged yet.',
     unavailable: 'The JavaScript debugger is not available.',
   },

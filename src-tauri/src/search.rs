@@ -98,3 +98,35 @@ pub fn search_cancel(searches: State<'_, Searches>, search_id: u64) {
         cancel.store(true, Ordering::Relaxed);
     }
 }
+
+/// Replace in files (issue #71): the occurrences and replacements of the search in `files`
+/// (their editor text when given, else the disk's), on the blocking pool.
+#[tauri::command]
+pub async fn search_replace_preview(
+    root: String,
+    options: SearchOptions,
+    replacement: String,
+    files: Vec<baku_core::replace::ReplaceInput>,
+) -> Result<Vec<baku_core::replace::FileReplacements>, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::replace::preview(std::path::Path::new(&root), &options, &replacement, &files)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Applies edits to a file not open in the editor, if unchanged since the preview; returns the
+/// edits that undo them.
+#[tauri::command]
+pub async fn search_replace_apply(
+    root: String,
+    path: String,
+    digest: String,
+    edits: Vec<baku_core::replace::ReplaceEdit>,
+) -> Result<baku_core::replace::ReplaceApplied, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::replace::apply(std::path::Path::new(&root), &path, &digest, &edits)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}

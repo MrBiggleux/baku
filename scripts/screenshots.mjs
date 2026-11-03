@@ -1115,6 +1115,45 @@ scenarios['tests-debug-js'] = async () => {
   await page.close();
 };
 
+// Angular's test builders (issue #48): the attached back-office `contoso-ui` is an Angular 21
+// app whose `test` target uses `@angular/build:unit-test`; its project ("Vitest · ng test") runs
+// through `ng test`, its results in the Tests panel, then the builder's and Vitest's output in
+// the run's channel.
+scenarios['angular-tests'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Tests');
+  await page.locator('.palette [role="option"]', { hasText: 'Tests' }).last().click();
+  await page.getByRole('tree', { name: 'Tests' }).waitFor({ timeout: 10000 });
+  // The back-office's specs only (a filter keeps their groups open).
+  await page.getByRole('searchbox', { name: 'Filtrer les tests' }).fill('app/products');
+  const project = page.locator('.test-row.project', { hasText: 'contoso-ui' });
+  await project.waitFor({ timeout: 10000 });
+  await project.click();
+  await page
+    .getByRole('tabpanel', { name: 'Tests' })
+    .getByRole('button', { name: 'Lancer', exact: true })
+    .first()
+    .click();
+  const test = page.locator('.test-row', { hasText: 'highlights five items or fewer' });
+  await test.waitFor({ timeout: 10000 });
+  await page.locator('.tests-summary .test-count.passed').waitFor({ timeout: 30000 });
+  await page.locator('.tests-summary .test-count.running').waitFor({ state: 'detached' });
+  await page.getByRole('tree', { name: 'Tests' }).waitFor();
+  await tallBottom(page, 330);
+  await test.click();
+  await page.waitForTimeout(400);
+  await page.mouse.move(870, 160);
+  await shot(page, 'angular-tests-dark');
+  await page.getByRole('tab', { name: 'Sortie' }).click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(870, 160);
+  await shot(page, 'angular-tests-output-dark');
+  await page.close();
+};
+
 // Jira, GitHub and Confluence (issues #49, #56): the built-in plugins, enabled (off by default)
 // as the integrations turned on before them are (`baku.integrations`, moved once by
 // src/plugins/migrate.ts), with the simulated sites and account of the demo engine.
@@ -2312,6 +2351,111 @@ scenarios.outline = async () => {
   await page.locator('.monaco-editor .view-line', { hasText: 'Swashbuckle' }).click();
   await page.waitForTimeout(500);
   await shot(page, 'outline-light');
+  await page.close();
+};
+
+// Replace in files (issue #71): the replace field of the Search panel, then the preview of the
+// replacements with a regex group, one checkbox per file and per occurrence.
+scenarios.replace = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+Shift+F');
+  await page.waitForTimeout(200);
+  await page.keyboard.type('Order(\\w*)');
+  await page.getByRole('button', { name: 'Expression régulière' }).click();
+  await page.getByRole('button', { name: 'Respecter la casse' }).click();
+  await page.getByText(/résultats dans/).waitFor();
+  await page.getByRole('button', { name: 'Afficher le remplacement' }).click();
+  await page.getByRole('textbox', { name: 'Remplacer par' }).fill('Purchase$1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor();
+  await page.waitForTimeout(400);
+  // One occurrence left out, as when reviewing them one by one.
+  await page
+    .getByRole('checkbox', { name: /Garder l’occurrence/ })
+    .nth(1)
+    .click();
+  await page.waitForTimeout(300);
+  await shot(page, 'replace-dark');
+  await page.close();
+};
+
+/** Opens a file of Contoso.Shop by "Go to file" and waits for its editor. */
+async function goToFile(page, name) {
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type(name, { delay: 20 });
+  await page.locator('.palette-item').first().waitFor();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page
+    .locator('.editor-group.active-group .editor-tab.active, .editor-tab.active', {
+      hasText: name,
+    })
+    .first()
+    .waitFor();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(300);
+}
+
+// Split editor (issue #71): two groups side by side, a tab dragged from one to the other with
+// the pointer, the drop guide shown on the way.
+scenarios['split-editor'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await goToFile(page, 'OrdersController.cs');
+    await goToFile(page, 'Order.cs');
+    await goToFile(page, 'orders.component.ts');
+    await page.keyboard.press('Control+\\');
+    await page.waitForTimeout(400);
+    await goToFile(page, 'OrderLine.cs');
+    await page.waitForTimeout(1200);
+    if (scheme === 'dark') {
+      // A tab of the first group dragged over the second one.
+      const tab = page.getByRole('tab', { name: 'Order.cs', exact: true }).first();
+      const box = await tab.boundingBox();
+      const target = await page
+        .locator('.editor-group')
+        .nth(1)
+        .locator('.editor-body')
+        .boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 40, box.y + 30, { steps: 4 });
+      await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
+        steps: 8,
+      });
+      await page.waitForTimeout(400);
+      await shot(page, 'split-editor-dark');
+      await page.mouse.up();
+    } else {
+      await page.waitForTimeout(400);
+      await shot(page, 'split-editor-light');
+    }
+    await page.close();
+  }
+};
+
+// Pinned tabs (issue #71): two pinned tabs first, with their pin, and the tab menu (pin, split,
+// move to another group).
+scenarios['pinned-tabs'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  for (const name of ['Program.cs', 'OrdersController.cs', 'Order.cs', 'OrderLine.cs'])
+    await goToFile(page, name);
+  for (const name of ['Order.cs', 'Program.cs']) {
+    await page.getByRole('tab', { name, exact: true }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Épingler l’onglet' }).click();
+    await page.waitForTimeout(200);
+  }
+  await page.getByRole('tab', { name: 'OrderLine.cs', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Diviser à droite' }).hover();
+  await page.waitForTimeout(600);
+  await shot(page, 'pinned-tabs-dark');
   await page.close();
 };
 

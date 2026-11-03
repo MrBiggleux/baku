@@ -100,6 +100,7 @@ export const editor: Messages['editor'] = {
   },
   /** Rename symbol (issue #41): editor action and preview dialog. */
   rename: {
+    occurrence: 'Zadrži pojavu u redu {line}',
     action: 'Preimenuj simbol',
     title: 'Preimenuj simbol',
     noServer: 'Nijedan jezički server ne može da preimenuje u ovom fajlu.',

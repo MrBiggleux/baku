@@ -1,0 +1,217 @@
+// Open editors restored per workspace (issue #71): the groups of each main tab, their files,
+// the active file, the pinned tabs, and each file's cursor and scroll position (Monaco's view
+// state, collected by the editor facade through a port). Kept in the browser's storage by
+// workspace path, saved shortly after a change and when the window goes away.
+//
+// Restored lazily (ADR 0008): once the workspace of a tab is loaded and the window is idle, only
+// the tabs come back; the editor chunk (Monaco) then loads like for a file opened by hand, and
+// each view state is applied when its document is first shown.
+import { EMPTY_EDITORS, useEditors, type EditorTabState, type SplitDirection } from './editors';
+import { useSettings } from './settings';
+import { useWorkspace } from './workspace';
+
+/** What is kept of the editors of a workspace. */
+export interface SavedSession {
+  groups: { paths: string[]; active: string | null }[];
+  /** Index of the active group. */
+  activeGroup: number;
+  split: SplitDirection;
+  /** Share of each group, in order. */
+  weights: number[];
+  pinned: string[];
+  /** View state (cursor, scroll, folding) by path, as Monaco gives it. */
+  views: Record<string, unknown>;
+  savedAt: number;
+}
+
+const STORAGE_KEY = 'baku.editorSession';
+/** Workspaces remembered at most (the oldest go first). */
+const MAX_WORKSPACES = 30;
+const SAVE_DELAY_MS = 600;
+
+/** The session of a tab's editors (pure, tested); `null`: nothing open. */
+export function snapshot(
+  state: EditorTabState,
+  views: Readonly<Record<string, unknown>>,
+  now = Date.now(),
+): SavedSession | null {
+  if (!state.docs.length) return null;
+  const open = new Set(state.docs.map((d) => d.path));
+  return {
+    groups: state.groups.map((g) => ({ paths: [...g.paths], active: g.active })),
+    activeGroup: Math.max(
+      0,
+      state.groups.findIndex((g) => g.id === state.activeGroup),
+    ),
+    split: state.split,
+    weights: state.groups.map((g) => state.weights[g.id] ?? 1),
+    pinned: state.docs.filter((d) => d.pinned).map((d) => d.path),
+    views: Object.fromEntries(Object.entries(views).filter(([path]) => open.has(path))),
+    savedAt: now,
+  };
+}
+
+/** The editors state of a saved session (pure, tested): kept tabs, nothing modified. */
+export function restoredState(saved: SavedSession): EditorTabState {
+  const groups = saved.groups
+    .filter((g) => Array.isArray(g.paths) && g.paths.length)
+    .map((g, i) => ({
+      id: `g${i + 1}`,
+      paths: g.paths.filter((p) => typeof p === 'string'),
+      active: g.active && g.paths.includes(g.active) ? g.active : (g.paths[0] ?? null),
+    }));
+  if (!groups.length) return EMPTY_EDITORS;
+  const pinned = new Set(saved.pinned ?? []);
+  const seen = new Set<string>();
+  const docs = groups
+    .flatMap((g) => g.paths)
+    .filter((p) => !seen.has(p) && !!seen.add(p))
+    .map((path) => ({
+      path,
+      preview: false,
+      dirty: false,
+      ...(pinned.has(path) && { pinned: true }),
+    }));
+  const activeGroup = groups[Math.min(saved.activeGroup ?? 0, groups.length - 1)].id;
+  return {
+    docs,
+    active: groups.find((g) => g.id === activeGroup)?.active ?? null,
+    groups,
+    activeGroup,
+    split: saved.split === 'column' ? 'column' : 'row',
+    weights: Object.fromEntries(
+      groups.map((g, i) => [g.id, Number(saved.weights?.[i]) > 0 ? Number(saved.weights[i]) : 1]),
+    ),
+    focusRequest: 0,
+  };
+}
+
+// ── Storage (a convenience: unavailable storage only loses the session) ──────────────────────
+
+function readAll(): Record<string, SavedSession> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, SavedSession>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeAll(all: Record<string, SavedSession>) {
+  const kept = Object.entries(all)
+    .sort((a, b) => b[1].savedAt - a[1].savedAt)
+    .slice(0, MAX_WORKSPACES);
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {
+    // Full or blocked storage: the session is simply not kept.
+  }
+}
+
+// ── View states, through the editor facade ─────────────────────────────────────────────────
+
+/** What the facade gives: the view state of each loaded document of a tab. */
+export interface ViewStatePort {
+  collect(tabId: string): Record<string, unknown>;
+}
+
+let viewPort: ViewStatePort | null = null;
+export const setViewStatePort = (port: ViewStatePort) => {
+  viewPort = port;
+};
+
+/** View states restored and not yet applied, by tab, then path. */
+const pending = new Map<string, Map<string, unknown>>();
+/** The last saved view states, kept for documents that were not loaded again. */
+const known = new Map<string, Record<string, unknown>>();
+
+/** The restored view state of a document, once (the facade applies it when first shown). */
+export function takeViewState(tabId: string, path: string): unknown {
+  const views = pending.get(tabId);
+  const state = views?.get(path);
+  views?.delete(path);
+  return state;
+}
+
+// ── Saving ─────────────────────────────────────────────────────────────────────────────────
+
+/** Tabs whose session may be written: restored, or found with nothing to restore. */
+const settled = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function save() {
+  clearTimeout(timer);
+  timer = undefined;
+  if (!useSettings.getState().restoreEditors) return;
+  const all = readAll();
+  for (const tab of useWorkspace.getState().tabs) {
+    const workspace = tab.workspace?.path;
+    if (!workspace || !settled.has(tab.id)) continue;
+    const views = { ...known.get(tab.id), ...viewPort?.collect(tab.id) };
+    known.set(tab.id, views);
+    const session = snapshot(useEditors.getState().of(tab.id), views);
+    if (session) all[workspace] = session;
+    else delete all[workspace];
+  }
+  writeAll(all);
+}
+
+/** Saves soon (a change of the editors, a cursor moved: called by the facade). */
+export function saveSoon() {
+  // Debounced: while typing or scrolling, saved once after a pause.
+  clearTimeout(timer);
+  timer = setTimeout(save, SAVE_DELAY_MS);
+}
+
+// ── Restoring ──────────────────────────────────────────────────────────────────────────────
+
+const whenIdle = (run: () => void) => {
+  const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: object) => number })
+    .requestIdleCallback;
+  if (idle) idle(run, { timeout: 1500 });
+  else setTimeout(run, 200);
+};
+
+/** Restores the editors of a tab whose workspace just loaded, after the start-up. */
+function restore(tabId: string, workspacePath: string) {
+  whenIdle(() => {
+    const tab = useWorkspace.getState().tabs.find((t) => t.id === tabId);
+    if (!tab || tab.workspace?.path !== workspacePath || settled.has(tabId)) return;
+    settled.add(tabId);
+    const saved = readAll()[workspacePath];
+    // Something was opened meanwhile, or nothing to restore: the tab starts from there.
+    if (!saved || !useSettings.getState().restoreEditors) return;
+    if (useEditors.getState().of(tabId).docs.length) return;
+    const state = restoredState(saved);
+    if (!state.docs.length) return;
+    pending.set(tabId, new Map(Object.entries(saved.views ?? {})));
+    known.set(tabId, saved.views ?? {});
+    useEditors.getState().restore(tabId, state);
+  });
+}
+
+if (typeof window !== 'undefined') {
+  useWorkspace.subscribe((state, previous) => {
+    for (const tab of state.tabs) {
+      const before = previous.tabs.find((t) => t.id === tab.id);
+      if (tab.workspace && before?.workspace?.path !== tab.workspace.path) {
+        // Another workspace in the same tab: its own session.
+        settled.delete(tab.id);
+        pending.delete(tab.id);
+        known.delete(tab.id);
+        restore(tab.id, tab.workspace.path);
+      }
+    }
+    for (const id of [...settled])
+      if (!state.tabs.some((t) => t.id === id)) {
+        settled.delete(id);
+        pending.delete(id);
+        known.delete(id);
+      }
+  });
+  useEditors.subscribe((state, previous) => {
+    if (state.tabs !== previous.tabs) saveSoon();
+  });
+  window.addEventListener('pagehide', save);
+  window.addEventListener('beforeunload', save);
+}

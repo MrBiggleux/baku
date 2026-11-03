@@ -12,5 +12,18 @@
 | [0008](0008-performance-in-ci.md)            | How performance targets are measured                              | Accepted (2026-11-02)                |
 | [0009](0009-workspaces-in-main-tabs.md)      | Workspaces in main tabs (like Rider on macOS)                     | Accepted (2026-11-02)                |
 | [0010](0010-plugins.md)                      | Third-party plugins with Baku's own API                           | Accepted (2026-11-03)                |
+| [0011](0011-dotnet-code-in-the-kit.md)       | .NET code in the Bestiaire kit                                    | Accepted (2026-11-03; part 2)        |
+| [0012](0012-diagnostics-host.md)             | Diagnostics host and profiling                                    | Accepted (2026-11-03; part 2)        |
+| [0013](0013-captures.md)                     | Captures: documents, storage and secrets                          | Accepted (2026-11-03; part 2)        |
+| [0014](0014-code-coverage.md)                | Code coverage                                                     | Accepted (2026-11-03; part 2)        |
+| [0015](0015-decompilation.md)                | Decompilation                                                     | Accepted (2026-11-03; part 2)        |
+| [0016](0016-telemetry-of-runs.md)            | Telemetry of runs                                                 | Accepted (2026-11-03; part 2)        |
+| [0017](0017-endpoint-tester.md)              | Endpoint tester: Kodama's engine in the kit                       | Accepted (2026-11-03; part 2)        |
+| [0018](0018-ef-manager.md)                   | Entity Framework manager                                          | Accepted (2026-11-03; part 2)        |
 
 A proposed decision is not implemented before it is accepted.
+
+ADRs 0011 to 0018 record the 24 decisions of the [part 2 plan](../part2-plan.md) (section 10),
+accepted by the author on 2026-11-03. Decision 1 (order of the milestones P2-M1 to P2-M8) is
+recorded in the specification's roadmap (§12); decision 24 amends specification §1 and is also
+part of ADR 0012.

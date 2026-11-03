@@ -98,6 +98,7 @@ export const editor: Messages['editor'] = {
   },
   /** Rename symbol (issue #41): editor action and preview dialog. */
   rename: {
+    occurrence: 'Keep the occurrence of line {line}',
     action: 'Rename symbol',
     title: 'Rename symbol',
     noServer: 'No language server can rename in this file.',

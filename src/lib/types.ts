@@ -197,6 +197,49 @@ export interface SearchStats {
 /** What a running search reports: a batch of files, then its end (summary or error). */
 export type SearchUpdate =
   { files: FileMatches[] } | { done: true; stats?: SearchStats; error?: unknown };
+// ── Replace in files (issue #71, `baku_core::replace`) ──────────────────────────────────────
+
+/** A file to preview: its editor text when open (unsaved edits), else read from disk. */
+export interface ReplaceInput {
+  path: string;
+  text?: string;
+}
+
+/** One match and its replacement (1-based line, UTF-16 column and length). */
+export interface ReplaceOccurrence {
+  line: number;
+  column: number;
+  length: number;
+  /** The replacement: regex groups expanded, line ends of the file. */
+  text: string;
+  /** The line without its end, cut around the match in a very long line. */
+  lineText: string;
+  /** UTF-16 offset of `lineText` in the line. */
+  lineStart: number;
+}
+
+/** The occurrences of one file. */
+export interface FileReplacements {
+  path: string;
+  /** Fingerprint of the text the occurrences were computed on. */
+  digest: string;
+  occurrences: ReplaceOccurrence[];
+}
+
+/** A text edit (1-based lines, UTF-16 columns, end excluded). */
+export interface ReplaceEdit {
+  line: number;
+  column: number;
+  endLine: number;
+  endColumn: number;
+  text: string;
+}
+
+/** A file written by a replace: its new fingerprint and the edits that undo it. */
+export interface ReplaceApplied {
+  digest: string;
+  undo: ReplaceEdit[];
+}
 /** Encoding of a text file (`baku_core::files::Encoding`), kept when it is saved. */
 export type TextEncoding = 'utf8' | 'utf8-bom' | 'utf16le' | 'utf16be';
 
@@ -916,6 +959,8 @@ export interface DebugConfig {
   url?: string;
   /** Browser: the folder the dev server serves (source maps). */
   webRoot?: string;
+  /** Browser: served paths and their folders (js-debug's `pathMapping`; Karma's page, issue #48). */
+  pathMapping?: Record<string, string>;
   /** Attach (Node, browser): the inspector's port and host. */
   port?: number;
   address?: string;

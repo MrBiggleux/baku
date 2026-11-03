@@ -4,7 +4,7 @@
 // tab (after a pause in the typing, each server's symbols shown as soon as it answers), the
 // registered commands, and the text search engine (#19, streamed in batches). Ordering:
 // lib/everywhere.ts (recent items first).
-import { FileText, TextSearch, Zap } from 'lucide-react';
+import { FileText, Settings, TextSearch, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Translate } from '../../i18n';
 import { useThemeKind } from '../../hooks/useTheme';
@@ -25,11 +25,13 @@ import { searchRoots } from '../../lib/locations';
 import { goToFile } from '../../lib/navigation';
 import { matchPositions, rankSymbols, splitPathMatch, type SymbolEntry } from '../../lib/quickOpen';
 import { mergeFiles } from '../../lib/searchResults';
+import { revealSetting, searchSettings } from '../../lib/settingsIndex';
 import { shortcutText } from '../../lib/shortcuts';
 import { workspaceSymbols } from '../../lib/symbols';
 import type { FileMatches, FindFilesResult } from '../../lib/types';
 import type { EverywhereTab, RecentItem } from '../../store/searchEverywhere';
 import { useEverywhere } from '../../store/searchEverywhere';
+import { useSettingsDialog, type SettingsSection } from '../../store/settingsDialog';
 import { useWorkspace } from '../../store/workspace';
 import { SymbolIcon } from '../SymbolIcon';
 
@@ -194,6 +196,11 @@ export function useEverywhereRows(
     );
     const open = (path: string, line?: number, column?: number) => () =>
       goToFile(activeId, path, line ? { line, column: column ?? 1 } : undefined);
+    // A setting: its section of the Settings window, the setting scrolled to (issue #71).
+    const openSetting = (section: string, label: string) => () => {
+      useSettingsDialog.getState().show(section as SettingsSection);
+      revealSetting(label);
+    };
 
     const fromRecent = (r: RecentItem & { labelMatches?: number[] }): EverywhereItem => ({
       ...r,
@@ -204,6 +211,8 @@ export function useEverywhereRows(
           <SymbolIcon kind={r.symbolKind ?? 13} />
         ) : r.kind === 'text' ? (
           <TextSearch size={15} />
+        ) : r.kind === 'setting' ? (
+          <Settings size={15} />
         ) : (
           <Zap size={15} />
         ),
@@ -211,7 +220,9 @@ export function useEverywhereRows(
       run:
         r.kind === 'action'
           ? () => void runCommand(r.key)
-          : open(r.path ?? r.key, r.line, r.column),
+          : r.kind === 'setting'
+            ? openSetting(r.path ?? 'general', r.label)
+            : open(r.path ?? r.key, r.line, r.column),
     });
 
     const fileItems = (): EverywhereItem[] => {
@@ -290,6 +301,21 @@ export function useEverywhereRows(
         recent,
       );
 
+    const settingItems = (): EverywhereItem[] =>
+      recentFirst(
+        searchSettings(text, t).map(({ entry, label, hint, labelMatches }): EverywhereItem => ({
+          kind: 'setting',
+          key: entry.title,
+          label,
+          labelMatches,
+          hint,
+          icon: <Settings size={15} />,
+          recent: { kind: 'setting', key: entry.title, label, hint, path: entry.section },
+          run: openSetting(entry.section, label),
+        })),
+        recent,
+      );
+
     const textItems = (): EverywhereItem[] =>
       textRows(found?.files ?? [], TEXT_LIMIT).map((r): EverywhereItem => {
         const key = `${r.path}:${r.line}:${r.column}`;
@@ -326,6 +352,7 @@ export function useEverywhereRows(
         files: fileItems,
         symbols: () => symbolItems((s) => !isType(s)),
         actions: actionItems,
+        settings: settingItems,
       };
       rows = ALL_SECTIONS.flatMap(({ tab: section, limit }) => {
         const list = lists[section]().slice(0, limit);
@@ -343,7 +370,9 @@ export function useEverywhereRows(
               ? symbolItems(() => true)
               : tab === 'actions'
                 ? actionItems()
-                : textItems(),
+                : tab === 'settings'
+                  ? settingItems()
+                  : textItems(),
       );
     return { rows, pending, filesMs: files && files.query === text ? files.ms : null };
   }, [

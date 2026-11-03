@@ -23,10 +23,20 @@ import {
   useEditors,
   type TextFormatStatus,
 } from '../store/editors';
-import { useSettings } from '../store/settings';
+import { useSettings, type MinimapSettings } from '../store/settings';
 import { recordJump } from '../store/navigationHistory';
+import { setDocumentPort } from '../store/documents';
+import { saveSoon, setViewStatePort, takeViewState } from '../store/editorSession';
+import { languageOverride, useLanguageOverrides } from '../store/languageOverrides';
+import { absolutePath } from '../lib/editorActions';
 import { onFilesChanged } from '../store/fsWatch';
-import { detectLanguage, languageOfFence, PLAIN_TEXT, type LanguageDef } from './languages';
+import {
+  detectLanguage,
+  languageById,
+  languageOfFence,
+  PLAIN_TEXT,
+  type LanguageDef,
+} from './languages';
 import {
   attachDocument,
   detachDocument,
@@ -94,6 +104,8 @@ interface Entry {
   savedVersion: number;
   dirty: boolean;
   viewState: monaco.editor.ICodeEditorViewState | null;
+  /** First line of the text when opened (shebang: the detected language). */
+  firstLine: string;
   /** Fingerprint of the text last read from or written to the disk (`hashText`). */
   diskHash: number;
   /** Fingerprint of the disk text that raised the "changed on disk" notice. */
@@ -114,6 +126,52 @@ const entries = new Map<string, Entry>();
 const loading = new Map<string, Promise<Entry>>();
 const keyOf = (tabId: string, path: string) => `${tabId}\n${path}`;
 
+/** Language of a file: chosen by hand for it or its extension (issue #71), else detected. */
+function languageOf(root: string, path: string, firstLine: string): LanguageDef {
+  const chosen = languageOverride(useLanguageOverrides.getState(), absolutePath(root, path));
+  return chosen ? languageById(chosen) : detectLanguage(path, firstLine);
+}
+
+/** Views to tell when a document's language changes (status bar, suggestions). */
+const languageListeners = new Set<(entry: Entry) => void>();
+
+/** Changes the language of a loaded document: highlighting, rules, language server. */
+function setLanguage(entry: Entry, language: LanguageDef) {
+  if (entry.model.isDisposed() || entry.info.language.id === language.id) return;
+  detachDocument(entry.model);
+  for (const owner of ['lsp', 'lsp-angular']) monaco.editor.setModelMarkers(entry.model, owner, []);
+  monaco.editor.setModelLanguage(entry.model, language.id);
+  entry.info.language = language;
+  applyRules(entry);
+  void attachDocument(entry.tabId, entry.root, entry.path, entry.model);
+  languageListeners.forEach((listener) => listener(entry));
+}
+
+// A language chosen in the status bar or the palette: the open documents follow at once.
+useLanguageOverrides.subscribe(() => {
+  for (const entry of entries.values())
+    if (!entry.info.tooLarge)
+      setLanguage(entry, languageOf(entry.root, entry.path, entry.firstLine));
+});
+
+/** Language of a loaded document (`undefined`: not loaded), for the language picker. */
+export const documentLanguage = (tabId: string, path: string) =>
+  entries.get(keyOf(tabId, path))?.info.language;
+
+/** Views alive, to collect the view state of the documents they show. */
+const liveViews = new Set<() => void>();
+
+// View states of the loaded documents, saved with the open editors (store/editorSession.ts).
+setViewStatePort({
+  collect(tabId) {
+    liveViews.forEach((flush) => flush());
+    const out: Record<string, unknown> = {};
+    for (const entry of entries.values())
+      if (entry.tabId === tabId && entry.viewState) out[entry.path] = entry.viewState;
+    return out;
+  },
+});
+
 registerLanguages();
 
 /**
@@ -130,7 +188,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       const file = await backend.readFile(...onDisk(root, path));
       const tooLarge = !!file.tooLarge;
       const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);
-      const language = tooLarge ? PLAIN_TEXT : detectLanguage(path, firstLine);
+      const language = tooLarge ? PLAIN_TEXT : languageOf(root, path, firstLine);
       // A URI per tab and path: the same file in two main tabs gets two models.
       const uri = monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` });
       // A file shown in a references peek before being opened: its read-only model goes.
@@ -145,7 +203,9 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         info: { language, tooLarge, encoding: file.encoding, size: file.text.length },
         savedVersion: model.getAlternativeVersionId(),
         dirty: false,
-        viewState: null,
+        // Cursor and scroll of the last session (open editors restored, issue #71).
+        viewState: (takeViewState(tabId, path) as monaco.editor.ICodeEditorViewState) ?? null,
+        firstLine,
         diskHash: hashText(file.text),
         diskCheck: 0,
         syncing: false,
@@ -294,6 +354,32 @@ function chooseIndent(entry: Entry, indent: Indent, detected = false) {
   entry.model.updateOptions(indent);
   formatChanged(entry);
 }
+
+// Loaded documents for replace in files (issue #71): their text, and edits as one undo step.
+setDocumentPort({
+  text: (tabId, path) => documentText(tabId, path),
+  edit(tabId, path, edits) {
+    const entry = entryOf(tabId, path);
+    if (!entry || entry.info.tooLarge) return null;
+    const { model } = entry;
+    model.pushStackElement();
+    model.pushEditOperations(
+      [],
+      edits.map((e) => ({
+        range: new monaco.Range(e.line, e.column, e.endLine, e.endColumn),
+        text: e.text,
+      })),
+      () => null,
+    );
+    model.pushStackElement();
+    const version = model.getAlternativeVersionId();
+    return () => {
+      if (model.isDisposed() || model.getAlternativeVersionId() !== version) return false;
+      void model.undo();
+      return true;
+    };
+  },
+});
 
 /** The status bar's actions on a loaded document (store/editors.ts). */
 setTextFormatPort({
@@ -491,6 +577,8 @@ export interface ViewOptions {
   invisibleCharacters: boolean;
   indentGuides: IndentGuides;
   rulers: readonly number[];
+  /** Minimap (issue #71): shown, side and size. */
+  minimap: MinimapSettings;
 }
 
 /** Monaco options of the hidden symbols. */
@@ -518,6 +606,13 @@ const symbolOptions = (
           : false,
   },
   rulers: [...options.rulers],
+  minimap: {
+    enabled: options.minimap.enabled,
+    side: options.minimap.side,
+    size: options.minimap.size,
+    renderCharacters: false,
+    maxColumn: 100,
+  },
 });
 
 /** An editor view: one per editor area, showing one document at a time. */
@@ -546,6 +641,12 @@ export interface EditorView {
   dispose(): void;
 }
 
+/** Suggestions as you type: only for a document a language server serves. */
+const suggestionsOf = (entry: Entry): monaco.editor.IEditorOptions['quickSuggestions'] =>
+  !entry.info.tooLarge && (LSP_LANGUAGES.has(entry.info.language.id) || isServed(entry.model))
+    ? { other: 'on', comments: 'off', strings: 'off' }
+    : false;
+
 /** Creates the editor in a container (its size follows the container). */
 export function createView(container: HTMLElement, options: ViewOptions): EditorView {
   const editor = monaco.editor.create(container, {
@@ -556,7 +657,6 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     fontLigatures: true,
     smoothScrolling: options.animations,
     cursorSmoothCaretAnimation: options.animations ? 'explicit' : 'off',
-    minimap: { enabled: true, renderCharacters: false, maxColumn: 100 },
     stickyScroll: { enabled: true },
     bracketPairColorization: { enabled: true },
     ...symbolOptions(options),
@@ -578,6 +678,17 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   installTestLenses();
   installMarkdownEditing(editor);
   let current: Entry | undefined;
+  // This view's own cursor and scroll per document (two groups showing a file keep theirs);
+  // `entry.viewState` is the last one of any view, and the restored one at first.
+  const own = new WeakMap<Entry, monaco.editor.ICodeEditorViewState>();
+  const keepState = () => {
+    if (!current || current.model.isDisposed()) return;
+    const state = editor.saveViewState();
+    if (!state) return;
+    own.set(current, state);
+    current.viewState = state;
+  };
+  liveViews.add(keepState);
 
   // Status bar: position and selection, at most once per frame.
   let frame = 0;
@@ -600,7 +711,12 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(publish);
   };
-  editor.onDidChangeCursorSelection(schedule);
+  editor.onDidChangeCursorSelection(() => {
+    schedule();
+    // The cursor of the open editors, saved after a pause (store/editorSession.ts).
+    saveSoon();
+  });
+  editor.onDidScrollChange((e) => e.scrollTopChanged && saveSoon());
 
   // Status bar: indentation, line ends and encoding of the shown document (issue #63), when it
   // is shown and when they change (never on a keystroke).
@@ -610,6 +726,18 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   };
   formatListeners.add(publishFormat);
   editor.onDidChangeModelOptions(() => publishFormat());
+  // Editor groups (issue #71): the focused view publishes its document to the status bar.
+  editor.onDidFocusEditorText(() => {
+    publishFormat();
+    schedule();
+  });
+  // Its document's language changed (status bar, palette): suggestions and status follow.
+  const onLanguage = (entry: Entry) => {
+    if (entry !== current) return;
+    editor.updateOptions({ quickSuggestions: suggestionsOf(entry) });
+    schedule();
+  };
+  languageListeners.add(onLanguage);
 
   // Navigation history (issue #41): a jump of more lines than `NEAR_LINES` that the user did
   // not type (go to definition in the file, go to line or symbol, a click far away) records
@@ -670,20 +798,18 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     show(tabId, path) {
       const entry = entries.get(keyOf(tabId, path));
       if (!entry || entry === current) return;
-      if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
+      keepState();
       current = entry;
       // Another document: its first cursor position is not a jump (opening records it).
       last = null;
-      const lsp =
-        !entry.info.tooLarge &&
-        (LSP_LANGUAGES.has(entry.info.language.id) || isServed(entry.model));
       editor.updateOptions({
         readOnly: entry.info.tooLarge,
         ariaLabel: path.split('/').pop() ?? path,
-        quickSuggestions: lsp ? { other: 'on', comments: 'off', strings: 'off' } : false,
+        quickSuggestions: suggestionsOf(entry),
       });
       editor.setModel(entry.model);
-      if (entry.viewState) editor.restoreViewState(entry.viewState);
+      const state = own.get(entry) ?? entry.viewState;
+      if (state) editor.restoreViewState(state);
       publishFormat();
       schedule();
       scheduleViewport();
@@ -736,7 +862,9 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     dispose() {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(viewportFrame);
-      if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
+      keepState();
+      liveViews.delete(keepState);
+      languageListeners.delete(onLanguage);
       formatListeners.delete(publishFormat);
       if (current) setTextFormat(current.tabId, null);
       editor.dispose();

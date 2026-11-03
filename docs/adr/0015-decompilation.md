@@ -1,0 +1,64 @@
+# 0015. Decompilation
+
+- Status: **accepted** (2026-11-03, author)
+- Specification: §12 (was v2: decompilation)
+- Part 2 plan: [section 4.4](../part2-plan.md#44-decompilation); covers **decisions 11 and 12** of
+  [section 10](../part2-plan.md#10-open-decisions-all-areas)
+- Milestones: P2-M1 (decompiled sources), P2-M8 (assembly explorer, debugger frames)
+
+## Context
+
+Go to definition on a NuGet or framework type ends nowhere today: Baku answers `false` to Roslyn
+LS's `navigation.dotnet_navigate_to_decompiled_sources` (`crates/baku-core/src/lsp/roslyn.rs`),
+although the server already decompiles (metadata as source, with ICSharpCode.Decompiler). An
+assembly explorer and decompiled debugger frames need the decompiler as a library.
+
+## Decision
+
+### MVP through Roslyn LS (decision 11)
+
+- `navigation.dotnet_navigate_to_decompiled_sources` is turned on behind a setting. The returned
+  location (a file in Roslyn's `MetadataAsSource` folder) opens as a **read-only document**
+  outside the workspace, with a banner "Decompiled from `X.dll` x.y.z"; navigation and find
+  usages inside it work as far as Roslyn allows. Embedded sources of a PDB are local and shown.
+- A **notice on first use** says that the user is responsible for the right to decompile a
+  third-party assembly; then it is a setting.
+
+### SourceLink (decision 12)
+
+`navigation.dotnet_navigate_to_source_link_and_embedded_sources` downloads sources from the
+repository named by the PDB (GitHub and others): a network feature, **opt-in**, off by default.
+
+### Next and full
+
+- An **ICSharpCode.Decompiler plugin** in its own `AssemblyLoadContext` (the host is settled by
+  P2-M8's first issue, ADR 0012): `decompile/type`, `decompile/member`, `decompile/il`,
+  `assembly/tree`, `assembly/search`, `project/save`. Reference resolution reuses the .NET
+  Framework reference assemblies Baku already downloads (#37).
+- Debugger frames without source (netcoredbg) show the decompiled method, read-only.
+- **Breakpoints in decompiled code** need a generated portable PDB and netcoredbg loading it from
+  a path Baku chooses: a **spike first**, no promise before it (section 4.4, open decision 3).
+
+## Alternatives rejected
+
+- **ICSharpCode.Decompiler directly for the MVP**: the language server already does it; the MVP is
+  one switch and a read-only document.
+- **ilspycmd** (MIT): one process per request and no tree.
+- **Never download SourceLink sources**: they are the original code, better than decompiled
+  code, when the user accepts the network call.
+
+## Consequences
+
+- MVP size S. The read-only document type outside the workspace serves later views
+  (assembly explorer, decompiled frames).
+- No platform limit of its own: the decompiler is managed and decompiles .NET Framework
+  assemblies on any OS; the MVP needs Roslyn LS, so a .NET 10 runtime as today.
+
+## Licences
+
+- Roslyn Language Server **5.13.0-1.26514.10** (MIT): already downloaded on first use; its bundled
+  ICSharpCode.Decompiler is verified and listed in `licenses.md` as part of it before the MVP.
+- ICSharpCode.Decompiler **11.2.0.10050** (MIT, ILSpy; netstandard2.0, depends on
+  System.Reflection.Metadata and System.Collections.Immutable 9.0.0, MIT): bundled as a plugin.
+- **Excluded**: dnSpy (**GPL-3.0**, copyleft) and JetBrains dotPeek (proprietary). No code from
+  either is read or copied.

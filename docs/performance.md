@@ -658,6 +658,41 @@ cancelled while paused: the session stops and no process of the package is left.
 A normal (not debugged) run of the same package takes about 0.8 s (issue #45): the debugger
 adds about 0.8 s before the first test, mostly js-debug attaching to the two processes.
 
+### Angular's test builders (issue #48)
+
+```bash
+# Network (Angular CLI, npm install), Node.js, Chrome for Karma, js-debug for the debug parts:
+CHROME_PATH=/path/to/chrome BAKU_TOOLS_DIR=/tmp/baku-tools \
+  cargo test -p baku-core --test angular_tests -- --ignored --nocapture --test-threads 1
+```
+
+`crates/baku-core/tests/angular_tests.rs` makes the apps with `ng new --defaults` (`--minimal`
+has no test runner), installs them, adds a spec with a failing test, then runs everything
+through the engine's commands. Vitest: Angular 22.2 (`@angular/build:unit-test`, Vitest 5);
+Karma: Angular 20.3 (`@angular/build:karma`, Karma 6.4) in the Playwright Chromium 153.
+
+2026-11-03, same VM, js-debug 1.140.0, Node.js 22.23.4, fresh apps; one run each (the runs
+while developing were within 0.5 s of these):
+
+| Step                                                                         | Time            |
+| ---------------------------------------------------------------------------- | --------------- |
+| `ng new` (Angular 22 / 20, without installing)                               | 6.4 s / 1.5 s   |
+| `npm install` (Angular 22 / 20)                                              | 14.4 s / 22.3 s |
+| Discovery (the builder read in `angular.json`, 2 spec files)                 | 4–5 ms          |
+| `ng test` (Vitest under the builder), 4 tests, JSON report                   | 4.6–5.0 s       |
+| `ng test` of one test (`--include`, `--filter`)                              | 3.3–3.6 s       |
+| Debugged `ng test`: breakpoint in the `.spec.ts` file hit, from the start    | 5.6–6.3 s       |
+| Debugged `ng test` to its end (stop held 5.5 s)                              | 11.2–11.9 s     |
+| `ng test` (Karma, headless Chrome), 4 tests                                  | 4.3–4.7 s       |
+| Debugged Karma: `server started at` printed (`--no-browsers`)                | 2.9–3.0 s       |
+| Debugged Karma: Chrome launched by js-debug → breakpoint in the spec hit     | 1.6–1.8 s       |
+| Debugged Karma to its end (stop held 35 s, past the 30 s inactivity timeout) | 40.0 s          |
+
+Most of a run is the builder's bundle (about 2 s) and Vitest's or Karma's start; the debugger
+adds about 1.5 s for Vitest (js-debug attaching to `ng` and to Vitest's worker). On an Angular
+19 app (`@angular-devkit/build-angular:karma`, webpack), Karma's start takes 12 s (webpack
+build), the breakpoint is hit 2.7 s after Chrome's launch.
+
 ## Diagrams (issue #54)
 
 ```bash

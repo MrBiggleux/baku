@@ -1,9 +1,11 @@
 /*
- * Demo engine: unit tests (issues #45, #47). Contoso.Shop has an xUnit project (OrderTests,
+ * Demo engine: unit tests (issues #45, #47, #48). Contoso.Shop has an xUnit project (OrderTests,
  * ProductTests: a failure with its stack, a theory with two cases, a skipped test) and the
- * Vitest specs of its Angular front-end; Fabrikam.Logging an F# xUnit test. The tests are found
- * in the demo files (their lines follow the text, as the engine's scan does), runs print what
- * `dotnet test` and `vitest run` print and end with a simulated report. A debugged Vitest run
+ * Vitest specs of its Angular front-end; its attached back-office (`contoso-ui`) is an Angular
+ * 21 app whose specs run through `ng test` (`@angular/build:unit-test`, Vitest under the
+ * builder); Fabrikam.Logging an F# xUnit test. The tests are found in the demo files (their
+ * lines follow the text, as the engine's scan does), runs print what `dotnet test`, `vitest
+ * run` and `ng test` print and end with a simulated report. A debugged Vitest run
  * goes to the simulated js-debug (demoJsDebug.ts), which prints the same lines through
  * `demoVitestOutput`. Nothing is ever run.
  */
@@ -24,6 +26,7 @@ import { addDemoSimulation, demoLine, type DemoSimulation, type DemoStep } from 
 const RED = 1;
 const GREEN = 2;
 const YELLOW = 3;
+const MAGENTA = 5;
 const CYAN = 6;
 const GREY = 8;
 
@@ -53,6 +56,27 @@ const PROJECTS: Record<string, (Omit<TestProject, 'tests'> & { files: string[] }
       dir: 'src/shop-web',
       manager: 'npm',
       files: ['src/shop-web/src/app/orders/orders.service.spec.ts'],
+    },
+  ],
+  '/demo/contoso-ui': [
+    {
+      id: 'vitest:package.json',
+      name: 'contoso-ui',
+      framework: 'vitest',
+      platform: 'node',
+      path: 'package.json',
+      dir: '',
+      manager: 'npm',
+      angular: {
+        project: 'contoso-ui',
+        builder: 'unit-test',
+        sourceRoot: 'src',
+        version: '21.0.3',
+      },
+      files: [
+        'src/app/products/product-list.component.spec.ts',
+        'src/app/products/products.service.spec.ts',
+      ],
     },
   ],
   '/demo/fabrikam-logging': [
@@ -102,9 +126,12 @@ function dotnetTests(text: string, file: string): TestCase[] {
   return tests;
 }
 
+/** `file` relative to a project's folder (`''`: the root). */
+const inFolder = (file: string, dir: string) => (dir ? file.slice(dir.length + 1) : file);
+
 /** Tests of a Vitest demo spec: `describe` and `it` / `it.skip` with a literal title. */
 function specTests(text: string, file: string, dir: string): TestCase[] {
-  const inside = file.slice(dir.length + 1);
+  const inside = inFolder(file, dir);
   const tests: TestCase[] = [];
   const suites: { title: string; indent: number }[] = [];
   text.split('\n').forEach((line, index) => {
@@ -272,34 +299,56 @@ function dotnetSimulation(run: PlannedRun, root: string): DemoSimulation {
   return { steps, exit: failed.length ? 1 : 0 };
 }
 
-/** What `vitest run` prints: its header, then the results once the file ran. */
+/**
+ * What `vitest run` prints (`ng test`: the builder's bundle first, the project's name before
+ * each file): its header, then the results once the files ran.
+ */
 function vitestOutput(run: PlannedRun, root: string) {
   const { request, tests } = run;
+  const angular = request.project.angular;
   const skipped = tests.filter((t) => t.skip).length;
   const passed = tests.length - skipped;
   const files = [...new Set(tests.map((t) => t.suite[0]))];
+  const folder = request.project.dir ? `${root}/${request.project.dir}` : root;
+  const bundle = angular
+    ? [
+        plain('Initial chunk files                            | Names    |  Raw size'),
+        plain('spec-app-products-product-list.component.spec.js | -      |  21.37 kB'),
+        plain('spec-app-products-products.service.spec.js     | -        |  18.42 kB'),
+        plain(''),
+        demoLine([
+          'Application bundle generation complete. ',
+          { text: '[1.874 seconds]', fg: GREY },
+        ]),
+        plain(''),
+      ]
+    : [];
   const header = [
+    ...bundle,
     demoLine([
       { text: ' RUN ', fg: CYAN, bold: true },
       ' ',
-      { text: 'v3.2.4', fg: CYAN },
+      { text: angular ? 'v4.0.8' : 'v3.2.4', fg: CYAN },
       ' ',
-      { text: `${root}/${request.project.dir}`, fg: GREY },
+      { text: folder, fg: GREY },
     ]),
     plain(''),
   ];
   const results = [
-    ...files.map((file) =>
-      demoLine([
+    ...files.map((file) => {
+      const inFile = tests.filter((t) => t.suite[0] === file);
+      const skippedInFile = inFile.filter((t) => t.skip).length;
+      return demoLine([
         { text: ' ✓', fg: GREEN },
+        ...(angular ? [' ', { text: ` ${angular.project} `, fg: MAGENTA, bold: true }] : []),
         ` ${file} `,
         {
-          text: `(${tests.length} test${tests.length === 1 ? '' : 's'}${skipped ? ` | ${skipped} skipped` : ''})`,
+          text: `(${inFile.length} test${inFile.length === 1 ? '' : 's'}${skippedInFile ? ` | ${skippedInFile} skipped` : ''})`,
           fg: GREY,
         },
         ' 41ms',
-      ]),
-    ),
+      ]);
+    }),
     plain(''),
     demoLine([
       { text: ' Test Files ', dim: true },
@@ -339,7 +388,7 @@ export function demoVitestOutput(spec: { cwd: string; env?: Record<string, strin
 }
 
 const rootOf = (run: PlannedRun, cwd: string) =>
-  cwd.slice(0, cwd.length - run.request.project.dir.length - 1);
+  run.request.project.dir ? cwd.slice(0, cwd.length - run.request.project.dir.length - 1) : cwd;
 
 addDemoSimulation((spec: ProcessSpec) => {
   const key = spec.env?.BAKU_DEMO_TESTS;
@@ -370,9 +419,23 @@ async function command(root: string, request: TestRunRequest): Promise<TestComma
     report: { results: resultsOf(tests), found: true, othersPassed: false },
   });
   const dotnet = project.platform !== 'node';
-  const files = [...new Set(request.tests.map((t) => t.file.slice(project.dir.length + 1)))];
-  // As the engine builds them (testing/command.rs), a debug run in one worker without timeouts.
-  const vitest = [
+  const files = [...new Set(request.tests.map((t) => inFolder(t.file, project.dir)))];
+  const cwd = project.dir ? `${root}/${project.dir}` : root;
+  const angular = project.angular;
+  // As the engine builds them (testing/command.rs), a debug run in one worker without timeouts
+  // (`ng test`: a runner config of Baku's).
+  const ng = angular && [
+    'test',
+    angular.project,
+    '--watch=false',
+    '--no-progress',
+    '--reporters=default',
+    '--reporters=json',
+    `--output-file=${resultsDir}/vitest.json`,
+    ...files.flatMap((file) => ['--include', file.replace(`${angular.sourceRoot}/`, '')]),
+    ...(request.debug ? [`--runner-config=${resultsDir}/baku-vitest.config.mjs`] : []),
+  ];
+  const vitest = ng || [
     'run',
     ...files,
     '--reporter=default',
@@ -381,11 +444,11 @@ async function command(root: string, request: TestRunRequest): Promise<TestComma
     ...(request.debug ? ['--no-file-parallelism', '--testTimeout=0', '--hookTimeout=0'] : []),
   ];
   const spec: ProcessSpec = {
-    program: dotnet ? 'dotnet' : `${root}/${project.dir}/node_modules/.bin/vitest`,
+    program: dotnet ? 'dotnet' : `${cwd}/node_modules/.bin/${angular ? 'ng' : 'vitest'}`,
     args: dotnet
       ? ['test', `${root}/${project.path}`, '--logger', 'trx', '--results-directory', resultsDir]
       : vitest,
-    cwd: `${root}/${project.dir}`,
+    cwd,
     env: {
       BAKU_DEMO_TESTS: resultsDir,
       ...(dotnet ? {} : { FORCE_COLOR: '1', CI: '1' }),

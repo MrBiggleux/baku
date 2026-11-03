@@ -5,13 +5,15 @@
 //!   the package references the workspace host evaluated): `IsTestProject`,
 //!   `Microsoft.NET.Test.Sdk`, `xunit*`, `NUnit*`, `MSTest*`. JavaScript / TypeScript packages
 //!   from the `package.json` files the Tasks panel lists (Vitest, Jest, Karma for Angular,
-//!   Playwright Test) and their config files. Their tests come from a light scan of the
+//!   Playwright Test) and their config files; an Angular workspace's test builders
+//!   (`angular.json`, Nx `project.json`) decide for its projects. Their tests come from a light scan of the
 //!   sources ([`scan`]: test attributes in C# and F#, `describe` / `it` / `test` in JS / TS),
 //!   cached per file ([`DiscoveryCache`]); after a build, `--list-tests` adds what the sources
 //!   do not show ([`listing`]).
 //! - **Runs** ([`command`]): `dotnet test` with the TRX logger (VSTest), the test application
 //!   with its TRX report (Microsoft.Testing.Platform), the JSON reporters of Vitest, Jest and
-//!   Playwright, `ng test` for Karma. The process itself is [`crate::process`]'s.
+//!   Playwright, `ng test` for Karma and for Angular's `@angular/build:unit-test` builder
+//!   (Vitest under the builder, issue #48). The process itself is [`crate::process`]'s.
 //! - **Results** ([`report`]): TRX, Jest-style JSON (Vitest, Jest), Playwright JSON, and the
 //!   output of Karma's progress reporter.
 
@@ -105,8 +107,57 @@ pub struct TestProject {
     pub dir: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub manager: Option<PackageManager>,
+    /// The Angular project whose `test` target runs the tests (issue #48): the run goes
+    /// through `ng test <project>` (or `nx test`), with the builder's own options.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angular: Option<AngularTarget>,
     #[serde(default)]
     pub tests: Vec<TestCase>,
+}
+
+/// Test builder of an Angular project's `test` target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AngularBuilder {
+    /// `@angular/build:unit-test` (Angular 20 experimental, 21+): Vitest by default, or Karma
+    /// (`runner: "karma"`).
+    UnitTest,
+    /// `@angular/build:karma` (esbuild, Angular 19+ default from 20).
+    Karma,
+    /// `@angular-devkit/build-angular:karma` (webpack, or esbuild with `builderMode`).
+    DevkitKarma,
+}
+
+/// The Angular project (`angular.json`, or an Nx `project.json`) whose `test` target runs the
+/// tests of a [`TestProject`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AngularTarget {
+    /// Name of the Angular project (`ng test <project>`).
+    pub project: String,
+    pub builder: AngularBuilder,
+    /// Its `sourceRoot`, relative to the package folder (the builders' `include` is relative to
+    /// it; the tests are looked for under it); `''`: the package folder.
+    #[serde(default)]
+    pub source_root: String,
+    /// Version of the builder's package (`@angular/build` or `@angular-devkit/build-angular`):
+    /// the installed one, else the range of `package.json` (`^21.0.0` → `21.0.0`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// The runner's own configuration file (Vitest's `runnerConfig`, Karma's `karmaConfig`),
+    /// relative to the package folder: a debug run builds its configuration on top of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
+    /// Run by Nx (`nx test <project>`, a `project.json` target) rather than the Angular CLI.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nx: bool,
+}
+
+impl AngularTarget {
+    /// Major version of the builder (`None` when unknown).
+    pub fn major(&self) -> Option<u32> {
+        self.version.as_deref()?.split('.').next()?.parse().ok()
+    }
 }
 
 /// A .NET project of the workspace, with what the workspace host knows of it.

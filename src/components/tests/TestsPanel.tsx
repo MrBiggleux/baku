@@ -571,7 +571,12 @@ const TestRowView = memo(function TestRowView({
       </span>
       <StatusIcon status={status} />
       <span className="test-label ellipsis">{row.label}</span>
-      {row.framework && <span className="tasks-badge">{FRAMEWORKS[row.framework]}</span>}
+      {row.framework && (
+        <span className="tasks-badge">
+          {FRAMEWORKS[row.framework]}
+          {row.ngTest ? ' · ng test' : ''}
+        </span>
+      )}
       {summary && <span className={`test-total${row.failed ? ' failed' : ''}`}>{summary}</span>}
       <span className="grow" />
       {row.durationMs !== undefined && status !== 'running' && status !== 'queued' && (
