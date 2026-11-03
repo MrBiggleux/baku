@@ -147,7 +147,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Dependencies (MSBuild)' },
         {
           type: 'p',
-          text: 'Projects appear at once; a moment later, MSBuild (the one of the installed **.NET SDK**) evaluates them in the background. Each expanded C#, F# or Visual Basic project then shows a **Dependencies** node: its **frameworks**, its NuGet **packages** with their versions (including those of `Directory.Packages.props`) and the **projects** it references. The target framework also appears, discreetly, after the project name.',
+          text: 'Projects appear at once; a moment later, MSBuild (the one of the installed **.NET SDK**) evaluates them in the background. Each expanded C#, F# or Visual Basic project then shows a **Dependencies** node: its **frameworks**, its NuGet **packages** with their versions (including those of `Directory.Packages.props`) the **projects** it references and its **assemblies** (`.dll` files and COM references of classic projects). The target framework also appears, discreetly, after the project name.',
         },
         {
           type: 'tip',
@@ -256,7 +256,7 @@ export const en: HelpContent = {
       summary:
         'Properties of a project (as in Rider), and editing the solution: projects, solution folders, items.',
       keywords:
-        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
+        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references reference dll assembly hintpath com cycle solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
       blocks: [
         {
           type: 'p',
@@ -279,6 +279,17 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'Saving writes the value where it is defined: in `Directory.Build.props`, it changes for every project below it. The **Write in the project** button keeps it for this project only. Files keep their formatting and comments; classic projects (without SDK, with `packages.config`) are edited too.',
+        },
+        { type: 'h', text: 'References' },
+        {
+          type: 'list',
+          items: [
+            'Right click on a project, **Add reference**, or on its **Dependencies** node or one of its groups: **Add NuGet package…** opens the [NuGet manager](#nuget) on the project, Browse tab.',
+            '**Add project reference…**: tick one or several projects of the solution. A project that would close a circular dependency (the chain is shown) or whose target frameworks do not suit the project’s (`net48` cannot reference `net8.0`) cannot be ticked, with the reason.',
+            '**Add assembly / file reference…**: a `.dll` (or `.exe`, `.winmd`) of the repository, suggested as you type, or found with **Browse…**; the project gets a `Reference` with a `HintPath` relative to it. COM references of classic projects are shown and removed, not added.',
+            '**Remove reference** on a referenced project or assembly, after a confirmation; **Remove** on a package (see [NuGet](#nuget)).',
+            'Baku writes the project file with its formatting kept, then restores the packages (Output panel) and evaluates the projects again. In the palette ({key:commandPalette}): “Project: add project reference…”, “Project: add assembly reference…”.',
+          ],
         },
         { type: 'h', text: 'Editing the solution' },
         {

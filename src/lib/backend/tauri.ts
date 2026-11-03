@@ -168,7 +168,9 @@ export const tauriBackend: Backend = {
       filters:
         kind === 'project'
           ? [{ name: 'Project', extensions: ['csproj', 'fsproj', 'vbproj', 'esproj', 'proj'] }]
-          : undefined,
+          : kind === 'assembly'
+            ? [{ name: 'Assembly', extensions: ['dll', 'exe', 'winmd'] }]
+            : undefined,
     });
     if (!picked) return null;
     return Array.isArray(picked) ? picked : [picked];

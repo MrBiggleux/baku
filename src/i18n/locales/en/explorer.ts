@@ -133,6 +133,7 @@ export const explorer: Messages['explorer'] = {
     frameworks: 'Frameworks',
     packages: 'Packages',
     projects: 'Projects',
+    assemblies: 'Assemblies',
     unavailable: 'MSBuild evaluation unavailable',
   },
   dotnet: {

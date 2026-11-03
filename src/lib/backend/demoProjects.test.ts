@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_WORKSPACES } from './demoData';
+import { demoEvaluateProjects } from './demoDotnet';
 import { demoContent } from './demoFs';
-import { demoEditSolution, demoProjectProperties, demoSetProjectProperties } from './demoProjects';
+import {
+  demoAssemblies,
+  demoEditSolution,
+  demoProjectProperties,
+  demoSetProjectProperties,
+} from './demoProjects';
 
 const SHOP = '/demo/contoso-shop/Contoso.Shop.sln';
 const ROOT = '/demo/contoso-shop';
@@ -46,6 +52,37 @@ describe('demo properties and solution editing', () => {
     expect((await demoContent(ROOT, 'Directory.Build.props'))!).toContain(
       '<LangVersion>latest</LangVersion>',
     );
+  });
+
+  it('adds and removes assembly references by HintPath (issue #65)', async () => {
+    const infrastructure = 'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj';
+    const edit = { changes: [], addReferences: [], removeReferences: [] };
+    await demoSetProjectProperties(SHOP, infrastructure, {
+      ...edit,
+      addAssemblies: [`${ROOT}/lib/Contoso.Legacy.Pricing.dll`, '../../lib/Northwind.Barcodes.dll'],
+    });
+    let text = (await demoContent(ROOT, infrastructure))!;
+    expect(text).toContain(
+      '<Reference Include="Contoso.Legacy.Pricing">\n      <HintPath>..\\..\\lib\\Contoso.Legacy.Pricing.dll</HintPath>\n    </Reference>',
+    );
+    expect(demoAssemblies(text).map((a) => [a.include, a.hintPath])).toEqual([
+      ['Contoso.Legacy.Pricing', '../../lib/Contoso.Legacy.Pricing.dll'],
+      ['Northwind.Barcodes', '../../lib/Northwind.Barcodes.dll'],
+    ]);
+    // The explorer's Dependencies node follows, the frameworks stay.
+    const [evaluated] = (await demoEvaluateProjects('t', SHOP, [infrastructure])).projects;
+    expect(evaluated.assemblyReferences).toHaveLength(2);
+    expect(evaluated.targetFrameworks).toEqual(['net9.0']);
+
+    await demoSetProjectProperties(SHOP, infrastructure, {
+      ...edit,
+      removeAssemblies: ['Northwind.Barcodes'],
+    });
+    text = (await demoContent(ROOT, infrastructure))!;
+    expect(text).not.toContain('Northwind');
+    await expect(
+      demoSetProjectProperties(SHOP, infrastructure, { ...edit, addAssemblies: ['notes.txt'] }),
+    ).rejects.toMatchObject({ code: 'dotnet-host-failed' });
   });
 
   it('changes the solution tree, all or nothing', async () => {

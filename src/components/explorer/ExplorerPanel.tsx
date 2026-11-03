@@ -100,6 +100,7 @@ function rowIcon(row: ExplorerRow): string {
     case 'dep-group':
       return row.group === 'packages' ? 'nuget' : row.group === 'projects' ? 'visualstudio' : 'dll';
     case 'dep-framework':
+    case 'dep-assembly':
       return 'dll';
     case 'dep-package':
       return 'nuget';
@@ -163,6 +164,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
               frameworks: t('explorer.dependencies.frameworks'),
               packages: t('explorer.dependencies.packages'),
               projects: t('explorer.dependencies.projects'),
+              assemblies: t('explorer.dependencies.assemblies'),
               unavailable: t('explorer.dependencies.unavailable'),
             },
           },

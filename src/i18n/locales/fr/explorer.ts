@@ -140,6 +140,7 @@ export const explorer = {
     frameworks: 'Frameworks',
     packages: 'Paquets',
     projects: 'Projets',
+    assemblies: 'Assemblys',
     unavailable: 'Évaluation MSBuild indisponible',
   },
   /** .NET item of the status bar. */

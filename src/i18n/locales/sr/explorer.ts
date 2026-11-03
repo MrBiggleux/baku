@@ -137,6 +137,7 @@ export const explorer: Messages['explorer'] = {
     frameworks: 'Frejmvorci',
     packages: 'Paketi',
     projects: 'Projekti',
+    assemblies: 'Asembliji',
     unavailable: 'MSBuild evaluacija nije dostupna',
   },
   dotnet: {

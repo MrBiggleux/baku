@@ -2054,6 +2054,62 @@ scenarios.indentation = async () => {
   await page.close();
 };
 
+// References from the explorer (issue #65): the "Add reference" submenu of a project, the
+// project picker with its refusals (circular dependency, already referenced), the assembly
+// picker with the workspace's suggestions, then the Assemblies group with its menu.
+scenarios.references = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await page.waitForTimeout(1500);
+  await item('Contoso.Shop.Infrastructure').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ajouter une référence' }).hover();
+  await page.waitForTimeout(400);
+  await page.getByRole('menuitem', { name: 'Ajouter une référence de projet…' }).hover();
+  await page.waitForTimeout(300);
+  await shot(page, 'references-menu-dark');
+  await page.getByRole('menuitem', { name: 'Ajouter une référence de projet…' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page
+    .getByText(/Dépendance circulaire/)
+    .first()
+    .waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'references-project-dark');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await item('Contoso.Shop.Infrastructure').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ajouter une référence' }).hover();
+  await page
+    .getByRole('menuitem', { name: 'Ajouter une référence d’assembly ou de fichier…' })
+    .click();
+  await page.getByRole('dialog').waitFor();
+  const field = page.getByRole('dialog').getByRole('combobox');
+  await field.fill('Pricing');
+  await page
+    .getByRole('option', { name: /Contoso\.Legacy\.Pricing\.dll/ })
+    .click({ timeout: 10000 });
+  await field.fill('Barcodes');
+  await page.getByRole('option', { name: /Northwind\.Barcodes\.dll/ }).click({ timeout: 10000 });
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  await shot(page, 'references-assembly-dark');
+  await page.getByRole('button', { name: 'Ajouter 2 références' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1500);
+  await item('Contoso.Shop.Infrastructure').click();
+  await page.waitForTimeout(300);
+  await item('Dépendances').first().click();
+  await item('Assemblys').first().click();
+  await page.waitForTimeout(300);
+  await item('Northwind.Barcodes').click({ button: 'right' });
+  await page.waitForTimeout(400);
+  await shot(page, 'references-explorer-dark');
+  await page.close();
+};
+
 // Attached folders as roots next to the solution (issue #66): the Solution view with the
 // solution and the attached Angular back-office side by side, then the Files view.
 scenarios['attached-roots'] = async () => {

@@ -32,6 +32,7 @@ import { useActiveTab } from './store/workspace';
 import { NuGetHost } from './components/nuget/NuGetHost';
 import { DiagramHost } from './components/diagrams/DiagramHost';
 import { RetargetHost } from './components/retarget/RetargetHost';
+import { ReferenceHost } from './components/explorer/ReferenceHost';
 // Plugins (issue #53): host loaded once idle, workers on their activation events.
 import { PluginsHost } from './plugins/PluginsHost';
 import { SearchEverywhereHost } from './components/search/SearchEverywhereHost';
@@ -128,6 +129,7 @@ export function App() {
       <NuGetHost />
       <DiagramHost />
       <RetargetHost />
+      <ReferenceHost />
       <PluginsHost />
       <SearchEverywhereHost />
       <PatternHost />

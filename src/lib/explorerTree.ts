@@ -33,10 +33,12 @@ export type RowKind =
   | 'dep-framework'
   | 'dep-package'
   | 'dep-project'
+  // Assembly or COM reference (`Reference`, `COMReference` items, issue #65).
+  | 'dep-assembly'
   | 'dep-note';
 
 /** Groups of the Dependencies node, in display order. */
-export type DependencyGroup = 'frameworks' | 'packages' | 'projects';
+export type DependencyGroup = 'frameworks' | 'packages' | 'projects' | 'assemblies';
 
 export interface ExplorerRow {
   /**
@@ -58,6 +60,12 @@ export interface ExplorerRow {
   detail?: string;
   /** Group of a `dep-group` row. */
   group?: DependencyGroup;
+  /** Project of a row of its Dependencies node (relative to the root): what its menu edits. */
+  project?: string;
+  /** `dep-assembly`: the reference as written (`include`), what removes it. */
+  include?: string;
+  /** `dep-assembly`: written in an imported file, not in the project (not removable here). */
+  imported?: boolean;
   /** Absolute path of a `root` or `attached` row (its tooltip). */
   absolute?: string;
   /** File nested under another one (issue #61): the path of its parent file. */
@@ -121,6 +129,7 @@ function dependencyRows(
     depth,
     expandable: true,
     expanded: open,
+    project: path,
   });
   if (!open) return;
   const project = deps.projects[path];
@@ -163,6 +172,7 @@ function dependencyRows(
         depth: depth + 2,
         expandable: false,
         expanded: false,
+        project: path,
       })),
     ],
     [
@@ -178,6 +188,7 @@ function dependencyRows(
           expanded: false,
           detail: p.version,
           ignored: p.implicit || undefined,
+          project: path,
         })),
     ],
     [
@@ -194,8 +205,29 @@ function dependencyRows(
             expandable: false,
             expanded: false,
             path: target,
+            project: path,
           };
         }),
+    ],
+    [
+      'assemblies',
+      [...(project.assemblyReferences ?? [])]
+        .sort((a, b) => byName(a.include, b.include))
+        .map((reference) => ({
+          key: `da:${path}|${reference.include}`,
+          kind: 'dep-assembly',
+          // The simple name (`Newtonsoft.Json, Version=…` → `Newtonsoft.Json`).
+          label: reference.include.split(',')[0].trim(),
+          depth: depth + 2,
+          expandable: false,
+          expanded: false,
+          // The file of its HintPath, relative to the root (the tooltip).
+          path: reference.hintPath ? joinPath(dir, reference.hintPath) : undefined,
+          detail: reference.com ? 'COM' : undefined,
+          project: path,
+          include: reference.include,
+          imported: !reference.inProject || undefined,
+        })),
     ],
   ];
   for (const [group, items] of groups) {
@@ -211,6 +243,7 @@ function dependencyRows(
       expanded: groupOpen,
       detail: String(items.length),
       group,
+      project: path,
     });
     if (groupOpen) out.push(...items);
   }

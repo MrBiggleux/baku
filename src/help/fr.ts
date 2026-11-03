@@ -148,7 +148,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Dépendances (MSBuild)' },
         {
           type: 'p',
-          text: 'Les projets s’affichent tout de suite ; un instant plus tard, MSBuild (celui du **SDK .NET** installé) les évalue en arrière-plan. Chaque projet C#, F# ou Visual Basic déplié montre alors un nœud **Dépendances** : ses **frameworks**, ses **paquets** NuGet avec leur version (y compris celles de `Directory.Packages.props`) et les **projets** qu’il référence. Le framework cible s’affiche aussi, discret, après le nom du projet.',
+          text: 'Les projets s’affichent tout de suite ; un instant plus tard, MSBuild (celui du **SDK .NET** installé) les évalue en arrière-plan. Chaque projet C#, F# ou Visual Basic déplié montre alors un nœud **Dépendances** : ses **frameworks**, ses **paquets** NuGet avec leur version (y compris celles de `Directory.Packages.props`) les **projets** qu’il référence et ses **assemblys** (fichiers `.dll` et références COM des projets classiques). Le framework cible s’affiche aussi, discret, après le nom du projet.',
         },
         {
           type: 'tip',
@@ -258,7 +258,7 @@ export const fr: HelpContent = {
       summary:
         'Propriétés d’un projet (comme dans Rider), et modification de la solution : projets, dossiers de solution, éléments.',
       keywords:
-        'propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
+        'propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références référence dll assembly hintpath com cycle solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
       blocks: [
         {
           type: 'p',
@@ -281,6 +281,17 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'Enregistrer écrit la valeur là où elle est définie : dans `Directory.Build.props`, elle change pour tous les projets en dessous. Le bouton **Écrire dans le projet** la garde pour ce projet seul. Les fichiers gardent leur mise en forme et leurs commentaires ; les projets classiques (sans SDK, avec `packages.config`) se modifient aussi.',
+        },
+        { type: 'h', text: 'Références' },
+        {
+          type: 'list',
+          items: [
+            'Clic droit sur un projet, **Ajouter une référence**, ou sur son nœud **Dépendances** ou l’un de ses groupes : **Ajouter un paquet NuGet…** ouvre le [gestionnaire NuGet](#nuget) sur le projet, onglet Parcourir.',
+            '**Ajouter une référence de projet…** : cochez un ou plusieurs projets de la solution. Un projet qui fermerait une dépendance circulaire (la chaîne est indiquée) ou dont les frameworks cibles ne conviennent pas à ceux du projet (`net48` ne peut pas référencer `net8.0`) ne peut pas être coché, avec la raison.',
+            '**Ajouter une référence d’assembly ou de fichier…** : un `.dll` (ou `.exe`, `.winmd`) du dépôt, suggéré pendant la saisie, ou trouvé avec **Parcourir…** ; le projet reçoit une `Reference` avec un `HintPath` relatif à lui. Les références COM des projets classiques s’affichent et se retirent, sans s’ajouter.',
+            '**Retirer la référence** sur un projet ou un assembly référencé, après confirmation ; **Retirer** sur un paquet (voir [NuGet](#nuget)).',
+            'Baku écrit le fichier projet en gardant sa mise en forme, puis restaure les paquets (panneau Sortie) et évalue de nouveau les projets. Dans la palette ({key:commandPalette}) : « Projet : ajouter une référence de projet… », « Projet : ajouter une référence d’assembly… ».',
+          ],
         },
         { type: 'h', text: 'Modifier la solution' },
         {

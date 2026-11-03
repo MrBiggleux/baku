@@ -236,10 +236,10 @@ export interface Backend {
   /** Writes a `.sln` again as a `.slnx` next to it; answers the new path (`already-exists`). */
   migrateSolution(tabId: string, solutionPath: string): Promise<string>;
   /**
-   * Asks for files with the system dialog, from `root` (`project`: project files only);
-   * absolute paths, `null` when cancelled (always in demo mode).
+   * Asks for files with the system dialog, from `root` (`project`: project files only,
+   * `assembly`: `.dll` / `.exe`); absolute paths, `null` when cancelled (always in demo mode).
    */
-  pickFiles(root: string, kind: 'project' | 'any'): Promise<string[] | null>;
+  pickFiles(root: string, kind: 'project' | 'assembly' | 'any'): Promise<string[] | null>;
   /**
    * Watches the workspace of a main tab (issues #14, #16): changes on disk come through
    * `onFsEvent`, in batches (300 ms of quiet, 2 s at most). No effect if the tab already

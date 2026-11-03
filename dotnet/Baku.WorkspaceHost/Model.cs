@@ -68,6 +68,14 @@ internal sealed record EvaluatedPackage(string Name, string? Version, bool Centr
 /// project: the SDK defines its default items in the inner, per-framework evaluations only).</summary>
 internal sealed record ItemCounts(int Compile, int None, int Content);
 
+/// <summary>An assembly or COM reference (<c>Reference</c>, <c>COMReference</c>, <c>COMFileReference</c>
+/// items) written in a file of the workspace, not one the SDK adds (issue #65).</summary>
+/// <param name="Include">As written (<c>System.Web</c>, <c>Newtonsoft.Json, Version=13.0.0.0, …</c>): what removes it.</param>
+/// <param name="HintPath">Relative to the project directory, <c>/</c> separators.</param>
+/// <param name="Com">A COM reference (legacy projects).</param>
+/// <param name="InProject">Written in the project file (removable there), not in an import.</param>
+internal sealed record EvaluatedAssembly(string Include, string? HintPath = null, bool Com = false, bool InProject = true);
+
 /// <summary>Evaluated project (<c>project/evaluate</c>, an element of <c>project/evaluateMany</c>).</summary>
 /// <param name="Path">Path as requested.</param>
 /// <param name="Error">Why the evaluation failed; the other fields are then empty.</param>
@@ -91,6 +99,7 @@ internal sealed record EvaluatedProject(
     string? Nullable = null,
     IReadOnlyList<EvaluatedPackage>? PackageReferences = null,
     IReadOnlyList<string>? ProjectReferences = null,
+    IReadOnlyList<EvaluatedAssembly>? AssemblyReferences = null,
     ItemCounts? Items = null,
     IReadOnlyList<string>? Imports = null,
     IReadOnlyList<DependentFile>? DependentUpon = null,
@@ -166,12 +175,17 @@ internal sealed record PropertyChange(string Name, string? Value, string? Config
 /// <summary>Parameters of <c>project/setProperties</c>.</summary>
 /// <param name="AddReferences">Project references to add: paths relative to the project directory, or absolute.</param>
 /// <param name="RemoveReferences">Project references to remove (as in <see cref="ReferenceInfo.Path"/>).</param>
+/// <param name="AddAssemblies">Assembly files to reference (issue #65): absolute, or relative to the project
+/// directory; written as <c>&lt;Reference Include="Name"&gt;&lt;HintPath&gt;relative&lt;/HintPath&gt;</c>.</param>
+/// <param name="RemoveAssemblies">Assembly or COM references to remove (as in <see cref="EvaluatedAssembly.Include"/>).</param>
 internal sealed record SetPropertiesParams(
     string Path,
     IReadOnlyList<PropertyChange>? Changes = null,
     IReadOnlyList<string>? AddReferences = null,
     IReadOnlyList<string>? RemoveReferences = null,
-    string? SolutionPath = null);
+    string? SolutionPath = null,
+    IReadOnlyList<string>? AddAssemblies = null,
+    IReadOnlyList<string>? RemoveAssemblies = null);
 
 /// <summary>Result of <c>project/setProperties</c>: the files written, and the properties evaluated again.</summary>
 internal sealed record SetPropertiesResult(IReadOnlyList<string> Written, ProjectPropertiesResult Properties);

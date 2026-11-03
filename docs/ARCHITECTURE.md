@@ -371,7 +371,7 @@ and project files at once (`crates/baku-core/src/workspace/`); the **.NET worksp
 | `project/evaluate`      | `{ path, configuration?, platform?, targetFramework?, solutionPath? }`                                                                                                          | One evaluated project (below)                                                                                                                                                                                                                                                                        |
 | `project/evaluateMany`  | `{ projects: [same], configuration?, platform?, solutionPath? }`                                                                                                                | `{ projects: [...], durationMs }`, in request order; a failing project has `error` and does not fail the batch                                                                                                                                                                                       |
 | `project/properties`    | `{ path, solutionPath?, names? }`                                                                                                                                               | Properties window (#33): `{ sdkStyle, sdk?, configurations, properties[{ name, value?, raw?, origin: { kind: project \| import \| sdk \| global \| environment \| none, file?, line?, condition? }, configurations? }], projectReferences[{ path, inProject }], packages, packagesConfig, imports }` |
-| `project/setProperties` | `{ path, changes?[{ name, value \| null, configuration?, file? }], addReferences?, removeReferences?, solutionPath? }`                                                          | `{ written, properties }`: written with `ProjectRootElement` (`preserveFormatting`), where the property is defined in the workspace, else in the project file; one configuration in a `'$(Configuration)' == 'X'` group                                                                              |
+| `project/setProperties` | `{ path, changes?[{ name, value \| null, configuration?, file? }], addReferences?, removeReferences?, addAssemblies?, removeAssemblies?, solutionPath? }`                       | `{ written, properties }`: written with `ProjectRootElement` (`preserveFormatting`), where the property is defined in the workspace, else in the project file; one configuration in a `'$(Configuration)' == 'X'` group                                                                              |
 | `solution/edit`         | `{ path, operations[{ op: addProject \| removeProject \| addFolder \| renameFolder \| removeFolder \| move \| addFile \| removeFile, project?, folder?, name?, to?, file? }] }` | The new solution model (as `solution/load`); all or nothing, files on disk never touched (#34)                                                                                                                                                                                                       |
 | `resx/generate`         | `{ path, root }`                                                                                                                                                                | `Designer.cs` of a `.resx` (issue #62): `{ written[], reason? }` (`no-project`, `no-generator`, `unsupported-language`)                                                                                                                                                                              |
 | `settings/generate`     | `{ path, root }`                                                                                                                                                                | `App.config` / `Web.config` and `Settings.Designer.cs` of a `.settings` (issue #62): `{ written[], reason? }`                                                                                                                                                                                        |
@@ -383,9 +383,28 @@ An evaluated project has `sdk`, `targetFramework` (inner evaluation or single ta
 `packageReferences` (`name`, `version` from `VersionOverride`, `Version` or the central
 `PackageVersion`, `central`, `implicit`), `projectReferences`, `items` (Compile / None / Content
 counts; absent for the outer evaluation of a multi-targeted project, where the SDK defines no
-default items), `imports` (files outside the SDK and the NuGet cache) and `durationMs`. Paths
-are relative to the solution directory with `/` separators. Error codes: `-32001` MSBuild not
-found, `-32002` unreadable solution, standard JSON-RPC codes otherwise.
+default items), `imports` (files outside the SDK and the NuGet cache), `assemblyReferences`
+(issue #65: `Reference`, `COMReference` and `COMFileReference` items written in the workspace,
+`{ include, hintPath?, com, inProject }`, absent when there is none; cache format 4) and
+`durationMs`. Paths are relative to the solution directory with `/` separators. Error codes:
+`-32001` MSBuild not found, `-32002` unreadable solution, standard JSON-RPC codes otherwise.
+
+- **References from the explorer** (issue #65): on a project ("Add reference" submenu), its
+  Dependencies node and groups (`components/explorer/referenceMenu.tsx`): "Add NuGet package…"
+  opens the NuGet manager on the project (Browse); "Add project reference…" ticks projects of
+  the solution, refusing with the reason a cycle (`cycleThrough`, over the evaluated
+  `projectReferences`) or target frameworks that cannot serve the project's
+  (`frameworkAccepts`: .NET, .NET Standard and .NET Framework, platform suffixes; unknown
+  frameworks are never refused), `lib/references.ts`, tested; "Add assembly / file reference…"
+  suggests the workspace's `.dll` / `.exe` / `.winmd` files (`findFiles`) or browses for them
+  (`pickFiles(…, 'assembly')`). Both go through `project/setProperties`: `addReferences`, or
+  `addAssemblies` (files, absolute or relative to the project: `<Reference Include="Name">` with
+  the assembly's own name, else the file name, and a `HintPath` relative to the project; a
+  reference of the same name gets the new path); "Remove reference" sends `removeReferences` or
+  `removeAssemblies` (an `include`, matched by full or simple name, COM references too). Then
+  `lib/referenceActions.ts` restores the project (`useNuget.restore`) and evaluates again. Adding
+  COM references (typelibs of the Windows registry) is left to Visual Studio. Windows:
+  `ReferenceHost` (palette commands, lazy `ReferenceDialogs`), `store/referenceDialogs.ts`.
 
 - **Batches**: `project/evaluateMany` uses one `ProjectCollection` and one shared
   `EvaluationContext` per request (imports and SDK resolution parsed once per batch), evaluated
