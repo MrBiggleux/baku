@@ -53,7 +53,7 @@ permissions it asks for), then run its command from the palette. The worker's er
 | `version`          | Semantic version. An update that asks for more permissions is approved again.                                    |
 | `license`          | SPDX identifier.                                                                                                 |
 | `engines.baku`     | Range of Baku versions (`>=0.2.0`).                                                                              |
-| `engines.api`      | Range of the plugin API (`^1.0.0`); the API is `1.0.0` (`API_VERSION`).                                          |
+| `engines.api`      | Range of the plugin API (`^1.1.0`); the API is `1.1.0` (`API_VERSION`, additions of 1.1 below).                  |
 | `main`             | Worker module, relative to the folder.                                                                           |
 | `native`           | `{ command, args }`: a program of the folder (`bin/server`) or a runtime of `permissions.processes`.             |
 | `activationEvents` | When the plugin starts (never at start-up), see below.                                                           |
@@ -73,17 +73,25 @@ it a value).
 
 - `commands`: `{ id, title, icon? }`, in the palette as `<plugin>: <title>`; the handler is
   `baku.commands.register(id, fn)`.
-- `settings`: `{ key, type, title, description?, default?, options? }`, types `string`, `url`,
-  `boolean`, `number`, `enum`, `secret`. Drawn in Settings › Plugins; **only the user changes
-  them** (they can grant a host or a program, see `setting:` below). A `secret` goes to the OS
-  keychain and needs its key in `permissions.secrets`.
+- `settings`: `{ key, type, title, description?, default?, options?, fields? }`, types
+  `string`, `url`, `boolean`, `number`, `enum`, `secret`, `list`. Drawn in Settings › Plugins;
+  **only the user changes them** (they can grant a host or a program, see `setting:` below). A
+  `secret` goes to the OS keychain and needs its key in `permissions.secrets`.
+- `list` settings (API 1.1): items the user adds, edits and removes (Jira sites, GitHub
+  accounts, webhooks), each an object of the setting's `fields` (any type but `list`) and an
+  `id` given by Baku (`[a-z0-9][a-z0-9_-]{0,31}`), saved together with **Save**. A `secret`
+  field of item `x` is the keychain entry `<key>.x.<field>`, allowed by `<key>.*.<field>` in
+  `permissions.secrets`, deleted with its item; a text field grants hosts with
+  `setting:<key>.<field>` in `permissions.network` (the address of every item).
 - `statusItems`, `outputChannels`: `{ id, title }`.
 - `views`: `{ id, title, kind }` with `tree`, `table` or `markdown`, shown in the **Plugin
-  views** panel.
+  views** panel (and in the palette: **View: <plugin> · <view>**).
 - `findings`: collections `{ id, title }` (needs `permissions.findings`); `findingActions`:
   `{ id, title, collections? }`, buttons of a finding's detail.
-- `editorPatterns`: `{ id, regex, languages?, hover?, link? }` (needs `permissions.decorations`):
-  issue keys, ticket numbers… Baku finds the matches, the plugin answers hovers and links.
+- `editorPatterns`: `{ id, regex, languages?, hover?, link?, verify? }` (needs
+  `permissions.decorations`): issue keys, ticket numbers… Baku finds the matches, the plugin
+  answers hovers and links; with `verify` (API 1.1), Baku asks once per document which of its
+  distinct matches are real (`editor.onVerify`) and links only those (the issues that exist).
 - `templates`: `{ id, title, path }`, reserved for the design pattern templates of issue #55:
   folders of the plugin holding a template manifest and its files, registered with the
   built-in templates (`src/templates/patterns/`) and the user's (`.baku/templates/`).
@@ -98,7 +106,7 @@ by the core for every request (`baku_core::plugins::Permissions`):
 | `processes: ["codeql"]`        | Starting these programs by name (`codeql` = `codeql.exe` on Windows), or `setting:<key>`: the exact path the user typed.                                                                               |
 | `network: ["api.github.com"]`  | `https` to these hosts (default port), `*.atlassian.net` for sub-domains, `host:8443` for a port, or `setting:<key>`: the host of a URL the user typed (local network and `http` allowed for it only). |
 | `workspace: "read" \| "write"` | Reading (and writing) the files of the open workspace.                                                                                                                                                 |
-| `secrets: ["token"]`           | Keychain entries `plugin:<id>:<name>` (service `Baku`): written and deleted, used in requests, never read back.                                                                                        |
+| `secrets: ["token"]`           | Keychain entries `plugin:<id>:<name>` (service `Baku`): written and deleted, used in requests, never read back. `sites.*.token`: the secret field of every item of a `list` setting.                   |
 | `services: ["sarif"]`          | Core services (below).                                                                                                                                                                                 |
 | `findings: true`               | Publishing findings.                                                                                                                                                                                   |
 | `decorations: true`            | Editor decorations, hovers, links and comment threads.                                                                                                                                                 |
@@ -113,25 +121,25 @@ Every call goes through Baku as a message; rejections are coded errors (`code`, 
 Calls that may take long take a `CancellationToken` (`baku.cancellation.source()`); requests of
 Baku to the plugin (hovers, views) get one too.
 
-| Namespace   | Members                                                                                                                                                                                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `l10n`      | `language`, `t(key, params)` (the plugin's locales, English then the key as fallbacks).                                                                                                                                                                                   |
-| `commands`  | `register(id, handler)`.                                                                                                                                                                                                                                                  |
-| `window`    | `showMessage(level, text, detail?)`, `openUrl(url)` (asks the user unless the host is allowed), `confirm(title, message, label)`.                                                                                                                                         |
-| `output`    | `append(lines, channel?)`, `clear(channel?)`, `show(channel?)`.                                                                                                                                                                                                           |
-| `status`    | `set(id, { text, tooltip?, icon?, tone?, command? } \| null)`.                                                                                                                                                                                                            |
-| `settings`  | `get(key)`, `all()`, `onChange(listener)`.                                                                                                                                                                                                                                |
-| `secrets`   | `has(name)`, `set(name, value)`, `delete(name)`.                                                                                                                                                                                                                          |
-| `network`   | `fetch({ method, url, headers, body, timeoutMs }, token?)`: header values may hold `{secret:<name>}`, filled by the core. Redirects are not followed (3xx returned).                                                                                                      |
-| `auth`      | `deviceFlow({ deviceUrl, tokenUrl, clientId, scope, secret }, token?)`: OAuth device flow (RFC 8628); Baku shows the code, the core polls and keeps the token in the keychain.                                                                                            |
-| `processes` | `run({ program, args, cwd, env, secretEnv, profile, channel, label, capture, keepOutput }, token?)` → `{ exitCode, killed, durationMs, output? }`, in the Output panel, stopped with its process tree; `keepOutput` keeps the lines of the previous steps in the channel. |
-| `native`    | `request(method, params, token?)`, `notify(method, params)`, `onNotification(method, listener)`: JSON-RPC to the native side (`Content-Length` framing on stdio).                                                                                                         |
-| `services`  | `call(service, method, params, token?)`; cancelling the token stops the call in the core (a SonarQube task, a list of alerts).                                                                                                                                            |
-| `workspace` | `current()` → `{ name, kind, root, cacheDir }`, `readFile(path, area?)`, `writeFile(path, text, area?)`, `listFiles(dir)`.                                                                                                                                                |
-| `findings`  | `set(collection, { rules, findings })`, `clear(collection)`, `onAction(action, handler)`.                                                                                                                                                                                 |
-| `views`     | `register(view, { data(parent, token), detail?(item, token), action?(item, action) })`, `refresh(view)`.                                                                                                                                                                  |
-| `editor`    | `onHover(pattern, handler)`, `onLink(pattern, handler)`, `setDecorations(key, decorations)`, `setCommentThreads(threads)`, `onReply(handler)`.                                                                                                                            |
-| `events`    | `on(name, listener)`: `workspace.opened`, `file.saved`, `build.finished`, `tests.finished`, `debug.finished`, `task.finished`.                                                                                                                                            |
+| Namespace   | Members                                                                                                                                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `l10n`      | `language`, `t(key, params)` (the plugin's locales, English then the key as fallbacks).                                                                                                                                                                                                              |
+| `commands`  | `register(id, handler)`.                                                                                                                                                                                                                                                                             |
+| `window`    | `showMessage(level, text, detail?)`, `openUrl(url)` (asks the user unless the host is allowed), `confirm(title, message, label)`; API 1.1: `pick(items, { title, placeholder? })` → id or `null`, `input({ title, prompt?, value?, multiline?, confirmLabel? })` → text or `null`, `copyText(text)`. |
+| `output`    | `append(lines, channel?)`, `clear(channel?)`, `show(channel?)`; a line may be an `OutputLine` (API 1.1: `text`, `level`, `file`, `line`, `column`, `code`), a log already decoded (levels, locations opened by a click).                                                                             |
+| `status`    | `set(id, { text, tooltip?, icon?, tone?, command? } \| null)`.                                                                                                                                                                                                                                       |
+| `settings`  | `get(key)`, `all()`, `onChange(listener)`.                                                                                                                                                                                                                                                           |
+| `secrets`   | `has(name)`, `set(name, value)`, `delete(name)`.                                                                                                                                                                                                                                                     |
+| `network`   | `fetch({ method, url, headers, body, timeoutMs }, token?)`: header values may hold `{secret:<name>}`, filled by the core. Redirects are not followed (3xx returned).                                                                                                                                 |
+| `auth`      | `deviceFlow({ deviceUrl, tokenUrl, clientId, scope, secret }, token?)`: OAuth device flow (RFC 8628); Baku shows the code, the core polls and keeps the token in the keychain.                                                                                                                       |
+| `processes` | `run({ program, args, cwd, env, secretEnv, profile, channel, label, capture, keepOutput }, token?)` → `{ exitCode, killed, durationMs, output? }`, in the Output panel, stopped with its process tree; `keepOutput` keeps the lines of the previous steps in the channel.                            |
+| `native`    | `request(method, params, token?)`, `notify(method, params)`, `onNotification(method, listener)`: JSON-RPC to the native side (`Content-Length` framing on stdio).                                                                                                                                    |
+| `services`  | `call(service, method, params, token?)`; cancelling the token stops the call in the core (a SonarQube task, a list of alerts).                                                                                                                                                                       |
+| `workspace` | `current()` → `{ name, kind, root, path, cacheDir, repository }` (`root`, `path` and, API 1.1, `repository`: branch, remotes, prefix, with the `workspace` permission), `readFile(path, area?)`, `writeFile(path, text, area?)`, `listFiles(dir)`.                                                   |
+| `findings`  | `set(collection, { rules, findings })`, `clear(collection)`, `onAction(action, handler)`.                                                                                                                                                                                                            |
+| `views`     | `register(view, { data(parent, token, query), detail?(item, token), action?(item, action) })`, `refresh(view)`, `reveal(view, item)` (API 1.1: shows the view with the item and its detail). `query`: the choices and search of the view's bar (API 1.1).                                            |
+| `editor`    | `onHover(pattern, handler)`, `onLink(pattern, handler)`, `setDecorations(key, decorations)`, `setCommentThreads(threads)`, `onReply(handler)`; API 1.1: `onResolve(handler)` (threads with `canResolve`), `onVerify(pattern, handler)`.                                                              |
+| `events`    | `on(name, listener)`: `workspace.opened`, `file.saved`, `build.finished`, `tests.finished`, `debug.finished`, `task.finished`; the ends of runs carry `workspacePath` (API 1.1, with the `workspace` permission).                                                                                    |
 
 Data shapes are in `packages/plugin-api/src/data.ts`. **Findings** are SARIF-shaped: rules
 (`id`, `shortDescription`, `helpMarkdown`, `helpUri`, `tags`, `securitySeverity`, `level`) and
@@ -144,6 +152,26 @@ in `.baku/analysis.json` by fingerprint (`primaryLocationLineHash` when the tool
 children, `detail` for a Markdown detail, `actions`, and a target: `location`, `url` or
 `command`), tables (`columns`, `rows`) or Markdown. Plugin Markdown is rendered without raw HTML
 and without images.
+
+**Additions of API 1.1** (issue #56, for the built-in Jira, Confluence and GitHub plugins; a
+plugin asking for `^1.1.0` needs Baku with this API):
+
+- A tree or a table may carry a `toolbar`: `choices` (`{ id, title, options, value }`, drawn as
+  lists: _My open issues_, _Pull requests_…) and a `search` field (`{ placeholder, value }`).
+  What the user picks or types comes back as the third argument of `data`,
+  `{ choices: { id: value }, search }` (searches debounced, 300 ms); a search of another kind
+  (another `placeholder`) starts again from its `value`.
+- `detail` may answer `{ markdown, actions }`: buttons above the detail (_Change status…_,
+  _Comment…_), run by the provider's `action` like the item's own.
+- `window.pick`, `window.input`, `window.copyText`, `views.reveal`, `editor.onResolve`,
+  `editor.onVerify`, `OutputLine`, `WorkspaceInfo.path` / `repository`, `workspacePath` of
+  the events, and the `list` settings above.
+
+A plugin written in TypeScript with dependencies is bundled into one module, as the built-in
+connector plugins are: `src/plugins/builtin/<name>/main.ts` (importing `@baku/plugin-api` and the
+kit's `@bestiaire/connectors`) → `src-tauri/resources/plugins/<name>/main.js` by
+`npm run plugins:build` (`scripts/build-plugins.mjs`, Vite in library mode; the bundles are
+committed and checked against their sources by `build-plugins.test.mjs`).
 
 ### Protocol
 
@@ -183,19 +211,39 @@ build command lines and call servers; the plugin still runs every program itself
   their rules), `transition`, `assign`, `reviewHotspot`, `begin` / `build` / `end` / `cli`
   (scanner command lines; the token as `secretEnv: { SONAR_TOKEN: "token" }`, never in the
   arguments), `waitTask` (the server's task of the last analysis, `report-task.txt`).
-- `github` (registered by the Tauri layer): `repository`, `alerts { state?, ref? }` (code
-  scanning alerts of the workspace's repository as findings), `update { number, state,
-reason?, comment? }`.
+- `github` (registered by the Tauri layer, `src-tauri/src/connectors/services.rs`): the kit's
+  actions with the calling plugin's own `accounts` (below), and the code scanning of the CodeQL
+  plugin: `repository`, `alerts { state?, ref? }` (code scanning alerts of the workspace's
+  repository as findings), `update { number, state, reason?, comment? }`.
 
-**The `github` service and the GitHub integration.** It uses the account of Settings ›
-Integrations (issue #49) whose host is the repository's, through the kit's connector: the token
-stays in the connector, neither the plugin nor the service read it. Approving
-`services: ["github"]` for a built-in plugin is what grants that use; the approval dialog says it
-("read and update the code scanning alerts of the repository with your GitHub account of
-Settings › Integrations"). Each request is still checked against the plugin's `network`
-permission (`api.github.com`, or the GitHub Enterprise Server typed in its `githubServer`
-setting). Without an account of that host, the plugin's own keychain entry `github-token` is
-used (a token typed in its settings), or the call fails with `noSite`.
+**The code scanning and the GitHub plugin.** The alerts use the account of the built-in
+**GitHub** plugin (its `accounts` setting; Settings › Integrations before issue #56) whose host
+is the repository's, through the kit's connector: the token stays in the connector, neither the
+plugin nor the service read it. Approving `services: ["github"]` for a built-in plugin is what
+grants that use; the approval dialog says it ("reach GitHub with the accounts of the GitHub
+plugin"). Each request is still checked against the calling plugin's `network` permission
+(`api.github.com`, or the GitHub Enterprise Server typed in its `githubServer` setting), and the
+account against the GitHub plugin's own. Without an account of that host, the plugin's own
+keychain entry `github-token` is used (a token typed in its settings), or the call fails with
+`noSite`.
+
+**The connectors' services** (issue #56, `src-tauri/src/connectors/`): `jira`, `confluence`,
+`github` and `webhooks` wrap the kit's connectors (`bestiaire-connectors`). Each call builds the
+connector's settings from the **calling plugin's** `list` settings and keychain entries, keeps
+only the sites and accounts its `network` permission grants (`setting:sites.baseUrl`,
+`api.github.com`, `setting:accounts.server`), and lets the kit's client keep its own
+protections (public internet only unless the user declared the site on the local network). The
+methods are the kit's actions:
+
+| Service      | Methods (the kit's actions)                                                                                                                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jira`       | `test`, `my_issues`, `query { jql \| filterId }`, `search { query }`, `get_issue`, `get_issues { keys }`, `resolve`, `filters`, `issue_detail { key }`, `comments`, `transitions`, `transition { key, transitionId }`, `comment { key, body }`, `assignable_users`, `assign { key, accountId \| null }` |
+| `confluence` | `test`, `search { query, after? }` (excerpts on Cloud), `favourites`, `watched`, `get_pages`, `resolve`, `page_body { id }` (Markdown, read-only)                                                                                                                                                       |
+| `github`     | `test`, `repositories`, `issues`, `issue`, `create_issue`, `comment_issue`, `pull_requests`, `pull_request`, `reply_thread`, `resolve_thread`, `comment_pull_request`, `workflow_runs`, `run_jobs`, `job_log`, `job_entries` (Baku's: the log decoded by the log engine)                                |
+| `webhooks`   | `send { hook, message }`: the kit's `WebhookMessage` to the webhook `hook` of the `hooks` setting, its address read from `hooks.<id>.url` (needs `setting:hooks.url`), `source: "Baku"`                                                                                                                 |
+
+A Jira transition whose screen asks for fields the kit does not fill answers `invalidInput` with
+the subject `fields` (the plugin offers to open the issue in Jira).
 
 Errors of the kit keep their code (`tokenRejected`, `projectNotFound`, `taskTimeout`…, the
 `Kit` code of `baku_core::ErrorCode`), translated by Baku (`errors` locale zone).
@@ -226,13 +274,38 @@ uninstalled. They use exactly the same API.
   dashboard; collections `issues` (accept, false positive, assign) and `hotspots` (review); the
   quality gate as a status item and a Markdown view. The plugin API cannot start Baku's own
   build, so the .NET scanner wraps a `dotnet build` process.
-- **Jira, Confluence, GitHub, webhooks** (#49, today built-in integrations in
-  `src-tauri/src/connectors/`): private services `jira`, `confluence`, `github`, `webhooks`
-  wrapping the kit's connectors, with the hosts in `network` (`*.atlassian.net`,
-  `api.github.com`, `setting:server` for Data Center or Enterprise Server), tokens in the
-  plugin's keychain namespace, the GitHub sign-in through `auth.deviceFlow`, lists and details
-  as views, issue keys as `editorPatterns` (batch the lookups in the plugin: a hover is one
-  request), review threads through `setCommentThreads` and `onReply`, webhooks on `events`.
+- **Jira** (`baku.jira`, #56; sources `src/plugins/builtin/jira/`): `sites` list setting,
+  `network: ["setting:sites.baseUrl"]`, `secrets: ["sites.*.token"]`, `services: ["jira"]`,
+  `workspace: "read"` (the branch), `decorations`. The **Issues** view (my open issues, a search,
+  a JQL query, the saved filters; the issue of the branch first), the detail with its
+  description and comments and the buttons _Change status…_ (`window.pick`; a screen with
+  fields offers to open Jira), _Assign…_, _Comment…_ (`window.input`), _Copy a branch name_
+  (created in Gitsune, ADR 0005), _Open in Jira_; issue keys of the editor (`editorPatterns` with
+  `verify`: one batched and cached lookup per document; a hover is a card, a click reveals the
+  issue).
+- **Confluence** (`baku.confluence`): `sites`, `services: ["confluence"]`. The **Pages** view (a
+  search with the excerpts of Confluence Cloud, the favourites), the body of a page in Markdown,
+  read-only.
+- **GitHub** (`baku.github`): `accounts` list setting (github.com or Enterprise Server, a
+  personal access token), `repository` setting (when there is no GitHub remote),
+  `network: ["api.github.com", "setting:accounts.server"]`, `services: ["github"]`,
+  `workspace: "read"`, `decorations`. The **GitHub** view: pull requests with their checks and
+  reviews, issues (state, search, comment, _New issue…_), Actions runs and their jobs; the review
+  threads of a pull request as editor comment threads (reply, resolve); a job's log in its
+  **Actions** output channel as decoded lines. Its accounts also serve the code scanning of the
+  CodeQL plugin (above).
+- **Webhooks** (`baku.webhooks`): `hooks` list setting (service, address as a secret field,
+  build / tests / debug, failures only, on, workspace path or every workspace),
+  `network: ["setting:hooks.url"]`, `services: ["webhooks"]`, `workspace: "read"` (to know the
+  workspace of an event). Activated by `onEvent:build.finished`, `tests.finished`,
+  `debug.finished`; _Send a test message…_ in the palette.
+
+The connectors were integrations of the core in #49: their settings (`connectors.json`,
+`webhooks.json` and their keychain entries) are moved once to these plugins' settings and
+keychain namespaces (`src-tauri/src/connectors/migrate.rs`, the old files kept as
+`*.json.migrated`), and an integration that was turned on becomes an enabled plugin
+(`src/plugins/migrate.ts`). GitHub's sign-in by code is not offered yet (Baku has no OAuth app);
+a personal access token is.
 
 ## Limits (honest)
 

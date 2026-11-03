@@ -1071,8 +1071,9 @@ scenarios['tests-debug-js'] = async () => {
   await page.close();
 };
 
-// Integrations (issue #49): Jira, GitHub and Confluence turned on (off by default), with the
-// simulated sites and account of the demo engine.
+// Jira, GitHub and Confluence (issues #49, #56): the built-in plugins, enabled (off by default)
+// as the integrations turned on before them are (`baku.integrations`, moved once by
+// src/plugins/migrate.ts), with the simulated sites and account of the demo engine.
 async function integrationsSession(colorScheme) {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
@@ -1080,19 +1081,23 @@ async function integrationsSession(colorScheme) {
     locale: 'fr-FR',
   });
   await page.addInitScript(() => {
+    if (sessionStorage.getItem('baku.shots.seeded')) return;
+    sessionStorage.setItem('baku.shots.seeded', '1');
     const enabled = { jira: true, confluence: true, github: true, webhooks: true };
     localStorage.setItem('baku.integrations', JSON.stringify({ state: { enabled }, version: 1 }));
   });
   await page.goto(url);
   await page.waitForTimeout(800);
   await page.getByText('Contoso.Shop').first().click();
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(600);
   return page;
 }
-async function showPanel(page, title) {
+/** Shows a plugin's view from the palette (`Vue : Jira · Tickets`). */
+async function showView(page, name) {
   await page.keyboard.press('Control+Shift+P');
-  await page.locator('.palette [role="combobox"]').last().fill(`>panneau : ${title}`);
-  await page.locator('.palette [role="option"]', { hasText: title }).last().click();
+  await page.locator('.palette [role="combobox"]').last().fill(`>Vue : ${name}`);
+  await page.locator('.palette [role="option"]', { hasText: name }).last().click();
+  await page.locator('.plugin-view-item').first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(500);
 }
 async function openOrders(page) {
@@ -1102,7 +1107,7 @@ async function openOrders(page) {
   await page.locator('.monaco-editor .view-lines').first().waitFor();
   await page.waitForTimeout(800);
 }
-/** Widens the right zone of the dock (the integration panels). */
+/** Widens the right zone of the dock (the Plugin views panel). */
 async function wideRight(page, x) {
   const handle = await page.locator('.dock-resizer-right').boundingBox();
   if (!handle) return;
@@ -1112,17 +1117,27 @@ async function wideRight(page, x) {
   await page.mouse.move(x, y, { steps: 8 });
   await page.mouse.up();
 }
+/** Selects an item of the plugin view and waits for its detail. */
+async function selectItem(page, text, detail) {
+  await page.locator('.plugin-view-item', { hasText: text }).first().click();
+  await page.locator('.plugin-view-detail', { hasText: detail }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600);
+}
+/** Picks a value in one of the lists of a view's bar. */
+async function chooseInBar(page, label, option) {
+  await page.locator('.plugin-view-bar [role="combobox"]', { hasText: label }).first().click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+  await page.waitForTimeout(800);
+}
 
-// Jira: my open issues, the issue of the branch, details with transition and comment; then a
-// key in the code, linked, with its hover card. Settings › Integrations.
+// Jira: my open issues, the issue of the branch first, the detail of SHOP-142 with its buttons;
+// then a key in the code, linked, with its hover card; the plugin's sites in Settings › Plugins.
 scenarios.jira = async () => {
   const page = await integrationsSession('dark');
   await openOrders(page);
-  await showPanel(page, 'Jira');
+  await showView(page, 'Jira · Tickets');
   await wideRight(page, 860);
-  await page.locator('.cx-row', { hasText: 'SHOP-142' }).click();
-  await page.locator('.cx-detail h3', { hasText: 'Paginate' }).waitFor();
-  await page.waitForTimeout(800);
+  await selectItem(page, 'Paginate the orders API', 'Acceptance criteria');
   await page.mouse.move(700, 880);
   await shot(page, 'jira-dark');
   // A key typed in a comment of the code: a link with its card.
@@ -1137,50 +1152,86 @@ scenarios.jira = async () => {
   await page.locator('.monaco-hover', { hasText: 'Paginate' }).first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(400);
   await shot(page, 'jira-editor-dark');
+  // The sites of the plugin, in Settings › Plugins (Settings › Integrations before #56).
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+,');
+  await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+  const card = page.locator('.plugin-card', { hasText: 'baku.jira' });
+  await card.locator('summary', { hasText: 'Réglages du plugin' }).click();
+  await card.locator('.plugin-list-item').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(600);
+  await shot(page, 'plugins-jira-settings');
   await page.close();
-  const settings = await integrationsSession('dark');
-  await settings.keyboard.press('Control+,');
-  await settings.getByRole('button', { name: 'Intégrations' }).click();
-  await settings.waitForTimeout(800);
-  await shot(settings, 'integrations-settings');
-  await settings.close();
+};
+
+// Jira writes (issue #56): "Change status…" lists the transitions of SHOP-142; "Ready for
+// review", then a comment in Markdown: the detail shows the new status and the comment.
+scenarios['jira-transition'] = async () => {
+  const page = await integrationsSession('dark');
+  await openOrders(page);
+  await showView(page, 'Jira · Tickets');
+  await wideRight(page, 860);
+  await selectItem(page, 'Paginate the orders API', 'Acceptance criteria');
+  await page.locator('.plugin-detail-actions button', { hasText: 'Changer l’état' }).click();
+  await page.locator('.plugin-pick-list [role="option"]').first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'jira-transition-dark');
+  await page.locator('.plugin-pick-list [role="option"]', { hasText: 'Ready for review' }).click();
+  await page.locator('.plugin-view-item', { hasText: 'In Review' }).first().waitFor();
+  await page.locator('.plugin-detail-actions button', { hasText: 'Commenter' }).click();
+  await page
+    .locator('.plugin-input textarea')
+    .fill('Ready for review: `pageSize` is read from `OrdersOptions`, **100** at most.');
+  await page.waitForTimeout(300);
+  await shot(page, 'jira-comment-dark');
+  await page.keyboard.press('Control+Enter');
+  await page
+    .locator('.plugin-view-detail', { hasText: 'read from OrdersOptions' })
+    .waitFor({ timeout: 10000 });
+  await page.locator('.plugin-view-detail').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await page.waitForTimeout(500);
+  await shot(page, 'jira-commented-dark');
+  await page.close();
 };
 
 // GitHub: pull requests with their checks, the review threads of #57 in the editor; the Actions
-// run of #57 with the log of its failed job (log engine: levels, build locations).
+// run of #57 with the log of its failed job in the output (log engine: levels, build locations).
 scenarios.github = async () => {
   const page = await integrationsSession('dark');
   await openOrders(page);
-  await showPanel(page, 'GitHub');
+  await showView(page, 'GitHub · GitHub');
   await wideRight(page, 900);
-  await page.locator('.cx-row', { hasText: '#57' }).click();
-  // Enabled once the details of the PR (its threads) are read.
-  const toggle = page.locator(
-    '.cx-switch:has-text("fils de revue") [role="switch"]:not([disabled])',
-  );
-  await toggle.waitFor();
-  await toggle.click();
-  await page.locator('.monaco-editor .cx-review-after').first().waitFor({ timeout: 10000 });
+  await selectItem(page, '#57', 'Pages of 1 to 100');
+  await page.locator('.plugin-detail-actions button', { hasText: 'fils de revue' }).click();
+  await page.locator('.monaco-editor .plugin-thread-glyph').first().waitFor({ timeout: 10000 });
   await page.waitForTimeout(600);
   await page.mouse.move(700, 880);
   await shot(page, 'github-dark');
-  await page.getByRole('radio', { name: 'Actions' }).click();
-  await page.locator('.cx-row', { hasText: 'CI #412' }).click();
-  await page.locator('.cx-log .log-lines').waitFor({ timeout: 10000 });
-  await page.waitForTimeout(600);
+  await chooseInBar(page, 'Pull requests', 'Actions');
+  await page.locator('.plugin-view-item', { hasText: 'CI #412' }).first().click();
+  const job = page.locator('.plugin-view-item', { hasText: 'dotnet (build, tests)' }).first();
+  await job.waitFor({ timeout: 10000 });
+  await job.click();
+  await page.locator('.plugin-detail-actions button', { hasText: 'Afficher le journal' }).click();
+  await page.locator('.output-panel, .output').first().waitFor({ timeout: 10000 });
+  await page.getByText('error CS1503').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(800);
   await shot(page, 'github-actions-dark');
   await page.close();
 };
 
-// Confluence: search, and a page read in the Markdown preview (read-only).
+// Confluence: a search with the excerpts of Cloud, and a page read in Markdown (read-only).
 scenarios.confluence = async () => {
   for (const scheme of ['dark', 'light']) {
     const page = await integrationsSession(scheme);
-    await showPanel(page, 'Confluence');
+    await showView(page, 'Confluence · Pages');
     await wideRight(page, 820);
-    await page.locator('.cx-row', { hasText: 'Orders API' }).click();
-    await page.locator('.cx-page .md-body table').waitFor({ timeout: 10000 });
-    await page.waitForTimeout(600);
+    await page.locator('.plugin-view-search input').fill('orders');
+    await page.waitForTimeout(900);
+    await selectItem(page, 'Orders API', 'Endpoints');
+    await page.locator('.plugin-view-detail table').waitFor({ timeout: 10000 });
+    await page.mouse.move(500, 800);
+    await page.waitForTimeout(300);
     await shot(page, `confluence-${scheme}`);
     await page.close();
   }

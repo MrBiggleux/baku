@@ -95,13 +95,11 @@ crates/baku-core/src/plugins/  manifests, permissions, registry, native sides, s
 src-tauri/src/plugins.rs  plugin host commands (permission checks, network, keychain, processes)
 src/plugins/         UI host: workers, router, contributions, Findings panel, Settings › Plugins
 examples/plugins/hello/  sample plugin (tests, demo, docs/plugins.md)
-src-tauri/src/connectors/  Jira, Confluence, GitHub and webhooks through the kit (#49): settings
-                     and keychain (store.rs), one command per operation (mod.rs), Actions logs
-                     (actions_log.rs), repository of a workspace (repo.rs), webhooks (webhooks.rs)
-src/lib/connectors/  contract (types.ts), pure logic and declared views (jira, github, confluence,
-                     accounts, webhookEvents, views); src/store/{integrations,jira,github,
-                     confluence,webhookNotifier}.ts; src/components/connectors/ (lazy panels,
-                     Settings › Integrations); src/editor/integrations.ts (keys, review threads)
+src-tauri/src/connectors/  services jira, confluence, github, webhooks of the built-in plugins
+                     (#56): services.rs, settings.rs, migrate.rs (#49 → plugins), Actions logs
+                     (actions_log.rs), repository of a workspace (repo.rs)
+src/plugins/builtin/  sources of the built-in Jira, Confluence, GitHub and webhooks plugins,
+                     bundled into src-tauri/resources/plugins/*/main.js (npm run plugins:build)
 crates/baku-core/src/diagrams.rs  project files read for the dependency diagram (#54);
                      src-tauri/src/diagrams.rs: diagram_projects, files_save_base64 (PNG export)
 src/lib/diagrams/    graph model, cycles, builders (projects, classes, usages over `LspPort`),
@@ -496,48 +494,47 @@ commit. Fix it there, never in the submodule of Baku, then bump the submodule he
 Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `build_profiles`:
 `dotnet-build`, `tsc`, `npm`) in `baku-core::process`, and `<LogLines>` / `findLocations` of
 `@bestiaire/log-render` in the Output panel; `bestiaire-connectors` (with `bestiaire-net` and
-`bestiaire-secrets`) and `@bestiaire/connectors` for the integrations (below).
+`bestiaire-secrets`) and `@bestiaire/connectors` for the built-in connector plugins (below).
 
-## Integrations: Jira, Confluence, GitHub, webhooks (issue #49)
+## Integrations: Jira, Confluence, GitHub, webhooks (issues #49, #56)
 
-Thin wrappers around the kit's connectors (ADR 0004, 0005, 0006), shaped to become built-in
-plugins of ADR 0010 (#53).
+Built-in plugins since #56 (ADR 0010: first built as core integrations in #49), on the kit's
+connectors (ADR 0004, 0005, 0006). Off by default, like every plugin: enabled in
+Settings › Plugins, nothing runs before.
 
-- **Off by default**: each integration is turned on in Settings › Integrations
-  (`store/integrations.ts`, `baku.integrations`). Off, nothing runs: the panels show how to
-  turn them on, the editor providers return nothing, the webhook notifier is not loaded, and
-  the engine builds its connectors on first use (`LazyConnectors`: reading the settings asks
-  the keychain).
-- **Engine** (`src-tauri/src/connectors/`): the kit's registry (`webhook`, `jira`,
-  `confluence`, `github`), all enabled. One Tauri command per operation (`jira_my_issues`,
-  `github_pull_requests`…), the input being the kit action's; errors are the kit's coded
-  errors (camelCase codes, translated in `errors` from `locales/*/connectorErrors.ts`).
-  Baku's own operations: `confluence_search` (CQL text search through the typed `search`),
-  `github_job_log` (`job_log` decoded by `baku_core::process::OutputDecoder`, `dotnet-build`
-  profile, timestamps and `##[error]` commands read), `git_repo_info` (branch, remotes,
-  place in the repository, read from `.git`), `webhooks_*`.
-- **Secrets**: settings in `connectors.json` (configuration folder) without secrets; every
-  secret field in the OS keychain (service `Baku`, `connector:<id>:<path>` of the kit's
-  `credentials`), deleted when its site goes. Webhook addresses are credentials too:
-  `webhooks.json` per workspace path, addresses under `webhook:<workspace>:<id>`. The UI only
-  sees `hasToken` / `hasUrl` and the host. A Confluence site may borrow the token of the Jira
-  site of the same host (`tokenFrom`, `borrow_tokens`).
-- **UI**: contract `lib/connectors/types.ts` (`Backend.connectors`, engines
-  `lib/backend/tauriConnectors.ts` and `demoConnectors.ts`); pure logic and declared views in
-  `lib/connectors/` (items and details as data, drawn by `components/connectors/views.tsx`;
-  Markdown through the preview's renderer, loaded with its chunk); stores call the engine.
-  Panels `jira`, `github`, `confluence` (right zone, hidden, `React.lazy`).
-- **Editor** (`editor/integrations.ts`): Jira keys of a document linked and hovered after one
-  batched, cached lookup (`createIssueLookup`: 120 ms batch, 5 min cache, missing keys
-  cached); review threads of a PR shown from the GitHub panel as line decorations with a
-  hover (resolve through a command link).
+- **Plugins** (`src-tauri/resources/plugins/{jira,confluence,github,webhooks}/`): manifests,
+  locales, and `main.js` bundled by `npm run plugins:build` (`scripts/build-plugins.mjs`) from
+  their TypeScript sources `src/plugins/builtin/<name>/main.ts` (+ `shared.ts`), which import
+  `@baku/plugin-api` and `@bestiaire/connectors` (`branchJiraKey`, `parseGitRemote`, the kit's
+  types). The bundles are committed and checked by `scripts/build-plugins.test.mjs`. Views:
+  Jira's _Issues_, Confluence's _Pages_, _GitHub_ (in the Plugin views panel); Jira issue keys
+  as `editorPatterns` (`verify`: one batched, cached lookup per document); PR review threads as
+  comment threads (reply, resolve); webhooks on `events.on`.
+- **Services** (`src-tauri/src/connectors/`): `services.rs` registers the private services
+  `jira`, `confluence`, `github` (the kit's actions, plus the code scanning of the CodeQL plugin,
+  `code_scanning.rs`, with the GitHub plugin's accounts) and `webhooks` (`send`); `settings.rs`
+  builds the kit's settings from the calling plugin's `list` settings and keychain entries,
+  keeping only the hosts its `network` permission grants; `actions_log.rs` decodes an Actions
+  job log with the log engine (`job_entries`); `repo.rs` reads the branch and remotes of a
+  workspace (`workspace.current().repository`). Errors keep the kit's codes
+  (`ErrorCode::Kit`, translated in `errors` from `locales/*/connectorErrors.ts`).
+- **Settings and secrets**: in the plugins' state (`plugins.json`), the sites, accounts and
+  webhooks as `list` settings (`sites`, `accounts`, `hooks`), their tokens and webhook
+  addresses in the plugin's keychain namespace (`plugin:baku.jira:sites.<item>.token`…),
+  deleted with their item. The UI never sees them (`secretHas` only).
+- **Migration** (once): `connectors.json`, `webhooks.json` and the keychain entries
+  `connector:<id>:<path>` / `webhook:<workspace>:<id>` of #49 move to the plugins
+  (`connectors/migrate.rs`, at the first plugin list, the old files renamed `*.json.migrated`,
+  a setting the user already has never overwritten); the integrations turned on
+  (`baku.integrations` of the local storage) become enabled plugins (`src/plugins/migrate.ts`).
+- **Demo**: the real bundles run in Web Workers; their services are simulated by
+  `lib/backend/demoConnectors.ts` (a Jira Cloud site with writes, a Confluence space, the
+  `contoso/shop` repository, webhooks answering 200), the demo's sites and accounts given as
+  the plugins' settings (`demoPlugins.ts`).
 - **Network**: one request per list or detail (PRs with reviews and checks in one GraphQL
-  request of the kit, issues of the editor by `key in (…)`), searches debounced (300 ms),
-  retries on 429 / 503 by the kit.
-- **Not in the kit yet** (flags of `connectors_state`, hidden by the UI, simulated in the
-  demo): Jira writes and full details (`jiraWrites`), Confluence page bodies
-  (`confluenceBodies`). GitHub's device-code login needs Baku's OAuth app
-  (`GITHUB_CLIENT_ID`).
+  request of the kit, issues of the editor by `key in (…)`), searches debounced (300 ms by the
+  view's bar), retries on 429 / 503 by the kit. GitHub's device-code login needs Baku's OAuth
+  app: not offered yet (a personal access token is).
 
 ## Plugins (issue #53, ADR 0010)
 
@@ -593,7 +590,7 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   `sonarqube/` (manifest, worker module, `fr` / `en` / `sr` texts), bundled and disabled by
   default. They hold no tool logic: command lines, SARIF, the SonarQube Web API and the GitHub
   code scanning alerts are core services on the kit (`codeql`, `sonar`, `github` in
-  `src-tauri/src/code_scanning.rs` with the account of the GitHub integration); the programs run
+  `src-tauri/src/code_scanning.rs` with the account of the GitHub plugin); the programs run
   through `processes.run`. Tokens stay in the keychain (`SONAR_TOKEN` filled in by the core).
   Errors of the kit keep their code (`ErrorCode::Kit`), translated in `analysisErrors.ts`.
 
