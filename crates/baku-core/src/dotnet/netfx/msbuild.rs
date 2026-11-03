@@ -127,6 +127,27 @@ pub fn locate() -> Option<PathBuf> {
 /// `MSBuild.exe <target> -restore -t:<action> …`, run in the folder of the target: restore
 /// (PackageReference and `packages.config`), parallel build, the solution configuration and
 /// platform, minimal verbosity with full paths and a summary, in English.
+/// Folder of the solution a project belongs to: the nearest parent folder (the project's own
+/// included, five levels at most) holding a `.sln` or `.slnx`; `None` for a solution itself
+/// (MSBuild then sets `SolutionDir`) or a project outside any solution.
+pub fn solution_dir(target: &Path) -> Option<std::path::PathBuf> {
+    let is_solution = |p: &Path| {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("sln") || e.eq_ignore_ascii_case("slnx"))
+    };
+    if is_solution(target) {
+        return None;
+    }
+    target.ancestors().skip(1).take(6).find_map(|dir| {
+        std::fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .any(|entry| is_solution(&entry.path()))
+            .then(|| dir.to_path_buf())
+    })
+}
+
 pub fn command_line(
     msbuild: &Path,
     target: &Path,
@@ -138,6 +159,16 @@ pub fn command_line(
     // A clean needs no restore (as `dotnet clean`).
     if action != BuildAction::Clean {
         args.extend(["-restore".into(), "-p:RestorePackagesConfig=true".into()]);
+        // A project built alone (before a debug session): NuGet's `packages.config` restore
+        // needs the solution's folder, its `packages/` and its nuget.config; without it,
+        // "No solution found. Restore against a solution or pass in /p:SolutionDir".
+        if let Some(dir) = solution_dir(target) {
+            let mut dir = dir.to_string_lossy().into_owned();
+            if !dir.ends_with(['\\', '/']) {
+                dir.push(std::path::MAIN_SEPARATOR);
+            }
+            args.push(format!("-p:SolutionDir={dir}"));
+        }
     }
     args.push(
         match action {
@@ -309,6 +340,37 @@ mod tests {
                 "-p:Configuration=Debug",
             ]
         );
+    }
+
+    /// A project built alone gets its solution's folder (packages.config restore).
+    #[test]
+    fn a_project_built_alone_gets_its_solution_dir() {
+        let work = tempfile::tempdir().unwrap();
+        let root = work.path().join("Shop");
+        let web = root.join("src").join("Shop.Web");
+        std::fs::create_dir_all(&web).unwrap();
+        std::fs::write(root.join("Shop.sln"), "").unwrap();
+        let project = web.join("Shop.Web.csproj");
+        std::fs::write(&project, "<Project />").unwrap();
+        assert_eq!(solution_dir(&project).as_deref(), Some(root.as_path()));
+        assert_eq!(solution_dir(&root.join("Shop.sln")), None);
+
+        let msbuild = Path::new("MSBuild.exe");
+        let spec = command_line(msbuild, &project, BuildAction::Build, None, &web);
+        let expected = format!(
+            "-p:SolutionDir={}{}",
+            root.display(),
+            std::path::MAIN_SEPARATOR
+        );
+        assert!(spec.args.contains(&expected), "{:?}", spec.args);
+        // A clean restores nothing.
+        let clean = command_line(msbuild, &project, BuildAction::Clean, None, &web);
+        assert!(!clean.args.iter().any(|a| a.starts_with("-p:SolutionDir")));
+
+        let alone = work.path().join("Lonely").join("Lonely.csproj");
+        std::fs::create_dir_all(alone.parent().unwrap()).unwrap();
+        std::fs::write(&alone, "<Project />").unwrap();
+        assert_eq!(solution_dir(&alone), None);
     }
 
     /// The console output of Visual Studio's MSBuild (`-v:m -clp:Summary`, Windows paths) is
