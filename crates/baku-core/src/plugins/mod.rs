@@ -6,6 +6,8 @@
 //! commands are `src-tauri/src/plugins.rs`.
 
 pub mod analysis;
+pub mod codeql;
+pub mod kit;
 pub mod manifest;
 pub mod native;
 pub mod net;
@@ -13,6 +15,7 @@ pub mod permissions;
 pub mod registry;
 pub mod sarif;
 pub mod services;
+pub mod sonar;
 
 use std::path::Path;
 

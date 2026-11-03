@@ -2,15 +2,21 @@
 //! core service: CodeQL, Semgrep, Roslyn analyzers (`ErrorLog`), ESLint… write SARIF; a plugin
 //! asks the core to read it rather than parsing tens of megabytes of JSON in its worker.
 //!
-//! Kept: rules (help Markdown, `security-severity`, tags), results (level, message with its
-//! arguments, locations relative to the workspace root, code flows, fingerprints).
+//! The log is read by the Bestiaire kit (`bestiaire_analysis::sarif`: tolerant reading, rules of
+//! the CodeQL packs found by `toolComponent`, plain messages, resolved levels and severities)
+//! and converted here to the plugin API's shapes: rules (help Markdown, `security-severity`,
+//! tags), results (level, message, primary location relative to the workspace root, code flows,
+//! fingerprint). Results suppressed in the code or by the tool are left out (`suppressed` counts
+//! them), as GitHub closes them.
 
+use std::collections::HashSet;
 use std::path::Path;
 
+use bestiaire_analysis::sarif;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::{Error, ErrorCode};
+use crate::Error;
 
 /// Results read at most from one log (a larger log is cut, `truncated` set).
 pub const MAX_RESULTS: usize = 100_000;
@@ -80,74 +86,13 @@ pub struct FindingsBatch {
     pub rules: Vec<Rule>,
     pub findings: Vec<Finding>,
     pub truncated: bool,
+    /// Results suppressed in the code or by the tool, left out.
+    pub suppressed: usize,
 }
 
-fn text_of(value: &Value) -> Option<String> {
-    value
-        .get("markdown")
-        .or_else(|| value.get("text"))
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-}
-
-/// `{0}` placeholders of a message filled with its `arguments`.
-fn message_of(message: &Value) -> String {
-    let mut text = message
-        .get("text")
-        .or_else(|| message.get("markdown"))
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    if let Some(arguments) = message.get("arguments").and_then(Value::as_array) {
-        for (i, argument) in arguments.iter().enumerate() {
-            text = text.replace(&format!("{{{i}}}"), argument.as_str().unwrap_or_default());
-        }
-    }
-    text
-}
-
-fn severity(properties: Option<&Value>) -> Option<f64> {
-    let value = properties?.get("security-severity")?;
-    value
-        .as_f64()
-        .or_else(|| value.as_str().and_then(|s| s.trim().parse().ok()))
-}
-
-/// `%20` and friends.
-fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let hex = |b: u8| (b as char).to_digit(16);
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let (Some(high), Some(low)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
-                out.push((high * 16 + low) as u8);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-/// A SARIF URI as a path relative to `root` when inside it (`/` separators), else as written.
-fn path_of(uri: &str, root: &Path) -> String {
-    let decoded = percent_decode(uri);
-    let path = decoded
-        .strip_prefix("file:///")
-        .map(|p| {
-            // `file:///C:/x` on Windows, `file:///home/x` elsewhere.
-            if p.as_bytes().get(1) == Some(&b':') {
-                p.to_owned()
-            } else {
-                format!("/{p}")
-            }
-        })
-        .or_else(|| decoded.strip_prefix("file://").map(str::to_owned))
-        .unwrap_or(decoded);
+/// A SARIF path as a path relative to `root` when inside it (`/` separators), else as written
+/// (the kit has already removed `file://` and decoded `%20`).
+pub fn relative_path(path: &str, root: &Path) -> String {
     let path = path.replace('\\', "/");
     let root = root.display().to_string().replace('\\', "/");
     let root = root.trim_end_matches('/');
@@ -161,197 +106,106 @@ fn path_of(uri: &str, root: &Path) -> String {
     relative.unwrap_or_else(|| path.trim_start_matches("./").to_owned())
 }
 
-fn location_of(location: &Value, root: &Path) -> Option<Location> {
-    let physical = location.get("physicalLocation")?;
-    let uri = physical.get("artifactLocation")?.get("uri")?.as_str()?;
-    let region = physical.get("region");
-    let number = |key: &str| {
-        region
-            .and_then(|r| r.get(key))
-            .and_then(Value::as_u64)
-            .map(|n| n as u32)
-    };
+fn location_of(place: &sarif::Place, root: &Path) -> Option<Location> {
+    let number = |n: Option<u64>| n.map(|n| n.min(u32::MAX as u64) as u32);
     Some(Location {
-        path: path_of(uri, root),
-        start_line: number("startLine").unwrap_or(1),
-        start_column: number("startColumn"),
-        end_line: number("endLine"),
-        end_column: number("endColumn"),
-        message: location
-            .get("message")
-            .map(message_of)
-            .filter(|m| !m.is_empty()),
+        path: relative_path(place.path.as_deref()?, root),
+        start_line: number(place.start_line).unwrap_or(1),
+        start_column: number(place.start_column),
+        end_line: number(place.end_line),
+        end_column: number(place.end_column),
+        message: place.message.clone(),
     })
 }
 
-fn rule_of(rule: &Value) -> Option<Rule> {
-    let properties = rule.get("properties");
-    Some(Rule {
-        id: rule.get("id")?.as_str()?.to_owned(),
-        name: rule.get("name").and_then(Value::as_str).map(str::to_owned),
-        short_description: rule.get("shortDescription").and_then(text_of),
+fn rule_of(rule: &sarif::Rule) -> Rule {
+    Rule {
+        id: rule.id.clone(),
+        name: rule.name.clone(),
+        short_description: rule.short_description.clone(),
         help_markdown: rule
-            .get("help")
-            .and_then(text_of)
-            .or_else(|| rule.get("fullDescription").and_then(text_of)),
-        help_uri: rule
-            .get("helpUri")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        tags: properties
-            .and_then(|p| p.get("tags"))
-            .and_then(Value::as_array)
-            .map(|tags| {
-                tags.iter()
-                    .filter_map(|t| t.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        security_severity: severity(properties),
-        level: rule
-            .get("defaultConfiguration")
-            .and_then(|c| c.get("level"))
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-    })
+            .help_markdown
+            .clone()
+            .or_else(|| rule.help_text.clone())
+            .or_else(|| rule.full_description.clone()),
+        help_uri: rule.help_uri.clone(),
+        tags: rule.tags.clone(),
+        security_severity: rule.security_severity,
+        level: Some(rule.level.as_str().to_owned()),
+    }
 }
 
 /// Reads a SARIF log (`root`: workspace root, to make the paths relative).
 pub fn parse(text: &str, root: &Path) -> Result<FindingsBatch, Error> {
-    let log: Value = serde_json::from_str(text).map_err(|e| {
-        Error::new(ErrorCode::InvalidData)
-            .subject("SARIF")
-            .detail(e)
-    })?;
-    let runs = log.get("runs").and_then(Value::as_array).ok_or_else(|| {
-        Error::new(ErrorCode::InvalidData)
-            .subject("SARIF")
-            .detail("no runs")
-    })?;
+    parse_filtered(text, root, None)
+}
+
+/// Same, keeping only the findings whose primary location is one of `only` (paths relative to
+/// the workspace root): the changed files of an analysis of a change.
+pub fn parse_filtered(
+    text: &str,
+    root: &Path,
+    only: Option<&HashSet<String>>,
+) -> Result<FindingsBatch, Error> {
+    let report = sarif::SarifLog::parse(text)
+        .map_err(|e| Error::from(e).subject("SARIF"))?
+        .report();
     let mut batch = FindingsBatch::default();
-    let mut known = std::collections::HashSet::new();
-    for (r, run) in runs.iter().enumerate() {
-        let tool = run.get("tool");
-        let mut rules: Vec<Rule> = Vec::new();
-        let components = tool.and_then(|t| t.get("driver")).into_iter().chain(
-            tool.and_then(|t| t.get("extensions"))
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten(),
-        );
-        for component in components {
-            for rule in component
-                .get("rules")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-            {
-                if let Some(rule) = rule_of(rule) {
-                    rules.push(rule);
-                }
+    let mut cited = HashSet::new();
+    for (i, finding) in report.findings.iter().enumerate() {
+        if finding.suppressed {
+            batch.suppressed += 1;
+            continue;
+        }
+        let primary = finding.location.as_ref().and_then(|p| location_of(p, root));
+        if let Some(only) = only {
+            if !primary.as_ref().is_some_and(|l| only.contains(&l.path)) {
+                continue;
             }
         }
-        // Rules of the driver, by index (`ruleIndex`).
-        let driver_rules: Vec<&Rule> = rules.iter().collect();
-        for (i, result) in run
-            .get("results")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
-            if batch.findings.len() >= MAX_RESULTS {
-                batch.truncated = true;
-                break;
-            }
-            let rule_id = result
-                .get("ruleId")
-                .and_then(Value::as_str)
-                .or_else(|| {
-                    result
-                        .get("rule")
-                        .and_then(|r| r.get("id"))
-                        .and_then(Value::as_str)
-                })
-                .map(str::to_owned)
-                .or_else(|| {
-                    result
-                        .get("ruleIndex")
-                        .and_then(Value::as_u64)
-                        .and_then(|i| driver_rules.get(i as usize))
-                        .map(|r| r.id.clone())
-                })
-                .unwrap_or_else(|| "unknown".into());
-            let rule = rules.iter().find(|x| x.id == rule_id);
-            let level = result
-                .get("level")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .or_else(|| rule.and_then(|x| x.level.clone()))
-                .unwrap_or_else(|| "warning".into());
-            let locations: Vec<Location> = result
-                .get("locations")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|l| location_of(l, root))
-                .collect();
-            let code_flows = result
-                .get("codeFlows")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .flat_map(|flow| {
-                    let message = flow
-                        .get("message")
-                        .map(message_of)
-                        .filter(|m| !m.is_empty());
-                    flow.get("threadFlows")
-                        .and_then(Value::as_array)
-                        .into_iter()
-                        .flatten()
-                        .map(move |thread| CodeFlow {
-                            message: message.clone(),
-                            steps: thread
-                                .get("locations")
-                                .and_then(Value::as_array)
-                                .into_iter()
-                                .flatten()
-                                .filter_map(|l| l.get("location"))
-                                .filter_map(|l| location_of(l, root))
-                                .collect(),
-                        })
-                })
-                .filter(|f| !f.steps.is_empty())
-                .collect();
-            let mut fingerprints = Map::new();
-            for key in ["fingerprints", "partialFingerprints"] {
-                if let Some(map) = result.get(key).and_then(Value::as_object) {
-                    fingerprints.extend(map.clone());
-                }
-            }
-            batch.findings.push(Finding {
-                id: result
-                    .get("guid")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| format!("{r}:{i}")),
-                security_severity: severity(result.get("properties"))
-                    .or_else(|| rule.and_then(|x| x.security_severity)),
-                rule_id,
-                level,
-                message: result.get("message").map(message_of).unwrap_or_default(),
-                locations,
-                code_flows,
-                fingerprints,
-            });
+        if batch.findings.len() >= MAX_RESULTS {
+            batch.truncated = true;
+            break;
         }
-        for rule in rules {
-            if known.insert(rule.id.clone()) {
-                batch.rules.push(rule);
-            }
+        let code_flows = finding
+            .flows
+            .iter()
+            .map(|flow| CodeFlow {
+                message: flow.message.clone(),
+                steps: flow
+                    .steps
+                    .iter()
+                    .filter_map(|p| location_of(p, root))
+                    .collect(),
+            })
+            .filter(|f| !f.steps.is_empty())
+            .collect();
+        let mut fingerprints = Map::new();
+        if let Some(fingerprint) = &finding.fingerprint {
+            // The kit keeps `primaryLocationLineHash` first (CodeQL), else another fingerprint.
+            fingerprints.insert(
+                "primaryLocationLineHash".into(),
+                Value::String(fingerprint.clone()),
+            );
         }
+        cited.insert(finding.rule_id.clone());
+        batch.findings.push(Finding {
+            id: format!("{}:{i}", finding.run),
+            rule_id: finding.rule_id.clone(),
+            level: finding.level.as_str().to_owned(),
+            message: finding.message.clone(),
+            security_severity: finding.security_severity,
+            locations: primary.into_iter().collect(),
+            code_flows,
+            fingerprints,
+        });
     }
+    batch.rules = report
+        .rules
+        .iter()
+        .filter(|r| cited.contains(&r.id))
+        .map(rule_of)
+        .collect();
     Ok(batch)
 }
 
@@ -359,6 +213,10 @@ pub fn parse(text: &str, root: &Path) -> Result<FindingsBatch, Error> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    const CSHARP: &str = include_str!(
+        "../../../../vendor/bestiaire/crates/bestiaire-analysis/fixtures/sarif/codeql-csharp.sarif"
+    );
 
     #[test]
     fn reads_a_codeql_log() {
@@ -375,7 +233,7 @@ mod tests {
                 }] } },
                 "results": [{
                     "ruleIndex": 0,
-                    "message": { "text": "This query depends on [{0}](1).", "arguments": ["user input"] },
+                    "message": { "text": "This query depends on {0} ([source](1)).", "arguments": ["user input"] },
                     "locations": [{ "physicalLocation": {
                         "artifactLocation": { "uri": "src/Contoso.Shop.Api/Orders%20Controller.cs", "uriBaseId": "%SRCROOT%" },
                         "region": { "startLine": 42, "startColumn": 9, "endColumn": 30 }
@@ -387,6 +245,12 @@ mod tests {
                         { "location": { "physicalLocation": {
                             "artifactLocation": { "uri": "src/B.cs" }, "region": { "startLine": 9 } } } }
                     ] }] }]
+                }, {
+                    "ruleIndex": 0,
+                    "message": { "text": "Suppressed in the code." },
+                    "locations": [{ "physicalLocation": {
+                        "artifactLocation": { "uri": "src/C.cs" }, "region": { "startLine": 1 } } }],
+                    "suppressions": [{ "kind": "inSource" }]
                 }]
             }]
         });
@@ -397,11 +261,17 @@ mod tests {
             batch.rules[0].help_markdown.as_deref(),
             Some("# SQL injection\nUse parameters.")
         );
+        assert_eq!(batch.findings.len(), 1);
+        assert_eq!(batch.suppressed, 1);
         let finding = &batch.findings[0];
         assert_eq!(finding.rule_id, "cs/sql-injection");
         assert_eq!(finding.level, "error");
         assert_eq!(finding.security_severity, Some(8.8));
-        assert_eq!(finding.message, "This query depends on [user input](1).");
+        // Plain text: the arguments filled, the links replaced by their text.
+        assert_eq!(
+            finding.message,
+            "This query depends on user input (source)."
+        );
         assert_eq!(
             finding.locations[0].path,
             "src/Contoso.Shop.Api/Orders Controller.cs"
@@ -418,6 +288,24 @@ mod tests {
         let json = serde_json::to_value(finding).unwrap();
         assert_eq!(json["ruleId"], "cs/sql-injection");
         assert_eq!(json["locations"][0]["startLine"], 42);
+    }
+
+    #[test]
+    fn reads_the_kit_fixture_and_filters_by_path() {
+        let all = parse(CSHARP, Path::new("/src")).unwrap();
+        assert_eq!(all.findings.len(), 3);
+        // Rules of the CodeQL pack (`toolComponent`).
+        assert!(all.rules.iter().any(|r| r.id == "cs/web/xss"));
+        let sql = &all.findings[0];
+        assert!(sql.code_flows[0].steps.len() >= 2);
+        let only: HashSet<String> = ["Services/Report Builder.cs".to_owned()].into();
+        let changed = parse_filtered(CSHARP, Path::new("/src"), Some(&only)).unwrap();
+        assert_eq!(changed.findings.len(), 1);
+        assert_eq!(
+            changed.findings[0].rule_id,
+            "cs/useless-assignment-to-local"
+        );
+        assert_eq!(changed.rules.len(), 1);
     }
 
     #[test]

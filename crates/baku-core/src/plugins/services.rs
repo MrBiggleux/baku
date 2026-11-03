@@ -1,6 +1,8 @@
 //! Core services a plugin can call (`services.call(service, method, params)` of the API), so that
-//! work Baku already does in Rust is not written again in JavaScript: reading SARIF logs today,
-//! the Bestiaire kit's connectors (Jira, Confluence, GitHub, webhooks, issue #49) next.
+//! work Baku already does in Rust is not written again in JavaScript: reading SARIF logs
+//! (`sarif`, public), the Bestiaire kit's analyses for the built-in CodeQL and SonarQube plugins
+//! (`codeql`, `sonar`, issue #52), and the kit's connectors (`github` code scanning alerts,
+//! registered by the Tauri layer, which holds the GitHub integration of issue #49).
 //!
 //! **Permission model.** A service is reached only if the plugin's approved permissions name it
 //! (`permissions.services`), and a service that is not `public` only by a built-in plugin
@@ -11,8 +13,9 @@
 //! `workspace` permission. So a service never widens what the user approved: it only moves
 //! the work into the core.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -20,13 +23,76 @@ use serde_json::{json, Value};
 use super::registry::{ActivePlugin, PluginSource};
 use crate::{Error, ErrorCode};
 
+/// Keychain lookup by key (`plugin:<id>:<name>`), given by the host. A service reaches it only
+/// through [`ServiceContext::secret`], which checks the plugin's `secrets` permission first.
+pub type SecretLookup<'a> = &'a (dyn Fn(&str) -> Result<Option<String>, Error> + Sync);
+
+/// No keychain (tests, services that need none).
+pub fn no_secrets(_: &str) -> Result<Option<String>, Error> {
+    Ok(None)
+}
+
 /// What a service call knows besides its parameters.
 pub struct ServiceContext<'a> {
     pub plugin: &'a ActivePlugin,
+    /// What the main tab opened (a solution, a folder…).
+    pub workspace: Option<&'a str>,
     /// Root of the workspace the call is about.
     pub root: Option<&'a Path>,
     /// Cache folder of the plugin for that workspace.
     pub cache: Option<PathBuf>,
+    pub secrets: SecretLookup<'a>,
+    /// Set when the plugin cancels the call (its `CancellationToken`).
+    pub cancel: Option<&'a AtomicBool>,
+}
+
+impl<'a> ServiceContext<'a> {
+    /// A context without keychain nor cancellation.
+    pub fn new(plugin: &'a ActivePlugin, root: Option<&'a Path>, cache: Option<PathBuf>) -> Self {
+        Self {
+            plugin,
+            workspace: None,
+            root,
+            cache,
+            secrets: &no_secrets,
+            cancel: None,
+        }
+    }
+
+    pub fn root(&self) -> Result<&'a Path, Error> {
+        self.root
+            .ok_or_else(|| Error::new(ErrorCode::NotFound).subject("workspace"))
+    }
+
+    pub fn cache(&self) -> Result<&Path, Error> {
+        self.cache
+            .as_deref()
+            .ok_or_else(|| Error::new(ErrorCode::NotFound).subject("cache"))
+    }
+
+    /// One of the plugin's own keychain entries (`permissions.secrets`), never read back by the
+    /// plugin: the service uses it in its requests.
+    pub fn secret(&self, name: &str) -> Result<Option<String>, Error> {
+        let key = self
+            .plugin
+            .permissions
+            .check_secret(&self.plugin.manifest.id, name)?;
+        Ok((self.secrets)(&key)?.filter(|s| !s.trim().is_empty()))
+    }
+
+    /// A text setting of the plugin, trimmed, `None` when empty.
+    pub fn setting(&self, key: &str) -> Option<&'a str> {
+        self.plugin
+            .settings
+            .get(key)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+    }
+
+    pub fn cancelled(&self) -> bool {
+        self.cancel.is_some_and(|c| c.load(Ordering::SeqCst))
+    }
 }
 
 pub trait PluginService: Send + Sync {
@@ -43,11 +109,17 @@ pub struct Services {
 }
 
 impl Services {
-    /// The services of the core (`sarif`).
+    /// The services of the core: `sarif` (public), `codeql` and `sonar` (built-in plugins).
     pub fn with_defaults() -> Self {
         let mut services = Self::default();
         services.register(Arc::new(SarifService));
+        services.register(Arc::new(super::codeql::CodeqlService));
+        services.register(Arc::new(super::sonar::SonarService::new()));
         services
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.services.contains_key(name)
     }
 
     pub fn register(&mut self, service: Arc<dyn PluginService>) {
@@ -79,8 +151,9 @@ impl Services {
 /// Largest SARIF log read.
 const MAX_SARIF_BYTES: u64 = 512 * 1024 * 1024;
 
-/// `sarif.read { path, area }`: a SARIF log of the workspace (`workspace` permission) or of the
-/// plugin's cache folder, as findings (`sarif::parse`).
+/// `sarif.read { path, area, onlyPaths? }`: a SARIF log of the workspace (`workspace`
+/// permission) or of the plugin's cache folder, as findings (`sarif::parse`); `onlyPaths`
+/// keeps the findings of these files (relative to the workspace root) only.
 struct SarifService;
 
 impl PluginService for SarifService {
@@ -123,18 +196,29 @@ impl PluginService for SarifService {
             return Err(Error::new(ErrorCode::TooLarge).subject(path));
         }
         let text = std::fs::read_to_string(&file).map_err(|e| Error::from(e).subject(path))?;
-        let batch = super::sarif::parse(&text, root)?;
+        let only: Option<HashSet<String>> =
+            params
+                .get("onlyPaths")
+                .and_then(Value::as_array)
+                .map(|paths| {
+                    paths
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(|p| p.replace('\\', "/").trim_start_matches("./").to_owned())
+                        .collect()
+                });
+        let batch = super::sarif::parse_filtered(&text, root, only.as_ref())?;
         Ok(json!(batch))
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::plugins::manifest::Manifest;
     use crate::plugins::permissions::{Permissions, WorkspaceAccess};
 
-    fn plugin(source: PluginSource, permissions: Permissions) -> ActivePlugin {
+    pub(crate) fn plugin(source: PluginSource, permissions: Permissions) -> ActivePlugin {
         let text = crate::plugins::registry::tests::hello("acme.x", &[]).to_string();
         let manifest = Manifest::parse(&text, "0.1.0").unwrap();
         ActivePlugin {
@@ -170,11 +254,7 @@ mod tests {
         let mut services = Services::with_defaults();
         services.register(Arc::new(Private));
         let call = |p: &ActivePlugin, service: &str, area: &str| {
-            let context = ServiceContext {
-                plugin: p,
-                root: Some(temp.path()),
-                cache: Some(temp.path().to_owned()),
-            };
+            let context = ServiceContext::new(p, Some(temp.path()), Some(temp.path().to_owned()));
             services.call(
                 &context,
                 service,

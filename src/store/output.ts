@@ -57,6 +57,8 @@ export interface RunRequest {
   stop?: () => void;
   /** Starts the run again instead of restarting its engine process. */
   restart?: () => Promise<void>;
+  /** Keeps the channel's previous lines (the steps of one plugin command, issue #52). */
+  keepOutput?: boolean;
 }
 
 const channelId = (tabId: string, key: string) => `${tabId}\n${key}`;
@@ -181,8 +183,8 @@ export const useOutput = create<OutputState>()((set, get) => {
         status: 'starting',
         exit: null,
         error: null,
-        lines: [],
-        dropped: 0,
+        lines: request.keepOutput ? (previous?.lines ?? []) : [],
+        dropped: request.keepOutput ? (previous?.dropped ?? 0) : 0,
       };
       update(tabId, (t) => ({
         channels: previous

@@ -339,8 +339,23 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
         signal.removeEventListener('abort', abort);
       }
     }
-    case 'services.call':
-      return backend.plugins.serviceCall(call, String(p.service), String(p.method), p.params);
+    case 'services.call': {
+      // Long calls (a SonarQube task, a list of alerts) stop with the plugin's token.
+      const requestId = nextRequest++;
+      const abort = () => void backend.plugins.cancel(requestId).catch(() => {});
+      signal.addEventListener('abort', abort, { once: true });
+      try {
+        return await backend.plugins.serviceCall(
+          call,
+          String(p.service),
+          String(p.method),
+          p.params,
+          requestId,
+        );
+      } finally {
+        signal.removeEventListener('abort', abort);
+      }
+    }
     case 'workspace.current': {
       const workspace = activeTab()?.workspace;
       if (!workspace) return null;
@@ -454,6 +469,7 @@ function runProcess(
         kind: 'task',
         label: request.label ? `${pluginName(info, language())} · ${request.label}` : label,
         cwd: call.root!,
+        keepOutput: !!request.keepOutput,
         start: () =>
           backend.plugins.processStart(call, tab.id, {
             program: request.program,

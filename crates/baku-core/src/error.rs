@@ -89,6 +89,11 @@ pub enum ErrorCode {
     /// The plugin, its worker or its native side failed or stopped answering; `subject` is the
     /// plugin, `detail` what happened.
     PluginFailed,
+    /// A coded error of the Bestiaire kit, kept as the kit names it (camelCase:
+    /// `tokenRejected`, `projectNotFound`…) and translated by the UI with the kit's codes
+    /// (`connectorErrors`, `analysisErrors`). Serialised as the bare code.
+    #[serde(untagged)]
+    Kit(&'static str),
 }
 
 /// Error returned by the engine and sent as is to the UI.
@@ -139,6 +144,17 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// Errors of the kit's analyses (issue #52): same code, subject and detail.
+impl From<bestiaire_analysis::Error> for Error {
+    fn from(e: bestiaire_analysis::Error) -> Self {
+        Self {
+            code: ErrorCode::Kit(e.code.as_str()),
+            subject: e.subject,
+            detail: e.detail,
+        }
+    }
+}
+
 impl From<std::io::Error> for Error {
     fn from(error: std::io::Error) -> Self {
         let code = match error.kind() {
@@ -171,5 +187,16 @@ mod tests {
         let error = Error::from(io);
         assert_eq!(error.code, ErrorCode::NotFound);
         assert_eq!(error.detail.as_deref(), Some("missing"));
+    }
+
+    #[test]
+    fn keeps_the_codes_of_the_kit() {
+        let kit = bestiaire_analysis::Error::new(bestiaire_analysis::ErrorCode::ProjectNotFound)
+            .subject("acme:shop");
+        let json = serde_json::to_value(Error::from(kit)).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "code": "projectNotFound", "subject": "acme:shop" })
+        );
     }
 }

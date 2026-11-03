@@ -84,6 +84,11 @@ export interface ProcessRequest {
   /** Relative to the workspace root (default: the root); `${cache}` for the plugin's cache. */
   cwd?: string;
   env?: Record<string, string>;
+  /**
+   * Keeps the lines already in the channel (the steps of one command: `begin`, build, `end`);
+   * by default a run replaces them.
+   */
+  keepOutput?: boolean;
   /** Environment variables taken from the plugin's keychain entries: `{ SONAR_TOKEN: 'token' }`. */
   secretEnv?: Record<string, string>;
   /** Output profile of Baku (`dotnet-build`, `tsc`, `npm`) for the Output panel. */

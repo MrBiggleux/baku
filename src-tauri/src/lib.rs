@@ -1,6 +1,8 @@
 //! Tauri layer of Baku: commands exposing `baku-core` to the UI. The contract with the UI is
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
+// GitHub code scanning alerts for the built-in CodeQL plugin (issue #52).
+mod code_scanning;
 mod commands;
 mod connectors;
 mod debug;

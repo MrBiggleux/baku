@@ -54,6 +54,15 @@ export const plugins: Messages['plugins'] = {
     },
     secrets: 'Keep the secret “{value}” in the keychain (its own namespace)',
     services: 'Use Baku’s “{value}” service',
+    /** Known services of Baku (issue #52); other names: `services`. */
+    service: {
+      sarif: 'Read SARIF reports with Baku',
+      codeql: 'Build the command lines of your CodeQL CLI (Baku’s “codeql” service)',
+      sonar:
+        'Reach your SonarQube or SonarCloud server with the token of its settings (Baku’s “sonar” service)',
+      github:
+        'Read and update the code scanning alerts of the repository with your GitHub account of Settings › Integrations, or the token of its settings',
+    },
     findings: 'Publish analysis findings (Findings panel, editor)',
     decorations: 'Decorate the editor (hovers, links, comment threads)',
     native: 'Run its native side “{value}”',
