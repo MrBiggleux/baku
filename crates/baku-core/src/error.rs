@@ -75,6 +75,9 @@ pub enum ErrorCode {
     /// The browser of a debug session (Chrome, Edge) is not installed; `subject` is its name,
     /// `detail` where Baku looked.
     BrowserMissing,
+    /// A .NET Framework process cannot be debugged: netcoredbg only supports the CoreCLR
+    /// (issue #73); `subject` is the process.
+    NetfxNotDebuggable,
     // Log sources (issue #60).
     /// Loginu's .NET companion (`loginu-dotnet`) was not found; `subject` is the program.
     CompanionMissing,

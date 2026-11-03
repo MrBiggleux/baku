@@ -50,6 +50,9 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   stepOut: 'global',
   // The line of the editor's cursor.
   toggleBreakpoint: 'editor',
+  runWithoutDebugging: 'global',
+  runToCursor: 'editor',
+  setNextStatement: 'editor',
   save: 'global',
   closeTab: 'global',
   newWorkspaceTab: 'global',
@@ -58,6 +61,8 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   previousWorkspaceTab: 'global',
   terminalCopy: 'terminal',
   terminalPaste: 'terminal',
+  terminalFind: 'terminal',
+  terminalSplit: 'terminal',
   renameFile: 'explorer',
   deleteFile: 'explorer',
   cutFile: 'explorer',
@@ -113,6 +118,8 @@ export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
   findReferences: 'editor.action.goToReferences',
   rename: 'baku.rename',
   toggleBreakpoint: 'baku.toggleBreakpoint',
+  runToCursor: 'baku.runToCursor',
+  setNextStatement: 'baku.setNextStatement',
   nextProblem: 'editor.action.marker.nextInFiles',
   goToLine: 'editor.action.gotoLine',
   goToSymbol: 'editor.action.quickOutline',
@@ -177,6 +184,9 @@ export const KEYMAPS: Record<KeymapId, ShortcutOverrides> = {
     stepInto: { key: 'F7' },
     stepOut: { shift: true, key: 'F8' },
     toggleBreakpoint: { mod: true, key: 'F8' },
+    // Run (Shift+F10, ⌃R), Run to Cursor (Alt+F9, ⌥F9), Set Next Statement (Rider's own).
+    runWithoutDebugging: { shift: true, key: 'F10', mac: F('R', { ctrl: true }) },
+    runToCursor: { alt: true, key: 'F9' },
     closeTab: { ctrl: true, key: 'F4', mac: F('W', { mod: true }) },
     closeWorkspaceTab: {
       ctrl: true,

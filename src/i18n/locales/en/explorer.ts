@@ -1,6 +1,12 @@
 import type { Messages } from '../../index';
 
 export const explorer: Messages['explorer'] = {
+  projectLoad: {
+    unload: 'Unload project',
+    reload: 'Reload project',
+    unloaded: 'unloaded',
+    failed: 'Cannot save the unloaded projects',
+  },
   empty: 'No workspace in this tab.',
   solution: 'Solution',
   files: 'Files',

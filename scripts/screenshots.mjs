@@ -2315,6 +2315,99 @@ scenarios.outline = async () => {
   await page.close();
 };
 
+// Issue #73: next to the startup project, the framework of the multi-targeted Contoso.Shop.Api,
+// the split "Build" button with its menu, "Run without debugging" (the API runs in its Output
+// channel, its stop button shown) and "Just My Code".
+scenarios['run-build-buttons'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.locator('.debug-framework').waitFor({ timeout: 10000 });
+  await tallBottom(page, 560);
+  await page.getByRole('button', { name: 'Exécuter sans débogage' }).click();
+  await page.getByRole('button', { name: 'Lancer quand même' }).click({ timeout: 20000 });
+  await page.getByText('Now listening on').first().waitFor({ timeout: 20000 });
+  // The page the launch profile opens is not part of the screenshot.
+  for (const other of page.context().pages()) if (other !== page) await other.close();
+  await page.getByRole('button', { name: 'Autres générations' }).click();
+  await page.getByRole('menuitem').first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'run-build-buttons-dark');
+  await page.close();
+};
+
+// Issue #73: Exception Settings, with a type of System.IO and one of the user's checked, and
+// JavaScript's uncaught exceptions with a condition.
+scenarios['exception-settings'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('Paramètres des exceptions', { delay: 15 });
+  await page.locator('.palette-item').first().waitFor();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await dialog
+    .getByRole('textbox', { name: 'Ajouter le type' })
+    .fill('Contoso.Shop.Domain.OrderRejectedException');
+  await dialog.getByRole('button', { name: 'Ajouter le type' }).click();
+  await dialog.getByRole('checkbox', { name: 'InvalidOperationException' }).check();
+  await dialog.getByRole('checkbox', { name: 'FileNotFoundException' }).check();
+  // `System` folded (its check box mixed): the user's type and System.IO in view.
+  for (const name of [
+    'System',
+    'System.Collections.Generic',
+    'System.ComponentModel.DataAnnotations',
+  ])
+    await dialog.getByRole('button', { name, exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Condition' }).fill('error.name == "HttpError"');
+  await dialog.locator('.exception-tree').evaluate((tree) => (tree.scrollTop = 0));
+  await dialog.locator('.modal-body').evaluate((body) => (body.scrollTop = 0));
+  await page.waitForTimeout(500);
+  await shot(page, 'exception-settings-dark');
+  await page.close();
+};
+
+// Issue #73: two terminals side by side, a search in the left one, and a compiler's file path
+// shown as a link.
+scenarios['terminal-split'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+Shift+Backquote');
+  await page.locator('.terminal-view .xterm').waitFor();
+  await tallBottom(page, 430);
+  await page.waitForTimeout(300);
+  for (const command of ['dotnet --version', 'ls']) {
+    await page.keyboard.type(command, { delay: 15 });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+  }
+  await page.getByRole('button', { name: /Diviser le terminal/ }).click();
+  await page.locator('.terminal-pane').nth(1).locator('.xterm').waitFor();
+  await page.waitForTimeout(300);
+  await page.keyboard.type('dotnet build', { delay: 15 });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1500);
+  await page.locator('.terminal-pane').first().locator('.xterm').click();
+  await page.getByRole('button', { name: /Rechercher dans le terminal/ }).click();
+  await page.locator('.terminal-find input').waitFor();
+  await page.keyboard.type('src', { delay: 30 });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  // A path of the build's output under the mouse: underlined as a link.
+  const path = await page
+    .locator('.terminal-pane')
+    .nth(1)
+    .getByText('OrdersController.cs')
+    .first()
+    .boundingBox();
+  if (path) await page.mouse.move(path.x + 120, path.y + path.height / 2);
+  await page.waitForTimeout(400);
+  await shot(page, 'terminal-split-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

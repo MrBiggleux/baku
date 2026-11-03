@@ -59,7 +59,10 @@ const EVALUATIONS: Record<string, Record<string, EvaluatedProject>> = {
     [
       project('src/Contoso.Shop.Api/Contoso.Shop.Api.csproj', {
         sdk: 'Microsoft.NET.Sdk.Web',
-        targetFrameworks: ['net9.0'],
+        // Multi-targeted (issue #73: the framework selector of the title bar), evaluated for
+        // its first framework as the workspace host does.
+        targetFrameworks: ['net9.0', 'net8.0'],
+        targetFramework: 'net9.0',
         outputType: 'Exe',
         packageReferences: packages(
           ['Microsoft.AspNetCore.OpenApi', '9.0.10'],

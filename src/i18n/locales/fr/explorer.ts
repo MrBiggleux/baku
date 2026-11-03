@@ -1,5 +1,11 @@
 /** Explorer panel: Solution and Files views. */
 export const explorer = {
+  projectLoad: {
+    unload: 'Décharger le projet',
+    reload: 'Recharger le projet',
+    unloaded: 'déchargé',
+    failed: 'Impossible d’enregistrer les projets déchargés',
+  },
   empty: 'Aucun espace de travail dans cet onglet.',
   solution: 'Solution',
   files: 'Fichiers',

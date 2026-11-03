@@ -611,6 +611,37 @@ export function addDemoSimulation(find: (spec: ProcessSpec) => (() => Simulation
 }
 export type { Simulation as DemoSimulation, Step as DemoStep };
 
+/** `dotnet <program>.dll` started by "Run without debugging": the host's start-up lines. */
+function dotnetRun(spec: ProcessSpec): Simulation {
+  const urls = (spec.env?.ASPNETCORE_URLS ?? '').split(';').filter(Boolean);
+  const info = (category: string, message: string) => [
+    line([{ text: 'info', fg: GREEN }, `: ${category}`], { level: 'INFO' }),
+    plain(`      ${message}`, { level: 'INFO' }),
+  ];
+  return {
+    steps: [
+      {
+        lines: [
+          ...urls.flatMap((url) =>
+            info('Microsoft.Hosting.Lifetime[14]', `Now listening on: ${url}`),
+          ),
+          ...info(
+            'Microsoft.Hosting.Lifetime[0]',
+            'Application started. Press Ctrl+C to shut down.',
+          ),
+          ...info(
+            'Microsoft.Hosting.Lifetime[0]',
+            `Hosting environment: ${spec.env?.ASPNETCORE_ENVIRONMENT ?? 'Production'}`,
+          ),
+          ...info('Microsoft.Hosting.Lifetime[0]', `Content root path: ${spec.cwd}`),
+        ],
+        wait: 4000,
+      },
+    ],
+    exit: null,
+  };
+}
+
 /** Simulation of a command: npm scripts, known custom tasks, anything else echoed. */
 function simulationOf(spec: ProcessSpec): () => Simulation {
   for (const find of otherSimulations) {
@@ -629,6 +660,9 @@ function simulationOf(spec: ProcessSpec): () => Simulation {
   }
   if (spec.program === 'docker') return compose;
   if (spec.program === 'dotnet' && first === 'ef') return efUpdate;
+  // A program run without debugging (issue #73): an ASP.NET Core host that keeps running.
+  if (/(^|[\\/])dotnet(\.exe)?$/.test(spec.program) && first?.endsWith('.dll'))
+    return () => dotnetRun(spec);
   return () => generic(spec);
 }
 

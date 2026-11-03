@@ -218,7 +218,9 @@ function Picker({ tabId }: { tabId: string }) {
           )}
           <span className="grow" />
           {current && !debuggable(current) && (
-            <span className="faint attach-hint">{t('debug.attach.notDebuggable')}</span>
+            <span className="faint attach-hint">
+              {t(current.kind === 'netfx' ? 'debug.attach.netfx' : 'debug.attach.notDebuggable')}
+            </span>
           )}
           <button type="button" className="btn" onClick={close}>
             {t('common.cancel')}

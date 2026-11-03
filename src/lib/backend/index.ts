@@ -2,6 +2,7 @@ import type {
   AppInfo,
   AttachedFolder,
   BuildAction,
+  BuildOptions,
   CompileCheck,
   NetfxBuild,
   CustomTask,
@@ -347,6 +348,9 @@ export interface Backend {
     action: BuildAction,
     configuration?: string,
     netfx?: NetfxBuild,
+    /** Target framework (issue #73). A solution with projects unloaded in the explorer is built
+     * through a solution filter without them (`.baku/projects.json`, read by the engine). */
+    options?: BuildOptions,
   ): Promise<string>;
   /** How a build of `target` builds its .NET Framework projects; `null`: the usual build. */
   dotnetCompileCheck(target: string, netfx?: NetfxBuild): Promise<CompileCheck | null>;

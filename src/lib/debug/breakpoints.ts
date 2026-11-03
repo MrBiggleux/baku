@@ -25,15 +25,8 @@ export interface FunctionBreakpoint {
   condition?: string;
 }
 
-/** Where the program stops on an exception. */
-export interface ExceptionSettings {
-  /** Every exception, when thrown (netcoredbg filter `all`). */
-  thrown: boolean;
-  /** Exceptions not handled by the user's code (`user-unhandled`). */
-  userUnhandled: boolean;
-}
-
-export const DEFAULT_EXCEPTIONS: ExceptionSettings = { thrown: false, userUnhandled: true };
+// Where the program stops on an exception: per type since issue #73 (exceptions.ts).
+export { DEFAULT_EXCEPTIONS, type ExceptionSettings } from './exceptions';
 
 /** What a running session says about a breakpoint. */
 export interface BreakpointRuntime {
@@ -91,14 +84,6 @@ export function byFile(list: readonly Breakpoint[]): Map<string, Breakpoint[]> {
   }
   for (const file of files.values()) file.sort((a, b) => a.line - b.line);
   return files;
-}
-
-/** Exception filters of netcoredbg for the settings. */
-export function exceptionFilters(settings: ExceptionSettings): string[] {
-  return [
-    ...(settings.thrown ? ['all'] : []),
-    ...(settings.userUnhandled ? ['user-unhandled'] : []),
-  ];
 }
 
 /** Runtime state of the breakpoints of a file from the adapter's answer (same order). */

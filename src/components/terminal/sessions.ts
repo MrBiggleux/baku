@@ -2,22 +2,31 @@
 // scrollback when its view unmounts (panel closed, other sub-tab, other main tab) and its
 // element is moved into the next view. Loaded with the first terminal (lazy TerminalView), so
 // xterm.js is never on the start-up path. The list of the terminals is in store/terminal.ts.
+// Issue #73: find in the buffer (`@xterm/addon-search`, MIT) and file paths as links
+// (lib/terminalLinks.ts), opened in the editor relative to the terminal's folder.
 import { FitAddon } from '@xterm/addon-fit';
+import { SearchAddon, type ISearchOptions } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import { t } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { commandForKey } from '../../lib/commands';
+import { toWorkspacePath } from '../../lib/diagnostics';
+import { openLocation } from '../../lib/navigation';
 import { matches } from '../../lib/shortcuts';
+import { findFileLinks, type FileLink } from '../../lib/terminalLinks';
 import type { TerminalEvent } from '../../lib/types';
 import { CODE_FONTS, useSettings } from '../../store/settings';
-import { useTerminals, type TerminalEntry } from '../../store/terminal';
+import { splitTerminal, useTerminals, type TerminalEntry } from '../../store/terminal';
+import { notify } from '../../store/toasts';
+import { useWorkspace } from '../../store/workspace';
 import { terminalTheme } from './xtermTheme';
 
 export interface Session {
   key: string;
   term: Terminal;
   fit: FitAddon;
+  search: SearchAddon;
   /** Element xterm.js draws in, moved from view to view. */
   host: HTMLDivElement;
   opened: boolean;
@@ -93,6 +102,16 @@ function keyHandler(term: Terminal) {
       e.preventDefault();
       return false;
     }
+    if (matches(e, 'terminalFind')) {
+      useTerminals.getState().setFinding(true);
+      e.preventDefault();
+      return false;
+    }
+    if (matches(e, 'terminalSplit')) {
+      void splitTerminal();
+      e.preventDefault();
+      return false;
+    }
     // Shortcuts of the application (palette, panels, tabs…) go to the window; Ctrl+W stays
     // the shell's "delete the previous word".
     const command = commandForKey(e);
@@ -114,11 +133,34 @@ function create(entry: TerminalEntry): Session {
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
+  const search = new SearchAddon();
+  term.loadAddon(search);
+  // `path:line:col`, `File.cs(12,5)`… open in the editor (issue #73).
+  term.registerLinkProvider({
+    provideLinks(y, callback) {
+      const text = term.buffer.active.getLine(y - 1)?.translateToString(true) ?? '';
+      const links = findFileLinks(text).map((link) => ({
+        range: { start: { x: link.start + 1, y }, end: { x: link.end, y } },
+        text: text.slice(link.start, link.end),
+        decorations: { underline: true, pointerCursor: true },
+        activate: () => openFileLink(entry.key, link),
+      }));
+      callback(links.length ? links : undefined);
+    },
+  });
   // Links open in the system browser (opener plugin in the app, a new tab in the browser).
   term.loadAddon(new WebLinksAddon((_event, uri) => void backend.openUrl(uri)));
   const host = document.createElement('div');
   host.className = 'terminal-host';
-  const session: Session = { key: entry.key, term, fit, host, opened: false, engineId: null };
+  const session: Session = {
+    key: entry.key,
+    term,
+    fit,
+    search,
+    host,
+    opened: false,
+    engineId: null,
+  };
   term.attachCustomKeyEventHandler(keyHandler(term));
   // Copy on selection, as in most terminals.
   term.onSelectionChange(() => {
@@ -177,6 +219,42 @@ export function attach(entry: TerminalEntry, container: HTMLElement): () => void
 }
 
 export const sessionOf = (key: string) => sessions.get(key);
+
+/** Opens a file link of a terminal: relative to its folder, in the workspace of its tab. */
+function openFileLink(key: string, link: FileLink) {
+  const entry = Object.values(useTerminals.getState().tabs)
+    .flatMap((tab) => tab.list)
+    .find((e) => e.key === key);
+  const workspace = entry
+    ? useWorkspace.getState().tabs.find((tab) => tab.id === entry.tabId)?.workspace
+    : null;
+  if (!entry || !workspace) return;
+  const location = toWorkspacePath(
+    workspace.root,
+    entry.cwd || workspace.root,
+    link.path,
+    workspace.attached,
+  );
+  if (!location) notify.info(t('terminal.linkOutside', { path: link.path }));
+  else openLocation(entry.tabId, location, link.line ?? 1, link.column ?? 1);
+}
+
+/** Finds a text in a terminal's buffer, from the selection (the match is selected and shown). */
+export function findIn(key: string, text: string, options: ISearchOptions, backwards = false) {
+  const session = sessions.get(key);
+  if (!session || !text) return false;
+  return backwards
+    ? session.search.findPrevious(text, options)
+    : session.search.findNext(text, options);
+}
+
+/** Leaves the search of a terminal (its selection cleared). */
+export function endFind(key: string) {
+  const session = sessions.get(key);
+  session?.search.clearDecorations();
+  session?.term.clearSelection();
+  session?.term.focus();
+}
 
 /** Fits the terminal to its view (columns and rows), when it is visible. */
 export function fit(session: Session) {

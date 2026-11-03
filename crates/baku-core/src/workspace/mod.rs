@@ -10,6 +10,7 @@ mod attached;
 mod project;
 mod sln;
 mod slnx;
+mod unloaded;
 
 use std::path::{Path, PathBuf};
 
@@ -21,6 +22,7 @@ pub use attached::{workspace_key, AttachedFolder, AttachedStore};
 pub use project::{parse_project, PackageReference, ProjectInfo};
 pub use sln::parse_sln;
 pub use slnx::parse_slnx;
+pub use unloaded::{loaded_projects, unloaded, write_filter, UNLOADED_FILE};
 
 /// What was opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

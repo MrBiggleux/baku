@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { EvaluatedProject, LaunchProfile, Workspace } from '../types';
 import {
   byFile,
-  exceptionFilters,
   lookOf,
   moveLines,
   runtimeOf,
@@ -12,6 +11,8 @@ import {
 } from './breakpoints';
 import {
   browserUrl,
+  frameworkOf,
+  frameworksOf,
   hitCondition,
   hitParts,
   launchConfig,
@@ -80,6 +81,9 @@ describe('startup projects', () => {
     expect(projects.map((p) => p.name)).toEqual(['Shop.Api', 'Shop.Tests']);
     // Not a test project by default; the chosen one when it still exists.
     expect(startupOf(startupProjects(SHOP), null)?.name).toBe('Shop.Domain');
+    // An unloaded project (issue #73) is never a startup project.
+    const unloaded = startupProjects(SHOP, {}, [startupProjects(SHOP)[0].path.toUpperCase()]);
+    expect(unloaded.map((p) => p.path)).not.toContain(startupProjects(SHOP)[0].path);
     expect(startupOf(projects, 'tests/Shop.Tests.csproj')?.name).toBe('Shop.Tests');
     expect(startupOf(projects, 'gone.csproj')?.name).toBe('Shop.Api');
     expect(startupOf([], null)).toBeNull();
@@ -245,6 +249,27 @@ describe('launch configuration', () => {
     expect(programOf(file, 'Debug')).toBeNull();
   });
 
+  it('builds and runs a multi-targeted project for the chosen framework (issue #73)', () => {
+    const file = '/w/src/Api/Shop.Api.csproj';
+    const multi = evaluation({ targetFrameworks: ['net8.0', 'net9.0'] });
+    expect(frameworksOf(multi)).toEqual(['net8.0', 'net9.0']);
+    expect(frameworksOf(evaluation({ targetFrameworks: ['net9.0'] }))).toEqual([]);
+    expect(frameworkOf(multi, 'net9.0')).toBe('net9.0');
+    // A framework the project no longer targets: the first one.
+    expect(frameworkOf(multi, 'net6.0')).toBe('net8.0');
+    expect(programOf(file, 'Debug', multi, 'net9.0')).toBe(
+      '/w/src/Api/bin/Debug/net9.0/Shop.Api.dll',
+    );
+    // The evaluated `TargetPath` keeps its output folder, with the other framework's.
+    const evaluated = evaluation({
+      targetFrameworks: ['net8.0', 'net9.0'],
+      targetFramework: 'net8.0',
+      targetPath: '/out/Debug/net8.0/Shop.Api.dll',
+    });
+    expect(programOf(file, 'Debug', evaluated, 'net9.0')).toBe('/out/Debug/net9.0/Shop.Api.dll');
+    expect(programOf(file, 'Debug', evaluated, 'net8.0')).toBe('/out/Debug/net8.0/Shop.Api.dll');
+  });
+
   it('turns a launch profile into what the engine starts, as dotnet run', () => {
     const profile: LaunchProfile = {
       name: 'https',
@@ -339,11 +364,6 @@ describe('breakpoints', () => {
       b3: { adapterId: 1, verified: false, line: 4, message: undefined },
       b20: { adapterId: undefined, verified: true, line: undefined, message: undefined },
     });
-    expect(exceptionFilters({ thrown: true, userUnhandled: true })).toEqual([
-      'all',
-      'user-unhandled',
-    ]);
-    expect(exceptionFilters({ thrown: false, userUnhandled: false })).toEqual([]);
   });
 
   it('follows the lines moved by edits', () => {

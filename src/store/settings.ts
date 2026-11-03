@@ -97,6 +97,11 @@ export interface SettingsState {
    * (`auto`), the compile check (.NET SDK alone, outputs in Baku's cache), or `dotnet build`.
    */
   netfxBuild: NetfxBuild;
+  /**
+   * Debugging (issue #73): only the user's code is stepped into, and exceptions break where it
+   * does not handle them (netcoredbg `justMyCode`, js-debug's `skipFiles` of `node_modules`).
+   */
+  justMyCode: boolean;
   /** Error List (issue #40): column sorted and its direction. */
   errorListSort: ErrorListSort;
   /** Error List: grouping of the diagnostics. */
@@ -152,6 +157,7 @@ export const useSettings = create<SettingsState>()(
       fileNesting: true,
       defaultShell: '',
       netfxBuild: 'auto',
+      justMyCode: true,
       errorListSort: DEFAULT_SORT,
       errorListGroup: 'none',
       errorListColumns: DEFAULT_COLUMNS,

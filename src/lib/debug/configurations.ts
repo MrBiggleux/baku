@@ -18,7 +18,6 @@ import type {
   LaunchConfiguration,
   LaunchFile,
 } from '../types';
-import type { ExceptionSettings } from './breakpoints';
 import { resolveIn } from './launch';
 
 export const DEBUG_TYPES: readonly DebugType[] = ['dotnet', 'node', 'chrome', 'msedge'];
@@ -61,14 +60,6 @@ export function compoundOf(file: LaunchFile, key: LaunchKey): CompoundConfigurat
 export function handles(type: DebugType, path: string): boolean {
   if (isJs(type)) return /\.([mc]?[jt]sx?|vue|svelte|html?)$/i.test(path);
   return /\.(cs|csx|fs|fsx|vb|cshtml|razor)$/i.test(path);
-}
-
-/** Exception filters of a session's adapter: netcoredbg `all` / `user-unhandled`, js-debug `all` / `uncaught`. */
-export function exceptionFiltersFor(settings: ExceptionSettings, type: DebugType): string[] {
-  return [
-    ...(settings.thrown ? ['all'] : []),
-    ...(settings.userUnhandled ? [isJs(type) ? 'uncaught' : 'user-unhandled'] : []),
-  ];
 }
 
 /**

@@ -7,7 +7,6 @@ import {
   compoundKey,
   configKey,
   envText,
-  exceptionFiltersFor,
   handles,
   jsConfig,
   membersOf,
@@ -91,12 +90,6 @@ describe('launch configurations', () => {
     expect(handles('chrome', 'web/src/app/orders.component.ts')).toBe(true);
     expect(handles('node', 'server/index.mjs')).toBe(true);
     expect(handles('node', 'Program.cs')).toBe(false);
-    const settings = { thrown: true, userUnhandled: true };
-    expect(exceptionFiltersFor(settings, 'dotnet')).toEqual(['all', 'user-unhandled']);
-    expect(exceptionFiltersFor(settings, 'msedge')).toEqual(['all', 'uncaught']);
-    expect(exceptionFiltersFor({ thrown: false, userUnhandled: true }, 'node')).toEqual([
-      'uncaught',
-    ]);
   });
 
   it('reports what prevents saving', () => {

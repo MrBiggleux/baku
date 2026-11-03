@@ -22,6 +22,13 @@
 // to a process: .NET processes under netcoredbg, Node.js ones under js-debug; the picker's view
 // (my processes or all, sorting, widths) is saved with the choices.
 //
+// Issue #73: the framework of a multi-targeted startup project (built with `-f`, its program
+// in that framework's folder), "Just My Code" from the settings (a change restarts the launched
+// sessions: neither adapter changes it while running), exception settings per type
+// (lib/debug/exceptions.ts), run to cursor (a temporary breakpoint, then continue: neither
+// netcoredbg nor js-debug supports `gotoTargets`) and set next statement (DAP `goto`, offered
+// only when the adapter announces `supportsGotoTargetsRequest`).
+//
 // The tests store debugs Vitest and Jest runs through `launchTests` (issue #47, registered
 // with lib/tests/debug.ts): the runner's command as a `pwa-node` launch, its output in the
 // test run's own channel rather than a "Debug" one.
@@ -40,7 +47,6 @@ import {
 } from '../lib/debug/breakpoints';
 import {
   compoundOf,
-  exceptionFiltersFor,
   handles,
   isJs,
   jsConfig,
@@ -52,6 +58,7 @@ import {
   browserUrl,
   buildConfiguration,
   folderOf,
+  frameworkOf,
   launchConfig,
   onWindows,
   profileOf,
@@ -60,6 +67,7 @@ import {
   startupOf,
   startupProjects,
 } from '../lib/debug/launch';
+import { exceptionConfigFor } from '../lib/debug/exceptions';
 import { DEFAULT_PROCESS_VIEW, validProcessView, type ProcessView } from '../lib/debug/processes';
 import { toWorkspacePath } from '../lib/diagnostics';
 import { absolutePath } from '../lib/editorActions';
@@ -86,6 +94,8 @@ import { useDotnet } from './dotnet';
 import { useLaunchConfigs } from './launchConfigs';
 import { useLayout } from './layout';
 import { useOutput } from './output';
+import { unloadedOf } from './projectLoad';
+import { useSettings } from './settings';
 import { notify } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -157,6 +167,8 @@ export interface DebugChoice {
   profile: string | null;
   /** `startup` (or absent): the startup project. */
   launch?: LaunchKey | null;
+  /** Target framework of a multi-targeted startup project (issue #73); `null`: the first. */
+  framework?: string | null;
 }
 
 /** Output channel of the program being debugged (a launch configuration: `debug:<name>`). */
@@ -219,6 +231,15 @@ interface DebugState {
   setAttachView(change: Partial<ProcessView>): void;
   /** Sends the breakpoints changed since the last time to the sessions of a tab. */
   sync(tabId: string): void;
+  /**
+   * Runs to a line (issue #73): a temporary breakpoint there, removed at the next stop, then
+   * continue; without a session, debugging starts with it.
+   */
+  runToCursor(tabId: string, path: string, line: number): Promise<void>;
+  /** Moves the paused thread's next statement to a line (DAP `goto`), when the adapter can. */
+  setNextStatement(tabId: string, path: string, line: number): Promise<void>;
+  /** "Just My Code" on or off; the launched sessions restart to apply it. */
+  setJustMyCode(tabId: string, on: boolean): void;
 }
 
 let nextLine = 1;
@@ -235,6 +256,19 @@ const runtimes = new Map<string, Record<string, BreakpointRuntime>>();
 const restarting = new Map<string, LaunchKey>();
 /** Sessions stopped before the engine started them. */
 const cancelled = new Set<string>();
+/** Run to cursor: the temporary breakpoint of each tab, until its sessions stop. */
+const runTo = new Map<string, { path: string; line: number }>();
+/** Id of the temporary breakpoint of "run to cursor". */
+const RUN_TO_ID = 'run-to-cursor';
+
+/**
+ * Why "set next statement" is not offered for a session (`null`: it is): netcoredbg 3.2 and
+ * js-debug 1.140 do not support `gotoTargets` (their `initialize` answers, issue #73).
+ */
+export function setNextBlocker(session: DebugSession | null): 'notPaused' | 'unsupported' | null {
+  if (!session?.started || session.status !== 'stopped') return 'notPaused';
+  return session.capabilities.supportsGotoTargetsRequest ? null : 'unsupported';
+}
 let listening = false;
 
 const tabOf = (tabId: string) => useWorkspace.getState().tabs.find((tab) => tab.id === tabId);
@@ -331,13 +365,20 @@ function publishRuntime() {
   useBreakpoints.getState().replaceRuntime(mergeRuntimes([...runtimes.values()]));
 }
 
-/** Waits for the end of the build of a tab; its result (`null`: it did not run). */
-function buildAndWait(tabId: string, project: string): Promise<'succeeded' | 'failed' | null> {
+/**
+ * Waits for the end of the build of a project of a tab (`framework`: of a multi-targeted one);
+ * its result (`null`: it did not run).
+ */
+export function buildAndWait(
+  tabId: string,
+  project: string,
+  framework?: string | null,
+): Promise<'succeeded' | 'failed' | null> {
   const before = useBuild.getState().tabs[tabId]?.result ?? null;
   return new Promise((resolve) => {
     void useBuild
       .getState()
-      .build(tabId, 'build', project)
+      .build(tabId, 'build', project, framework ? { framework } : undefined)
       .then(() => {
         const check = () => {
           const build = useBuild.getState().tabs[tabId];
@@ -354,11 +395,30 @@ function buildAndWait(tabId: string, project: string): Promise<'succeeded' | 'fa
   });
 }
 
+/** The enabled breakpoints by file, with the temporary one of "run to cursor" of a tab. */
+function filesOf(breakpoints: readonly Breakpoint[], tabId?: string): Map<string, Breakpoint[]> {
+  const files = byFile(breakpoints);
+  const target = tabId ? runTo.get(tabId) : undefined;
+  if (target) {
+    const list = files.get(target.path) ?? [];
+    if (!list.some((b) => b.line === target.line))
+      files.set(
+        target.path,
+        [...list, { id: RUN_TO_ID, ...target, enabled: true }].sort((a, b) => a.line - b.line),
+      );
+  }
+  return files;
+}
+
+/** "Just My Code" of the settings (issue #73). */
+const justMyCode = () => useSettings.getState().justMyCode;
+
 /** Breakpoints, function breakpoints and exception filters of a workspace for an adapter. */
-function breakpointsConfig(workspace: Workspace, type: DebugType) {
+function breakpointsConfig(workspace: Workspace, type: DebugType, tabId?: string) {
   const { breakpoints, functions, exceptions } = breakpointsOf(workspace.path);
+  const { filters, options } = exceptionConfigFor(exceptions, type);
   return {
-    breakpoints: [...byFile(breakpoints)]
+    breakpoints: [...filesOf(breakpoints, tabId)]
       .filter(([path]) => handles(type, path))
       .map(([path, list]) => ({
         path: absolutePath(workspace.root, path),
@@ -369,19 +429,22 @@ function breakpointsConfig(workspace: Workspace, type: DebugType) {
       : functions
           .filter((f) => f.enabled)
           .map((f) => ({ name: f.name, ...(f.condition ? { condition: f.condition } : {}) })),
-    exceptionFilters: exceptionFiltersFor(exceptions, type),
+    exceptionFilters: filters,
+    ...(options.length ? { exceptionFilterOptions: options } : {}),
   };
 }
 
 /**
  * What the engine launches for a .NET project of a workspace (relative path) and one of its
- * launch profiles (the first when `profileName` is absent or gone).
+ * launch profiles (the first when `profileName` is absent or gone); `framework`: the one of a
+ * multi-targeted project. Also what "Run without debugging" starts (store/run.ts).
  */
-async function dotnetConfig(
+export async function dotnetConfig(
   tabId: string,
   workspace: Workspace,
   projectPath: string,
   profileName: string | null | undefined,
+  framework?: string | null,
 ): Promise<{ config: DebugConfig; cwd: string; browser: string | null }> {
   const projectFile = joinPath(workspace.root, projectPath);
   const configuration = buildConfiguration(
@@ -402,7 +465,12 @@ async function dotnetConfig(
           })
       )?.projects[0] ?? evaluation;
   if (evaluation?.error) failure = new Error(evaluation.error);
-  const program = programOf(projectFile, configuration, evaluation);
+  const program = programOf(
+    projectFile,
+    configuration,
+    evaluation,
+    frameworkOf(evaluation, framework),
+  );
   const name = projectPath
     .split('/')
     .pop()!
@@ -414,8 +482,8 @@ async function dotnetConfig(
     config: {
       ...base,
       type: 'dotnet',
-      justMyCode: true,
-      ...breakpointsConfig(workspace, 'dotnet'),
+      justMyCode: justMyCode(),
+      ...breakpointsConfig(workspace, 'dotnet', tabId),
     },
     cwd: base.cwd ?? folderOf(projectFile),
     browser: browserUrl(profile),
@@ -465,12 +533,15 @@ export const useDebug = create<DebugState>()(
           return { console: console.length > MAX_CONSOLE ? console.slice(-MAX_CONSOLE) : console };
         });
 
-      /** Sends the breakpoints that changed since the last time to a session. */
+      /** Sends the breakpoints that changed since the last time to a session; resolves once answered. */
       function syncSession(tabId: string, session: DebugSession, workspace: Workspace) {
         const { id, type } = session;
         const { breakpoints, functions, exceptions } = breakpointsOf(workspace.path);
         const previous = sent.get(id) ?? { files: new Map(), functions: '', exceptions: '' };
-        const files = new Map([...byFile(breakpoints)].filter(([path]) => handles(type, path)));
+        const files = new Map(
+          [...filesOf(breakpoints, tabId)].filter(([path]) => handles(type, path)),
+        );
+        const pending: Promise<unknown>[] = [];
         const next = new Map<string, string>();
         // js-debug's launcher only passes the breakpoints on to its children: its answers are
         // always "pending".
@@ -490,9 +561,10 @@ export const useDebug = create<DebugState>()(
         for (const [path, list] of files) {
           const json = JSON.stringify(list.map(specOf));
           next.set(path, json);
-          if (previous.files.get(path) !== json) void send(path, list);
+          if (previous.files.get(path) !== json) pending.push(send(path, list));
         }
-        for (const path of previous.files.keys()) if (!files.has(path)) void send(path, []);
+        for (const path of previous.files.keys())
+          if (!files.has(path)) pending.push(send(path, []));
         const enabled = functions
           .filter((f) => f.enabled)
           .map((f) => ({ name: f.name, ...(f.condition ? { condition: f.condition } : {}) }));
@@ -502,20 +574,26 @@ export const useDebug = create<DebugState>()(
           session.capabilities.supportsFunctionBreakpoints
         )
           void dap(id, 'setFunctionBreakpoints', { breakpoints: enabled }).catch(() => {});
-        const filters = exceptionFiltersFor(exceptions, type);
-        const exceptionsJson = JSON.stringify(filters);
+        const { filters, options } = exceptionConfigFor(exceptions, type);
+        const exceptionsJson = JSON.stringify([filters, options]);
         if (exceptionsJson !== previous.exceptions)
-          void dap(id, 'setExceptionBreakpoints', { filters }).catch(() => {});
+          void dap(id, 'setExceptionBreakpoints', {
+            filters,
+            ...(options.length ? { filterOptions: options } : {}),
+          }).catch(() => {});
         sent.set(id, { files: next, functions: functionsJson, exceptions: exceptionsJson });
+        return Promise.all(pending).then(() => {});
       }
 
       /** Sends the breakpoints that changed to every running session of a tab. */
       function syncBreakpoints(tabId: string) {
         const workspace = tabOf(tabId)?.workspace;
-        if (!workspace) return;
+        if (!workspace) return Promise.resolve();
+        const pending: Promise<void>[] = [];
         for (const session of sessionsOf(tabId))
           if (session.started && session.status !== 'stopping')
-            syncSession(tabId, session, workspace);
+            pending.push(syncSession(tabId, session, workspace));
+        return Promise.all(pending).then(() => {});
       }
 
       /** Shows the selected frame of the focused session in the editor (when it is in the workspace). */
@@ -545,6 +623,8 @@ export const useDebug = create<DebugState>()(
 
       async function onStopped(tabId: string, event: Extract<DebugEvent, { kind: 'stopped' }>) {
         const id = event.sessionId;
+        // Run to cursor: its temporary breakpoint goes at the first stop, wherever it is.
+        if (runTo.delete(tabId)) void syncBreakpoints(tabId);
         patch(tabId, id, (s) => ({
           status: 'stopped',
           stop: {
@@ -666,7 +746,7 @@ export const useDebug = create<DebugState>()(
           sent.delete(event.sessionId);
           const workspace = tabOf(tabId)?.workspace;
           const current = sessionIn(tabId, event.sessionId);
-          if (workspace && current) syncSession(tabId, current, workspace);
+          if (workspace && current) void syncSession(tabId, current, workspace);
           return;
         }
         if (!session) return;
@@ -846,7 +926,11 @@ export const useDebug = create<DebugState>()(
       async function startStartup(tabId: string) {
         const tab = tabOf(tabId);
         const workspace = tab?.workspace;
-        const projects = startupProjects(workspace, useDotnet.getState().tabs[tabId]?.projects);
+        const projects = startupProjects(
+          workspace,
+          useDotnet.getState().tabs[tabId]?.projects,
+          unloadedOf(workspace?.root),
+        );
         const choice = (workspace && get().choices[workspace.path]) || NO_CHOICE;
         const project = startupOf(projects, choice.project);
         if (!workspace || !project) {
@@ -874,7 +958,9 @@ export const useDebug = create<DebugState>()(
           ],
           focus: id,
         }));
-        const outcome = await buildAndWait(tabId, project.path);
+        const evaluation = useDotnet.getState().tabs[tabId]?.projects[project.path];
+        const framework = frameworkOf(evaluation, choice.framework);
+        const outcome = await buildAndWait(tabId, project.path, framework);
         if (sessionIn(tabId, id)?.status !== 'building') return;
         if (outcome !== 'succeeded') {
           const go =
@@ -895,6 +981,7 @@ export const useDebug = create<DebugState>()(
             workspace,
             project.path,
             choice.profile,
+            framework,
           );
           patch(tabId, id, () => ({ name: config.name }));
           if (browser) openWhenServing(tabId, id, browser);
@@ -977,7 +1064,8 @@ export const useDebug = create<DebugState>()(
               } else {
                 const config: DebugConfig = {
                   ...jsConfig(member, workspace.root, waitsForServer(member, members)),
-                  ...breakpointsConfig(workspace, member.type),
+                  justMyCode: justMyCode(),
+                  ...breakpointsConfig(workspace, member.type, tabId),
                 };
                 await launch(
                   tabId,
@@ -1061,9 +1149,9 @@ export const useDebug = create<DebugState>()(
               type,
               request: 'attach',
               processId: process.pid,
-              justMyCode: true,
+              justMyCode: justMyCode(),
               ...(type === 'node' ? { cwd: workspace.root, workspaceFolder: workspace.root } : {}),
-              ...breakpointsConfig(workspace, type),
+              ...breakpointsConfig(workspace, type, tabId),
             },
             process.name,
             workspace.root,
@@ -1105,8 +1193,8 @@ export const useDebug = create<DebugState>()(
             cwd: spec.cwd,
             env: spec.env ?? {},
             workspaceFolder: workspace.root,
-            justMyCode: true,
-            ...breakpointsConfig(workspace, 'node'),
+            justMyCode: justMyCode(),
+            ...breakpointsConfig(workspace, 'node', tabId),
           };
           let started = false;
           try {
@@ -1266,7 +1354,64 @@ export const useDebug = create<DebugState>()(
         showAttach: (attachTab) => set({ attachTab }),
         setAttachView: (change) =>
           set((s) => ({ attachView: validProcessView({ ...s.attachView, ...change }) })),
-        sync: syncBreakpoints,
+        sync: (tabId) => void syncBreakpoints(tabId),
+
+        async runToCursor(tabId, path, line) {
+          const workspace = tabOf(tabId)?.workspace;
+          if (!workspace) return;
+          runTo.set(tabId, { path, line });
+          const sessions = sessionsOf(tabId);
+          if (!sessions.length) {
+            await get().start(tabId);
+            // Nothing started (no startup project, a build declined): no breakpoint left behind.
+            if (!sessionsOf(tabId).length) runTo.delete(tabId);
+            return;
+          }
+          await syncBreakpoints(tabId);
+          // The paused session that handles the file, else the first paused one.
+          const paused =
+            sessions.find((s) => s.status === 'stopped' && handles(s.type, path)) ??
+            sessions.find((s) => s.status === 'stopped');
+          if (paused) {
+            get().focus(tabId, paused.id);
+            get().resume(tabId);
+          }
+        },
+
+        async setNextStatement(tabId, path, line) {
+          const session = focused(tabId);
+          const workspace = tabOf(tabId)?.workspace;
+          if (!workspace) return;
+          const blocker = setNextBlocker(session);
+          if (blocker || !session) {
+            notify.info(t('debug.setNext.title'), t(`debug.setNext.${blocker ?? 'notPaused'}`));
+            return;
+          }
+          try {
+            const { targets = [] } = await dap<{ targets?: { id: number }[] }>(
+              session.id,
+              'gotoTargets',
+              { source: { path: absolutePath(workspace.root, path) }, line },
+            );
+            if (!targets[0]) {
+              notify.info(t('debug.setNext.title'), t('debug.setNext.noTarget'));
+              return;
+            }
+            // The adapter answers with a `stopped` event (reason `goto`): the stack is read again.
+            await dap(session.id, 'goto', { threadId: threadOf(session), targetId: targets[0].id });
+          } catch (e) {
+            notify.error(t('debug.requestFailed'), e);
+          }
+        },
+
+        setJustMyCode(tabId, on) {
+          useSettings.getState().set({ justMyCode: on });
+          const roots = sessionsOf(tabId).filter((s) => !s.parentId);
+          if (!roots.length) return;
+          // Neither adapter changes it while running: a launched program starts again.
+          if (roots.some((r) => r.launch)) get().restart(tabId);
+          else notify.info(t('debug.justMyCode.nextTime'));
+        },
       };
     },
     {

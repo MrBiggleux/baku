@@ -699,7 +699,7 @@ export const sr: HelpContent = {
       summary:
         'Terminali u donjem panelu, sa shell-om po izboru: PowerShell, cmd, Git Bash, WSL, bash, zsh, fish.',
       keywords:
-        'terminal konzola shell komandna linija powershell pwsh cmd git bash wsl ubuntu zsh fish kopiraj nalepi veza',
+        'terminal konzola shell komandna linija powershell pwsh cmd git bash wsl ubuntu zsh fish kopiraj nalepi veza podeli pretraga link fajl putanja red shell radni prostor',
       blocks: [
         {
           type: 'p',
@@ -723,12 +723,21 @@ export const sr: HelpContent = {
             'Terminal prati temu (uključujući njenih 16 boja) i font koda izabran u [izgledu](#appearance).',
           ],
         },
+        { type: 'h', text: 'Podela i pretraga' },
+        {
+          type: 'list',
+          items: [
+            '**Podeli** ({key:terminalSplit}, ili dugme pored **+**): drugi terminal pored aktivnog, isti shell i fascikla, u istoj podkartici; klik u okno ga čini aktivnim.',
+            '**Pretraga** ({key:terminalFind} u terminalu, ili lupa): traži u izlazu aktivnog terminala; **Enter** i **Shift+Enter** idu na sledeće i prethodno podudaranje, sa velikim i malim slovima ili regularnim izrazom; **Escape** vraća u terminal.',
+            '**Shell ovog radnog prostora**: u meniju strelice, podrazumevani shell samo za radni prostor, ispred onog iz podešavanja.',
+          ],
+        },
         { type: 'h', text: 'Kopiranje, lepljenje, veze' },
         {
           type: 'list',
           items: [
             'Izabrani tekst se kopira. {key:terminalCopy} takođe kopira izbor, {key:terminalPaste} lepi; Ctrl i slovo ostaju shell-u (prekid, itd.).',
-            'Veb adrese su klikabilne i otvaraju se u pregledaču.',
+            'Veb adrese su klikabilne i otvaraju se u pregledaču. Putanje fajlova takođe (`src/app.ts:12:5`, `Program.cs(12,5)`, `in /w/Api/OrdersController.cs:line 42`): klik otvara fajl u tom redu, relativno u odnosu na fasciklu terminala.',
             'Desni klik, ili Shift+F10: kopiraj, nalepi, izaberi sve, obriši ekran, zatvori.',
           ],
         },
@@ -790,7 +799,7 @@ export const sr: HelpContent = {
       summary:
         'Izgradite, ponovo izgradite ili očistite rešenje ili projekat pomoću .NET SDK-a i pronađite greške u listi grešaka.',
       keywords:
-        'build izgradnja izgradi rebuild clean očisti dotnet msbuild konfiguracija debug release greška greške upozorenje lista grešaka projekat rešenje sdk sortiraj grupiši kolona širina',
+        'build izgradnja izgradi rebuild clean očisti dotnet msbuild konfiguracija debug release greška greške upozorenje lista grešaka projekat rešenje sdk sortiraj grupiši kolona širina isključi ponovo učitaj projekat dugme naslovna traka',
       blocks: [
         {
           type: 'p',
@@ -802,6 +811,7 @@ export const sr: HelpContent = {
           items: [
             '**Izgradi rešenje**: {key:build}, ili [paleta komandi](#commands), koja nudi i **Ponovo izgradi**, **Očisti** i **Otkaži build**.',
             '**Jedan projekat**: desni klik na projekat u [istraživaču](#explorer) (ili na rešenje), zatim Izgradi, Ponovo izgradi ili Očisti.',
+            '**Isključi projekat** (desni klik na projekat): posivljen je u istraživaču, izostavljen iz izgradnji rešenja i iz C# jezičkog servera, i nije početni projekat; **Ponovo učitaj projekat** ga vraća. Čuva se u `.baku/projects.json`, nikad u `.sln`. Dugme **Izgradi** naslovne trake izgrađuje [početni projekat](#debug), njegova strelica rešenje.',
             '**Konfiguracija**: lista u statusnoj traci (`Debug|Any CPU`, `Release|Any CPU`…), posebna za svaku karticu.',
             'Tokom izgradnje statusna traka prikazuje napredak; na kraju rezultat (greške, upozorenja, trajanje). Klik otvara listu grešaka.',
           ],
@@ -867,7 +877,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Pokretanje, testovi i otklanjanje grešaka** .NET Framework programa i dalje traže Windows, kao i IIS Express i objavljivanje.',
+            '**Pokretanje i testovi** .NET Framework programa i dalje traže Windows, kao i IIS Express i objavljivanje. **Debagovanje** im nije moguće u Baku-u: netcoredbg debaguje samo .NET (CoreCLR).',
             'Razor prikazi se ne kompajliraju (kao ni u podrazumevanoj izgradnji Visual Studija); T4 šabloni i EDMX kod se ne generišu ponovo (kompajliraju se fajlovi iz repozitorijuma). Projekat koji transformiše svoje šablone pri izgradnji (`TransformOnBuild`) dobija napomenu u listi grešaka (`BAKU006`).',
             'Preskočeni, uz napomenu u listi grešaka: projekti SQL Server baza podataka (SSDT, `.sqlproj`) i C++ projekti, koji traže Visual Studio.',
             'WPF i Windows Forms traže Microsoftov .NET SDK: SDK nekih Linux distribucija (izgrađen iz izvornog koda) nema podršku za Windows desktop, pa se ti projekti preskaču uz upozorenje koje to kaže. Na macOS-u je uvek Microsoftov SDK (instaler, `dotnet-install`, Homebrew).',
@@ -894,7 +904,7 @@ export const sr: HelpContent = {
       summary:
         'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg (.NET) i vscode-js-debug (Node.js, Chrome, Edge); složene sesije.',
       keywords:
-        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings iis express veb asp.net blazor worker korisnik sesija početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect',
+        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings iis express veb asp.net blazor worker korisnik sesija početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect pokreni bez debagovanja ctrl+f5 framework višestruko ciljanje podešavanja izuzetaka samo moj kod do kursora sledeća naredba net framework',
       blocks: [
         {
           type: 'p',
@@ -905,10 +915,19 @@ export const sr: HelpContent = {
           type: 'steps',
           items: [
             'Izaberite **početni projekat** u naslovnoj traci (podrazumevano prva aplikacija, pamti se po radnom prostoru): konzolni i desktop izvršni fajlovi, **veb** projekti (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), **worker** servisi, projekti testova. Ako ih ima više, izaberite njegov **profil pokretanja** (`Properties/launchSettings.json`: URL-ovi, promenljive okruženja, argumenti). Profili **IIS Express** su na listi, ali se ne pokreću: Baku sam pokreće projekat (profili `Project`); profil sa `launchBrowser` otvara svoj `launchUrl` u vašem pregledaču čim server odgovori.',
-            'Starija **ASP.NET** aplikacija (.NET Framework, tip projekta veb aplikacija) je takođe na listi, označena: radi u IIS Express-u, koji zahteva Windows i koji Baku još ne pokreće. Debagujte je povezivanjem sa njenim procesom.',
+            'Starija **ASP.NET** aplikacija (.NET Framework, tip projekta veb aplikacija) je takođe na listi, označena: radi u IIS Express-u, koji zahteva Windows i koji Baku još ne pokreće. Ne može da se debaguje ni povezivanjem: **netcoredbg debaguje samo .NET (CoreCLR)**, ne .NET Framework; debagujte je u Visual Studiju ili je prebacite na .NET 8 ili noviji.',
             '**Pokreni debagovanje**: {key:debugStart} ili dugme ▶. Baku prvo izgrađuje projekat ([izgradnja](#build)); ako izgradnja ne uspe, nudi pokretanje poslednje izgradnje.',
             'Program se pokreće kao sa `dotnet run`: `applicationUrl` postaje `ASPNETCORE_URLS`, fascikla projekta je radna fascikla. Njegov izlaz se prikazuje u kanalu **Debagovanje** panela Izlaz.',
-            '**Poveži se sa procesom** (dugme naslovne trake ili paleta): tabela pokrenutih procesa (ime, PID, naslov prozora ili komandna linija, korisnik, vrsta, sesija) koja raste sa prozorom. Podrazumevano **Moji procesi**, ili **Svi procesi**; samo .NET i Node.js procesi, ili svi; kucajte za filtriranje, kliknite na zaglavlje za sortiranje, prevucite razdelnik za promenu širine. **Enter** ili dvostruki klik povezuje netcoredbg (.NET) ili js-debug (Node.js); zaustavljanje debagera ga odvaja bez gašenja procesa.',
+            '**Poveži se sa procesom** (dugme naslovne trake ili paleta): tabela pokrenutih procesa (ime, PID, naslov prozora ili komandna linija, korisnik, vrsta, sesija) koja raste sa prozorom. Podrazumevano **Moji procesi**, ili **Svi procesi**; samo .NET i Node.js procesi, ili svi; kucajte za filtriranje, kliknite na zaglavlje za sortiranje, prevucite razdelnik za promenu širine. **Enter** ili dvostruki klik povezuje netcoredbg (.NET) ili js-debug (Node.js); zaustavljanje debagera ga odvaja bez gašenja procesa. **.NET Framework** proces (Windows) je označen kao takav, ali ne može da se poveže: netcoredbg debaguje samo CoreCLR.',
+          ],
+        },
+        { type: 'h', text: 'Izgradnja i pokretanje' },
+        {
+          type: 'list',
+          items: [
+            '**Izgradi** (čekić pored početnog projekta): izgrađuje početni projekat; njegova strelica izgrađuje, ponovo izgrađuje ili čisti projekat ili celo rešenje ({key:build}).',
+            '**Pokreni bez debagovanja** ({key:runWithoutDebugging}, ili ▷): izgrađuje, pa pokreće ono što bi {key:debugStart} debagovao, bez debagera: početni projekat sa njegovim profilom pokretanja (URL-ovi, promenljive, `launchBrowser`), ili svakog člana složene konfiguracije (konfiguracija pregledača otvara svoju stranicu u vašem pregledaču). Svaki program ima svoj kanal u panelu Izlaz; dugme ■ pored zaustavlja sve, sa svim procesima koje su pokrenuli.',
+            '**Ciljni framework**: kada početni projekat cilja više njih (`<TargetFrameworks>net9.0;net8.0</TargetFrameworks>`), lista pored profila bira onaj koji se izgrađuje (`dotnet build -f`), pokreće i debaguje.',
           ],
         },
         { type: 'h', text: 'Node.js, pregledač i složene sesije' },
@@ -928,7 +947,7 @@ export const sr: HelpContent = {
         { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
         {
           type: 'tip',
-          text: 'Fajl `.baku/launch.json` je namenjen komitovanju: ceo tim dobija iste konfiguracije. Izuzeci: **bačeni** zaustavlja na svakom izuzetku, **neobrađeni** na onima koje vaš kod ne hvata (neuhvaćeni u JavaScript-u).',
+          text: 'Fajl `.baku/launch.json` je namenjen komitovanju: ceo tim dobija iste konfiguracije. Izuzeci: videti **Podešavanja izuzetaka** niže.',
         },
         { type: 'h', text: 'Tačke prekida' },
         {
@@ -936,7 +955,7 @@ export const sr: HelpContent = {
           items: [
             '**Klik** na marginu levo od brojeva redova, ili {key:toggleBreakpoint} u uređivaču: dodaje ili uklanja tačku prekida. Desni klik na marginu otvara njen meni; **Shift + klik** otvara njena podešavanja.',
             '**Uslovna**: C# izraz (`order.Total > 100`); **broj prolaza**: jednak, najmanje, umnožak; **tačka beleženja**: poruka upisana u konzolu debagovanja bez zaustavljanja, `{expression}` zamenjen vrednošću.',
-            'Panel **Tačke prekida** ih navodi, sa **tačkama prekida funkcija** (`Prostor.Klasa.Metoda`) i **izuzecima**: bačenim, ili neobrađenim u vašem kodu. **Razmak** uključuje ili isključuje, **Enter** menja, **Delete** uklanja.',
+            'Panel **Tačke prekida** ih navodi, sa **tačkama prekida funkcija** (`Prostor.Klasa.Metoda`) i dugmetom **Podešavanja izuzetaka…**. **Razmak** uključuje ili isključuje, **Enter** menja, **Delete** uklanja.',
             'Šuplja tačka prekida još nije vezana (nema koda u tom redu, ili modul nije učitan). Tačke prekida prate izmene datoteke i Baku ih čuva za svaki radni prostor.',
           ],
         },
@@ -949,6 +968,8 @@ export const sr: HelpContent = {
             ['Korak preko', '{key:stepOver}'],
             ['Korak u', '{key:stepInto}'],
             ['Korak napolje', '{key:stepOut}'],
+            ['Izvrši do kursora', '{key:runToCursor}'],
+            ['Postavi sledeću naredbu', '{key:setNextStatement}'],
             ['Prekini program koji radi', '{key:debugPause}'],
             ['Ponovo pokreni', '{key:debugRestart}'],
             ['Zaustavi debagovanje', '{key:debugStop}'],
@@ -961,6 +982,17 @@ export const sr: HelpContent = {
             '**Stek poziva**: zaustavljena nit (lista je menja), njeni okviri; kod okruženja je grupisan kao **[Spoljni kod]**. Klik na okvir otvara njegov red; promenljive ga prate.',
             '**Promenljive**: lokalne promenljive okvira, otvaraju se na zahtev; vrednost promenjena od prethodnog zaustavljanja je crvena. Desni klik: kopiraj, ili dodaj u praćenje.',
             '**Praćenje**: izrazi ponovo izračunati pri svakom zaustavljanju. **Konzola debagovanja**: izračunajte izraz u izabranom okviru (**↑** / **↓** vraćaju prethodne).',
+          ],
+        },
+        { type: 'h', text: 'Izuzeci, Samo moj kod, do kursora' },
+        {
+          type: 'list',
+          items: [
+            '**Podešavanja izuzetaka** (panel Tačke prekida, ili paleta): uobičajeni tipovi .NET izuzetaka po imenskom prostoru, označeni da **zaustave pri bacanju** (imenski prostor ili cela lista odjednom), pretraga i vaši sopstveni tipovi (`Contoso.Shop.OrderRejectedException`). **Neobrađeni u mom kodu** zaustavlja tamo gde vaš kod ne hvata izuzetak. Za JavaScript: **uhvaćeni** i **neuhvaćeni** izuzeci, sa opcionim uslovom (`error.name == "HttpError"`). Čuvaju se po radnom prostoru i odmah važe za pokrenute sesije.',
+            'Tip se poredi po tačnom imenu: označavanje `System.Exception` ne zaustavlja na izuzecima izvedenim iz njega.',
+            '**Samo moj kod** (dugme sa osobom u naslovnoj traci, ili Podešavanja › Opšte): korak po korak preskače kod framework-a i `node_modules`. Nijedan debager ga ne menja dok radi: pokrenuta sesija se ponovo pokreće.',
+            '**Izvrši do kursora** ({key:runToCursor}, ili desni klik u uređivaču): nastavlja do reda kursora (debagovanje se prvo pokreće ako ništa ne radi), preko privremene tačke prekida; druga tačka prekida na koju naiđe pre toga zaustavlja tamo.',
+            '**Postavi sledeću naredbu** ({key:setNextStatement}) traži debager koji to podržava: ni netcoredbg ni js-debug to danas ne rade, pa Baku kaže zašto umesto da je pomeri.',
           ],
         },
         {

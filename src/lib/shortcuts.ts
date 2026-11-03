@@ -84,6 +84,11 @@ export const SHORTCUTS = {
   stepInto: { key: 'F11' },
   stepOut: { shift: true, key: 'F11' },
   toggleBreakpoint: { key: 'F9' },
+  // Issue #73: run without debugging, run to cursor and set next statement (Visual Studio's,
+  // VS Code's Ctrl+F5).
+  runWithoutDebugging: { mod: true, key: 'F5' },
+  runToCursor: { mod: true, key: 'F10' },
+  setNextStatement: { mod: true, shift: true, key: 'F10' },
   save: { mod: true, key: 'S' },
   closeTab: { mod: true, key: 'W' },
   // Main tabs (workspaces, ADR 0009).
@@ -94,6 +99,15 @@ export const SHORTCUTS = {
   // Integrated terminal: Ctrl+C / Ctrl+V belong to the shell (interrupt, literal next); ⌘ on macOS.
   terminalCopy: { ctrl: true, shift: true, key: 'C', mac: { mod: true, key: 'C' } },
   terminalPaste: { ctrl: true, shift: true, key: 'V', mac: { mod: true, key: 'V' } },
+  // Find in the terminal's buffer and split it (issue #73), as in VS Code.
+  terminalFind: { mod: true, key: 'F' },
+  terminalSplit: {
+    mod: true,
+    shift: true,
+    key: '5',
+    code: 'Digit5',
+    mac: { mod: true, key: '\\', code: 'Backslash' },
+  },
   // Explorer (issue #31), active when the tree has the focus: as in VS Code and Rider.
   renameFile: { key: 'F2' },
   deleteFile: { key: 'Delete', mac: { mod: true, key: 'Backspace' } },

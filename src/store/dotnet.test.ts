@@ -35,7 +35,7 @@ describe('.NET of the main tabs', () => {
     expect(state.error).toBeNull();
     expect(Object.keys(state.projects)).toHaveLength(4);
     expect(state.projects['src/Contoso.Shop.Api/Contoso.Shop.Api.csproj'].targetFrameworks).toEqual(
-      ['net9.0'],
+      ['net9.0', 'net8.0'],
     );
     // The host now runs: the status shows MSBuild.
     expect(state.status?.msbuild?.version).toMatch(/^\d+\.\d+/);

@@ -98,7 +98,9 @@ crates/baku-core/src/dap/  debugging (DAP): client (client.rs), sessions with Ba
                      and logpoints (session.rs), sessions per tab (manager.rs), launch profiles
                      (launch.rs), process list for attach (processes.rs)
 src-tauri/src/debug.rs  debug_* commands, netcoredbg downloaded on first use, `baku://debug`
-src/store/debug.ts   sessions per tab: build, launch, events, stack; store/breakpoints.ts
+src/store/debug.ts   sessions per tab: build, launch, events, stack; store/breakpoints.ts;
+                     store/run.ts (run without debugging), store/projectLoad.ts (unloaded
+                     projects), lib/debug/exceptions.ts (exception settings, #73)
 src/editor/debug.ts  glyph margin (breakpoints, current statement), hover evaluation, F9
 src/components/debug/  toolbar of the title bar, Variables, Watch, Call Stack, Breakpoints,
                      Debug Console panels, breakpoint editor, process picker
@@ -1190,6 +1192,75 @@ vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debu
   stops in `proxy.conf.js`, the page's in `orders.component.ts`, the API in `OrdersController`
   (screenshots `debug-js`).
 - Timings of real Node.js and Chrome sessions: docs/performance.md.
+
+### Run, build, debugger controls and terminal (issue #73)
+
+- **Title bar** (`components/debug/RunBuildButtons.tsx`, next to the startup project): the
+  **framework** of a multi-targeted startup project (`frameworksOf` / `frameworkOf` of
+  `lib/debug/launch.ts`, remembered with the debug choice; the build gets `-f <tfm>` through
+  `BuildOptions`, or `-p:TargetFramework` with Visual Studio's MSBuild, and the program is looked
+  for in that framework's folder: the evaluated `TargetPath` with its framework segment
+  replaced), a split **Build** button (the startup project; its menu builds, rebuilds or cleans
+  the project or the solution), **Run without debugging** and **Just My Code**. Keys:
+  `runWithoutDebugging` (Ctrl+F5; Rider Shift+F10, ⌃R), `build` (Ctrl+Shift+B; Rider Ctrl+F9).
+- **Run without debugging** (`store/run.ts`, `lib/debug/run.ts`): what F5 would debug is built,
+  then each launch is turned into a `ProcessSpec` (`runSpec`: an `.dll` started by the `dotnet`
+  of the SDK status, an executable itself, a Node.js script or `npm run`) and started with
+  `useOutput.getState().run` in its own channel `run:<name>`, so through `process::lifetime` like
+  any task; a compound configuration runs every member (an attach is skipped, a browser
+  configuration opens its page in the system's browser, after its dev server answers). A
+  `launchBrowser` profile opens its page once the server answers (`debug_wait_server`). The ■
+  button stops every run of the tab (and a build started for them); a failed build asks, as
+  Visual Studio does, before running the last one.
+- **Capabilities checked** against the adapters Baku ships (their `initialize` answers):
+  netcoredbg 3.2.0-1092 announces `supportsExceptionFilterOptions` (its `all` filter takes a
+  condition: exception type names, `A, B` or `!A, B`, compared exactly; checked with a real
+  program), not `supportsExceptionOptions`, not `supportsGotoTargetsRequest` (`gotoTargets` fails
+  with `E_NOTIMPL`); js-debug 1.140.0 announces `supportsExceptionFilterOptions` (a JavaScript
+  condition over `error`), not `supportsExceptionOptions`, `supportsGotoTargetsRequest: false`.
+- **Exception settings** (`lib/debug/exceptions.ts`, `ExceptionSettingsDialog`, saved per
+  workspace with the breakpoints, older settings completed by `validExceptions`): `.NET` types
+  that break when thrown (a default and the types that differ from it), `user-unhandled`, and
+  JavaScript's `all` / `uncaught` with an optional condition. `exceptionConfigFor` gives each
+  adapter its `filters` and `filterOptions`; the engine sends `filterOptions` only when the
+  adapter announces them (`session::exception_arguments`: without them, a conditional filter is
+  left out rather than breaking on everything), and keeps them for js-debug's child sessions.
+- **Just My Code**: a setting (`justMyCode`, default on) given to every launch (netcoredbg
+  `justMyCode`, js-debug's `skipFiles` of `node_modules`); neither adapter changes it while
+  running, so the toolbar toggle restarts the launched sessions (an attach applies it next time).
+- **Run to cursor**: a temporary breakpoint (`run-to-cursor`) merged into the breakpoints sent
+  to the sessions that handle the file, then continue; it goes at the next stop, wherever it is.
+  Without a session, debugging starts with it. **Set next statement**: `gotoTargets` then `goto`
+  (`stopped` with reason `goto` follows), offered only with `supportsGotoTargetsRequest`; the
+  command palette and the editor say why otherwise (`setNextBlocker`). Both are Monaco actions
+  of the editor's menu, with keys from the preset (Ctrl+F10 / Ctrl+Shift+F10, Rider Alt+F9).
+- **Unload / reload project** (`store/projectLoad.ts`, `baku_core::workspace::unloaded`):
+  `.baku/projects.json` (`{ "version": 1, "unloaded": [...] }`, paths relative to the root,
+  never the `.sln`). The explorer greys the project, the startup list leaves it out, a build of
+  the solution goes through a solution filter written in Baku's cache (`builds/<name>-<hash>.slnf`,
+  checked with `dotnet build`), and Roslyn opens the other projects (`project/open` instead of
+  `solution/open`), restarted on a change. The compile check of .NET Framework solutions (#37)
+  still builds every project.
+- **.NET Framework is not debuggable**: netcoredbg only supports the CoreCLR. On Windows, the
+  process list reads the modules of the user's own processes (Tool Help snapshot,
+  `processes::runtime_of`): `coreclr.dll` is .NET, `clr.dll` / `mscorwks.dll` without it is the
+  .NET Framework (`ProcessKind::Netfx`), listed with an explanation and not attachable; an attach
+  to such a process is refused by the engine with `netfx-not-debuggable`. Legacy ASP.NET
+  applications are listed as startup projects but not started (IIS Express), and cannot be
+  attached either. **Decision**: no vsdbg (licensed for Microsoft's products only), and no other
+  free .NET Framework debugger exists; Visual Studio stays the tool for them.
+- **Terminal** (`store/terminal.ts`, `components/terminal/`): a sub-tab holds a group of split
+  terminals side by side (`group`: the key of its first one; the focused pane is the active
+  terminal), `terminalSplit` (Ctrl+Shift+5, ⌘\ on macOS) and the panel's button split the active one in
+  its folder and shell. Find in the buffer with `@xterm/addon-search` (MIT, `TerminalFind`,
+  `terminalFind`: Ctrl+F in a terminal, as in VS Code). File paths of the output
+  (`lib/terminalLinks.ts`: `path:line:col`, `File.cs(12,5)`, `:line 42`, a path with a folder)
+  are links (an xterm.js link provider) opened in the editor, relative to the terminal's folder.
+  The default shell can be set per workspace (by path, in Baku's data: a shell is the
+  machine's), over the setting.
+- **Demo**: Contoso.Shop.Api targets `net9.0;net8.0`; a program run without debugging prints the
+  ASP.NET Core host's start-up lines; `dotnet build` in a demo terminal prints file paths.
+  Screenshots `run-build-buttons`, `exception-settings`, `terminal-split`.
 
 ## Unit tests (issue #45)
 
