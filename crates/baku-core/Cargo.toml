@@ -37,6 +37,12 @@ tar = "0.4"
 # Plugins (ADR 0010): versions and ranges of the manifests, globs of the activation events.
 semver = "1"
 globset = "0.4"
+# Built-in analysis plugins (issue #52): SARIF, CodeQL command lines, SonarQube scanners and Web
+# API from the Bestiaire kit; the HTTP client of the kit is async, run on a small runtime of the
+# plugin services (`plugins::kit`).
+bestiaire-analysis.workspace = true
+bestiaire-net.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
 
 [target.'cfg(unix)'.dependencies]
 # Signals to the process group of a stopped task (kill tree, process.rs).

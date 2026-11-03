@@ -287,7 +287,9 @@ dependencies = [
 name = "baku-core"
 version = "0.1.0"
 dependencies = [
+ "bestiaire-analysis",
  "bestiaire-logparse",
+ "bestiaire-net",
  "flate2",
  "globset",
  "grep-matcher",
@@ -298,7 +300,7 @@ dependencies = [
  "log",
  "notify",
  "reqwest 0.12.28",
- "roxmltree",
+ "roxmltree 0.20.0",
  "semver",
  "serde",
  "serde_json",
@@ -306,6 +308,7 @@ dependencies = [
  "tar",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
  "trash",
  "zip",
 ]
@@ -329,12 +332,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "bestiaire-analysis"
+version = "0.1.0"
+dependencies = [
+ "bestiaire-net",
+ "futures-util",
+ "roxmltree 0.21.2",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "bestiaire-connectors"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.23.1",
  "bestiaire-net",
  "bestiaire-secrets",
+ "flate2",
  "futures-util",
  "serde",
  "serde_json",
@@ -3817,6 +3835,15 @@ name = "roxmltree"
 version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
+
+[[package]]
+name = "roxmltree"
+version = "0.21.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "rustc-hash"
