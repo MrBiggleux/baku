@@ -245,7 +245,11 @@ export const useTests = create<TestsState>()((set, get) => {
                   pid,
                   name: view.project.name,
                   commandLine: '',
-                  dotnet: true,
+                  title: '',
+                  user: '',
+                  mine: true,
+                  session: '',
+                  kind: 'dotnet',
                 });
                 break;
               }

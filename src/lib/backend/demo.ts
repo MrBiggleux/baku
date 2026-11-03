@@ -362,6 +362,11 @@ export const demoBackend: Backend = {
     structuredClone(await demoDebug.setBreakpoints(sessionId, path, breakpoints)),
   launchProfiles: demoDebug.launchProfiles,
   listProcesses: demoDebug.processes,
+  // The simulated servers listen nowhere: a profile's page is never opened in the demo.
+  debugWaitServer: async (url) => {
+    await sleep(1500);
+    throw { code: 'timeout', subject: url };
+  },
   readLaunchConfigurations: demoDebug.readLaunch,
   writeLaunchConfigurations: demoDebug.writeLaunch,
   listBrowsers: async () => [

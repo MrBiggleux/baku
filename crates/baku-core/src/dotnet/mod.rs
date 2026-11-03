@@ -87,6 +87,10 @@ pub struct EvaluatedProject {
     pub target_frameworks: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_type: Option<String>,
+    /// `ProjectTypeGuids` of a legacy project (an ASP.NET web application among the startup
+    /// projects, issue #67).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_type_guids: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assembly_name: Option<String>,
     /// Absolute path of the output assembly (`TargetPath`: what the debugger launches); absent

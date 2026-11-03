@@ -205,6 +205,7 @@ pub fn run() {
             debug::debug_set_breakpoints,
             debug::debug_launch_profiles,
             debug::debug_processes,
+            debug::debug_wait_server,
             debug::debug_launch_read,
             debug::debug_launch_write,
             debug::debug_browsers,

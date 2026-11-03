@@ -320,6 +320,7 @@ export const tauriBackend: Backend = {
     }),
   launchProfiles: (project) => invoke<LaunchProfile[]>('debug_launch_profiles', { project }),
   listProcesses: () => invoke<ProcessInfo[]>('debug_processes'),
+  debugWaitServer: (url) => invoke<void>('debug_wait_server', { url }),
   readLaunchConfigurations: (root) => invoke<LaunchFile>('debug_launch_read', { root }),
   writeLaunchConfigurations: (root, file) => invoke<void>('debug_launch_write', { root, file }),
   listBrowsers: () => invoke<BrowserInfo[]>('debug_browsers'),

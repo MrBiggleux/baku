@@ -358,6 +358,13 @@ pub async fn debug_processes() -> Result<Vec<ProcessInfo>, Error> {
     blocking(processes::list).await
 }
 
+/// Waits until a web project's server answers (its launch profile's page opens in the
+/// browser then, issue #67); `timeout` after three minutes.
+#[tauri::command]
+pub async fn debug_wait_server(url: String) -> Result<(), Error> {
+    blocking(move || js::wait_for_server(&url, SERVER_WAIT, &AtomicBool::new(false))).await
+}
+
 /// Launch configurations of a workspace (`.baku/launch.json`; empty when absent).
 #[tauri::command]
 pub async fn debug_launch_read(root: String) -> Result<LaunchFile, Error> {

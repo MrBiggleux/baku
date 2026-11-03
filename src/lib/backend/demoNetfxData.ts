@@ -143,6 +143,9 @@ export function netfxEvaluations(): Record<string, EvaluatedProject> {
   return Object.fromEntries(
     [
       project(WEB, {
+        // ASP.NET web application, C# (issue #67: listed, started by IIS Express).
+        projectTypeGuids:
+          '{349c5851-65df-11da-9384-00065b846f21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}',
         packageReferences: [
           pkg('Microsoft.AspNet.Mvc', '5.3.0'),
           pkg('Microsoft.AspNet.Razor', '3.3.0'),

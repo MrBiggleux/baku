@@ -21,7 +21,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { compoundKey, configKey, type LaunchKey } from '../../lib/debug/configurations';
-import { launchable, startupOf, startupProjects } from '../../lib/debug/launch';
+import {
+  onWindows,
+  profileOf,
+  startupBlocker,
+  startupOf,
+  startupProjects,
+} from '../../lib/debug/launch';
 import { withShortcut, type ShortcutId } from '../../lib/shortcuts';
 import { joinPath } from '../../lib/tasks';
 import type { LaunchProfile } from '../../lib/types';
@@ -36,6 +42,7 @@ import { useDotnet } from '../../store/dotnet';
 import { useLaunchConfigs, useLaunchFile } from '../../store/launchConfigs';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../Select';
+import { profileOptions } from './profileOptions';
 import '../../styles/debug.css';
 
 /** Launch profiles read once per project file (they rarely change during a session of Baku). */
@@ -52,7 +59,7 @@ function useLaunchProfiles(projectFile: string | null): LaunchProfile[] {
       profileCache.set(projectFile, pending);
     }
     void pending.then((list) => {
-      if (alive) setProfiles(list.filter(launchable));
+      if (alive) setProfiles(list);
     });
     return () => {
       alive = false;
@@ -171,11 +178,22 @@ export function DebugToolbar() {
   if (!workspace || (!projects.length && !entries && !session)) return null;
 
   if (!session) {
-    const profile = profiles.find((p) => p.name === choice.profile) ?? profiles[0];
+    const profile = profileOf(profiles, choice.profile);
+    const windows = onWindows();
     const value = chosen === 'startup' ? `project:${startup?.path ?? ''}` : chosen;
     const options = [
       ...(projects.length && entries ? [`#${t('debug.launch.startupGroup')}` as const] : []),
-      ...projects.map((p) => ({ value: `project:${p.path}`, label: p.name, hint: '.NET' })),
+      ...projects.map((p) => {
+        // A legacy ASP.NET application is listed with why Baku does not start it (issue #67).
+        const blocker = startupBlocker(p, windows);
+        return {
+          value: `project:${p.path}`,
+          label: p.name,
+          hint: blocker
+            ? `${t(`debug.startupKinds.${p.kind}`)} · ${t(`debug.blockers.${blocker}`)}`
+            : t(`debug.startupKinds.${p.kind}`),
+        };
+      }),
       ...(entries
         ? [
             `#${t('debug.launch.configurationsGroup')}` as const,
@@ -224,11 +242,7 @@ export function DebugToolbar() {
             aria-label={t('debug.profile')}
             title={t('debug.profile')}
             value={profile.name}
-            options={profiles.map((p) => ({
-              value: p.name,
-              label: p.name,
-              hint: p.applicationUrl?.split(';')[0],
-            }))}
+            options={profileOptions(profiles, t)}
             onChange={(name) => debug.setChoice(workspace.path, { profile: name })}
           />
         )}

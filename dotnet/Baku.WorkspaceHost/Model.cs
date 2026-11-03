@@ -84,6 +84,7 @@ internal sealed record EvaluatedProject(
     string? TargetFramework = null,
     IReadOnlyList<string>? TargetFrameworks = null,
     string? OutputType = null,
+    string? ProjectTypeGuids = null,
     string? AssemblyName = null,
     string? TargetPath = null,
     string? RootNamespace = null,

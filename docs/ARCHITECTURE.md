@@ -1017,6 +1017,26 @@ vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debu
   or `bin/<Configuration>/<tfm>/<AssemblyName>.dll`. As `dotnet run`: `applicationUrl` becomes
   `ASPNETCORE_URLS`, the project folder is the working directory, `DOTNET_LAUNCH_PROFILE` is set.
   A failed build asks before launching the last one (as Visual Studio).
+- **Startup projects and web projects** (issue #67, `startupKind`): the SDK decides before the
+  `OutputType` (`Microsoft.NET.Sdk.Web`: MVC, Razor Pages, Blazor Server, Web API;
+  `Microsoft.NET.Sdk.Worker`), then a test project (`Microsoft.NET.Test.Sdk`), then `Exe` /
+  `WinExe`; a library or a Razor class library is left out. A legacy ASP.NET application (the
+  `ProjectTypeGuids` the workspace host now evaluates hold `{349c5851-…}`) is listed with why it
+  is not started (`startupBlocker`: IIS Express needs Windows, and Baku does not launch it yet).
+  Every profile of `launchSettings.json` is offered; IIS Express, Docker… are disabled with the
+  reason (`profileBlocker`). A `Project` profile with `launchBrowser` opens its `launchUrl` (relative
+  to the first URL) with the system's opener once the server accepts connections
+  (`debug_wait_server`, `js::wait_for_server`, three minutes at most).
+- **Attach to a process** (`dap/processes.rs`, `AttachDialog`, `lib/debug/processes.ts`): each
+  process comes with its owner and whether it is the user's (Linux: the effective uid of
+  `/proc/<pid>/status`, names by `getpwuid_r`; macOS: `ps -o uid=,tty=`; Windows: the token's
+  user, `OpenProcessToken` + `LookupAccountSidW`, another user's process unreadable without
+  elevation), its session (Linux: the session id; macOS: the terminal; Windows: the session
+  number of `Win32_Process`), its main window's title (Windows, `Get-Process`) and its kind
+  (.NET, Node.js, other). The table shows "My processes" (all of them when the system could
+  tell none), the debuggable ones by default; sorting, widths and the scope are saved with the
+  debug choices. A .NET process is attached by netcoredbg, a Node.js one by js-debug
+  (`processId`: it opens the inspector); the others are shown but cannot be attached.
 - **Breakpoints** (`src/store/breakpoints.ts`): kept by Baku per workspace path (never in the
   solution), by location (lib/locations.ts) and line; the editor's decorations follow the edits
   and write the moved lines back. Changes while a session runs are sent per file (only the files

@@ -858,7 +858,7 @@ export const en: HelpContent = {
       summary:
         'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg (.NET) and vscode-js-debug (Node.js, Chrome, Edge); compound sessions.',
       keywords:
-        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect',
+        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings iis express web asp.net blazor worker user session startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect',
       blocks: [
         {
           type: 'p',
@@ -868,10 +868,11 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Choose the **startup project** in the title bar (the first executable by default, remembered per workspace) and, when it has several, its **launch profile** (`Properties/launchSettings.json`: URLs, environment variables, arguments).',
+            'Choose the **startup project** in the title bar (the first application by default, remembered per workspace): console and desktop executables, **web** projects (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), **worker** services, test projects. When it has several, choose its **launch profile** (`Properties/launchSettings.json`: URLs, environment variables, arguments). **IIS Express** profiles are listed but not launched: Baku runs the project itself (`Project` profiles); a profile with `launchBrowser` opens its `launchUrl` in your browser once the server answers.',
+            'A legacy **ASP.NET** application (.NET Framework, web application project type) is listed too, marked: it runs in IIS Express, which needs Windows and which Baku does not launch yet. Debug it by attaching to its process.',
             '**Start debugging**: {key:debugStart} or the ▶ button. Baku builds the project first ([build](#build)); when the build fails, it offers to launch the last build.',
             'The program starts as with `dotnet run`: `applicationUrl` becomes `ASPNETCORE_URLS`, the project’s folder is the working directory. Its output shows in the **Debug** channel of the Output panel.',
-            '**Attach to a process** (button of the title bar, or the palette): choose a running .NET process; stopping the debugger detaches it without ending it.',
+            '**Attach to a process** (button of the title bar, or the palette): a table of the running processes (name, PID, window title or command line, user, kind, session) that grows with the window. **My processes** by default, or **All processes**; the .NET and Node.js ones only, or every one; type to filter, click a header to sort, drag a separator to resize. **Enter** or a double click attaches netcoredbg (.NET) or js-debug (Node.js); stopping the debugger detaches it without ending the process.',
           ],
         },
         { type: 'h', text: 'Node.js, the browser and compound sessions' },

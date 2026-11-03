@@ -871,6 +871,50 @@ scenarios['debug-js'] = async () => {
   await page.close();
 };
 
+// Attach to a process (issue #67): the table of my debuggable processes, then all the processes
+// of every user, sorted by user, in the maximised dialog.
+scenarios['attach-process'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Attacher à un processus…' }).click();
+  await page.locator('.proc-row[aria-selected]').first().waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(400);
+  await shot(page, 'attach-process-dark');
+  await page.getByRole('radio', { name: 'Tous les processus' }).click();
+  await page.getByRole('switch', { name: '.NET et Node.js seulement' }).click();
+  await page.getByRole('button', { name: 'Utilisateur', exact: true }).click();
+  await page.getByRole('button', { name: 'Agrandir' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.proc-row', { hasText: 'Fabrikam.Billing.Api' }).click();
+  await page.mouse.move(700, 120);
+  await page.waitForTimeout(300);
+  await shot(page, 'attach-process-all-dark');
+  await page.close();
+};
+
+// Web projects as startup projects (issue #67): the launch profiles of Contoso.Shop.Api (IIS
+// Express listed, not launched), then Tailspin.Intranet's legacy ASP.NET MVC application,
+// marked as needing Windows and IIS Express.
+scenarios['startup-web'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.locator('.debug-profile').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await page.locator('.debug-profile').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'startup-web-profiles-dark');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Nouvel onglet' }).click();
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(2500);
+  await page.locator('.debug-startup').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'startup-web-legacy-dark');
+  await page.close();
+};
+
 // Project properties (issue #33): the Build section of Contoso.Shop.Api, values with their
 // origin (project file, Directory.Build.props, SDK default), per configuration.
 scenarios.properties = async () => {

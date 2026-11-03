@@ -861,7 +861,7 @@ export const fr: HelpContent = {
       summary:
         'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg (.NET) et vscode-js-debug (Node.js, Chrome, Edge) ; sessions composées.',
       keywords:
-        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect',
+        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings iis express web asp.net blazor worker utilisateur session démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect',
       blocks: [
         {
           type: 'p',
@@ -871,10 +871,11 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Choisissez le **projet de démarrage** dans la barre de titre (le premier exécutable par défaut, mémorisé par espace de travail) et, s’il en a plusieurs, son **profil de lancement** (`Properties/launchSettings.json` : URL, variables d’environnement, arguments).',
+            'Choisissez le **projet de démarrage** dans la barre de titre (la première application par défaut, mémorisé par espace de travail) : exécutables console et bureau, projets **web** (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), services **worker**, projets de tests. S’il en a plusieurs, choisissez son **profil de lancement** (`Properties/launchSettings.json` : URL, variables d’environnement, arguments). Les profils **IIS Express** sont listés mais pas lancés : Baku exécute le projet lui-même (profils `Project`) ; un profil avec `launchBrowser` ouvre son `launchUrl` dans votre navigateur dès que le serveur répond.',
+            'Une application **ASP.NET** historique (.NET Framework, type de projet application web) est listée aussi, signalée : elle s’exécute dans IIS Express, qui exige Windows et que Baku ne lance pas encore. Déboguez-la en vous attachant à son processus.',
             '**Démarrer le débogage** : {key:debugStart} ou le bouton ▶. Baku génère d’abord le projet ([génération](#build)) ; si elle échoue, il propose de lancer la dernière version générée.',
             'Le programme démarre comme avec `dotnet run` : `applicationUrl` devient `ASPNETCORE_URLS`, le dossier du projet est le dossier de travail. Sa sortie s’affiche dans le canal **Débogage** du panneau Sortie.',
-            '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : choisissez un processus .NET déjà lancé ; l’arrêt du débogage le détache sans le terminer.',
+            '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : un tableau des processus lancés (nom, PID, titre de la fenêtre ou ligne de commande, utilisateur, type, session) qui s’agrandit avec la fenêtre. **Mes processus** par défaut, ou **Tous les processus** ; les processus .NET et Node.js seulement, ou tous ; tapez pour filtrer, cliquez sur un en-tête pour trier, faites glisser un séparateur pour redimensionner. **Entrée** ou un double clic attache netcoredbg (.NET) ou js-debug (Node.js) ; l’arrêt du débogage le détache sans terminer le processus.',
           ],
         },
         { type: 'h', text: 'Node.js, le navigateur et les sessions composées' },

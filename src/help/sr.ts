@@ -857,7 +857,7 @@ export const sr: HelpContent = {
       summary:
         'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg (.NET) i vscode-js-debug (Node.js, Chrome, Edge); složene sesije.',
       keywords:
-        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect',
+        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings iis express veb asp.net blazor worker korisnik sesija početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect',
       blocks: [
         {
           type: 'p',
@@ -867,10 +867,11 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Izaberite **početni projekat** u naslovnoj traci (podrazumevano prvi izvršni, pamti se po radnom prostoru) i, ako ih ima više, njegov **profil pokretanja** (`Properties/launchSettings.json`: URL-ovi, promenljive okruženja, argumenti).',
+            'Izaberite **početni projekat** u naslovnoj traci (podrazumevano prva aplikacija, pamti se po radnom prostoru): konzolni i desktop izvršni fajlovi, **veb** projekti (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), **worker** servisi, projekti testova. Ako ih ima više, izaberite njegov **profil pokretanja** (`Properties/launchSettings.json`: URL-ovi, promenljive okruženja, argumenti). Profili **IIS Express** su na listi, ali se ne pokreću: Baku sam pokreće projekat (profili `Project`); profil sa `launchBrowser` otvara svoj `launchUrl` u vašem pregledaču čim server odgovori.',
+            'Starija **ASP.NET** aplikacija (.NET Framework, tip projekta veb aplikacija) je takođe na listi, označena: radi u IIS Express-u, koji zahteva Windows i koji Baku još ne pokreće. Debagujte je povezivanjem sa njenim procesom.',
             '**Pokreni debagovanje**: {key:debugStart} ili dugme ▶. Baku prvo izgrađuje projekat ([izgradnja](#build)); ako izgradnja ne uspe, nudi pokretanje poslednje izgradnje.',
             'Program se pokreće kao sa `dotnet run`: `applicationUrl` postaje `ASPNETCORE_URLS`, fascikla projekta je radna fascikla. Njegov izlaz se prikazuje u kanalu **Debagovanje** panela Izlaz.',
-            '**Poveži se sa procesom** (dugme naslovne trake ili paleta): izaberite pokrenut .NET proces; zaustavljanje debagera ga odvaja bez gašenja.',
+            '**Poveži se sa procesom** (dugme naslovne trake ili paleta): tabela pokrenutih procesa (ime, PID, naslov prozora ili komandna linija, korisnik, vrsta, sesija) koja raste sa prozorom. Podrazumevano **Moji procesi**, ili **Svi procesi**; samo .NET i Node.js procesi, ili svi; kucajte za filtriranje, kliknite na zaglavlje za sortiranje, prevucite razdelnik za promenu širine. **Enter** ili dvostruki klik povezuje netcoredbg (.NET) ili js-debug (Node.js); zaustavljanje debagera ga odvaja bez gašenja procesa.',
           ],
         },
         { type: 'h', text: 'Node.js, pregledač i složene sesije' },

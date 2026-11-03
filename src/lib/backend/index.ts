@@ -472,8 +472,10 @@ export interface Backend {
   ): Promise<{ breakpoints: DapBreakpoint[] }>;
   /** Launch profiles of a project (absolute path of its project file). */
   launchProfiles(project: string): Promise<LaunchProfile[]>;
-  /** Processes of the machine, .NET ones first, for "attach to a process". */
+  /** Processes of the machine (owner, session, kind), for "attach to a process". */
   listProcesses(): Promise<ProcessInfo[]>;
+  /** Waits until a web server answers (`timeout` after three minutes), then resolves. */
+  debugWaitServer(url: string): Promise<void>;
   /** Launch configurations of a workspace (`.baku/launch.json`; empty when absent). */
   readLaunchConfigurations(root: string): Promise<LaunchFile>;
   writeLaunchConfigurations(root: string, file: LaunchFile): Promise<void>;

@@ -142,14 +142,12 @@
 }
 .value-row:hover,
 .frame-row:hover,
-.bp-row:hover,
-.attach-row:hover {
+.bp-row:hover {
   background: var(--bg-hover);
 }
 .value-row.selected,
 .frame-row.selected,
-.bp-row.selected,
-.attach-row.selected {
+.bp-row.selected {
   background: var(--editor-selection);
 }
 .value-chevron {
@@ -445,54 +443,86 @@
 
 /* ── Process picker ───────────────────────────────────────────────────────── */
 
+/* "Attach to a process" (issues #42, #67): a table that fills the dialog, resized or
+   maximised (`--modal-h` of the Modal); the header, sorting and separators of the Error List
+   (output.css), widths in `--proc-*`. */
+.attach-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+}
 .attach-picker {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  height: min(60vh, 520px);
+  height: calc(var(--modal-h, 620px) - 150px);
+  min-height: 260px;
 }
 .attach-filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 .attach-filters .input {
   flex: 1;
+  min-width: 200px;
 }
-.attach-dotnet {
+.attach-debuggable {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
   font-size: 12.5px;
 }
-.attach-list {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+.attach-grid {
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  overflow: hidden;
 }
-.attach-row {
+.proc-row {
+  display: grid;
+  grid-template-columns:
+    var(--proc-name, 190px) var(--proc-pid, 64px) minmax(140px, 1fr)
+    var(--proc-user, 110px) var(--proc-kind, 70px) var(--proc-session, 70px);
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+.proc-row > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.proc-scroll .proc-row {
   position: absolute;
   left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0 10px;
-  cursor: pointer;
+  width: 100%;
+  cursor: default;
 }
-.attach-name {
+.proc-scroll .proc-row:hover {
+  background: var(--bg-hover);
+}
+.proc-scroll .proc-row.selected {
+  background: var(--accent-soft);
+}
+.proc-scroll .proc-row.proc-other {
+  color: var(--text-muted);
+}
+.proc-name {
   font-weight: 600;
 }
-.attach-command {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.proc-number {
+  font-variant-numeric: tabular-nums;
+}
+.proc-command {
   color: var(--text-muted);
   font-family: var(--font-code);
   font-size: 11.5px;
+}
+.attach-count,
+.attach-hint {
+  font-size: 12px;
 }
 
 /* Sessions of a tab in the call stack (compound, js-debug's child sessions; issue #43). */

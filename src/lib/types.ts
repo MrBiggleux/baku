@@ -268,6 +268,8 @@ export interface EvaluatedProject {
   targetFramework?: string;
   targetFrameworks: string[];
   outputType?: string;
+  /** `ProjectTypeGuids` of a legacy project (`{349c5851-…}`: ASP.NET web application, #67). */
+  projectTypeGuids?: string;
   assemblyName?: string;
   /** Absolute path of the output assembly (`TargetPath`), what the debugger launches. */
   targetPath?: string;
@@ -960,13 +962,24 @@ export interface LaunchProfile {
   launchUrl?: string;
 }
 
-/** A process of the machine, for "attach to a process". */
+/** What a process runs: `dotnet` (netcoredbg), `node` (js-debug), `other`. */
+export type ProcessKind = 'dotnet' | 'node' | 'other';
+
+/** A process of the machine, for "attach to a process" (`baku_core::dap::processes`). */
 export interface ProcessInfo {
   pid: number;
   name: string;
   commandLine: string;
-  /** `dotnet`, a `.dll` started by it, or (Linux) a process with the CoreCLR loaded. */
-  dotnet: boolean;
+  /** Title of its main window (Windows); empty elsewhere. */
+  title: string;
+  /** `DOMAIN\\name` (Windows) or login name; empty when the system does not tell. */
+  user: string;
+  /** Run by the user running Baku. */
+  mine: boolean;
+  /** Windows: session number; Linux: session id; macOS: terminal. Empty without. */
+  session: string;
+  /** `dotnet`: `dotnet`, a `.dll` started by it, or (Linux) a process with the CoreCLR loaded. */
+  kind: ProcessKind;
 }
 
 /** DAP `Source`: `path` absolute. */

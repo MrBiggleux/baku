@@ -23,7 +23,7 @@ import {
   uniqueName,
   type LaunchProblem,
 } from '../../lib/debug/configurations';
-import { launchable, startupProjects } from '../../lib/debug/launch';
+import { startupProjects, type StartupProject } from '../../lib/debug/launch';
 import { joinPath } from '../../lib/tasks';
 import type {
   BrowserInfo,
@@ -42,6 +42,7 @@ import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
 import { Combobox, Select } from '../Select';
 import { Field } from '../ui';
+import { profileOptions } from './profileOptions';
 import '../../styles/debug.css';
 
 const FILE = '.baku/launch.json';
@@ -87,7 +88,7 @@ function useProfiles(projectFile: string | null): LaunchProfile[] {
       void backend
         .launchProfiles(projectFile)
         .catch(() => [])
-        .then((list) => alive && setProfiles(list.filter(launchable)));
+        .then((list) => alive && setProfiles(list));
     return () => {
       alive = false;
     };
@@ -106,7 +107,7 @@ function ConfigurationForm({
   configuration: LaunchConfiguration;
   onChange: (next: LaunchConfiguration) => void;
   root: string;
-  projects: { path: string; name: string }[];
+  projects: StartupProject[];
   packages: readonly PackageTasks[];
   browsers: readonly BrowserInfo[];
 }) {
@@ -171,7 +172,11 @@ function ConfigurationForm({
               aria-label={t('debug.launch.project')}
               value={c.project ?? ''}
               placeholder={t('debug.launch.project')}
-              options={projects.map((p) => ({ value: p.path, label: p.name, hint: p.path }))}
+              options={projects.map((p) => ({
+                value: p.path,
+                label: p.name,
+                hint: `${t(`debug.startupKinds.${p.kind}`)} · ${p.path}`,
+              }))}
               onChange={(project) => set({ project, profile: undefined })}
             />
           </div>
@@ -182,11 +187,7 @@ function ConfigurationForm({
               value={c.profile ?? ''}
               options={[
                 { value: '', label: t('debug.launch.firstProfile') },
-                ...profiles.map((p) => ({
-                  value: p.name,
-                  label: p.name,
-                  hint: p.applicationUrl?.split(';')[0],
-                })),
+                ...profileOptions(profiles, t),
               ]}
               onChange={(profile) => set({ profile: profile || undefined })}
             />

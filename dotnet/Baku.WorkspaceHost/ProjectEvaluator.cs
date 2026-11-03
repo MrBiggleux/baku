@@ -174,6 +174,8 @@ internal static class MsBuildEvaluator
             TargetFramework: targetFramework,
             TargetFrameworks: frameworks,
             OutputType: Property("OutputType"),
+            // Legacy web application (IIS Express) among the startup projects (issue #67).
+            ProjectTypeGuids: Property("ProjectTypeGuids"),
             AssemblyName: Property("AssemblyName"),
             // Output assembly of the inner (or single-target) evaluation: the program the debugger
             // launches (issue #42); MSBuild defines it at evaluation time.
