@@ -1,8 +1,9 @@
-//! Compile check of .NET Framework projects outside Windows (issue #37, design in
+//! Compile check of .NET Framework projects (issue #37, design in
 //! `docs/spikes/netfx-build-on-macos.md`): legacy projects (`TargetFrameworkVersion v4.x`, no
 //! `Sdk`) and SDK-style `net4x` ones are compiled with the .NET SDK alone, into real
 //! .NET Framework assemblies, with their errors in the Error List. Running, testing and
-//! debugging still need Windows.
+//! debugging still need Windows. On Windows, Visual Studio's MSBuild builds them when it is
+//! installed (`msbuild`, issue #69); the compile check is the fallback.
 //!
 //! Nothing in the user's repository is written or changed: Baku generates MSBuild files in its
 //! cache and passes them as global properties of `dotnet msbuild`:
@@ -12,7 +13,9 @@
 //! - `netfx.after.targets` (`CustomAfterMicrosoftCommonTargets`): the workarounds A to E;
 //! - `check.proj`: the entry point (restore of the reference assemblies, then of the solution;
 //!   notes about the skipped projects; build of the solution, or of a solution filter without
-//!   them).
+//!   them);
+//! - `VSToolsPath`: empty stand-ins for the targets of Visual Studio ([`VS_STUBS`]), shared by
+//!   every target in `<cache>/vstools/v<VisualStudioVersion>/` (issue #69).
 //!
 //! The values the solution gives to `CustomBefore/AfterMicrosoftCommonTargets` (project files,
 //! `Directory.Build.*`, environment) are imported by Baku's files: a global property would
@@ -28,6 +31,10 @@ use super::DotnetInstall;
 use crate::process::ProcessSpec;
 use crate::tasks::BuildAction;
 use crate::Error;
+
+pub mod msbuild;
+
+pub use msbuild::{Builder, NetfxSetting};
 
 /// Version of `Microsoft.NETFramework.ReferenceAssemblies.<tfm>` (MIT, docs/licenses.md).
 pub const REFERENCE_ASSEMBLIES_VERSION: &str = "1.0.3";
@@ -46,11 +53,36 @@ const BEFORE: &str = include_str!("netfx/before.targets");
 const AFTER: &str = include_str!("netfx/after.targets");
 const CASE: &str = include_str!("netfx/case.targets");
 const WINFX: &str = include_str!("netfx/winfx.targets");
+const TEXT_TEMPLATING: &str = include_str!("netfx/texttemplating.targets");
+
+/// `VisualStudioVersion` given to the compile check, and the folder of its stand-ins
+/// (`v17.0`): the version of Visual Studio 2022, which projects test in conditions.
+pub const VS_VERSION: &str = "17.0";
+
+/// Targets of Visual Studio imported from `$(VSToolsPath)` by legacy projects, often without a
+/// condition (MSB4019 with the .NET SDK, issue #69). The compile check points `VSToolsPath` at
+/// empty stand-ins of them: they only add design-time, packaging or publishing steps, nothing
+/// to compilation. The T4 one says when a project asked for its templates to be transformed
+/// (`BAKU006`). Paths as Visual Studio writes them (their case matters on Linux).
+pub const VS_STUBS: [&str; 7] = [
+    // T4 templates (`TransformOnBuild`): the generated files are checked in.
+    "TextTemplating/Microsoft.TextTemplating.targets",
+    // ASP.NET web applications and their publishing (Web Deploy).
+    "WebApplications/Microsoft.WebApplication.targets",
+    "Web/Microsoft.Web.Publishing.targets",
+    // TypeScript compiled by Visual Studio (`.ts` files of a web application).
+    "TypeScript/Microsoft.TypeScript.Default.props",
+    "TypeScript/Microsoft.TypeScript.targets",
+    // Legacy MSTest projects.
+    "TeamTest/Microsoft.TestTools.targets",
+    // Visual Studio extensions (VSIX packaging).
+    "VSSDK/Microsoft.VsSDK.targets",
+];
 
 /// The machine the check runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Host {
-    /// On Windows, Visual Studio's MSBuild builds these projects: no compile check.
+    /// Windows: Visual Studio's MSBuild may build these projects instead ([`msbuild::choose`]).
     pub windows: bool,
     /// The SDK has `Microsoft.NET.Sdk.WindowsDesktop` (WPF, Windows Forms): always with
     /// Microsoft's SDK, never with the source-built SDK of Linux distributions.
@@ -149,6 +181,12 @@ pub struct CompileCheck {
     pub target: PathBuf,
     /// Every project of the target (with its references for a project).
     pub projects: Vec<CheckedProject>,
+    /// What builds it (issue #69): the compile check, or Visual Studio's MSBuild on Windows.
+    pub builder: Builder,
+    /// `MSBuild.exe` of Visual Studio when it builds the target (`None` with
+    /// [`Builder::VisualStudio`]: chosen in the settings but not found).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub msbuild: Option<PathBuf>,
     #[serde(skip)]
     solution: Option<SolutionInfo>,
     #[serde(skip)]
@@ -398,12 +436,9 @@ fn extension(path: &Path) -> String {
 }
 
 /// What the check would build for `target` (a `.sln`, `.slnx` or project file) on `host`;
-/// `None` when it does not apply: on Windows, or without any .NET Framework project to compile.
-/// Only reads files, in milliseconds (no MSBuild evaluation).
+/// `None` when it does not apply: without any .NET Framework project to compile. Only reads
+/// files, in milliseconds (no MSBuild evaluation).
 pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
-    if host.windows {
-        return Ok(None);
-    }
     let kind = extension(target);
     let (paths, solution) = match kind.as_str() {
         "sln" | "slnx" => {
@@ -432,6 +467,8 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
     let mut check = CompileCheck {
         target: target.to_owned(),
         projects: Vec::new(),
+        builder: Builder::CompileCheck,
+        msbuild: None,
         solution,
         before: Vec::new(),
         after: Vec::new(),
@@ -573,6 +610,27 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
     Ok(applies.then_some(check))
 }
 
+/// How a build of `target` runs for `setting` (issue #69): the plan of its .NET Framework
+/// projects with their builder, and Visual Studio's `msbuild` (found by
+/// [`msbuild::locate`]) when it is the one; `None` for the usual `dotnet build` (no
+/// .NET Framework project, or the setting says so).
+pub fn plan_build(
+    target: &Path,
+    host: &Host,
+    setting: NetfxSetting,
+    msbuild: Option<PathBuf>,
+) -> Result<Option<CompileCheck>, Error> {
+    let Some(builder) = msbuild::choose(setting, host.windows, msbuild.is_some()) else {
+        return Ok(None);
+    };
+    let Some(mut check) = plan(target, host)? else {
+        return Ok(None);
+    };
+    check.builder = builder;
+    check.msbuild = msbuild.filter(|_| builder == Builder::VisualStudio);
+    Ok(Some(check))
+}
+
 /* ── Generated files ──────────────────────────────────────────────────── */
 
 /// Text in an XML attribute or element.
@@ -646,6 +704,8 @@ fn chain(default_file: &str, values: &[Chained], env: Option<&str>) -> String {
 pub struct GeneratedFiles {
     /// The folder (also `BakuOut`: `bin/` and `obj/` go below it).
     pub dir: PathBuf,
+    /// `VSToolsPath`: the stand-ins of Visual Studio's targets ([`vstools`]).
+    pub vstools: PathBuf,
     /// `(file name relative to dir, content)`, written in this order.
     pub files: Vec<(String, String)>,
 }
@@ -703,6 +763,33 @@ pub fn packages_dir(cache: &Path) -> PathBuf {
     cache.join("packages")
 }
 
+/// `VSToolsPath` of the compile check: `<cache>/vstools/v17.0` (shared by every target).
+pub fn vstools_dir(cache: &Path) -> PathBuf {
+    cache.join("vstools").join(format!("v{VS_VERSION}"))
+}
+
+/// The stand-ins of Visual Studio's targets ([`VS_STUBS`]): empty projects, but for T4 (pure).
+pub fn vstools(cache: &Path) -> GeneratedFiles {
+    let dir = vstools_dir(cache);
+    let files = VS_STUBS
+        .iter()
+        .map(|name| {
+            let text = match *name {
+                "TextTemplating/Microsoft.TextTemplating.targets" => TEXT_TEMPLATING.to_owned(),
+                _ => format!(
+                    "<Project>\n  <!-- Generated by Baku (compile check, issue #69): empty stand-in for\n       $(VSToolsPath)/{name} of Visual Studio, which adds nothing to compilation. -->\n</Project>\n"
+                ),
+            };
+            ((*name).to_owned(), text)
+        })
+        .collect();
+    GeneratedFiles {
+        vstools: dir.clone(),
+        dir,
+        files,
+    }
+}
+
 const ENTRY: &str = "check.proj";
 const REFS: &str = "refs/BakuReferenceAssemblies.csproj";
 const FILTER: &str = "check.slnf";
@@ -710,6 +797,7 @@ const FILTER: &str = "check.slnf";
 /// The generated files of a check (pure: tested without a .NET SDK).
 pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles {
     let dir = target_dir(options.cache, &check.target);
+    let vstools = vstools_dir(options.cache);
     let packages = packages_dir(options.cache);
     let mut files = Vec::new();
 
@@ -907,7 +995,7 @@ pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles 
     let mut notes = format!(
         "    <Message Importance=\"high\" Text=\"{}\" />\n",
         literal(&format!(
-            "Baku compile check (.NET Framework outside Windows): {checked} project(s) compiled with the .NET SDK into {}, not into their bin folders. Running, tests and debugging need Windows.",
+            "Baku compile check (.NET Framework): {checked} project(s) compiled with the .NET SDK alone into {}, not into their bin folders. Running, tests and debugging need a build with Visual Studio's MSBuild (Windows).",
             slashes(&dir.join("bin"))
         ))
     );
@@ -971,7 +1059,11 @@ pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles 
             clean = build("Clean"),
         ),
     ));
-    GeneratedFiles { dir, files }
+    GeneratedFiles {
+        dir,
+        vstools,
+        files,
+    }
 }
 
 /// `dotnet msbuild` of a generated check, run in the folder of the target (`cwd`: its
@@ -1008,6 +1100,10 @@ pub fn command_line(
         .map(str::to_owned),
     );
     args.push(format!("-p:BakuOut={}", slashes(dir)));
+    // F. Targets of Visual Studio (T4, web applications…) replaced by empty stand-ins, also
+    // when a project imports them without a condition (issue #69).
+    args.push(format!("-p:VSToolsPath={}", slashes(&generated.vstools)));
+    args.push(format!("-p:VisualStudioVersion={VS_VERSION}"));
     args.push(format!(
         "-p:DirectoryBuildPropsPath={}",
         file("netfx.props")
@@ -1022,8 +1118,6 @@ pub fn command_line(
     ));
     args.extend(
         [
-            // F. Web application targets of Visual Studio skipped (they add nothing to compilation).
-            "-p:VSToolsPath=",
             // G. `net*-windows` projects (WPF, Windows Forms) outside Windows.
             "-p:EnableWindowsTargeting=true",
             // For a NuGet that restores packages.config itself (the .NET SDK's does not yet:
@@ -1080,10 +1174,22 @@ pub fn prepare(
     let Some(check) = plan(target, &options.host)? else {
         return Ok(None);
     };
-    let generated = generate(&check, options);
+    prepare_planned(dotnet, &check, action, options).map(Some)
+}
+
+/// Writes the files of a planned compile check (and the stand-ins of Visual Studio's targets)
+/// and returns its command.
+pub fn prepare_planned(
+    dotnet: &Path,
+    check: &CompileCheck,
+    action: BuildAction,
+    options: &CheckOptions,
+) -> Result<ProcessSpec, Error> {
+    write(&vstools(options.cache))?;
+    let generated = generate(check, options);
     write(&generated)?;
-    let cwd = target.parent().unwrap_or(Path::new("."));
-    Ok(Some(command_line(dotnet, &generated, action, cwd)))
+    let cwd = check.target.parent().unwrap_or(Path::new("."));
+    Ok(command_line(dotnet, &generated, action, cwd))
 }
 
 #[cfg(test)]
@@ -1303,12 +1409,118 @@ mod tests {
             linux.projects[4].skipped,
             Some(SkipReason::WindowsDesktopMissing)
         );
-        // Windows: Visual Studio's MSBuild builds them.
+        // Windows: the same plan (the compile check is the fallback of Visual Studio's MSBuild).
         let windows = Host {
             windows: true,
             ..MAC
         };
-        assert_eq!(plan(&sln, &windows).unwrap(), None);
+        assert_eq!(plan(&sln, &windows).unwrap(), Some(check));
+    }
+
+    #[test]
+    fn plans_the_builder_of_a_target() {
+        let dir = tempfile::tempdir().unwrap();
+        let sln = solution(dir.path());
+        let windows = Host {
+            windows: true,
+            ..MAC
+        };
+        let vs = PathBuf::from(r"C:\VS\MSBuild\Current\Bin\MSBuild.exe");
+        let resolved = |host: &Host, setting, msbuild: Option<&PathBuf>| {
+            plan_build(&sln, host, setting, msbuild.cloned())
+                .unwrap()
+                .map(|c| (c.builder, c.msbuild))
+        };
+        // Windows with Visual Studio: its MSBuild, unless the compile check is chosen.
+        assert_eq!(
+            resolved(&windows, NetfxSetting::Auto, Some(&vs)),
+            Some((Builder::VisualStudio, Some(vs.clone())))
+        );
+        assert_eq!(
+            resolved(&windows, NetfxSetting::CompileCheck, Some(&vs)),
+            Some((Builder::CompileCheck, None))
+        );
+        // Without it: the compile check, or the missing MSBuild said when it was chosen.
+        assert_eq!(
+            resolved(&windows, NetfxSetting::Auto, None),
+            Some((Builder::CompileCheck, None))
+        );
+        assert_eq!(
+            resolved(&windows, NetfxSetting::VisualStudio, None),
+            Some((Builder::VisualStudio, None))
+        );
+        assert_eq!(
+            resolved(&MAC, NetfxSetting::Auto, None),
+            Some((Builder::CompileCheck, None))
+        );
+        // The usual `dotnet build`: chosen, or nothing for .NET Framework.
+        assert_eq!(resolved(&windows, NetfxSetting::Dotnet, Some(&vs)), None);
+        let api = dir.path().join("src/Api/Api.csproj");
+        assert_eq!(
+            plan_build(&api, &windows, NetfxSetting::Auto, Some(vs)).unwrap(),
+            None
+        );
+        // The UI reads the builder (kebab-case) and the path of MSBuild.
+        let json = serde_json::to_value(
+            plan_build(&sln, &windows, NetfxSetting::VisualStudio, None)
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(json["builder"], "visual-studio");
+        assert!(json.get("msbuild").is_none());
+    }
+
+    #[test]
+    fn generates_the_stand_ins_of_visual_studio_targets() {
+        let cache = Path::new("/cache/netfx");
+        let stubs = vstools(cache);
+        assert_eq!(stubs.dir, Path::new("/cache/netfx/vstools/v17.0"));
+        assert_eq!(stubs.vstools, stubs.dir);
+        let names: Vec<&str> = stubs.files.iter().map(|(n, _)| n.as_str()).collect();
+        assert_eq!(names, VS_STUBS);
+        assert!(names.contains(&"TextTemplating/Microsoft.TextTemplating.targets"));
+        assert!(names.contains(&"WebApplications/Microsoft.WebApplication.targets"));
+        for (name, text) in &stubs.files {
+            let document = Document::parse(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(document.root_element().tag_name().name(), "Project");
+            // Empty, but for the T4 note: no property, item or import.
+            let elements: Vec<&str> = document
+                .descendants()
+                .filter(Node::is_element)
+                .map(|n| n.tag_name().name())
+                .collect();
+            if name.starts_with("TextTemplating/") {
+                assert_eq!(elements, ["Project", "Target", "Message"]);
+                assert!(text.contains("Condition=\"'$(TransformOnBuild)' == 'true'\""));
+                assert!(text.contains("$(MSBuildProjectFullPath) : info BAKU006: "));
+            } else {
+                assert_eq!(elements, ["Project"], "{name}");
+            }
+        }
+
+        // Written with the check, passed as VSToolsPath with VisualStudioVersion.
+        let dir = tempfile::tempdir().unwrap();
+        let sln = solution(dir.path());
+        let cache = dir.path().join("cache");
+        let spec = prepare(
+            Path::new("dotnet"),
+            &sln,
+            BuildAction::Build,
+            &options(&cache, MAC),
+        )
+        .unwrap()
+        .unwrap();
+        let vstools = vstools_dir(&cache);
+        for name in VS_STUBS {
+            assert!(vstools.join(name).is_file(), "{name}");
+        }
+        assert!(spec
+            .args
+            .contains(&format!("-p:VSToolsPath={}", slashes(&vstools))));
+        assert!(spec
+            .args
+            .contains(&"-p:VisualStudioVersion=17.0".to_owned()));
     }
 
     #[test]
@@ -1600,10 +1812,11 @@ mod tests {
                 "-clp:Summary".into(),
                 "-p:GenerateFullPaths=true".into(),
                 format!("-p:BakuOut={out}"),
+                format!("-p:VSToolsPath={}", slashes(&vstools_dir(&cache))),
+                "-p:VisualStudioVersion=17.0".into(),
                 format!("-p:DirectoryBuildPropsPath={out}/netfx.props"),
                 format!("-p:CustomBeforeMicrosoftCommonTargets={out}/netfx.before.targets"),
                 format!("-p:CustomAfterMicrosoftCommonTargets={out}/netfx.after.targets"),
-                "-p:VSToolsPath=".into(),
                 "-p:EnableWindowsTargeting=true".into(),
                 "-p:RestorePackagesConfig=true".into(),
             ]

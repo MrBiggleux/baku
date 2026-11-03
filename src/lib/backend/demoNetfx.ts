@@ -4,7 +4,7 @@
  * reference assemblies, the note about the skipped SSDT project, outputs in Baku's cache and
  * one error in the MVC controller. Output entries are built as the engine sends them.
  */
-import type { BuildAction, OutputEntry, ProcessSpec } from '../types';
+import type { BuildAction, NetfxBuild, OutputEntry, ProcessSpec } from '../types';
 import { NETFX_ERROR, NETFX_PROJECTS, NETFX_ROOT, netfxCheckOf } from './demoNetfxData';
 import { demoLine, demoProcess, type Simulation, type Step } from './demoProcess';
 
@@ -74,7 +74,7 @@ function simulation(target: string, action: BuildAction, configuration: string):
     );
   const notes = [
     plain(
-      `  Baku compile check (.NET Framework outside Windows): ${projects.length} project(s) compiled with the .NET SDK into ${CACHE}/bin, not into their bin folders. Running, tests and debugging need Windows.`,
+      `  Baku compile check (.NET Framework): ${projects.length} project(s) compiled with the .NET SDK alone into ${CACHE}/bin, not into their bin folders. Running, tests and debugging need a build with Visual Studio's MSBuild (Windows).`,
     ),
   ];
   if (check?.projects.some((p) => p.path === DATABASE))
@@ -138,19 +138,22 @@ function simulation(target: string, action: BuildAction, configuration: string):
 
 export const demoNetfx = {
   /** `dotnet_compile_check`: the Tailspin.Intranet solution and its projects. */
-  async check(target: string) {
-    return netfxCheckOf(target);
+  async check(target: string, netfx?: NetfxBuild) {
+    return netfxCheckOf(target, netfx);
   },
-  /** Builds of the demo go through the compile check when it applies (and is not turned off). */
+  /** Builds of the demo go through the compile check when it applies (per the setting). */
   async build(
     tabId: string,
     target: string,
     action: BuildAction,
     configuration?: string,
-    compileCheck?: boolean,
+    netfx?: NetfxBuild,
   ): Promise<string> {
-    if (compileCheck === false || !netfxCheckOf(target))
-      return demoProcess.build(tabId, target, action, configuration);
+    const check = netfxCheckOf(target, netfx);
+    if (!check) return demoProcess.build(tabId, target, action, configuration);
+    // As on macOS: no Visual Studio, its MSBuild cannot be used.
+    if (check.builder === 'visual-studio')
+      throw { code: 'tool-unavailable', subject: 'MSBuild (Visual Studio)' };
     const spec: ProcessSpec = {
       program: 'dotnet',
       args: ['msbuild', `${CACHE}/check.proj`, '-restore', `-t:${action}`],

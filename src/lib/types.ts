@@ -768,13 +768,20 @@ export interface CompileCheckProject {
   skipped?: CompileCheckSkip;
 }
 
+/** Setting "MSBuild for .NET Framework" (issue #69, `baku_core::dotnet::netfx::NetfxSetting`). */
+export type NetfxBuild = 'auto' | 'visual-studio' | 'compile-check' | 'dotnet';
+
 /**
- * Compile check of .NET Framework projects outside Windows (issue #37, `dotnet_compile_check`):
- * built with the .NET SDK alone, outputs in Baku's cache.
+ * .NET Framework projects of a build target (`dotnet_compile_check`): built by the compile check
+ * (issue #37: the .NET SDK alone, outputs in Baku's cache) or by Visual Studio's MSBuild
+ * (issue #69, Windows).
  */
 export interface CompileCheck {
   target: string;
   projects: CompileCheckProject[];
+  builder: 'compile-check' | 'visual-studio';
+  /** `MSBuild.exe` of Visual Studio; absent with `visual-studio`: chosen but not found. */
+  msbuild?: string;
 }
 
 /** Life of a language server (`baku_core::lsp::ServerState`). */

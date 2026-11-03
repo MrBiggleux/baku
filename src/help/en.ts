@@ -810,24 +810,33 @@ export const en: HelpContent = {
       ],
     },
     netfx: {
-      title: '.NET Framework compile check on macOS and Linux',
+      title: '.NET Framework: Visual Studio’s MSBuild or the compile check',
       summary:
-        'Outside Windows, .NET Framework solutions (legacy or net4x projects) are compiled with the .NET SDK alone into real assemblies, with their errors in the Error List.',
+        'On Windows, .NET Framework solutions (legacy or net4x projects) are built with Visual Studio’s MSBuild; without it, and on macOS and Linux, they are compiled with the .NET SDK alone into real assemblies, with their errors in the Error List.',
       keywords:
-        'net framework netfx legacy net48 net472 compile check macos linux reference assemblies packages.config wpf ssdt sqlproj msbuild windows mvc',
+        'net framework netfx legacy net48 net472 compile check macos linux reference assemblies packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
       blocks: [
         {
           type: 'p',
-          text: 'On macOS and Linux, the MSBuild of Visual Studio does not exist. When a solution has **.NET Framework** projects (legacy `TargetFrameworkVersion v4.x` projects, or SDK-style `net48`, `net472`…), Baku builds it as a **compile check**: the .NET SDK alone compiles real .NET Framework assemblies, and the errors fill the [Error List](#build) as for any build. The status bar shows **Compile check**; a click opens this page.',
+          text: 'A solution with **.NET Framework** projects (legacy `TargetFrameworkVersion v4.x` projects, or SDK-style `net48`, `net472`…) often imports targets that only Visual Studio has (T4 templates, web applications): `dotnet build` stops on them with `MSB4019`. On Windows, Baku builds such a solution with the **MSBuild of Visual Studio**; without it, and on macOS and Linux, as a **compile check**: the .NET SDK alone compiles real .NET Framework assemblies. Either way, the errors fill the [Error List](#build) as for any build. The status bar says which one is used (**VS MSBuild** or **Compile check**); a click opens this page.',
         },
-        { type: 'h', text: 'What it does' },
+        { type: 'h', text: 'Visual Studio’s MSBuild (Windows)' },
+        {
+          type: 'list',
+          items: [
+            'Baku finds the `MSBuild.exe` of the latest Visual Studio or **Build Tools for Visual Studio** (2017 or later, previews included, with the MSBuild component) with `vswhere`, installed with them.',
+            'The build is the one of Visual Studio: restore (`PackageReference` and `packages.config`), parallel build, the configuration and platform of the status bar, outputs in the `bin/` folders. T4 templates set to transform on build run, web applications get their targets.',
+            'Rebuild and Clean go through the same MSBuild; stopping a build stops all its processes.',
+          ],
+        },
+        { type: 'h', text: 'What the compile check does' },
         {
           type: 'list',
           items: [
             'Nothing in the repository is changed: Baku writes MSBuild files in its cache and passes them to `dotnet msbuild`. `obj/` and the outputs go to Baku’s cache, **not to the bin/ folders of the projects**.',
             'The **reference assemblies** of the .NET Framework (`Microsoft.NETFramework.ReferenceAssemblies`, MIT) are downloaded by NuGet on the first build, into Baku’s cache.',
             'NuGet packages: the `PackageReference` items of legacy projects are read from NuGet’s restore output; the packages of a `packages.config` are downloaded, then copied into the `packages` folder of the solution, as Visual Studio restores them.',
-            'Resources in several cultures (satellite assemblies), ASP.NET MVC applications (the web targets of Visual Studio are skipped: they add nothing to compilation), legacy WPF projects (XAML compiler of the official .NET SDK).',
+            'Resources in several cultures (satellite assemblies), ASP.NET MVC applications, legacy WPF projects (XAML compiler of the official .NET SDK). The targets of Visual Studio (T4, web applications, publishing, TypeScript, MSTest, VSIX) are replaced by **empty stand-ins** in Baku’s cache, so an import without a condition no longer fails; they add nothing to compilation.',
             'On Linux only: a file whose name differs from the project only by case (`HomeFilter.cs` for `HomeFIlter.cs`) is compiled anyway, with a warning.',
             'The `Directory.Build.props` of the solution is kept, as are the `CustomBeforeMicrosoftCommonTargets` and `CustomAfterMicrosoftCommonTargets` it sets.',
           ],
@@ -837,15 +846,20 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Running, tests and debugging** of .NET Framework programs still need Windows, as do IIS Express and publishing.',
-            'Razor views are not compiled (as in a default Visual Studio build); T4 templates and EDMX code are not regenerated (the files checked in are compiled).',
+            'Razor views are not compiled (as in a default Visual Studio build); T4 templates and EDMX code are not regenerated (the files checked in are compiled). A project that transforms its templates on build (`TransformOnBuild`) gets a note in the Error List (`BAKU006`).',
             'Skipped, with a note in the Error List: SQL Server database projects (SSDT, `.sqlproj`) and C++ projects, which need Visual Studio.',
             'WPF and Windows Forms need Microsoft’s .NET SDK: the SDK of some Linux distributions (built from source) has no Windows desktop support, and those projects are skipped with a warning that says so. On macOS, it is always Microsoft’s SDK (installer, `dotnet-install`, Homebrew).',
           ],
         },
-        { type: 'h', text: 'Turn it off' },
+        { type: 'h', text: 'Choose' },
         {
-          type: 'p',
-          text: '**Settings › General › .NET Framework compile check** ({key:settings}): off, the usual build runs (`dotnet build`), which fails on .NET Framework projects outside Windows.',
+          type: 'list',
+          items: [
+            '**Settings › General › MSBuild for .NET Framework** ({key:settings}). **Automatic** (default): Visual Studio’s MSBuild when it is found, the compile check otherwise.',
+            '**Visual Studio’s MSBuild**: always; when it is not found, the build says so instead of compiling another way.',
+            '**Compile check**: always, even on Windows with Visual Studio (outputs in Baku’s cache).',
+            '**dotnet build**: the usual build, which fails on the targets of Visual Studio.',
+          ],
         },
         {
           type: 'tip',

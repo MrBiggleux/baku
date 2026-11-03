@@ -4,7 +4,7 @@
  * a resource library, an SDK-style net48 library, a legacy WPF tool and an SSDT database project
  * (skipped). Fictitious names only.
  */
-import type { CompileCheck, EvaluatedProject, Workspace } from '../types';
+import type { CompileCheck, EvaluatedProject, NetfxBuild, Workspace } from '../types';
 
 export const NETFX_ROOT = '/demo/tailspin-intranet';
 
@@ -89,9 +89,12 @@ export const NETFX_ERROR = {
   column: 26,
 };
 
-/** What the engine would compile-check (`dotnet_compile_check`) for a target of the demo. */
-export function netfxCheckOf(target: string): CompileCheck | null {
-  if (!target.startsWith(`${NETFX_ROOT}/`)) return null;
+/**
+ * What the engine would compile-check (`dotnet_compile_check`) for a target of the demo, as on
+ * macOS: no Visual Studio, so its MSBuild is "not found" when the setting asks for it (#69).
+ */
+export function netfxCheckOf(target: string, netfx: NetfxBuild = 'auto'): CompileCheck | null {
+  if (!target.startsWith(`${NETFX_ROOT}/`) || netfx === 'dotnet') return null;
   const all = NETFX_PROJECTS.map((path) => {
     const name = path
       .split('/')
@@ -107,7 +110,8 @@ export function netfxCheckOf(target: string): CompileCheck | null {
     };
   });
   const projects = target.endsWith('.sln') ? all : all.filter((p) => p.path === target);
-  return projects.some((p) => p.netfx && !p.skipped) ? { target, projects } : null;
+  const builder = netfx === 'visual-studio' ? 'visual-studio' : 'compile-check';
+  return projects.some((p) => p.netfx && !p.skipped) ? { target, projects, builder } : null;
 }
 
 /** MSBuild evaluations of the demo projects (explorer dependencies). */

@@ -3,6 +3,7 @@ import type {
   AttachedFolder,
   BuildAction,
   CompileCheck,
+  NetfxBuild,
   CustomTask,
   DapBreakpoint,
   BrowserInfo,
@@ -337,18 +338,18 @@ export interface Backend {
   /**
    * `dotnet build | rebuild | clean` of a solution or project (absolute path) for a main tab,
    * output decoded by the kit's `dotnet-build` profile; returns the process id.
-   * `dotnet-sdk-missing` without a .NET SDK. Outside Windows, .NET Framework projects go through
-   * the compile check (issue #37) unless `compileCheck` is false.
+   * `dotnet-sdk-missing` without a .NET SDK. .NET Framework projects are built per `netfx`:
+   * Visual Studio's MSBuild (issue #69) or the compile check (issue #37).
    */
   dotnetBuild(
     tabId: string,
     target: string,
     action: BuildAction,
     configuration?: string,
-    compileCheck?: boolean,
+    netfx?: NetfxBuild,
   ): Promise<string>;
-  /** What a build of `target` would compile-check; `null` on Windows or without .NET Framework. */
-  dotnetCompileCheck(target: string): Promise<CompileCheck | null>;
+  /** How a build of `target` builds its .NET Framework projects; `null`: the usual build. */
+  dotnetCompileCheck(target: string, netfx?: NetfxBuild): Promise<CompileCheck | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
   saveText(defaultName: string, text: string): Promise<boolean>;
   /* Diagrams (issue #54, `src-tauri/src/diagrams.rs`). */

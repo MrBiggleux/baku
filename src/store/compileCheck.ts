@@ -1,6 +1,6 @@
-// Compile check of .NET Framework projects outside Windows (issue #37): what the engine would
-// compile-check for the workspace of each main tab (status bar badge), and for a build target.
-// The engine decides (platform, projects); this store only remembers its answer.
+// .NET Framework projects (issues #37, #69): how the engine would build the workspace of each
+// main tab (status bar badge: compile check or Visual Studio's MSBuild), and a build target.
+// The engine decides (platform, projects, setting); this store only remembers its answer.
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
@@ -10,20 +10,22 @@ import { useSettings } from './settings';
 import { useWorkspace } from './workspace';
 
 interface CompileCheckState {
-  /** By tab: the check of its workspace, `null` when there is none (or it is turned off). */
+  /** By tab: the check of its workspace, `null` when there is none (or the usual build). */
   tabs: Record<string, CompileCheck | null>;
   /** Asks the engine again for the workspace of a tab (opening, setting changed, each build). */
   load(tabId: string, target: string): Promise<CompileCheck | null>;
 }
 
+/** The engine's answer for the current setting (informative: a failure is the usual build). */
+const ask = (target: string) =>
+  backend
+    .dotnetCompileCheck(target, useSettings.getState().netfxBuild)
+    .catch((): CompileCheck | null => null);
+
 export const useCompileCheck = create<CompileCheckState>()((set) => ({
   tabs: {},
   async load(tabId, target) {
-    let check: CompileCheck | null = null;
-    if (useSettings.getState().netfxCompileCheck) {
-      // Only an informative answer: a failure leaves the usual build label.
-      check = await backend.dotnetCompileCheck(target).catch(() => null);
-    }
+    const check = await ask(target);
     // A closed tab is not brought back by a late answer.
     if (useWorkspace.getState().tabs.some((tab) => tab.id === tabId))
       set((s) => ({ tabs: { ...s.tabs, [tabId]: check } }));
@@ -37,12 +39,11 @@ export const useCompileCheck = create<CompileCheckState>()((set) => ({
  */
 export function compileCheckFor(tabId: string, target: string, workspacePath: string) {
   if (target === workspacePath) return useCompileCheck.getState().load(tabId, target);
-  if (!useSettings.getState().netfxCompileCheck) return Promise.resolve(null);
-  return backend.dotnetCompileCheck(target).catch(() => null);
+  return ask(target);
 }
 
-/** Codes of the notes of the check (`baku_core::dotnet::netfx`, inline tasks): translated. */
-const NOTES = ['BAKU001', 'BAKU002', 'BAKU003', 'BAKU004', 'BAKU005'] as const;
+/** Codes of the notes of the check (`baku_core::dotnet::netfx`, its targets): translated. */
+const NOTES = ['BAKU001', 'BAKU002', 'BAKU003', 'BAKU004', 'BAKU005', 'BAKU006'] as const;
 
 /** A note of the check in the language of the UI (MSBuild prints it in English). */
 export function localizeNote(diagnostic: Diagnostic | null): Diagnostic | null {

@@ -100,9 +100,10 @@ pub async fn tasks_custom_write(root: String, tasks: Vec<CustomTask>) -> Result<
 }
 
 /// `dotnet build | rebuild | clean` of a solution or a project (absolute path) for a tab, in
-/// the folder of the target; `dotnet-sdk-missing` without a .NET SDK. Outside Windows, a target
-/// with .NET Framework projects goes through the compile check (issue #37) unless
-/// `compile_check` is false.
+/// the folder of the target; `dotnet-sdk-missing` without a .NET SDK. A target with
+/// .NET Framework projects is built, per the setting `netfx` ("MSBuild for .NET Framework"), by
+/// Visual Studio's MSBuild on Windows (issue #69: `tool-unavailable` when it was chosen and is
+/// missing) or by the compile check (issue #37).
 #[tauri::command]
 pub async fn dotnet_build(
     app: tauri::AppHandle,
@@ -110,34 +111,63 @@ pub async fn dotnet_build(
     target: String,
     action: BuildAction,
     configuration: Option<String>,
-    compile_check: Option<bool>,
+    netfx: Option<netfx::NetfxSetting>,
 ) -> Result<String, Error> {
     blocking(move || {
-        let hosts = app.state::<DotnetHosts>();
-        let install = hosts
-            .install()
+        let target = PathBuf::from(target);
+        let cwd = target.parent().map(Path::to_owned).unwrap_or_default();
+        let install = app.state::<DotnetHosts>().install().cloned();
+        let host = netfx::Host::detect(install.as_ref());
+        let setting = netfx.unwrap_or_default();
+        let check = netfx::plan_build(&target, &host, setting, msbuild_for(setting))?;
+        // Visual Studio's MSBuild needs no .NET SDK.
+        if let Some(check) = check
+            .as_ref()
+            .filter(|c| c.builder == netfx::Builder::VisualStudio)
+        {
+            let msbuild = check.msbuild.as_deref().ok_or_else(|| {
+                Error::new(ErrorCode::ToolUnavailable).subject("MSBuild (Visual Studio)")
+            })?;
+            let spec = netfx::msbuild::command_line(
+                msbuild,
+                &target,
+                action,
+                configuration.as_deref(),
+                &cwd,
+            );
+            return app.state::<Processes>().start(&tab_id, spec);
+        }
+        let install = install
             .filter(|i| !i.sdks.is_empty())
             .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
-        let dotnet = install.executable.clone();
-        let target = PathBuf::from(target);
-        let check = if compile_check == Some(false) {
-            None
-        } else {
-            let options = netfx::CheckOptions {
-                cache: &netfx_cache(&app)?,
-                configuration: configuration.as_deref(),
-                host: netfx::Host::detect(Some(install)),
-                env: netfx::ChainedEnvironment::current(),
-            };
-            netfx::prepare(&dotnet, &target, action, &options)?
+        let dotnet = &install.executable;
+        let spec = match check {
+            Some(check) => {
+                let options = netfx::CheckOptions {
+                    cache: &netfx_cache(&app)?,
+                    configuration: configuration.as_deref(),
+                    host,
+                    env: netfx::ChainedEnvironment::current(),
+                };
+                netfx::prepare_planned(dotnet, &check, action, &options)?
+            }
+            None => {
+                tasks::dotnet_build_spec(dotnet, action, &target, configuration.as_deref(), &cwd)
+            }
         };
-        let spec = check.unwrap_or_else(|| {
-            let cwd = target.parent().map(Path::to_owned).unwrap_or_default();
-            tasks::dotnet_build_spec(&dotnet, action, &target, configuration.as_deref(), &cwd)
-        });
         app.state::<Processes>().start(&tab_id, spec)
     })
     .await
+}
+
+/// Visual Studio's MSBuild when the setting may use it (Windows only: `vswhere`).
+fn msbuild_for(setting: netfx::NetfxSetting) -> Option<PathBuf> {
+    matches!(
+        setting,
+        netfx::NetfxSetting::Auto | netfx::NetfxSetting::VisualStudio
+    )
+    .then(netfx::msbuild::locate)
+    .flatten()
 }
 
 /// Folder of the compile checks in Baku's cache (generated MSBuild files, outputs, reference
@@ -146,16 +176,25 @@ fn netfx_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
     Ok(app.path().app_cache_dir().map_err(internal)?.join("netfx"))
 }
 
-/// What a build of `target` would compile-check (issue #37); `None` on Windows or without a
-/// .NET Framework project. Reads project files only (milliseconds).
+/// How a build of `target` builds its .NET Framework projects for the setting `netfx`
+/// (issues #37, #69: builder, Visual Studio's MSBuild); `None` without a .NET Framework project
+/// or for the usual `dotnet build`. Reads project files only (milliseconds), and runs `vswhere`
+/// on Windows.
 #[tauri::command]
 pub async fn dotnet_compile_check(
     app: tauri::AppHandle,
     target: String,
+    netfx: Option<netfx::NetfxSetting>,
 ) -> Result<Option<netfx::CompileCheck>, Error> {
     blocking(move || {
         let install = app.state::<DotnetHosts>().install().cloned();
-        netfx::plan(Path::new(&target), &netfx::Host::detect(install.as_ref()))
+        let setting = netfx.unwrap_or_default();
+        netfx::plan_build(
+            Path::new(&target),
+            &netfx::Host::detect(install.as_ref()),
+            setting,
+            msbuild_for(setting),
+        )
     })
     .await
 }

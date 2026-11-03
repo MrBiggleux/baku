@@ -24,7 +24,7 @@ export interface BuildResult {
   errors: number;
   warnings: number;
   durationMs: number;
-  /** Built by the compile check of .NET Framework projects (issue #37). */
+  /** Built by the compile check of .NET Framework projects (issue #37), not by an MSBuild. */
   compileCheck?: boolean;
 }
 
@@ -89,11 +89,7 @@ export const useBuild = create<BuildState>()((set, get) => {
         notify.info(t('build.busy'));
         return;
       }
-      // Known without an SDK (status bar): said at once, as the status bar does.
-      if (useDotnet.getState().tabs[tabId]?.status?.sdkFound === false) {
-        notify.error(t('build.startFailed'), { code: 'dotnet-sdk-missing' });
-        return;
-      }
+      const sdkMissing = useDotnet.getState().tabs[tabId]?.status?.sdkFound === false;
       const target = project ? joinPath(workspace.root, project) : workspace.path;
       const targetName = fileName(target).replace(/\.\w+$/, '');
       const configuration = configurationOf(state, workspace);
@@ -104,8 +100,16 @@ export const useBuild = create<BuildState>()((set, get) => {
         diagnostics: [],
         result: null,
       }));
-      // Outside Windows, .NET Framework projects: the compile check (issue #37), said in the label.
-      const compileCheck = !!(await compileCheckFor(tabId, target, workspace.path));
+      // .NET Framework projects: the compile check (issue #37, said in the label) or Visual
+      // Studio's MSBuild (issue #69, which needs no .NET SDK).
+      const check = await compileCheckFor(tabId, target, workspace.path);
+      const compileCheck = check?.builder === 'compile-check';
+      // Known without an SDK (status bar): said at once, as the status bar does.
+      if (sdkMissing && !(check?.builder === 'visual-studio' && check.msbuild)) {
+        update(tabId, () => ({ running: null }));
+        notify.error(t('build.startFailed'), { code: 'dotnet-sdk-missing' });
+        return;
+      }
       const done = (exit: ExitInfo | null) => {
         const diagnostics = get().tabs[tabId]?.diagnostics ?? [];
         const errors = diagnostics.filter((d) => d.severity === 'error').length;
@@ -139,7 +143,7 @@ export const useBuild = create<BuildState>()((set, get) => {
             target,
             action,
             configuration,
-            useSettings.getState().netfxCompileCheck,
+            useSettings.getState().netfxBuild,
           ),
         onEntries(entries) {
           const found: Diagnostic[] = [];

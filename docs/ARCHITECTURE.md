@@ -708,8 +708,8 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   through this path (ignored by default: `cargo test -p baku-core --test dotnet_build -- --ignored`,
   to run by hand on each system).
 - **.NET Framework compile check** (issue #37, design in
-  [spikes/netfx-build-on-macos.md](spikes/netfx-build-on-macos.md)): outside Windows, a target
-  with legacy (`TargetFrameworkVersion v4.x`) or SDK-style `net4x` projects is built by
+  [spikes/netfx-build-on-macos.md](spikes/netfx-build-on-macos.md)): outside Windows (and on
+  Windows without Visual Studio's MSBuild, below), a target with legacy (`TargetFrameworkVersion v4.x`) or SDK-style `net4x` projects is built by
   `crates/baku-core/src/dotnet/netfx.rs` instead: `plan` reads the project files (no
   evaluation) and lists the skipped projects (SSDT, C++, WPF / WinForms without
   `Microsoft.NET.Sdk.WindowsDesktop`); `generate` writes MSBuild files into
@@ -719,16 +719,35 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   `netfx.before.targets` / `netfx.after.targets` (`CustomBefore/AfterMicrosoftCommonTargets`,
   chaining the values the solution or the environment gives them: `bin/` in the cache,
   reference assemblies, package assets read from `project.assets.json` by an inline task,
-  satellites with `Csc`, case fixes on Linux, WinFX targets), a restore-only project that
+  satellites with `Csc`, case fixes on Linux, WinFX targets), `VSToolsPath` pointed at empty
+  stand-ins of Visual Studio's targets in `<app cache>/netfx/vstools/v17.0/` (`VS_STUBS`: T4,
+  web applications, publishing, TypeScript, MSTest, VSIX; an unconditional import resolves;
+  the T4 one prints `BAKU006` when `TransformOnBuild` is true; `VisualStudioVersion=17.0`),
+  a restore-only project that
   downloads `Microsoft.NETFramework.ReferenceAssemblies.<tfm>` and the `packages.config`
   packages into `<app cache>/netfx/packages/` (the .NET SDK's NuGet does not restore
   `packages.config`: `check.proj` copies them into the solution's `packages/`), and a solution
   filter without the skipped projects. **Decision**: no SDK-internal targets
   (`ResolvePackageAssets`), so no SDK band to pin; notes are MSBuild messages with `BAKU00x`
   codes, read by the same profile and translated by the UI (`store/compileCheck.ts`). The UI
-  asks `dotnet_compile_check` for the status bar badge; the setting `netfxCompileCheck` turns
-  it off. `crates/baku-core/tests/netfx_build.rs` compile-checks the fixture solution
-  `tests/fixtures/netfx` for real (ignored by default, needs nuget.org).
+  asks `dotnet_compile_check` for the status bar badge; the setting `netfxBuild` chooses the
+  builder (`dotnet`: neither). `crates/baku-core/tests/netfx_build.rs` compile-checks the
+  fixture solution `tests/fixtures/netfx` for real (ignored by default, needs nuget.org; it
+  includes a project with an unconditional T4 import).
+- **Visual Studio's MSBuild** (issue #69): the .NET SDK's MSBuild sets `VSToolsPath` to its own
+  folder, where Visual Studio's targets do not exist, so `dotnet build` fails with `MSB4019`
+  on legacy projects. On Windows, `dotnet/netfx/msbuild.rs` finds `MSBuild.exe` with
+  `vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find
+MSBuild\**\Bin\MSBuild.exe` (`parse_vswhere`, pure; a found path is kept while it exists),
+  and `netfx::plan_build` picks the builder (`msbuild::choose`, pure): setting `auto` (default)
+  → Visual Studio's MSBuild on Windows when found, else the compile check; `visual-studio` →
+  always (missing: `tool-unavailable`, no fallback); `compile-check`; `dotnet`. The command is
+  `MSBuild.exe <target> -restore -p:RestorePackagesConfig=true -t:<action> -m -nologo -v:m
+-clp:Summary -p:GenerateFullPaths=true -p:Configuration=… [-p:Platform=…]` (no restore for a
+  clean), `VSLANG=1033` for English messages, read by the same `dotnet-build` profile (same
+  console logger; tested on a sample of its output) and run as a process tree like any build
+  (`process::lifetime`). It needs no .NET SDK. `CompileCheck.builder` / `msbuild` tell the
+  status bar badge which one builds.
 - **UI**: `store/output.ts` keeps one channel per task key and per tab (a new run replaces the
   output of its channel; 50 000 lines at most); events that arrive before `start` returns are
   kept and replayed. `store/build.ts` turns the entries with a code into diagnostics

@@ -2,8 +2,10 @@
 //! solution `tests/fixtures/netfx` (copied to a temporary folder): a legacy class library with
 //! a PackageReference and a French `.resx` (workarounds A, B, C, and D on Linux: one file differs
 //! by case), a legacy library with `packages.config`, a legacy web application (F), an
-//! SDK-style `net48` library, a legacy WPF tool (E, skipped without Windows desktop support: G)
-//! and an SSDT database project (skipped).
+//! SDK-style `net48` library, a legacy WPF tool (E, skipped without Windows desktop support: G),
+//! a legacy library with a T4 template transformed on build and an unconditional import of
+//! `$(VSToolsPath)\TextTemplating\Microsoft.TextTemplating.targets` (issue #69: stand-ins of
+//! Visual Studio's targets, note `BAKU006`) and an SSDT database project (skipped).
 //!
 //! Needs a .NET SDK and nuget.org, and takes a while (cold restore: about 140 MB): ignored by
 //! default, run by hand on Linux and macOS:
@@ -134,10 +136,11 @@ fn compile_checks_a_legacy_solution() {
         "Pc/Debug/Pc.dll",
         "Web/Debug/Web.dll",
         "Modern/Debug/net48/Modern.dll",
+        "T4/Debug/T4.dll",
     ] {
         assert!(out.join(assembly).is_file(), "{assembly} missing");
     }
-    for project in ["Legacy", "Pc", "Web", "Modern"] {
+    for project in ["Legacy", "Pc", "Web", "Modern", "T4"] {
         assert!(
             !solution.join(project).join("bin").exists(),
             "{project}/bin written"
@@ -158,6 +161,15 @@ fn compile_checks_a_legacy_solution() {
     let ssdt = code("BAKU001").expect("SSDT project skipped");
     assert_eq!(ssdt.level.as_deref(), Some("INFO"));
     assert!(ssdt.file.as_deref().unwrap().ends_with("Db.sqlproj"));
+    // The T4 targets of Visual Studio, imported without a condition: a stand-in that says the
+    // templates are not transformed (the checked-in output is compiled).
+    let t4 = code("BAKU006").expect("T4 note");
+    assert_eq!(t4.level.as_deref(), Some("INFO"));
+    assert!(t4.file.as_deref().unwrap().ends_with("T4.csproj"));
+    assert!(
+        !last.iter().any(|e| e.code.as_deref() == Some("MSB4019")),
+        "Visual Studio targets resolved"
+    );
     if host.case_sensitive {
         let case = code("BAKU004").expect("case warning");
         assert!(case.file.as_deref().unwrap().ends_with("greeter.cs"));

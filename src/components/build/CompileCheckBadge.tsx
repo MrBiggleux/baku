@@ -1,55 +1,75 @@
-// Status bar badge of the compile check (issue #37): outside Windows, a solution with .NET
-// Framework projects is built with the .NET SDK alone, into Baku's cache. The badge says so
-// before the first build; a click opens its help topic (F1).
-import { ScanSearch } from 'lucide-react';
-import { useEffect } from 'react';
+// Status bar badge of the .NET Framework projects (issues #37, #69): built by the compile check
+// (the .NET SDK alone, into Baku's cache) or by Visual Studio's MSBuild (Windows), or Visual
+// Studio's MSBuild chosen but not found. The badge says so before the first build; a click
+// opens its help topic (F1).
+import { Hammer, ScanSearch, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
 import { useT } from '../../i18n';
-import type { Workspace } from '../../lib/types';
+import type { NetfxBuild, Workspace } from '../../lib/types';
 import { useCompileCheck } from '../../store/compileCheck';
 import { useHelp } from '../../store/help';
-import { useSettings } from '../../store/settings';
-import { Switch } from '../ui';
+import { NETFX_BUILDS, useSettings } from '../../store/settings';
+import { Select } from '../Select';
 
 export function CompileCheckBadge({ tabId, workspace }: { tabId: string; workspace: Workspace }) {
   const t = useT();
-  const enabled = useSettings((s) => s.netfxCompileCheck);
+  const setting = useSettings((s) => s.netfxBuild);
   // React tip: a narrow selector, the check of this tab only.
   const check = useCompileCheck((s) => s.tabs[tabId]);
   // Asked again when the workspace or the setting changes (the engine reads project files only).
   useEffect(() => {
     void useCompileCheck.getState().load(tabId, workspace.path);
-  }, [tabId, workspace.path, enabled]);
+  }, [tabId, workspace.path, setting]);
   if (!check) return null;
-  const checked = check.projects.filter((p) => p.netfx && !p.skipped).length;
+  const built = check.projects.filter((p) => p.netfx && !p.skipped).length;
   const skipped = check.projects.filter((p) => p.skipped).length;
+  const visualStudio = check.builder === 'visual-studio';
+  const missing = visualStudio && !check.msbuild;
+  const [Icon, label, what, tone] = missing
+    ? [TriangleAlert, t('netfx.badgeVsMissing'), t('netfx.badgeVsMissingTip'), 'warn']
+    : visualStudio
+      ? [
+          Hammer,
+          t('netfx.badgeVs'),
+          t('netfx.badgeVsTip', { count: built, path: check.msbuild ?? '' }),
+          'ok',
+        ]
+      : [ScanSearch, t('netfx.badge'), t('netfx.badgeTip', { count: built }), 'compile-check'];
   const tip = [
-    t('netfx.badgeTip', { count: checked }),
-    ...(skipped ? [t('netfx.skipped', { count: skipped })] : []),
+    what,
+    // Projects skipped by the compile check only (Visual Studio builds them).
+    ...(skipped && !visualStudio ? [t('netfx.skipped', { count: skipped })] : []),
     t('netfx.help'),
   ].join('\n');
   return (
     <button
       type="button"
-      className="status-item compile-check"
+      className={`status-item ${tone}`}
       data-tip={tip}
-      aria-label={`${t('netfx.badge')}. ${tip}`}
+      aria-label={`${label}. ${tip}`}
       onClick={() => useHelp.getState().show('netfx')}
     >
-      <ScanSearch size={13} aria-hidden />
-      {t('netfx.badge')}
+      <Icon size={13} aria-hidden />
+      {label}
     </button>
   );
 }
 
-/** Setting of the compile check (Settings, General). */
+/** Setting "MSBuild for .NET Framework" (Settings, General). */
 export function CompileCheckSetting() {
   const t = useT();
-  const on = useSettings((s) => s.netfxCompileCheck);
+  const value = useSettings((s) => s.netfxBuild);
+  const options = useMemo(
+    () => NETFX_BUILDS.map((build) => ({ value: build, label: t(`netfx.builds.${build}`) })),
+    [t],
+  );
   return (
-    <Switch
-      label={t('netfx.setting')}
-      on={on}
-      onChange={(value) => useSettings.getState().set({ netfxCompileCheck: value })}
+    <Select<NetfxBuild>
+      className="settings-select"
+      aria-label={t('netfx.setting')}
+      value={value}
+      onChange={(build) => useSettings.getState().set({ netfxBuild: build })}
+      options={options}
     />
   );
 }

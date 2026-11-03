@@ -29,8 +29,17 @@ import {
   type WhitespaceMode,
 } from '../lib/textRules';
 import { DEFAULT_THEMES } from '../lib/themes';
+import type { NetfxBuild } from '../lib/types';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
+
+/** Values of the setting "MSBuild for .NET Framework", in the order of its list. */
+export const NETFX_BUILDS: readonly NetfxBuild[] = [
+  'auto',
+  'visual-studio',
+  'compile-check',
+  'dotnet',
+];
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
@@ -83,10 +92,10 @@ export interface SettingsState {
   /** Shell of the new terminals (id of `Shell`); empty: the detected default one. */
   defaultShell: string;
   /**
-   * Outside Windows, .NET Framework projects are built by the compile check (issue #37): .NET SDK
-   * alone, outputs in Baku's cache. Off: the usual `dotnet build`.
+   * MSBuild for .NET Framework projects (issues #37, #69): Visual Studio's on Windows when found
+   * (`auto`), the compile check (.NET SDK alone, outputs in Baku's cache), or `dotnet build`.
    */
-  netfxCompileCheck: boolean;
+  netfxBuild: NetfxBuild;
   /** Error List (issue #40): column sorted and its direction. */
   errorListSort: ErrorListSort;
   /** Error List: grouping of the diagnostics. */
@@ -137,7 +146,7 @@ export const useSettings = create<SettingsState>()(
       solutionSort: 'name',
       fileNesting: true,
       defaultShell: '',
-      netfxCompileCheck: true,
+      netfxBuild: 'auto',
       errorListSort: DEFAULT_SORT,
       errorListGroup: 'none',
       errorListColumns: DEFAULT_COLUMNS,
@@ -162,8 +171,15 @@ export const useSettings = create<SettingsState>()(
       // their default through the shallow merge of `persist`.
       merge: (saved, current) => {
         const state = { ...current, ...(saved as Partial<SettingsState>) };
+        // The compile check turned off before #69 (`netfxCompileCheck`) is the usual build.
+        const offBefore = (saved as { netfxCompileCheck?: boolean } | null)?.netfxCompileCheck;
         return {
           ...state,
+          netfxBuild: NETFX_BUILDS.includes(state.netfxBuild)
+            ? state.netfxBuild
+            : offBefore === false
+              ? 'dotnet'
+              : 'auto',
           errorListColumns: validColumns(state.errorListColumns),
           keymap: isKeymapId(state.keymap) ? state.keymap : 'baku',
           keyOverrides: validOverrides(state.keyOverrides),

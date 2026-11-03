@@ -37,4 +37,23 @@ describe('compile check', () => {
     const web = `${NETFX_WORKSPACE.root}/src/Tailspin.Intranet.Web/Tailspin.Intranet.Web.csproj`;
     expect(netfxCheckOf(web)?.projects.map((p) => p.name)).toEqual(['Tailspin.Intranet.Web']);
   });
+
+  it('follows the setting "MSBuild for .NET Framework" (issue #69)', () => {
+    const solution = NETFX_WORKSPACE.path;
+    expect(netfxCheckOf(solution)?.builder).toBe('compile-check');
+    expect(netfxCheckOf(solution, 'compile-check')?.builder).toBe('compile-check');
+    // As on macOS: Visual Studio's MSBuild chosen but not found.
+    const vs = netfxCheckOf(solution, 'visual-studio');
+    expect(vs?.builder).toBe('visual-studio');
+    expect(vs?.msbuild).toBeUndefined();
+    expect(netfxCheckOf(solution, 'dotnet')).toBeNull();
+  });
+
+  it('translates the T4 note in every language', () => {
+    for (const language of ['fr', 'en', 'sr'] as const) {
+      useSettings.setState({ language });
+      const t4 = localizeNote(note('BAKU006', 'T4 templates are not transformed…'));
+      expect(t4?.message).toBe(translate(language, 'netfx.codes.BAKU006'));
+    }
+  });
 });

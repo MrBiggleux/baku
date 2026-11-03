@@ -809,24 +809,33 @@ export const sr: HelpContent = {
       ],
     },
     netfx: {
-      title: 'Provera kompajliranja .NET Frameworka na macOS-u i Linuxu',
+      title: '.NET Framework: MSBuild Visual Studija ili provera kompajliranja',
       summary:
-        'Van Windowsa, .NET Framework rešenja (stari ili net4x projekti) kompajliraju se samo pomoću .NET SDK-a u prave sklopove, sa greškama u listi grešaka.',
+        'Na Windowsu se .NET Framework rešenja (stari ili net4x projekti) grade MSBuild-om Visual Studija; bez njega, i na macOS-u i Linuxu, kompajliraju se samo pomoću .NET SDK-a u prave sklopove, sa greškama u listi grešaka.',
       keywords:
-        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc',
+        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
       blocks: [
         {
           type: 'p',
-          text: 'Na macOS-u i Linuxu MSBuild Visual Studija ne postoji. Kada rešenje ima **.NET Framework** projekte (stare projekte `TargetFrameworkVersion v4.x` ili SDK projekte `net48`, `net472`…), Baku ga izgrađuje kao **proveru kompajliranja**: sam .NET SDK kompajlira prave .NET Framework sklopove, a greške popunjavaju [listu grešaka](#build) kao kod svake izgradnje. Statusna traka prikazuje **Provera kompajliranja**; klik otvara ovu stranicu.',
+          text: 'Rešenje sa **.NET Framework** projektima (stari projekti `TargetFrameworkVersion v4.x` ili SDK projekti `net48`, `net472`…) često uvozi ciljeve koje ima samo Visual Studio (T4 šabloni, veb aplikacije): `dotnet build` se na njima zaustavlja sa `MSB4019`. Na Windowsu Baku takvo rešenje gradi **MSBuild-om Visual Studija**; bez njega, i na macOS-u i Linuxu, kao **proveru kompajliranja**: sam .NET SDK kompajlira prave .NET Framework sklopove. U oba slučaja greške popunjavaju [listu grešaka](#build) kao kod svake izgradnje. Statusna traka kaže šta se koristi (**VS MSBuild** ili **Provera kompajliranja**); klik otvara ovu stranicu.',
         },
-        { type: 'h', text: 'Šta radi' },
+        { type: 'h', text: 'MSBuild Visual Studija (Windows)' },
+        {
+          type: 'list',
+          items: [
+            'Baku pronalazi `MSBuild.exe` najnovijeg Visual Studija ili **Build Tools za Visual Studio** (2017 ili noviji, uključujući pregledne verzije, sa komponentom MSBuild) pomoću alata `vswhere`, koji se instalira sa njima.',
+            'Izgradnja je ista kao u Visual Studiju: vraćanje (`PackageReference` i `packages.config`), paralelna izgradnja, konfiguracija i platforma iz statusne trake, izlazi u folderima `bin/`. T4 šabloni koji se transformišu pri izgradnji se izvršavaju, veb aplikacije dobijaju svoje ciljeve.',
+            'Ponovna izgradnja i čišćenje idu kroz isti MSBuild; zaustavljanje izgradnje zaustavlja sve njene procese.',
+          ],
+        },
+        { type: 'h', text: 'Šta radi provera kompajliranja' },
         {
           type: 'list',
           items: [
             'Ništa u repozitorijumu se ne menja: Baku piše MSBuild fajlove u svoj keš i prosleđuje ih komandi `dotnet msbuild`. `obj/` i izlazi idu u Bakuov keš, **ne u bin/ foldere projekata**.',
             '**Referentni sklopovi** .NET Frameworka (`Microsoft.NETFramework.ReferenceAssemblies`, MIT) preuzimaju se pomoću NuGeta pri prvoj izgradnji, u Bakuov keš.',
             'NuGet paketi: `PackageReference` stavke starih projekata čitaju se iz rezultata NuGet vraćanja (restore); paketi iz `packages.config` se preuzimaju, pa kopiraju u folder `packages` rešenja, kao što ih Visual Studio vraća.',
-            'Resursi na više kultura (satelitski sklopovi), ASP.NET MVC aplikacije (veb ciljevi Visual Studija se preskaču: ne doprinose kompajliranju), stari WPF projekti (XAML kompajler zvaničnog .NET SDK-a).',
+            'Resursi na više kultura (satelitski sklopovi), ASP.NET MVC aplikacije, stari WPF projekti (XAML kompajler zvaničnog .NET SDK-a). Ciljevi Visual Studija (T4, veb aplikacije, objavljivanje, TypeScript, MSTest, VSIX) zamenjuju se **praznim zamenama** u Bakuovom kešu, pa uvoz bez uslova više ne pada; ne doprinose kompajliranju.',
             'Samo na Linuxu: fajl čije se ime od onog u projektu razlikuje samo po velikim i malim slovima (`HomeFilter.cs` umesto `HomeFIlter.cs`) ipak se kompajlira, uz upozorenje.',
             '`Directory.Build.props` rešenja se zadržava, kao i `CustomBeforeMicrosoftCommonTargets` i `CustomAfterMicrosoftCommonTargets` koje ono postavlja.',
           ],
@@ -836,15 +845,20 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Pokretanje, testovi i otklanjanje grešaka** .NET Framework programa i dalje traže Windows, kao i IIS Express i objavljivanje.',
-            'Razor prikazi se ne kompajliraju (kao ni u podrazumevanoj izgradnji Visual Studija); T4 šabloni i EDMX kod se ne generišu ponovo (kompajliraju se fajlovi iz repozitorijuma).',
+            'Razor prikazi se ne kompajliraju (kao ni u podrazumevanoj izgradnji Visual Studija); T4 šabloni i EDMX kod se ne generišu ponovo (kompajliraju se fajlovi iz repozitorijuma). Projekat koji transformiše svoje šablone pri izgradnji (`TransformOnBuild`) dobija napomenu u listi grešaka (`BAKU006`).',
             'Preskočeni, uz napomenu u listi grešaka: projekti SQL Server baza podataka (SSDT, `.sqlproj`) i C++ projekti, koji traže Visual Studio.',
             'WPF i Windows Forms traže Microsoftov .NET SDK: SDK nekih Linux distribucija (izgrađen iz izvornog koda) nema podršku za Windows desktop, pa se ti projekti preskaču uz upozorenje koje to kaže. Na macOS-u je uvek Microsoftov SDK (instaler, `dotnet-install`, Homebrew).',
           ],
         },
-        { type: 'h', text: 'Isključivanje' },
+        { type: 'h', text: 'Izbor' },
         {
-          type: 'p',
-          text: '**Podešavanja › Opšte › Provera kompajliranja za .NET Framework** ({key:settings}): kada je isključena, radi uobičajena izgradnja (`dotnet build`), koja ne uspeva na .NET Framework projektima van Windowsa.',
+          type: 'list',
+          items: [
+            '**Podešavanja › Opšte › MSBuild za .NET Framework** ({key:settings}). **Automatski** (podrazumevano): MSBuild Visual Studija kada je pronađen, inače provera kompajliranja.',
+            '**MSBuild Visual Studija**: uvek; kada nije pronađen, izgradnja to kaže umesto da kompajlira na drugi način.',
+            '**Provera kompajliranja**: uvek, čak i na Windowsu sa Visual Studijem (izlazi u Bakuovom kešu).',
+            '**dotnet build**: uobičajena izgradnja, koja ne uspeva na ciljevima Visual Studija.',
+          ],
         },
         {
           type: 'tip',
