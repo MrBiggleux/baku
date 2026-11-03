@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "id": "csharp.cqrs-handler",
+  "language": "csharp",
+  "category": "architecture",
+  "title": {
+    "en": "CQRS handler",
+    "fr": "Gestionnaire CQRS",
+    "sr": "CQRS rukovalac"
+  },
+  "description": {
+    "en": "A command or a query with its handler, plain or through MediatR.",
+    "fr": "Une commande ou une requête avec son gestionnaire, seule ou par MediatR.",
+    "sr": "Komanda ili upit sa svojim rukovaocem, samostalno ili preko MediatR."
+  },
+  "keywords": "cqrs command query handler mediatr request",
+  "diagram": "classDiagram\n  class {{name}}{{kind|pascal}} {\n{{#each fields}}\n    +string {{this}}\n{{/each}}\n  }\n  class {{name}}Handler {\n    +Handle({{name}}{{kind|pascal}} message) Task\n  }\n{{#if mediatr}}\n  class IRequestHandler {\n    <<interface>>\n  }\n  IRequestHandler <|.. {{name}}Handler\n{{else}}\n  class I{{kind|pascal}}Handler {\n    <<interface>>\n  }\n  I{{kind|pascal}}Handler <|.. {{name}}Handler\n{{/if}}\n  {{name}}Handler ..> {{name}}{{kind|pascal}} : handles",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "CreateOrder"
+    },
+    {
+      "id": "kind",
+      "type": "choice",
+      "title": {
+        "en": "Kind",
+        "fr": "Type",
+        "sr": "Vrsta"
+      },
+      "options": [
+        {
+          "value": "command",
+          "title": {
+            "en": "Command",
+            "fr": "Commande",
+            "sr": "Komanda"
+          }
+        },
+        {
+          "value": "query",
+          "title": {
+            "en": "Query",
+            "fr": "Requête",
+            "sr": "Upit"
+          }
+        }
+      ],
+      "default": "command"
+    },
+    {
+      "id": "fields",
+      "type": "list",
+      "title": {
+        "en": "Fields",
+        "fr": "Champs",
+        "sr": "Polja"
+      },
+      "default": ["CustomerId", "ProductId"],
+      "min": 0
+    },
+    {
+      "id": "result",
+      "type": "text",
+      "title": {
+        "en": "Result type",
+        "fr": "Type du résultat",
+        "sr": "Tip rezultata"
+      },
+      "default": "Guid"
+    },
+    {
+      "id": "mediatr",
+      "type": "boolean",
+      "title": {
+        "en": "Use MediatR",
+        "fr": "Utiliser MediatR",
+        "sr": "Koristi MediatR"
+      },
+      "default": false
+    },
+    {
+      "id": "createAbstractions",
+      "type": "boolean",
+      "title": {
+        "en": "Create the handler interfaces",
+        "fr": "Créer les interfaces des gestionnaires",
+        "sr": "Napravi interfejse rukovalaca"
+      },
+      "default": true,
+      "when": "!mediatr"
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name}}{{kind|pascal}}.cs",
+      "template": "Message.cs.tpl"
+    },
+    {
+      "path": "{{name}}Handler.cs",
+      "template": "Handler.cs.tpl"
+    },
+    {
+      "path": "I{{kind|pascal}}Handler.cs",
+      "template": "IHandler.cs.tpl",
+      "when": "!mediatr && createAbstractions"
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{#if mediatr}}{{services}}.AddMediatR(configuration => configuration.RegisterServicesFromAssemblyContaining<{{name}}Handler>());{{else}}{{services}}.AddScoped<I{{kind|pascal}}Handler<{{name}}{{kind|pascal}}, {{result}}>, {{name}}Handler>();{{/if}}"
+    ],
+    "usings": ["{{namespace}}", "System"]
+  },
+  "packages": [
+    {
+      "id": "MediatR",
+      "version": "12.4.1",
+      "when": "mediatr"
+    }
+  ]
+}

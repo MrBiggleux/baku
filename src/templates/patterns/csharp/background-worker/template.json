@@ -1,0 +1,102 @@
+{
+  "format": 1,
+  "id": "csharp.background-worker",
+  "language": "csharp",
+  "category": "architecture",
+  "title": {
+    "en": "Background worker",
+    "fr": "Tâche de fond",
+    "sr": "Pozadinski radnik"
+  },
+  "description": {
+    "en": "A hosted service that runs on a timer, or works through a queue fed by the application.",
+    "fr": "Un service hébergé qui tourne sur une minuterie, ou traite une file alimentée par l’application.",
+    "sr": "Hostovani servis koji radi po tajmeru ili obrađuje red koji puni aplikacija."
+  },
+  "keywords": "background hosted service worker timer queue channel ihostedservice",
+  "diagram": "classDiagram\n  class BackgroundService {\n    <<abstract>>\n  }\n  BackgroundService <|-- {{name}}Worker\n{{#if mode == \"queue\"}}\n  class I{{name}}Queue {\n    <<interface>>\n    +EnqueueAsync(work) ValueTask\n    +DequeueAsync() ValueTask\n  }\n  I{{name}}Queue <|.. {{name}}Queue\n  {{name}}Worker --> I{{name}}Queue : reads\n{{/if}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Cleanup"
+    },
+    {
+      "id": "mode",
+      "type": "choice",
+      "title": {
+        "en": "Work",
+        "fr": "Travail",
+        "sr": "Rad"
+      },
+      "options": [
+        {
+          "value": "timer",
+          "title": {
+            "en": "On a timer",
+            "fr": "Sur une minuterie",
+            "sr": "Po tajmeru"
+          }
+        },
+        {
+          "value": "queue",
+          "title": {
+            "en": "From a queue",
+            "fr": "Depuis une file",
+            "sr": "Iz reda"
+          }
+        }
+      ],
+      "default": "timer"
+    },
+    {
+      "id": "minutes",
+      "type": "text",
+      "title": {
+        "en": "Every (minutes)",
+        "fr": "Toutes les (minutes)",
+        "sr": "Svakih (minuta)"
+      },
+      "default": "5",
+      "when": "mode == \"timer\""
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name}}Worker.cs",
+      "template": "Worker.cs.tpl"
+    },
+    {
+      "path": "I{{name}}Queue.cs",
+      "template": "IQueue.cs.tpl",
+      "when": "mode == \"queue\""
+    },
+    {
+      "path": "{{name}}Queue.cs",
+      "template": "Queue.cs.tpl",
+      "when": "mode == \"queue\""
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{#if mode == \"queue\"}}{{services}}.AddSingleton<I{{name}}Queue, {{name}}Queue>();{{/if}}",
+      "{{services}}.AddHostedService<{{name}}Worker>();"
+    ],
+    "usings": ["{{namespace}}"]
+  },
+  "packages": [
+    {
+      "id": "Microsoft.Extensions.Hosting.Abstractions",
+      "version": "8.0.1"
+    },
+    {
+      "id": "Microsoft.Extensions.Logging.Abstractions",
+      "version": "8.0.2"
+    }
+  ]
+}

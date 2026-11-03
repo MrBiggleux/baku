@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "id": "csharp.factory-method",
+  "language": "csharp",
+  "category": "creational",
+  "title": {
+    "en": "Factory Method",
+    "fr": "Méthode de fabrique",
+    "sr": "Fabrička metoda"
+  },
+  "description": {
+    "en": "A creator lets its subclasses decide which product to create, behind one interface.",
+    "fr": "Un créateur laisse ses sous-classes décider du produit à créer, derrière une seule interface.",
+    "sr": "Tvorac prepušta podklasama da odluče koji proizvod prave, iza jednog interfejsa."
+  },
+  "keywords": "factory creator product virtual constructor",
+  "diagram": "classDiagram\n  class I{{product}} {\n    <<interface>>\n    +Describe() string\n  }\n  class {{product}}Creator {\n    <<abstract>>\n    #Create() I{{product}}\n    +Render() string\n  }\n{{#each creators}}\n  I{{product}} <|.. {{this}}{{product}}\n  {{product}}Creator <|-- {{this}}{{product}}Creator\n  {{this}}{{product}}Creator ..> {{this}}{{product}} : creates\n{{/each}}",
+  "parameters": [
+    {
+      "id": "product",
+      "type": "identifier",
+      "title": {
+        "en": "Product",
+        "fr": "Produit",
+        "sr": "Proizvod"
+      },
+      "default": "Document"
+    },
+    {
+      "id": "creators",
+      "type": "list",
+      "title": {
+        "en": "Concrete products",
+        "fr": "Produits concrets",
+        "sr": "Konkretni proizvodi"
+      },
+      "default": ["Report", "Invoice"],
+      "min": 1,
+      "description": {
+        "en": "One product and one creator each.",
+        "fr": "Un produit et un créateur pour chacun.",
+        "sr": "Po jedan proizvod i tvorac za svaki."
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{product}}.cs",
+      "template": "IProduct.cs.tpl"
+    },
+    {
+      "path": "{{product}}Creator.cs",
+      "template": "Creator.cs.tpl"
+    },
+    {
+      "path": "{{item}}{{product}}.cs",
+      "template": "ConcreteProduct.cs.tpl",
+      "each": "creators"
+    },
+    {
+      "path": "{{item}}{{product}}Creator.cs",
+      "template": "ConcreteCreator.cs.tpl",
+      "each": "creators"
+    }
+  ]
+}

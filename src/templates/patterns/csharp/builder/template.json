@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "id": "csharp.builder",
+  "language": "csharp",
+  "category": "creational",
+  "title": {
+    "en": "Builder (fluent)",
+    "fr": "Monteur (fluide)",
+    "sr": "Graditelj (fluentni)"
+  },
+  "description": {
+    "en": "Builds an object step by step with chained With… calls, checked by Build().",
+    "fr": "Construit un objet pas à pas par des appels With… enchaînés, vérifiés par Build().",
+    "sr": "Gradi objekat korak po korak ulančanim pozivima With…, koje proverava Build()."
+  },
+  "keywords": "builder fluent immutable construction",
+  "diagram": "classDiagram\n  class {{product}} {\n{{#each properties}}\n    +string {{this}}\n{{/each}}\n  }\n  class {{product}}Builder {\n{{#each properties}}\n    +With{{this}}(string value) {{product}}Builder\n{{/each}}\n    +Build() {{product}}\n  }\n  {{product}}Builder ..> {{product}} : builds",
+  "parameters": [
+    {
+      "id": "product",
+      "type": "identifier",
+      "title": {
+        "en": "Product",
+        "fr": "Produit",
+        "sr": "Proizvod"
+      },
+      "default": "EmailMessage"
+    },
+    {
+      "id": "properties",
+      "type": "list",
+      "title": {
+        "en": "Properties",
+        "fr": "Propriétés",
+        "sr": "Svojstva"
+      },
+      "default": ["To", "Subject", "Body"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{product}}.cs",
+      "template": "Product.cs.tpl"
+    },
+    {
+      "path": "{{product}}Builder.cs",
+      "template": "Builder.cs.tpl"
+    }
+  ]
+}

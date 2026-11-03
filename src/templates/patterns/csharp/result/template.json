@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "id": "csharp.result",
+  "language": "csharp",
+  "category": "architecture",
+  "title": {
+    "en": "Result type",
+    "fr": "Type résultat",
+    "sr": "Tip rezultata"
+  },
+  "description": {
+    "en": "Success or failure as a value instead of exceptions, with Match to handle both.",
+    "fr": "Le succès ou l’échec comme une valeur plutôt que des exceptions, avec Match pour traiter les deux.",
+    "sr": "Uspeh ili neuspeh kao vrednost umesto izuzetaka, sa Match za obradu oba slučaja."
+  },
+  "keywords": "result either error success failure railway functional",
+  "diagram": "classDiagram\n  class {{name}} {\n    +bool IsSuccess\n    +{{error}} Error\n    +Success()$ {{name}}\n    +Failure({{error}} error)$ {{name}}\n  }\n  class {{name}}OfT[\"{{name}}~T~\"] {\n    +T Value\n    +Match(onSuccess, onFailure) TOut\n  }\n  {{name}} <|-- {{name}}OfT\n  {{name}} --> {{error}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Result"
+    },
+    {
+      "id": "error",
+      "type": "identifier",
+      "title": {
+        "en": "Error type",
+        "fr": "Type de l’erreur",
+        "sr": "Tip greške"
+      },
+      "default": "Error"
+    }
+  ],
+  "files": [
+    {
+      "path": "{{error}}.cs",
+      "template": "Error.cs.tpl"
+    },
+    {
+      "path": "{{name}}.cs",
+      "template": "Result.cs.tpl"
+    }
+  ]
+}

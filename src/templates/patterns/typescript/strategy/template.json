@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "typescript.strategy",
+  "language": "typescript",
+  "category": "behavioural",
+  "title": {
+    "en": "Strategy",
+    "fr": "Stratégie",
+    "sr": "Strategija"
+  },
+  "description": {
+    "en": "Interchangeable algorithms behind one interface, chosen by key from a registry.",
+    "fr": "Des algorithmes interchangeables derrière une interface, choisis par clé dans un registre.",
+    "sr": "Zamenljivi algoritmi iza jednog interfejsa, birani po ključu iz registra."
+  },
+  "keywords": "strategy policy algorithm registry",
+  "diagram": "classDiagram\n  class {{name}}Strategy {\n    <<interface>>\n    +key string\n    +execute(amount number) number\n  }\n  class {{name}}Strategies {\n    +get(key) {{name}}Strategy\n  }\n  {{name}}Strategies o-- {{name}}Strategy\n{{#each strategies}}\n  {{name}}Strategy <|.. {{this}}{{name}}Strategy\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Shipping"
+    },
+    {
+      "id": "strategies",
+      "type": "list",
+      "title": {
+        "en": "Strategies",
+        "fr": "Stratégies",
+        "sr": "Strategije"
+      },
+      "default": ["Standard", "Express"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name|kebab}}-strategy.ts",
+      "template": "strategy.ts.tpl"
+    },
+    {
+      "path": "{{item|kebab}}-{{name|kebab}}-strategy.ts",
+      "template": "concrete.ts.tpl",
+      "each": "strategies"
+    },
+    {
+      "path": "{{name|kebab}}-strategies.ts",
+      "template": "registry.ts.tpl"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "id": "typescript.adapter",
+  "language": "typescript",
+  "category": "structural",
+  "title": {
+    "en": "Adapter",
+    "fr": "Adaptateur",
+    "sr": "Adapter"
+  },
+  "description": {
+    "en": "Makes an existing class or library usable through the interface your code expects.",
+    "fr": "Rend une classe ou une bibliothèque existante utilisable à travers l’interface qu’attend votre code.",
+    "sr": "Omogućava da se postojeća klasa ili biblioteka koristi kroz interfejs koji vaš kod očekuje."
+  },
+  "keywords": "adapter wrapper legacy library interface",
+  "diagram": "classDiagram\n  class {{target}} {\n    <<interface>>\n    +pay(amount number) Promise\n  }\n  class {{adaptee}} {\n    +makePayment(cents, callback) void\n  }\n  {{target}} <|.. {{adaptee}}Adapter\n  {{adaptee}}Adapter --> {{adaptee}} : calls",
+  "parameters": [
+    {
+      "id": "target",
+      "type": "identifier",
+      "title": {
+        "en": "Interface expected",
+        "fr": "Interface attendue",
+        "sr": "Očekivani interfejs"
+      },
+      "default": "PaymentGateway"
+    },
+    {
+      "id": "adaptee",
+      "type": "identifier",
+      "title": {
+        "en": "Existing class",
+        "fr": "Classe existante",
+        "sr": "Postojeća klasa"
+      },
+      "default": "LegacyPaymentClient"
+    },
+    {
+      "id": "createAdaptee",
+      "type": "boolean",
+      "title": {
+        "en": "Create a sample of the existing class",
+        "fr": "Créer un exemple de la classe existante",
+        "sr": "Napravi primer postojeće klase"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "{{target|kebab}}.ts",
+      "template": "target.ts.tpl"
+    },
+    {
+      "path": "{{adaptee|kebab}}.ts",
+      "template": "adaptee.ts.tpl",
+      "when": "createAdaptee"
+    },
+    {
+      "path": "{{adaptee|kebab}}-adapter.ts",
+      "template": "adapter.ts.tpl"
+    }
+  ]
+}
