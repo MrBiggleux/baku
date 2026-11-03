@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::process::{Command, Stdio};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -16,16 +16,15 @@ use serde_json::Value;
 
 use super::registry::ActivePlugin;
 use crate::dotnet::rpc::{Handler, Incoming, RpcClient, RpcError};
+use crate::process::lifetime::Supervised;
 use crate::{Error, ErrorCode};
 
 const STDERR_LINES: usize = 40;
 
 pub struct NativeSide {
     plugin: String,
-    child: Mutex<Child>,
+    child: Mutex<Supervised>,
     client: RpcClient,
-    pid: u32,
-    done: Arc<AtomicBool>,
     stderr: Arc<Mutex<VecDeque<String>>>,
 }
 
@@ -73,11 +72,11 @@ impl NativeSide {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         crate::process::new_process_group(&mut command);
-        let mut child = command.spawn().map_err(|e| failed(&id, e))?;
+        let mut child = Supervised::spawn(command).map_err(|e| failed(&id, e))?;
+        let pipes = child.child();
         let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+            (pipes.stdin.take(), pipes.stdout.take(), pipes.stderr.take())
         else {
-            let _ = child.kill();
             return Err(failed(&id, "pipes unavailable"));
         };
         let tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
@@ -101,7 +100,6 @@ impl NativeSide {
             }
             Incoming::Request { .. } => None,
         });
-        let pid = child.id();
         Ok(Self {
             plugin: id,
             client: RpcClient::with_handler(
@@ -111,8 +109,6 @@ impl NativeSide {
                 Some(handler),
             ),
             child: Mutex::new(child),
-            pid,
-            done: Arc::new(AtomicBool::new(false)),
             stderr: tail,
         })
     }
@@ -122,7 +118,7 @@ impl NativeSide {
             && self
                 .child
                 .lock()
-                .map(|mut c| matches!(c.try_wait(), Ok(None)))
+                .map(|mut c| c.is_running())
                 .unwrap_or(false)
     }
 
@@ -167,20 +163,12 @@ impl NativeSide {
             .map_err(|e| self.error(e))
     }
 
-    /// Stops the process and its children (process group on Unix, `taskkill /T` on Windows).
+    /// Stops the process and its children (process group on Unix, job object on Windows).
     pub fn stop(&self) {
-        if !self.done.swap(true, Ordering::SeqCst) {
-            crate::process::kill_tree(self.pid, Arc::new(AtomicBool::new(false)));
-            if let Ok(mut child) = self.child.lock() {
-                let _ = child.wait();
-            }
-        }
-    }
-}
-
-impl Drop for NativeSide {
-    fn drop(&mut self) {
-        self.stop();
+        self.child
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .stop(crate::process::KILL_GRACE);
     }
 }
 
