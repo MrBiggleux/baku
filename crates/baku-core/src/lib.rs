@@ -14,6 +14,9 @@ pub mod files;
 pub mod fuzzy;
 // Structured logs: Output channels and log files read by the kit (issue #57).
 pub mod logs;
+pub mod logs_dotnet;
+pub mod logs_ingest;
+pub mod logs_view;
 // Loginu, the log viewer of the suite, when installed ("Open in Loginu", issue #57).
 pub mod loginu;
 pub mod lsp;

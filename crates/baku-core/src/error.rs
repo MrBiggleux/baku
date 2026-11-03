@@ -75,6 +75,13 @@ pub enum ErrorCode {
     /// The browser of a debug session (Chrome, Edge) is not installed; `subject` is its name,
     /// `detail` where Baku looked.
     BrowserMissing,
+    // Log sources (issue #60).
+    /// Loginu's .NET companion (`loginu-dotnet`) was not found; `subject` is the program.
+    CompanionMissing,
+    /// The .NET companion failed; `detail` has its last messages.
+    CompanionFailed,
+    /// The HTTP log reception is off (the .NET companion sends through it).
+    IngestOff,
     // Plugins (ADR 0010, `crate::plugins`).
     /// Manifest or package of a plugin refused; `subject` is the field or file, `detail` why.
     PluginInvalid,

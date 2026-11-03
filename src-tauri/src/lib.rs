@@ -71,6 +71,10 @@ pub fn run() {
             app.manage(process::state(app.handle()));
             // Structured logs: documents of the Output channels and log files (logs.rs).
             app.manage(logs::state(app.handle()));
+            // Network reception and .NET companion (issue #60): nothing listens until the
+            // settings say so.
+            app.manage(baku_core::logs_ingest::Ingest::default());
+            app.manage(baku_core::logs_dotnet::Companions::default());
             // Folders attached to the workspaces (issue #38), in the application data.
             app.manage(commands::attached_store(app.handle()));
             // Plugins: registry, native sides, keychain namespaces (plugins.rs, issue #53).
@@ -146,6 +150,22 @@ pub fn run() {
             logs::logs_facets,
             logs::logs_close,
             logs::logs_close_tab,
+            logs::logs_open,
+            logs::logs_add_source,
+            logs::logs_remove_source,
+            logs::logs_set_offset,
+            logs::logs_sources,
+            logs::logs_locate,
+            logs::logs_trace,
+            logs::logs_ingest_configure,
+            logs::logs_ingest_status,
+            logs::logs_streams,
+            logs::logs_remove_stream,
+            logs::logs_dotnet_processes,
+            logs::logs_dotnet_profile,
+            logs::logs_dotnet_launch,
+            logs::logs_dotnet_stop,
+            logs::logs_dotnet_sessions,
             logs::loginu_locate,
             logs::loginu_open,
             // Diagrams (diagrams.rs, issue #54).
@@ -227,6 +247,13 @@ pub fn run() {
                 // Followed log files.
                 if let Some(logs) = app.try_state::<baku_core::logs::LogStore>() {
                     logs.close_all();
+                }
+                // Log reception ports and .NET companions (issue #60).
+                if let Some(ingest) = app.try_state::<baku_core::logs_ingest::Ingest>() {
+                    ingest.stop();
+                }
+                if let Some(companions) = app.try_state::<baku_core::logs_dotnet::Companions>() {
+                    companions.stop_all();
                 }
                 app.state::<lsp::LanguageServers>().stop_all();
                 // A program under the debugger never outlives Baku either.

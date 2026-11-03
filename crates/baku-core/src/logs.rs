@@ -35,23 +35,25 @@ use rayon::prelude::*;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use crate::logs_view::{LogSourceKind, LogSourceSpec, LogSources, LogTrace, LogView};
 use crate::{Error, ErrorCode};
 
-/// Delay between two looks at a followed file.
-pub const TAIL_EVERY: Duration = Duration::from_millis(300);
+/// Delay between two looks at the followed sources (files, folders, network streams): the
+/// batch of a live view.
+pub const TAIL_EVERY: Duration = Duration::from_millis(250);
 /// Lines of a stream used to detect its format (then the format stays).
 pub const SAMPLE_LINES: usize = 200;
 /// Bytes read from a file at once (the reading and the decoding alternate).
-const READ_CHUNK: usize = 4 << 20;
+pub(crate) const READ_CHUNK: usize = 4 << 20;
 /// Events filtered between two checks of the cancellation of a query.
 const FILTER_BLOCK: usize = 64 * 1024;
 /// Properties of a row at most, and characters of a value.
 const MAX_PROPERTIES: usize = 64;
 const MAX_VALUE: usize = 4_000;
 /// Rows of one `rows` call at most.
-const MAX_ROWS: usize = 2_000;
+pub(crate) const MAX_ROWS: usize = 2_000;
 /// Categories listed by `facets` at most (the most frequent ones).
-const MAX_CATEGORIES: usize = 300;
+pub(crate) const MAX_CATEGORIES: usize = 300;
 
 /// Common levels, as the kit names them (`bestiaire_logparse::level::LEVELS`).
 const LEVELS: [&str; 6] = ["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"];
@@ -99,6 +101,8 @@ pub struct LogInfo {
     pub matched: u32,
     /// Lines read.
     pub lines: u32,
+    /// Sources of the view (files, streams, files of the followed folders).
+    pub sources: u32,
 }
 
 /// New data in a document (`baku://logs`, or the answer of `append`).
@@ -113,6 +117,8 @@ pub struct LogUpdate {
     /// Everything changed (format detected again, file truncated): read every row again.
     pub reset: bool,
     pub profile: String,
+    /// Sources of the view: the UI reads them again when the count changes (a new file).
+    pub sources: u32,
 }
 
 /// A property of an event (a column of its format, or a value of a structured event).
@@ -126,8 +132,11 @@ pub struct LogProperty {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LogRow {
-    /// Index of the event in the document (stable while the document grows).
+    /// Index of the event in its source (stable while the source grows).
     pub index: u32,
+    /// Source of the event in a view of several sources (`LogSourceInfo::index`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<u16>,
     /// First line of the event in its source (1-based), and its number of lines.
     pub line: u32,
     pub line_count: u32,
@@ -447,12 +456,14 @@ pub struct LogDocument {
     matched: Vec<u32>,
     /// Start of a stream, kept while its format may still change.
     sample: Option<Vec<u8>>,
+    /// First event changed by the last new data (the merged views of `logs_view` start there).
+    changed: usize,
 }
 
 impl LogDocument {
     /// `stream`: fed with lines (its format may be detected again while they come), else a
     /// file whose `sample` is the start.
-    fn new(stream: bool, chosen: Option<&str>, sample: &[u8]) -> Result<Self, Error> {
+    pub(crate) fn new(stream: bool, chosen: Option<&str>, sample: &[u8]) -> Result<Self, Error> {
         let auto = chosen.is_none_or(|p| p.is_empty());
         let id = match chosen {
             Some(id) if !id.is_empty() => id.to_owned(),
@@ -473,6 +484,7 @@ impl LogDocument {
             correlations: Interner::default(),
             filter,
             matched: Vec::new(),
+            changed: 0,
         })
     }
 
@@ -493,7 +505,85 @@ impl LogDocument {
         self.matched.len() as u32
     }
 
-    fn info(&self, id: &str) -> LogInfo {
+    pub(crate) fn detected(&self) -> bool {
+        self.auto
+    }
+
+    pub(crate) fn line_count(&self) -> u32 {
+        self.decoder.line_count()
+    }
+
+    pub(crate) fn entries(&self) -> &[Entry] {
+        self.decoder.entries()
+    }
+
+    pub(crate) fn column_index(&self, name: &str) -> Option<usize> {
+        self.decoder.column_index(name)
+    }
+
+    /// Positions of the events kept by the filters (event indices, in order).
+    pub(crate) fn kept(&self) -> &[u32] {
+        &self.matched
+    }
+
+    /// First event changed by the last new data.
+    pub(crate) fn changed(&self) -> usize {
+        self.changed
+    }
+
+    /// Correlation id of an event, and the id interned for it.
+    pub(crate) fn correlation_of(&self, index: usize) -> Option<&str> {
+        self.meta
+            .get(index)
+            .and_then(|m| self.correlations.name(m.correlation))
+    }
+
+    /// Events whose correlation id is `id`, in order.
+    pub(crate) fn correlated(&self, id: &str) -> Vec<u32> {
+        let Some(&wanted) = self.correlations.ids.get(id) else {
+            return Vec::new();
+        };
+        (0..self.meta.len() as u32)
+            .into_par_iter()
+            .filter(|&i| self.meta[i as usize].correlation == wanted)
+            .collect()
+    }
+
+    /// Common level of an event (`None`: no level).
+    pub(crate) fn level_of(&self, index: usize) -> Option<&'static str> {
+        self.meta
+            .get(index)
+            .and_then(|m| LEVELS.get(m.level as usize).copied())
+    }
+
+    /// Message of an event (its first line when the format has no message column).
+    pub(crate) fn message_of(&self, index: usize) -> &str {
+        let Some(entry) = self.decoder.entries().get(index) else {
+            return "";
+        };
+        let message = self.cols.message.map_or("", |c| entry.field(c));
+        if message.trim().is_empty() {
+            entry.raw().lines().next().unwrap_or("")
+        } else {
+            message
+        }
+    }
+
+    /// Level and category counts of every event (summed by the merged views).
+    pub(crate) fn level_counts(&self) -> [u32; 7] {
+        self.levels
+    }
+
+    pub(crate) fn category_counts(&self) -> impl Iterator<Item = (&str, u32)> {
+        self.categories
+            .names
+            .iter()
+            .zip(&self.categories.counts)
+            .filter(|(_, &count)| count > 0)
+            .map(|(name, &count)| (name.as_str(), count))
+    }
+
+    pub(crate) fn info(&self, id: &str) -> LogInfo {
         LogInfo {
             id: id.to_owned(),
             profile: self.profile.clone(),
@@ -501,22 +591,12 @@ impl LogDocument {
             total: self.total(),
             matched: self.matched(),
             lines: self.decoder.line_count(),
-        }
-    }
-
-    fn update(&self, id: &str, from: u32, reset: bool) -> LogUpdate {
-        LogUpdate {
-            id: id.to_owned(),
-            total: self.total(),
-            matched: self.matched(),
-            from,
-            reset,
-            profile: self.profile.clone(),
+            sources: 1,
         }
     }
 
     /// Forgets every event (the decoder starts again with `profile`).
-    fn reset(&mut self, profile: &str) -> Result<(), Error> {
+    pub(crate) fn reset(&mut self, profile: &str) -> Result<(), Error> {
         self.decoder = decoder(profile)?;
         profile.clone_into(&mut self.profile);
         self.cols = Cols::read(&self.decoder);
@@ -525,6 +605,7 @@ impl LogDocument {
         self.categories = Interner::default();
         self.correlations = Interner::default();
         self.matched.clear();
+        self.changed = 0;
         let query = std::mem::take(&mut self.filter.query);
         self.filter = Filter::new(query, &self.decoder)?;
         Ok(())
@@ -562,7 +643,7 @@ impl LogDocument {
     }
 
     /// Decodes bytes of a followed file; returns the first filtered position that changed.
-    fn append_bytes(&mut self, bytes: &[u8]) -> u32 {
+    pub(crate) fn append_bytes(&mut self, bytes: &[u8]) -> u32 {
         let retracted = self.decoder.retract_provisional();
         let fed = self.decoder.feed(bytes);
         let pending = self.decoder.show_pending();
@@ -575,6 +656,7 @@ impl LogDocument {
             self.cols = Cols::read(&self.decoder);
         }
         let first = first.min(self.meta.len());
+        self.changed = first;
         for meta in self.meta.drain(first..) {
             self.levels[meta.level as usize] = self.levels[meta.level as usize].saturating_sub(1);
             if meta.category != NONE {
@@ -654,63 +736,67 @@ impl LogDocument {
     pub fn rows(&self, start: u32, count: u32) -> Vec<LogRow> {
         let start = (start as usize).min(self.matched.len());
         let end = (start + (count as usize).min(MAX_ROWS)).min(self.matched.len());
+        self.matched[start..end]
+            .iter()
+            .map(|&index| self.row(index))
+            .collect()
+    }
+
+    /// The row of an event (by index in the document).
+    pub(crate) fn row(&self, index: u32) -> LogRow {
         let entries = self.decoder.entries();
         let columns = self.decoder.columns();
         let search = self.filter.text.as_ref().and_then(|q| q.search());
-        self.matched[start..end]
+        let entry = &entries[index as usize];
+        let meta = self.meta[index as usize];
+        let field = |column: Option<usize>| column.map_or("", |c| entry.field(c));
+        let raw = entry.raw();
+        let mut dedented = String::new();
+        let mut message = field(self.cols.message);
+        if message.trim().is_empty() {
+            message = raw;
+        }
+        let exception_column = field(self.cols.exception).trim_end();
+        let (message, exception) = if !exception_column.is_empty() {
+            (message.trim_end(), Some(exception_column))
+        } else if !message.contains('\n') && entry.line_count > 1 {
+            // The message is the first line's; the next lines (an exception) follow it.
+            let rest = raw.split_once('\n').map(|(_, rest)| rest.trim_end());
+            (message.trim_end(), rest.filter(|r| !r.is_empty()))
+        } else {
+            message = dedent(message, &mut dedented);
+            split_exception(message.trim_end())
+        };
+        let properties = columns
             .iter()
-            .map(|&index| {
-                let entry = &entries[index as usize];
-                let meta = self.meta[index as usize];
-                let field = |column: Option<usize>| column.map_or("", |c| entry.field(c));
-                let raw = entry.raw();
-                let mut dedented = String::new();
-                let mut message = field(self.cols.message);
-                if message.trim().is_empty() {
-                    message = raw;
-                }
-                let exception_column = field(self.cols.exception).trim_end();
-                let (message, exception) = if !exception_column.is_empty() {
-                    (message.trim_end(), Some(exception_column))
-                } else if !message.contains('\n') && entry.line_count > 1 {
-                    // The message is the first line's; the next lines (an exception) follow it.
-                    let rest = raw.split_once('\n').map(|(_, rest)| rest.trim_end());
-                    (message.trim_end(), rest.filter(|r| !r.is_empty()))
-                } else {
-                    message = dedent(message, &mut dedented);
-                    split_exception(message.trim_end())
-                };
-                let properties = columns
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| self.cols.is_property(*i))
-                    .filter_map(|(i, column)| {
-                        let value = entry.field(i).trim();
-                        (!value.is_empty()).then(|| LogProperty {
-                            name: column.name.clone(),
-                            value: clip(value),
-                        })
-                    })
-                    .take(MAX_PROPERTIES)
-                    .collect();
-                LogRow {
-                    index,
-                    line: entry.line,
-                    line_count: entry.line_count,
-                    ts: entry.ts,
-                    time: field(self.cols.time).trim().to_owned(),
-                    level: LEVELS.get(meta.level as usize).map(|l| (*l).to_owned()),
-                    category: self.categories.name(meta.category).unwrap_or("").to_owned(),
-                    highlights: search
-                        .map(|re| utf16_ranges(message, re))
-                        .unwrap_or_default(),
-                    message: message.to_owned(),
-                    exception: exception.map(str::to_owned),
-                    correlation: self.correlations.name(meta.correlation).map(str::to_owned),
-                    properties,
-                }
+            .enumerate()
+            .filter(|(i, _)| self.cols.is_property(*i))
+            .filter_map(|(i, column)| {
+                let value = entry.field(i).trim();
+                (!value.is_empty()).then(|| LogProperty {
+                    name: column.name.clone(),
+                    value: clip(value),
+                })
             })
-            .collect()
+            .take(MAX_PROPERTIES)
+            .collect();
+        LogRow {
+            index,
+            source: None,
+            line: entry.line,
+            line_count: entry.line_count,
+            ts: entry.ts,
+            time: field(self.cols.time).trim().to_owned(),
+            level: LEVELS.get(meta.level as usize).map(|l| (*l).to_owned()),
+            category: self.categories.name(meta.category).unwrap_or("").to_owned(),
+            highlights: search
+                .map(|re| utf16_ranges(message, re))
+                .unwrap_or_default(),
+            message: message.to_owned(),
+            exception: exception.map(str::to_owned),
+            correlation: self.correlations.name(meta.correlation).map(str::to_owned),
+            properties,
+        }
     }
 
     /// Levels and categories, every event counted.
@@ -807,20 +893,22 @@ fn decoder(profile_id: &str) -> Result<LineDecoder, Error> {
         .map_err(|e| Error::new(ErrorCode::InvalidPattern).detail(format!("{e:?}")))
 }
 
-/* ── Store: documents of every tab, followed files ───────────────────────── */
+/* ── Store: views of every tab, followed sources ────────────────────────── */
 
 type Sink = Arc<dyn Fn(LogUpdate) + Send + Sync>;
 
 struct Held {
     owner: String,
-    document: Arc<Mutex<LogDocument>>,
+    view: Arc<Mutex<LogView>>,
     /// Generation of the last query: an older one stops at its next block.
     generation: Arc<AtomicU64>,
-    /// Set when the document is closed (stops the tail thread).
+    /// Set when the view is closed (stops its follower thread).
     closed: Arc<AtomicBool>,
+    /// A follower thread reads its sources.
+    following: Arc<AtomicBool>,
 }
 
-/// Documents by id; updates of the followed files go to one sink (the Tauri emitter).
+/// Views by id; updates of the followed sources go to one sink (the Tauri emitter).
 #[derive(Clone)]
 pub struct LogStore {
     held: Arc<Mutex<HashMap<String, Held>>>,
@@ -834,7 +922,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn io_error(path: &Path, e: std::io::Error) -> Error {
+pub(crate) fn io_error(path: &Path, e: std::io::Error) -> Error {
     let code = match e.kind() {
         std::io::ErrorKind::NotFound => ErrorCode::NotFound,
         std::io::ErrorKind::PermissionDenied => ErrorCode::PermissionDenied,
@@ -853,46 +941,65 @@ impl LogStore {
         }
     }
 
-    fn insert(
-        &self,
-        owner: &str,
-        document: LogDocument,
-    ) -> (String, Arc<Mutex<LogDocument>>, Arc<AtomicBool>) {
+    fn insert(&self, owner: &str, view: LogView) -> Result<(String, LogInfo), Error> {
         let id = format!("l{}", NEXT_ID.fetch_add(1, Ordering::Relaxed));
-        let document = Arc::new(Mutex::new(document));
-        let closed = Arc::new(AtomicBool::new(false));
+        let info = view.info(&id);
+        let followed = view.followed();
         lock(&self.held).insert(
             id.clone(),
             Held {
                 owner: owner.to_owned(),
-                document: document.clone(),
+                view: Arc::new(Mutex::new(view)),
                 generation: Arc::default(),
-                closed: closed.clone(),
+                closed: Arc::default(),
+                following: Arc::default(),
             },
         );
-        (id, document, closed)
+        if followed {
+            self.follow(&id)?;
+        }
+        Ok((id, info))
     }
 
-    fn get(&self, id: &str) -> Result<(Arc<Mutex<LogDocument>>, Arc<AtomicU64>), Error> {
+    /// Starts the follower thread of a view (once).
+    fn follow(&self, id: &str) -> Result<(), Error> {
+        let (view, closed, following) = {
+            let held = lock(&self.held);
+            let h = held
+                .get(id)
+                .ok_or_else(|| Error::new(ErrorCode::NotFound).subject(id))?;
+            (h.view.clone(), h.closed.clone(), h.following.clone())
+        };
+        if following.swap(true, Ordering::SeqCst) {
+            return Ok(());
+        }
+        let sink = self.sink.clone();
+        let id = id.to_owned();
+        std::thread::Builder::new()
+            .name("log-follow".into())
+            .spawn(move || follow(&id, &view, &closed, &*sink))
+            .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?;
+        Ok(())
+    }
+
+    fn get(&self, id: &str) -> Result<(Arc<Mutex<LogView>>, Arc<AtomicU64>), Error> {
         lock(&self.held)
             .get(id)
-            .map(|h| (h.document.clone(), h.generation.clone()))
+            .map(|h| (h.view.clone(), h.generation.clone()))
             .ok_or_else(|| Error::new(ErrorCode::NotFound).subject(id))
     }
 
-    /// A document fed with lines by the UI (an Output channel), for a main tab.
+    /// A view fed with lines by the UI (an Output channel), for a main tab.
     pub fn create(&self, owner: &str, profile: Option<&str>) -> Result<LogInfo, Error> {
-        let (id, document, _) = self.insert(owner, LogDocument::lines(profile)?);
-        let info = lock(&document).info(&id);
-        Ok(info)
+        Ok(self.insert(owner, LogView::lines(profile)?)?.1)
     }
 
-    /// Adds lines to a document made by [`LogStore::create`].
+    /// Adds lines to a view made by [`LogStore::create`].
     pub fn append(&self, id: &str, lines: &[String]) -> Result<LogUpdate, Error> {
-        let (document, _) = self.get(id)?;
-        let mut document = lock(&document);
-        let (from, reset) = document.append_lines(lines)?;
-        Ok(document.update(id, from, reset))
+        let (view, _) = self.get(id)?;
+        let mut view = lock(&view);
+        let (from, reset) = view.append_lines(lines)?;
+        Ok(view.update(id, from, reset))
     }
 
     /// Opens a log file: read at once (the format detected from its start unless `profile`
@@ -903,58 +1010,123 @@ impl LogStore {
         path: &Path,
         profile: Option<&str>,
     ) -> Result<LogInfo, Error> {
-        let mut file = File::open(path).map_err(|e| io_error(path, e))?;
-        let mut sample = Vec::new();
-        (&mut file)
-            .take(64 * 1024)
-            .read_to_end(&mut sample)
-            .map_err(|e| io_error(path, e))?;
-        let mut document = LogDocument::new(false, profile, &sample)?;
-        let (offset, _) = read_into(&mut document, &mut file, 0).map_err(|e| io_error(path, e))?;
-        let (id, document, closed) = self.insert(owner, document);
-        let info = lock(&document).info(&id);
-        let sink = self.sink.clone();
-        let tail_id = id.clone();
-        let followed = path.to_owned();
-        std::thread::Builder::new()
-            .name("log-tail".into())
-            .spawn(move || tail(&tail_id, &followed, document, offset, &closed, &*sink))
-            .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?;
-        Ok(info)
+        self.open(
+            owner,
+            &[LogSourceSpec {
+                kind: LogSourceKind::File,
+                path: path.display().to_string(),
+                pattern: String::new(),
+                recursive: false,
+                profile: profile.map(str::to_owned),
+                offset_minutes: 0,
+            }],
+        )
     }
 
-    /// Applies filters; a newer query for the same document cancels this one (`cancelled`).
+    /// Opens a view of several sources (files, folders, streams), followed until closed.
+    pub fn open(&self, owner: &str, sources: &[LogSourceSpec]) -> Result<LogInfo, Error> {
+        Ok(self.insert(owner, LogView::of(sources)?)?.1)
+    }
+
+    /// Runs a change of the sources of a view; returns the update (everything to read again).
+    fn change(
+        &self,
+        id: &str,
+        f: impl FnOnce(&mut LogView) -> Result<(), Error>,
+    ) -> Result<LogUpdate, Error> {
+        let (view, generation) = self.get(id)?;
+        generation.fetch_add(1, Ordering::SeqCst);
+        let update = {
+            let mut view = lock(&view);
+            f(&mut view)?;
+            view.update(id, 0, true)
+        };
+        if lock(&view).followed() {
+            self.follow(id)?;
+        }
+        Ok(update)
+    }
+
+    pub fn add_source(&self, id: &str, source: &LogSourceSpec) -> Result<LogUpdate, Error> {
+        self.change(id, |view| view.add(source))
+    }
+
+    pub fn remove_source(&self, id: &str, source: usize) -> Result<LogUpdate, Error> {
+        self.change(id, |view| view.remove(source))
+    }
+
+    pub fn remove_folder(&self, id: &str, folder: usize) -> Result<LogUpdate, Error> {
+        self.change(id, |view| view.remove_folder(folder))
+    }
+
+    /// Clock offset of a source, or of a folder and its files, in minutes.
+    pub fn set_offset(
+        &self,
+        id: &str,
+        source: Option<usize>,
+        folder: Option<usize>,
+        minutes: i32,
+    ) -> Result<LogUpdate, Error> {
+        self.change(id, |view| match (source, folder) {
+            (_, Some(folder)) => view.set_folder_offset(folder, minutes),
+            (Some(source), None) => view.set_offset(source, minutes),
+            (None, None) => Err(Error::new(ErrorCode::InvalidData)),
+        })
+    }
+
+    pub fn sources(&self, id: &str) -> Result<LogSources, Error> {
+        let (view, _) = self.get(id)?;
+        let sources = lock(&view).sources();
+        Ok(sources)
+    }
+
+    /// Applies filters; a newer query for the same view cancels this one (`cancelled`).
     pub fn query(&self, id: &str, query: LogQuery) -> Result<LogInfo, Error> {
-        let (document, generation) = self.get(id)?;
+        let (view, generation) = self.get(id)?;
         let mine = generation.fetch_add(1, Ordering::SeqCst) + 1;
         let cancelled = || generation.load(Ordering::SeqCst) != mine;
-        let mut document = lock(&document);
+        let mut view = lock(&view);
         if cancelled() {
             return Err(Error::new(ErrorCode::Cancelled));
         }
-        document.set_query(query, &cancelled)?;
-        Ok(document.info(id))
+        view.set_query(query, &cancelled)?;
+        Ok(view.info(id))
     }
 
     pub fn rows(&self, id: &str, start: u32, count: u32) -> Result<Vec<LogRow>, Error> {
-        let (document, _) = self.get(id)?;
-        let rows = lock(&document).rows(start, count);
+        let (view, _) = self.get(id)?;
+        let rows = lock(&view).rows(start, count);
         Ok(rows)
     }
 
+    /// Position of an event in the filtered view (`None`: filtered out). The UI keeps its
+    /// selection and its scroll position on an event while others arrive before it.
+    pub fn locate(&self, id: &str, source: u16, index: u32) -> Result<Option<u32>, Error> {
+        let (view, _) = self.get(id)?;
+        let position = lock(&view).locate(usize::from(source), index);
+        Ok(position)
+    }
+
+    /// The trace of an event (its trace id in every source of the view).
+    pub fn trace(&self, id: &str, source: u16, index: u32) -> Result<Option<LogTrace>, Error> {
+        let (view, _) = self.get(id)?;
+        let trace = lock(&view).trace(usize::from(source), index);
+        Ok(trace)
+    }
+
     pub fn facets(&self, id: &str) -> Result<LogFacets, Error> {
-        let (document, _) = self.get(id)?;
-        let facets = lock(&document).facets();
+        let (view, _) = self.get(id)?;
+        let facets = lock(&view).facets();
         Ok(facets)
     }
 
     pub fn info(&self, id: &str) -> Result<LogInfo, Error> {
-        let (document, _) = self.get(id)?;
-        let info = lock(&document).info(id);
+        let (view, _) = self.get(id)?;
+        let info = lock(&view).info(id);
         Ok(info)
     }
 
-    /// Forgets a document (its file is no longer followed).
+    /// Forgets a view (its sources are no longer followed).
     pub fn close(&self, id: &str) {
         if let Some(held) = lock(&self.held).remove(id) {
             held.closed.store(true, Ordering::SeqCst);
@@ -962,7 +1134,7 @@ impl LogStore {
         }
     }
 
-    /// Forgets the documents of a closed main tab.
+    /// Forgets the views of a closed main tab.
     pub fn close_owner(&self, owner: &str) {
         let ids: Vec<String> = lock(&self.held)
             .iter()
@@ -974,7 +1146,7 @@ impl LogStore {
         }
     }
 
-    /// Forgets every document (Baku exits).
+    /// Forgets every view (Baku exits).
     pub fn close_all(&self) {
         let ids: Vec<String> = lock(&self.held).keys().cloned().collect();
         for id in ids {
@@ -985,7 +1157,7 @@ impl LogStore {
 
 /// Reads `file` from `offset` to its end into the document; returns the new offset and the
 /// first filtered position that changed.
-fn read_into(
+pub(crate) fn read_into(
     document: &mut LogDocument,
     file: &mut File,
     offset: u64,
@@ -1005,47 +1177,19 @@ fn read_into(
     Ok((offset, from))
 }
 
-/// Follows a file until the document is closed: appended data is decoded; a shorter file
-/// (truncated, or replaced by a rotation) is read again from its start.
-fn tail(
-    id: &str,
-    path: &Path,
-    document: Arc<Mutex<LogDocument>>,
-    mut offset: u64,
-    closed: &AtomicBool,
-    sink: &dyn Fn(LogUpdate),
-) {
+/// Follows the sources of a view until it is closed: every [`TAIL_EVERY`], what arrived in its
+/// files, folders and streams is read, and one update says from where the rows changed (a
+/// batch, however many lines arrived).
+fn follow(id: &str, view: &Mutex<LogView>, closed: &AtomicBool, sink: &dyn Fn(LogUpdate)) {
     while !closed.load(Ordering::SeqCst) {
         std::thread::sleep(TAIL_EVERY);
-        let Ok(len) = std::fs::metadata(path).map(|m| m.len()) else {
-            continue;
-        };
-        if len == offset {
-            continue;
-        }
-        let Ok(mut file) = File::open(path) else {
-            continue;
-        };
-        let mut document = lock(&document);
+        let mut view = lock(view);
         if closed.load(Ordering::SeqCst) {
             return;
         }
-        let reset = len < offset;
-        if reset {
-            let profile = document.profile.clone();
-            if document.reset(&profile).is_err() {
-                return;
-            }
-            offset = 0;
+        if let Some((from, reset)) = view.poll() {
+            sink(view.update(id, from, reset));
         }
-        let from = match read_into(&mut document, &mut file, offset) {
-            Ok((end, from)) => {
-                offset = end;
-                from
-            }
-            Err(_) => continue,
-        };
-        sink(document.update(id, if reset { 0 } else { from }, reset));
     }
 }
 

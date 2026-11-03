@@ -41,6 +41,8 @@ minisign-verify = "0.2"
 bestiaire-connectors.workspace = true
 bestiaire-net.workspace = true
 bestiaire-secrets.workspace = true
+# Log reception (issue #60): status and stream types of the commands (logs.rs).
+bestiaire-logingest.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

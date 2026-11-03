@@ -24,6 +24,9 @@ log = "0.4"
 notify = "8"
 # Output of tasks and builds: bytes to entries, ANSI colours, MSBuild / npm / tsc profiles.
 bestiaire-logparse.workspace = true
+# Log sources (issue #60): folders, network streams and listeners (HTTP compatible with Seq, UDP
+# log4j, syslog, OTLP), off by default, on the loopback unless asked.
+bestiaire-logingest.workspace = true
 # Structured logs (issue #57): filters evaluated in parallel, correlation ids in the text
 # (both already pulled by bestiaire-logparse).
 rayon = "1"

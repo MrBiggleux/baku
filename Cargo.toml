@@ -16,6 +16,9 @@ rust-version = "1.85"
 baku-core = { path = "crates/baku-core" }
 # Log engine of the suite (vendor/bestiaire, docs/ARCHITECTURE.md): decoder, ANSI, build profiles.
 bestiaire-logparse = { path = "vendor/bestiaire/crates/bestiaire-logparse" }
+# Log reception of the suite (issue #60): followed folders, network streams, HTTP / UDP / syslog /
+# OTLP listeners (Loginu's).
+bestiaire-logingest = { path = "vendor/bestiaire/crates/bestiaire-logingest" }
 # Connectors of the suite (issue #49): Jira, Confluence, GitHub, webhooks; HTTP client and keychain.
 bestiaire-connectors = { path = "vendor/bestiaire/crates/bestiaire-connectors" }
 bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
