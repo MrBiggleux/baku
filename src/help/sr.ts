@@ -988,6 +988,49 @@ export const sr: HelpContent = {
         },
       ],
     },
+    analysis: {
+      title: 'Analiza koda: CodeQL i SonarQube',
+      summary:
+        'Nalazi bezbednosti i kvaliteta iz CodeQL-a i SonarQube-a u panelu Nalazi, alatima koje ste instalirali.',
+      keywords:
+        'codeql sonarqube sonarcloud sonar skener bezbednost analiza sarif code scanning github upozorenja quality gate kritična tačka ranjivost nalazi',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Dva **ugrađena dodatka**, isključena dok ih ne uključite u **Podešavanja › Dodaci**: **CodeQL** i **SonarQube**. Baku pokreće alate instalirane i licencirane na vašem računaru (CodeQL CLI ili `gh codeql`, `dotnet-sonarscanner`, `sonar-scanner`) i vaš SonarQube server preko njegovog Web API-ja; nikada ih ne prilaže niti preuzima.',
+        },
+        { type: 'h', text: 'CodeQL' },
+        {
+          type: 'list',
+          items: [
+            'CLI je onaj iz podešavanja **CodeQL CLI**, inače `codeql` iz `PATH`-a, inače proširenje GitHub CLI-ja `gh codeql`. **Prikaži korišćeni CLI** daje njegovu verziju.',
+            'Jezici: C# (bez kompajliranja, `build-mode none`, ili **praćeno kompajliranje** rešenja) i JavaScript / TypeScript, podrazumevano oni iz radnog prostora. Skup upita: podrazumevani, proširena bezbednost, ili bezbednost i kvalitet, plus vaši paketi ili `.ql` fajlovi.',
+            'Pokrenite **CodeQL: Napravi ili osveži bazu**, zatim **CodeQL: Analiziraj radni prostor** iz palete. Baza ostaje u kešu dodatka, po radnom prostoru i jeziku; baza koja nedostaje se prvo pravi. **Analiziraj izmenjene fajlove** prikazuje samo nalaze fajlova izmenjenih od poslednjeg komita (i od grane iz njegovog podešavanja).',
+            'Izvršavanje je u panelu **Izlaz** (kanal CodeQL); **Zaustavi**, stavka statusne trake ili **Otkaži analizu** ga zaustavlja sa njegovim procesima.',
+            'Svaki nalaz prikazuje pomoć pravila i njegove **tokove podataka**: korake od izvora do odredišta, svaki otvara svoje mesto.',
+          ],
+        },
+        { type: 'h', text: 'GitHub code scanning' },
+        {
+          type: 'p',
+          text: '**CodeQL: Prikaži GitHub code scanning upozorenja** navodi otvorena upozorenja repozitorijuma (tekuća grana, inače podrazumevana) pored lokalnih nalaza, nalogom iz **Podešavanja › Integracije** ili tokenom iz podešavanja dodatka. Upozorenje se može odbaciti (lažno pozitivan, neće biti ispravljeno, koristi se u testovima) ili ponovo otvoriti na GitHub-u.',
+        },
+        { type: 'h', text: 'SonarQube i SonarCloud' },
+        {
+          type: 'list',
+          items: [
+            'Podešavanja: server (podrazumevano SonarCloud) i njegova organizacija, korisnički token (čuva se u sistemskom privesku ključeva), ključ projekta (čita se iz `sonar-project.properties` ili `SonarQube.Analysis.xml` kada je prazan), grana ili pull request (podrazumevano tekuća grana).',
+            '**SonarQube: Osveži probleme i quality gate** prikazuje otvorene probleme i kritične tačke za pregled u panelu Nalazi, quality gate u statusnoj traci i u panelu **Prikazi dodataka**.',
+            'Na problemu: **Prihvati**, **Označi kao lažno pozitivan**, **Dodeli**; na kritičnoj tački: **Pregled** (bezbedno, ispravljeno, potvrđeno). Izmena se pravi na serveru, posle potvrde.',
+            '**SonarQube: Pokreni analizu** izvršava `dotnet sonarscanner begin`, `dotnet build`, `dotnet sonarscanner end` za rešenje (inače `sonar-scanner`), čeka da je server obradi, zatim osvežava.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Token nikada ne stiže do dodatka: Baku ga stavlja u zahteve i u `SONAR_TOKEN` za skenere. Za dozvole pogledajte [Dodaci](#plugins).',
+        },
+      ],
+    },
     commands: {
       title: 'Paleta komandi',
       summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',

@@ -988,6 +988,49 @@ export const fr: HelpContent = {
         },
       ],
     },
+    analysis: {
+      title: 'Analyse de code : CodeQL et SonarQube',
+      summary:
+        'Résultats de sécurité et de qualité de CodeQL et SonarQube dans le panneau Analyse, avec les outils que vous avez installés.',
+      keywords:
+        'codeql sonarqube sonarcloud sonar scanner sécurité analyse sarif code scanning github alertes quality gate hotspot vulnérabilité résultats',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Deux **plugins intégrés**, désactivés tant que vous ne les activez pas dans **Réglages › Plugins** : **CodeQL** et **SonarQube**. Baku pilote les outils installés et licenciés sur votre poste (la CLI CodeQL ou `gh codeql`, `dotnet-sonarscanner`, `sonar-scanner`) et votre serveur SonarQube par son API Web ; il ne les fournit ni ne les télécharge jamais.',
+        },
+        { type: 'h', text: 'CodeQL' },
+        {
+          type: 'list',
+          items: [
+            'La CLI est celle du réglage **CLI CodeQL**, sinon `codeql` du `PATH`, sinon l’extension de GitHub CLI `gh codeql`. **Afficher la CLI utilisée** donne sa version.',
+            'Langages : C# (sans compilation, `build-mode none`, ou **compilation tracée** de la solution) et JavaScript / TypeScript, ceux de l’espace de travail par défaut. Suite de requêtes : par défaut, sécurité étendue, ou sécurité et qualité, plus vos propres packs ou fichiers `.ql`.',
+            'Lancez **CodeQL : Créer ou rafraîchir la base**, puis **CodeQL : Analyser l’espace de travail** depuis la palette. La base reste dans le cache du plugin, par espace de travail et par langage ; une base absente est d’abord créée. **Analyser les fichiers modifiés** ne montre que les résultats des fichiers modifiés depuis le dernier commit (et depuis la branche de son réglage).',
+            'L’exécution est dans le panneau **Sortie** (canal CodeQL) ; **Arrêter**, l’élément de la barre d’état ou **Annuler l’analyse** l’arrête avec ses processus.',
+            'Chaque résultat montre l’aide de la règle et ses **chemins de données** : les étapes de la source au puits, chacune ouvre son emplacement.',
+          ],
+        },
+        { type: 'h', text: 'Code scanning de GitHub' },
+        {
+          type: 'p',
+          text: '**CodeQL : Afficher les alertes code scanning de GitHub** liste les alertes ouvertes du dépôt (la branche en cours, sinon la branche par défaut) à côté des résultats locaux, avec le compte de **Réglages › Intégrations** ou le jeton des réglages du plugin. Une alerte peut être écartée (faux positif, ne sera pas corrigé, utilisé dans les tests) ou rouverte sur GitHub.',
+        },
+        { type: 'h', text: 'SonarQube et SonarCloud' },
+        {
+          type: 'list',
+          items: [
+            'Réglages : le serveur (SonarCloud par défaut) et son organisation, un jeton utilisateur (gardé dans le trousseau du système), la clé du projet (lue dans `sonar-project.properties` ou `SonarQube.Analysis.xml` si elle est vide), la branche ou la pull request (la branche en cours par défaut).',
+            '**SonarQube : Rafraîchir les issues et la quality gate** affiche les issues ouvertes et les hotspots de sécurité à revoir dans le panneau Analyse, la quality gate dans la barre d’état et dans le panneau **Vues des plugins**.',
+            'Sur une issue : **Accepter**, **Marquer comme faux positif**, **Attribuer** ; sur un hotspot : **Revue** (sûr, corrigé, reconnu). La modification est faite sur le serveur, après confirmation.',
+            '**SonarQube : Lancer une analyse** exécute `dotnet sonarscanner begin`, `dotnet build`, `dotnet sonarscanner end` pour une solution (ou `sonar-scanner` sinon), attend que le serveur l’ait traitée, puis rafraîchit.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Le jeton n’atteint jamais le plugin : Baku le met dans les requêtes et dans `SONAR_TOKEN` pour les scanners. Voir [Plugins](#plugins) pour les permissions.',
+        },
+      ],
+    },
     commands: {
       title: 'Palette de commandes',
       summary: 'Toutes les actions de Baku, à portée de clavier : {key:commandPalette}.',

@@ -550,7 +550,10 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   `<app config>/plugins.json`: enabled per user and per workspace path, approved permissions,
   settings; install from a folder or a `.bakuplugin` zip with the tools' safe unpacking),
   `native.rs` (native side: JSON-RPC client of `dotnet::rpc`, own process group, kill tree),
-  `services.rs` + `sarif.rs` (core services, `sarif.read`), `net.rs` (`{secret:…}` headers,
+  `services.rs` + `sarif.rs` (core services, `sarif.read` on the kit's SARIF reader),
+  `codeql.rs` and `sonar.rs` (private services of the built-in analysis plugins on the kit's
+  `bestiaire-analysis`, issue #52), `kit.rs` (Baku's HTTP identity, the small async runtime of
+  the kit's clients, cancellation of a service call), `net.rs` (`{secret:…}` headers,
   device flow answers), `analysis.rs` (`.baku/analysis.json`), `workspace_contains`.
 - **Tauri** (`src-tauri/src/plugins.rs`): management commands (Settings › Plugins only) and
   requests of a plugin (`PluginCall { id, workspace, root }`, each starting with
@@ -574,9 +577,19 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   views panels are `React.lazy`.
 - **CSP**: unchanged. Workers come from blob URLs (`worker-src 'self' blob:`); the worker's code
   is one module (boot, then the plugin) so it needs no `script-src blob:`.
-- **Demo**: the sample `examples/plugins/hello` (user plugin) and the built-in fake analysis
-  plugin (`demoAnalysis.plugin.js`: a process, `sarif.read`, findings, an action, issue keys),
-  in real Web Workers; `src/plugins/demo.test.ts` runs both end to end.
+- **Demo**: the sample `examples/plugins/hello` (user plugin), the built-in fake analysis
+  plugin (`demoAnalysis.plugin.js`: a process, `sarif.read`, findings, an action, issue keys)
+  and the real CodeQL and SonarQube plugins on simulated tools (`lib/backend/demoAnalysis.ts`:
+  the `codeql`, `sonar` and `github` services, the CodeQL CLI, git, the scanners), in real Web
+  Workers; `src/plugins/demo.test.ts` runs them end to end, `src/plugins/builtin.test.ts` tests
+  the logic and the texts of the built-in plugins against a fake API.
+- **Built-in analysis plugins** (issue #52): `src-tauri/resources/plugins/codeql/` and
+  `sonarqube/` (manifest, worker module, `fr` / `en` / `sr` texts), bundled and disabled by
+  default. They hold no tool logic: command lines, SARIF, the SonarQube Web API and the GitHub
+  code scanning alerts are core services on the kit (`codeql`, `sonar`, `github` in
+  `src-tauri/src/code_scanning.rs` with the account of the GitHub integration); the programs run
+  through `processes.run`. Tokens stay in the keychain (`SONAR_TOKEN` filled in by the core).
+  Errors of the kit keep their code (`ErrorCode::Kit`), translated in `analysisErrors.ts`.
 
 ## Tasks, builds and output (issues #21, #22, #23)
 

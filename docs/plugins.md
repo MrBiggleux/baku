@@ -113,25 +113,25 @@ Every call goes through Baku as a message; rejections are coded errors (`code`, 
 Calls that may take long take a `CancellationToken` (`baku.cancellation.source()`); requests of
 Baku to the plugin (hovers, views) get one too.
 
-| Namespace   | Members                                                                                                                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `l10n`      | `language`, `t(key, params)` (the plugin's locales, English then the key as fallbacks).                                                                                                    |
-| `commands`  | `register(id, handler)`.                                                                                                                                                                   |
-| `window`    | `showMessage(level, text, detail?)`, `openUrl(url)` (asks the user unless the host is allowed), `confirm(title, message, label)`.                                                          |
-| `output`    | `append(lines, channel?)`, `clear(channel?)`, `show(channel?)`.                                                                                                                            |
-| `status`    | `set(id, { text, tooltip?, icon?, tone?, command? } \| null)`.                                                                                                                             |
-| `settings`  | `get(key)`, `all()`, `onChange(listener)`.                                                                                                                                                 |
-| `secrets`   | `has(name)`, `set(name, value)`, `delete(name)`.                                                                                                                                           |
-| `network`   | `fetch({ method, url, headers, body, timeoutMs }, token?)`: header values may hold `{secret:<name>}`, filled by the core. Redirects are not followed (3xx returned).                       |
-| `auth`      | `deviceFlow({ deviceUrl, tokenUrl, clientId, scope, secret }, token?)`: OAuth device flow (RFC 8628); Baku shows the code, the core polls and keeps the token in the keychain.             |
-| `processes` | `run({ program, args, cwd, env, secretEnv, profile, channel, label, capture }, token?)` → `{ exitCode, killed, durationMs, output? }`, in the Output panel, stopped with its process tree. |
-| `native`    | `request(method, params, token?)`, `notify(method, params)`, `onNotification(method, listener)`: JSON-RPC to the native side (`Content-Length` framing on stdio).                          |
-| `services`  | `call(service, method, params, token?)`.                                                                                                                                                   |
-| `workspace` | `current()` → `{ name, kind, root, cacheDir }`, `readFile(path, area?)`, `writeFile(path, text, area?)`, `listFiles(dir)`.                                                                 |
-| `findings`  | `set(collection, { rules, findings })`, `clear(collection)`, `onAction(action, handler)`.                                                                                                  |
-| `views`     | `register(view, { data(parent, token), detail?(item, token), action?(item, action) })`, `refresh(view)`.                                                                                   |
-| `editor`    | `onHover(pattern, handler)`, `onLink(pattern, handler)`, `setDecorations(key, decorations)`, `setCommentThreads(threads)`, `onReply(handler)`.                                             |
-| `events`    | `on(name, listener)`: `workspace.opened`, `file.saved`, `build.finished`, `tests.finished`, `debug.finished`, `task.finished`.                                                             |
+| Namespace   | Members                                                                                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `l10n`      | `language`, `t(key, params)` (the plugin's locales, English then the key as fallbacks).                                                                                                                                                                                   |
+| `commands`  | `register(id, handler)`.                                                                                                                                                                                                                                                  |
+| `window`    | `showMessage(level, text, detail?)`, `openUrl(url)` (asks the user unless the host is allowed), `confirm(title, message, label)`.                                                                                                                                         |
+| `output`    | `append(lines, channel?)`, `clear(channel?)`, `show(channel?)`.                                                                                                                                                                                                           |
+| `status`    | `set(id, { text, tooltip?, icon?, tone?, command? } \| null)`.                                                                                                                                                                                                            |
+| `settings`  | `get(key)`, `all()`, `onChange(listener)`.                                                                                                                                                                                                                                |
+| `secrets`   | `has(name)`, `set(name, value)`, `delete(name)`.                                                                                                                                                                                                                          |
+| `network`   | `fetch({ method, url, headers, body, timeoutMs }, token?)`: header values may hold `{secret:<name>}`, filled by the core. Redirects are not followed (3xx returned).                                                                                                      |
+| `auth`      | `deviceFlow({ deviceUrl, tokenUrl, clientId, scope, secret }, token?)`: OAuth device flow (RFC 8628); Baku shows the code, the core polls and keeps the token in the keychain.                                                                                            |
+| `processes` | `run({ program, args, cwd, env, secretEnv, profile, channel, label, capture, keepOutput }, token?)` → `{ exitCode, killed, durationMs, output? }`, in the Output panel, stopped with its process tree; `keepOutput` keeps the lines of the previous steps in the channel. |
+| `native`    | `request(method, params, token?)`, `notify(method, params)`, `onNotification(method, listener)`: JSON-RPC to the native side (`Content-Length` framing on stdio).                                                                                                         |
+| `services`  | `call(service, method, params, token?)`; cancelling the token stops the call in the core (a SonarQube task, a list of alerts).                                                                                                                                            |
+| `workspace` | `current()` → `{ name, kind, root, cacheDir }`, `readFile(path, area?)`, `writeFile(path, text, area?)`, `listFiles(dir)`.                                                                                                                                                |
+| `findings`  | `set(collection, { rules, findings })`, `clear(collection)`, `onAction(action, handler)`.                                                                                                                                                                                 |
+| `views`     | `register(view, { data(parent, token), detail?(item, token), action?(item, action) })`, `refresh(view)`.                                                                                                                                                                  |
+| `editor`    | `onHover(pattern, handler)`, `onLink(pattern, handler)`, `setDecorations(key, decorations)`, `setCommentThreads(threads)`, `onReply(handler)`.                                                                                                                            |
+| `events`    | `on(name, listener)`: `workspace.opened`, `file.saved`, `build.finished`, `tests.finished`, `debug.finished`, `task.finished`.                                                                                                                                            |
 
 Data shapes are in `packages/plugin-api/src/data.ts`. **Findings** are SARIF-shaped: rules
 (`id`, `shortDescription`, `helpMarkdown`, `helpUri`, `tags`, `securitySeverity`, `level`) and
@@ -160,9 +160,45 @@ after 30 s by default (hovers 3 s, commands never).
 `services.call(service, method, params)` runs work the core already does in Rust, as the
 plugin, within its permissions:
 
-- `sarif.read { path, area }`: reads a SARIF 2.1.0 log of the workspace (`workspace`
-  permission) or of the cache and returns `{ rules, findings, truncated }` (100 000 results at
-  most), paths made relative to the workspace root. CodeQL and Roslyn analyzers write SARIF.
+- `sarif.read { path, area, onlyPaths? }` (public): reads a SARIF 2.1.0 log of the workspace
+  (`workspace` permission) or of the cache with the Bestiaire kit (`bestiaire-analysis`) and
+  returns `{ rules, findings, truncated, suppressed }` (100 000 results at most), paths made
+  relative to the workspace root; results suppressed in the code are left out, `onlyPaths`
+  keeps the findings of these files only. CodeQL and Roslyn analyzers write SARIF.
+
+The services of the kit below are **private**: only built-in plugins reach them
+(`crates/baku-core/src/plugins/codeql.rs`, `sonar.rs`, `src-tauri/src/code_scanning.rs`). They
+build command lines and call servers; the plugin still runs every program itself with
+`processes.run`, so its `processes` permission and the Output panel apply.
+
+- `codeql`: `locate` (the `cliPath` setting, else `codeql` of the `PATH`, else `gh codeql`;
+  only a program the plugin may start) → `cli`; `version`, `parseVersion`, `resolveLanguages`,
+  `parseLanguages`, `detectLanguages`; `createDatabase { cli, language, buildMode, command? }`
+  and `analyze { cli, language, suite, packs?, threads? }` → `{ program, args, … }`, the
+  database and the SARIF in the plugin's cache (`databases/<language>`,
+  `results/<language>.sarif`).
+- `sonar`: the server of the `server` setting (SonarCloud by default) with the plugin's
+  keychain entry `token`, checked against `network`; `binding`, `test`, `findings` (issues,
+  hotspots and quality gate of the branch or pull request, as findings batches with the help of
+  their rules), `transition`, `assign`, `reviewHotspot`, `begin` / `build` / `end` / `cli`
+  (scanner command lines; the token as `secretEnv: { SONAR_TOKEN: "token" }`, never in the
+  arguments), `waitTask` (the server's task of the last analysis, `report-task.txt`).
+- `github` (registered by the Tauri layer): `repository`, `alerts { state?, ref? }` (code
+  scanning alerts of the workspace's repository as findings), `update { number, state,
+reason?, comment? }`.
+
+**The `github` service and the GitHub integration.** It uses the account of Settings ›
+Integrations (issue #49) whose host is the repository's, through the kit's connector: the token
+stays in the connector, neither the plugin nor the service read it. Approving
+`services: ["github"]` for a built-in plugin is what grants that use; the approval dialog says it
+("read and update the code scanning alerts of the repository with your GitHub account of
+Settings › Integrations"). Each request is still checked against the plugin's `network`
+permission (`api.github.com`, or the GitHub Enterprise Server typed in its `githubServer`
+setting). Without an account of that host, the plugin's own keychain entry `github-token` is
+used (a token typed in its settings), or the call fails with `noSite`.
+
+Errors of the kit keep their code (`tokenRejected`, `projectNotFound`, `taskTimeout`…, the
+`Kit` code of `baku_core::ErrorCode`), translated by Baku (`errors` locale zone).
 
 A service is reached only if `permissions.services` names it, and a non-public service only by
 a built-in plugin. It acts as the plugin: it must check every host against the plugin's
@@ -174,14 +210,22 @@ of a connector into the core never widens what the user approved.
 
 Folders of `src-tauri/resources/plugins/`, bundled as `plugins/` in the app resources, listed
 first in Settings › Plugins and **disabled by default**, like any plugin; they cannot be
-uninstalled. They use exactly the same API. Planned:
+uninstalled. They use exactly the same API.
 
-- **CodeQL, SonarQube** (#52): `processes: ["codeql", "gh", "dotnet", "sonar-scanner", "setting:cliPath"]`,
-  `network: ["setting:server", "sonarcloud.io", "api.github.com"]`, `secrets: ["sonarToken"]`,
-  `services: ["sarif"]`, `findings`, `workspace: "read"`; the database in the cache folder,
-  `codeql database analyze --format=sarif-latest --output=…` then `sarif.read`, Sonar issues
-  through `network.fetch` with `Authorization: Bearer {secret:sonarToken}`, `findingActions`
-  for accepting or marking false positives, `onEvent:build.finished` to refresh.
+- **CodeQL** (`src-tauri/resources/plugins/codeql`, #52): `processes: ["codeql", "gh", "git",
+"setting:cliPath"]`, `network: ["api.github.com", "setting:githubServer"]`,
+  `workspace: "read"`, `secrets: ["github-token"]`, `services: ["sarif", "codeql", "github"]`,
+  `findings`. Commands: create or refresh the databases, analyze, analyze the changed files
+  (`git diff` / `git ls-files`, then `sarif.read` with `onlyPaths`), show the GitHub alerts,
+  cancel; findings collections `local` and `github` (dismiss, reopen); a status item.
+- **SonarQube** (`src-tauri/resources/plugins/sonarqube`, #52): `processes: ["dotnet",
+"sonar-scanner"]`, `network: ["sonarcloud.io", "setting:server"]`, `workspace: "read"`,
+  `secrets: ["token"]`, `services: ["sonar"]`, `findings`. Commands: refresh, run an analysis
+  (`dotnet sonarscanner begin`, `dotnet build --no-incremental`, `dotnet sonarscanner end` for a
+  solution, else `sonar-scanner`, then `waitTask` and a refresh), test the connection, open the
+  dashboard; collections `issues` (accept, false positive, assign) and `hotspots` (review); the
+  quality gate as a status item and a Markdown view. The plugin API cannot start Baku's own
+  build, so the .NET scanner wraps a `dotnet build` process.
 - **Jira, Confluence, GitHub, webhooks** (#49, today built-in integrations in
   `src-tauri/src/connectors/`): private services `jira`, `confluence`, `github`, `webhooks`
   wrapping the kit's connectors, with the hosts in `network` (`*.atlassian.net`,
