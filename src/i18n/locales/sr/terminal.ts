@@ -22,4 +22,16 @@ export const terminal: Messages['terminal'] = {
   failed: 'Terminal nije mogao da se pokrene',
   settingDesc:
     'Shell novih terminala. Automatski: PowerShell 7 ako je instaliran, inače Windows PowerShell (Windows); shell za prijavu ($SHELL) na macOS-u i Linuxu.',
+  split: 'Podeli terminal',
+  find: 'Pretraži terminal',
+  findPlaceholder: 'Pretraži',
+  findNext: 'Sledeće podudaranje',
+  findPrevious: 'Prethodno podudaranje',
+  findClose: 'Zatvori pretragu',
+  findNone: 'Nema rezultata',
+  matchCase: 'Razlikuj velika i mala slova',
+  regex: 'Regularni izraz',
+  workspaceShell: 'Shell ovog radnog prostora',
+  sameAsSetting: 'Onaj iz podešavanja',
+  linkOutside: '{path} je izvan radnog prostora.',
 };

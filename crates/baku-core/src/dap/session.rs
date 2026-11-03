@@ -15,8 +15,8 @@ use serde_json::{json, Value};
 
 use super::client::{DapClient, DapError, DapEvent, ReverseHandler};
 use super::{
-    js, AdapterKind, DebugConfig, DebugEvent, DebugRequest, DebugSink, FunctionBreakpoint,
-    OutputSink, Runtime, SourceBreakpoint, SourceBreakpoints,
+    js, AdapterKind, DebugConfig, DebugEvent, DebugRequest, DebugSink, ExceptionFilterOption,
+    FunctionBreakpoint, OutputSink, Runtime, SourceBreakpoint, SourceBreakpoints,
 };
 use crate::process::{self, ExitInfo, OutputDecoder, OutputEntry, ProcessEvent};
 use crate::{Error, ErrorCode};
@@ -103,6 +103,49 @@ pub fn launch_arguments(config: &DebugConfig, dotnet: Option<&Path>) -> Value {
             })
         }
     }
+}
+
+/// Arguments of `setExceptionBreakpoints` (issue #73): the filters, and the filters with a
+/// condition as `filterOptions` when the adapter supports them. Without that capability a
+/// condition cannot be given: a filter without one joins `filters`, one with a condition is
+/// left out (never a stop on every exception the user did not ask for).
+pub fn exception_arguments(
+    filters: &[String],
+    options: &[ExceptionFilterOption],
+    supports_options: bool,
+) -> Value {
+    if options.is_empty() {
+        return json!({ "filters": filters });
+    }
+    if supports_options {
+        return json!({ "filters": filters, "filterOptions": options });
+    }
+    let mut all = filters.to_vec();
+    for option in options {
+        if option.condition.is_none() && !all.contains(&option.filter_id) {
+            all.push(option.filter_id.clone());
+        }
+    }
+    json!({ "filters": all })
+}
+
+/// `filters` and `filterOptions` of a `setExceptionBreakpoints` body.
+fn exceptions_of(arguments: &Value) -> (Vec<String>, Vec<ExceptionFilterOption>) {
+    let filters = arguments
+        .get("filters")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|f| f.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let options = arguments
+        .get("filterOptions")
+        .cloned()
+        .and_then(|o| serde_json::from_value(o).ok())
+        .unwrap_or_default();
+    (filters, options)
 }
 
 /// Is a hit count reached? `5` and `== 5`: the fifth hit only; `>= 5`, `> 5`, `<= 5`, `< 5`;
@@ -213,6 +256,7 @@ struct Plan {
     breakpoints: Vec<SourceBreakpoints>,
     function_breakpoints: Vec<FunctionBreakpoint>,
     exception_filters: Vec<String>,
+    exception_options: Vec<ExceptionFilterOption>,
     /// The adapter may ask for child sessions (`startDebugging`: js-debug).
     children: bool,
 }
@@ -239,6 +283,7 @@ impl Plan {
             breakpoints: config.breakpoints.clone(),
             function_breakpoints: config.function_breakpoints.clone(),
             exception_filters: config.exception_filters.clone(),
+            exception_options: config.exception_filter_options.clone(),
             children: config.kind.is_js(),
         }
     }
@@ -290,6 +335,7 @@ struct Adapter {
 struct Current {
     breakpoints: BTreeMap<String, Vec<SourceBreakpoint>>,
     filters: Vec<String>,
+    options: Vec<ExceptionFilterOption>,
 }
 
 type Waiting = (mpsc::Receiver<DapEvent>, Vec<DapEvent>);
@@ -625,7 +671,7 @@ impl DebugSession {
                 })
                 .map_err(|e| failed(&e))?;
         }
-        session.lock_filters(&plan.exception_filters);
+        session.lock_filters(&plan.exception_filters, &plan.exception_options);
         for file in &plan.breakpoints {
             // A file the adapter refuses does not prevent the session.
             if let Err(e) = session.set_breakpoints(&file.path, &file.breakpoints) {
@@ -643,7 +689,11 @@ impl DebugSession {
         }
         let _ = session.request(
             "setExceptionBreakpoints",
-            json!({ "filters": plan.exception_filters }),
+            exception_arguments(
+                &plan.exception_filters,
+                &plan.exception_options,
+                flag(&capabilities, "supportsExceptionFilterOptions"),
+            ),
             None,
         );
         if flag(&capabilities, "supportsConfigurationDoneRequest") {
@@ -715,7 +765,7 @@ impl DebugSession {
             .filter(|n| !n.is_empty())
             .unwrap_or(&self.title)
             .to_owned();
-        let (breakpoints, filters) = {
+        let (breakpoints, filters, options) = {
             let current = lock(&self.current);
             (
                 current
@@ -727,6 +777,7 @@ impl DebugSession {
                     })
                     .collect(),
                 current.filters.clone(),
+                current.options.clone(),
             )
         };
         let plan = Plan {
@@ -737,6 +788,7 @@ impl DebugSession {
             breakpoints,
             function_breakpoints: Vec::new(),
             exception_filters: filters,
+            exception_options: options,
             children: true,
         };
         let id = super::next_session_id();
@@ -819,8 +871,10 @@ impl DebugSession {
         }
     }
 
-    fn lock_filters(&self, filters: &[String]) {
-        lock(&self.current).filters = filters.to_vec();
+    fn lock_filters(&self, filters: &[String], options: &[ExceptionFilterOption]) {
+        let mut current = lock(&self.current);
+        current.filters = filters.to_vec();
+        current.options = options.to_vec();
     }
 
     /// A request of the UI (`stackTrace`, `evaluate`…); its body as it is.
@@ -830,16 +884,18 @@ impl DebugSession {
         arguments: Value,
         cancel: Option<&AtomicBool>,
     ) -> Result<Value, Error> {
-        if command == "setExceptionBreakpoints" {
-            // Kept for the child sessions to come.
-            if let Some(filters) = arguments.get("filters").and_then(Value::as_array) {
-                let filters: Vec<String> = filters
-                    .iter()
-                    .filter_map(|f| f.as_str().map(str::to_owned))
-                    .collect();
-                self.lock_filters(&filters);
-            }
-        }
+        let arguments = if command == "setExceptionBreakpoints" {
+            // Kept for the child sessions to come, and adapted to the adapter's capabilities.
+            let (filters, options) = exceptions_of(&arguments);
+            self.lock_filters(&filters, &options);
+            exception_arguments(
+                &filters,
+                &options,
+                flag(&self.capabilities, "supportsExceptionFilterOptions"),
+            )
+        } else {
+            arguments
+        };
         let pending = self
             .client
             .send(command, arguments)
@@ -1300,6 +1356,40 @@ impl DebugSession {
 mod tests {
     use super::super::client::tests::{pipe, FakeAdapter};
     use super::*;
+
+    #[test]
+    fn exception_types_go_as_filter_options_when_supported() {
+        let filters = vec!["user-unhandled".to_owned()];
+        let options = vec![ExceptionFilterOption {
+            filter_id: "all".into(),
+            condition: Some("System.InvalidOperationException".into()),
+        }];
+        // netcoredbg 3.2 and js-debug both announce `supportsExceptionFilterOptions`.
+        assert_eq!(
+            exception_arguments(&filters, &options, true),
+            json!({
+                "filters": ["user-unhandled"],
+                "filterOptions": [{ "filterId": "all", "condition": "System.InvalidOperationException" }],
+            })
+        );
+        // Without it, a condition cannot be given: the conditional filter is left out.
+        assert_eq!(
+            exception_arguments(&filters, &options, false),
+            json!({ "filters": ["user-unhandled"] })
+        );
+        let plain = vec![ExceptionFilterOption {
+            filter_id: "all".into(),
+            condition: None,
+        }];
+        assert_eq!(
+            exception_arguments(&[], &plain, false),
+            json!({ "filters": ["all"] })
+        );
+        assert_eq!(
+            exceptions_of(&json!({ "filters": ["all"], "filterOptions": plain })).1,
+            plain
+        );
+    }
 
     #[test]
     fn hit_conditions() {

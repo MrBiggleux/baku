@@ -29,6 +29,26 @@
 .debug-toolbar .select.debug-profile {
   max-width: 130px;
 }
+/* Issue #73: framework, split "Build" button, "Run without debugging". */
+.debug-toolbar .select.debug-framework {
+  width: auto;
+  min-width: 0;
+  max-width: 120px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.split-btn {
+  display: inline-flex;
+  align-items: center;
+}
+.split-btn .split-btn-arrow {
+  width: 18px;
+  margin-left: -4px;
+}
+.debug-toolbar .debug-run:not(:disabled) {
+  color: var(--ok);
+}
 .debug-toolbar .debug-start:not(:disabled) {
   color: var(--ok);
 }
@@ -659,4 +679,88 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── Exception settings (issue #73) ───────────────────────────────────────── */
+
+.exception-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.exception-settings section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.exception-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.exception-tools .input {
+  width: 100%;
+}
+.exception-tree {
+  max-height: 300px;
+  min-height: 120px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.exception-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+.exception-row:hover {
+  background: var(--bg-hover);
+}
+.exception-all {
+  font-weight: 600;
+}
+.exception-type {
+  padding-left: 46px;
+}
+.exception-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+}
+.exception-twisty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.exception-twisty svg {
+  transition: transform 120ms ease;
+}
+.exception-twisty.open svg {
+  transform: rotate(90deg);
+}
+[data-motion='off'] .exception-twisty svg {
+  transition: none;
+}
+.exception-add {
+  display: flex;
+  gap: 6px;
+}
+.exception-add .input {
+  flex: 1;
 }

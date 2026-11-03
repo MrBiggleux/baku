@@ -21,4 +21,16 @@ export const terminal = {
   failed: 'Impossible de démarrer le terminal',
   settingDesc:
     'Shell des nouveaux terminaux. Automatique : PowerShell 7 s’il est installé, sinon Windows PowerShell (Windows) ; le shell de connexion ($SHELL) sous macOS et Linux.',
+  split: 'Diviser le terminal',
+  find: 'Rechercher dans le terminal',
+  findPlaceholder: 'Rechercher',
+  findNext: 'Occurrence suivante',
+  findPrevious: 'Occurrence précédente',
+  findClose: 'Fermer la recherche',
+  findNone: 'Aucun résultat',
+  matchCase: 'Respecter la casse',
+  regex: 'Expression régulière',
+  workspaceShell: 'Shell de cet espace de travail',
+  sameAsSetting: 'Celui des réglages',
+  linkOutside: '{path} est hors de l’espace de travail.',
 };

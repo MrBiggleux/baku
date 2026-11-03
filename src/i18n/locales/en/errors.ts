@@ -47,6 +47,8 @@ export const errors: Messages['errors'] = {
   'dotnet-command-failed': 'The command {subject} failed.',
   'browser-missing':
     '{subject} was not found on this machine: install it, or give its executable (CHROME_PATH or EDGE_PATH variable, or the configuration’s “Browser”).',
+  'netfx-not-debuggable':
+    '{subject} is a .NET Framework process: netcoredbg only debugs .NET (CoreCLR). Debug it with Visual Studio, or target .NET 8 or newer.',
   // Log sources (issue #60).
   'companion-missing':
     'Loginu’s .NET companion was not found ({subject}): install Loginu, or set its path in Settings › Logs.',
@@ -95,6 +97,7 @@ export const errors: Messages['errors'] = {
     'debug-failed': 'The debugger failed.',
     'dotnet-command-failed': 'A dotnet command failed.',
     'browser-missing': 'Browser not found: install Chrome or Edge.',
+    'netfx-not-debuggable': '.NET Framework processes cannot be debugged by netcoredbg.',
     // Log sources (issue #60).
     'companion-missing': 'Loginu’s .NET companion was not found.',
     'companion-failed': 'The .NET companion failed.',

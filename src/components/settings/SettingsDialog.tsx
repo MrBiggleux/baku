@@ -168,6 +168,7 @@ function General() {
   const t = useT();
   const workspaceTabs = useSettings((s) => s.workspaceTabs);
   const fileNesting = useSettings((s) => s.fileNesting);
+  const justMyCode = useSettings((s) => s.justMyCode);
   return (
     <div className="settings-section">
       <Setting title={t('settings.language')} desc={t('settings.languageDesc')}>
@@ -195,6 +196,14 @@ function General() {
       <h3>{t('build.group')}</h3>
       <Setting title={t('netfx.setting')} desc={t('netfx.settingDesc')}>
         <CompileCheckSetting />
+      </Setting>
+      <h3>{t('debug.group')}</h3>
+      <Setting title={t('debug.justMyCode.label')} desc={t('debug.justMyCode.desc')}>
+        <Switch
+          label={t('debug.justMyCode.label')}
+          on={justMyCode}
+          onChange={(on) => useSettings.getState().set({ justMyCode: on })}
+        />
       </Setting>
     </div>
   );

@@ -249,13 +249,14 @@ export const tauriBackend: Backend = {
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
-  dotnetBuild: (tabId, target, action, configuration, netfx) =>
+  dotnetBuild: (tabId, target, action, configuration, netfx, options) =>
     invoke<string>('dotnet_build', {
       tabId,
       target,
       action,
       configuration: configuration ?? null,
       netfx: netfx ?? null,
+      options: options ?? null,
     }),
   dotnetCompileCheck: (target, netfx) =>
     invoke<CompileCheck | null>('dotnet_compile_check', { target, netfx: netfx ?? null }),

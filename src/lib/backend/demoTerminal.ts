@@ -122,6 +122,17 @@ function run(t: FakeShell, line: string): string | null {
       return listing(t);
     case 'dotnet':
       if (args[0] === '--version') return '9.0.306';
+      // Paths of a compiler's output, links to the editor (issue #73).
+      if (args[0] === 'build')
+        return [
+          '  Determining projects to restore...',
+          '  All projects are up-to-date for restore.',
+          `src/Contoso.Shop.Api/Controllers/OrdersController.cs(42,17): ${color(33, 'warning CS8602')}: Dereference of a possibly null reference.`,
+          '  Contoso.Shop.Domain -> src/Contoso.Shop.Domain/bin/Debug/net9.0/Contoso.Shop.Domain.dll',
+          '  Contoso.Shop.Api -> src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api.dll',
+          '',
+          color(32, 'Build succeeded.'),
+        ].join('\r\n');
       return `${color(33, 'Simulated:')} dotnet ${args.join(' ')} is not run in the demo.`;
     case 'colors':
       return colors();

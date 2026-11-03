@@ -1,6 +1,12 @@
 import type { Messages } from '../../index';
 
 export const explorer: Messages['explorer'] = {
+  projectLoad: {
+    unload: 'Isključi projekat',
+    reload: 'Ponovo učitaj projekat',
+    unloaded: 'isključen',
+    failed: 'Isključene projekte nije moguće sačuvati',
+  },
   empty: 'Nema radnog prostora u ovoj kartici.',
   solution: 'Rešenje',
   files: 'Fajlovi',

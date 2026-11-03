@@ -46,6 +46,7 @@ import { useDotnet } from '../../store/dotnet';
 import { useExplorer } from '../../store/explorer';
 import { nestFolder, useNesting } from '../../store/nesting';
 import { useFileClipboard } from '../../store/fileClipboard';
+import { isUnloaded, useProjectLoad, useUnloaded } from '../../store/projectLoad';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { recordNavigation } from '../../store/navigationHistory';
 import { useActiveTab } from '../../store/workspace';
@@ -380,6 +381,12 @@ function ExplorerTree({ tabId }: { tabId: string }) {
   const dropFolder = dropTarget?.startsWith('sf:') ? dropTarget.slice(3) : null;
   const dropDir = dropFolder === null ? dropTarget : null;
 
+  // Projects unloaded in the explorer (issue #73): greyed, "(unloaded)".
+  const unloaded = useUnloaded(workspace.root);
+  useEffect(() => {
+    void useProjectLoad.getState().load(workspace.root);
+  }, [workspace.root]);
+
   // Clipboard of the explorer: cut entries of this workspace are shown dimmed.
   const clipboard = useFileClipboard((st) => st.entry);
   const cutPaths = useMemo(
@@ -499,6 +506,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
                 warnings={count?.warnings ?? 0}
                 renaming={row.key === state.renaming}
                 cut={!!row.path && !!cutPaths?.has(row.path)}
+                unloaded={row.kind === 'project' && !!row.path && isUnloaded(unloaded, row.path)}
                 dropTarget={
                   (dropDir !== null &&
                     (row.kind === 'folder' || row.kind === 'attached' || row.kind === 'root') &&
@@ -538,6 +546,8 @@ interface TreeRowProps {
   renaming: boolean;
   /** Cut to the clipboard of the explorer (dimmed until pasted). */
   cut: boolean;
+  /** A project unloaded in the explorer (issue #73). */
+  unloaded: boolean;
   /** Folder under the pointer while an entry is dragged. */
   dropTarget: boolean;
   /** Can be dragged: to another folder (Files view), to another solution folder (Solution view). */
@@ -558,6 +568,7 @@ const TreeRow = memo(function TreeRow({
   warnings,
   renaming,
   cut,
+  unloaded,
   dropTarget,
   drag,
 }: TreeRowProps) {
@@ -579,8 +590,8 @@ const TreeRow = memo(function TreeRow({
       aria-selected={selected}
       // The name is the label alone; the detail (framework, version, count) is its description.
       aria-label={row.label || undefined}
-      aria-description={attachedTip ?? row.detail}
-      className={`tree-row${selected ? ' selected' : ''}${row.ignored || cut ? ' ignored' : ''}${dropTarget ? ' drop-target' : ''}${renaming ? ' renaming' : ''}`}
+      aria-description={unloaded ? t('explorer.projectLoad.unloaded') : (attachedTip ?? row.detail)}
+      className={`tree-row${selected ? ' selected' : ''}${row.ignored || cut || unloaded ? ' ignored' : ''}${dropTarget ? ' drop-target' : ''}${renaming ? ' renaming' : ''}`}
       // Read by the drop surface of the tree (folder under the pointer).
       data-row-path={row.path}
       data-row-dir={
@@ -673,7 +684,11 @@ const TreeRow = memo(function TreeRow({
           {row.label}
         </span>
       )}
-      {row.detail && <span className="tree-detail">{row.detail}</span>}
+      {unloaded ? (
+        <span className="tree-detail">({t('explorer.projectLoad.unloaded')})</span>
+      ) : (
+        row.detail && <span className="tree-detail">{row.detail}</span>
+      )}
       {row.kind === 'dep-package' && !row.ignored && (
         <PackageBadge tabId={tabId} id={row.label} version={row.detail} />
       )}
