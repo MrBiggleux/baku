@@ -1,4 +1,5 @@
 /** Engine errors, by code (`baku_core::ErrorCode`, crates/baku-core/src/error.rs). */
+import { aiErrors } from './aiErrors';
 import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
 
@@ -7,6 +8,8 @@ export const errors = {
   ...connectorErrors,
   // Coded errors of the kit's analyses (issue #52), camelCase codes.
   ...analysisErrors,
+  // Coded errors of the kit's AI layer (issue #58), camelCase codes.
+  ...aiErrors,
   unknown: 'Erreur inattendue ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Introuvable : {subject}.',

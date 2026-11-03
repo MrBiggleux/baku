@@ -16,6 +16,7 @@ export const dock: Messages['dock'] = {
     breakpoints: 'Breakpoints',
     findings: 'Findings',
     pluginViews: 'Plugin views',
+    ai: 'AI assistant',
     debugConsole: 'Debug Console',
   },
   comingIn: 'Coming in milestone {milestone}.',

@@ -41,6 +41,8 @@ minisign-verify = "0.2"
 bestiaire-connectors.workspace = true
 bestiaire-net.workspace = true
 bestiaire-secrets.workspace = true
+# AI chat panel (issue #58, ai.rs): the kit's AI layer.
+bestiaire-ai.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

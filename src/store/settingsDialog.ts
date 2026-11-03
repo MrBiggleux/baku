@@ -7,6 +7,8 @@ export type SettingsSection =
   | 'accessibility'
   // Plugins (issue #53), and the built-in Jira, Confluence, GitHub and webhooks (issue #56).
   | 'plugins'
+  // AI chat (issue #58): providers, keys, models.
+  | 'ai'
   | 'about';
 
 interface SettingsDialogState {

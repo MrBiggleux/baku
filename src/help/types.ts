@@ -36,6 +36,8 @@ export const HELP_TOPICS = [
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
   'plugins',
+  // AI chat panel (issue #58, ai.ts).
+  'ai',
   // CodeQL and SonarQube, the built-in analysis plugins (issue #52).
   'analysis',
   'commands',
@@ -74,6 +76,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   tests: 'use',
   integrations: 'use',
   plugins: 'use',
+  ai: 'use',
   analysis: 'use',
   commands: 'use',
   appearance: 'configure',

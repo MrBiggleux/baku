@@ -54,6 +54,7 @@ import type {
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
 import type { FrameworksFacts, RetargetRequest, RetargetResult } from '../retarget/types';
 import type { PluginBackend } from '../../plugins/types';
+import type { AiBackend } from '../ai/backend';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -477,6 +478,9 @@ export interface Backend {
 
   /* Plugins (ADR 0010, issue #53, `src-tauri/src/plugins.rs`), driven by src/plugins/. */
   plugins: PluginBackend;
+
+  /* AI chat panel (issue #58, `src-tauri/src/ai.rs`, lib/ai/backend.ts), driven by store/aiChat.ts. */
+  ai: AiBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

@@ -1,4 +1,5 @@
 import type { HelpContent } from './types';
+import { en as ai } from './ai';
 import { en as integrations } from './integrations';
 import { en as logs } from './logs';
 import { en as patterns } from './patterns';
@@ -1030,6 +1031,7 @@ export const en: HelpContent = {
         },
       ],
     },
+    ai,
     analysis: {
       title: 'Code analysis: CodeQL and SonarQube',
       summary:

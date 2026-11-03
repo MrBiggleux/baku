@@ -16,6 +16,7 @@ export const dock: Messages['dock'] = {
     breakpoints: 'Tačke prekida',
     findings: 'Nalazi',
     pluginViews: 'Prikazi dodataka',
+    ai: 'AI asistent',
     debugConsole: 'Konzola debagovanja',
   },
   comingIn: 'Stiže u etapi {milestone}.',

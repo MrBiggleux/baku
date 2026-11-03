@@ -1,4 +1,5 @@
 import type { Messages } from '../../index';
+import { ai } from './ai';
 import { build } from './build';
 import { common } from './common';
 import { debug } from './debug';
@@ -26,6 +27,7 @@ import { ui } from './ui';
 import { updates } from './updates';
 
 export const sr: Messages = {
+  ai,
   build,
   common,
   debug,

@@ -24,6 +24,8 @@ export const PANEL_IDS = [
   // Plugins (issue #53): findings (CodeQL, SonarQube…) and the plugins' views.
   'findings',
   'pluginViews',
+  // AI chat (issue #58): closed until asked for, off until AI is turned on.
+  'ai',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -33,7 +35,7 @@ export const isPanelId = (value: unknown): value is PanelId =>
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [dockGroup('left', ['explorer', 'search'])],
-    right: [dockGroup('right', ['outline', 'pluginViews'])],
+    right: [dockGroup('right', ['outline', 'pluginViews', 'ai'])],
     bottom: [
       dockGroup('bottom', [
         'output',
@@ -62,6 +64,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'debugConsole',
     'findings',
     'pluginViews',
+    'ai',
   ],
   collapsed: [],
 };

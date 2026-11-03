@@ -1,6 +1,8 @@
 //! Tauri layer of Baku: commands exposing `baku-core` to the UI. The contract with the UI is
 //! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
 
+// AI chat panel (issue #58), on the kit's bestiaire-ai.
+mod ai;
 // GitHub code scanning alerts for the built-in CodeQL plugin (issue #52).
 mod code_scanning;
 mod commands;
@@ -65,6 +67,8 @@ pub fn run() {
         .manage(debug::Debuggers::default())
         // Unit tests: caches of the scanned sources and listings (testing.rs, issue #45).
         .manage(testing::Tests::default())
+        // AI chat panel: the kit's AI service, built on first use (ai.rs, issue #58).
+        .manage(ai::AiState::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             // Tasks and builds: running processes, by id (process.rs).
@@ -210,7 +214,18 @@ pub fn run() {
             plugins::findings_dismissals_read,
             plugins::findings_dismissals_write,
             // Branch and remotes of a workspace's repository (plugins' `workspace.current`).
-            connectors::repo::git_repo_info
+            connectors::repo::git_repo_info,
+            // AI chat panel (ai.rs, issue #58).
+            ai::ai_policy,
+            ai::ai_key_status,
+            ai::ai_set_key,
+            ai::ai_check,
+            ai::ai_models,
+            ai::ai_stream,
+            ai::ai_cancel,
+            ai::copilot_status,
+            ai::copilot_login,
+            ai::copilot_login_cancel
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")

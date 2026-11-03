@@ -12,6 +12,7 @@ import {
   ListTodo,
   Puzzle,
   ShieldAlert,
+  Sparkles,
   ListTree,
   ScrollText,
   Search,
@@ -69,6 +70,9 @@ const TestsPanel = lazyPanel(() =>
 const FindingsPanel = lazyPanel(() => import('../../plugins/ui/FindingsPanel'));
 const PluginViewsPanel = lazyPanel(() => import('../../plugins/ui/PluginViewsPanel'));
 
+// AI chat (issue #58): the panel, its store and the kit's AI layer, loaded when first shown.
+const AiPanel = lazyPanel(() => import('../ai/aiEntry').then((m) => ({ default: m.AiPanel })));
+
 /** Props of a panel component. */
 export interface PanelProps {
   id: PanelId;
@@ -116,4 +120,5 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   },
   findings: { titleKey: 'dock.panels.findings', icon: ShieldAlert, component: FindingsPanel },
   pluginViews: { titleKey: 'dock.panels.pluginViews', icon: Puzzle, component: PluginViewsPanel },
+  ai: { titleKey: 'dock.panels.ai', icon: Sparkles, component: AiPanel },
 };
