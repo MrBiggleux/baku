@@ -31,5 +31,7 @@
   "searchHint": "Pretraži stranice",
   "none": "Nema stranica.",
   "readOnly": "Samo za čitanje",
-  "openInConfluence": "Otvori u Confluenceu"
+  "openInConfluence": "Otvori u Confluenceu",
+  "aiContext.pages": "Confluence stranica",
+  "aiContext.pagesHint": "Naslov, tekst ili adresa stranice"
 }

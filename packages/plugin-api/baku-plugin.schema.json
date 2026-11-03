@@ -349,6 +349,33 @@
             },
             "unevaluatedProperties": false
           }
+        },
+        "aiContext": {
+          "type": "array",
+          "description": "Documents offered to the AI panel (API 1.2): the plugin answers `baku.aiContext.register(id, { search, fetch, comment? })`.",
+          "items": {
+            "type": "object",
+            "required": ["id", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "icon": {
+                "$ref": "#/$defs/icon"
+              },
+              "placeholder": {
+                "$ref": "#/$defs/text"
+              },
+              "comment": {
+                "type": "boolean",
+                "description": "The plugin can post a Markdown comment on one of its documents, after the user confirmed it."
+              }
+            }
+          }
         }
       }
     },

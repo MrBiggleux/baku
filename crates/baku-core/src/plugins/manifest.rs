@@ -13,7 +13,7 @@ use crate::{Error, ErrorCode};
 pub const MANIFEST_FILE: &str = "baku-plugin.json";
 
 /// Version of the plugin API implemented by this Baku (`API_VERSION` of `@baku/plugin-api`).
-pub const API_VERSION: &str = "1.1.0";
+pub const API_VERSION: &str = "1.2.0";
 
 /// Events a plugin can follow (`EVENT_NAMES` of `@baku/plugin-api`).
 pub const EVENT_NAMES: &[&str] = &[
@@ -117,6 +117,26 @@ pub struct Contributions {
     /// manifest and its files, registered in the same registry as the built-in ones.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub templates: Vec<TemplateContribution>,
+    /// Documents offered to the AI panel (API 1.2, issue #64): Confluence pages, Jira issues.
+    /// The plugin answers `aiContext.search`, `aiContext.fetch` and, with `comment`,
+    /// `aiContext.comment`; what it reads still goes through its own permissions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ai_context: Vec<AiContextContribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AiContextContribution {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Placeholder of the picker's search field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    /// The plugin can post a Markdown comment on one of its documents (confirmed by the user).
+    #[serde(default)]
+    pub comment: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -493,6 +513,19 @@ impl Manifest {
                 return Err(invalid(subject, &template.path));
             }
         }
+        check_ids("aiContext", c.ai_context.iter().map(|x| x.id.as_str()))?;
+        for provider in &c.ai_context {
+            let subject = format!("aiContext.{}", provider.id);
+            check_text(&subject, &provider.title)?;
+            if let Some(placeholder) = &provider.placeholder {
+                check_text(&subject, placeholder)?;
+            }
+            if let Some(icon) = &provider.icon {
+                if !ICON_NAMES.contains(&icon.as_str()) {
+                    return Err(invalid(format!("{subject}.icon"), icon));
+                }
+            }
+        }
         if !c.editor_patterns.is_empty() && !self.permissions.decorations {
             return Err(invalid(
                 "contributes.editorPatterns",
@@ -636,6 +669,26 @@ mod tests {
             refused(with(&["permissions", "processes"], json!(["/usr/bin/sh"]))).1,
             "permissions.processes"
         );
+    }
+
+    #[test]
+    fn ai_context_providers_are_checked() {
+        let mut m = sample();
+        m["contributes"]["aiContext"] = json!([
+            { "id": "pages", "title": "%aiContext.pages%", "icon": "file", "placeholder": "Title", "comment": true }
+        ]);
+        let manifest = parse(m.clone()).unwrap();
+        assert_eq!(manifest.contributes.ai_context[0].id, "pages");
+        assert!(manifest.contributes.ai_context[0].comment);
+        let json = serde_json::to_value(&manifest).unwrap();
+        assert_eq!(json["contributes"]["aiContext"][0]["comment"], true);
+        m["contributes"]["aiContext"][0]["icon"] = json!("rocket");
+        assert_eq!(refused(m.clone()).1, "aiContext.pages.icon");
+        m["contributes"]["aiContext"] =
+            json!([{ "id": "p", "title": "P" }, { "id": "p", "title": "Q" }]);
+        assert_eq!(refused(m.clone()).0, ErrorCode::PluginInvalid);
+        m["contributes"]["aiContext"] = json!([{ "id": "p", "title": "P", "fetch": true }]);
+        assert_eq!(refused(m).0, ErrorCode::PluginInvalid);
     }
 
     #[test]

@@ -6,7 +6,7 @@
   "publisher": "Baku",
   "description": "%description%",
   "license": "MIT",
-  "engines": { "baku": ">=0.1.0", "api": "^1.1.0" },
+  "engines": { "baku": ">=0.1.0", "api": "^1.2.0" },
   "main": "main.js",
   "activationEvents": ["onView:pages", "onCommand:test"],
   "contributes": {
@@ -59,7 +59,16 @@
         ]
       }
     ],
-    "views": [{ "id": "pages", "title": "%view.pages%", "kind": "tree" }]
+    "views": [{ "id": "pages", "title": "%view.pages%", "kind": "tree" }],
+    "aiContext": [
+      {
+        "id": "pages",
+        "title": "%aiContext.pages%",
+        "icon": "file",
+        "placeholder": "%aiContext.pagesHint%",
+        "comment": true
+      }
+    ]
   },
   "permissions": {
     "network": ["setting:sites.baseUrl"],

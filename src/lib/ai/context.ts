@@ -1,10 +1,31 @@
 // Context of a message of the AI chat (issue #58): chips shown in the composer, always visible
 // and removable before sending (current file and selection, open editors, Error List and
-// language-server diagnostics, symbols, files added with `@`), then the text they stand for,
+// language-server diagnostics, symbols, files added with `@`, documents of the plugins such as
+// Confluence pages and Jira issues, issue #64), then the text they stand for,
 // gathered at send time, redacted and kept within the provider's budget. Pure, tested in
 // context.test.ts; gathering (editor, disk, servers) is store/aiChat.ts's.
 
-export type ChipKind = 'file' | 'selection' | 'editors' | 'diagnostics' | 'symbols';
+export type ChipKind = 'file' | 'selection' | 'editors' | 'diagnostics' | 'symbols' | 'document';
+
+/**
+ * A document of a plugin (`aiContext`, issue #64), fetched when the user picked it: its text
+ * goes with the message like a file's, redacted and within the budget.
+ */
+export interface DocumentChip {
+  pluginId: string;
+  provider: string;
+  /** The provider's id of the document (given back to post a comment). */
+  item: string;
+  /** Kind of document, in the UI language (`Confluence page`). */
+  source: string;
+  title: string;
+  url?: string;
+  markdown: string;
+  /** Characters of the document (before the budget). */
+  size: number;
+  /** The plugin can post a comment on it. */
+  canComment: boolean;
+}
 
 export interface ContextChip {
   /** `kind:path` (one chip per kind and file). */
@@ -16,6 +37,8 @@ export interface ContextChip {
   lines?: [number, number];
   /** Added by the user (`@`, the + menu); otherwise offered from the active editor. */
   manual?: boolean;
+  /** `document`: what the plugin gave. */
+  doc?: DocumentChip;
 }
 
 export const chipId = (kind: ChipKind, path = '') => `${kind}:${path}`;
@@ -68,8 +91,9 @@ const PRIORITY: Record<ChipKind, number> = {
   selection: 0,
   diagnostics: 1,
   symbols: 2,
-  editors: 3,
-  file: 4,
+  document: 3,
+  editors: 4,
+  file: 5,
 };
 
 const TAG: Record<ChipKind, string> = {
@@ -78,6 +102,7 @@ const TAG: Record<ChipKind, string> = {
   editors: 'open-editors',
   diagnostics: 'diagnostics',
   symbols: 'symbols',
+  document: 'document',
 };
 
 /** Attributes of a piece's tag (`path="src/A.cs" lines="3-9"`), quotes escaped. */
@@ -86,6 +111,10 @@ function attributes(chip: ContextChip): string {
   const parts: string[] = [];
   if (chip.path) parts.push(`path="${quote(chip.path)}"`);
   if (chip.lines) parts.push(`lines="${chip.lines[0]}-${chip.lines[1]}"`);
+  if (chip.doc) {
+    parts.push(`source="${quote(chip.doc.source)}"`, `title="${quote(chip.doc.title)}"`);
+    if (chip.doc.url) parts.push(`url="${quote(chip.doc.url)}"`);
+  }
   return parts.length ? ` ${parts.join(' ')}` : '';
 }
 
@@ -134,6 +163,16 @@ export function buildContext(
   return {
     text: `<context>\n${blocks.map((b) => b.text).join('\n')}\n</context>`,
     truncated,
+  };
+}
+
+/** Chip of a document picked in a plugin's provider (one chip per document). */
+export function documentChip(doc: DocumentChip): ContextChip {
+  return {
+    id: chipId('document', `${doc.pluginId}/${doc.provider}/${doc.item}`),
+    kind: 'document',
+    manual: true,
+    doc,
   };
 }
 

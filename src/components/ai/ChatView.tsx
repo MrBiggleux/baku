@@ -1,10 +1,11 @@
 // The conversation of the AI chat (issue #58): messages, tool cards (with the confirmation of a
 // build or a test run), proposed edits (review, apply per file or all, undo), the commit message
-// handed to Gitsune, errors. Items are `memo` rows with stable props: a streamed word only
+// handed to Gitsune, spec coverage reviews (issue #64: progress, counts, the review view), errors. Items are `memo` rows with stable props: a streamed word only
 // re-renders the answer being written.
 import {
   Bot,
   Check,
+  ClipboardCheck,
   CircleAlert,
   ClipboardCopy,
   Copy,
@@ -23,10 +24,11 @@ import { memo, useEffect, useRef, type ReactNode } from 'react';
 import { describeError, useT, type Translate } from '../../i18n';
 import type { ChatAction, ChatItem } from '../../lib/ai/chat';
 import { changeCounts } from '../../lib/ai/edits';
+import { countVerdicts, VERDICTS } from '../../lib/ai/specReview';
 import type { ToolSummary } from '../../lib/ai/tools';
 import { displayPath } from '../../lib/locations';
 import { openLocation } from '../../lib/navigation';
-import { reviewFile, runAction, useAiChat } from '../../store/aiChat';
+import { reviewFile, runAction, useAiChat, useAiDialogs } from '../../store/aiChat';
 import { notify } from '../../store/toasts';
 import { ChatMarkdown } from './ChatMarkdown';
 import { chipText } from './chipText';
@@ -128,6 +130,8 @@ const Item = memo(function Item({ tabId, item }: { tabId: string; item: ChatItem
       return <ProposalCard tabId={tabId} item={item} />;
     case 'commit':
       return <CommitCard text={item.text} />;
+    case 'review':
+      return <ReviewCard tabId={tabId} item={item} />;
     case 'error':
       return (
         <div className="ai-error-card" role="alert">
@@ -352,6 +356,77 @@ const ProposalCard = memo(function ProposalCard({
     </div>
   );
 });
+
+/** A spec coverage review: its progress while it runs, then its counts and its view. */
+function ReviewCard({
+  tabId,
+  item,
+}: {
+  tabId: string;
+  item: Extract<ChatItem, { kind: 'review' }>;
+}) {
+  const t = useT();
+  const { review, progress } = item;
+  const counts = countVerdicts(review);
+  const running = review.status === 'running';
+  const phase = progress?.phase ?? 'scope';
+  return (
+    <div className="ai-review-card" aria-busy={running}>
+      <div className="ai-proposal-head">
+        <ClipboardCheck size={14} aria-hidden />
+        <strong>{t('ai.review.title')}</strong>
+        {running && <Loader2 size={13} className="spin" aria-hidden />}
+      </div>
+      <div className="faint ellipsis">
+        {review.documents.map((d) => `${d.source}: ${d.title}`).join(' · ')}
+      </div>
+      {running && progress && (
+        <div className="ai-review-progress" role="status">
+          <span>
+            {t(`ai.review.phases.${phase}`, { done: progress.done, total: progress.total })}
+          </span>
+          {progress.total > 0 && (
+            <div
+              className="toast-bar"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-valuenow={progress.done}
+            >
+              <div style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+      {review.requirements.length > 0 && (
+        <div className="ai-review-counts">
+          {VERDICTS.map((status) => (
+            <span key={status} className={`ai-verdict ${status}`}>
+              {t(`ai.review.statuses.${status}`)} {counts[status]}
+            </span>
+          ))}
+        </div>
+      )}
+      {review.status === 'cancelled' && <p className="faint">{t('ai.review.stopped')}</p>}
+      {review.status === 'failed' && (
+        <p className="ai-error-card" role="alert">
+          <CircleAlert size={14} /> {t('ai.review.failed')}: {describeError(review.error, t)}
+        </p>
+      )}
+      <div className="ai-row">
+        <button
+          type="button"
+          className="btn small primary"
+          disabled={!review.requirements.length}
+          onClick={() => useAiDialogs.setState({ view: { tabId, itemId: item.id } })}
+        >
+          <ClipboardCheck size={13} /> {t('ai.review.open')}
+        </button>
+        <span className="faint">{t('ai.review.limits')}</span>
+      </div>
+    </div>
+  );
+}
 
 /** The commit message, handed to Gitsune: copied, then pasted in its commit box. */
 function CommitCard({ text }: { text: string }) {

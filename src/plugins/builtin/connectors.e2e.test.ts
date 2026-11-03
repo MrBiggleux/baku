@@ -8,6 +8,7 @@ import type { ItemDetail, ViewData } from '@baku/plugin-api';
 import { backend } from '../../lib/backend';
 import { useOutput } from '../../store/output';
 import { useWorkspace } from '../../store/workspace';
+import { commentAiContext, fetchAiContext, searchAiContext } from '../aiContext';
 import { inProcessWorker } from '../inProcessWorker';
 import {
   dispatchEvent,
@@ -145,6 +146,22 @@ describe('built-in connector plugins in demo mode', () => {
     expect(link).toEqual({ command: 'openIssue', args: 'SHOP-142' });
     await runPluginCommand('baku.jira', 'openIssue', 'SHOP-142');
     await until(() => usePlugins.getState().reveal?.item === 'SHOP-142');
+  });
+
+  it('Jira: issues for the AI panel (API 1.2): the branch first, a key, JQL, a comment', async () => {
+    const suggested = await searchAiContext('baku.jira', 'issues', '');
+    expect(suggested[0]).toMatchObject({ id: 'SHOP-142', icon: 'issue' });
+    expect(new Set(suggested.map((i) => i.id)).size).toBe(suggested.length);
+    expect((await searchAiContext('baku.jira', 'issues', 'shop-147')).map((i) => i.id)).toEqual([
+      'SHOP-147',
+    ]);
+    const jql = await searchAiContext('baku.jira', 'issues', 'jql: project = SHOP');
+    expect(jql.length).toBeGreaterThan(0);
+    const doc = await fetchAiContext('baku.jira', 'issues', 'SHOP-142');
+    expect(doc.title).toMatch(/^SHOP-142 /);
+    expect(doc.markdown).toContain('SHOP-142');
+    const posted = await commentAiContext('baku.jira', 'issues', 'SHOP-142', '**Review**: 3 / 7');
+    expect(posted?.url).toMatch(/SHOP-142/);
   });
 
   it('Confluence: a search with excerpts and a page body', async () => {

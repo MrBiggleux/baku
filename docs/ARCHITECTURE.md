@@ -1270,6 +1270,15 @@ Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit
 - **UI** (`components/ai/`): `AiPanel` (lazy dock panel `ai`, closed and off by default),
   `ChatView`, `Composer` (chips, `@` files), `AiDiffDialog` (diff and hunks), `AiSettings`
   (Settings › AI), `AiHost` (palette commands once AI is on).
+- **Documents of the plugins and spec coverage review** (issue #64): the plugin API 1.2 adds
+  `contributes.aiContext` (`search`, `fetch`, `comment`, routed by `plugins/aiContext.ts`, which
+  checks the provider and the answers); the built-in Confluence and Jira plugins answer it
+  through their services (`page_body`, `issue_detail`, the kit's Confluence `comment` added for
+  this). A picked document is a `document` chip (`lib/ai/context.ts`, `ContextPicker`). The
+  review: `lib/ai/specReview.ts` (pure: chunks, step schemas, validation and repair, diff,
+  exports), `store/specReviewRun.ts` (the run on the kit's tool calling, budgets, cancellation),
+  `aiChat.reviewSpec` (a `review` item of the conversation, `runGit`), `SpecReviewSetup`,
+  `SpecReviewView`; demo `lib/backend/demoSpecReview.ts`.
 
 ## File nesting and .NET resource editors (issues #61, #62)
 

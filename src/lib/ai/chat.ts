@@ -17,12 +17,15 @@ import {
 } from '@bestiaire/ai';
 import type { ChipKind } from './context';
 import type { ProposedFile } from './edits';
+import type { ReviewProgress, SpecReview } from './specReview';
 import type { ToolSummary } from './tools';
 
 /** A chip sent with a message (shown under it). */
 export interface SentChip {
   kind: ChipKind;
   path?: string;
+  /** A document: `Confluence page: Orders spec`. */
+  title?: string;
 }
 
 /** What a tool card shows. */
@@ -65,6 +68,8 @@ export type ChatItem =
     }
   /** A commit message, handed to Gitsune (copied). */
   | { kind: 'commit'; id: string; text: string }
+  /** A spec coverage review (issue #64): its requirements and verdicts, opened in its view. */
+  | { kind: 'review'; id: string; review: SpecReview; progress?: ReviewProgress }
   /** A failed turn: an engine error `{ code, subject?, detail? }`, translated by the UI. */
   | { kind: 'error'; id: string; error: unknown };
 

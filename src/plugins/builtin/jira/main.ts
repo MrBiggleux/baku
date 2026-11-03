@@ -4,9 +4,18 @@
 // comment, assign); issue keys of the editor linked and hovered (`editorPatterns`, one batched
 // and cached lookup). Everything goes through the private `jira` service of the core (the kit's
 // connector, with the sites of the `sites` setting and their tokens in the plugin's keychain).
+// The AI panel gets issues as context (`aiContext`, issue #64) and can post a review on one.
 // Bundled by `npm run plugins:build` into src-tauri/resources/plugins/jira/main.js.
 import { definePlugin } from '@baku/plugin-api';
-import type { Baku, ItemDetail, Tone, ViewData, ViewItem, ViewQuery } from '@baku/plugin-api';
+import type {
+  AiContextItem,
+  Baku,
+  ItemDetail,
+  Tone,
+  ViewData,
+  ViewItem,
+  ViewQuery,
+} from '@baku/plugin-api';
 import { branchJiraKey, MY_ISSUES_JQL } from '@bestiaire/connectors';
 import type {
   JiraComment,
@@ -120,6 +129,22 @@ export function detailMarkdown(detail: JiraIssueDetail, t: T, language: string):
       parts.push(`_${t('moreComments', { count: page.total - page.comments.length })}_`);
   }
   return parts.filter(Boolean).join('\n\n');
+}
+
+/** An issue key typed in a search (`SHOP-142`, any case). */
+const ISSUE_KEY = /^[a-z][a-z0-9_]*-\d+$/i;
+
+/** An issue offered to the AI panel (its id: the key). */
+export function contextIssue(issue: JiraIssue): AiContextItem {
+  return {
+    id: issue.key,
+    title: `${issue.key} ${issue.summary}`,
+    description: [issue.status?.name, issue.issueType?.name, issue.assignee?.name]
+      .filter(Boolean)
+      .join(' · '),
+    icon: 'issue',
+    url: issue.url,
+  };
 }
 
 interface Site {
@@ -361,6 +386,46 @@ export function activate(baku: Baku) {
     return issue ? issueHover(issue, t) : null;
   });
   baku.editor.onLink('issueKey', (match) => ({ command: 'openIssue', args: match }));
+
+  // Issues for the AI panel (API 1.2, issue #64): the branch's issue and mine when the search
+  // is empty, a key, a JQL query (`jql: …`) or a text search; the detail of the picked issue in
+  // Markdown, and a comment on it (a spec coverage review), through the `jira` service.
+  baku.aiContext.register('issues', {
+    async search(query) {
+      if (!sites().length) return [];
+      const text = query.trim();
+      let issues: JiraIssue[];
+      if (!text) {
+        const workspace = await baku.workspace.current().catch(() => null);
+        const branchKey = branchJiraKey(workspace?.repository?.branch ?? null);
+        const mine = (await jira<JiraIssueList>('my_issues', {})).issues;
+        const branch = branchKey
+          ? (known.get(branchKey) ?? (await lookup([branchKey])).get(branchKey))
+          : null;
+        issues = branch ? [branch, ...mine.filter((i) => i.key !== branch.key)] : mine;
+      } else if (ISSUE_KEY.test(text)) {
+        const found = (await lookup([text.toUpperCase()])).get(text.toUpperCase());
+        issues = found ? [found] : [];
+      } else if (/^jql:/i.test(text)) {
+        issues = (await jira<JiraIssueList>('query', { jql: text.slice(4).trim() })).issues;
+      } else issues = await jira<JiraIssue[]>('search', { query: text, limit: 25 });
+      return remember(issues).slice(0, 25).map(contextIssue);
+    },
+    async fetch(key) {
+      const d = await jira<JiraIssueDetail>('issue_detail', { key, limit: 20 });
+      known.set(key, d.issue);
+      return {
+        title: `${d.issue.key} ${d.issue.summary}`,
+        markdown: detailMarkdown(d, t, language),
+        url: d.issue.url,
+      };
+    },
+    async comment(key, markdown) {
+      const done = await jira<JiraComment>('comment', { key, body: markdown });
+      baku.views.refresh('issues');
+      return { url: done.url };
+    },
+  });
 
   baku.commands.register('openIssue', async (args) => {
     const key =

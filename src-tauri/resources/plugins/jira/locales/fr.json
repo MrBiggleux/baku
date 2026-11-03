@@ -60,5 +60,7 @@
   "commentHint": "Écrivez en Markdown… (Ctrl+Entrée envoie)",
   "send": "Envoyer",
   "branchCopied": "Nom de branche copié : créez-la dans Gitsune",
-  "openIssueTitle": "Ouvrir un ticket (clé)"
+  "openIssueTitle": "Ouvrir un ticket (clé)",
+  "aiContext.issues": "Ticket Jira",
+  "aiContext.issuesHint": "Clé, texte, ou jql: une requête (vide : le ticket de la branche et les vôtres)"
 }

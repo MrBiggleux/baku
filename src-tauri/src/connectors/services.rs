@@ -47,6 +47,8 @@ const CONFLUENCE: &[&str] = &[
     "get_pages",
     "resolve",
     "page_body",
+    // Issue #64: a spec coverage review posted as a comment.
+    "comment",
 ];
 const GITHUB: &[&str] = &[
     "test",

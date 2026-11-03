@@ -18,4 +18,8 @@ export const aiErrors: typeof reference = {
   copilotLogin:
     'GitHub Copilot CLI is not signed in: use “Sign in” in Settings › AI, or run `copilot login` in a terminal.',
   processFailed: '{subject} failed.',
+  specReviewBase: 'Base branch not found ({subject}): type it in the review (origin/main, main…).',
+  specReviewNoChanges:
+    'No changes against {subject}: widen the scope (a folder, the whole solution).',
+  specReviewNoRequirements: 'No requirement found in the specification.',
 };

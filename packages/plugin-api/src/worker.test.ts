@@ -212,6 +212,95 @@ describe('bootWorker', () => {
     });
   });
 
+  it('serves the aiContext providers of API 1.2: search, fetch, comment', async () => {
+    const { self, sent, deliver } = scope();
+    bootWorker(self, options);
+    const comments: string[] = [];
+    (self.definePlugin as (d: unknown) => void)({
+      activate(baku: import('./api').Baku) {
+        baku.aiContext.register('pages', {
+          search: (query) => [{ id: 's/1', title: `Spec ${query}` }],
+          fetch: (item) => ({ title: 'Spec', markdown: `# ${item}` }),
+          comment: (item, markdown) => {
+            comments.push(`${item}: ${markdown}`);
+            return { url: 'https://wiki.example/c/1' };
+          },
+        });
+        baku.aiContext.register('readonly', {
+          search: () => [],
+          fetch: () => ({ title: 'R', markdown: '' }),
+        });
+      },
+    });
+    await tick();
+    deliver({ t: 'req', id: 1, method: 'activate', params: { reason: 'aiContext:pages' } });
+    deliver({
+      t: 'req',
+      id: 2,
+      method: 'aiContext.search',
+      params: { provider: 'pages', query: 'A' },
+    });
+    deliver({
+      t: 'req',
+      id: 3,
+      method: 'aiContext.fetch',
+      params: { provider: 'pages', item: 's/1' },
+    });
+    deliver({
+      t: 'req',
+      id: 4,
+      method: 'aiContext.comment',
+      params: { provider: 'pages', item: 's/1', markdown: 'ok' },
+    });
+    deliver({
+      t: 'req',
+      id: 5,
+      method: 'aiContext.comment',
+      params: { provider: 'readonly', item: 'x', markdown: 'no' },
+    });
+    deliver({
+      t: 'req',
+      id: 6,
+      method: 'aiContext.search',
+      params: { provider: 'nope', query: '' },
+    });
+    await tick();
+    expect(sent).toContainEqual({
+      t: 'res',
+      id: 2,
+      ok: true,
+      result: [{ id: 's/1', title: 'Spec A' }],
+    });
+    expect(sent).toContainEqual({
+      t: 'res',
+      id: 3,
+      ok: true,
+      result: { title: 'Spec', markdown: '# s/1' },
+    });
+    expect(sent).toContainEqual({
+      t: 'res',
+      id: 4,
+      ok: true,
+      result: { url: 'https://wiki.example/c/1' },
+    });
+    expect(comments).toEqual(['s/1: ok']);
+    // A provider without `comment`, an unknown provider: coded refusals.
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        id: 5,
+        ok: false,
+        error: expect.objectContaining({ code: 'not-found' }),
+      }),
+    );
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        id: 6,
+        ok: false,
+        error: expect.objectContaining({ code: 'not-found', subject: 'nope' }),
+      }),
+    );
+  });
+
   it('definePlugin of the package hands the plugin to the worker global', () => {
     const calls: unknown[] = [];
     const g = globalThis as { definePlugin?: (d: unknown) => unknown };

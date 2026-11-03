@@ -216,6 +216,7 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
   const replies = new Set<Parameters<Baku['editor']['onReply']>[0]>();
   const resolves = new Set<Parameters<Baku['editor']['onResolve']>[0]>();
   const verifiers = new Map<string, Parameters<Baku['editor']['onVerify']>[1]>();
+  const contexts = new Map<string, Parameters<Baku['aiContext']['register']>[1]>();
   const events = new Map<string, Set<(data: never) => void>>();
   const natives = new Map<string, Set<(params: unknown) => void>>();
   const settingsListeners = new Set<(values: Record<string, unknown>) => void>();
@@ -325,6 +326,9 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
       },
       onVerify: (pattern, handler) => register(verifiers, pattern, handler),
     },
+    aiContext: {
+      register: (provider, implementation) => register(contexts, provider, implementation),
+    },
     events: {
       on: (name, listener) => {
         const sub = addTo(events, name as string, listener as (data: never) => void);
@@ -410,6 +414,23 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
         const verify = verifiers.get(p.pattern as string);
         // Without a verifier, every match is kept.
         return verify ? await verify(p.matches as string[], token) : p.matches;
+      }
+      case 'aiContext.search':
+        return (
+          (await need(contexts.get(p.provider as string), p.provider as string).search(
+            typeof p.query === 'string' ? p.query : '',
+            token,
+          )) ?? []
+        );
+      case 'aiContext.fetch':
+        return need(contexts.get(p.provider as string), p.provider as string).fetch(
+          p.item as string,
+          token,
+        );
+      case 'aiContext.comment': {
+        const provider = need(contexts.get(p.provider as string), p.provider as string);
+        if (!provider.comment) throw { code: 'not-found', subject: `${p.provider}.comment` };
+        return (await provider.comment(p.item as string, p.markdown as string, token)) ?? null;
       }
       case 'findings.action':
         return need(actions.get(p.action as string), p.action as string)(

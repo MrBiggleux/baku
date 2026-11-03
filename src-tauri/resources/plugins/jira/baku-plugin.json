@@ -6,7 +6,7 @@
   "publisher": "Baku",
   "description": "%description%",
   "license": "MIT",
-  "engines": { "baku": ">=0.1.0", "api": "^1.1.0" },
+  "engines": { "baku": ">=0.1.0", "api": "^1.2.0" },
   "main": "main.js",
   "activationEvents": ["onView:issues", "onCommand:test", "onCommand:openIssue"],
   "contributes": {
@@ -68,6 +68,15 @@
       }
     ],
     "views": [{ "id": "issues", "title": "%view.issues%", "kind": "tree" }],
+    "aiContext": [
+      {
+        "id": "issues",
+        "title": "%aiContext.issues%",
+        "icon": "issue",
+        "placeholder": "%aiContext.issuesHint%",
+        "comment": true
+      }
+    ],
     "editorPatterns": [
       {
         "id": "issueKey",

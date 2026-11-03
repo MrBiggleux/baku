@@ -19,4 +19,9 @@ export const aiErrors: typeof reference = {
   copilotLogin:
     'GitHub Copilot CLI nije prijavljen: koristite „Prijavi se” u Podešavanja › AI ili pokrenite `copilot login` u terminalu.',
   processFailed: '{subject} nije uspeo.',
+  specReviewBase:
+    'Osnovna grana nije pronađena ({subject}): unesite je u pregledu (origin/main, main…).',
+  specReviewNoChanges:
+    'Nema izmena u odnosu na {subject}: proširite obuhvat (fascikla, celo rešenje).',
+  specReviewNoRequirements: 'U specifikaciji nije pronađen nijedan zahtev.',
 };

@@ -22,4 +22,9 @@ export const aiErrors = {
   copilotLogin:
     'GitHub Copilot CLI n’est pas connectée à votre compte : utilisez « Se connecter » dans Réglages › IA, ou lancez `copilot login` dans un terminal.',
   processFailed: '{subject} a échoué.',
+  specReviewBase:
+    'Branche de base introuvable ({subject}) : indiquez-la dans la revue (origin/main, main…).',
+  specReviewNoChanges:
+    'Aucune modification par rapport à {subject} : élargissez le périmètre (un dossier, toute la solution).',
+  specReviewNoRequirements: 'Aucune exigence trouvée dans la spécification.',
 };

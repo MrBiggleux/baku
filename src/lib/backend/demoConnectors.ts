@@ -23,6 +23,7 @@ import type {
   WorkflowRun,
 } from '@bestiaire/connectors';
 import type { OutputEntry } from '../types';
+import { ORDERS_PAGING_SPEC } from './demoSpecReview';
 
 const sleep = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
 const clone = <T>(value: T): T => structuredClone(value);
@@ -302,9 +303,12 @@ const PAGES: ConfluencePage[] = [
   page('9003', 'Coding conventions (.NET and Angular)', 'ENG', 'Ana Martin', 90),
   page('9004', 'On-call runbook', 'OPS', 'Marko Petrović', 200),
   page('9005', 'Architecture decision: outbox for payments', 'ENG', 'Léa Dubois', 400),
+  // The spec of the branch's feature, for the spec coverage review (issue #64).
+  page('9006', 'Orders paging (SHOP-142)', 'ENG', 'Marko Petrović', 3),
 ];
 
 const BODIES: Record<string, string> = {
+  '9006': ORDERS_PAGING_SPEC,
   '9001': `# Orders API
 
 The orders API of Contoso.Shop (\`Contoso.Shop.Api\`), version 2.
@@ -852,6 +856,9 @@ const JIRA: Record<string, (p: Params) => Promise<unknown>> = {
   },
 };
 
+/** Comments posted on the demo pages (by page id). */
+export const pageComments: Record<string, string[]> = {};
+
 const CONFLUENCE: Record<string, (p: Params) => Promise<unknown>> = {
   test: async () => {
     await sleep(400);
@@ -894,6 +901,17 @@ const CONFLUENCE: Record<string, (p: Params) => Promise<unknown>> = {
       markdown: BODIES[id] ?? '_This page has no content yet._',
     };
     return clone(body);
+  },
+  // A comment on a page (a spec coverage review, issue #64): kept in memory.
+  comment: async (p) => {
+    await sleep(250);
+    const id = String(p.id ?? '');
+    const found = PAGES.find((page) => page.id === id);
+    if (!found) return fail('pageNotFound', id);
+    if (!str(p, 'body').trim()) return fail('invalidInput', 'body');
+    const comment = `c${Date.now().toString(36)}`;
+    (pageComments[id] ??= []).push(str(p, 'body'));
+    return { id: comment, pageId: id, url: `${found.url}?focusedCommentId=${comment}` };
   },
 };
 

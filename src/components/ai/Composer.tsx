@@ -1,8 +1,12 @@
 // Composer of the AI chat (issue #58): the context chips, always visible and removable before
 // sending (the active editor's file, selection and diagnostics; open editors, symbols, files
-// added with `@` or the + menu), the message, the quick actions, Send / Stop.
+// added with `@` or the + menu; documents of the plugins, issue #64: Confluence pages, Jira
+// issues, with their size), the message, the quick actions (and the spec coverage review),
+// Send / Stop.
 import {
   AtSign,
+  BookOpen,
+  ClipboardCheck,
   CircleX,
   FileText,
   Files,
@@ -14,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useT } from '../../i18n';
+import { useLocale, useT } from '../../i18n';
 import type { ChatAction } from '../../lib/ai/chat';
 import {
   autoChips,
@@ -28,11 +32,13 @@ import { openMenuBelow } from '../../lib/contextMenu';
 import { displayPath, workspaceRoots } from '../../lib/locations';
 import { loadedEditorPort } from '../../lib/ai/editorPort';
 import { useAiSettings } from '../../store/aiSettings';
-import { runAction, useAiChat } from '../../store/aiChat';
+import { runAction, useAiChat, useAiDialogs } from '../../store/aiChat';
 import { useBuild } from '../../store/build';
 import { useCursorStatus, useEditors } from '../../store/editors';
 import { useWorkspace } from '../../store/workspace';
 import { chipText } from './chipText';
+import { useAiContextSources } from './contextSources';
+import { PluginIcon } from '../../plugins/ui/icons';
 
 const CHIP_ICONS: Record<ChipKind, ReactNode> = {
   file: <FileText size={12} />,
@@ -40,6 +46,7 @@ const CHIP_ICONS: Record<ChipKind, ReactNode> = {
   editors: <Files size={12} />,
   diagnostics: <CircleX size={12} />,
   symbols: <ListTree size={12} />,
+  document: <BookOpen size={12} />,
 };
 
 const ACTIONS: ChatAction[] = ['explain', 'fix', 'tests', 'commit'];
@@ -82,8 +89,14 @@ function mentionAt(text: string, caret: number): { start: number; query: string 
   return match ? { start: match.index + match[1].length, query: match[2] } : null;
 }
 
+/** Size of a document as a short number (`12k`), in the UI language. */
+const shortSize = (count: number, locale: string) =>
+  new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(count);
+
 export function Composer({ tabId }: { tabId: string }) {
   const t = useT();
+  const locale = useLocale();
+  const sources = useAiContextSources();
   const chips = useChips(tabId);
   const busy = useAiChat((s) => !!s.tabs[tabId]?.busy);
   const active = useEditors((s) => s.tabs[tabId]?.active ?? null);
@@ -95,6 +108,13 @@ export function Composer({ tabId }: { tabId: string }) {
   const [activeFile, setActiveFile] = useState(0);
   const [mentionClosed, setMentionClosed] = useState(false);
   const picking = !!mention && !mentionClosed;
+  // `@`: the files found, then a search in each document provider of the plugins.
+  const options = picking
+    ? [
+        ...files.map((file) => ({ file, source: null })),
+        ...sources.map((source) => ({ file: null, source })),
+      ]
+    : [];
 
   // Files for the `@` being typed (delayed: not one search per key).
   useEffect(() => {
@@ -130,25 +150,34 @@ export function Composer({ tabId }: { tabId: string }) {
     setText('');
     void (action ? runAction(tabId, action, message) : chat.send(tabId, message, chips));
   };
-  const pick = (path: string) => {
+  const openPicker = (source: (typeof sources)[number], query = '') =>
+    useAiDialogs.setState({ picker: { tabId, source, query } });
+  const pick = (option: (typeof options)[number]) => {
     if (!mention) return;
-    chat.addChip(tabId, { id: chipId('file', path), kind: 'file', path, manual: true });
+    if (option.file)
+      chat.addChip(tabId, {
+        id: chipId('file', option.file),
+        kind: 'file',
+        path: option.file,
+        manual: true,
+      });
+    else if (option.source) openPicker(option.source, mention.query);
     const next = text.slice(0, mention.start) + text.slice(caret);
     setText(next);
     setCaret(mention.start);
     requestAnimationFrame(() => area.current?.setSelectionRange(mention.start, mention.start));
   };
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (picking && files.length) {
+    if (picking && options.length) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const step = e.key === 'ArrowDown' ? 1 : -1;
-        setActiveFile((i) => (i + step + files.length) % files.length);
+        setActiveFile((i) => (i + step + options.length) % options.length);
         return;
       }
       if (e.key === 'Enter' || e.key === 'Tab') {
         e.preventDefault();
-        pick(files[activeFile]);
+        pick(options[Math.min(activeFile, options.length - 1)]);
         return;
       }
     }
@@ -206,6 +235,14 @@ export function Composer({ tabId }: { tabId: string }) {
           onClick: () =>
             chat.addChip(tabId, { id: chipId('diagnostics'), kind: 'diagnostics', manual: true }),
         },
+        // Documents of the plugins (Confluence pages, Jira issues): a search, then the pick.
+        ...(sources.length ? ['-' as const] : []),
+        ...sources.map((source) => ({
+          label: t('ai.context.addFrom', { source: source.title }),
+          tip: source.plugin,
+          icon: <PluginIcon name={source.icon} size={14} />,
+          onClick: () => openPicker(source),
+        })),
       ],
       keyboard,
     );
@@ -218,10 +255,25 @@ export function Composer({ tabId }: { tabId: string }) {
             key={chip.id}
             role="listitem"
             className={`ai-chip${chip.manual ? ' manual' : ''}`}
-            data-tip={chip.path ? displayPath(chip.path) : t(`ai.context.kinds.${chip.kind}`)}
+            data-tip={
+              chip.doc
+                ? (chip.doc.url ?? chip.doc.title)
+                : chip.path
+                  ? displayPath(chip.path)
+                  : t(`ai.context.kinds.${chip.kind}`)
+            }
           >
             {CHIP_ICONS[chip.kind]}
             <span className="ellipsis">{chipText(chip, t)}</span>
+            {chip.doc && (
+              <span
+                className="ai-chip-size"
+                data-tip={t('ai.context.size', { count: chip.doc.size })}
+                aria-label={t('ai.context.size', { count: chip.doc.size })}
+              >
+                {shortSize(chip.doc.size, locale)}
+              </span>
+            )}
             <button
               type="button"
               className="ai-chip-remove"
@@ -244,27 +296,43 @@ export function Composer({ tabId }: { tabId: string }) {
         </button>
       </div>
       <div className="ai-input">
-        {picking && files.length > 0 && (
+        {picking && options.length > 0 && (
           <ul
             className="ai-mentions"
             role="listbox"
             id={`ai-mentions-${tabId}`}
             aria-label={t('ai.context.addFile')}
           >
-            {files.map((file, i) => (
+            {options.map((option, i) => (
               <li
-                key={file}
+                key={option.file ?? `${option.source?.pluginId}/${option.source?.provider}`}
                 id={`ai-mention-${i}`}
                 role="option"
                 aria-selected={i === activeFile}
                 className={i === activeFile ? 'active' : ''}
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  pick(file);
+                  pick(option);
                 }}
               >
-                <FileText size={12} aria-hidden />{' '}
-                <span className="ellipsis">{displayPath(file)}</span>
+                {option.file ? (
+                  <>
+                    <FileText size={12} aria-hidden />{' '}
+                    <span className="ellipsis">{displayPath(option.file)}</span>
+                  </>
+                ) : (
+                  <>
+                    <PluginIcon name={option.source?.icon} size={12} />{' '}
+                    <span className="ellipsis">
+                      {mention?.query
+                        ? t('ai.context.searchIn', {
+                            source: option.source?.title ?? '',
+                            query: mention.query,
+                          })
+                        : t('ai.context.addFrom', { source: option.source?.title ?? '' })}
+                    </span>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -277,8 +345,8 @@ export function Composer({ tabId }: { tabId: string }) {
           placeholder={t('ai.panel.placeholder')}
           aria-label={t('ai.panel.message')}
           aria-autocomplete="list"
-          aria-controls={picking && files.length ? `ai-mentions-${tabId}` : undefined}
-          aria-activedescendant={picking && files.length ? `ai-mention-${activeFile}` : undefined}
+          aria-controls={picking && options.length ? `ai-mentions-${tabId}` : undefined}
+          aria-activedescendant={picking && options.length ? `ai-mention-${activeFile}` : undefined}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionStart);
@@ -302,6 +370,15 @@ export function Composer({ tabId }: { tabId: string }) {
               {t(`ai.actions.${action}.short`)}
             </button>
           ))}
+          <button
+            type="button"
+            className="btn small ghost"
+            disabled={busy}
+            data-tip={t('ai.review.tip')}
+            onClick={() => useAiDialogs.setState({ setup: { tabId } })}
+          >
+            <ClipboardCheck size={12} /> {t('ai.review.short')}
+          </button>
         </div>
         <span className="grow" />
         {busy ? (

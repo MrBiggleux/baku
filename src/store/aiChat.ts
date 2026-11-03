@@ -53,6 +53,7 @@ import {
   type AiEditorPort,
 } from '../lib/ai/editorPort';
 import { actionPrompt, commitPrompt, systemPrompt } from '../lib/ai/prompts';
+import { MAX_DOCUMENT, type SpecReview } from '../lib/ai/specReview';
 import { runTool, TOOLS, type Place, type ToolDiagnostic, type ToolEnv } from '../lib/ai/tools';
 import { onDisk, onDiskAll, workspaceRoots } from '../lib/locations';
 import type { ProcessEvent, Workspace } from '../lib/types';
@@ -65,6 +66,8 @@ import { useSettings } from './settings';
 import { useTests } from './tests';
 import { notify } from './toasts';
 import { useWorkspace } from './workspace';
+import type { AiContextSource } from '../plugins/aiContext';
+import { runSpecReview, type ScopeChoice } from './specReviewRun';
 
 // The editor's port (src/editor/ai.ts): Monaco's texts in the UI language first, as the editor
 // area loads them. Never at start-up: this store is only loaded with the panel.
@@ -109,6 +112,11 @@ interface AiChatState {
   open(tabId: string, id: string): void;
   addChip(tabId: string, chip: ContextChip): void;
   removeChip(tabId: string, id: string): void;
+  /**
+   * Reviews the coverage of the spec documents among `chips` (issue #64) by the code of the
+   * scope: a review card in the conversation, its view, cancellable by `stop`.
+   */
+  reviewSpec(tabId: string, chips: ContextChip[], scope: ScopeChoice): Promise<void>;
   /** Answers a tool's confirmation (build, tests). */
   confirm(callId: string, ok: boolean): void;
   /** Ticks or unticks the hunks of a proposed file. */
@@ -158,6 +166,8 @@ const workspaceOf = (tabId: string): Workspace | null =>
 const confirmations = new Map<string, (ok: boolean) => void>();
 /** Tabs whose turn the user stopped. */
 const stopped = new Set<string>();
+/** The request of a running spec review, by tab (cancelled by `stop`). */
+const reviewOps = new Map<string, string>();
 
 export const useAiChat = create<AiChatState>()((set, get) => {
   const chatOf = (tabId: string): TabChat => {
@@ -396,13 +406,7 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         }
         const shown = text || t(`ai.actions.${action ?? 'explain'}.label`);
         setConversation(tabId, (c) =>
-          addUserTurn(
-            c,
-            shown,
-            sent,
-            action === 'commit' ? [] : chips.map(({ kind, path }) => ({ kind, path })),
-            action,
-          ),
+          addUserTurn(c, shown, sent, action === 'commit' ? [] : chips.map(sentChip), action),
         );
         update(tabId, () => ({ manual: [], dismissed: [] }));
         await runTurns(tabId, workspace);
@@ -428,6 +432,8 @@ export const useAiChat = create<AiChatState>()((set, get) => {
       stopped.add(tabId);
       const streaming = get().tabs[tabId]?.streaming;
       if (streaming) void backend.ai.cancel(streaming.opId);
+      const review = reviewOps.get(tabId);
+      if (review) void backend.ai.cancel(review);
       for (const item of conversation(tabId).items)
         if (item.kind === 'tool' && item.status === 'confirm') get().confirm(item.id, false);
     },
@@ -458,6 +464,92 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         manual: chat.manual.filter((c) => c.id !== id),
         dismissed: chat.dismissed.includes(id) ? chat.dismissed : [...chat.dismissed, id],
       })),
+    async reviewSpec(tabId, chips, choice) {
+      const workspace = workspaceOf(tabId);
+      const docs = chips.flatMap((c) => (c.doc ? [c.doc] : []));
+      if (!workspace || !docs.length || get().tabs[tabId]?.busy) return;
+      const settings = useAiSettings.getState();
+      if (!settings.enabled) return openAiSettings();
+      await ensureAiStatus();
+      if (currentMissing()) return openAiSettings();
+      stopped.delete(tabId);
+      update(tabId, () => ({ busy: true }));
+      const target = aiTarget();
+      const id = newId('r');
+      const initial: SpecReview = {
+        id,
+        createdAt: Date.now(),
+        documents: docs.map((d) => ({
+          title: d.title,
+          source: d.source,
+          ...(d.url ? { url: d.url } : {}),
+          markdown: d.markdown.slice(0, MAX_DOCUMENT),
+          ...(d.canComment
+            ? { comment: { pluginId: d.pluginId, provider: d.provider, item: d.item } }
+            : {}),
+        })),
+        scope:
+          choice.kind === 'diff' ? { kind: 'diff', base: choice.base ?? '', files: [] } : choice,
+        requirements: [],
+        verdicts: {},
+        status: 'running',
+      };
+      setConversation(tabId, (c) =>
+        addItem(
+          addItem(c, {
+            kind: 'user',
+            id: newId('u'),
+            text: t('ai.review.request'),
+            chips: chips.filter((chip) => chip.doc).map(sentChip),
+          }),
+          { kind: 'review', id, review: initial, progress: { phase: 'scope', done: 0, total: 0 } },
+        ),
+      );
+      if (!conversation(tabId).title)
+        setConversation(tabId, (c) => ({ ...c, title: t('ai.review.request') }));
+      update(tabId, (chat) => ({
+        manual: chat.manual.filter((c) => c.kind !== 'document'),
+        dismissed: [],
+      }));
+      const env = toolEnv(tabId, workspace, settings.redact);
+      if (choice.kind === 'folder') {
+        // A folder scope: searches stay in it unless the model names other files.
+        const search = env.search;
+        const prefix = choice.path.replace(/\/+$/, '');
+        env.search = (query, options) =>
+          search(query, {
+            ...options,
+            include: options.include.length ? options.include : [`${prefix}/**`],
+          });
+      }
+      try {
+        await runSpecReview(initial, choice, {
+          workspace: workspace.name,
+          tools: target.provider !== 'copilot',
+          language: promptLanguage(useSettings.getState().language),
+          inputBudget: inputBudget(settings.provider),
+          env,
+          async stream(request) {
+            const opId = newId('op');
+            reviewOps.set(tabId, opId);
+            try {
+              return await backend.ai.stream(opId, target, request, () => {});
+            } finally {
+              reviewOps.delete(tabId);
+            }
+          },
+          stopped: () => stopped.has(tabId),
+          update: (review, progress) =>
+            setConversation(tabId, (c) => replaceItem(c, { kind: 'review', id, review, progress })),
+          git: (args) => runGit(tabId, workspace.root, args),
+        });
+      } catch {
+        // Shown by the review card (its error).
+      } finally {
+        update(tabId, () => ({ busy: false }));
+        save(tabId);
+      }
+    },
     confirm(callId, ok) {
       const resolve = confirmations.get(callId);
       confirmations.delete(callId);
@@ -590,6 +682,9 @@ async function gatherContext(
           pieces.push({ chip, text: symbolLines(symbols ?? []).join('\n') });
           break;
         }
+        case 'document':
+          pieces.push({ chip, text: chip.doc?.markdown ?? '' });
+          break;
       }
     } catch {
       // A chip that cannot be read is left out (a deleted file…).
@@ -778,35 +873,47 @@ function askTool(tabId: string, call: ToolCall): Promise<boolean> {
   });
 }
 
+/** A chip as sent with a message (shown under it). */
+const sentChip = ({ kind, path, doc }: ContextChip) =>
+  doc ? { kind, title: `${doc.source}: ${doc.title}` } : { kind, path };
+
+/** `git` in a folder: its output and exit code (a process of the tab, not shown). */
+export function runGit(
+  tabId: string,
+  root: string,
+  args: string[],
+): Promise<{ output: string; code: number | null }> {
+  return new Promise((resolve, reject) => {
+    const lines: string[] = [];
+    let id: string | null = null;
+    const early: ProcessEvent[] = [];
+    const handle = (event: ProcessEvent) => {
+      if ('entries' in event) lines.push(...event.entries.map((e) => e.text));
+      else {
+        stop();
+        resolve({ output: lines.join('\n'), code: event.exit.code });
+      }
+    };
+    const stop = backend.onProcessEvent((event) => {
+      if (id === null) early.push(event);
+      else if (event.id === id) handle(event);
+    });
+    backend.startProcess(tabId, { program: 'git', args, cwd: root }).then(
+      (started) => {
+        id = started;
+        for (const event of early.splice(0)) if (event.id === id) handle(event);
+      },
+      (error) => {
+        stop();
+        reject(error);
+      },
+    );
+  });
+}
+
 /** `git diff` of the workspace (staged changes, else all), for the commit message. */
 async function gitDiff(tabId: string, root: string): Promise<string> {
-  const run = (args: string[]) =>
-    new Promise<string>((resolve, reject) => {
-      const lines: string[] = [];
-      let id: string | null = null;
-      const early: ProcessEvent[] = [];
-      const handle = (event: ProcessEvent) => {
-        if ('entries' in event) lines.push(...event.entries.map((e) => e.text));
-        else {
-          stop();
-          resolve(lines.join('\n'));
-        }
-      };
-      const stop = backend.onProcessEvent((event) => {
-        if (id === null) early.push(event);
-        else if (event.id === id) handle(event);
-      });
-      backend.startProcess(tabId, { program: 'git', args, cwd: root }).then(
-        (started) => {
-          id = started;
-          for (const event of early.splice(0)) if (event.id === id) handle(event);
-        },
-        (error) => {
-          stop();
-          reject(error);
-        },
-      );
-    });
+  const run = async (args: string[]) => (await runGit(tabId, root, args)).output;
   const staged = await run(['diff', '--cached', '--no-color', '--no-ext-diff']);
   return staged.trim() ? staged : run(['diff', '--no-color', '--no-ext-diff']);
 }
@@ -975,3 +1082,13 @@ export const useAiReview = create<{
 
 export const reviewFile = (tabId: string, itemId: string, path: string) =>
   useAiReview.setState({ review: { tabId, itemId, path }, loaded: true });
+
+/**
+ * Windows of the panel for the documents of the plugins and the spec coverage review (issue
+ * #64): the picker of a provider, the setup of a review, and the review view of a card.
+ */
+export const useAiDialogs = create<{
+  picker: { tabId: string; source: AiContextSource; query: string } | null;
+  setup: { tabId: string } | null;
+  view: { tabId: string; itemId: string } | null;
+}>()(() => ({ picker: null, setup: null, view: null }));

@@ -300,3 +300,31 @@ export const EVENT_NAMES: readonly EventName[] = [
   'debug.finished',
   'task.finished',
 ];
+
+/**
+ * A document a plugin offers to the AI panel (`aiContext`, API 1.2): a result of its
+ * provider's `search`, shown in the picker. Nothing is fetched until the user picks it.
+ */
+export interface AiContextItem {
+  /** Opaque to Baku: given back to `fetch` and `comment`. */
+  id: string;
+  title: string;
+  description?: string;
+  icon?: IconName;
+  /** Where the document lives (shown, opened in the browser). */
+  url?: string;
+}
+
+/** A document fetched for the AI panel: Markdown, sent as context (redacted, budgeted). */
+export interface AiContextDocument {
+  title: string;
+  markdown: string;
+  url?: string;
+  /** Characters of the whole document when `markdown` was cut by the plugin. */
+  size?: number;
+}
+
+/** What `comment` answers: the address of the comment, when the service gives it. */
+export interface AiContextComment {
+  url?: string | null;
+}

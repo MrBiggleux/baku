@@ -211,7 +211,8 @@ Language servers:
   with explicit opt-in. Never send secrets (`.env`, `appsettings.*.json` secrets,
   user-secrets) — configurable exclusion list.
 - v1: chat panel aware of the current file / selection, "explain", "generate tests",
-  "fix this diagnostic", commit message generation via Gitsune integration.
+  "fix this diagnostic", commit message generation via Gitsune integration; documents of the
+  plugins (Confluence pages, Jira issues) as context, and a spec coverage review (#64).
 - v2: inline completions (ghost text), agent-style multi-file edits with diff review.
 
 ## 9. Licensing constraints (must check before bundling)
@@ -336,7 +337,9 @@ and solution editing (projects, solution folders; decided 2026-11-02, #33, #34),
 package manager for .NET and .NET Framework (moved from v2, #35), framework retargeting of
 the whole solution (#36), plugin API (ADR 0010) with CodeQL and SonarQube as its first
 plugins (#52) and Jira / Confluence / GitHub / webhooks as built-in plugins (#49), unit test
-explorer (#45, #47), project dependency, class and usage diagrams (#54).
+explorer (#45, #47), project dependency, class and usage diagrams (#54), spec coverage review
+(#64: Confluence pages and Jira issues as AI context through the plugins' `aiContext`, then a
+review of the branch's code against their requirements, with `file:line` evidence).
 
 **v1.x**
 Markdown → Confluence publishing, .NET live counters, live preview of React and Angular

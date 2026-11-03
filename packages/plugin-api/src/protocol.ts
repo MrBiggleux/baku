@@ -4,6 +4,9 @@
 // handshake); the host then sends `activate`. While active, the host pings the worker: a worker
 // that stops answering is considered hung and stopped.
 import type {
+  AiContextComment,
+  AiContextDocument,
+  AiContextItem,
   CommentThread,
   Decoration,
   EventMap,
@@ -22,7 +25,7 @@ import type {
 export const PROTOCOL = 1;
 
 /** Version of the plugin API (semver): a plugin asks for a range in `engines.api`. */
-export const API_VERSION = '1.1.0';
+export const API_VERSION = '1.2.0';
 
 /** Coded error, as Baku's engine errors: `code`, what it is about, technical detail. */
 export interface PluginError {
@@ -230,6 +233,15 @@ export interface PluginMethods {
   'findings.action': {
     params: { action: string; collection: string; finding: Finding };
     result: void;
+  };
+  /** API 1.2: documents of an `aiContext` provider matching the user's search. */
+  'aiContext.search': { params: { provider: string; query: string }; result: AiContextItem[] };
+  /** API 1.2: the document the user picked, as Markdown. */
+  'aiContext.fetch': { params: { provider: string; item: string }; result: AiContextDocument };
+  /** API 1.2: a Markdown comment posted on a document (the user confirmed it in Baku). */
+  'aiContext.comment': {
+    params: { provider: string; item: string; markdown: string };
+    result: AiContextComment | null;
   };
 }
 export type PluginMethod = keyof PluginMethods;

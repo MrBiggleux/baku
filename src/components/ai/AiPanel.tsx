@@ -9,7 +9,7 @@ import { useLocale, useT } from '../../i18n';
 import { openMenuBelow } from '../../lib/contextMenu';
 import { useAi, missingFor, modelOf, openAiSettings } from '../../store/ai';
 import { useAiSettings } from '../../store/aiSettings';
-import { useAiChat, useAiHistory, useAiReview, useTabChat } from '../../store/aiChat';
+import { useAiChat, useAiDialogs, useAiHistory, useAiReview, useTabChat } from '../../store/aiChat';
 import { useActiveTab } from '../../store/workspace';
 import type { PanelProps } from '../dock/panels';
 import { Empty } from '../ui';
@@ -17,6 +17,9 @@ import { AiProviderMark } from './AiProviderMark';
 import { ChatView } from './ChatView';
 import AiDiffDialog from './AiDiffDialog';
 import { Composer } from './Composer';
+import ContextPicker from './ContextPicker';
+import SpecReviewSetup from './SpecReviewSetup';
+import SpecReviewView from './SpecReviewView';
 import '../../styles/ai.css';
 
 export default function AiPanel(_props: PanelProps) {
@@ -26,6 +29,10 @@ export default function AiPanel(_props: PanelProps) {
   const load = useAi((s) => s.load);
   const tab = useActiveTab();
   const reviewing = useAiReview((s) => s.loaded);
+  const picking = useAiDialogs((s) =>
+    s.picker ? `${s.picker.tabId}/${s.picker.source.pluginId}/${s.picker.source.provider}` : null,
+  );
+  const settingUp = useAiDialogs((s) => !!s.setup);
 
   useEffect(() => {
     if (enabled && !policy) void load();
@@ -60,6 +67,10 @@ export default function AiPanel(_props: PanelProps) {
       {body}
       {/* The review window; Monaco's diff editor itself is loaded with the first review. */}
       {reviewing && <AiDiffDialog />}
+      {/* Documents of the plugins and the spec coverage review (issue #64). */}
+      {picking && <ContextPicker key={picking} />}
+      {settingUp && <SpecReviewSetup />}
+      <SpecReviewView />
     </div>
   );
 }

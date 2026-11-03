@@ -7,6 +7,8 @@
 import type { AiProvider, AiRequest, Message, Reply, StreamEvent } from '@bestiaire/ai';
 import type { AiBackend } from '../ai/backend';
 import { addDemoSimulation } from './demoProcess';
+// Before this file's own `git diff` simulation: the review's `--merge-base` diff (issue #64).
+import { specReviewStep } from './demoSpecReview';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -82,6 +84,9 @@ const PROPOSAL = {
 
 /** The script: the step answering this request. */
 function stepFor(request: AiRequest): Step {
+  // A spec coverage review (issue #64) has its own script.
+  const review = specReviewStep(request);
+  if (review) return review;
   const system = request.system ?? '';
   const shop = system.includes('Contoso.Shop');
   const tools = (request.tools ?? []).length > 0;

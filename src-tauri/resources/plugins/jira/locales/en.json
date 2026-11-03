@@ -60,5 +60,7 @@
   "commentHint": "Write in Markdown… (Ctrl+Enter sends)",
   "send": "Send",
   "branchCopied": "Branch name copied: create it in Gitsune",
-  "openIssueTitle": "Open an issue (key)"
+  "openIssueTitle": "Open an issue (key)",
+  "aiContext.issues": "Jira issue",
+  "aiContext.issuesHint": "Key, text, or jql: a query (empty: the branch’s issue and yours)"
 }

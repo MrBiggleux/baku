@@ -72,6 +72,23 @@ export interface Contributions {
    * manifest and its files (placeholders, conditions), listed with the built-in templates.
    */
   templates?: TemplateContribution[];
+  /**
+   * Documents offered to the AI panel (API 1.2): Confluence pages, Jira issues… The plugin
+   * answers `search` and `fetch` (`baku.aiContext.register`), and `comment` when declared.
+   */
+  aiContext?: AiContextContribution[];
+}
+
+export interface AiContextContribution {
+  id: string;
+  /** Kind of documents (`Confluence page`), shown in the + menu and on the chips. */
+  title: ManifestText;
+  /** Icon name of `IconName`. */
+  icon?: string;
+  /** Placeholder of the picker's search field (`Title, text or address`). */
+  placeholder?: ManifestText;
+  /** The plugin can post a Markdown comment on one of its documents (after confirmation). */
+  comment?: boolean;
 }
 
 export interface TemplateContribution {

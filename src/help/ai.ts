@@ -7,7 +7,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Une conversation sur votre code : explications, corrections et tests proposés en diff, avec le contexte que vous choisissez. Désactivé par défaut.',
   keywords:
-    'ia ai intelligence artificielle assistant chat conversation claude openai gemini copilot ollama lm studio modèle local clé api trousseau contexte puces @ diff hunk outil commit gitsune masquage secrets baku_ai',
+    'confluence jira spécification couverture exigences revue ia ai intelligence artificielle assistant chat conversation claude openai gemini copilot ollama lm studio modèle local clé api trousseau contexte puces @ diff hunk outil commit gitsune masquage secrets baku_ai',
   blocks: [
     {
       type: 'p',
@@ -30,6 +30,19 @@ export const fr: HelpTopicContent = {
         'Tapez **@** pour ajouter un fichier (recherche floue, ↑ ↓ puis Entrée), ou **+** pour les éditeurs ouverts, les symboles du fichier courant ou tous les diagnostics.',
         'Les secrets reconnaissables (mots de passe, jetons, clés, chaînes de connexion, e-mails) sont masqués avant l’envoi. Un modèle local reçoit moins de contexte.',
       ],
+    },
+    { type: 'h', text: 'Pages Confluence, tickets Jira et revue de couverture' },
+    {
+      type: 'list',
+      items: [
+        'Avec les greffons **Confluence** ou **Jira** activés, le bouton **+** propose « Page Confluence… » et « Ticket Jira… », et **@** les propose après les fichiers. On cherche (titre, texte, adresse ; clé, `jql: …`), puis on choisit : seul le document choisi est lu, et sa puce montre sa taille.',
+        '**Couverture** lance une revue de couverture de la spécification : choisissez les documents et le code examiné (les modifications de la branche par rapport à sa branche de base par défaut, un dossier ou toute la solution), puis **Lancer la revue**. La carte montre l’avancement ; **Arrêter** garde ce qui est fait.',
+        'La revue numérote les exigences, cherche des preuves avec les outils de lecture et donne un verdict par exigence (couverte, partielle, absente, incertaine) avec des emplacements `fichier:ligne`. Sa vue filtre et trie, montre le texte de la spécification à côté des preuves (un clic ouvre le fichier), exporte en Markdown, copie le tableau, et publie en commentaire sur la page ou le ticket après confirmation.',
+      ],
+    },
+    {
+      type: 'tip',
+      text: 'La revue vérifie la **présence**, pas l’exactitude : c’est une aide avant une relecture, pas une validation.',
     },
     { type: 'h', text: 'Actions et outils' },
     {
@@ -70,7 +83,7 @@ export const en: HelpTopicContent = {
   summary:
     'A conversation about your code: explanations, fixes and tests proposed as diffs, with the context you choose. Off by default.',
   keywords:
-    'ai artificial intelligence assistant chat conversation claude openai gemini copilot ollama lm studio local model api key keychain context chips @ diff hunk tool commit gitsune redaction secrets baku_ai',
+    'confluence jira specification spec coverage requirements review ai artificial intelligence assistant chat conversation claude openai gemini copilot ollama lm studio local model api key keychain context chips @ diff hunk tool commit gitsune redaction secrets baku_ai',
   blocks: [
     {
       type: 'p',
@@ -93,6 +106,19 @@ export const en: HelpTopicContent = {
         'Type **@** to add a file (fuzzy search, ↑ ↓ then Enter), or **+** for the open editors, the symbols of the current file or all diagnostics.',
         'Recognisable secrets (passwords, tokens, keys, connection strings, e-mail addresses) are masked before sending. A local model gets less context.',
       ],
+    },
+    { type: 'h', text: 'Confluence pages, Jira issues and spec coverage' },
+    {
+      type: 'list',
+      items: [
+        'With the **Confluence** or **Jira** plugin enabled, the **+** button offers “Confluence page…” and “Jira issue…”, and **@** offers them after the files. Search (title, text, address; key, `jql: …`), then pick: only the document you pick is read, and its chip shows its size.',
+        '**Coverage** starts a spec coverage review: choose the documents and the code reviewed (the branch changes against its base branch by default, a folder or the whole solution), then **Start the review**. The card shows the progress; **Stop** keeps what is done.',
+        'The review numbers the requirements, looks for evidence with the read tools and gives a verdict per requirement (covered, partial, missing, unclear) with `file:line` places. Its view filters and sorts, shows the spec text next to the evidence (a click opens the file), exports as Markdown, copies the table, and posts it as a comment on the page or the issue after confirmation.',
+      ],
+    },
+    {
+      type: 'tip',
+      text: 'The review checks **presence**, not correctness: it is an aid before a review, not a validation.',
     },
     { type: 'h', text: 'Actions and tools' },
     {
@@ -133,7 +159,7 @@ export const sr: HelpTopicContent = {
   summary:
     'Razgovor o vašem kodu: objašnjenja, ispravke i testovi predloženi kao diff, sa kontekstom koji vi birate. Podrazumevano isključen.',
   keywords:
-    'ai veštačka inteligencija asistent čet razgovor claude openai gemini copilot ollama lm studio lokalni model api ključ privezak kontekst oznake @ diff deo alat komit gitsune sakrivanje tajne baku_ai',
+    'confluence jira specifikacija pokrivenost zahtevi pregled ai veštačka inteligencija asistent čet razgovor claude openai gemini copilot ollama lm studio lokalni model api ključ privezak kontekst oznake @ diff deo alat komit gitsune sakrivanje tajne baku_ai',
   blocks: [
     {
       type: 'p',
@@ -156,6 +182,19 @@ export const sr: HelpTopicContent = {
         'Otkucajte **@** da dodate datoteku (približna pretraga, ↑ ↓ pa Enter), ili **+** za otvorene editore, simbole trenutne datoteke ili svu dijagnostiku.',
         'Prepoznatljive tajne (lozinke, tokeni, ključevi, nizovi za povezivanje, e-adrese) sakrivaju se pre slanja. Lokalni model dobija manje konteksta.',
       ],
+    },
+    { type: 'h', text: 'Confluence stranice, Jira tiketi i pregled pokrivenosti' },
+    {
+      type: 'list',
+      items: [
+        'Kada su dodaci **Confluence** ili **Jira** uključeni, dugme **+** nudi „Confluence stranica…” i „Jira tiket…”, a **@** ih nudi posle datoteka. Pretražite (naslov, tekst, adresa; ključ, `jql: …`), zatim izaberite: čita se samo izabrani dokument, a njegova oznaka pokazuje veličinu.',
+        '**Pokrivenost** pokreće pregled pokrivenosti specifikacije: izaberite dokumente i kôd koji se pregleda (podrazumevano izmene grane u odnosu na osnovnu granu, fasciklu ili celo rešenje), zatim **Pokreni pregled**. Kartica pokazuje napredak; **Zaustavi** čuva urađeno.',
+        'Pregled numeriše zahteve, traži dokaze alatima za čitanje i daje ocenu za svaki zahtev (pokriven, delimično, nedostaje, nejasno) sa mestima `datoteka:red`. Njegov prikaz filtrira i sortira, pokazuje tekst specifikacije pored dokaza (klik otvara datoteku), izvozi kao Markdown, kopira tabelu i objavljuje je kao komentar na stranici ili tiketu posle potvrde.',
+      ],
+    },
+    {
+      type: 'tip',
+      text: 'Pregled proverava **prisustvo**, ne ispravnost: to je pomoć pre pregleda, ne potvrda.',
     },
     { type: 'h', text: 'Akcije i alati' },
     {

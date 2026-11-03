@@ -46,19 +46,19 @@ permissions it asks for), then run its command from the palette. The worker's er
 
 ## Manifest reference
 
-| Field              | Meaning                                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `id`               | Lower case, at least two dot-separated parts (`acme.lint`), 64 characters at most.                               |
-| `name`             | Text or `%key%` of its locales (also `description` and every `title`).                                           |
-| `version`          | Semantic version. An update that asks for more permissions is approved again.                                    |
-| `license`          | SPDX identifier.                                                                                                 |
-| `engines.baku`     | Range of Baku versions (`>=0.2.0`).                                                                              |
-| `engines.api`      | Range of the plugin API (`^1.1.0`); the API is `1.1.0` (`API_VERSION`, additions of 1.1 below).                  |
-| `main`             | Worker module, relative to the folder.                                                                           |
-| `native`           | `{ command, args }`: a program of the folder (`bin/server`) or a runtime of `permissions.processes`.             |
-| `activationEvents` | When the plugin starts (never at start-up), see below.                                                           |
-| `contributes`      | Commands, settings, status items, output channels, views, findings, finding actions, editor patterns, templates. |
-| `permissions`      | What it may do, see below. Unknown fields are refused, never ignored.                                            |
+| Field              | Meaning                                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `id`               | Lower case, at least two dot-separated parts (`acme.lint`), 64 characters at most.                                           |
+| `name`             | Text or `%key%` of its locales (also `description` and every `title`).                                                       |
+| `version`          | Semantic version. An update that asks for more permissions is approved again.                                                |
+| `license`          | SPDX identifier.                                                                                                             |
+| `engines.baku`     | Range of Baku versions (`>=0.2.0`).                                                                                          |
+| `engines.api`      | Range of the plugin API (`^1.2.0`); the API is `1.2.0` (`API_VERSION`, additions of 1.1 and 1.2 below).                      |
+| `main`             | Worker module, relative to the folder.                                                                                       |
+| `native`           | `{ command, args }`: a program of the folder (`bin/server`) or a runtime of `permissions.processes`.                         |
+| `activationEvents` | When the plugin starts (never at start-up), see below.                                                                       |
+| `contributes`      | Commands, settings, status items, output channels, views, findings, finding actions, editor patterns, templates, AI context. |
+| `permissions`      | What it may do, see below. Unknown fields are refused, never ignored.                                                        |
 
 Validation (core, `baku_core::plugins::manifest`) gives coded errors: `plugin-invalid` with the
 field as subject (`settings.token`, `activationEvents`…), `plugin-incompatible` for the
@@ -96,6 +96,10 @@ it a value).
   plugin holding a `template.json` and its files ([templates.md](templates.md)), listed with the
   built-in, user and workspace templates in **New from pattern…** while the plugin is active.
   They need no permission: Baku reads the files, the plugin's code does not run.
+- `aiContext` (API 1.2, issue #64): `{ id, title, icon?, placeholder?, comment? }`, providers of
+  documents for the AI panel (Confluence pages, Jira issues), answered by
+  `baku.aiContext.register(id, { search, fetch, comment? })` (below). They need no permission
+  of their own: what the plugin reads goes through its other permissions (its services).
 
 ## Permissions
 
@@ -122,25 +126,26 @@ Every call goes through Baku as a message; rejections are coded errors (`code`, 
 Calls that may take long take a `CancellationToken` (`baku.cancellation.source()`); requests of
 Baku to the plugin (hovers, views) get one too.
 
-| Namespace   | Members                                                                                                                                                                                                                                                                                              |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `l10n`      | `language`, `t(key, params)` (the plugin's locales, English then the key as fallbacks).                                                                                                                                                                                                              |
-| `commands`  | `register(id, handler)`.                                                                                                                                                                                                                                                                             |
-| `window`    | `showMessage(level, text, detail?)`, `openUrl(url)` (asks the user unless the host is allowed), `confirm(title, message, label)`; API 1.1: `pick(items, { title, placeholder? })` → id or `null`, `input({ title, prompt?, value?, multiline?, confirmLabel? })` → text or `null`, `copyText(text)`. |
-| `output`    | `append(lines, channel?)`, `clear(channel?)`, `show(channel?)`; a line may be an `OutputLine` (API 1.1: `text`, `level`, `file`, `line`, `column`, `code`), a log already decoded (levels, locations opened by a click).                                                                             |
-| `status`    | `set(id, { text, tooltip?, icon?, tone?, command? } \| null)`.                                                                                                                                                                                                                                       |
-| `settings`  | `get(key)`, `all()`, `onChange(listener)`.                                                                                                                                                                                                                                                           |
-| `secrets`   | `has(name)`, `set(name, value)`, `delete(name)`.                                                                                                                                                                                                                                                     |
-| `network`   | `fetch({ method, url, headers, body, timeoutMs }, token?)`: header values may hold `{secret:<name>}`, filled by the core. Redirects are not followed (3xx returned).                                                                                                                                 |
-| `auth`      | `deviceFlow({ deviceUrl, tokenUrl, clientId, scope, secret }, token?)`: OAuth device flow (RFC 8628); Baku shows the code, the core polls and keeps the token in the keychain.                                                                                                                       |
-| `processes` | `run({ program, args, cwd, env, secretEnv, profile, channel, label, capture, keepOutput }, token?)` → `{ exitCode, killed, durationMs, output? }`, in the Output panel, stopped with its process tree; `keepOutput` keeps the lines of the previous steps in the channel.                            |
-| `native`    | `request(method, params, token?)`, `notify(method, params)`, `onNotification(method, listener)`: JSON-RPC to the native side (`Content-Length` framing on stdio).                                                                                                                                    |
-| `services`  | `call(service, method, params, token?)`; cancelling the token stops the call in the core (a SonarQube task, a list of alerts).                                                                                                                                                                       |
-| `workspace` | `current()` → `{ name, kind, root, path, cacheDir, repository }` (`root`, `path` and, API 1.1, `repository`: branch, remotes, prefix, with the `workspace` permission), `readFile(path, area?)`, `writeFile(path, text, area?)`, `listFiles(dir)`.                                                   |
-| `findings`  | `set(collection, { rules, findings })`, `clear(collection)`, `onAction(action, handler)`.                                                                                                                                                                                                            |
-| `views`     | `register(view, { data(parent, token, query), detail?(item, token), action?(item, action) })`, `refresh(view)`, `reveal(view, item)` (API 1.1: shows the view with the item and its detail). `query`: the choices and search of the view's bar (API 1.1).                                            |
-| `editor`    | `onHover(pattern, handler)`, `onLink(pattern, handler)`, `setDecorations(key, decorations)`, `setCommentThreads(threads)`, `onReply(handler)`; API 1.1: `onResolve(handler)` (threads with `canResolve`), `onVerify(pattern, handler)`.                                                              |
-| `events`    | `on(name, listener)`: `workspace.opened`, `file.saved`, `build.finished`, `tests.finished`, `debug.finished`, `task.finished`; the ends of runs carry `workspacePath` (API 1.1, with the `workspace` permission).                                                                                    |
+| Namespace   | Members                                                                                                                                                                                                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `l10n`      | `language`, `t(key, params)` (the plugin's locales, English then the key as fallbacks).                                                                                                                                                                                                                |
+| `commands`  | `register(id, handler)`.                                                                                                                                                                                                                                                                               |
+| `window`    | `showMessage(level, text, detail?)`, `openUrl(url)` (asks the user unless the host is allowed), `confirm(title, message, label)`; API 1.1: `pick(items, { title, placeholder? })` → id or `null`, `input({ title, prompt?, value?, multiline?, confirmLabel? })` → text or `null`, `copyText(text)`.   |
+| `output`    | `append(lines, channel?)`, `clear(channel?)`, `show(channel?)`; a line may be an `OutputLine` (API 1.1: `text`, `level`, `file`, `line`, `column`, `code`), a log already decoded (levels, locations opened by a click).                                                                               |
+| `status`    | `set(id, { text, tooltip?, icon?, tone?, command? } \| null)`.                                                                                                                                                                                                                                         |
+| `settings`  | `get(key)`, `all()`, `onChange(listener)`.                                                                                                                                                                                                                                                             |
+| `secrets`   | `has(name)`, `set(name, value)`, `delete(name)`.                                                                                                                                                                                                                                                       |
+| `network`   | `fetch({ method, url, headers, body, timeoutMs }, token?)`: header values may hold `{secret:<name>}`, filled by the core. Redirects are not followed (3xx returned).                                                                                                                                   |
+| `auth`      | `deviceFlow({ deviceUrl, tokenUrl, clientId, scope, secret }, token?)`: OAuth device flow (RFC 8628); Baku shows the code, the core polls and keeps the token in the keychain.                                                                                                                         |
+| `processes` | `run({ program, args, cwd, env, secretEnv, profile, channel, label, capture, keepOutput }, token?)` → `{ exitCode, killed, durationMs, output? }`, in the Output panel, stopped with its process tree; `keepOutput` keeps the lines of the previous steps in the channel.                              |
+| `native`    | `request(method, params, token?)`, `notify(method, params)`, `onNotification(method, listener)`: JSON-RPC to the native side (`Content-Length` framing on stdio).                                                                                                                                      |
+| `services`  | `call(service, method, params, token?)`; cancelling the token stops the call in the core (a SonarQube task, a list of alerts).                                                                                                                                                                         |
+| `workspace` | `current()` → `{ name, kind, root, path, cacheDir, repository }` (`root`, `path` and, API 1.1, `repository`: branch, remotes, prefix, with the `workspace` permission), `readFile(path, area?)`, `writeFile(path, text, area?)`, `listFiles(dir)`.                                                     |
+| `findings`  | `set(collection, { rules, findings })`, `clear(collection)`, `onAction(action, handler)`.                                                                                                                                                                                                              |
+| `views`     | `register(view, { data(parent, token, query), detail?(item, token), action?(item, action) })`, `refresh(view)`, `reveal(view, item)` (API 1.1: shows the view with the item and its detail). `query`: the choices and search of the view's bar (API 1.1).                                              |
+| `editor`    | `onHover(pattern, handler)`, `onLink(pattern, handler)`, `setDecorations(key, decorations)`, `setCommentThreads(threads)`, `onReply(handler)`; API 1.1: `onResolve(handler)` (threads with `canResolve`), `onVerify(pattern, handler)`.                                                                |
+| `aiContext` | API 1.2: `register(provider, { search(query, token), fetch(item, token), comment?(item, markdown, token) })`: `search` → `AiContextItem[]` (`id`, `title`, `description?`, `icon?`, `url?`; 50 at most), `fetch` → `AiContextDocument` (`title`, `markdown`, `url?`, `size?`), `comment` → `{ url? }`. |
+| `events`    | `on(name, listener)`: `workspace.opened`, `file.saved`, `build.finished`, `tests.finished`, `debug.finished`, `task.finished`; the ends of runs carry `workspacePath` (API 1.1, with the `workspace` permission).                                                                                      |
 
 Data shapes are in `packages/plugin-api/src/data.ts`. **Findings** are SARIF-shaped: rules
 (`id`, `shortDescription`, `helpMarkdown`, `helpUri`, `tags`, `securitySeverity`, `level`) and
@@ -167,6 +172,20 @@ plugin asking for `^1.1.0` needs Baku with this API):
 - `window.pick`, `window.input`, `window.copyText`, `views.reveal`, `editor.onResolve`,
   `editor.onVerify`, `OutputLine`, `WorkspaceInfo.path` / `repository`, `workspacePath` of
   the events, and the `list` settings above.
+
+**Additions of API 1.2** (issue #64, for the spec coverage review of the AI panel; a plugin
+asking for `^1.2.0` needs Baku with this API):
+
+- `contributes.aiContext` and `baku.aiContext.register`. The AI panel lists the providers of
+  the enabled plugins in its **+** menu and after the files of `@`. Baku asks `search` as the
+  user types in the picker (debounced, the previous search cancelled; an empty query asks for
+  recent or suggested documents), `fetch` **only for the document the user picks**, and
+  `comment` only for a provider declared with `comment: true`, after the user confirmed it
+  (**Post as a comment** of a review). The host checks that the provider is declared by an
+  active plugin, keeps well-formed items only and cuts a document at 400 000 characters; the
+  Markdown is then context like any other: visible as a chip with its size, removable,
+  redacted, budgeted, sent as data. Messages `aiContext.search`, `aiContext.fetch`,
+  `aiContext.comment` (`PluginMethods`).
 
 A plugin written in TypeScript with dependencies is bundled into one module, as the built-in
 connector plugins are: `src/plugins/builtin/<name>/main.ts` (importing `@baku/plugin-api` and the
@@ -239,7 +258,7 @@ methods are the kit's actions:
 | Service      | Methods (the kit's actions)                                                                                                                                                                                                                                                                             |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `jira`       | `test`, `my_issues`, `query { jql \| filterId }`, `search { query }`, `get_issue`, `get_issues { keys }`, `resolve`, `filters`, `issue_detail { key }`, `comments`, `transitions`, `transition { key, transitionId }`, `comment { key, body }`, `assignable_users`, `assign { key, accountId \| null }` |
-| `confluence` | `test`, `search { query, after? }` (excerpts on Cloud), `favourites`, `watched`, `get_pages`, `resolve`, `page_body { id }` (Markdown, read-only)                                                                                                                                                       |
+| `confluence` | `test`, `search { query, after? }` (excerpts on Cloud), `favourites`, `watched`, `get_pages`, `resolve`, `page_body { id }` (Markdown), `comment { id, body }` (Markdown written in storage format, issue #64)                                                                                          |
 | `github`     | `test`, `repositories`, `issues`, `issue`, `create_issue`, `comment_issue`, `pull_requests`, `pull_request`, `reply_thread`, `resolve_thread`, `comment_pull_request`, `workflow_runs`, `run_jobs`, `job_log`, `job_entries` (Baku's: the log decoded by the log engine)                                |
 | `webhooks`   | `send { hook, message }`: the kit's `WebhookMessage` to the webhook `hook` of the `hooks` setting, its address read from `hooks.<id>.url` (needs `setting:hooks.url`), `source: "Baku"`                                                                                                                 |
 
@@ -283,10 +302,12 @@ uninstalled. They use exactly the same API.
   fields offers to open Jira), _Assign…_, _Comment…_ (`window.input`), _Copy a branch name_
   (created in Gitsune, ADR 0005), _Open in Jira_; issue keys of the editor (`editorPatterns` with
   `verify`: one batched and cached lookup per document; a hover is a card, a click reveals the
-  issue).
+  issue). The `issues` provider of `aiContext`: the branch's issue and yours when empty, a key,
+  `jql: …`, a text search; the issue's detail in Markdown; a comment after confirmation.
 - **Confluence** (`baku.confluence`): `sites`, `services: ["confluence"]`. The **Pages** view (a
   search with the excerpts of Confluence Cloud, the favourites), the body of a page in Markdown,
-  read-only.
+  read-only. The `pages` provider of `aiContext` (search, recent pages, a page by its address;
+  its body; a comment on it after confirmation).
 - **GitHub** (`baku.github`): `accounts` list setting (github.com or Enterprise Server, a
   personal access token), `repository` setting (when there is no GitHub remote),
   `network: ["api.github.com", "setting:accounts.server"]`, `services: ["github"]`,

@@ -1,6 +1,9 @@
 // What a plugin sees: the `baku` object given to `activate`, and `definePlugin`. Implemented in
 // the worker by `bootWorker` (worker.ts) over the messages of protocol.ts.
 import type {
+  AiContextComment,
+  AiContextDocument,
+  AiContextItem,
   CommentThread,
   Decoration,
   EventMap,
@@ -50,6 +53,22 @@ export interface ViewProvider {
   /** Markdown, or Markdown with buttons (API 1.1). */
   detail?(item: string, token: CancellationToken): ItemDetail | null | Promise<ItemDetail | null>;
   action?(item: string, action: string): void | Promise<void>;
+}
+
+/**
+ * A provider of documents for the AI panel (`contributes.aiContext`, API 1.2). Baku asks
+ * `search` as the user types in its picker, `fetch` only for the item the user picks, and
+ * `comment` only after the user confirmed it (providers declared with `comment: true`).
+ */
+export interface AiContextProvider {
+  /** Documents matching `query` (empty: recent or suggested ones), 50 at most. */
+  search(query: string, token: CancellationToken): AiContextItem[] | Promise<AiContextItem[]>;
+  fetch(item: string, token: CancellationToken): AiContextDocument | Promise<AiContextDocument>;
+  comment?(
+    item: string,
+    markdown: string,
+    token: CancellationToken,
+  ): AiContextComment | void | Promise<AiContextComment | void>;
 }
 
 /** The API, given to `activate`. Every call goes through Baku, which checks the permissions. */
@@ -181,6 +200,11 @@ export interface Baku {
       pattern: string,
       handler: (matches: string[], token: CancellationToken) => string[] | Promise<string[]>,
     ): Disposable;
+  };
+  /** Documents offered to the AI panel (API 1.2). */
+  readonly aiContext: {
+    /** Answers the provider `provider` declared in `contributes.aiContext`. */
+    register(provider: string, implementation: AiContextProvider): Disposable;
   };
   readonly events: {
     on<E extends EventName>(name: E, listener: (data: EventMap[E]) => void): Disposable;

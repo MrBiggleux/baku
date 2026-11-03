@@ -1876,6 +1876,87 @@ scenarios.appsettings = async () => {
   await page.close();
 };
 
+// Documents of the plugins and spec coverage review (issue #64): AI turned on, the built-in
+// Confluence and Jira plugins enabled (the integrations of #49 moved to them), Contoso.Shop on
+// its branch `feature/SHOP-142-order-paging`, the AI panel open.
+async function specSession() {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'dark',
+    locale: 'fr-FR',
+  });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('baku.shots.seeded')) return;
+    sessionStorage.setItem('baku.shots.seeded', '1');
+    const state = {
+      enabled: true,
+      provider: 'anthropic',
+      models: { anthropic: 'claude-sonnet-5-5' },
+    };
+    localStorage.setItem('baku.ai.settings', JSON.stringify({ state, version: 1 }));
+    const enabled = { jira: true, confluence: true };
+    localStorage.setItem('baku.integrations', JSON.stringify({ state: { enabled }, version: 1 }));
+  });
+  await page.goto(url);
+  await page.waitForTimeout(800);
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Assistant IA');
+  await page.locator('.palette [role="option"]', { hasText: 'Assistant IA' }).last().click();
+  await page.locator('.ai-composer textarea').waitFor();
+  await page.waitForTimeout(600);
+  // A wider AI panel: the chips and the review card read better.
+  const handle = await page.locator('.dock-resizer-right').boundingBox();
+  if (handle) {
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(handle.x + handle.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(860, y, { steps: 8 });
+    await page.mouse.up();
+  }
+  return page;
+}
+
+/** The + menu, then the picker of Confluence pages with a search. */
+async function pickConfluence(page, search) {
+  await page.getByRole('button', { name: 'Ajouter du contexte' }).click();
+  await page.getByRole('menuitem', { name: 'Page Confluence…' }).click();
+  const input = page.locator('.ai-context-picker input');
+  await input.waitFor();
+  await input.fill(search);
+  await page.locator('.ai-picker-results [role="option"]').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(500);
+}
+
+scenarios['ai-context-confluence'] = async () => {
+  const page = await specSession();
+  await pickConfluence(page, 'orders');
+  await page.mouse.move(1000, 850);
+  await shot(page, 'ai-context-confluence');
+  await page.close();
+};
+
+scenarios['spec-review'] = async () => {
+  const page = await specSession();
+  await pickConfluence(page, 'Orders paging');
+  await page.locator('.ai-picker-results [role="option"]', { hasText: 'SHOP-142' }).click();
+  await page.locator('.ai-chip', { hasText: 'Orders paging' }).waitFor({ timeout: 10000 });
+  await page.locator('.ai-composer button', { hasText: 'Couverture' }).click();
+  await page.getByRole('button', { name: 'Lancer la revue' }).click();
+  const open = page.locator('.ai-review-card button', { hasText: 'Ouvrir la revue' });
+  await page.locator('.ai-review-counts').waitFor({ timeout: 20000 });
+  await page.locator('.ai-review-card[aria-busy="false"]').waitFor({ timeout: 30000 });
+  await open.click();
+  await page.locator('.ai-review-table').waitFor();
+  await page.locator('.ai-review-table tr', { hasText: 'web app' }).click();
+  await page.locator('.ai-review-code').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600);
+  await page.mouse.move(700, 880);
+  await shot(page, 'spec-review');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

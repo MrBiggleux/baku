@@ -3,10 +3,19 @@
 // pages), and the body of a page read in Markdown (read-only, ADR 0006). Everything goes
 // through the private `confluence` service of the core (the kit's connector: `search`,
 // `favourites`, `page_body`, with the sites of the `sites` setting and their tokens in the
-// plugin's keychain). Bundled by `npm run plugins:build`.
+// plugin's keychain). The AI panel gets pages as context (`aiContext`, issue #64: search, body,
+// and a comment after confirmation). Bundled by `npm run plugins:build`.
 import { definePlugin } from '@baku/plugin-api';
-import type { Baku, ItemDetail, ViewData, ViewItem, ViewQuery } from '@baku/plugin-api';
 import type {
+  AiContextItem,
+  Baku,
+  ItemDetail,
+  ViewData,
+  ViewItem,
+  ViewQuery,
+} from '@baku/plugin-api';
+import type {
+  ConfluenceComment,
   ConfluencePage,
   ConfluencePageBody,
   ConfluencePageList,
@@ -39,6 +48,24 @@ export function pageItem(page: ConfluencePage, language: string): ViewItem {
 /** The body of a page, under its title and a read-only note. */
 export function bodyMarkdown(body: ConfluencePageBody, readOnly: string): string {
   return `[${escapeMarkdown(body.title)}](${body.url}) · _${readOnly}_\n\n${body.markdown}`;
+}
+
+/** A page offered to the AI panel: its id carries its site (`<site>/<page>`). */
+export function contextItem(page: ConfluencePage): AiContextItem {
+  const excerpt = page.excerpt?.replace(/\s+/g, ' ').trim();
+  return {
+    id: `${page.siteId}/${page.id}`,
+    title: page.title,
+    description: [page.space?.name ?? page.space?.key, excerpt].filter(Boolean).join(' · '),
+    icon: page.kind === 'blogpost' ? 'comment' : 'file',
+    url: page.url,
+  };
+}
+
+/** `<site>/<page>` → its parts (a bare page id: the first site). */
+export function splitItem(item: string): { siteId?: string; id: string } {
+  const at = item.lastIndexOf('/');
+  return at < 0 ? { id: item } : { siteId: item.slice(0, at) || undefined, id: item.slice(at + 1) };
 }
 
 interface Site {
@@ -112,6 +139,36 @@ export function activate(baku: Baku) {
     async action(id, action) {
       const url = urls.get(id);
       if (action === 'open' && url) await baku.window.openUrl(url);
+    },
+  });
+
+  // Pages for the AI panel (API 1.2, issue #64): a search (recent pages when empty, a page by
+  // its address), the body of the picked page in Markdown, and a comment on it (a spec
+  // coverage review), each through the `confluence` service.
+  baku.aiContext.register('pages', {
+    async search(query) {
+      const configured = sites();
+      if (!configured.length) return [];
+      const text = query.trim();
+      if (/^https?:\/\//.test(text)) {
+        const page = await confluence<ConfluencePage>('resolve', { reference: text }).catch(
+          () => null,
+        );
+        return page ? [contextItem(page)] : [];
+      }
+      const found = await confluence<ConfluencePageSearch>('search', { query: text, limit: 25 });
+      return found.pages.map(contextItem);
+    },
+    async fetch(item) {
+      const { siteId, id } = splitItem(item);
+      const body = await confluence<ConfluencePageBody>('page_body', { id, siteId });
+      urls.set(id, body.url);
+      return { title: body.title, markdown: body.markdown, url: body.url };
+    },
+    async comment(item, markdown) {
+      const { siteId, id } = splitItem(item);
+      const done = await confluence<ConfluenceComment>('comment', { id, siteId, body: markdown });
+      return { url: done.url };
     },
   });
 

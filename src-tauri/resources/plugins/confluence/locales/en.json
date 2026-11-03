@@ -31,5 +31,7 @@
   "searchHint": "Search pages",
   "none": "No pages.",
   "readOnly": "Read-only",
-  "openInConfluence": "Open in Confluence"
+  "openInConfluence": "Open in Confluence",
+  "aiContext.pages": "Confluence page",
+  "aiContext.pagesHint": "Title, text or address of a page"
 }
