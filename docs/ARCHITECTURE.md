@@ -141,14 +141,15 @@ next to an API) joins the workspace of a tab.
   folder; its documents are sent relative to it and its answers come back with the `@<id>/`
   prefix (`fromServerKeyPath`).
 
-## Language servers (issues #24–#27)
+## Language servers (issues #24–#27, #51)
 
 - **Tools** (ADR 0003): `src-tauri/tools.json` pins each tool (version, licence, entry point,
   required .NET runtime or Node.js version) and, per platform (or `any` for an npm tarball), the archive's URL, size and SHA-256. On first use
   `ToolStore::ensure` streams the archive to a temporary file while hashing it (progress in the
   status bar, cancellable between chunks), refuses any size or digest mismatch
   (`tool-checksum`), unpacks the `root` folder of the archive (paths leaving the folder
-  refused, links ignored) into a temporary folder, writes a marker file last and renames the
+  refused, links ignored) into a temporary folder (or its `into` subfolder:
+  `node_modules/@angular/language-service`, for Node.js to resolve the package), writes a marker file last and renames the
   folder to `<app data>/tools/<name>/<version>/`. The **offline bundle** is a stored zip of the
   original archives (`<name>-<version>-<platform>.<ext>`, `npm run tools:bundle`): importing it
   goes through the same digest check, so a bundle can only install what the manifest pins.
@@ -185,6 +186,28 @@ next to an API) joins the workspace of a tab.
   Diagnostics are published. Its semantic tokens keep two modifiers, `declaration` (bold) and
   `readonly` (`--syn-readonly`), through Monaco theme rules `type.modifier…` (`semantic.ts`,
   `theme.ts`). Quirks: `crates/baku-core/src/lsp/typescript.rs`.
+- **Angular** (issue #51): `@angular/language-server` (npm, MIT) runs as `node index.js --stdio`
+  on the same Node.js, one per main tab and root like TypeScript's (keys `angular`,
+  `angular@<folder id>`, paths relative to the same root). **Activation** (`editor/angular.ts`):
+  a `.html` or `.ts` document is attached only when one of its folders, up to the root of its
+  location (the workspace or an attached folder), has an `angular.json` or an Nx `project.json`
+  that builds with Angular (each folder listed once). The server loads `@angular/language-service`
+  and TypeScript through `--ngProbeLocations` / `--tsProbeLocations`: the workspace's pair when
+  the root (or an Angular project below it, such as `ClientApp`) resolves both, else Baku's
+  pinned 22.2.4 with TypeScript 6.0.3 (`--tsdk`), never a mix, since the compiler inside the
+  language service refuses a TypeScript outside its range. **Merging**: templates have the
+  Angular server only; a `.ts` file keeps TypeScript as its server (outline, colours, the
+  rest) and gets the Angular server as a companion (`companions` in `lsp.ts`). The Angular
+  server runs in `angularOnly` mode, so `routeFor` sends it references and rename everywhere
+  (its answer adds the template usages to TypeScript's), and completion, hovers, definitions,
+  signatures and code actions only inside a `@Component` / `@Directive` decorator; a completion
+  triggered by a character only Angular knows (`(`, `[`, `|`…) goes to it alone, and its
+  items are resolved by it (`bakuCompanion` mark). `mergeAnswers` joins lists without
+  duplicates (place: file and start; edit: range; completion: label and kind). Diagnostics
+  keep one Monaco marker owner per server (`lsp`, `lsp-angular`), Angular's minus those
+  TypeScript already reports. The server has no semantic tokens: templates keep their
+  TextMate colours (`--syn-*`), and the bridge maps any it would offer like the others.
+  Quirks: `crates/baku-core/src/lsp/angular.rs`; timings: docs/performance.md.
 
 ## .NET workspace host (sidecar)
 

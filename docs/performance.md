@@ -385,6 +385,45 @@ Ten times faster to start than Roslyn: nothing to evaluate, `tsserver` loads the
 first file it is asked about. A definition asked before anything else on a new server answers
 `[]` (the project is not loaded yet); the editor asks for the symbols and the colours first.
 
+## Angular server (@angular/language-server, issue #51)
+
+```bash
+# Downloads the pinned tools into the folder first (registry.npmjs.org, SHA-256 checked), then
+# makes an app with the Angular CLI (npx, hand-written if unavailable) and installs its runtime
+# packages; needs Node.js 22.22.3 or newer:
+BAKU_TOOLS_DIR=/tmp/baku-tools BAKU_TOOLS_DOWNLOAD=1 \
+  cargo test -p baku-core --test angular -- --ignored --nocapture
+```
+
+The integration test (`crates/baku-core/tests/angular.rs`) runs `ng new --minimal` (22.2.4),
+adds a component with an external template, and drives the server through the LSP manager:
+completion of the component's members in the template, the published diagnostic of an unknown
+property (`ngtsc` 2339), definition of a property from the template, hover, nothing from the
+Angular server outside the decorator of a `.ts` file (`angularOnly`), references and rename of
+a property covering both files, completion in the CLI's inline template; then, with the
+workspace's own `@angular/language-service` installed, a restart on the workspace's pair.
+
+2026-11-03, Linux cloud VM (4 vCPU Xeon 2.1 GHz), @angular/language-server 22.2.4 with Baku's
+@angular/language-service 22.2.4 and TypeScript 6.0.3 on Node.js 22.23.4, debug build; three
+runs:
+
+| Step                                                                    | Time          |
+| ----------------------------------------------------------------------- | ------------- |
+| Download + check + unpack: server (2.1 MB) / language service (3 MB)    | 0.45 / 0.36 s |
+| `ng new --minimal` + `npm install` of the runtime packages (warm cache) | 4.6–6.7 s     |
+| Process start + `initialize` answered                                   | 0.52–0.57 s   |
+| First completion in a template (loads and compiles the project)         | 1.24–1.91 s   |
+| Next completion                                                         | 38–68 ms      |
+| Diagnostic of the template, after opening it                            | 1.41–1.91 s   |
+| Definition of a component property from the template                    | 5 ms          |
+| Completion in an inline template                                        | 95–174 ms     |
+| Workspace's language service: restart + first completion                | 2.02–2.19 s   |
+| `shutdown` + `exit`                                                     | 0.04–0.06 s   |
+
+Slower to start than TypeScript's server: it loads TypeScript and the Angular compiler, and its
+first request compiles the project's templates. It is started by the first template or
+component of an Angular project only.
+
 ## .NET debugger (netcoredbg over DAP, issue #42)
 
 ```bash
