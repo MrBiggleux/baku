@@ -84,9 +84,10 @@ it a value).
   `{ id, title, collections? }`, buttons of a finding's detail.
 - `editorPatterns`: `{ id, regex, languages?, hover?, link? }` (needs `permissions.decorations`):
   issue keys, ticket numbers… Baku finds the matches, the plugin answers hovers and links.
-- `templates`: `{ id, title, path }`, reserved for the design pattern templates of issue #55:
-  folders of the plugin holding a template manifest and its files, registered with the
-  built-in templates (`src/templates/patterns/`) and the user's (`.baku/templates/`).
+- `templates`: `{ id, title, path }`: design pattern templates (issue #55), folders of the
+  plugin holding a `template.json` and its files ([templates.md](templates.md)), listed with the
+  built-in, user and workspace templates in **New from pattern…** while the plugin is active.
+  They need no permission: Baku reads the files, the plugin's code does not run.
 
 ## Permissions
 
