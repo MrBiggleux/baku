@@ -12,6 +12,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Plug,
   Plus,
   RotateCcw,
   Settings,
@@ -43,6 +44,7 @@ import { useSettingsDialog, type SettingsSection } from '../../store/settingsDia
 import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { KeymapSettings } from './KeymapSettings';
+import { IntegrationsSettings } from '../connectors/IntegrationsSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
@@ -53,6 +55,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'appearance', icon: <Palette size={16} /> },
   { id: 'keymap', icon: <Keyboard size={16} /> },
   { id: 'accessibility', icon: <Accessibility size={16} /> },
+  { id: 'integrations', icon: <Plug size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
 
@@ -103,6 +106,7 @@ export default function SettingsDialog() {
               {section === 'appearance' && <Appearance />}
               {section === 'keymap' && <KeymapSettings />}
               {section === 'accessibility' && <AccessibilitySection />}
+              {section === 'integrations' && <IntegrationsSettings />}
               {section === 'about' && <About />}
             </motion.div>
           </AnimatePresence>

@@ -47,6 +47,7 @@ import type {
 } from '../types';
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
 import type { FrameworksFacts, RetargetRequest, RetargetResult } from '../retarget/types';
+import type { ConnectorsBackend } from '../connectors/types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -434,6 +435,12 @@ export interface Backend {
   ): Promise<FrameworksFacts>;
   /** New frameworks, package updates and `global.json` in one operation, all or nothing. */
   retarget(tabId: string, solutionPath: string, request: RetargetRequest): Promise<RetargetResult>;
+
+  /**
+   * Jira, Confluence, GitHub and webhooks through the Bestiaire kit (issue #49,
+   * `src-tauri/src/connectors/`, contract in lib/connectors/types.ts): one method per operation.
+   */
+  connectors: ConnectorsBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

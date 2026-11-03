@@ -1,6 +1,13 @@
 import { create } from 'zustand';
 
-export type SettingsSection = 'general' | 'appearance' | 'keymap' | 'accessibility' | 'about';
+export type SettingsSection =
+  | 'general'
+  | 'appearance'
+  | 'keymap'
+  | 'accessibility'
+  // Jira, Confluence, GitHub and webhooks (issue #49).
+  | 'integrations'
+  | 'about';
 
 interface SettingsDialogState {
   open: boolean;
