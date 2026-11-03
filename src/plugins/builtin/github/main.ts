@@ -16,11 +16,12 @@ import type {
   ViewItem,
   ViewQuery,
 } from '@baku/plugin-api';
-import { parseGitRemote } from '@bestiaire/connectors';
+import { parseGitHubReference, parseGitRemote } from '@bestiaire/connectors';
 import type {
   Issue,
   IssueDetail,
   IssueList,
+  IssueTitle,
   PrDetail,
   PrThread,
   PullRequest,
@@ -31,6 +32,7 @@ import type {
 import {
   ago,
   checkTone,
+  createLookup,
   dateText,
   escapeMarkdown,
   fieldsTable,
@@ -279,6 +281,26 @@ function issueMarkdown(detail: IssueDetail, t: T, language: string) {
   return parts.filter(Boolean).join('\n\n');
 }
 
+/**
+ * Repository and number of a reference typed in a text (`#12`, `owner/repo#12`, issue #74);
+ * `null` when it is not one. `repo`: the workspace's when the reference names none.
+ */
+export function referenceOf(
+  match: string,
+  current: string | null,
+): { repo: string; number: number } | null {
+  const ref = parseGitHubReference(match);
+  if (!ref || (ref.kind !== 'issue' && ref.kind !== 'pullRequest')) return null;
+  const repo = ref.repo ? `${ref.repo.owner}/${ref.repo.name}` : current;
+  return repo ? { repo, number: ref.number } : null;
+}
+
+/** Hover of a reference: title, issue or pull request, and its state. */
+export function referenceHover(title: IssueTitle, repo: string, t: T): string {
+  const kind = title.pullRequest ? t('ref.pull') : t('ref.issue');
+  return `**[${escapeMarkdown(repo)}#${title.number}](${title.url})** ${escapeMarkdown(title.title)}\n\n${kind} · ${t(`ref.${title.state}`)}`;
+}
+
 export function activate(baku: Baku) {
   const { t } = baku.l10n;
   const language = baku.l10n.language;
@@ -501,6 +523,53 @@ export function activate(baku: Baku) {
   baku.editor.onResolve(async (thread, resolved) => {
     await github('resolve_thread', { threadId: thread, resolved });
     if (shown) await showThreads(shown.number);
+  });
+
+  // References `#12` and `owner/repo#12` in the editor, the Output and the preview (issue #74):
+  // their titles in one request per repository (`issue_titles`), cached; only those that exist
+  // are links, opened on GitHub.
+  const titles = createLookup<IssueTitle & { ref: string }>(
+    async (refs) => {
+      const byRepo = new Map<string, number[]>();
+      for (const ref of refs) {
+        const [repo, number] = ref.split('#');
+        byRepo.set(repo, [...(byRepo.get(repo) ?? []), Number(number)]);
+      }
+      const found = await Promise.all(
+        [...byRepo].map(([repo, numbers]) =>
+          github<IssueTitle[]>('issue_titles', { repo, numbers })
+            .then((list) => list.map((title) => ({ ...title, ref: `${repo}#${title.number}` })))
+            .catch(() => []),
+        ),
+      );
+      return found.flat();
+    },
+    (title) => title.ref,
+  );
+  const refKey = async (match: string) => {
+    if (!accounts().length) return null;
+    const found = referenceOf(match, (await context()).repo);
+    return found ? `${found.repo}#${found.number}` : null;
+  };
+  baku.editor.onVerify('issueRef', async (matches) => {
+    const keys = new Map<string, string>();
+    for (const match of matches) {
+      const key = await refKey(match);
+      if (key) keys.set(match, key);
+    }
+    if (!keys.size) return [];
+    const found = await titles([...new Set(keys.values())]);
+    return matches.filter((m) => keys.has(m) && found.get(keys.get(m)!));
+  });
+  baku.editor.onHover('issueRef', async (match) => {
+    const key = await refKey(match);
+    const title = key ? (await titles([key])).get(key) : null;
+    return title ? referenceHover(title, key!.split('#')[0], t) : null;
+  });
+  baku.editor.onLink('issueRef', async (match) => {
+    const key = await refKey(match);
+    const title = key ? (await titles([key])).get(key) : null;
+    return title ? { url: title.url } : null;
   });
 
   baku.commands.register('hideThreads', () => {

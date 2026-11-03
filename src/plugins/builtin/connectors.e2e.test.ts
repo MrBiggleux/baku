@@ -97,6 +97,8 @@ describe('built-in connector plugins in demo mode', () => {
       'transition',
       'assign',
       'comment',
+      'logWork',
+      'subtask',
       'branch',
       'open',
     ]);

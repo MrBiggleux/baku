@@ -366,6 +366,7 @@ export const tauriBackend: Backend = {
   // File nesting and the .NET resource editors (issues #61, #62, src-tauri/src/resources.rs).
   nestingRead: (root, projects) => invoke<NestingInfo>('nesting_read', { root, projects }),
   readBase64: (root, path) => invoke<string>('files_read_base64', { root, path }),
+  createBase64: (root, path, data) => invoke<void>('files_create_base64', { root, path, data }),
   generateResxDesigner: (tabId, root, path) =>
     invoke<GeneratedFiles>('dotnet_resx_generate', { tabId, root, path }),
   generateSettings: (tabId, root, path) =>

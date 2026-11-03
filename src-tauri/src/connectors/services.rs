@@ -38,6 +38,13 @@ const JIRA: &[&str] = &[
     "comment",
     "assignable_users",
     "assign",
+    // Issue #74: create an issue or a sub-task, log work, the active sprint of a board.
+    "projects",
+    "issue_types",
+    "create_issue",
+    "log_work",
+    "boards",
+    "board",
 ];
 const CONFLUENCE: &[&str] = &[
     "test",
@@ -49,12 +56,18 @@ const CONFLUENCE: &[&str] = &[
     "page_body",
     // Issue #64: a spec coverage review posted as a comment.
     "comment",
+    // Issue #74: the page tree of a space, recently viewed pages.
+    "spaces",
+    "page_tree",
+    "recent",
 ];
 const GITHUB: &[&str] = &[
     "test",
     "repositories",
     "issues",
     "issue",
+    // Issue #74: titles of the `#12` references of the editor, in one request.
+    "issue_titles",
     "create_issue",
     "comment_issue",
     "pull_requests",

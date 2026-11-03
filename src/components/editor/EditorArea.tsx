@@ -360,6 +360,44 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
         enabled: markdownActive,
         run: () => showMode('preview'),
       },
+      // Issue #74: tables aligned (src/editor/markdown.ts), export to one HTML file.
+      {
+        id: 'markdown.formatTable',
+        label: (tr) => tr('editor.markdown.formatTable'),
+        group: markdownGroup,
+        enabled: markdownActive,
+        run: () => view()?.runAction('baku.markdown.formatTable'),
+      },
+      {
+        id: 'markdown.exportHtml',
+        label: (tr) => tr('editor.markdown.exportHtml'),
+        group: markdownGroup,
+        enabled: markdownActive,
+        run: async () => {
+          const path = current().active;
+          const text = path ? documentText(tabId, path) : undefined;
+          if (!path || text === undefined) return;
+          try {
+            const { exportMarkdownHtml } = await import('./MarkdownPreview');
+            const saved = await exportMarkdownHtml(
+              root,
+              path,
+              text,
+              useSettings.getState().language,
+              {
+                note: translate('editor.markdown.alerts.note'),
+                tip: translate('editor.markdown.alerts.tip'),
+                important: translate('editor.markdown.alerts.important'),
+                warning: translate('editor.markdown.alerts.warning'),
+                caution: translate('editor.markdown.alerts.caution'),
+              },
+            );
+            if (saved) notify.success(translate('editor.markdown.exported'));
+          } catch (error) {
+            notify.error(translate('editor.markdown.exportFailed'), error);
+          }
+        },
+      },
       {
         id: 'file.save',
         label: (tr) => tr('editor.save'),

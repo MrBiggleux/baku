@@ -19,7 +19,7 @@
   "signedInAs": "Connecté en tant que {user}",
   "truncated": "Liste coupée : précisez la requête pour voir la suite.",
   "name": "Confluence",
-  "description": "Cherchez des pages (avec les extraits de Confluence Cloud) ou listez vos favoris, et lisez une page en Markdown (lecture seule).",
+  "description": "Cherchez des pages (avec les extraits de Confluence Cloud), parcourez l’arborescence d’un espace, listez les pages consultées récemment ou vos favoris, trouvez la spécification du ticket de la branche, et lisez une page en Markdown (lecture seule).",
   "command.test": "Tester la connexion",
   "setting.sitesDesc": "Sites Confluence Cloud ou Server / Data Center. Les jetons vont au trousseau du système.",
   "site.baseUrlDesc": "https://votre-entreprise.atlassian.net/wiki, ou l’adresse de votre serveur.",
@@ -33,5 +33,17 @@
   "readOnly": "Lecture seule",
   "openInConfluence": "Ouvrir dans Confluence",
   "aiContext.pages": "Page Confluence",
-  "aiContext.pagesHint": "Titre, texte ou adresse d’une page"
+  "aiContext.pagesHint": "Titre, texte ou adresse d’une page",
+  "command.openSpec": "Ouvrir la spécification du ticket de la branche",
+  "command.openPage": "Ouvrir une page…",
+  "modes.tree": "Arborescence",
+  "modes.recent": "Consultées récemment",
+  "space": "Espace",
+  "allSpaces": "Tous les espaces",
+  "noSpace": "Aucun espace sur ce site.",
+  "specTitle": "Spécification d’un ticket",
+  "specKey": "Clé Jira du ticket",
+  "noSpec": "Aucune page ne cite {key}.",
+  "specPick": "Pages qui citent {key}",
+  "openPageTitle": "Ouvrir une page (son adresse)"
 }

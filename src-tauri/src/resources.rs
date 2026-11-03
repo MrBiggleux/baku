@@ -54,6 +54,29 @@ pub async fn files_read_base64(root: String, path: String) -> Result<String, Err
     .map_err(internal)?
 }
 
+/// Creates a binary file of the workspace from base64 (an image pasted in a Markdown document,
+/// issue #74): never replaces a file, 8 MB at most.
+#[tauri::command]
+pub async fn files_create_base64(root: String, path: String, data: String) -> Result<(), Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data.as_bytes())
+            .map_err(|e| {
+                Error::new(ErrorCode::InvalidData)
+                    .subject(path.clone())
+                    .detail(e)
+            })?;
+        if bytes.len() as u64 > MAX_BINARY {
+            return Err(Error::new(ErrorCode::InvalidData)
+                .subject(path)
+                .detail("file too large"));
+        }
+        baku_core::files::create_file_bytes(Path::new(&root), &path, &bytes)
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// Runs a generator of the workspace host on a file (path relative to the workspace root).
 /// `root` is the workspace root, where the tab's host runs.
 fn generate(

@@ -375,7 +375,7 @@ function Appearance() {
             <input
               type="color"
               aria-label={t('settings.accentCustom')}
-              value={s.accent || readVar('--accent') || '#9b7bea'}
+              value={s.accent || readVar('--accent')}
               onChange={(e) => s.set({ accent: e.target.value })}
             />
             <Plus size={12} />

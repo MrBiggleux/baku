@@ -396,6 +396,12 @@ fn relative_of(root: &Path, path: &Path) -> String {
 /// Creates a file with its content (a template of the "New file" dialog), and its missing
 /// parent folders (an Angular component goes in its own folder). Never replaces a file.
 pub fn create_file(root: &Path, relative: &str, text: &str) -> Result<(), Error> {
+    create_file_bytes(root, relative, text.as_bytes())
+}
+
+/// Creates a file with binary content (an image pasted in a Markdown document, issue #74), and
+/// its missing parent folders. Never replaces a file.
+pub fn create_file_bytes(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), Error> {
     let path = resolve_new(root, relative)?;
     let io = |e: std::io::Error| Error::from(e).subject(relative);
     if let Some(parent) = path.parent() {
@@ -408,7 +414,7 @@ pub fn create_file(root: &Path, relative: &str, text: &str) -> Result<(), Error>
             io(e)
         }
     })?;
-    file.write_all(text.as_bytes()).map_err(io)
+    file.write_all(bytes).map_err(io)
 }
 
 /// Creates a folder (and its missing parents).

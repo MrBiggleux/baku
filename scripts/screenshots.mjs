@@ -1320,6 +1320,110 @@ scenarios.confluence = async () => {
   }
 };
 
+// Markdown editing (issue #74): a table typed at the end of README.md, aligned by "Format the
+// table", a task list continued by Enter, a link to a missing file underlined, and the
+// preview beside it with the workspace's image (docs/images/overview.png, read in base64).
+scenarios['markdown-editing'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+  await page.getByRole('treeitem', { name: 'README.md', exact: true }).dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.getByRole('radio', { name: 'Côte à côte' }).click();
+  // The workspace's image, read in base64.
+  await page.locator('.md-preview img[src^="data:"]').waitFor({ timeout: 15000 });
+  await page.locator('.monaco-editor .view-lines').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+End');
+  for (const line of [
+    '',
+    '## Status',
+    '',
+    '| Step | Owner | Done |',
+    '|:--|--|:-:|',
+    '| Paging | Ana | yes |',
+    '| Payments with Stripe | Léa | no |',
+  ])
+    await page.keyboard.type(`${line}\n`, { delay: 5 });
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>Markdown : mettre en forme');
+  await page
+    .locator('.palette [role="option"]', { hasText: 'mettre en forme le tableau' })
+    .first()
+    .click();
+  await page.waitForTimeout(400);
+  await page.locator('.monaco-editor .view-lines').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('\n- [x] Orders paging', { delay: 5 });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Read [the spec](docs/spec.md)', { delay: 5 });
+  // Diagnostics (broken link, markdownlint) and the preview follow the typing.
+  await page.locator('.monaco-editor .squiggly-warning').first().waitFor({ timeout: 15000 });
+  await page.keyboard.press('Home');
+  // The focused edit context can scroll the editor's containers sideways: put them back.
+  await page.evaluate(() => {
+    const editor = document.querySelector('.monaco-editor');
+    for (const el of [...editor.querySelectorAll('*')].filter((e) => e.scrollLeft > 0))
+      el.scrollLeft = 0;
+  });
+  await page.waitForTimeout(800);
+  await page
+    .locator('.md-preview')
+    .evaluate((el) => (el.scrollTop = el.querySelector('img')?.offsetTop - 120 || el.scrollHeight));
+  await page.mouse.move(700, 880);
+  await page.waitForTimeout(600);
+  await shot(page, 'markdown-editing-dark');
+  await page.close();
+};
+
+// Jira in daily work (issue #74): the active sprint of the SHOP board by columns, the detail of
+// SHOP-142 with its sub-tasks, linked issues and attachments, the branch's issue in the status
+// bar.
+scenarios['jira-sprint'] = async () => {
+  const page = await integrationsSession('dark');
+  await showView(page, 'Jira · Tickets');
+  await wideRight(page, 820);
+  await chooseInBar(page, 'Tickets ouverts de SHOP', 'Sprint actif');
+  const sprint = page.locator('.plugin-view-item', { hasText: 'Sprint 31' }).first();
+  await sprint.waitFor({ timeout: 10000 });
+  await sprint.click();
+  await page.keyboard.press('ArrowRight');
+  for (const column of ['In Progress', 'In Review']) {
+    await page.locator('.plugin-view-item', { hasText: column }).first().click();
+    await page.keyboard.press('ArrowRight');
+  }
+  await selectItem(page, 'Paginate the orders API', 'Acceptance criteria');
+  await page.locator('.plugin-view-detail', { hasText: 'orders-page2.har' }).waitFor();
+  await page
+    .locator('.plugin-view-detail')
+    .evaluate((el) => (el.scrollTop = el.querySelector('h4')?.offsetTop ?? 0));
+  await page.mouse.move(500, 880);
+  await page.waitForTimeout(500);
+  await shot(page, 'jira-sprint-dark');
+  await page.close();
+};
+
+// Confluence in daily work (issue #74): the page tree of the bound space ENG, the spec of the
+// branch's issue under "Orders API", read in Markdown.
+scenarios['confluence-tree'] = async () => {
+  const page = await integrationsSession('dark');
+  await showView(page, 'Confluence · Pages');
+  await wideRight(page, 820);
+  await chooseInBar(page, 'Recherche', 'Arborescence');
+  const orders = page.locator('.plugin-view-item', { hasText: 'Orders API' }).first();
+  await orders.waitFor({ timeout: 10000 });
+  await orders.click();
+  await page.keyboard.press('ArrowRight');
+  await selectItem(page, 'Orders paging (SHOP-142)', 'SHOP-142');
+  await page.mouse.move(500, 880);
+  await page.waitForTimeout(400);
+  await shot(page, 'confluence-tree-dark');
+  await page.close();
+};
+
 // Code actions (issue #50, simulated Roslyn): `Guid.NewGuid()` selected in Order.Create, then
 // Alt+Enter: quick fixes and refactorings, Roslyn's nested variants listed under their parent;
 // the variant that adds a parameter and updates the call sites opens the preview of its edits

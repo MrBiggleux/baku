@@ -8,9 +8,18 @@
   "license": "MIT",
   "engines": { "baku": ">=0.1.0", "api": "^1.2.0" },
   "main": "main.js",
-  "activationEvents": ["onView:pages", "onCommand:test"],
+  "activationEvents": [
+    "onView:pages",
+    "onCommand:test",
+    "onCommand:openSpec",
+    "onCommand:openPage"
+  ],
   "contributes": {
-    "commands": [{ "id": "test", "title": "%command.test%", "icon": "check" }],
+    "commands": [
+      { "id": "openSpec", "title": "%command.openSpec%", "icon": "file" },
+      { "id": "openPage", "title": "%command.openPage%", "icon": "link" },
+      { "id": "test", "title": "%command.test%", "icon": "check" }
+    ],
     "settings": [
       {
         "key": "sites",
@@ -68,11 +77,22 @@
         "placeholder": "%aiContext.pagesHint%",
         "comment": true
       }
+    ],
+    "editorPatterns": [
+      {
+        "id": "pageLink",
+        "regex": "https?://[\\w.-]+(?::\\d+)?(?:/[\\w.~-]+)*?/(?:spaces/[\\w~.-]+/pages/\\d+|pages/viewpage\\.action\\?pageId=\\d+|display/[\\w~.-]+/[\\w%+.~-]+|x/[\\w-]+)(?:/[\\w%+.~-]*)*",
+        "hover": true,
+        "link": true,
+        "verify": true
+      }
     ]
   },
   "permissions": {
     "network": ["setting:sites.baseUrl"],
+    "workspace": "read",
     "secrets": ["sites.*.token"],
-    "services": ["confluence"]
+    "services": ["confluence"],
+    "decorations": true
   }
 }

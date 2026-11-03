@@ -52,6 +52,7 @@ import {
   setEditorPortLoader,
   type AiEditorPort,
 } from '../lib/ai/editorPort';
+import { withIssueKey } from '../lib/ai/commitKey';
 import { actionPrompt, commitPrompt, systemPrompt } from '../lib/ai/prompts';
 import { MAX_DOCUMENT, type SpecReview } from '../lib/ai/specReview';
 import { runTool, TOOLS, type Place, type ToolDiagnostic, type ToolEnv } from '../lib/ai/tools';
@@ -426,16 +427,26 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         );
         update(tabId, () => ({ manual: [], dismissed: [] }));
         await runTurns(tabId, workspace);
-        // The commit message is handed to Gitsune (copied, ADR 0005).
+        // The commit message is handed to Gitsune (copied, ADR 0005), with the Jira key of the
+        // branch (issue #74).
         if (action === 'commit') {
           const last = [...conversation(tabId).items].reverse().find((i) => i.kind === 'assistant');
-          if (last?.kind === 'assistant' && last.text.trim())
+          if (last?.kind === 'assistant' && last.text.trim()) {
+            const branch = await runGit(tabId, workspace.root, [
+              'rev-parse',
+              '--abbrev-ref',
+              'HEAD',
+            ])
+              .then((r) => (r.code === 0 ? r.output.trim() : null))
+              .catch(() => null);
+            const text = withIssueKey(last.text.trim(), branch);
             setConversation(tabId, (c) =>
               addItem(
                 { ...c, items: c.items.filter((i) => i.id !== last.id) },
-                { kind: 'commit', id: newId('c'), text: last.text.trim() },
+                { kind: 'commit', id: newId('c'), text },
               ),
             );
+          }
         }
       } catch (error) {
         setConversation(tabId, (c) => addItem(c, { kind: 'error', id: newId('e'), error }));

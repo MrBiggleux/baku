@@ -12,6 +12,7 @@
     "onEvent:build.finished",
     "onEvent:tests.finished",
     "onEvent:debug.finished",
+    "onEvent:task.finished",
     "onCommand:test"
   ],
   "contributes": {
@@ -47,6 +48,7 @@
           { "key": "build", "type": "boolean", "title": "%hook.build%", "default": true },
           { "key": "tests", "type": "boolean", "title": "%hook.tests%", "default": false },
           { "key": "debug", "type": "boolean", "title": "%hook.debug%", "default": false },
+          { "key": "tasks", "type": "boolean", "title": "%hook.tasks%", "default": false },
           {
             "key": "failuresOnly",
             "type": "boolean",

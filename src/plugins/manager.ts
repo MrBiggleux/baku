@@ -23,6 +23,7 @@ import type {
 } from '@baku/plugin-api';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
+import { currentEditorContext } from './editorContext';
 import { registerCommands, type Command } from '../lib/commands';
 import { askConfirm } from '../lib/confirm';
 import { useBuild } from '../store/build';
@@ -596,7 +597,8 @@ function syncCommands() {
           text: manifestText(info, c.title, language()),
         }),
       group: (tr: typeof t) => tr('plugins.group'),
-      run: () => runPluginCommand(info.manifest.id, c.id),
+      // The editor's context (issue #74): `{ editor }`, a selection or the line of a TODO.
+      run: () => runPluginCommand(info.manifest.id, c.id, { editor: currentEditorContext() }),
     })),
     // Each view of the plugin: shown in the Plugin views panel.
     ...viewsOf(info, language()).map((v) => ({
