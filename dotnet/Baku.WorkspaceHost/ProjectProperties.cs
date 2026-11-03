@@ -417,6 +417,11 @@ internal static class MsBuildProperties
                 RemoveReference(Root(full), directory, reference);
             foreach (var reference in request.AddReferences ?? [])
                 AddReference(Root(full), directory, reference);
+            // Assembly and COM references (issue #65).
+            foreach (var include in request.RemoveAssemblies ?? [])
+                RemoveAssembly(Root(full), include);
+            foreach (var file in request.AddAssemblies ?? [])
+                AddAssembly(Root(full), directory, file);
             foreach (var (file, root) in roots)
             {
                 if (!root.HasUnsavedChanges)
@@ -545,6 +550,100 @@ internal static class MsBuildProperties
         {
             if (SamePath(Path.GetFullPath(Path.Combine(directory, Native(item.Include))), target))
                 Remove(item);
+        }
+    }
+
+    // ── Assembly and COM references (issue #65) ─────────────────────────────────────────────
+
+    /// <summary>Item types of the assembly and COM references.</summary>
+    private static readonly string[] AssemblyItemTypes = ["Reference", "COMReference", "COMFileReference"];
+
+    /// <summary>Files an assembly reference can point to.</summary>
+    private static readonly string[] AssemblyExtensions = [".dll", ".exe", ".winmd"];
+
+    /// <summary>
+    /// The assembly and COM references of an evaluated project written in the workspace (the
+    /// project or its imports), not those the SDK or MSBuild add; absent when there is none.
+    /// </summary>
+    internal static List<EvaluatedAssembly>? AssemblyReferences(Project project)
+    {
+        var sdk = new SdkFiles(project);
+        var directory = project.DirectoryPath;
+        List<EvaluatedAssembly>? found = null;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var type in AssemblyItemTypes)
+        {
+            foreach (var item in project.GetItems(type))
+            {
+                var file = item.Xml?.ContainingProject.FullPath;
+                if (string.IsNullOrEmpty(file) || sdk.Contains(file) || !seen.Add(item.EvaluatedInclude))
+                    continue;
+                var hint = NonEmpty(item.GetMetadataValue("HintPath"));
+                (found ??= []).Add(new EvaluatedAssembly(
+                    item.EvaluatedInclude,
+                    hint is null ? null : SolutionLoader.Normalize(Path.GetRelativePath(directory, Path.GetFullPath(Path.Combine(directory, Native(hint))))),
+                    type != "Reference",
+                    SamePath(file, project.FullPath)));
+            }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// References an assembly file: <c>&lt;Reference Include="Name"&gt;</c> with its
+    /// <c>HintPath</c> relative to the project (backslashes, as Visual Studio writes it). The
+    /// name is the assembly's own (its metadata), else the file name; a reference of the same
+    /// name gets the new path.
+    /// </summary>
+    private static void AddAssembly(ProjectRootElement root, string directory, string file)
+    {
+        var full = Path.GetFullPath(Path.IsPathRooted(file) ? file : Path.Combine(directory, Native(file)));
+        if (!AssemblyExtensions.Contains(Path.GetExtension(full), StringComparer.OrdinalIgnoreCase))
+            throw new RpcException(RpcErrorCodes.InvalidParams, $"not an assembly: {full}");
+        if (!File.Exists(full))
+            throw new RpcException(RpcErrorCodes.InvalidParams, $"file not found: {full}");
+        var name = AssemblyNameOf(full);
+        var hint = Path.GetRelativePath(directory, full).Replace('/', '\\');
+        var existing = root.Items.FirstOrDefault(i => i.ItemType == "Reference"
+            && string.Equals(SimpleName(i.Include), name, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            var metadata = existing.Metadata.FirstOrDefault(m => m.Name == "HintPath");
+            if (metadata is null)
+                existing.AddMetadata("HintPath", hint);
+            else
+                metadata.Value = hint;
+            return;
+        }
+        root.AddItem("Reference", name, [new KeyValuePair<string, string>("HintPath", hint)]);
+    }
+
+    /// <summary>Removes the assembly or COM references written as <paramref name="include"/>
+    /// (or with its simple name) in the project file.</summary>
+    private static void RemoveAssembly(ProjectRootElement root, string include)
+    {
+        var name = SimpleName(include);
+        foreach (var item in root.Items.Where(i => AssemblyItemTypes.Contains(i.ItemType)).ToList())
+        {
+            if (string.Equals(item.Include.Trim(), include.Trim(), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(SimpleName(item.Include), name, StringComparison.OrdinalIgnoreCase))
+                Remove(item);
+        }
+    }
+
+    /// <summary><c>Newtonsoft.Json, Version=13.0.0.0, Culture=neutral</c> → <c>Newtonsoft.Json</c>.</summary>
+    internal static string SimpleName(string include) => include.Split(',')[0].Trim();
+
+    /// <summary>Name in the assembly's metadata, else the file name without its extension.</summary>
+    private static string AssemblyNameOf(string file)
+    {
+        try
+        {
+            return System.Reflection.AssemblyName.GetAssemblyName(file).Name ?? Path.GetFileNameWithoutExtension(file);
+        }
+        catch (Exception e) when (e is BadImageFormatException or IOException or ArgumentException or System.Security.SecurityException)
+        {
+            return Path.GetFileNameWithoutExtension(file);
         }
     }
 

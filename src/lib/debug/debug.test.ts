@@ -11,11 +11,16 @@ import {
   type Breakpoint,
 } from './breakpoints';
 import {
+  browserUrl,
   hitCondition,
   hitParts,
   launchConfig,
+  profileBlocker,
+  profileOf,
   programOf,
   resolveIn,
+  startupBlocker,
+  startupKind,
   startupOf,
   startupProjects,
 } from './launch';
@@ -88,7 +93,140 @@ describe('startup projects', () => {
       root: '/w/App',
       solution: { configurations: [], nodes: [] },
     };
-    expect(startupProjects(project)).toEqual([{ path: 'App.csproj', name: 'App' }]);
+    expect(startupProjects(project)).toEqual([
+      { path: 'App.csproj', name: 'App', kind: 'unknown' },
+    ]);
+  });
+});
+
+/** A solution of every kind of project (issue #67), as MSBuild evaluates them. */
+const KINDS: Workspace = {
+  ...SHOP,
+  solution: {
+    configurations: ['Debug|Any CPU'],
+    nodes: [
+      'Lib',
+      'Razor.Components',
+      'Web.Api',
+      'Blazor.Server',
+      'Worker',
+      'Legacy.Web',
+      'Console',
+      'Desktop',
+      'Unit.Tests',
+      'Not.Evaluated',
+      'Broken',
+    ].map((name) => ({
+      type: 'project' as const,
+      name,
+      path: `${name}/${name}.csproj`,
+      kind: 'c-sharp' as const,
+    })),
+  },
+};
+
+const testSdk = {
+  name: 'Microsoft.NET.Test.Sdk',
+  version: '17.14.1',
+  central: false,
+  implicit: false,
+};
+
+const KIND_EVALUATIONS: Record<string, EvaluatedProject> = Object.fromEntries(
+  Object.entries({
+    Lib: evaluation({ sdk: 'Microsoft.NET.Sdk', outputType: 'Library' }),
+    'Razor.Components': evaluation({ sdk: 'Microsoft.NET.Sdk.Razor', outputType: 'Library' }),
+    // The web SDK runs whatever OutputType says, even when the file leaves it out.
+    'Web.Api': evaluation({ sdk: 'Microsoft.NET.Sdk.Web', outputType: 'Exe' }),
+    'Blazor.Server': evaluation({ sdk: 'Microsoft.NET.Sdk.Web' }),
+    Worker: evaluation({ sdk: 'Microsoft.NET.Sdk.Worker', outputType: 'Exe' }),
+    'Legacy.Web': evaluation({
+      outputType: 'Library',
+      projectTypeGuids:
+        '{349C5851-65DF-11DA-9384-00065B846F21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}',
+    }),
+    Console: evaluation({ sdk: 'Microsoft.NET.Sdk', outputType: 'Exe' }),
+    Desktop: evaluation({ sdk: 'Microsoft.NET.Sdk', outputType: 'WinExe' }),
+    'Unit.Tests': evaluation({
+      sdk: 'Microsoft.NET.Sdk',
+      outputType: 'Exe',
+      packageReferences: [testSdk],
+    }),
+    Broken: evaluation({ error: 'The SDK Microsoft.NET.Sdk.Web was not found.' }),
+  }).map(([name, value]) => [`${name}/${name}.csproj`, value]),
+);
+
+describe('web projects as startup projects (issue #67)', () => {
+  it('lists web, worker, legacy web, executables, then tests and the unknown', () => {
+    const projects = startupProjects(KINDS, KIND_EVALUATIONS);
+    expect(projects.map((p) => [p.name, p.kind])).toEqual([
+      ['Web.Api', 'web'],
+      ['Blazor.Server', 'web'],
+      ['Worker', 'worker'],
+      ['Legacy.Web', 'legacy-web'],
+      ['Console', 'app'],
+      ['Desktop', 'app'],
+      ['Unit.Tests', 'test'],
+      ['Not.Evaluated', 'unknown'],
+      ['Broken', 'unknown'],
+    ]);
+    expect(startupOf(projects, null)?.name).toBe('Web.Api');
+  });
+
+  it('never chooses a legacy web application or a test project by default', () => {
+    const legacyFirst = startupProjects(
+      { ...KINDS, solution: { ...KINDS.solution, nodes: KINDS.solution.nodes.slice(5) } },
+      KIND_EVALUATIONS,
+    );
+    expect(legacyFirst[0].kind).toBe('legacy-web');
+    expect(startupOf(legacyFirst, null)?.name).toBe('Console');
+    const only = legacyFirst.filter((p) => p.kind === 'legacy-web' || p.kind === 'test');
+    expect(startupOf(only, null)?.name).toBe('Legacy.Web');
+  });
+
+  it('tells why a legacy web application is not started', () => {
+    const legacy = { path: 'L.csproj', name: 'L', kind: 'legacy-web' as const };
+    expect(startupBlocker(legacy, false)).toBe('needs-windows');
+    expect(startupBlocker(legacy, true)).toBe('iis-express');
+    expect(startupBlocker({ ...legacy, kind: 'web' }, false)).toBeNull();
+    expect(startupKind(undefined)).toBe('unknown');
+    expect(startupKind(evaluation({ outputType: 'Module' }))).toBeNull();
+  });
+
+  it('offers the IIS Express profiles without launching them, and opens the browser', () => {
+    const base: LaunchProfile = {
+      name: 'https',
+      commandName: 'Project',
+      environmentVariables: {},
+      applicationUrl: 'https://localhost:7043;http://localhost:5043',
+      launchBrowser: true,
+      launchUrl: 'swagger',
+    };
+    const iis: LaunchProfile = { ...base, name: 'IIS Express', commandName: 'IISExpress' };
+    const docker: LaunchProfile = { ...base, name: 'Docker', commandName: 'Docker' };
+    expect(profileBlocker(base, false)).toBeNull();
+    expect(profileBlocker(iis, false)).toBe('needs-windows');
+    expect(profileBlocker(iis, true)).toBe('iis-express');
+    expect(profileBlocker(docker, true)).toBe('unsupported');
+    // The chosen profile when Baku launches it, else the first it can.
+    expect(profileOf([iis, base], 'IIS Express')?.name).toBe('https');
+    expect(profileOf([iis, base], null)?.name).toBe('https');
+    expect(profileOf([iis], null)).toBeNull();
+    // `launchUrl` relative to the first URL, absolute, absent; wildcard hosts; no browser.
+    expect(browserUrl(base)).toBe('https://localhost:7043/swagger');
+    expect(browserUrl({ ...base, launchUrl: 'http://localhost:9000/x' })).toBe(
+      'http://localhost:9000/x',
+    );
+    expect(browserUrl({ ...base, launchUrl: undefined, applicationUrl: 'http://*:5000/' })).toBe(
+      'http://localhost:5000/',
+    );
+    expect(
+      browserUrl({ ...base, environmentVariables: { ASPNETCORE_URLS: 'http://+:8080' } }),
+    ).toBe('http://localhost:8080/swagger');
+    expect(browserUrl({ ...base, launchBrowser: false })).toBeNull();
+    expect(browserUrl({ ...base, applicationUrl: undefined })).toBeNull();
+    expect(browserUrl(iis)).toBeNull();
+    expect(browserUrl(null)).toBeNull();
   });
 });
 

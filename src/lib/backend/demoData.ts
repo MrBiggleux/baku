@@ -169,6 +169,9 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj',
       'tests/Contoso.Shop.Tests/OrderTests.cs',
       'tests/Contoso.Shop.Tests/Products/ProductTests.cs',
+      // Vendor assemblies without a NuGet package: references by HintPath (issue #65).
+      'lib/Contoso.Legacy.Pricing.dll',
+      'lib/Northwind.Barcodes.dll',
       // Resources, appsettings and nested files (issues #61, #62, demoResources.ts).
       ...DEMO_RESOURCE_FILES['/demo/contoso-shop'],
     ].map((path) => ({ path })),

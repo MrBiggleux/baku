@@ -147,6 +147,9 @@ export function netfxEvaluations(): Record<string, EvaluatedProject> {
   return Object.fromEntries(
     [
       project(WEB, {
+        // ASP.NET web application, C# (issue #67: listed, started by IIS Express).
+        projectTypeGuids:
+          '{349c5851-65df-11da-9384-00065b846f21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}',
         packageReferences: [
           pkg('Microsoft.AspNet.Mvc', '5.3.0'),
           pkg('Microsoft.AspNet.Razor', '3.3.0'),
@@ -156,11 +159,25 @@ export function netfxEvaluations(): Record<string, EvaluatedProject> {
           '../Tailspin.Intranet.Core/Tailspin.Intranet.Core.csproj',
           '../Tailspin.Intranet.Resources/Tailspin.Intranet.Resources.csproj',
         ],
+        // Assembly references (issue #65), as written in WEB_CSPROJ.
+        assemblyReferences: [
+          { include: 'System', com: false, inProject: true },
+          { include: 'System.Web', com: false, inProject: true },
+        ],
         items: { compile: 14, none: 2, content: 38 },
       }),
       project(CORE, {
         packageReferences: [pkg('Newtonsoft.Json', '13.0.3'), pkg('EntityFramework', '6.5.1')],
         projectReferences: ['../Tailspin.Intranet.Contracts/Tailspin.Intranet.Contracts.csproj'],
+        assemblyReferences: [
+          { include: 'System', com: false, inProject: true },
+          {
+            include: 'Newtonsoft.Json',
+            hintPath: '../../packages/Newtonsoft.Json.13.0.3/lib/net45/Newtonsoft.Json.dll',
+            com: false,
+            inProject: true,
+          },
+        ],
       }),
       project(RESOURCES),
       project(CONTRACTS, { sdk: 'Microsoft.NET.Sdk', langVersion: 'latest' }),

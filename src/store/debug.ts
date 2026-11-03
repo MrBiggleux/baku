@@ -17,6 +17,11 @@
 // takes the focus. When it stops, the threads and the stack of the stopped thread are read, the
 // top frame of the user's code is selected and shown in the editor (src/editor/debug.ts).
 //
+// Web projects (issue #67): a launch profile that opens the browser opens its page once the
+// server answers; a legacy ASP.NET application (IIS Express) is listed but not started. Attach
+// to a process: .NET processes under netcoredbg, Node.js ones under js-debug; the picker's view
+// (my processes or all, sorting, widths) is saved with the choices.
+//
 // The tests store debugs Vitest and Jest runs through `launchTests` (issue #47, registered
 // with lib/tests/debug.ts): the runner's command as a `pwa-node` launch, its output in the
 // test run's own channel rather than a "Debug" one.
@@ -44,14 +49,18 @@ import {
   type LaunchKey,
 } from '../lib/debug/configurations';
 import {
+  browserUrl,
   buildConfiguration,
   folderOf,
-  launchable,
   launchConfig,
+  onWindows,
+  profileOf,
   programOf,
+  startupBlocker,
   startupOf,
   startupProjects,
 } from '../lib/debug/launch';
+import { DEFAULT_PROCESS_VIEW, validProcessView, type ProcessView } from '../lib/debug/processes';
 import { toWorkspacePath } from '../lib/diagnostics';
 import { absolutePath } from '../lib/editorActions';
 import { openLocation } from '../lib/navigation';
@@ -168,6 +177,8 @@ interface DebugState {
   watches: Record<string, string[]>;
   /** Tab whose "attach to a process" dialog is open. */
   attachTab: string | null;
+  /** What the "attach to a process" table shows (saved). */
+  attachView: ProcessView;
 
   /** F5: starts what is chosen for the workspace, or continues the paused program. */
   start(tabId: string): Promise<void>;
@@ -205,6 +216,7 @@ interface DebugState {
   setChoice(workspace: string, choice: Partial<DebugChoice>): void;
   setWatches(workspace: string, watches: string[]): void;
   showAttach(tabId: string | null): void;
+  setAttachView(change: Partial<ProcessView>): void;
   /** Sends the breakpoints changed since the last time to the sessions of a tab. */
   sync(tabId: string): void;
 }
@@ -370,7 +382,7 @@ async function dotnetConfig(
   workspace: Workspace,
   projectPath: string,
   profileName: string | null | undefined,
-): Promise<{ config: DebugConfig; cwd: string }> {
+): Promise<{ config: DebugConfig; cwd: string; browser: string | null }> {
   const projectFile = joinPath(workspace.root, projectPath);
   const configuration = buildConfiguration(
     configurationOf(useBuild.getState().tabs[tabId], workspace),
@@ -396,8 +408,7 @@ async function dotnetConfig(
     .pop()!
     .replace(/\.\w+proj$/i, '');
   if (!program) throw failure ?? { code: 'not-found', subject: `${name} (TargetPath)` };
-  const profiles = (await backend.launchProfiles(projectFile)).filter(launchable);
-  const profile = profiles.find((p) => p.name === profileName) ?? profiles[0] ?? null;
+  const profile = profileOf(await backend.launchProfiles(projectFile), profileName);
   const base = launchConfig(projectFile, program, profile);
   return {
     config: {
@@ -407,6 +418,7 @@ async function dotnetConfig(
       ...breakpointsConfig(workspace, 'dotnet'),
     },
     cwd: base.cwd ?? folderOf(projectFile),
+    browser: browserUrl(profile),
   };
 }
 
@@ -581,14 +593,17 @@ export const useDebug = create<DebugState>()(
         if (!session) return;
         remove(tabId, session.id);
         if (!session.parentId) {
-          print(
-            tabId,
-            'info',
+          const ended =
             event.exitCode === undefined
               ? t('debug.console.ended', { name: session.name })
-              : t('debug.console.exited', { name: session.name, code: event.exitCode }),
-          );
+              : t('debug.console.exited', { name: session.name, code: event.exitCode });
+          print(tabId, 'info', ended);
           if (event.error) notify.error(t('debug.failed'), event.error);
+          // Notification centre (issue #68): the end of a debug session.
+          else
+            notify.event('info', ended, {
+              action: { label: t('ui.notifications.actions.debugConsole'), panel: 'debugConsole' },
+            });
           // The rest of its compound goes with it.
           if (session.group && session.stopAll)
             for (const other of sessionsOf(tabId))
@@ -813,6 +828,20 @@ export const useDebug = create<DebugState>()(
         void backend.debugStop(session.id).catch(() => {});
       }
 
+      /**
+       * The page of a launch profile (`launchBrowser`), opened in the system's browser once the
+       * server answers, while its session still runs.
+       */
+      function openWhenServing(tabId: string, sessionId: string, url: string) {
+        void backend
+          .debugWaitServer(url)
+          .then(() => {
+            const session = sessionIn(tabId, sessionId);
+            if (session && session.status !== 'stopping') return backend.openUrl(url);
+          })
+          .catch(() => {});
+      }
+
       /** The startup project of the tab, built first. */
       async function startStartup(tabId: string) {
         const tab = tabOf(tabId);
@@ -822,6 +851,11 @@ export const useDebug = create<DebugState>()(
         const project = startupOf(projects, choice.project);
         if (!workspace || !project) {
           notify.info(t('debug.noProject'));
+          return;
+        }
+        const blocker = startupBlocker(project, onWindows());
+        if (blocker) {
+          notify.info(t('debug.blocked', { name: project.name }), t(`debug.blockers.${blocker}`));
           return;
         }
         const id = newId(tabId);
@@ -856,13 +890,14 @@ export const useDebug = create<DebugState>()(
           }
         }
         try {
-          const { config, cwd } = await dotnetConfig(
+          const { config, cwd, browser } = await dotnetConfig(
             tabId,
             workspace,
             project.path,
             choice.profile,
           );
           patch(tabId, id, () => ({ name: config.name }));
+          if (browser) openWhenServing(tabId, id, browser);
           await launch(tabId, id, config, project.name, cwd, DEBUG_CHANNEL);
         } catch (error) {
           remove(tabId, id);
@@ -966,6 +1001,7 @@ export const useDebug = create<DebugState>()(
         choices: {},
         watches: {},
         attachTab: null,
+        attachView: DEFAULT_PROCESS_VIEW,
 
         async start(tabId) {
           listen();
@@ -998,12 +1034,14 @@ export const useDebug = create<DebugState>()(
           listen();
           const workspace = tabOf(tabId)?.workspace;
           if (!workspace || sessionsOf(tabId).length) return;
+          // Node.js under js-debug (its inspector opened by the pid), anything else netcoredbg.
+          const type: DebugType = process.kind === 'node' ? 'node' : 'dotnet';
           const id = newId(tabId);
           update(tabId, () => ({
             sessions: [
               newSession({
                 id,
-                type: 'dotnet',
+                type,
                 name: process.name,
                 target: `${process.name} (${process.pid})`,
                 attach: true,
@@ -1020,11 +1058,12 @@ export const useDebug = create<DebugState>()(
             id,
             {
               name: process.name,
-              type: 'dotnet',
+              type,
               request: 'attach',
               processId: process.pid,
               justMyCode: true,
-              ...breakpointsConfig(workspace, 'dotnet'),
+              ...(type === 'node' ? { cwd: workspace.root, workspaceFolder: workspace.root } : {}),
+              ...breakpointsConfig(workspace, type),
             },
             process.name,
             workspace.root,
@@ -1225,13 +1264,19 @@ export const useDebug = create<DebugState>()(
         setWatches: (workspace, watches) =>
           set((s) => ({ watches: { ...s.watches, [workspace]: watches } })),
         showAttach: (attachTab) => set({ attachTab }),
+        setAttachView: (change) =>
+          set((s) => ({ attachView: validProcessView({ ...s.attachView, ...change }) })),
         sync: syncBreakpoints,
       };
     },
     {
       name: 'baku.debug',
       version: 1,
-      partialize: (s) => ({ choices: s.choices, watches: s.watches }),
+      partialize: (s) => ({ choices: s.choices, watches: s.watches, attachView: s.attachView }),
+      merge: (saved, current) => {
+        const own = (saved ?? {}) as Partial<DebugState>;
+        return { ...current, ...own, attachView: validProcessView(own.attachView) };
+      },
     },
   ),
 );

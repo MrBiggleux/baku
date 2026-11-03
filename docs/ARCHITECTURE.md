@@ -13,12 +13,15 @@ src/                 React UI (zustand stores, components, lib)
   lib/editorconfig.ts  `.editorconfig` parser and resolution (templates #55, editor #63)
   lib/textRules.ts   indentation, line ends, save rules, hidden symbols (#63); applied to the
                      Monaco models by src/editor/textRules.ts and index.ts
-  lib/docking.ts     docking model (zones, groups of tabs, pure and generic over panel ids)
+  lib/docking.ts     docking model (zones, groups of tabs, pinned or auto-hide groups, pure and
+                     generic over panel ids)
   lib/panels.ts      Baku panel ids and default layout (DEFAULT_DOCKING)
-  store/layout.ts    docking and zone sizes (persisted: baku.layout, createLayoutStore)
+  store/layout.ts    docking and zone sizes (persisted: baku.layout v2, createLayoutStore), flyout
+                     of an unpinned panel (not saved)
   store/drag.ts      pointer drag and drop (never HTML5 drag and drop: Tauri intercepts it)
-  components/dock/   Dock (zones around the centre slot, tabs, drop guides), PanelsMenu,
-                     panels.tsx (registry: title, icon, component), DockMenu (local menu)
+  components/dock/   Dock (zones around the centre slot, tabs, drop guides), AutoHide (edge
+                     strips and flyouts of unpinned groups, #68), DockParts (pane, zone handle),
+                     PanelsMenu, panels.tsx (registry: title, icon, component), DockMenu
   components/        shared UI kit: Select / Combobox, Menu (ContextMenu), Modal, ConfirmHost,
                      Toasts, NotificationCenter, TooltipLayer (`data-tip`), Splitter,
                      CommandPalette, ui.tsx (Switch, Segmented, Setting, Field, Kbd, Keys…);
@@ -29,7 +32,8 @@ src/                 React UI (zustand stores, components, lib)
                      commands; applied by store/settings.ts (keymap, keyOverrides), given to
                      Monaco by editor/keybindings.ts; Settings › Keymap (KeymapSettings.tsx)
   lib/confirm.ts     askConfirm (promise), shown by components/ConfirmHost.tsx
-  store/toasts.ts    notify, attempt, withProgress; history in store/notifications.ts
+  store/toasts.ts    notify (notify.event: key events with an action, #68), attempt, withProgress;
+                     history in store/notifications.ts, bell (NotificationCenter) in the status bar
   store/updates.ts   update checks (persisted: baku.updates); UI in components/updates/
 crates/baku-core/    Rust engine, no Tauri: workspace, solution parsing, search, tasks
 src-tauri/           Tauri commands, plugins, window; updater.rs (updates from the Bestiaire
@@ -159,9 +163,16 @@ next to an API) joins the workspace of a tab.
   to its own root. A move or paste between two roots is refused (`onDiskAll`).
   The rejected alternative, a `{ rootId, path }` object everywhere, would have changed every
   store key, memoised row prop and engine event for the same result.
-- **Explorer**: Solution view, the attached folders after the solution's nodes (key `d:@<id>`,
-  kind `attached`, icon `folder-shared`); Files view, one root per folder when some are
-  attached (`root:` for the workspace folder, then the attached ones).
+- **Explorer**: the attached folders are roots of both views, in their order (key `d:@<id>`,
+  kind `attached`, icon `folder-shared`, depth 0; issue #66, as Rider): after the solution row
+  in the Solution view (shown when the solution is collapsed too), after the workspace folder in
+  the Files view (`root:`). Their keys are the same in both views, so expanded folders and
+  "reveal" (`revealInExplorer`, no `sln:` to open) carry over.
+- **Empty area of the explorer** (issue #66, `components/explorer/emptyMenu.tsx`): a right click
+  below the rows, or Shift+F10 / the Menu key with no selection (Escape clears it), opens the
+  menu of the view: Solution view, Add (the solution's `addEntries` of `rowMenu.tsx`), Attach
+  folder, Open in the Files view, Collapse all, sort order, Refresh; Files view, New file,
+  pattern, New folder, Paste at the root, Attach folder, Refresh.
 - **Watcher**: one engine watcher per root; an attached folder is watched with the key
   `<tab id>@<folder id>` (no change in `src-tauri/src/watch.rs`), its batches prefixed by
   `store/fsWatch.ts`.
@@ -364,7 +375,7 @@ and project files at once (`crates/baku-core/src/workspace/`); the **.NET worksp
 | `project/evaluate`      | `{ path, configuration?, platform?, targetFramework?, solutionPath? }`                                                                                                          | One evaluated project (below)                                                                                                                                                                                                                                                                        |
 | `project/evaluateMany`  | `{ projects: [same], configuration?, platform?, solutionPath? }`                                                                                                                | `{ projects: [...], durationMs }`, in request order; a failing project has `error` and does not fail the batch                                                                                                                                                                                       |
 | `project/properties`    | `{ path, solutionPath?, names? }`                                                                                                                                               | Properties window (#33): `{ sdkStyle, sdk?, configurations, properties[{ name, value?, raw?, origin: { kind: project \| import \| sdk \| global \| environment \| none, file?, line?, condition? }, configurations? }], projectReferences[{ path, inProject }], packages, packagesConfig, imports }` |
-| `project/setProperties` | `{ path, changes?[{ name, value \| null, configuration?, file? }], addReferences?, removeReferences?, solutionPath? }`                                                          | `{ written, properties }`: written with `ProjectRootElement` (`preserveFormatting`), where the property is defined in the workspace, else in the project file; one configuration in a `'$(Configuration)' == 'X'` group                                                                              |
+| `project/setProperties` | `{ path, changes?[{ name, value \| null, configuration?, file? }], addReferences?, removeReferences?, addAssemblies?, removeAssemblies?, solutionPath? }`                       | `{ written, properties }`: written with `ProjectRootElement` (`preserveFormatting`), where the property is defined in the workspace, else in the project file; one configuration in a `'$(Configuration)' == 'X'` group                                                                              |
 | `solution/edit`         | `{ path, operations[{ op: addProject \| removeProject \| addFolder \| renameFolder \| removeFolder \| move \| addFile \| removeFile, project?, folder?, name?, to?, file? }] }` | The new solution model (as `solution/load`); all or nothing, files on disk never touched (#34)                                                                                                                                                                                                       |
 | `resx/generate`         | `{ path, root }`                                                                                                                                                                | `Designer.cs` of a `.resx` (issue #62): `{ written[], reason? }` (`no-project`, `no-generator`, `unsupported-language`)                                                                                                                                                                              |
 | `settings/generate`     | `{ path, root }`                                                                                                                                                                | `App.config` / `Web.config` and `Settings.Designer.cs` of a `.settings` (issue #62): `{ written[], reason? }`                                                                                                                                                                                        |
@@ -376,9 +387,28 @@ An evaluated project has `sdk`, `targetFramework` (inner evaluation or single ta
 `packageReferences` (`name`, `version` from `VersionOverride`, `Version` or the central
 `PackageVersion`, `central`, `implicit`), `projectReferences`, `items` (Compile / None / Content
 counts; absent for the outer evaluation of a multi-targeted project, where the SDK defines no
-default items), `imports` (files outside the SDK and the NuGet cache) and `durationMs`. Paths
-are relative to the solution directory with `/` separators. Error codes: `-32001` MSBuild not
-found, `-32002` unreadable solution, standard JSON-RPC codes otherwise.
+default items), `imports` (files outside the SDK and the NuGet cache), `assemblyReferences`
+(issue #65: `Reference`, `COMReference` and `COMFileReference` items written in the workspace,
+`{ include, hintPath?, com, inProject }`, absent when there is none; cache format 4) and
+`durationMs`. Paths are relative to the solution directory with `/` separators. Error codes:
+`-32001` MSBuild not found, `-32002` unreadable solution, standard JSON-RPC codes otherwise.
+
+- **References from the explorer** (issue #65): on a project ("Add reference" submenu), its
+  Dependencies node and groups (`components/explorer/referenceMenu.tsx`): "Add NuGet package…"
+  opens the NuGet manager on the project (Browse); "Add project reference…" ticks projects of
+  the solution, refusing with the reason a cycle (`cycleThrough`, over the evaluated
+  `projectReferences`) or target frameworks that cannot serve the project's
+  (`frameworkAccepts`: .NET, .NET Standard and .NET Framework, platform suffixes; unknown
+  frameworks are never refused), `lib/references.ts`, tested; "Add assembly / file reference…"
+  suggests the workspace's `.dll` / `.exe` / `.winmd` files (`findFiles`) or browses for them
+  (`pickFiles(…, 'assembly')`). Both go through `project/setProperties`: `addReferences`, or
+  `addAssemblies` (files, absolute or relative to the project: `<Reference Include="Name">` with
+  the assembly's own name, else the file name, and a `HintPath` relative to the project; a
+  reference of the same name gets the new path); "Remove reference" sends `removeReferences` or
+  `removeAssemblies` (an `include`, matched by full or simple name, COM references too). Then
+  `lib/referenceActions.ts` restores the project (`useNuget.restore`) and evaluates again. Adding
+  COM references (typelibs of the Windows registry) is left to Visual Studio. Windows:
+  `ReferenceHost` (palette commands, lazy `ReferenceDialogs`), `store/referenceDialogs.ts`.
 
 - **Batches**: `project/evaluateMany` uses one `ProjectCollection` and one shared
   `EvaluationContext` per request (imports and SDK resolution parsed once per batch), evaluated
@@ -1036,6 +1066,26 @@ vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debu
   or `bin/<Configuration>/<tfm>/<AssemblyName>.dll`. As `dotnet run`: `applicationUrl` becomes
   `ASPNETCORE_URLS`, the project folder is the working directory, `DOTNET_LAUNCH_PROFILE` is set.
   A failed build asks before launching the last one (as Visual Studio).
+- **Startup projects and web projects** (issue #67, `startupKind`): the SDK decides before the
+  `OutputType` (`Microsoft.NET.Sdk.Web`: MVC, Razor Pages, Blazor Server, Web API;
+  `Microsoft.NET.Sdk.Worker`), then a test project (`Microsoft.NET.Test.Sdk`), then `Exe` /
+  `WinExe`; a library or a Razor class library is left out. A legacy ASP.NET application (the
+  `ProjectTypeGuids` the workspace host now evaluates hold `{349c5851-…}`) is listed with why it
+  is not started (`startupBlocker`: IIS Express needs Windows, and Baku does not launch it yet).
+  Every profile of `launchSettings.json` is offered; IIS Express, Docker… are disabled with the
+  reason (`profileBlocker`). A `Project` profile with `launchBrowser` opens its `launchUrl` (relative
+  to the first URL) with the system's opener once the server accepts connections
+  (`debug_wait_server`, `js::wait_for_server`, three minutes at most).
+- **Attach to a process** (`dap/processes.rs`, `AttachDialog`, `lib/debug/processes.ts`): each
+  process comes with its owner and whether it is the user's (Linux: the effective uid of
+  `/proc/<pid>/status`, names by `getpwuid_r`; macOS: `ps -o uid=,tty=`; Windows: the token's
+  user, `OpenProcessToken` + `LookupAccountSidW`, another user's process unreadable without
+  elevation), its session (Linux: the session id; macOS: the terminal; Windows: the session
+  number of `Win32_Process`), its main window's title (Windows, `Get-Process`) and its kind
+  (.NET, Node.js, other). The table shows "My processes" (all of them when the system could
+  tell none), the debuggable ones by default; sorting, widths and the scope are saved with the
+  debug choices. A .NET process is attached by netcoredbg, a Node.js one by js-debug
+  (`processId`: it opens the inspector); the others are shown but cannot be attached.
 - **Breakpoints** (`src/store/breakpoints.ts`): kept by Baku per workspace path (never in the
   solution), by location (lib/locations.ts) and line; the editor's decorations follow the edits
   and write the moved lines back. Changes while a session runs are sent per file (only the files
@@ -1425,10 +1475,10 @@ shared packages).
 | `src/styles/themes.css`, `src/lib/themes.ts`, `themeName.ts`, `themes.test.ts`                                                                   | Gitsune `ae9906a`, Makeneko `08ae795` (Visual Studio palettes)                              | Baku lavender palettes; `--syn-*` extended to TextMate scopes and `--editor-*` chrome in every palette; no `--source-*`; tests of every variable and of the editor contrasts                                                                           |
 | `src/hooks/useTheme.ts`                                                                                                                          | Gitsune `ae9906a`, Makeneko `08ae795`                                                       | `data-focus`, `data-density`, text size through `backend.setZoom`                                                                                                                                                                                      |
 | `src/styles/app.css` (base rules)                                                                                                                | Gitsune `ae9906a`, Makeneko `08ae795`                                                       | Generic rules only; stronger focus and forced colours from Makeneko                                                                                                                                                                                    |
-| `src/lib/docking.ts`, `docking.test.ts`                                                                                                          | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | Generic over the panel ids (`Docking<P>`, app ids in `lib/panels.ts`); `balanced` / `groupShare` from Makeneko; `closeGroup`, `togglePanel`, `panelShown` and `hidden` fixes from Loginu; no legacy formats                                            |
-| `src/store/layout.ts`, `layout.test.ts`                                                                                                          | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | `createLayoutStore` factory; docking and zone sizes only (Loginu's minimums, no fixed maximum); key `baku.layout` v1; `mergeLayout` instead of the legacy migrations                                                                                   |
+| `src/lib/docking.ts`, `docking.test.ts`                                                                                                          | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | Generic over the panel ids (`Docking<P>`, app ids in `lib/panels.ts`); `balanced` / `groupShare` from Makeneko; `closeGroup`, `togglePanel`, `panelShown` and `hidden` fixes from Loginu; no legacy formats; auto-hide (#68): Baku’s own               |
+| `src/store/layout.ts`, `layout.test.ts`                                                                                                          | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | `createLayoutStore` factory; docking and zone sizes only (Loginu's minimums, no fixed maximum); key `baku.layout` v2 (auto-hide, #68); `mergeLayout` instead of the legacy migrations                                                                  |
 | `src/store/drag.ts`, `src/components/DragGhost.tsx`                                                                                              | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | Makeneko's version (accepts, preview, auto-scroll, hold) with the `panel` and explorer `files` kinds; surfaces without `accepts` take everything; `pointercancel`; CSS fade instead of `motion`                                                        |
-| `src/components/dock/` (`Dock`, `PanelsMenu`, `panels`), `src/styles/dock.css`                                                                   | Loginu `d1cbe0a`, Makeneko `08ae795`                                                        | Centre slot; mounted panes (Makeneko); keyboard tabs, tab menu (Shift+F10) and handles; local `DockMenu` until the UI kit's menu; placeholders; forced colours                                                                                         |
+| `src/components/dock/` (`Dock`, `PanelsMenu`, `panels`), `src/styles/dock.css`                                                                   | Loginu `d1cbe0a`, Makeneko `08ae795`                                                        | Centre slot; mounted panes (Makeneko); keyboard tabs, tab menu (Shift+F10) and handles; local `DockMenu` until the UI kit's menu; placeholders; forced colours; `AutoHide`, `DockParts` (#68)                                                          |
 | `src/components/Select.tsx`, `src/lib/listbox.ts` (+ test)                                                                                       | Gitsune `ae9906a` (identical in Makeneko `08ae795`, Loginu `d1cbe0a`, Inkoi `d5ddf2a`)      | English comments                                                                                                                                                                                                                                       |
 | `src/components/Menu.tsx`, `src/lib/contextMenu.ts`                                                                                              | Inkoi `d5ddf2a` (`src/bestiaire/`), Gitsune `ae9906a`                                       | Keyboard opening and focus return from Inkoi; Gitsune class names; named shortcuts shown for the system; `tip` of an entry (focusable when disabled); `openMenuFrom` can give the focus back elsewhere; `openMenuAbove` (status bar items, #63)        |
 | `src/components/Modal.tsx`, `src/hooks/useModalSize.ts` (+ test)                                                                                 | Inkoi `d5ddf2a`, Loginu `d1cbe0a`, Gitsune `ae9906a`                                        | Focus trap from Inkoi; icon, `modal-body`, maximise and remembered size (`baku.modal.<key>`); translated labels; `aria-labelledby`                                                                                                                     |
@@ -1441,7 +1491,7 @@ shared packages).
 | `src/components/logs/LogSourcesPane.tsx`                                                                                                         | Loginu `6e6cf01` (`src/components/panels/SourcesPanel.tsx`, `StreamList.tsx`)               | One pane of the view; offsets in minutes only; no colour per source; Baku's engine calls                                                                                                                                                               |
 | `src/components/settings/LogSettings.tsx`                                                                                                        | Loginu `6e6cf01` (`src/components/settings/NetworkTab.tsx`)                                 | English; Baku's settings rows; failures coded by the engine; no server mode; the companion's path                                                                                                                                                      |
 | `src/components/logs/CompanionDialog.tsx`                                                                                                        | Loginu `6e6cf01` (`src/components/dotnet/DotnetDialog.tsx`, `panels/ProfilerMenu.tsx`)      | One dialog for the profiler and the SQL capture; Baku's engine; no one-shot commands                                                                                                                                                                   |
-| `src/store/toasts.ts`, `src/store/notifications.ts`, `src/lib/notifications.ts` (+ tests), `src/components/Toasts.tsx`, `NotificationCenter.tsx` | Gitsune `ae9906a`                                                                           | Generic (`source` instead of a repository, no Git progress events, no logs folder); relative times with `Intl`; no OS notifications                                                                                                                    |
+| `src/store/toasts.ts`, `src/store/notifications.ts`, `src/lib/notifications.ts` (+ tests), `src/components/Toasts.tsx`, `NotificationCenter.tsx` | Gitsune `ae9906a`                                                                           | Generic (`source` instead of a repository, no Git progress events, no logs folder); relative times with `Intl`; no OS notifications; #68: `notify.event`, actions, level filters, read marks                                                           |
 | `src/components/Splitter.tsx`                                                                                                                    | Gitsune `ae9906a`, Makeneko `08ae795`                                                       | Size and bounds passed as props (no layout store)                                                                                                                                                                                                      |
 | `src/components/ColumnResizer.tsx`                                                                                                               | Makeneko `08ae795`, Loginu `d1cbe0a` (fit to content)                                       | Width and saving passed as props; handle on the left or right edge; double click fits the content; keyboard ← → and Enter; `pointercancel`                                                                                                             |
 | `src/components/ui.tsx` (`Switch`, `Segmented`, `Setting`, `Field`, `Spinner`, `Empty`, `Kbd`, `Keys`)                                           | Gitsune `ae9906a`, Makeneko `08ae795` (`Keys`)                                              | Generic controls only; `Segmented` as a radio group                                                                                                                                                                                                    |

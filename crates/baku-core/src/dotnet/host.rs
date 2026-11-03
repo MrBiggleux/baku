@@ -230,7 +230,8 @@ impl HostProcess {
     }
 
     /// Writes properties and project references (`project/setProperties`); `edit` holds
-    /// `changes`, `addReferences`, `removeReferences`. Answers the files written and the
+    /// `changes`, `addReferences`, `removeReferences`, and the assembly references of issue
+    /// #65, `addAssemblies`, `removeAssemblies`. Answers the files written and the
     /// properties evaluated again.
     pub fn set_project_properties(
         &self,
@@ -240,7 +241,13 @@ impl HostProcess {
     ) -> Result<Value, Error> {
         let mut params = json!({ "path": project, "solutionPath": solution_path });
         if let (Some(target), Some(source)) = (params.as_object_mut(), edit.as_object()) {
-            for key in ["changes", "addReferences", "removeReferences"] {
+            for key in [
+                "changes",
+                "addReferences",
+                "removeReferences",
+                "addAssemblies",
+                "removeAssemblies",
+            ] {
                 if let Some(value) = source.get(key) {
                     target.insert(key.to_owned(), value.clone());
                 }

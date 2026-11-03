@@ -1,11 +1,25 @@
-//! Processes of the machine, for "attach to a process" (the picker filters the .NET ones):
-//! `/proc` on Linux (a .NET process maps `libcoreclr.so`), `ps` on macOS, the CIM classes of
-//! PowerShell on Windows (a command line for each process, which `tasklist` does not give).
-//! Baku itself and the debug adapters are left out.
+//! Processes of the machine, for "attach to a process" (issues #42, #67): `/proc` on Linux (a
+//! .NET process maps `libcoreclr.so`), `ps` on macOS, the CIM classes of PowerShell on Windows
+//! (a command line and a session for each process, which `tasklist` does not give quickly) with
+//! the owner read from each process's token. Each process says who runs it and whether it is
+//! the user's own, so that the picker shows "My processes" by default. Baku itself and the
+//! debug adapters are left out.
 
 use serde::Serialize;
 
 use crate::Error;
+
+/// What a process runs, for the debugger that can attach to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ProcessKind {
+    /// `dotnet` itself, a `.dll` started by it, or (Linux) a process that loaded the CoreCLR
+    /// (an apphost): netcoredbg.
+    Dotnet,
+    /// Node.js: js-debug.
+    Node,
+    Other,
+}
 
 /// A process the debugger can attach to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -16,9 +30,17 @@ pub struct ProcessInfo {
     pub name: String,
     /// Whole command line, when the system gives it.
     pub command_line: String,
-    /// A .NET process: `dotnet` itself, a `.dll` started by it, or (Linux) a process that loaded
-    /// the CoreCLR (an apphost).
-    pub dotnet: bool,
+    /// Title of its main window (Windows); empty elsewhere or without a window.
+    pub title: String,
+    /// Who runs it: `DOMAIN\name` on Windows, the login name elsewhere (the uid when it has
+    /// none); empty when the system does not tell (another user's process).
+    pub user: String,
+    /// Run by the user running Baku.
+    pub mine: bool,
+    /// Windows: the session number (0 for the services); Linux: the session id; macOS: the
+    /// terminal (`ttys001`). Empty when there is none.
+    pub session: String,
+    pub kind: ProcessKind,
 }
 
 /// Is a process .NET, from its name and command line (`dotnet App.dll`, `App.dll`)?
@@ -31,6 +53,27 @@ pub fn looks_dotnet(name: &str, command_line: &str) -> bool {
             .any(|arg| arg.trim_matches('"').to_ascii_lowercase().ends_with(".dll"))
 }
 
+/// Is a process Node.js, from its name or its program (`/usr/bin/node server.js`)?
+pub fn looks_node(name: &str, command_line: &str) -> bool {
+    let is_node = |program: &str| {
+        let program = program.trim_matches('"').to_ascii_lowercase();
+        let file = program.rsplit(['/', '\\']).next().unwrap_or(&program);
+        matches!(file, "node" | "node.exe" | "nodejs")
+    };
+    is_node(name) || command_line.split_whitespace().next().is_some_and(is_node)
+}
+
+/// Kind of a process; `coreclr`: it loaded the CoreCLR (Linux).
+pub fn kind_of(name: &str, command_line: &str, coreclr: bool) -> ProcessKind {
+    if coreclr || looks_dotnet(name, command_line) {
+        ProcessKind::Dotnet
+    } else if looks_node(name, command_line) {
+        ProcessKind::Node
+    } else {
+        ProcessKind::Other
+    }
+}
+
 /// Processes left out of the picker: Baku, the debug adapters, the system's own process 0.
 fn hidden(info: &ProcessInfo) -> bool {
     let name = info.name.to_ascii_lowercase();
@@ -40,22 +83,88 @@ fn hidden(info: &ProcessInfo) -> bool {
         || name.starts_with("vsdbg")
 }
 
-/// Processes of the machine, by name then pid.
+/// Processes of the machine, by name then pid (the picker sorts them again).
 pub fn list() -> Result<Vec<ProcessInfo>, Error> {
     let mut list = platform_list()?;
     list.retain(|p| !hidden(p));
     list.sort_by(|a, b| {
-        b.dotnet
-            .cmp(&a.dotnet)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        a.name
+            .to_lowercase()
+            .cmp(&b.name.to_lowercase())
             .then(a.pid.cmp(&b.pid))
     });
     Ok(list)
 }
 
+/// Login names of user ids, each looked up once (`getpwuid_r`; the uid itself without one).
+#[cfg(unix)]
+#[derive(Default)]
+struct UserNames(std::collections::HashMap<u32, String>);
+
+#[cfg(unix)]
+impl UserNames {
+    fn of(&mut self, uid: u32) -> String {
+        self.0
+            .entry(uid)
+            .or_insert_with(|| {
+                let mut buffer = vec![0 as libc::c_char; 4096];
+                // SAFETY: `passwd` is plain data filled by `getpwuid_r`, whose strings point into
+                // `buffer`, read before it is dropped.
+                unsafe {
+                    let mut entry: libc::passwd = std::mem::zeroed();
+                    let mut found: *mut libc::passwd = std::ptr::null_mut();
+                    let code = libc::getpwuid_r(
+                        uid,
+                        &mut entry,
+                        buffer.as_mut_ptr(),
+                        buffer.len(),
+                        &mut found,
+                    );
+                    if code == 0 && !found.is_null() && !entry.pw_name.is_null() {
+                        std::ffi::CStr::from_ptr(entry.pw_name)
+                            .to_string_lossy()
+                            .into_owned()
+                    } else {
+                        uid.to_string()
+                    }
+                }
+            })
+            .clone()
+    }
+}
+
+/// Effective user id of the process running Baku.
+#[cfg(unix)]
+fn own_uid() -> u32 {
+    // SAFETY: `geteuid` cannot fail.
+    unsafe { libc::geteuid() }
+}
+
+/// Effective uid of a `/proc/<pid>/status` (`Uid:` real, effective, saved, file system).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn status_uid(status: &str) -> Option<u32> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("Uid:"))?
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
+}
+
+/// Session id of a `/proc/<pid>/stat`: the 6th field, counted after the command name in
+/// parentheses (which may hold spaces).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn stat_session(stat: &str) -> Option<u32> {
+    let (_, rest) = stat.rsplit_once(')')?;
+    rest.split_whitespace().nth(3)?.parse().ok()
+}
+
 #[cfg(target_os = "linux")]
 fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
     use std::io::{BufRead, BufReader};
+    let own = own_uid();
+    let mut names = UserNames::default();
     let mut out = Vec::new();
     for entry in std::fs::read_dir("/proc")?.flatten() {
         let Some(pid) = entry
@@ -84,8 +193,18 @@ fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
         if command_line.is_empty() {
             continue;
         }
-        let dotnet = looks_dotnet(&name, &command_line)
-            || std::fs::File::open(dir.join("maps"))
+        let uid = std::fs::read_to_string(dir.join("status"))
+            .ok()
+            .and_then(|s| status_uid(&s));
+        let session = std::fs::read_to_string(dir.join("stat"))
+            .ok()
+            .and_then(|s| stat_session(&s))
+            .filter(|sid| *sid > 0)
+            .map(|sid| sid.to_string())
+            .unwrap_or_default();
+        // `maps` of another user's process is not readable: only its name and command line.
+        let coreclr = !looks_dotnet(&name, &command_line)
+            && std::fs::File::open(dir.join("maps"))
                 .map(|file| {
                     BufReader::new(file)
                         .lines()
@@ -95,9 +214,13 @@ fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
                 .unwrap_or(false);
         out.push(ProcessInfo {
             pid,
+            kind: kind_of(&name, &command_line, coreclr),
+            user: uid.map(|uid| names.of(uid)).unwrap_or_default(),
+            mine: uid == Some(own),
+            session,
+            title: String::new(),
             name,
             command_line,
-            dotnet,
         });
     }
     Ok(out)
@@ -106,30 +229,52 @@ fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
 #[cfg(target_os = "macos")]
 fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
     let output = std::process::Command::new("ps")
-        .args(["-axww", "-o", "pid=,args="])
+        .args(["-axww", "-o", "pid=,uid=,tty=,args="])
         .output()
         .map_err(|e| Error::new(crate::ErrorCode::Io).subject("ps").detail(e))?;
-    Ok(parse_ps(&String::from_utf8_lossy(&output.stdout)))
+    let own = own_uid();
+    let mut names = UserNames::default();
+    Ok(parse_ps(&String::from_utf8_lossy(&output.stdout))
+        .into_iter()
+        .map(|(uid, mut info)| {
+            info.user = names.of(uid);
+            info.mine = uid == own;
+            info
+        })
+        .collect())
 }
 
-/// Lines of `ps -o pid=,args=`: the pid, then the command line.
+/// Lines of `ps -o pid=,uid=,tty=,args=`: the pid, the effective uid, the terminal (`??`
+/// without), then the command line. The user is filled by the caller from the uid.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-fn parse_ps(text: &str) -> Vec<ProcessInfo> {
+fn parse_ps(text: &str) -> Vec<(u32, ProcessInfo)> {
     text.lines()
         .filter_map(|line| {
-            let line = line.trim_start();
-            let (pid, command_line) = line.split_once(char::is_whitespace)?;
-            let pid = pid.parse().ok()?;
-            let command_line = command_line.trim().to_owned();
+            let mut fields = line.split_whitespace();
+            let pid = fields.next()?.parse().ok()?;
+            let uid = fields.next()?.parse().ok()?;
+            let tty = fields.next()?;
+            let command_line = fields.collect::<Vec<_>>().join(" ");
+            if command_line.is_empty() {
+                return None;
+            }
             let program = command_line.split_whitespace().next().unwrap_or_default();
             let name = program.rsplit('/').next().unwrap_or(program).to_owned();
-            let dotnet = looks_dotnet(&name, &command_line);
-            Some(ProcessInfo {
+            let info = ProcessInfo {
                 pid,
+                kind: kind_of(&name, &command_line, false),
                 name,
                 command_line,
-                dotnet,
-            })
+                title: String::new(),
+                user: String::new(),
+                mine: false,
+                session: if tty.starts_with('?') {
+                    String::new()
+                } else {
+                    tty.to_owned()
+                },
+            };
+            Some((uid, info))
         })
         .collect()
 }
@@ -142,7 +287,9 @@ fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
         "-NonInteractive",
         "-Command",
         "[Console]::OutputEncoding = [Text.Encoding]::UTF8; \
-         Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)`t$($_.Name)`t$($_.CommandLine)\" }",
+         $titles = @{}; \
+         Get-Process | ForEach-Object { if ($_.MainWindowTitle) { $titles[[int]$_.Id] = $_.MainWindowTitle -replace '[\\t\\r\\n]', ' ' } }; \
+         Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)`t$($_.SessionId)`t$($titles[[int]$_.ProcessId])`t$($_.Name)`t$($_.CommandLine)\" }",
     ]);
     crate::dotnet::quiet(&mut command);
     let output = command.output().map_err(|e| {
@@ -150,27 +297,139 @@ fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
             .subject("powershell")
             .detail(e)
     })?;
-    Ok(parse_tabs(&String::from_utf8_lossy(&output.stdout)))
+    let mut owners = owner::Owners::default();
+    let own = owners.of(std::process::id());
+    let mut list = parse_tabs(&String::from_utf8_lossy(&output.stdout));
+    for info in &mut list {
+        if let Some(user) = owners.of(info.pid) {
+            info.mine = own.as_deref() == Some(user.as_str());
+            info.user = user;
+        }
+    }
+    Ok(list)
 }
 
-/// Lines `pid<TAB>name<TAB>command line` (Windows).
+/// Lines `pid<TAB>session<TAB>window title<TAB>name<TAB>command line` (Windows). The owner is
+/// filled by the caller.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn parse_tabs(text: &str) -> Vec<ProcessInfo> {
     text.lines()
         .filter_map(|line| {
-            let mut parts = line.trim_end_matches('\r').splitn(3, '\t');
+            let mut parts = line.trim_end_matches('\r').splitn(5, '\t');
             let pid = parts.next()?.trim().parse().ok()?;
+            let session = parts.next()?.trim().to_owned();
+            let title = parts.next()?.trim().to_owned();
             let name = parts.next()?.trim().to_owned();
             let command_line = parts.next().unwrap_or_default().trim().to_owned();
-            let dotnet = looks_dotnet(&name, &command_line);
+            let kind = kind_of(&name, &command_line, false);
             Some(ProcessInfo {
                 pid,
                 name: name.trim_end_matches(".exe").to_owned(),
                 command_line,
-                dotnet,
+                title,
+                user: String::new(),
+                mine: false,
+                session,
+                kind,
             })
         })
         .collect()
+}
+
+/// Owners of the processes (Windows), from their access token: `DOMAIN\name`, each account
+/// looked up once. Another user's process cannot be opened without elevation: no owner.
+#[cfg(windows)]
+mod owner {
+    use std::collections::HashMap;
+
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::{
+        GetLengthSid, GetTokenInformation, LookupAccountSidW, TokenUser, PSID, SID_NAME_USE,
+        TOKEN_QUERY, TOKEN_USER,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+
+    #[derive(Default)]
+    pub struct Owners {
+        /// Account names by SID (its bytes).
+        names: HashMap<Vec<u8>, String>,
+    }
+
+    impl Owners {
+        pub fn of(&mut self, pid: u32) -> Option<String> {
+            // SAFETY: the handles are checked and closed once; the token's `TOKEN_USER` is read
+            // from a buffer of the size the system asked for, aligned for its pointer, and its
+            // SID is used while that buffer lives.
+            unsafe {
+                let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+                if process.is_null() {
+                    return None;
+                }
+                let mut token: HANDLE = std::ptr::null_mut();
+                let opened = OpenProcessToken(process, TOKEN_QUERY, &mut token) != 0;
+                CloseHandle(process);
+                if !opened {
+                    return None;
+                }
+                let mut length = 0u32;
+                GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut length);
+                let mut buffer = vec![0u64; (length as usize).div_ceil(8).max(1)];
+                let read = GetTokenInformation(
+                    token,
+                    TokenUser,
+                    buffer.as_mut_ptr().cast(),
+                    length,
+                    &mut length,
+                ) != 0;
+                CloseHandle(token);
+                if !read {
+                    return None;
+                }
+                let user = &*buffer.as_ptr().cast::<TOKEN_USER>();
+                let sid = user.User.Sid;
+                let key = std::slice::from_raw_parts(sid as *const u8, GetLengthSid(sid) as usize)
+                    .to_vec();
+                if let Some(name) = self.names.get(&key) {
+                    return Some(name.clone());
+                }
+                let name = account(sid)?;
+                self.names.insert(key, name.clone());
+                Some(name)
+            }
+        }
+    }
+
+    /// `DOMAIN\name` of a SID.
+    fn account(sid: PSID) -> Option<String> {
+        let mut name = [0u16; 256];
+        let mut domain = [0u16; 256];
+        let (mut name_length, mut domain_length) = (name.len() as u32, domain.len() as u32);
+        let mut use_: SID_NAME_USE = 0;
+        // SAFETY: the buffers and their lengths match; the SID is valid (caller).
+        let found = unsafe {
+            LookupAccountSidW(
+                std::ptr::null(),
+                sid,
+                name.as_mut_ptr(),
+                &mut name_length,
+                domain.as_mut_ptr(),
+                &mut domain_length,
+                &mut use_,
+            )
+        } != 0;
+        if !found {
+            return None;
+        }
+        let name = String::from_utf16_lossy(&name[..name_length as usize]);
+        let domain = String::from_utf16_lossy(&domain[..domain_length as usize]);
+        Some(if domain.is_empty() {
+            name
+        } else {
+            format!("{domain}\\{name}")
+        })
+    }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
@@ -183,7 +442,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn recognises_dotnet_processes() {
+    fn recognises_dotnet_and_node_processes() {
         assert!(looks_dotnet("dotnet", "dotnet run"));
         assert!(looks_dotnet("dotnet.exe", ""));
         assert!(looks_dotnet(
@@ -191,24 +450,57 @@ mod tests {
             "/usr/bin/dotnet \"/w/bin/Debug/net8.0/Api.dll\" --urls x"
         ));
         assert!(!looks_dotnet("node", "node server.js"));
+        assert!(looks_node("node", "node server.js"));
+        assert!(looks_node(
+            "MainThread",
+            "/usr/local/bin/node /w/node_modules/.bin/ng serve"
+        ));
+        assert!(looks_node(
+            "node",
+            "\"C:\\Program Files\\nodejs\\node.exe\" server.js"
+        ));
+        assert!(!looks_node("nodemon", "nodemon app.js"));
+        assert_eq!(kind_of("Api", "/w/Api", true), ProcessKind::Dotnet);
+        assert_eq!(kind_of("node", "node a.js", false), ProcessKind::Node);
+        assert_eq!(kind_of("bash", "/bin/bash", false), ProcessKind::Other);
+    }
+
+    #[test]
+    fn reads_the_owner_and_the_session_on_linux() {
+        let status = "Name:\tbash\nUmask:\t0022\nState:\tS (sleeping)\nUid:\t1000\t1001\t1000\t1000\nGid:\t1000\n";
+        assert_eq!(status_uid(status), Some(1001));
+        assert_eq!(status_uid("Name:\tx\n"), None);
+        let stat = "4211 (Contoso Shop) S 1 4211 4100 34817 4211 4194304 0";
+        assert_eq!(stat_session(stat), Some(4100));
+        assert_eq!(stat_session("bad"), None);
     }
 
     #[test]
     fn parses_ps_and_powershell_lines() {
         let ps = parse_ps(
-            "  412 /usr/local/share/dotnet/dotnet /w/bin/Api.dll\n 77 /bin/zsh -l\nbad line\n",
+            "  412   501 ttys001 /usr/local/share/dotnet/dotnet /w/bin/Api.dll\n 77 0 ?? /bin/zsh -l\nbad line\n 9 501 ??\n",
         );
         assert_eq!(ps.len(), 2);
-        assert_eq!(ps[0].pid, 412);
-        assert_eq!(ps[0].name, "dotnet");
-        assert!(ps[0].dotnet);
-        assert_eq!(ps[1].name, "zsh");
-        assert!(!ps[1].dotnet);
-        let windows =
-            parse_tabs("4\tSystem\t\r\n9120\tContoso.Shop.Api.exe\t\"C:\\w\\Api.exe\"\r\n");
+        let (uid, api) = &ps[0];
+        assert_eq!((*uid, api.pid, api.name.as_str()), (501, 412, "dotnet"));
+        assert_eq!(api.kind, ProcessKind::Dotnet);
+        assert_eq!(api.session, "ttys001");
+        assert_eq!(ps[1].1.name, "zsh");
+        assert_eq!(ps[1].1.kind, ProcessKind::Other);
+        assert_eq!(ps[1].1.session, "");
+        let windows = parse_tabs(
+            "4\t0\t\tSystem\t\r\n9120\t1\tContoso Shop - Swagger\tContoso.Shop.Api.exe\t\"C:\\w\\Api.exe\" --urls\thttp://x\r\n",
+        );
         assert_eq!(windows.len(), 2);
         assert_eq!(windows[1].name, "Contoso.Shop.Api");
         assert_eq!(windows[1].pid, 9120);
+        assert_eq!(windows[1].session, "1");
+        assert_eq!(windows[1].title, "Contoso Shop - Swagger");
+        assert_eq!(
+            windows[1].command_line,
+            "\"C:\\w\\Api.exe\" --urls\thttp://x"
+        );
+        assert_eq!(windows[0].session, "0");
     }
 
     #[test]
@@ -216,5 +508,8 @@ mod tests {
         let list = list().unwrap();
         assert!(!list.is_empty());
         assert!(!list.iter().any(|p| p.pid == std::process::id()));
+        // The test runs as its own user: its parent (cargo) is one of "my" processes.
+        #[cfg(unix)]
+        assert!(list.iter().any(|p| p.mine && !p.user.is_empty()));
     }
 }

@@ -6,6 +6,7 @@
  * The solution operations change the demo workspaces in memory.
  */
 import type {
+  EvaluatedAssembly,
   NewProjectSpec,
   ProjectEdit,
   ProjectEditResult,
@@ -199,6 +200,71 @@ function removeReference(text: string, reference: string): string {
   const next = text.replace(
     /\n[ \t]*<ProjectReference\s+Include="([^"]+)"\s*\/>/g,
     (line, include: string) => (same(include) ? '' : line),
+  );
+  return next.replace(/\n[ \t]*<ItemGroup>\s*<\/ItemGroup>/g, '');
+}
+
+// ── Assembly and COM references (issue #65), as the host's `AddAssembly` / `RemoveAssembly` ──
+
+const ASSEMBLY_ITEM =
+  /\n([ \t]*)<(Reference|COMReference|COMFileReference)\s+Include="([^"]+)"\s*(?:\/>|>([\s\S]*?)<\/\2>)/g;
+const simpleName = (include: string) => include.split(',')[0].trim().toLowerCase();
+
+// Path helpers of lib/explorerTree.ts and lib/references.ts: an engine depends on no module of
+// the "app" chunk (vite.config.ts, scripts/check-bundle.mjs).
+const dirOf = (path: string) => path.split('/').slice(0, -1).join('/');
+function joinPath(dir: string, path: string): string {
+  const parts = dir ? dir.split('/') : [];
+  for (const part of path.replace(/\\/g, '/').split('/'))
+    if (part === '..') parts.pop();
+    else if (part && part !== '.') parts.push(part);
+  return parts.join('/');
+}
+function relativePath(from: string, to: string): string {
+  const a = from ? from.split('/') : [];
+  const b = to.split('/');
+  let same = 0;
+  while (same < a.length && same < b.length - 1 && a[same] === b[same]) same++;
+  return [...a.slice(same).map(() => '..'), ...b.slice(same)].join('/');
+}
+
+/** The assembly and COM references of a project file, as the evaluation reports them. */
+export function demoAssemblies(text: string): EvaluatedAssembly[] {
+  return [...text.matchAll(ASSEMBLY_ITEM)].map((m) => {
+    const hint = /<HintPath>([^<]+)<\/HintPath>/.exec(m[4] ?? '')?.[1];
+    return {
+      include: m[3],
+      ...(hint ? { hintPath: hint.replace(/\\/g, '/') } : {}),
+      com: m[2] !== 'Reference',
+      inProject: true,
+    };
+  });
+}
+
+/** References an assembly file of the workspace (`file` relative to the root). */
+function addAssembly(text: string, project: string, file: string): string {
+  const name = file
+    .split('/')
+    .pop()!
+    .replace(/\.[^.]+$/, '');
+  const hint = relativePath(dirOf(project), file).replace(/\//g, '\\');
+  const without = removeAssembly(text, name);
+  const block = `    <Reference Include="${name}">\n      <HintPath>${hint}</HintPath>\n    </Reference>\n  `;
+  const group = /<ItemGroup>(?:(?!<\/ItemGroup>)[\s\S])*<Reference\s[\s\S]*?(<\/ItemGroup>)/.exec(
+    without,
+  );
+  if (group) {
+    const end = group.index + group[0].length - '</ItemGroup>'.length;
+    return `${without.slice(0, end).replace(/[ \t]*$/, '')}${block}${without.slice(end)}`;
+  }
+  const end = without.lastIndexOf('</Project>');
+  return `${without.slice(0, end)}  <ItemGroup>\n${block}</ItemGroup>\n${without.slice(end)}`;
+}
+
+/** Removes the assembly or COM references of that name (full or simple). */
+function removeAssembly(text: string, include: string): string {
+  const next = text.replace(ASSEMBLY_ITEM, (item, _indent, _type, name: string) =>
+    simpleName(name) === simpleName(include) ? '' : item,
   );
   return next.replace(/\n[ \t]*<ItemGroup>\s*<\/ItemGroup>/g, '');
 }
@@ -406,6 +472,22 @@ export async function demoSetProjectProperties(
   for (const reference of edit.addReferences)
     if (!references(projectText).some((r) => r.toLowerCase() === reference.toLowerCase()))
       projectText = addReference(projectText, reference);
+  for (const include of edit.removeAssemblies ?? [])
+    projectText = removeAssembly(projectText, include);
+  for (const file of edit.addAssemblies ?? []) {
+    // Absolute, or relative to the project directory: the file relative to the root.
+    const path = file.startsWith(`${root}/`)
+      ? file.slice(root.length + 1)
+      : joinPath(dirOf(project), file);
+    const fail = (detail: string) => ({
+      code: 'dotnet-host-failed',
+      subject: 'project/setProperties',
+      detail,
+    });
+    if (!/\.(dll|exe|winmd)$/i.test(path)) throw fail(`not an assembly: ${file}`);
+    if (!DEMO_FILES[root]?.some((f) => f.path === path)) throw fail(`file not found: ${file}`);
+    projectText = addAssembly(projectText, project, path);
+  }
   texts.set(project, projectText);
 
   const written: string[] = [];
@@ -422,15 +504,23 @@ export async function demoSetProjectProperties(
   const frameworks = (value('TargetFrameworks') ?? value('TargetFramework') ?? '')
     .split(';')
     .filter(Boolean);
+  const assemblies = demoAssemblies(projectText);
   patchDemoEvaluation(root, project, {
-    targetFrameworks: frameworks,
-    targetFramework: frameworks.length === 1 ? frameworks[0] : undefined,
+    // Only a change of properties moves them (a reference edit of a legacy project, whose
+    // framework is `TargetFrameworkVersion`, keeps its evaluated framework).
+    ...(edit.changes.length
+      ? {
+          targetFrameworks: frameworks,
+          targetFramework: frameworks.length === 1 ? frameworks[0] : undefined,
+          assemblyName: value('AssemblyName'),
+          rootNamespace: value('RootNamespace'),
+          outputType: value('OutputType'),
+          langVersion: value('LangVersion'),
+          nullable: value('Nullable'),
+        }
+      : {}),
     projectReferences: properties.projectReferences.map((r) => r.path),
-    assemblyName: value('AssemblyName'),
-    rootNamespace: value('RootNamespace'),
-    outputType: value('OutputType'),
-    langVersion: value('LangVersion'),
-    nullable: value('Nullable'),
+    assemblyReferences: assemblies.length ? assemblies : undefined,
   });
   return { written, properties };
 }

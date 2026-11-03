@@ -27,7 +27,9 @@ const DIRECTORY_FILES: [&str; 4] = [
 ];
 
 /// Format of the entries; bump it when `EvaluatedProject` changes meaning.
-const FORMAT: u32 = 3;
+/// 4: `projectTypeGuids` (legacy web applications among the startup projects, issue #67).
+/// 5: assembly and COM references (issue #65); both 4s existed apart, hence a fresh number.
+const FORMAT: u32 = 5;
 
 /// What an evaluation depends on besides files.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettings } from './settings';
-import { useNotifications } from './notifications';
+import { panelShown } from '../lib/docking';
+import { useLayout } from './layout';
+import { runNotificationAction, useNotifications } from './notifications';
 import { attempt, notify, progressStep, useToasts, withProgress } from './toasts';
 
 beforeEach(() => {
@@ -69,5 +71,38 @@ describe('toasts', () => {
       title: 'Restore: failed',
       detail: 'offline',
     });
+  });
+
+  it('keep the key events in the history, with a toast only when asked', () => {
+    notify.event('success', 'Build succeeded', {
+      detail: '0 error(s)',
+      source: 'Api',
+      action: { label: 'Show the output', panel: 'output' },
+    });
+    expect(useToasts.getState().toasts).toEqual([]);
+    expect(useNotifications.getState().items[0]).toMatchObject({
+      kind: 'success',
+      title: 'Build succeeded',
+      source: 'Api',
+      action: { panel: 'output' },
+    });
+    notify.event('error', 'AI request failed', {
+      error: { code: 'not-found', subject: 'model' },
+      toast: true,
+      action: { label: 'Show the Error List', panel: 'errors' },
+    });
+    const [entry] = useNotifications.getState().items;
+    expect(entry).toMatchObject({ kind: 'error', code: 'not-found' });
+    expect(entry.detail).toContain('model');
+    const [toast] = useToasts.getState().toasts;
+    expect(toast).toMatchObject({ kind: 'error', title: 'AI request failed' });
+    // The button of the toast and of the entry shows the panel.
+    useLayout.getState().resetLayout();
+    toast.action?.run();
+    expect(panelShown(useLayout.getState().docking, 'errors')).toBe(true);
+    useLayout.getState().resetLayout();
+    runNotificationAction(entry.action!);
+    expect(panelShown(useLayout.getState().docking, 'errors')).toBe(true);
+    useLayout.getState().resetLayout();
   });
 });

@@ -237,10 +237,10 @@ export interface Backend {
   /** Writes a `.sln` again as a `.slnx` next to it; answers the new path (`already-exists`). */
   migrateSolution(tabId: string, solutionPath: string): Promise<string>;
   /**
-   * Asks for files with the system dialog, from `root` (`project`: project files only);
-   * absolute paths, `null` when cancelled (always in demo mode).
+   * Asks for files with the system dialog, from `root` (`project`: project files only,
+   * `assembly`: `.dll` / `.exe`); absolute paths, `null` when cancelled (always in demo mode).
    */
-  pickFiles(root: string, kind: 'project' | 'any'): Promise<string[] | null>;
+  pickFiles(root: string, kind: 'project' | 'assembly' | 'any'): Promise<string[] | null>;
   /**
    * Watches the workspace of a main tab (issues #14, #16): changes on disk come through
    * `onFsEvent`, in batches (300 ms of quiet, 2 s at most). No effect if the tab already
@@ -473,8 +473,10 @@ export interface Backend {
   ): Promise<{ breakpoints: DapBreakpoint[] }>;
   /** Launch profiles of a project (absolute path of its project file). */
   launchProfiles(project: string): Promise<LaunchProfile[]>;
-  /** Processes of the machine, .NET ones first, for "attach to a process". */
+  /** Processes of the machine (owner, session, kind), for "attach to a process". */
   listProcesses(): Promise<ProcessInfo[]>;
+  /** Waits until a web server answers (`timeout` after three minutes), then resolves. */
+  debugWaitServer(url: string): Promise<void>;
   /** Launch configurations of a workspace (`.baku/launch.json`; empty when absent). */
   readLaunchConfigurations(root: string): Promise<LaunchFile>;
   writeLaunchConfigurations(root: string, file: LaunchFile): Promise<void>;

@@ -5,6 +5,7 @@ import { fr as logs } from './logs';
 import { fr as logSources } from './logSources';
 import { fr as resources } from './resources';
 import { fr as patterns } from './patterns';
+import { fr as notifications } from './notifications';
 import { fr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -148,7 +149,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Dépendances (MSBuild)' },
         {
           type: 'p',
-          text: 'Les projets s’affichent tout de suite ; un instant plus tard, MSBuild (celui du **SDK .NET** installé) les évalue en arrière-plan. Chaque projet C#, F# ou Visual Basic déplié montre alors un nœud **Dépendances** : ses **frameworks**, ses **paquets** NuGet avec leur version (y compris celles de `Directory.Packages.props`) et les **projets** qu’il référence. Le framework cible s’affiche aussi, discret, après le nom du projet.',
+          text: 'Les projets s’affichent tout de suite ; un instant plus tard, MSBuild (celui du **SDK .NET** installé) les évalue en arrière-plan. Chaque projet C#, F# ou Visual Basic déplié montre alors un nœud **Dépendances** : ses **frameworks**, ses **paquets** NuGet avec leur version (y compris celles de `Directory.Packages.props`) les **projets** qu’il référence et ses **assemblys** (fichiers `.dll` et références COM des projets classiques). Le framework cible s’affiche aussi, discret, après le nom du projet.',
         },
         {
           type: 'tip',
@@ -167,7 +168,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            'Dans la vue **Solution**, les dossiers attachés suivent les projets, avec leur propre icône ; dans la vue **Fichiers**, chaque dossier est une racine, celui de l’espace de travail en premier.',
+            'Chaque dossier attaché est une **racine** de l’explorateur, avec sa propre icône, dans l’ordre où il a été attaché : à côté de la solution dans la vue **Solution**, à côté du dossier de l’espace de travail dans la vue **Fichiers**. Chacun garde ses dossiers dépliés, et révéler un de ses fichiers le déplie.',
             'Tout y fonctionne comme ailleurs : ouvrir et enregistrer les fichiers (l’infobulle d’un onglet donne le nom du dossier), suivi du disque, [recherche](#search) (résultats après ceux de l’espace de travail, ou limitée au dossier par **Rechercher dans le dossier**), scripts npm de ses `package.json` dans les [tâches](#tasks), **Ouvrir dans le terminal**, liens de l’aperçu Markdown.',
             '**Renommer l’étiquette** ({key:renameFile}) change le nom affiché, pas celui du dossier ; **Détacher le dossier** le retire de l’espace de travail sans rien supprimer sur le disque.',
           ],
@@ -187,7 +188,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Clic droit : créer, renommer, déplacer' },
         {
           type: 'p',
-          text: 'Un **clic droit** sur une ligne (ou la touche **Menu**, ou **Maj+F10**) ouvre ses actions, selon ce qu’elle est : solution, projet, dossier, fichier ou dépendance. Dans la vue **Fichiers**, un clic droit sur la zone vide agit à la racine.',
+          text: 'Un **clic droit** sur une ligne (ou la touche **Menu**, ou **Maj+F10**) ouvre ses actions, selon ce qu’elle est : solution, projet, dossier, fichier ou dépendance. Un clic droit sur la **zone vide** sous les lignes (ou **Maj+F10** sans ligne sélectionnée : **Échap** retire la sélection) ouvre le menu de la vue. Vue **Solution** : **Ajouter** (nouveau projet, projet existant, dossier de solution), **Attacher un dossier…**, **Ouvrir dans la vue Fichiers**, **Tout replier**, ordre de tri, **Actualiser**. Vue **Fichiers** : **Nouveau fichier…**, **Nouveau dossier**, **Coller** à la racine, **Attacher un dossier…**, **Actualiser**.',
         },
         {
           type: 'list',
@@ -258,7 +259,7 @@ export const fr: HelpContent = {
       summary:
         'Propriétés d’un projet (comme dans Rider), et modification de la solution : projets, dossiers de solution, éléments.',
       keywords:
-        'propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
+        'propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références référence dll assembly hintpath com cycle solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
       blocks: [
         {
           type: 'p',
@@ -281,6 +282,17 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'Enregistrer écrit la valeur là où elle est définie : dans `Directory.Build.props`, elle change pour tous les projets en dessous. Le bouton **Écrire dans le projet** la garde pour ce projet seul. Les fichiers gardent leur mise en forme et leurs commentaires ; les projets classiques (sans SDK, avec `packages.config`) se modifient aussi.',
+        },
+        { type: 'h', text: 'Références' },
+        {
+          type: 'list',
+          items: [
+            'Clic droit sur un projet, **Ajouter une référence**, ou sur son nœud **Dépendances** ou l’un de ses groupes : **Ajouter un paquet NuGet…** ouvre le [gestionnaire NuGet](#nuget) sur le projet, onglet Parcourir.',
+            '**Ajouter une référence de projet…** : cochez un ou plusieurs projets de la solution. Un projet qui fermerait une dépendance circulaire (la chaîne est indiquée) ou dont les frameworks cibles ne conviennent pas à ceux du projet (`net48` ne peut pas référencer `net8.0`) ne peut pas être coché, avec la raison.',
+            '**Ajouter une référence d’assembly ou de fichier…** : un `.dll` (ou `.exe`, `.winmd`) du dépôt, suggéré pendant la saisie, ou trouvé avec **Parcourir…** ; le projet reçoit une `Reference` avec un `HintPath` relatif à lui. Les références COM des projets classiques s’affichent et se retirent, sans s’ajouter.',
+            '**Retirer la référence** sur un projet ou un assembly référencé, après confirmation ; **Retirer** sur un paquet (voir [NuGet](#nuget)).',
+            'Baku écrit le fichier projet en gardant sa mise en forme, puis restaure les paquets (panneau Sortie) et évalue de nouveau les projets. Dans la palette ({key:commandPalette}) : « Projet : ajouter une référence de projet… », « Projet : ajouter une référence d’assembly… ».',
+          ],
         },
         { type: 'h', text: 'Modifier la solution' },
         {
@@ -619,7 +631,7 @@ export const fr: HelpContent = {
       summary:
         'Explorateur, Recherche, Sortie, Terminal… : des panneaux ancrables autour du centre, à disposer à votre goût.',
       keywords:
-        'panneau panneaux ancrer ancrage disposition zone groupe glisser guides redimensionner replier explorateur recherche structure sortie erreurs terminal tâches réinitialiser',
+        'épingler désépingler masquer automatiquement panneau panneaux ancrer ancrage disposition zone groupe glisser guides redimensionner replier explorateur recherche structure sortie erreurs terminal tâches réinitialiser',
       blocks: [
         {
           type: 'p',
@@ -659,6 +671,16 @@ export const fr: HelpContent = {
             '**Glissez** l’onglet du panneau : des **guides** apparaissent sur les bords de la fenêtre et au centre de chaque groupe.',
             'Lâchez-le sur un guide de bord pour l’ancrer dans cette zone, ou sur un guide de groupe pour l’**ajouter en onglet** ou créer un **nouveau groupe** à gauche, à droite, au-dessus ou en dessous.',
             'Sans glisser : **clic droit** sur l’onglet (ou **Maj+F10**) pour l’ancrer ailleurs, l’afficher à part, le fermer ou replier sa zone.',
+          ],
+        },
+        { type: 'h', text: 'Épingler ou masquer automatiquement' },
+        {
+          type: 'list',
+          items: [
+            'L’**épingle** de l’en-tête d’un groupe le **désépingle**, comme dans Visual Studio : ses onglets se rangent dans une bande au bord de la fenêtre (à gauche, à droite ou en bas) et le centre reprend la place.',
+            'Survolez un onglet de la bande : son panneau glisse par-dessus l’éditeur, et se cache quand le pointeur s’en va. Un **clic** le garde ouvert jusqu’à un clic ou un focus ailleurs.',
+            'Clavier : **Tab** atteint les onglets de la bande, **Entrée** ouvre le panneau et y met le focus, **Échap** le cache et rend le focus là où il était. Les raccourcis et la commande **Afficher le panneau** l’ouvrent de la même façon.',
+            'L’épingle couchée du panneau ouvert (ou **clic droit** sur l’onglet de la bande) le remet à sa place. L’état épinglé est gardé avec la disposition ; avec « réduire les animations », le panneau paraît sans glisser.',
           ],
         },
         { type: 'h', text: 'Redimensionner' },
@@ -875,7 +897,7 @@ export const fr: HelpContent = {
       summary:
         'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg (.NET) et vscode-js-debug (Node.js, Chrome, Edge) ; sessions composées.',
       keywords:
-        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect',
+        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings iis express web asp.net blazor worker utilisateur session démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect',
       blocks: [
         {
           type: 'p',
@@ -885,10 +907,11 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Choisissez le **projet de démarrage** dans la barre de titre (le premier exécutable par défaut, mémorisé par espace de travail) et, s’il en a plusieurs, son **profil de lancement** (`Properties/launchSettings.json` : URL, variables d’environnement, arguments).',
+            'Choisissez le **projet de démarrage** dans la barre de titre (la première application par défaut, mémorisé par espace de travail) : exécutables console et bureau, projets **web** (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), services **worker**, projets de tests. S’il en a plusieurs, choisissez son **profil de lancement** (`Properties/launchSettings.json` : URL, variables d’environnement, arguments). Les profils **IIS Express** sont listés mais pas lancés : Baku exécute le projet lui-même (profils `Project`) ; un profil avec `launchBrowser` ouvre son `launchUrl` dans votre navigateur dès que le serveur répond.',
+            'Une application **ASP.NET** historique (.NET Framework, type de projet application web) est listée aussi, signalée : elle s’exécute dans IIS Express, qui exige Windows et que Baku ne lance pas encore. Déboguez-la en vous attachant à son processus.',
             '**Démarrer le débogage** : {key:debugStart} ou le bouton ▶. Baku génère d’abord le projet ([génération](#build)) ; si elle échoue, il propose de lancer la dernière version générée.',
             'Le programme démarre comme avec `dotnet run` : `applicationUrl` devient `ASPNETCORE_URLS`, le dossier du projet est le dossier de travail. Sa sortie s’affiche dans le canal **Débogage** du panneau Sortie.',
-            '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : choisissez un processus .NET déjà lancé ; l’arrêt du débogage le détache sans le terminer.',
+            '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : un tableau des processus lancés (nom, PID, titre de la fenêtre ou ligne de commande, utilisateur, type, session) qui s’agrandit avec la fenêtre. **Mes processus** par défaut, ou **Tous les processus** ; les processus .NET et Node.js seulement, ou tous ; tapez pour filtrer, cliquez sur un en-tête pour trier, faites glisser un séparateur pour redimensionner. **Entrée** ou un double clic attache netcoredbg (.NET) ou js-debug (Node.js) ; l’arrêt du débogage le détache sans terminer le processus.',
           ],
         },
         { type: 'h', text: 'Node.js, le navigateur et les sessions composées' },
@@ -1020,6 +1043,7 @@ export const fr: HelpContent = {
     integrations,
     patterns,
     whitespace,
+    notifications,
     logs,
     logSources,
     resources,

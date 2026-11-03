@@ -871,6 +871,50 @@ scenarios['debug-js'] = async () => {
   await page.close();
 };
 
+// Attach to a process (issue #67): the table of my debuggable processes, then all the processes
+// of every user, sorted by user, in the maximised dialog.
+scenarios['attach-process'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Attacher à un processus…' }).click();
+  await page.locator('.proc-row[aria-selected]').first().waitFor();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(400);
+  await shot(page, 'attach-process-dark');
+  await page.getByRole('radio', { name: 'Tous les processus' }).click();
+  await page.getByRole('switch', { name: '.NET et Node.js seulement' }).click();
+  await page.getByRole('button', { name: 'Utilisateur', exact: true }).click();
+  await page.getByRole('button', { name: 'Agrandir' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.proc-row', { hasText: 'Fabrikam.Billing.Api' }).click();
+  await page.mouse.move(700, 120);
+  await page.waitForTimeout(300);
+  await shot(page, 'attach-process-all-dark');
+  await page.close();
+};
+
+// Web projects as startup projects (issue #67): the launch profiles of Contoso.Shop.Api (IIS
+// Express listed, not launched), then Tailspin.Intranet's legacy ASP.NET MVC application,
+// marked as needing Windows and IIS Express.
+scenarios['startup-web'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.locator('.debug-profile').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await page.locator('.debug-profile').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'startup-web-profiles-dark');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Nouvel onglet' }).click();
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(2500);
+  await page.locator('.debug-startup').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'startup-web-legacy-dark');
+  await page.close();
+};
+
 // Project properties (issue #33): the Build section of Contoso.Shop.Api, values with their
 // origin (project file, Directory.Build.props, SDK default), per configuration.
 scenarios.properties = async () => {
@@ -2051,6 +2095,172 @@ scenarios.indentation = async () => {
   await page.mouse.move(600, 300);
   await page.waitForTimeout(500);
   await shot(page, 'indentation-settings-dark');
+  await page.close();
+};
+
+// References from the explorer (issue #65): the "Add reference" submenu of a project, the
+// project picker with its refusals (circular dependency, already referenced), the assembly
+// picker with the workspace's suggestions, then the Assemblies group with its menu.
+scenarios.references = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await page.waitForTimeout(1500);
+  await item('Contoso.Shop.Infrastructure').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ajouter une référence' }).hover();
+  await page.waitForTimeout(400);
+  await page.getByRole('menuitem', { name: 'Ajouter une référence de projet…' }).hover();
+  await page.waitForTimeout(300);
+  await shot(page, 'references-menu-dark');
+  await page.getByRole('menuitem', { name: 'Ajouter une référence de projet…' }).click();
+  await page.getByRole('dialog').waitFor();
+  await page
+    .getByText(/Dépendance circulaire/)
+    .first()
+    .waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'references-project-dark');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await item('Contoso.Shop.Infrastructure').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ajouter une référence' }).hover();
+  await page
+    .getByRole('menuitem', { name: 'Ajouter une référence d’assembly ou de fichier…' })
+    .click();
+  await page.getByRole('dialog').waitFor();
+  const field = page.getByRole('dialog').getByRole('combobox');
+  await field.fill('Pricing');
+  await page
+    .getByRole('option', { name: /Contoso\.Legacy\.Pricing\.dll/ })
+    .click({ timeout: 10000 });
+  await field.fill('Barcodes');
+  await page.getByRole('option', { name: /Northwind\.Barcodes\.dll/ }).click({ timeout: 10000 });
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  await shot(page, 'references-assembly-dark');
+  await page.getByRole('button', { name: 'Ajouter 2 références' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1500);
+  await item('Contoso.Shop.Infrastructure').click();
+  await page.waitForTimeout(300);
+  await item('Dépendances').first().click();
+  await item('Assemblys').first().click();
+  await page.waitForTimeout(300);
+  await item('Northwind.Barcodes').click({ button: 'right' });
+  await page.waitForTimeout(400);
+  await shot(page, 'references-explorer-dark');
+  await page.close();
+};
+
+// Attached folders as roots next to the solution (issue #66): the Solution view with the
+// solution and the attached Angular back-office side by side, then the Files view.
+scenarios['attached-roots'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('contoso-ui').click();
+  await item('src').last().click();
+  await item('app').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'attached-roots-solution-dark');
+  await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'attached-roots-files-dark');
+  await page.close();
+};
+
+// Menu of the empty area of the explorer (issue #66): Solution view with its "Add" submenu,
+// then the Files view.
+scenarios['explorer-empty-menu'] = async () => {
+  for (const view of ['solution', 'files']) {
+    const page = await session('dark');
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    if (view === 'files') {
+      await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+      await page.waitForTimeout(300);
+    }
+    const tree = page.getByRole('tree');
+    const box = await tree.boundingBox();
+    await page.mouse.click(box.x + 120, box.y + box.height - 80, { button: 'right' });
+    await page.waitForTimeout(300);
+    if (view === 'solution') {
+      await page.getByRole('menuitem', { name: 'Ajouter', exact: true }).hover();
+      await page.waitForTimeout(400);
+    }
+    await shot(page, `explorer-empty-menu-${view}-dark`);
+    await page.close();
+  }
+};
+
+// Unpinned panels (issue #68): the Explorer group and the bottom group unpinned to the window
+// edges (tab strips), a file in the editor; the build fails and its Error List slides out over
+// the editor.
+scenarios['dock-autohide'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['tests', 'Contoso.Shop.Tests']) await item(name).click();
+  await item('OrderTests.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor({ timeout: 20000 });
+  const unpin = page.getByRole('button', { name: 'Masquer automatiquement (désépingler)' });
+  await unpin.last().click();
+  await unpin.first().click();
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.dock-flyout.open .error-row', { hasText: 'CS0246' }).waitFor({
+    timeout: 15000,
+  });
+  // The toast of the failed build leaves the corner free.
+  await page.evaluate(async () => {
+    const { useToasts } = await import('/src/store/toasts.ts');
+    useToasts.setState({ toasts: [] });
+  });
+  await page.mouse.move(870, 160);
+  await page.waitForTimeout(800);
+  await shot(page, 'dock-autohide-dark');
+  await page.close();
+};
+
+// Notification centre (issue #68): the bell of the status bar with its unread count, the key
+// events of a session (failed build, failed tests, debug session ended, new version) with their
+// level, source, time and action; the error filter.
+scenarios.notifications = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.error-row', { hasText: 'CS0246' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  // Events of the engines the demo does not play by itself: through the app's own `notify`.
+  await page.evaluate(async () => {
+    const { t } = await import('/src/i18n/index.ts');
+    const { notify, useToasts } = await import('/src/store/toasts.ts');
+    notify.event('info', t('debug.console.exited', { name: 'Contoso.Shop.Api', code: 0 }), {
+      action: { label: t('ui.notifications.actions.debugConsole'), panel: 'debugConsole' },
+    });
+    notify.event('error', t('ui.notifications.events.testsFailed'), {
+      detail: Object.entries({ passed: 12, failed: 1, skipped: 2 })
+        .map(([k, count]) => t(`tests.summary.${k}`, { count }))
+        .join(' · '),
+      source: 'Contoso.Shop',
+      action: { label: t('ui.notifications.actions.tests'), panel: 'tests' },
+    });
+    notify.event('info', t('updates.available', { version: '0.4.0' }), {
+      action: { label: t('ui.notifications.actions.update'), command: 'updates.show' },
+    });
+    useToasts.setState({ toasts: [] });
+  });
+  await page.locator('.notification-bell').click();
+  await page.locator('.notifications .notification').first().waitFor();
+  await page.waitForTimeout(500);
+  await page.locator('.notification', { hasText: 'Échec de la génération' }).hover();
+  await page.waitForTimeout(400);
+  await shot(page, 'notifications-dark');
   await page.close();
 };
 

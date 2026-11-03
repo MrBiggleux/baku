@@ -8,6 +8,7 @@ import { BuildStatus } from '../build/BuildStatus';
 import '../../styles/output.css';
 import { LanguageServerStatus } from './LanguageServerStatus';
 import { PluginStatusItems } from '../../plugins/PluginStatusItems';
+import { NotificationCenter } from '../NotificationCenter';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
@@ -63,6 +64,8 @@ export function StatusBar() {
         <CircleCheck size={13} />
         {opening ? t('common.loading') : t('shell.status.ready')}
       </span>
+      {/* Notification centre (issue #68): key events of the IDE, unread count. */}
+      <NotificationCenter />
     </footer>
   );
 }

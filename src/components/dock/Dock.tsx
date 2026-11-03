@@ -6,7 +6,9 @@
 // output keeps its state and scroll, drop surfaces filtering the dragged kind, ghost through
 // `DragGhost`); keyboard: arrows between tabs, Shift+F10 / context menu key for the tab menu,
 // zone and group handles moved with the arrows; local `DockMenu` until the UI kit's menu exists;
-// no zone animation through `motion` (CSS fade, off with "reduce motion").
+// no zone animation through `motion` (CSS fade, off with "reduce motion"); pin button of a
+// group and edge strips of the unpinned groups (AutoHide.tsx, issue #68); pane and zone handle
+// in DockParts.tsx.
 import {
   ArrowDownToLine,
   ArrowLeftToLine,
@@ -19,6 +21,7 @@ import {
   ChevronUp,
   Columns2,
   PanelBottom,
+  Pin,
   RotateCcw,
   Rows2,
   SquareStack,
@@ -27,12 +30,10 @@ import {
 } from 'lucide-react';
 import {
   Fragment,
-  memo,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
 } from 'react';
 import { useT, type MessageKey } from '../../i18n';
@@ -52,9 +53,11 @@ import {
 import type { PanelId } from '../../lib/panels';
 import { beginDrag, useDrag, useDropSurface, useDropTarget, type DragData } from '../../store/drag';
 import { DEFAULT_SIZES, GROUP_RATIO_LIMITS, useLayout } from '../../store/layout';
+import { AutoHideEdge, PinButton } from './AutoHide';
 import { DockMenu, type DockMenuEntry } from './DockMenu';
+import { PanelPane, Resizer } from './DockParts';
+import { paneId, tabId } from './ids';
 import { PANELS } from './panels';
-import { PlaceholderPanel } from './PlaceholderPanel';
 
 /** Icon of each zone (tab menu, drop guides). */
 const ZONE_ICONS: Record<Zone, LucideIcon> = {
@@ -67,10 +70,6 @@ const ZONE_ICONS: Record<Zone, LucideIcon> = {
 /** Only panel tabs dock (other kinds of drag will come: files, editor tabs). */
 const isPanelDrag = (data: DragData) => data.kind === 'panel';
 
-/** DOM ids of a tab and of its panel (`aria-controls` / `aria-labelledby`). */
-const tabId = (panel: PanelId) => `dock-tab-${panel}`;
-const paneId = (panel: PanelId) => `dock-pane-${panel}`;
-
 /**
  * Dock of the window, like Visual Studio: zones left and right (full height), at the bottom
  * (below the centre) and at the very bottom (full width), around the `center` slot (the editor).
@@ -81,16 +80,20 @@ export function Dock({ center, centerLabel }: { center: ReactNode; centerLabel?:
   return (
     <div className="dock-root">
       <div className="dock-row">
+        <AutoHideEdge zone="left" />
         <DockZone zone="left" />
         <div className="dock-main">
           <main className="dock-center" aria-label={centerLabel}>
             {center}
           </main>
           <DockZone zone="bottom" />
+          <AutoHideEdge zone="bottom" />
         </div>
         <DockZone zone="right" />
+        <AutoHideEdge zone="right" />
       </div>
       <DockZone zone="footer" />
+      <AutoHideEdge zone="footer" />
       <DockGuides />
     </div>
   );
@@ -120,6 +123,7 @@ function DockZone({ zone }: { zone: Zone }) {
             <div className="dock-group" style={{ flex: `${groupShare(groups, group)} 1 0` }}>
               <div className="dock-head">
                 <GroupTabs zone={zone} group={group} />
+                <PinButton group={group.id} pinned />
                 <HideButton zone={zone} group={group} />
               </div>
               <div className="dock-body">
@@ -135,35 +139,6 @@ function DockZone({ zone }: { zone: Zone }) {
     </div>
   );
 }
-
-/**
- * Content of a panel. Every open panel of a group stays mounted (hidden behind the displayed
- * tab), so it keeps its state. React tip: `memo` with simple props (strings, a boolean): the
- * panel is not re-rendered while its zone is resized.
- */
-const PanelPane = memo(function PanelPane({
-  id,
-  zone,
-  active,
-}: {
-  id: PanelId;
-  zone: Zone;
-  active: boolean;
-}) {
-  const Panel = PANELS[id].component ?? PlaceholderPanel;
-  return (
-    <div
-      className="dock-pane"
-      role="tabpanel"
-      id={paneId(id)}
-      aria-labelledby={tabId(id)}
-      hidden={!active}
-      tabIndex={0}
-    >
-      <Panel id={id} zone={zone} />
-    </div>
-  );
-});
 
 /**
  * Close button of a group: collapses the zone when it is alone in it (the panels menu reopens it
@@ -301,9 +276,12 @@ function GroupTabs({ zone, group }: { zone: Zone; group: DockGroup<PanelId> }) {
   );
 }
 
-/** Menu of a tab: dock it elsewhere, show it separately, close it, collapse its zone. */
+/**
+ * Menu of a tab: dock it elsewhere, show it separately, unpin its group, close it, collapse its
+ * zone.
+ */
 function tabMenu(t: ReturnType<typeof useT>, panel: PanelId, zone: Zone): DockMenuEntry[] {
-  const { docking, move, hide, collapse, resetLayout } = useLayout.getState();
+  const { docking, move, hide, collapse, resetLayout, setAutoHide } = useLayout.getState();
   const { group } = locate(docking, panel);
   const row = horizontal(zone);
   const SplitIcon = row ? Columns2 : Rows2;
@@ -322,6 +300,11 @@ function tabMenu(t: ReturnType<typeof useT>, panel: PanelId, zone: Zone): DockMe
       icon: <SplitIcon size={14} />,
       disabled: groupPanels(docking, group).length < 2,
       onSelect: () => move(panel, { group: group.id, split: 'after' }),
+    },
+    {
+      label: t('dock.autoHide'),
+      icon: <Pin size={14} />,
+      onSelect: () => setAutoHide(group.id, true),
     },
     'separator',
     { label: t('dock.close'), icon: <X size={14} />, onSelect: () => hide(panel) },
@@ -556,100 +539,6 @@ function GroupSplitter({
         else return;
         e.preventDefault();
       }}
-    />
-  );
-}
-
-/** Space kept by the centre when a zone grows: width, height. */
-const KEEP_WIDTH = 280;
-const KEEP_HEIGHT = 120;
-
-/**
- * Maximum size of a zone: its own plus what the centre can give up (it keeps enough to show a
- * few lines of code). Measured when the handle is used: no fixed ceiling, a large screen allows
- * a very large panel.
- */
-function maxSize(zone: Zone, dock: HTMLElement) {
-  const root = dock.closest('.dock-root');
-  const measure = (el: Element | null | undefined, height: boolean) =>
-    el ? (height ? el.getBoundingClientRect().height : el.getBoundingClientRect().width) : 0;
-  const own = measure(dock, horizontal(zone));
-  const center = root?.querySelector('.dock-center');
-  switch (zone) {
-    case 'left':
-    case 'right':
-      return own + measure(center, false) - KEEP_WIDTH;
-    case 'bottom':
-      return own + measure(center, true) - KEEP_HEIGHT;
-    case 'footer':
-      // The row above keeps the centre and a bottom zone of minimal height.
-      return own + measure(root?.querySelector('.dock-row'), true) - KEEP_HEIGHT * 2;
-  }
-}
-
-/**
- * Handle resizing the zone, on its inner edge (drag, keyboard arrows; double click or Home: the
- * default size).
- */
-function Resizer({ zone }: { zone: Zone }) {
-  const t = useT();
-  const size = useLayout((s) => s.sizes[zone]);
-  const row = horizontal(zone);
-  // Growing direction: towards the centre.
-  const sign = zone === 'left' ? 1 : -1;
-
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const handle = e.currentTarget;
-    const start = row ? e.clientY : e.clientX;
-    const startSize = useLayout.getState().sizes[zone];
-    const max = maxSize(zone, handle.parentElement!);
-    handle.classList.add('dragging');
-    document.body.classList.add(row ? 'resizing-row' : 'resizing-col');
-
-    const move = (ev: globalThis.PointerEvent) => {
-      const delta = (row ? ev.clientY : ev.clientX) - start;
-      useLayout.getState().resize(zone, startSize + sign * delta, max);
-    };
-    const up = () => {
-      handle.classList.remove('dragging');
-      document.body.classList.remove('resizing-row', 'resizing-col');
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-  };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.shiftKey ? 50 : 10;
-    const max = maxSize(zone, e.currentTarget.parentElement!);
-    const { resize } = useLayout.getState();
-    // Arrow towards the centre: larger.
-    const grow = row ? 'ArrowUp' : zone === 'left' ? 'ArrowRight' : 'ArrowLeft';
-    const shrink = row ? 'ArrowDown' : zone === 'left' ? 'ArrowLeft' : 'ArrowRight';
-    if (e.key === grow) resize(zone, size + step, max);
-    else if (e.key === shrink) resize(zone, size - step, max);
-    else if (e.key === 'Home' || e.key === 'Enter') resize(zone, DEFAULT_SIZES[zone], max);
-    else return;
-    e.preventDefault();
-  };
-
-  return (
-    <div
-      className={`dock-resizer dock-resizer-${zone}`}
-      role="separator"
-      aria-orientation={row ? 'horizontal' : 'vertical'}
-      aria-valuenow={size}
-      aria-label={t('dock.resizeZone')}
-      tabIndex={0}
-      title={t('dock.resizeZone')}
-      onPointerDown={onPointerDown}
-      onKeyDown={onKeyDown}
-      onDoubleClick={() => useLayout.getState().resize(zone, DEFAULT_SIZES[zone])}
     />
   );
 }

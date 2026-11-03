@@ -45,6 +45,13 @@ export const dock: Messages['dock'] = {
   resizeZone: 'Prevucite ili koristite strelice za promenu veličine (dvoklik: početna veličina)',
   resizeGroups: 'Prevucite ili koristite strelice za raspodelu prostora (dvoklik: pola-pola)',
   dockHere: 'Usidri ovde',
+  // Unpinned panels (auto-hide, issue #68).
+  autoHide: 'Automatski sakrij (otkači)',
+  pin: 'Zakači na mesto',
+  strip: 'Skriveni paneli ({zone})',
+  stripHint: 'Prelaz mišem ili klik: prikaži. Enter: prikaži i pređi u panel. Escape: sakrij.',
+  slideOut: 'Prikaži',
+  hideFlyout: 'Sakrij (Escape)',
   drop: {
     tabs: 'Dodaj kao karticu',
     left: 'Nova grupa levo',

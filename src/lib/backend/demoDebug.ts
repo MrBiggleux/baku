@@ -650,36 +650,73 @@ export const demoDebug = {
     }));
   },
 
+  /**
+   * Processes of a simulated Linux machine (issue #67): the user's (`dev`, session 3120 of its
+   * terminal), and the system's and other users' (a SQL Server container, PostgreSQL, a
+   * colleague's API through SSH).
+   */
   async processes(): Promise<ProcessInfo[]> {
     await sleep(120);
+    const process = (
+      pid: number,
+      name: string,
+      commandLine: string,
+      kind: ProcessInfo['kind'],
+      user = 'dev',
+      session = '3120',
+    ): ProcessInfo => ({
+      pid,
+      name,
+      commandLine,
+      title: '',
+      user,
+      mine: user === 'dev',
+      session,
+      kind,
+    });
     return [
-      {
-        pid: 4211,
-        name: 'Contoso.Shop.Api',
-        commandLine: `${SHOP}/src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api`,
-        dotnet: true,
-      },
-      {
-        pid: 3920,
-        name: 'dotnet',
-        commandLine: 'dotnet watch run --project src/Fabrikam.Worker',
-        dotnet: true,
-      },
-      {
-        pid: 3987,
-        name: 'dotnet',
-        commandLine:
-          '/usr/share/dotnet/dotnet /demo/fabrikam-logging/src/Fabrikam.Worker/bin/Debug/net8.0/Fabrikam.Worker.dll',
-        dotnet: true,
-      },
-      {
-        pid: 2210,
-        name: 'node',
-        commandLine: 'node /demo/contoso-ui/node_modules/.bin/ng serve',
-        dotnet: false,
-      },
-      { pid: 1820, name: 'docker', commandLine: 'docker compose up db', dotnet: false },
-      { pid: 812, name: 'bash', commandLine: '/bin/bash --login', dotnet: false },
+      process(
+        4211,
+        'Contoso.Shop.Api',
+        `${SHOP}/src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api`,
+        'dotnet',
+      ),
+      process(3920, 'dotnet', 'dotnet watch run --project src/Fabrikam.Worker', 'dotnet'),
+      process(
+        3987,
+        'dotnet',
+        '/usr/share/dotnet/dotnet /demo/fabrikam-logging/src/Fabrikam.Worker/bin/Debug/net8.0/Fabrikam.Worker.dll',
+        'dotnet',
+      ),
+      process(2210, 'node', 'node /demo/contoso-ui/node_modules/.bin/ng serve', 'node'),
+      process(
+        2264,
+        'node',
+        '/usr/bin/node /demo/contoso-shop/src/shop-web/node_modules/vitest/vitest.mjs --watch',
+        'node',
+      ),
+      process(1820, 'docker', 'docker compose up db', 'other'),
+      process(812, 'bash', '/bin/bash --login', 'other'),
+      process(3120, 'zsh', '-zsh', 'other'),
+      process(
+        5130,
+        'Fabrikam.Billing.Api',
+        '/srv/billing/Fabrikam.Billing.Api --urls http://0.0.0.0:5080',
+        'dotnet',
+        'mbrown',
+        '4410',
+      ),
+      process(1544, 'sqlservr', '/opt/mssql/bin/sqlservr', 'other', 'mssql', '1544'),
+      process(
+        988,
+        'postgres',
+        '/usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main',
+        'other',
+        'postgres',
+        '988',
+      ),
+      process(1, 'systemd', '/sbin/init splash', 'other', 'root', '1'),
+      process(611, 'sshd', 'sshd: /usr/sbin/sshd -D', 'other', 'root', '611'),
     ];
   },
 

@@ -257,6 +257,18 @@ export interface EvaluatedPackage {
   implicit: boolean;
 }
 
+/** An assembly or COM reference written in the workspace (issue #65). */
+export interface EvaluatedAssembly {
+  /** As written (`System.Web`, `Newtonsoft.Json, Version=…`): what removes it. */
+  include: string;
+  /** Relative to the project directory, `/` separators. */
+  hintPath?: string;
+  /** A COM reference (legacy projects). */
+  com: boolean;
+  /** Written in the project file (removable), not in an import. */
+  inProject: boolean;
+}
+
 /** A project evaluated by MSBuild. */
 export interface EvaluatedProject {
   /** As requested: relative to the solution directory, `/` separators. */
@@ -268,6 +280,8 @@ export interface EvaluatedProject {
   targetFramework?: string;
   targetFrameworks: string[];
   outputType?: string;
+  /** `ProjectTypeGuids` of a legacy project (`{349c5851-…}`: ASP.NET web application, #67). */
+  projectTypeGuids?: string;
   assemblyName?: string;
   /** Absolute path of the output assembly (`TargetPath`), what the debugger launches. */
   targetPath?: string;
@@ -277,6 +291,8 @@ export interface EvaluatedProject {
   packageReferences: EvaluatedPackage[];
   /** Relative to the project directory, `/` separators. */
   projectReferences: string[];
+  /** Assembly and COM references (issue #65); absent when there is none. */
+  assemblyReferences?: EvaluatedAssembly[];
   /** Absent for the outer evaluation of a multi-targeted project. */
   items?: { compile: number; none: number; content: number };
   /** Imported files outside the SDK (`Directory.Build.props`…), absolute paths. */
@@ -377,6 +393,10 @@ export interface ProjectEdit {
   /** Project references to add / remove, relative to the project directory. */
   addReferences: string[];
   removeReferences: string[];
+  /** Assembly files to reference (issue #65): absolute, or relative to the project directory. */
+  addAssemblies?: string[];
+  /** Assembly or COM references to remove (their `include`). */
+  removeAssemblies?: string[];
 }
 
 /** Answer of a save: files written (absolute) and the properties evaluated again. */
@@ -967,13 +987,24 @@ export interface LaunchProfile {
   launchUrl?: string;
 }
 
-/** A process of the machine, for "attach to a process". */
+/** What a process runs: `dotnet` (netcoredbg), `node` (js-debug), `other`. */
+export type ProcessKind = 'dotnet' | 'node' | 'other';
+
+/** A process of the machine, for "attach to a process" (`baku_core::dap::processes`). */
 export interface ProcessInfo {
   pid: number;
   name: string;
   commandLine: string;
-  /** `dotnet`, a `.dll` started by it, or (Linux) a process with the CoreCLR loaded. */
-  dotnet: boolean;
+  /** Title of its main window (Windows); empty elsewhere. */
+  title: string;
+  /** `DOMAIN\\name` (Windows) or login name; empty when the system does not tell. */
+  user: string;
+  /** Run by the user running Baku. */
+  mine: boolean;
+  /** Windows: session number; Linux: session id; macOS: terminal. Empty without. */
+  session: string;
+  /** `dotnet`: `dotnet`, a `.dll` started by it, or (Linux) a process with the CoreCLR loaded. */
+  kind: ProcessKind;
 }
 
 /** DAP `Source`: `path` absolute. */

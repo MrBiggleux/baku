@@ -3,9 +3,11 @@
 // update window's open state kept here (`dialog`, Gitsune: `useUi`), key `baku.updates`.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { t } from '../i18n';
 import { isEngineError, type EngineError } from '../i18n/errors';
 import { backend } from '../lib/backend';
 import type { UpdateInfo } from '../lib/types';
+import { notify } from './toasts';
 
 /** First automatic check, a little after launch (the time to open everything). */
 const FIRST_CHECK_DELAY = 20_000;
@@ -68,7 +70,13 @@ export const useUpdates = create<UpdatesState>()(
         set({ checking: true, error: null });
         try {
           const info = await backend.checkUpdate(get().prerelease);
+          const known = get().info?.version;
           set({ info, checked: true, lastCheck: Date.now() });
+          // Notification centre (issue #68): a new version, once (not a skipped one).
+          if (info && info.version !== known && info.version !== get().skipped)
+            notify.event('info', t('updates.available', { version: info.version }), {
+              action: { label: t('ui.notifications.actions.update'), command: 'updates.show' },
+            });
         } catch (e) {
           set({ error: asError(e) });
         } finally {
@@ -93,6 +101,7 @@ export const useUpdates = create<UpdatesState>()(
           set({ phase: outcome === 'restarting' ? 'restarting' : 'opened' });
         } catch (e) {
           set({ phase: 'idle', progress: null, error: asError(e) });
+          notify.event('error', t('ui.notifications.events.updateFailed'), { error: e });
         }
       },
 

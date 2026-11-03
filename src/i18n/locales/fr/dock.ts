@@ -44,6 +44,13 @@ export const dock = {
   resizeZone: 'Glisser ou flèches pour redimensionner (double-clic : taille d’origine)',
   resizeGroups: 'Glisser ou flèches pour répartir la place (double-clic : moitié-moitié)',
   dockHere: 'Ancrer ici',
+  // Unpinned panels (auto-hide, issue #68).
+  autoHide: 'Masquer automatiquement (désépingler)',
+  pin: 'Épingler à sa place',
+  strip: 'Panneaux masqués ({zone})',
+  stripHint: 'Survol ou clic : afficher. Entrée : afficher et y aller. Échap : masquer.',
+  slideOut: 'Afficher',
+  hideFlyout: 'Masquer (Échap)',
   drop: {
     tabs: 'Ajouter en onglet',
     left: 'Nouveau groupe à gauche',

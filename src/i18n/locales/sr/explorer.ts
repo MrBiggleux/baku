@@ -70,6 +70,8 @@ export const explorer: Messages['explorer'] = {
     copyRelativePath: 'Kopiraj relativnu putanju',
     copyName: 'Kopiraj ime',
     properties: 'Svojstva',
+    openFilesView: 'Otvori u prikazu Fajlovi',
+    sortAsFile: 'Redosled iz fajla rešenja',
   },
   newFolderName: 'NovaFascikla',
   renameLabel: 'Novo ime za {name}',
@@ -135,6 +137,7 @@ export const explorer: Messages['explorer'] = {
     frameworks: 'Frejmvorci',
     packages: 'Paketi',
     projects: 'Projekti',
+    assemblies: 'Asembliji',
     unavailable: 'MSBuild evaluacija nije dostupna',
   },
   dotnet: {

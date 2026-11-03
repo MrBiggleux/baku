@@ -5,6 +5,7 @@ import { en as logs } from './logs';
 import { en as logSources } from './logSources';
 import { en as resources } from './resources';
 import { en as patterns } from './patterns';
+import { en as notifications } from './notifications';
 import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -147,7 +148,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Dependencies (MSBuild)' },
         {
           type: 'p',
-          text: 'Projects appear at once; a moment later, MSBuild (the one of the installed **.NET SDK**) evaluates them in the background. Each expanded C#, F# or Visual Basic project then shows a **Dependencies** node: its **frameworks**, its NuGet **packages** with their versions (including those of `Directory.Packages.props`) and the **projects** it references. The target framework also appears, discreetly, after the project name.',
+          text: 'Projects appear at once; a moment later, MSBuild (the one of the installed **.NET SDK**) evaluates them in the background. Each expanded C#, F# or Visual Basic project then shows a **Dependencies** node: its **frameworks**, its NuGet **packages** with their versions (including those of `Directory.Packages.props`) the **projects** it references and its **assemblies** (`.dll` files and COM references of classic projects). The target framework also appears, discreetly, after the project name.',
         },
         {
           type: 'tip',
@@ -166,7 +167,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'In the **Solution** view, attached folders come after the projects, with their own icon; in the **Files** view, each folder is a root, the workspace folder first.',
+            'Each attached folder is a **root** of the explorer, with its own icon, in the order of attachment: next to the solution in the **Solution** view, next to the workspace folder in the **Files** view. Each keeps its expanded folders, and revealing one of its files expands it.',
             'Everything works there as elsewhere: opening and saving files (the tooltip of a tab gives the folder name), disk sync, [search](#search) (results after those of the workspace, or limited to the folder with **Find in folder**), npm scripts of its `package.json` files in the [tasks](#tasks), **Open in terminal**, links of the Markdown preview.',
             '**Rename label** ({key:renameFile}) changes the name shown, not the folder’s; **Detach folder** removes it from the workspace without deleting anything on disk.',
           ],
@@ -186,7 +187,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Right click: create, rename, move' },
         {
           type: 'p',
-          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. In the **Files** view, a right click on the empty area acts on the root.',
+          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. A right click on the **empty area** below the rows (or **Shift+F10** with no row selected: **Escape** clears the selection) opens the menu of the view. **Solution** view: **Add** (new project, existing project, solution folder), **Attach folder…**, **Open in the Files view**, **Collapse all**, sort order, **Refresh**. **Files** view: **New file…**, **New folder**, **Paste** at the root, **Attach folder…**, **Refresh**.',
         },
         {
           type: 'list',
@@ -256,7 +257,7 @@ export const en: HelpContent = {
       summary:
         'Properties of a project (as in Rider), and editing the solution: projects, solution folders, items.',
       keywords:
-        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
+        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references reference dll assembly hintpath com cycle solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
       blocks: [
         {
           type: 'p',
@@ -279,6 +280,17 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'Saving writes the value where it is defined: in `Directory.Build.props`, it changes for every project below it. The **Write in the project** button keeps it for this project only. Files keep their formatting and comments; classic projects (without SDK, with `packages.config`) are edited too.',
+        },
+        { type: 'h', text: 'References' },
+        {
+          type: 'list',
+          items: [
+            'Right click on a project, **Add reference**, or on its **Dependencies** node or one of its groups: **Add NuGet package…** opens the [NuGet manager](#nuget) on the project, Browse tab.',
+            '**Add project reference…**: tick one or several projects of the solution. A project that would close a circular dependency (the chain is shown) or whose target frameworks do not suit the project’s (`net48` cannot reference `net8.0`) cannot be ticked, with the reason.',
+            '**Add assembly / file reference…**: a `.dll` (or `.exe`, `.winmd`) of the repository, suggested as you type, or found with **Browse…**; the project gets a `Reference` with a `HintPath` relative to it. COM references of classic projects are shown and removed, not added.',
+            '**Remove reference** on a referenced project or assembly, after a confirmation; **Remove** on a package (see [NuGet](#nuget)).',
+            'Baku writes the project file with its formatting kept, then restores the packages (Output panel) and evaluates the projects again. In the palette ({key:commandPalette}): “Project: add project reference…”, “Project: add assembly reference…”.',
+          ],
         },
         { type: 'h', text: 'Editing the solution' },
         {
@@ -616,7 +628,7 @@ export const en: HelpContent = {
       summary:
         'Explorer, Search, Output, Terminal…: dockable panels around the centre, arranged the way you like.',
       keywords:
-        'panel panels dock docking layout zone group drag guides resize collapse explorer search outline output errors error list terminal tasks reset',
+        'pin unpin auto hide panel panels dock docking layout zone group drag guides resize collapse explorer search outline output errors error list terminal tasks reset',
       blocks: [
         {
           type: 'p',
@@ -656,6 +668,16 @@ export const en: HelpContent = {
             '**Drag** the tab of the panel: **guides** appear on the edges of the window and in the middle of each group.',
             'Drop it on an edge guide to dock it in that zone, or on a group guide to **add it as a tab** or create a **new group** on the left, the right, above or below.',
             'Without dragging: **right click** on the tab (or **Shift+F10**) to dock it elsewhere, show it apart, close it or collapse its zone.',
+          ],
+        },
+        { type: 'h', text: 'Pin or auto hide' },
+        {
+          type: 'list',
+          items: [
+            'The **pin** in the header of a group **unpins** it, as in Visual Studio: its tabs go to a strip on the edge of the window (left, right or bottom) and the centre takes the room back.',
+            'Hover a tab of the strip: its panel slides over the editor, and hides when the pointer leaves. A **click** keeps it open until a click or the focus goes elsewhere.',
+            'Keyboard: **Tab** reaches the tabs of the strip, **Enter** opens the panel and puts the focus in it, **Escape** hides it and gives the focus back where it was. The shortcuts and the **Show panel** command open it the same way.',
+            'The lying pin of the open panel (or a **right click** on the tab of the strip) puts it back in its place. The pinned state is kept with the layout; with "reduce motion", the panel appears without sliding.',
           ],
         },
         { type: 'h', text: 'Resize' },
@@ -872,7 +894,7 @@ export const en: HelpContent = {
       summary:
         'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg (.NET) and vscode-js-debug (Node.js, Chrome, Edge); compound sessions.',
       keywords:
-        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect',
+        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings iis express web asp.net blazor worker user session startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect',
       blocks: [
         {
           type: 'p',
@@ -882,10 +904,11 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Choose the **startup project** in the title bar (the first executable by default, remembered per workspace) and, when it has several, its **launch profile** (`Properties/launchSettings.json`: URLs, environment variables, arguments).',
+            'Choose the **startup project** in the title bar (the first application by default, remembered per workspace): console and desktop executables, **web** projects (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), **worker** services, test projects. When it has several, choose its **launch profile** (`Properties/launchSettings.json`: URLs, environment variables, arguments). **IIS Express** profiles are listed but not launched: Baku runs the project itself (`Project` profiles); a profile with `launchBrowser` opens its `launchUrl` in your browser once the server answers.',
+            'A legacy **ASP.NET** application (.NET Framework, web application project type) is listed too, marked: it runs in IIS Express, which needs Windows and which Baku does not launch yet. Debug it by attaching to its process.',
             '**Start debugging**: {key:debugStart} or the ▶ button. Baku builds the project first ([build](#build)); when the build fails, it offers to launch the last build.',
             'The program starts as with `dotnet run`: `applicationUrl` becomes `ASPNETCORE_URLS`, the project’s folder is the working directory. Its output shows in the **Debug** channel of the Output panel.',
-            '**Attach to a process** (button of the title bar, or the palette): choose a running .NET process; stopping the debugger detaches it without ending it.',
+            '**Attach to a process** (button of the title bar, or the palette): a table of the running processes (name, PID, window title or command line, user, kind, session) that grows with the window. **My processes** by default, or **All processes**; the .NET and Node.js ones only, or every one; type to filter, click a header to sort, drag a separator to resize. **Enter** or a double click attaches netcoredbg (.NET) or js-debug (Node.js); stopping the debugger detaches it without ending the process.',
           ],
         },
         { type: 'h', text: 'Node.js, the browser and compound sessions' },
@@ -1017,6 +1040,7 @@ export const en: HelpContent = {
     integrations,
     patterns,
     whitespace,
+    notifications,
     logs,
     logSources,
     resources,

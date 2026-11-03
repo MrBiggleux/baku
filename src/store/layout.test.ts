@@ -3,7 +3,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { locate, panelShown, zoneOf, zoneVisible, ZONES } from '../lib/docking';
 import { DEFAULT_DOCKING, PANEL_IDS, isPanelId } from '../lib/panels';
-import { DEFAULT_SIZES, MIN_SIZES, mergeLayout, useLayout } from './layout';
+import {
+  DEFAULT_SIZES,
+  LAYOUT_VERSION,
+  MIN_SIZES,
+  mergeLayout,
+  migrateLayout,
+  useLayout,
+} from './layout';
 
 const state = () => useLayout.getState();
 
@@ -77,5 +84,54 @@ describe('layout store', () => {
     expect(mergeLayout(undefined, state(), DEFAULT_DOCKING, PANEL_IDS).docking).toBe(
       DEFAULT_DOCKING,
     );
+  });
+
+  it('slides an unpinned panel out and hides it again', () => {
+    state().setAutoHide('bottom', true);
+    expect(zoneVisible(state().docking, 'bottom')).toBe(false);
+    // A shortcut or a command: slid out with the focus, then hidden again.
+    state().toggle('output');
+    expect(state().flyout).toMatchObject({ panel: 'output', mode: 'sticky' });
+    expect(state().flyout!.focus).toBeGreaterThan(0);
+    state().toggle('output');
+    expect(state().flyout).toBeNull();
+    // Shown by the app (a build): slid out without taking the focus.
+    state().show('errors');
+    expect(state().flyout).toMatchObject({ panel: 'errors', mode: 'sticky', focus: 0 });
+    // The pointer over a panel opened by a click does not make it a hover one.
+    state().openFlyout('errors', 'hover');
+    expect(state().flyout?.mode).toBe('sticky');
+    state().closeFlyout();
+    state().openFlyout('errors', 'hover');
+    expect(state().flyout?.mode).toBe('hover');
+    // A pinned panel has no flyout.
+    state().openFlyout('explorer', 'hover');
+    expect(state().flyout?.panel).toBe('errors');
+    // Pinned back: the flyout goes, the panel is in its zone again.
+    state().setAutoHide('bottom', false);
+    expect(state().flyout).toBeNull();
+    expect(panelShown(state().docking, 'errors')).toBe(true);
+    // Closed while slid out: the flyout goes with it.
+    state().setAutoHide('bottom', true);
+    state().show('terminal');
+    state().hide('terminal');
+    expect(state().flyout).toBeNull();
+    state().resetLayout();
+    expect(state().flyout).toBeNull();
+  });
+
+  it('migrates a layout saved before auto-hide', () => {
+    expect(LAYOUT_VERSION).toBe(2);
+    const v1 = {
+      sizes: { left: 300 },
+      docking: { zones: { left: [{ id: 'l', panels: ['explorer'], autoHide: 1 }], bottom: 3 } },
+    };
+    const migrated = migrateLayout(v1, 1) as typeof v1;
+    expect(migrated.docking.zones.left).toEqual([{ id: 'l', panels: ['explorer'] }]);
+    expect(migrated.docking.zones.bottom).toBe(3);
+    expect(migrated.sizes).toEqual(v1.sizes);
+    // Current version, or nothing saved: as it is.
+    expect(migrateLayout(v1, 2)).toBe(v1);
+    expect(migrateLayout(undefined, 1)).toBeUndefined();
   });
 });

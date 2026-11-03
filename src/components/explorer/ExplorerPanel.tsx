@@ -43,7 +43,7 @@ import { useBuild } from '../../store/build';
 import { beginDrag, useDropSurface, useDropTarget } from '../../store/drag';
 import { useEditors } from '../../store/editors';
 import { useDotnet } from '../../store/dotnet';
-import { ROOT_KEYS, useExplorer } from '../../store/explorer';
+import { useExplorer } from '../../store/explorer';
 import { nestFolder, useNesting } from '../../store/nesting';
 import { useFileClipboard } from '../../store/fileClipboard';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
@@ -52,6 +52,7 @@ import { useActiveTab } from '../../store/workspace';
 import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
 import { RenameInput } from './RenameInput';
+import { collapseAll, emptyMenu, refreshExplorer } from './emptyMenu';
 import { isEditable, rowMenu, targetDir } from './rowMenu';
 import { PackageBadge } from '../nuget/PackageBadge';
 import '../../styles/output.css';
@@ -99,6 +100,7 @@ function rowIcon(row: ExplorerRow): string {
     case 'dep-group':
       return row.group === 'packages' ? 'nuget' : row.group === 'projects' ? 'visualstudio' : 'dll';
     case 'dep-framework':
+    case 'dep-assembly':
       return 'dll';
     case 'dep-package':
       return 'nuget';
@@ -162,6 +164,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
               frameworks: t('explorer.dependencies.frameworks'),
               packages: t('explorer.dependencies.packages'),
               projects: t('explorer.dependencies.projects'),
+              assemblies: t('explorer.dependencies.assemblies'),
               unavailable: t('explorer.dependencies.unavailable'),
             },
           },
@@ -232,12 +235,12 @@ function ExplorerTree({ tabId }: { tabId: string }) {
   const filesView = view === 'files';
   const tree = `explorer-tree-${tabId}`;
 
-  /** Context menu with the keyboard: the selected row, else the root of the Files view. */
+  /** Context menu with the keyboard: the selected row, else the empty area's (issue #66). */
   const menuFromKeyboard = (current: ExplorerRow | undefined) => {
     const element = current
       ? document.getElementById(`ex-${tabId}-${selectedIndex}`)
       : document.getElementById(tree);
-    const items = current ? rowMenu(tabId, current, t) : filesView ? rowMenu(tabId, null, t) : [];
+    const items = current ? rowMenu(tabId, current, t) : emptyMenu(tabId, view, t);
     const treeElement = document.getElementById(tree);
     if (element && items.length) openMenuFrom(element, items, treeElement ?? element);
   };
@@ -320,6 +323,11 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           openRow(tabId, row, true);
         }
         break;
+      // No selection: Shift+F10 then opens the menu of the empty area (issue #66).
+      case 'Escape':
+        if (!current) return;
+        s.select(tabId, null);
+        break;
       default:
         return;
     }
@@ -380,11 +388,13 @@ function ExplorerTree({ tabId }: { tabId: string }) {
     [clipboard, workspace.root],
   );
 
-  /** Right click on the empty area of the Files view: the menu of the root. */
+  /** Right click on the empty area (issue #66): the menu of the view, no row selected. */
   const onTreeContextMenu = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest('[role="treeitem"]')) return;
-    if (!filesView) return;
-    openMenu(e, rowMenu(tabId, null, t));
+    const items = emptyMenu(tabId, view, t);
+    if (!items.length) return;
+    s.select(tabId, null);
+    openMenu(e, items);
   };
 
   return (
@@ -444,11 +454,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           className="icon-btn small"
           aria-label={t('explorer.collapseAll')}
           data-tip={t('explorer.collapseAll')}
-          onClick={() =>
-            useExplorer.setState((st) => ({
-              tabs: { ...st.tabs, [tabId]: { ...st.of(tabId), expanded: new Set(ROOT_KEYS) } },
-            }))
-          }
+          onClick={() => collapseAll(tabId)}
         >
           <ChevronsDownUp size={14} />
         </button>
@@ -457,10 +463,7 @@ function ExplorerTree({ tabId }: { tabId: string }) {
           className="icon-btn small"
           aria-label={t('explorer.refresh')}
           data-tip={t('explorer.refresh')}
-          onClick={() => {
-            s.refresh(tabId);
-            useDotnet.getState().evaluate(tabId, workspace, true);
-          }}
+          onClick={() => refreshExplorer(tabId, workspace)}
         >
           <RefreshCw size={14} />
         </button>

@@ -245,7 +245,11 @@ export const useTests = create<TestsState>()((set, get) => {
                   pid,
                   name: view.project.name,
                   commandLine: '',
-                  dotnet: true,
+                  title: '',
+                  user: '',
+                  mine: true,
+                  session: '',
+                  kind: 'dotnet',
                 });
                 break;
               }
@@ -469,6 +473,22 @@ export const useTests = create<TestsState>()((set, get) => {
       update(tabId, () => ({ run: null, last: total }));
       // The results come forward (the Output panel took the place during the run).
       if (!total.cancelled) useLayout.getState().show('tests');
+      // Notification centre (issue #68): the end of the run, a toast when tests failed.
+      if (!total.cancelled && total.passed + total.failed + total.skipped > 0) {
+        const failed = total.failed > 0;
+        notify.event(
+          failed ? 'error' : 'success',
+          t(failed ? 'ui.notifications.events.testsFailed' : 'ui.notifications.events.testsPassed'),
+          {
+            detail: (['passed', 'failed', 'skipped'] as const)
+              .map((k) => t(`tests.summary.${k}`, { count: total[k] }))
+              .join(' · '),
+            source: workspace.name,
+            toast: failed,
+            action: { label: t('ui.notifications.actions.tests'), panel: 'tests' },
+          },
+        );
+      }
     },
 
     runAll(tabId) {

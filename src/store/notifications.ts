@@ -1,17 +1,26 @@
 // From Gitsune ae9906a `src/store/notifications.ts`; differences: English comments, persisted
-// under `baku.notifications`.
+// under `baku.notifications`; `markRead` and `markSeen` (issue #68).
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { runCommand } from '../lib/commands';
 import {
   appendNotification,
+  markRead,
+  markSeen,
   type AppNotification,
   type NewNotification,
+  type NotificationAction,
 } from '../lib/notifications';
+import { isPanelId } from '../lib/panels';
+import { useLayout } from './layout';
 
 interface NotificationsState {
   items: AppNotification[];
   add: (entry: NewNotification) => void;
   markAllRead: () => void;
+  markRead: (id: string) => void;
+  /** The centre closes: information and successes become read (see `markSeen`). */
+  markSeen: () => void;
   remove: (id: string) => void;
   clear: () => void;
 }
@@ -42,9 +51,17 @@ export const useNotifications = create<NotificationsState>()(
         set((s) =>
           s.items.some((n) => !n.read) ? { items: s.items.map((n) => ({ ...n, read: true })) } : s,
         ),
+      markRead: (id) => set((s) => ({ items: markRead(s.items, id) })),
+      markSeen: () => set((s) => ({ items: markSeen(s.items) })),
       remove: (id) => set((s) => ({ items: s.items.filter((n) => n.id !== id) })),
       clear: () => set({ items: [] }),
     }),
     { name: 'baku.notifications', version: 1 },
   ),
 );
+
+/** Runs the button of a notification (or of its toast): shows its panel, or runs its command. */
+export function runNotificationAction(action: NotificationAction) {
+  if (action.panel && isPanelId(action.panel)) useLayout.getState().show(action.panel);
+  else if (action.command) runCommand(action.command);
+}

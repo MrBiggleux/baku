@@ -68,6 +68,7 @@ describe('dependencies (MSBuild evaluation)', () => {
     frameworks: 'Frameworks',
     packages: 'Packages',
     projects: 'Projects',
+    assemblies: 'Assemblies',
     unavailable: 'Unavailable',
   };
   const evaluated: EvaluatedProject = {
@@ -158,6 +159,42 @@ describe('dependencies (MSBuild evaluation)', () => {
     );
     // Keys stay unique.
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+    // Every row of the node knows its project (what its menu edits).
+    expect(rows.slice(start, start + 9).every((r) => r.project === api)).toBe(true);
+  });
+
+  it('lists the assembly and COM references (issue #65)', () => {
+    const legacy: EvaluatedProject = {
+      ...evaluated,
+      packageReferences: [],
+      projectReferences: [],
+      assemblyReferences: [
+        { include: 'System', com: false, inProject: true },
+        {
+          include: 'Vendor.Pricing, Version=2.0.0.0, Culture=neutral',
+          hintPath: '../../lib/Vendor.Pricing.dll',
+          com: false,
+          inProject: true,
+        },
+        { include: 'Excel', com: true, inProject: false },
+      ],
+    };
+    const rows = tree(deps({ [api]: legacy }, 'loading'), [`dp:${api}`, `dg:${api}|assemblies`]);
+    expect(rows.filter((r) => r.kind === 'dep-group').map((r) => r.label)).toEqual([
+      'Frameworks',
+      'Assemblies',
+    ]);
+    const assemblies = rows.filter((r) => r.kind === 'dep-assembly');
+    expect(assemblies.map((r) => [r.label, r.detail, r.path, r.imported])).toEqual([
+      ['Excel', 'COM', undefined, true],
+      ['System', undefined, undefined, undefined],
+      ['Vendor.Pricing', undefined, 'lib/Vendor.Pricing.dll', undefined],
+    ]);
+    expect(assemblies[2]).toMatchObject({
+      key: `da:${api}|Vendor.Pricing, Version=2.0.0.0, Culture=neutral`,
+      include: 'Vendor.Pricing, Version=2.0.0.0, Culture=neutral',
+      project: api,
+    });
   });
 });
 
@@ -232,20 +269,30 @@ describe('attached folders (issue #38)', () => {
     '@ui/src': [entry('@ui/src/main.ts', false)],
   };
 
-  it('shows them under the solution, after its folders and projects', () => {
-    const rows = explorerRows(attachedShop, 'solution', dirs, new Set(['sln:', 'd:@ui']));
-    expect(labels(rows).slice(-4)).toEqual([
+  it('shows them as roots next to the solution, in their order (issue #66)', () => {
+    const second = { id: 'docs', name: 'design-docs', path: '/demo/design-docs' };
+    const both = { ...attachedShop, attached: [ui, second] };
+    const rows = explorerRows(both, 'solution', dirs, new Set(['sln:', 'd:@ui']));
+    expect(labels(rows).slice(-5)).toEqual([
       '  tests',
-      '  contoso-ui',
-      '    src',
-      '    package.json',
+      'contoso-ui',
+      '  src',
+      '  package.json',
+      'design-docs',
     ]);
     const folder = rows.find((r) => r.kind === 'attached')!;
-    expect(folder).toMatchObject({ key: 'd:@ui', path: '@ui', absolute: '/demo/contoso-ui' });
+    expect(folder).toMatchObject({
+      key: 'd:@ui',
+      path: '@ui',
+      absolute: '/demo/contoso-ui',
+      depth: 0,
+    });
     expect(neededDirs(rows, 'solution', false)).toEqual(['@ui']);
-    // Collapsed with the solution.
-    expect(explorerRows(attachedShop, 'solution', dirs, new Set()).map((r) => r.kind)).toEqual([
-      'solution',
+    // The solution collapsed: the attached folders stay, as its siblings.
+    expect(explorerRows(both, 'solution', dirs, new Set()).map((r) => r.key)).toEqual([
+      'sln:',
+      'd:@ui',
+      'd:@docs',
     ]);
   });
 

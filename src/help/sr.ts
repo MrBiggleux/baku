@@ -5,6 +5,7 @@ import { sr as logs } from './logs';
 import { sr as logSources } from './logSources';
 import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
+import { sr as notifications } from './notifications';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -146,7 +147,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Zavisnosti (MSBuild)' },
         {
           type: 'p',
-          text: 'Projekti se prikazuju odmah; trenutak kasnije MSBuild (iz instaliranog **.NET SDK-a**) ih evaluira u pozadini. Svaki prošireni C#, F# ili Visual Basic projekat tada prikazuje čvor **Zavisnosti**: njegove **frejmvorke**, NuGet **pakete** sa verzijama (uključujući one iz `Directory.Packages.props`) i **projekte** koje referencira. Ciljni frejmvork se diskretno prikazuje i posle imena projekta.',
+          text: 'Projekti se prikazuju odmah; trenutak kasnije MSBuild (iz instaliranog **.NET SDK-a**) ih evaluira u pozadini. Svaki prošireni C#, F# ili Visual Basic projekat tada prikazuje čvor **Zavisnosti**: njegove **frejmvorke**, NuGet **pakete** sa verzijama (uključujući one iz `Directory.Packages.props`) **projekte** koje referencira i njegove **asemblije** (`.dll` fajlove i COM reference klasičnih projekata). Ciljni frejmvork se diskretno prikazuje i posle imena projekta.',
         },
         {
           type: 'tip',
@@ -165,7 +166,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            'U prikazu **Rešenje** priključene fascikle dolaze posle projekata, sa sopstvenom ikonom; u prikazu **Fajlovi** svaka fascikla je koren, fascikla radnog prostora prva.',
+            'Svaka priključena fascikla je **koren** istraživača, sa sopstvenom ikonom, redosledom priključivanja: pored rešenja u prikazu **Rešenje**, pored fascikle radnog prostora u prikazu **Fajlovi**. Svaka čuva svoje proširene fascikle, a otkrivanje nekog njenog fajla je proširuje.',
             'Sve tamo radi kao i drugde: otvaranje i čuvanje fajlova (opis kartice daje ime fascikle), praćenje diska, [pretraga](#search) (rezultati posle onih iz radnog prostora, ili ograničena na fasciklu sa **Pretraži fasciklu**), npm skripte njenih `package.json` fajlova u [zadacima](#tasks), **Otvori u terminalu**, linkovi pregleda Markdown-a.',
             '**Preimenuj oznaku** ({key:renameFile}) menja prikazano ime, ne ime fascikle; **Odvoji fasciklu** je uklanja iz radnog prostora bez brisanja bilo čega sa diska.',
           ],
@@ -185,7 +186,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Desni klik: napravi, preimenuj, premesti' },
         {
           type: 'p',
-          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. U prikazu **Fajlovi**, desni klik na prazan prostor deluje na koren.',
+          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. Desni klik na **prazan prostor** ispod redova (ili **Shift+F10** kada nijedan red nije izabran: **Escape** uklanja izbor) otvara meni prikaza. Prikaz **Rešenje**: **Dodaj** (novi projekat, postojeći projekat, fascikla rešenja), **Priključi fasciklu…**, **Otvori u prikazu Fajlovi**, **Skupi sve**, redosled sortiranja, **Osveži**. Prikaz **Fajlovi**: **Novi fajl…**, **Nova fascikla**, **Nalepi** u koren, **Priključi fasciklu…**, **Osveži**.',
         },
         {
           type: 'list',
@@ -255,7 +256,7 @@ export const sr: HelpContent = {
       summary:
         'Svojstva projekta (kao u Rideru) i izmena rešenja: projekti, fascikle rešenja, stavke.',
       keywords:
-        'svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
+        'svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference referenca dll asemblij hintpath com ciklus rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
       blocks: [
         {
           type: 'p',
@@ -278,6 +279,17 @@ export const sr: HelpContent = {
         {
           type: 'tip',
           text: 'Čuvanje upisuje vrednost tamo gde je definisana: u `Directory.Build.props` se menja za sve projekte ispod njega. Dugme **Upiši u projekat** je zadržava samo za ovaj projekat. Fajlovi zadržavaju formatiranje i komentare; menjaju se i klasični projekti (bez SDK-a, sa `packages.config`).',
+        },
+        { type: 'h', text: 'Reference' },
+        {
+          type: 'list',
+          items: [
+            'Desni klik na projekat, **Dodaj referencu**, ili na njegov čvor **Zavisnosti** ili jednu od njegovih grupa: **Dodaj NuGet paket…** otvara [NuGet menadžer](#nuget) na projektu, kartica Pregledaj.',
+            '**Dodaj referencu na projekat…**: označite jedan ili više projekata rešenja. Projekat koji bi zatvorio kružnu zavisnost (lanac je prikazan) ili čiji ciljni frejmvorci ne odgovaraju projektu (`net48` ne može da referencira `net8.0`) ne može se označiti, uz razlog.',
+            '**Dodaj referencu na asemblij ili fajl…**: `.dll` (ili `.exe`, `.winmd`) iz repozitorijuma, predložen dok kucate, ili pronađen sa **Pregledaj…**; projekat dobija `Reference` sa `HintPath` putanjom relativnom u odnosu na njega. COM reference klasičnih projekata se prikazuju i uklanjaju, ali ne dodaju.',
+            '**Ukloni referencu** na referenciranom projektu ili asembliju, posle potvrde; **Ukloni** na paketu (vidi [NuGet](#nuget)).',
+            'Baku upisuje fajl projekta uz očuvano formatiranje, zatim vraća pakete (panel Izlaz) i ponovo evaluira projekte. U paleti ({key:commandPalette}): „Projekat: dodaj referencu na projekat…”, „Projekat: dodaj referencu na asemblij…”.',
+          ],
         },
         { type: 'h', text: 'Izmena rešenja' },
         {
@@ -615,7 +627,7 @@ export const sr: HelpContent = {
       summary:
         'Pregledač, Pretraga, Izlaz, Terminal…: paneli usidreni oko sredine, raspoređeni po vašoj želji.',
       keywords:
-        'panel paneli usidri sidrenje raspored oblast grupa prevlačenje vodiči veličina skupi pregledač pretraga struktura izlaz greške lista grešaka terminal zadaci početni',
+        'zakači otkači automatski sakrij panel paneli usidri sidrenje raspored oblast grupa prevlačenje vodiči veličina skupi pregledač pretraga struktura izlaz greške lista grešaka terminal zadaci početni',
       blocks: [
         {
           type: 'p',
@@ -655,6 +667,16 @@ export const sr: HelpContent = {
             '**Prevucite** karticu panela: **vodiči** se pojavljuju na ivicama prozora i u sredini svake grupe.',
             'Spustite je na vodič ivice da biste je usidrili u toj oblasti, ili na vodič grupe da biste je **dodali kao karticu** ili napravili **novu grupu** levo, desno, iznad ili ispod.',
             'Bez prevlačenja: **desni klik** na karticu (ili **Shift+F10**) da biste je usidrili drugde, prikazali zasebno, zatvorili ili skupili njenu oblast.',
+          ],
+        },
+        { type: 'h', text: 'Zakačiti ili automatski sakriti' },
+        {
+          type: 'list',
+          items: [
+            '**Čioda** u zaglavlju grupe je **otkačinje**, kao u Visual Studiju: njeni jezičci prelaze u traku na ivici prozora (levo, desno ili dole) i centar vraća prostor.',
+            'Pređite mišem preko jezička trake: njegov panel klizi preko uređivača i skriva se kada pokazivač ode. **Klik** ga drži otvorenim dok klik ili fokus ne odu drugde.',
+            'Tastatura: **Tab** stiže do jezičaka trake, **Enter** otvara panel i stavlja fokus u njega, **Escape** ga skriva i vraća fokus tamo gde je bio. Prečice i komanda **Prikaži panel** ga otvaraju na isti način.',
+            'Položena čioda otvorenog panela (ili **desni klik** na jezičak trake) vraća ga na mesto. Stanje zakačenosti se čuva sa rasporedom; uz „smanji animacije”, panel se pojavljuje bez klizanja.',
           ],
         },
         { type: 'h', text: 'Promena veličine' },
@@ -871,7 +893,7 @@ export const sr: HelpContent = {
       summary:
         'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg (.NET) i vscode-js-debug (Node.js, Chrome, Edge); složene sesije.',
       keywords:
-        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect',
+        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings iis express veb asp.net blazor worker korisnik sesija početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect',
       blocks: [
         {
           type: 'p',
@@ -881,10 +903,11 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Izaberite **početni projekat** u naslovnoj traci (podrazumevano prvi izvršni, pamti se po radnom prostoru) i, ako ih ima više, njegov **profil pokretanja** (`Properties/launchSettings.json`: URL-ovi, promenljive okruženja, argumenti).',
+            'Izaberite **početni projekat** u naslovnoj traci (podrazumevano prva aplikacija, pamti se po radnom prostoru): konzolni i desktop izvršni fajlovi, **veb** projekti (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), **worker** servisi, projekti testova. Ako ih ima više, izaberite njegov **profil pokretanja** (`Properties/launchSettings.json`: URL-ovi, promenljive okruženja, argumenti). Profili **IIS Express** su na listi, ali se ne pokreću: Baku sam pokreće projekat (profili `Project`); profil sa `launchBrowser` otvara svoj `launchUrl` u vašem pregledaču čim server odgovori.',
+            'Starija **ASP.NET** aplikacija (.NET Framework, tip projekta veb aplikacija) je takođe na listi, označena: radi u IIS Express-u, koji zahteva Windows i koji Baku još ne pokreće. Debagujte je povezivanjem sa njenim procesom.',
             '**Pokreni debagovanje**: {key:debugStart} ili dugme ▶. Baku prvo izgrađuje projekat ([izgradnja](#build)); ako izgradnja ne uspe, nudi pokretanje poslednje izgradnje.',
             'Program se pokreće kao sa `dotnet run`: `applicationUrl` postaje `ASPNETCORE_URLS`, fascikla projekta je radna fascikla. Njegov izlaz se prikazuje u kanalu **Debagovanje** panela Izlaz.',
-            '**Poveži se sa procesom** (dugme naslovne trake ili paleta): izaberite pokrenut .NET proces; zaustavljanje debagera ga odvaja bez gašenja.',
+            '**Poveži se sa procesom** (dugme naslovne trake ili paleta): tabela pokrenutih procesa (ime, PID, naslov prozora ili komandna linija, korisnik, vrsta, sesija) koja raste sa prozorom. Podrazumevano **Moji procesi**, ili **Svi procesi**; samo .NET i Node.js procesi, ili svi; kucajte za filtriranje, kliknite na zaglavlje za sortiranje, prevucite razdelnik za promenu širine. **Enter** ili dvostruki klik povezuje netcoredbg (.NET) ili js-debug (Node.js); zaustavljanje debagera ga odvaja bez gašenja procesa.',
           ],
         },
         { type: 'h', text: 'Node.js, pregledač i složene sesije' },
@@ -1020,6 +1043,7 @@ export const sr: HelpContent = {
     integrations,
     patterns,
     whitespace,
+    notifications,
     logs,
     logSources,
     resources,
