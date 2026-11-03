@@ -16,6 +16,10 @@ rust-version = "1.85"
 baku-core = { path = "crates/baku-core" }
 # Log engine of the suite (vendor/bestiaire, docs/ARCHITECTURE.md): decoder, ANSI, build profiles.
 bestiaire-logparse = { path = "vendor/bestiaire/crates/bestiaire-logparse" }
+# Connectors of the suite (issue #49): Jira, Confluence, GitHub, webhooks; HTTP client and keychain.
+bestiaire-connectors = { path = "vendor/bestiaire/crates/bestiaire-connectors" }
+bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
+bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2"
