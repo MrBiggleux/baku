@@ -1,6 +1,6 @@
 {
   "name": "Webhooks",
-  "description": "Poruka u Teams, Slack, Discord, Google Chat, Mattermost ili bilo koji JSON servis na kraju prevođenja, pokretanja testova ili otklanjanja grešaka.",
+  "description": "Poruka u Teams, Slack, Discord, Google Chat, Mattermost ili bilo koji JSON servis na kraju prevođenja, pokretanja testova, otklanjanja grešaka ili zadatka.",
   "command.test": "Pošalji probnu poruku…",
   "setting.hooks": "Webhooks",
   "setting.hooksDesc": "Njihove adrese su tajne: idu u sistemski privezak ključeva.",
@@ -42,5 +42,10 @@
   "noHook": "Nema webhooka: dodajte ga u Podešavanja › Dodaci › Webhooks.",
   "testTitle": "Pošalji probnu poruku na",
   "testMessage": "Proba Baku webhooka ({name})",
-  "delivered": "Webhook je poslat (status {status})"
+  "delivered": "Webhook je poslat (status {status})",
+  "hook.tasks": "Na kraju zadatka",
+  "fact.exitCode": "Izlazni kod",
+  "title.task.succeeded": "Zadatak {what} je uspeo",
+  "title.task.failed": "Zadatak {what} nije uspeo",
+  "title.task.stopped": "Zadatak {what} je zaustavljen"
 }

@@ -8,10 +8,21 @@
   "license": "MIT",
   "engines": { "baku": ">=0.1.0", "api": "^1.3.0" },
   "main": "main.js",
-  "activationEvents": ["onView:issues", "onCommand:test", "onCommand:openIssue"],
+  "activationEvents": [
+    "onView:issues",
+    "onCommand:test",
+    "onCommand:openIssue",
+    "onCommand:createIssue",
+    "onCommand:logWork",
+    "onCommand:branchIssue",
+    "onSetting:sites"
+  ],
   "contributes": {
     "commands": [
       { "id": "openIssue", "title": "%command.openIssue%", "icon": "issue" },
+      { "id": "createIssue", "title": "%command.createIssue%", "icon": "issue" },
+      { "id": "logWork", "title": "%command.logWork%", "icon": "clock" },
+      { "id": "branchIssue", "title": "%command.branchIssue%", "icon": "git-branch" },
       { "id": "test", "title": "%command.test%", "icon": "check" }
     ],
     "settings": [
@@ -68,6 +79,7 @@
       }
     ],
     "views": [{ "id": "issues", "title": "%view.issues%", "kind": "tree" }],
+    "statusItems": [{ "id": "issue", "title": "%status.issue%" }],
     "aiContext": [
       {
         "id": "issues",

@@ -51,7 +51,30 @@
       }
     ],
     "outputChannels": [{ "id": "actions", "title": "%output.actions%" }],
-    "views": [{ "id": "github", "title": "%view.github%", "kind": "tree" }]
+    "views": [{ "id": "github", "title": "%view.github%", "kind": "tree" }],
+    "editorPatterns": [
+      {
+        "id": "issueRef",
+        "regex": "(?<![\\w/&.-])(?:[\\w.-]+/[\\w.-]+)?#\\d+(?![\\w-])",
+        "languages": [
+          "markdown",
+          "plaintext",
+          "csharp",
+          "typescript",
+          "typescriptreact",
+          "javascript",
+          "javascriptreact",
+          "angular-ts",
+          "yaml",
+          "shellscript",
+          "powershell",
+          "razor"
+        ],
+        "hover": true,
+        "link": true,
+        "verify": true
+      }
+    ]
   },
   "permissions": {
     "network": ["api.github.com", "setting:accounts.server"],

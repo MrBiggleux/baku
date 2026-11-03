@@ -72,7 +72,9 @@ it a value).
 **Contributions**:
 
 - `commands`: `{ id, title, icon? }`, in the palette as `<plugin>: <title>`; the handler is
-  `baku.commands.register(id, fn)`.
+  `baku.commands.register(id, fn)`. Run from the palette, it receives `{ editor }` (issue #74):
+  the `EditorContext` of the active document (`path`, `line`, `lineText`, `selection`), or
+  `null` without one; a command run by a link or a status item receives its own `args`.
 - `settings`: `{ key, type, title, description?, default?, options?, fields? }`, types
   `string`, `url`, `boolean`, `number`, `enum`, `secret`, `list`. Drawn in Settings › Plugins;
   **only the user changes them** (they can grant a host or a program, see `setting:` below). A
@@ -92,6 +94,9 @@ it a value).
   `permissions.decorations`): issue keys, ticket numbers… Baku finds the matches, the plugin
   answers hovers and links; with `verify` (API 1.1), Baku asks once per document which of its
   distinct matches are real (`editor.onVerify`) and links only those (the issues that exist).
+  The patterns with `link` also link the **Output** panel, the **logs** and the **Markdown
+  preview** (issue #74, `src/plugins/textLinks.ts`): the same `verify` (batched, answers kept
+  five minutes) and `onLink`, without hovers.
 - `templates`: `{ id, title, path }`: design pattern templates (issue #55), folders of the
   plugin holding a `template.json` and its files ([templates.md](templates.md)), listed with the
   built-in, user and workspace templates in **New from pattern…** while the plugin is active.
@@ -262,12 +267,12 @@ only the sites and accounts its `network` permission grants (`setting:sites.base
 protections (public internet only unless the user declared the site on the local network). The
 methods are the kit's actions:
 
-| Service      | Methods (the kit's actions)                                                                                                                                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `jira`       | `test`, `my_issues`, `query { jql \| filterId }`, `search { query }`, `get_issue`, `get_issues { keys }`, `resolve`, `filters`, `issue_detail { key }`, `comments`, `transitions`, `transition { key, transitionId }`, `comment { key, body }`, `assignable_users`, `assign { key, accountId \| null }` |
-| `confluence` | `test`, `search { query, after? }` (excerpts on Cloud), `favourites`, `watched`, `get_pages`, `resolve`, `page_body { id }` (Markdown), `comment { id, body }` (Markdown written in storage format, issue #64)                                                                                          |
-| `github`     | `test`, `repositories`, `issues`, `issue`, `create_issue`, `comment_issue`, `pull_requests`, `pull_request`, `reply_thread`, `resolve_thread`, `comment_pull_request`, `workflow_runs`, `run_jobs`, `job_log`, `job_entries` (Baku's: the log decoded by the log engine)                                |
-| `webhooks`   | `send { hook, message }`: the kit's `WebhookMessage` to the webhook `hook` of the `hooks` setting, its address read from `hooks.<id>.url` (needs `setting:hooks.url`), `source: "Baku"`                                                                                                                 |
+| Service      | Methods (the kit's actions)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jira`       | `test`, `my_issues`, `query { jql \| filterId }`, `search { query }`, `get_issue`, `get_issues { keys }`, `resolve`, `filters`, `issue_detail { key }`, `comments`, `transitions`, `transition { key, transitionId }`, `comment { key, body }`, `assignable_users`, `assign { key, accountId \| null }`, `projects`, `issue_types { project }`, `create_issue { project, issueTypeId, summary, description?, parent? }`, `log_work { key, timeSpent, comment? }`, `boards { project }`, `board { boardId }` (active sprint) |
+| `confluence` | `test`, `search { query, after? }` (excerpts on Cloud), `favourites`, `watched`, `get_pages`, `resolve`, `page_body { id }` (Markdown), `comment { id, body }` (Markdown written in storage format, issue #64), `spaces`, `page_tree { space \| parentId }` (one level, `hasChildren`), `recent`                                                                                                                                                                                                                            |
+| `github`     | `test`, `repositories`, `issues`, `issue`, `issue_titles { repo, numbers }`, `create_issue`, `comment_issue`, `pull_requests`, `pull_request`, `reply_thread`, `resolve_thread`, `comment_pull_request`, `workflow_runs`, `run_jobs`, `job_log`, `job_entries` (Baku's: the log decoded by the log engine)                                                                                                                                                                                                                  |
+| `webhooks`   | `send { hook, message }`: the kit's `WebhookMessage` to the webhook `hook` of the `hooks` setting, its address read from `hooks.<id>.url` (needs `setting:hooks.url`), `source: "Baku"`                                                                                                                                                                                                                                                                                                                                     |
 
 A Jira transition whose screen asks for fields the kit does not fill answers `invalidInput` with
 the subject `fields` (the plugin offers to open the issue in Jira).
@@ -310,10 +315,24 @@ uninstalled. They use exactly the same API.
   (created in Gitsune, ADR 0005), _Open in Jira_; issue keys of the editor (`editorPatterns` with
   `verify`: one batched and cached lookup per document; a hover is a card, a click reveals the
   issue). The `issues` provider of `aiContext`: the branch's issue and yours when empty, a key,
-  `jql: …`, a text search; the issue's detail in Markdown; a comment after confirmation.
-- **Confluence** (`baku.confluence`): `sites`, `services: ["confluence"]`. The **Pages** view (a
-  search with the excerpts of Confluence Cloud, the favourites), the body of a page in Markdown,
-  read-only. The `pages` provider of `aiContext` (search, recent pages, a page by its address;
+  `jql: …`, a text search; the issue's detail in Markdown; a comment after confirmation. Issue
+  #74: the **Active sprint** (`boards`, then `board` of the first Scrum board), the open issues
+  of the bound projects (below), _Log work_ and _Create a sub-task…_ in the detail with the
+  parent, sub-tasks, linked issues and attachments; _Create an issue from the selection or the
+  TODO…_ (its `{ editor }` argument), _Log work…_ and the branch's issue as the status item
+  `issue` (activated by `onSetting:sites`, read again every two minutes).
+- **Workspace binding** (issue #74): `.baku/integrations.json` of the workspace,
+  `{ "jira": { "site"?, "projects": [] }, "confluence": { "site"?, "spaces": [] } }`, read by
+  the Jira and Confluence plugins with `workspace.readFile` (`parseBinding` of
+  `src/plugins/builtin/shared.ts`, lenient: an invalid file binds nothing); `site` is the id,
+  name or address of a site of their settings.
+- **Confluence** (`baku.confluence`): `sites`, `services: ["confluence"]`, `workspace: "read"`
+  (the branch, the binding) and `decorations` (issue #74). The **Pages** view (a search with the
+  excerpts of Confluence Cloud, in the first bound space by default; the page tree of a space,
+  one level per expansion; the pages viewed lately; the favourites), the body of a page in
+  Markdown, read-only; _Open the spec of the branch's issue_ (the pages naming its key, those
+  titled with it first); links to the pages of its sites (`pageLink`: verified with `resolve`,
+  only for the configured hosts) hovered and opened in the view. The `pages` provider of `aiContext` (search, recent pages, a page by its address;
   its body; a comment on it after confirmation).
 - **GitHub** (`baku.github`): `accounts` list setting (github.com or Enterprise Server, a
   personal access token), `repository` setting (when there is no GitHub remote),
@@ -322,12 +341,15 @@ uninstalled. They use exactly the same API.
   reviews, issues (state, search, comment, _New issue…_), Actions runs and their jobs; the review
   threads of a pull request as editor comment threads (reply, resolve); a job's log in its
   **Actions** output channel as decoded lines. Its accounts also serve the code scanning of the
-  CodeQL plugin (above).
+  CodeQL plugin (above). References `#12` and `owner/repo#12` (`issueRef`, issue #74, in the
+  languages where `#12` is not a colour) verified with `issue_titles` (one request per
+  repository), hovered with their title and state, opened on GitHub.
 - **Webhooks** (`baku.webhooks`): `hooks` list setting (service, address as a secret field,
-  build / tests / debug, failures only, on, workspace path or every workspace),
+  build / tests / debug / tasks (issue #74: failed on a non-zero exit code), failures only, on,
+  workspace path or every workspace),
   `network: ["setting:hooks.url"]`, `services: ["webhooks"]`, `workspace: "read"` (to know the
   workspace of an event). Activated by `onEvent:build.finished`, `tests.finished`,
-  `debug.finished`; _Send a test message…_ in the palette.
+  `debug.finished`, `task.finished`; _Send a test message…_ in the palette.
 
 The connectors were integrations of the core in #49: their settings (`connectors.json`,
 `webhooks.json` and their keychain entries) are moved once to these plugins' settings and

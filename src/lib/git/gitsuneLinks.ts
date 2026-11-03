@@ -78,14 +78,3 @@ export function fallbackText(repoRoot: string, target: GitsuneTarget): string {
       return target.message.trim();
   }
 }
-
-/**
- * A commit message with the Jira key of the branch (`branchJiraKey` of the kit), when it does
- * not name it yet: the key ends the message, on its own line (Gitsune and Jira find it
- * anywhere in the message).
- */
-export function withJiraKey(message: string, key: string | null): string {
-  const text = message.trim();
-  if (!key || new RegExp(`\\b${key}\\b`).test(text)) return text;
-  return `${text}\n\n${key}`;
-}

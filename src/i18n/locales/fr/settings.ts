@@ -5,6 +5,7 @@ export const settings = {
     general: 'Général',
     appearance: 'Apparence',
     editor: 'Éditeur',
+    languages: 'Langages et fichiers',
     keymap: 'Raccourcis clavier',
     accessibility: 'Accessibilité',
     plugins: 'Plugins',

@@ -7,6 +7,7 @@ import { memo, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { foldStack, parseException } from '../../lib/logs/exception';
 import type { LogRow } from '../../lib/types';
+import { onTextLinkClick, useTextLinkList } from '../../plugins/textLinks';
 
 export interface DetailActions {
   onPath: (location: PathLocation) => void;
@@ -92,11 +93,18 @@ export const LogDetails = memo(function LogDetails({
 }) {
   const t = useT();
   const multiline = row.message.includes('\n');
+  const links = useTextLinkList(multiline ? row.message : '');
   return (
     <div className="log-details">
       {multiline && (
         <div className="log-details-message">
-          <SyntaxText text={row.message} ranges={row.highlights} onPathClick={actions.onPath} />
+          <SyntaxText
+            text={row.message}
+            ranges={row.highlights}
+            onPathClick={actions.onPath}
+            links={links}
+            onLinkClick={onTextLinkClick}
+          />
         </div>
       )}
       {row.exception && <ExceptionView text={row.exception} onPath={actions.onPath} />}

@@ -11,6 +11,7 @@
  */
 import type { FileMatches, LineMatch, SearchOptions, SearchUpdate } from '../types';
 import { DEMO_FILES } from './demoData';
+import { demoExcluded } from './demoLanguages';
 import { UI_CONTENTS } from './demoUiFiles';
 
 /** Built-in contents, by path relative to the root of a demo workspace. */
@@ -220,6 +221,7 @@ export function demoSearch(
   const files = (DEMO_FILES[root] ?? []).filter(
     (file) =>
       (options.includeIgnored || !file.ignored) &&
+      !demoExcluded(root, file.path) &&
       (!include.length || include.some((m) => m(file.path))) &&
       !exclude.some((m) => m(file.path)),
   );

@@ -14,6 +14,12 @@
 //! An **offline bundle** (`npm run tools:bundle`) is a zip of the original archives, named
 //! `<name>-<version>-<platform>.<ext>`: importing it goes through the same checks, so that a
 //! bundle can never install anything the manifest does not pin.
+//!
+//! An npm package that is not bundled (`vscode-langservers-extracted`, issue #72) lists its
+//! runtime packages in `dependencies`: each tarball is pinned and checked the same way and
+//! unpacked into `node_modules/<name>` of the tool folder before the marker is written, so that
+//! Node.js resolves them from the package as after an `npm install` (in a bundle:
+//! `npm-<name>-<version>.tgz`, [`dependency_file_name`]).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
@@ -73,6 +79,33 @@ pub struct ToolSpec {
     /// Archive per platform (`linux-x64`, `win-x64`, `osx-arm64`…), or [`ANY_PLATFORM`] for
     /// a tool that runs everywhere (an npm package).
     pub platforms: BTreeMap<String, ToolPackage>,
+    /// npm packages the tool loads at run time, installed into its `node_modules`.
+    #[serde(default)]
+    pub dependencies: Vec<ToolDependency>,
+}
+
+/// An npm tarball installed into `node_modules/<name>` of a tool folder.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolDependency {
+    /// npm name (`vscode-languageserver`, `@vscode/l10n`).
+    pub name: String,
+    pub version: String,
+    /// SPDX expression, as checked in docs/licenses.md.
+    pub license: String,
+    pub url: String,
+    /// Lowercase hexadecimal SHA-256 of the tarball.
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// Name of a dependency's tarball in an offline bundle (`npm-vscode-l10n-0.0.18.tgz`).
+pub fn dependency_file_name(dependency: &ToolDependency) -> String {
+    format!(
+        "npm-{}-{}.tgz",
+        dependency.name.trim_start_matches('@').replace('/', "-"),
+        dependency.version
+    )
 }
 
 /// Platform key of an archive that runs on every platform (npm packages).
@@ -239,7 +272,8 @@ impl ToolStore {
             license: spec.license.clone(),
             installed: self.installed(spec).is_some(),
             available: package.is_some(),
-            size: package.map_or(0, |p| p.size),
+            size: package.map_or(0, |p| p.size)
+                + spec.dependencies.iter().map(|d| d.size).sum::<u64>(),
         }
     }
 
@@ -271,16 +305,31 @@ impl ToolStore {
         }
         let package = spec.package()?;
         let response = download(&package.url)?;
-        self.install_from_reader(spec, package, response, progress, cancel)
+        let mut source = Dependencies::Network;
+        self.install_with(spec, package, response, &mut source, progress, cancel)
     }
 
     /// Installs a tool from an archive read from `reader` (download or offline bundle):
-    /// digest check, unpacking into a temporary folder, rename. Returns the entry point.
+    /// digest check, unpacking into a temporary folder, rename. Returns the entry point. Its
+    /// dependencies, if any, are downloaded.
     pub fn install_from_reader(
         &self,
         spec: &ToolSpec,
         package: &ToolPackage,
-        mut reader: impl Read,
+        reader: impl Read,
+        progress: &mut dyn FnMut(InstallProgress),
+        cancel: &AtomicBool,
+    ) -> Result<PathBuf, Error> {
+        let mut source = Dependencies::Network;
+        self.install_with(spec, package, reader, &mut source, progress, cancel)
+    }
+
+    fn install_with(
+        &self,
+        spec: &ToolSpec,
+        package: &ToolPackage,
+        reader: impl Read,
+        dependencies: &mut Dependencies<'_>,
         progress: &mut dyn FnMut(InstallProgress),
         cancel: &AtomicBool,
     ) -> Result<PathBuf, Error> {
@@ -297,55 +346,22 @@ impl ToolStore {
         );
         let archive_path = tool_dir.join(format!(".download-{unique}"));
         let unpack_dir = tool_dir.join(format!(".unpack-{unique}"));
+        let total = package.size + spec.dependencies.iter().map(|d| d.size).sum::<u64>();
         let result = (|| {
             // 1. Download (or copy) while hashing.
-            let mut file = File::create(&archive_path)?;
-            let mut hasher = Sha256::new();
-            let mut buffer = vec![0; 64 * 1024];
-            let mut received = 0u64;
-            loop {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err(Error::new(ErrorCode::Cancelled).subject(&spec.name));
-                }
-                let n = match reader.read(&mut buffer) {
-                    Ok(0) => break,
-                    Ok(n) => n,
-                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                    Err(e) => {
-                        return Err(Error::new(ErrorCode::Network)
-                            .subject(host_of(&package.url))
-                            .detail(e))
-                    }
-                };
-                received += n as u64;
-                // A larger stream than announced is not the pinned archive: stop early.
-                if received > package.size {
-                    return Err(Error::new(ErrorCode::ToolChecksum)
-                        .subject(&spec.name)
-                        .detail(format!("more than {} bytes", package.size)));
-                }
-                hasher.update(&buffer[..n]);
-                file.write_all(&buffer[..n])?;
-                progress(InstallProgress {
-                    phase: InstallPhase::Download,
-                    received,
-                    total: package.size,
-                });
-            }
-            file.sync_all()?;
-            drop(file);
-            let digest = hex(&hasher.finalize());
-            if received != package.size || !digest.eq_ignore_ascii_case(&package.sha256) {
-                return Err(Error::new(ErrorCode::ToolChecksum)
-                    .subject(&spec.name)
-                    .detail(format!("{received} bytes, SHA-256 {digest}")));
-            }
+            let pinned = Pinned {
+                name: &spec.name,
+                url: &package.url,
+                sha256: &package.sha256,
+                size: package.size,
+            };
+            stage(&archive_path, reader, &pinned, 0, total, progress, cancel)?;
 
             // 2. Unpack next to the final folder (same volume: the rename is atomic).
             progress(InstallProgress {
                 phase: InstallPhase::Unpack,
-                received,
-                total: package.size,
+                received: package.size,
+                total,
             });
             let dest = match package.into.as_str() {
                 "" => unpack_dir.clone(),
@@ -363,6 +379,34 @@ impl ToolStore {
                     .subject(&spec.name)
                     .detail(format!("{entry} missing from the archive")));
             }
+
+            // 2b. Its npm dependencies, each checked like the archive.
+            let mut received = package.size;
+            for dependency in &spec.dependencies {
+                let pinned = Pinned {
+                    name: &dependency.name,
+                    url: &dependency.url,
+                    sha256: &dependency.sha256,
+                    size: dependency.size,
+                };
+                let reader = dependencies.open(dependency)?;
+                stage(
+                    &archive_path,
+                    reader,
+                    &pinned,
+                    received,
+                    total,
+                    progress,
+                    cancel,
+                )?;
+                received += dependency.size;
+                let folder = inside(&format!("node_modules/{}", dependency.name), "")
+                    .ok_or_else(|| Error::new(ErrorCode::InvalidData).subject(&dependency.name))?;
+                let dest = unpack_dir.join(folder);
+                fs::create_dir_all(&dest)?;
+                unpack(&archive_path, ArchiveKind::TarGz, "package", &dest, cancel)?;
+            }
+
             let marker = serde_json::json!({
                 "name": spec.name,
                 "version": spec.version,
@@ -424,7 +468,8 @@ impl ToolStore {
                     }
                     if self.installed(spec).is_none() {
                         let file = BufReader::new(File::open(path)?);
-                        self.install_from_reader(spec, package, file, &mut report, cancel)?;
+                        let mut source = Dependencies::Folder(bundle);
+                        self.install_with(spec, package, file, &mut source, &mut report, cancel)?;
                     }
                 }
                 Some(zip) => {
@@ -435,11 +480,22 @@ impl ToolStore {
                     }) else {
                         continue;
                     };
-                    if self.installed(spec).is_none() {
+                    if self.installed(spec).is_none() && spec.dependencies.is_empty() {
                         let entry = zip
                             .by_index(index)
                             .map_err(|e| Error::new(ErrorCode::InvalidData).detail(e))?;
                         self.install_from_reader(spec, package, entry, &mut report, cancel)?;
+                    } else if self.installed(spec).is_none() {
+                        // The zip is read again for the dependencies: the archive (a small npm
+                        // package) is read into memory first.
+                        let mut data = Vec::new();
+                        zip.by_index(index)
+                            .map_err(|e| Error::new(ErrorCode::InvalidData).detail(e))?
+                            .take(package.size + 1)
+                            .read_to_end(&mut data)?;
+                        let mut source = Dependencies::Zip(zip);
+                        let reader = io::Cursor::new(data);
+                        self.install_with(spec, package, reader, &mut source, &mut report, cancel)?;
                     }
                 }
             }
@@ -465,6 +521,105 @@ fn host_of(url: &str) -> String {
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// What a staged archive must be.
+struct Pinned<'a> {
+    name: &'a str,
+    url: &'a str,
+    sha256: &'a str,
+    size: u64,
+}
+
+/// Where the dependencies of a tool come from: their URLs, or the offline bundle.
+enum Dependencies<'a> {
+    Network,
+    Folder(&'a Path),
+    Zip(&'a mut zip::ZipArchive<BufReader<File>>),
+}
+
+impl Dependencies<'_> {
+    fn open(&mut self, dependency: &ToolDependency) -> Result<Box<dyn Read + '_>, Error> {
+        let name = dependency_file_name(dependency);
+        let missing = || Error::new(ErrorCode::ToolUnavailable).subject(&name);
+        match self {
+            Dependencies::Network => Ok(Box::new(download(&dependency.url)?)),
+            Dependencies::Folder(dir) => {
+                let path = dir.join(&name);
+                if !path.is_file() {
+                    return Err(missing());
+                }
+                Ok(Box::new(BufReader::new(File::open(path)?)))
+            }
+            Dependencies::Zip(zip) => {
+                let index = (0..zip.len())
+                    .find(|&i| {
+                        zip.name_for_index(i)
+                            .is_some_and(|n| n.rsplit('/').next() == Some(name.as_str()))
+                    })
+                    .ok_or_else(missing)?;
+                let entry = zip
+                    .by_index(index)
+                    .map_err(|e| Error::new(ErrorCode::InvalidData).detail(e))?;
+                Ok(Box::new(entry))
+            }
+        }
+    }
+}
+
+/// Copies `reader` to `path` while hashing it, then checks its size and SHA-256 against the
+/// manifest. `offset` and `total`: progress of the whole installation.
+fn stage(
+    path: &Path,
+    mut reader: impl Read,
+    pinned: &Pinned<'_>,
+    offset: u64,
+    total: u64,
+    progress: &mut dyn FnMut(InstallProgress),
+    cancel: &AtomicBool,
+) -> Result<(), Error> {
+    let mut file = File::create(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0; 64 * 1024];
+    let mut received = 0u64;
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Error::new(ErrorCode::Cancelled).subject(pinned.name));
+        }
+        let n = match reader.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => {
+                return Err(Error::new(ErrorCode::Network)
+                    .subject(host_of(pinned.url))
+                    .detail(e))
+            }
+        };
+        received += n as u64;
+        // A larger stream than announced is not the pinned archive: stop early.
+        if received > pinned.size {
+            return Err(Error::new(ErrorCode::ToolChecksum)
+                .subject(pinned.name)
+                .detail(format!("more than {} bytes", pinned.size)));
+        }
+        hasher.update(&buffer[..n]);
+        file.write_all(&buffer[..n])?;
+        progress(InstallProgress {
+            phase: InstallPhase::Download,
+            received: offset + received,
+            total,
+        });
+    }
+    file.sync_all()?;
+    drop(file);
+    let digest = hex(&hasher.finalize());
+    if received != pinned.size || !digest.eq_ignore_ascii_case(pinned.sha256) {
+        return Err(Error::new(ErrorCode::ToolChecksum)
+            .subject(pinned.name)
+            .detail(format!("{received} bytes, SHA-256 {digest}")));
+    }
+    Ok(())
 }
 
 /// Starts the download of an archive (redirects followed, as NuGet's CDN needs).
@@ -644,6 +799,7 @@ mod tests {
             dotnet_runtime: None,
             node_runtime: None,
             platforms,
+            dependencies: Vec::new(),
         }
     }
 
@@ -777,6 +933,93 @@ mod tests {
         assert_eq!(fs::read(entry).unwrap(), b"dll");
     }
 
+    fn npm_tarball(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut data = Vec::new();
+        {
+            let gz = flate2::write::GzEncoder::new(&mut data, flate2::Compression::fast());
+            let mut builder = tar::Builder::new(gz);
+            for (name, content) in files {
+                let mut header = tar::Header::new_gnu();
+                header.set_size(content.len() as u64);
+                header.set_mode(0o644);
+                header.set_cksum();
+                builder
+                    .append_data(&mut header, format!("package/{name}"), *content)
+                    .unwrap();
+            }
+            builder.into_inner().unwrap().finish().unwrap();
+        }
+        data
+    }
+
+    #[test]
+    fn installs_the_npm_dependencies_of_a_tool() {
+        let main = npm_tarball(&[("bin/Demo.dll", b"main")]);
+        let dep = npm_tarball(&[("index.js", b"module.exports = 1;")]);
+        let mut spec = spec(&main, ArchiveKind::TarGz, "package");
+        spec.dependencies.push(ToolDependency {
+            name: "@scope/dep".into(),
+            version: "1.0.0".into(),
+            license: "MIT".into(),
+            url: "https://example.org/dep.tgz".into(),
+            sha256: sha(&dep),
+            size: dep.len() as u64,
+        });
+        assert_eq!(
+            dependency_file_name(&spec.dependencies[0]),
+            "npm-scope-dep-1.0.0.tgz"
+        );
+        let temp = tempfile::tempdir().unwrap();
+        let bundle = temp.path().join("bundle");
+        fs::create_dir(&bundle).unwrap();
+        let name = bundle_file_name(&spec, current_platform(), ArchiveKind::TarGz);
+        fs::write(bundle.join(&name), &main).unwrap();
+        let manifest = Manifest {
+            tools: vec![spec.clone()],
+        };
+        let store = ToolStore::new(temp.path().join("tools"));
+        // The dependency is missing from the bundle: nothing installed.
+        let error = store
+            .import_bundle(&manifest, &bundle, &mut |_, _| {}, &AtomicBool::new(false))
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::ToolUnavailable);
+        assert!(store.installed(&spec).is_none());
+        // A wrong one is refused.
+        let dep_name = dependency_file_name(&spec.dependencies[0]);
+        fs::write(bundle.join(&dep_name), b"not the tarball").unwrap();
+        let error = store
+            .import_bundle(&manifest, &bundle, &mut |_, _| {}, &AtomicBool::new(false))
+            .unwrap_err();
+        assert_eq!(error.code, ErrorCode::ToolChecksum);
+        // From a folder, then from a zip.
+        fs::write(bundle.join(&dep_name), &dep).unwrap();
+        store
+            .import_bundle(&manifest, &bundle, &mut |_, _| {}, &AtomicBool::new(false))
+            .unwrap();
+        let dir = store.dir(&spec);
+        assert_eq!(
+            fs::read(dir.join("node_modules/@scope/dep/index.js")).unwrap(),
+            b"module.exports = 1;"
+        );
+        assert_eq!(store.status(&spec).size, (main.len() + dep.len()) as u64);
+
+        let zip_path = temp.path().join("bundle.zip");
+        fs::write(&zip_path, zip_bytes(&[(&name, &main), (&dep_name, &dep)])).unwrap();
+        let other = ToolStore::new(temp.path().join("other"));
+        other
+            .import_bundle(
+                &manifest,
+                &zip_path,
+                &mut |_, _| {},
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        assert!(other
+            .dir(&spec)
+            .join("node_modules/@scope/dep/index.js")
+            .is_file());
+    }
+
     #[test]
     fn unpacks_into_a_subfolder() {
         let data = zip_bytes(&[("package/index.js", b"js")]);
@@ -892,6 +1135,16 @@ mod tests {
         assert_eq!(package.sha256.len(), 64);
         assert_eq!(js.entry, "src/dapDebugServer.js");
         assert!(js.node_runtime.is_some());
+        // HTML, CSS and JSON (#72): the package and the npm packages it loads.
+        let web = manifest.get("vscode-langservers-extracted").expect("web");
+        assert_eq!(web.package_for("win-x64").unwrap().0, ANY_PLATFORM);
+        assert!(web
+            .dependencies
+            .iter()
+            .any(|d| d.name == "vscode-languageserver"));
+        assert!(web.dependencies.iter().all(|d| d.sha256.len() == 64
+            && d.url.starts_with("https://registry.npmjs.org/")
+            && !d.license.is_empty()));
     }
 
     #[test]

@@ -62,6 +62,7 @@ import type { FrameworksFacts, RetargetResult } from '../retarget/types';
 import type { PluginBackend, PluginEvent } from '../../plugins/types';
 import type { AiStreamChunk, DeviceCode } from '@bestiaire/ai';
 import type { AiBackend } from '../ai/backend';
+import type { LanguagesBackend } from '../languages/backend';
 import type { Backend } from './index';
 
 /**
@@ -366,6 +367,7 @@ export const tauriBackend: Backend = {
   // File nesting and the .NET resource editors (issues #61, #62, src-tauri/src/resources.rs).
   nestingRead: (root, projects) => invoke<NestingInfo>('nesting_read', { root, projects }),
   readBase64: (root, path) => invoke<string>('files_read_base64', { root, path }),
+  createBase64: (root, path, data) => invoke<void>('files_create_base64', { root, path, data }),
   generateResxDesigner: (tabId, root, path) =>
     invoke<GeneratedFiles>('dotnet_resx_generate', { tabId, root, path }),
   generateSettings: (tabId, root, path) =>
@@ -390,7 +392,21 @@ export const tauriBackend: Backend = {
     gitsuneInstalled: () => invoke<boolean>('gitsune_installed'),
     openGitsune: (url) => invoke<void>('gitsune_open', { url }),
   },
+  languages: tauriLanguages(),
 };
+
+/** Formatters, JSON schemas and exclusions (issue #72, src-tauri/src/languages.rs, lsp.rs). */
+function tauriLanguages(): LanguagesBackend {
+  return {
+    schemaDownloads: (on) => invoke<void>('lsp_schema_downloads', { on }),
+    formatDetect: (root, path) => invoke('format_detect', { root, path }),
+    formatPrettier: (root, path, text) =>
+      invoke<string | null>('format_prettier', { root, path, text }),
+    formatDotnet: (root, path, text, style) =>
+      invoke<string>('format_dotnet', { root, path, text, style }),
+    setExclusions: (root, patterns) => invoke<void>('files_set_exclusions', { root, patterns }),
+  };
+}
 
 /** AI chat panel (issue #58, src-tauri/src/ai.rs): the kit's AI layer, keys in the keychain. */
 function tauriAi(): AiBackend {

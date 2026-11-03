@@ -8,7 +8,14 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { bundleFileName, checkArchive, packageKey, storedZip } from './lib/toolsBundle.mjs';
+import {
+  bundleFileName,
+  checkArchive,
+  checkDependency,
+  dependencyFileName,
+  packageKey,
+  storedZip,
+} from './lib/toolsBundle.mjs';
 
 const RIDS = {
   'win32-x64': 'win-x64',
@@ -31,6 +38,16 @@ const manifest = JSON.parse(
 );
 
 const files = [];
+
+/** The archive `name` from `--from`, else downloaded from `url`. */
+async function fetchArchive(name, url, size) {
+  const local = values.from && join(values.from, name);
+  if (local && existsSync(local)) return readFileSync(local);
+  console.log(`Downloading ${name} (${(size / 1048576).toFixed(1)} MB)…`);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  return Buffer.from(await response.arrayBuffer());
+}
 for (const tool of manifest.tools)
   for (const platform of platforms) {
     // The platform's own archive, or the one of every platform (npm packages: once).
@@ -42,17 +59,17 @@ for (const tool of manifest.tools)
     const pkg = tool.platforms[key];
     const name = bundleFileName(tool, key);
     if (files.some((f) => f.name === name)) continue;
-    let data;
-    const local = values.from && join(values.from, name);
-    if (local && existsSync(local)) data = readFileSync(local);
-    else {
-      console.log(`Downloading ${name} (${(pkg.size / 1048576).toFixed(1)} MB)…`);
-      const response = await fetch(pkg.url);
-      if (!response.ok) throw new Error(`${pkg.url}: HTTP ${response.status}`);
-      data = Buffer.from(await response.arrayBuffer());
-    }
+    const data = await fetchArchive(name, pkg.url, pkg.size);
     checkArchive(tool, key, data);
     files.push({ name, data });
+    // npm packages the tool loads (`dependencies`, issue #72).
+    for (const dependency of tool.dependencies ?? []) {
+      const depName = dependencyFileName(dependency);
+      if (files.some((f) => f.name === depName)) continue;
+      const depData = await fetchArchive(depName, dependency.url, dependency.size);
+      checkDependency(dependency, depData);
+      files.push({ name: depName, data: depData });
+    }
   }
 if (!files.length) throw new Error(`nothing to bundle for ${platforms.join(', ')}`);
 const out = values.out ?? `baku-tools-${platforms.join('+')}.zip`;

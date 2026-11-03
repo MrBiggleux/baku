@@ -11,6 +11,8 @@ mod debug;
 mod diagrams;
 mod dotnet_host;
 mod git;
+// Project formatters and exclusions (issue #72).
+mod languages;
 // Structured logs and log files (issue #57).
 mod logs;
 mod lsp;
@@ -142,6 +144,7 @@ pub fn run() {
             // File nesting and the .resx / .settings editors (issues #61, #62, resources.rs).
             resources::nesting_read,
             resources::files_read_base64,
+            resources::files_create_base64,
             resources::dotnet_resx_generate,
             resources::dotnet_settings_generate,
             watch::watch_start,
@@ -200,6 +203,11 @@ pub fn run() {
             lsp::lsp_stop,
             lsp::tools_status,
             lsp::tools_import,
+            lsp::lsp_schema_downloads,
+            languages::format_detect,
+            languages::format_prettier,
+            languages::format_dotnet,
+            languages::files_set_exclusions,
             // Debugging (debug.rs, issue #42).
             debug::debug_start,
             debug::debug_cancel_start,

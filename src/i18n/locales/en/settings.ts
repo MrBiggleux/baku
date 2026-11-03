@@ -6,6 +6,7 @@ export const settings: Messages['settings'] = {
     general: 'General',
     appearance: 'Appearance',
     editor: 'Editor',
+    languages: 'Languages and files',
     keymap: 'Keymap',
     accessibility: 'Accessibility',
     plugins: 'Plugins',

@@ -70,5 +70,10 @@
   "create": "Create",
   "created": "Issue #{number} created",
   "signedInAs": "Signed in as {user}",
-  "missingScopes": "Missing scopes: {scopes}."
+  "missingScopes": "Missing scopes: {scopes}.",
+  "ref.issue": "Issue",
+  "ref.pull": "Pull request",
+  "ref.open": "open",
+  "ref.closed": "closed",
+  "ref.merged": "merged"
 }

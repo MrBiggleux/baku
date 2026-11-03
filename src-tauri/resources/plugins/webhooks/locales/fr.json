@@ -1,6 +1,6 @@
 {
   "name": "Webhooks",
-  "description": "Un message à Teams, Slack, Discord, Google Chat, Mattermost ou tout service JSON à la fin d’une génération, d’une exécution de tests ou d’un débogage.",
+  "description": "Un message à Teams, Slack, Discord, Google Chat, Mattermost ou tout service JSON à la fin d’une génération, d’une exécution de tests, d’un débogage ou d’une tâche.",
   "command.test": "Envoyer un message d’essai…",
   "setting.hooks": "Webhooks",
   "setting.hooksDesc": "Leurs adresses sont des secrets : elles vont au trousseau du système.",
@@ -42,5 +42,10 @@
   "noHook": "Aucun webhook : ajoutez-en un dans Réglages › Plugins › Webhooks.",
   "testTitle": "Envoyer un message d’essai à",
   "testMessage": "Essai du webhook de Baku ({name})",
-  "delivered": "Webhook envoyé (statut {status})"
+  "delivered": "Webhook envoyé (statut {status})",
+  "hook.tasks": "À la fin d’une tâche",
+  "fact.exitCode": "Code de sortie",
+  "title.task.succeeded": "Tâche {what} réussie",
+  "title.task.failed": "Tâche {what} en échec",
+  "title.task.stopped": "Tâche {what} arrêtée"
 }

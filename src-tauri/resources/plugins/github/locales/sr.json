@@ -70,5 +70,10 @@
   "create": "Napravi",
   "created": "Issue #{number} je napravljen",
   "signedInAs": "Prijavljeni ste kao {user}",
-  "missingScopes": "Nedostaju opsezi: {scopes}."
+  "missingScopes": "Nedostaju opsezi: {scopes}.",
+  "ref.issue": "Issue",
+  "ref.pull": "Pull request",
+  "ref.open": "otvoren",
+  "ref.closed": "zatvoren",
+  "ref.merged": "spojen"
 }

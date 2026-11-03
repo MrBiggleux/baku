@@ -48,6 +48,7 @@
     "markdown-it": "15.0.3",
     "markdown-it-emoji": "3.1.0",
     "markdown-it-footnote": "4.0.0",
+    "markdownlint": "0.42.0",
     "mermaid": "12.2.0",
     "monaco-editor": "0.57.0",
     "motion": "^14.4.0",

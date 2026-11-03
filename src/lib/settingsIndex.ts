@@ -48,6 +48,13 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   S('editor', 'editor.settings.insertFinalNewline'),
   S('editor', 'editor.settings.formatOnSave'),
   S('editor', 'editor.settings.language', 'editor.settings.languageDesc'),
+  // Languages and files (issue #72).
+  S('languages', 'languages.servers.schemas', 'languages.servers.schemasDesc'),
+  S('languages', 'languages.formatters.title', 'languages.formatters.hint'),
+  S('languages', 'languages.formatters.dotnetStyle', 'languages.formatters.dotnetStyleDesc'),
+  S('languages', 'languages.exclusions.user', 'languages.exclusions.help'),
+  S('languages', 'languages.exclusions.workspaceAi', 'languages.exclusions.workspaceAiHelp'),
+  S('ai', 'languages.ai.title', 'languages.ai.help'),
   S('keymap', 'settings.keymap.preset', 'settings.keymap.presetDesc'),
   S('accessibility', 'settings.textSize', 'settings.textSizeDesc'),
   S('accessibility', 'settings.strongFocus', 'settings.strongFocusDesc'),

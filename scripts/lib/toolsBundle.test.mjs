@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { bundleFileName, checkArchive, packageKey, sha256, storedZip } from './toolsBundle.mjs';
+import {
+  bundleFileName,
+  checkArchive,
+  checkDependency,
+  dependencyFileName,
+  packageKey,
+  sha256,
+  storedZip,
+} from './toolsBundle.mjs';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../../src-tauri/tools.json', import.meta.url), 'utf8'),
@@ -19,6 +27,16 @@ describe('tools bundle', () => {
     expect(bundleFileName(server, 'any')).toBe(
       `typescript-language-server-${server.version}-any.tar.gz`,
     );
+  });
+
+  it('names and checks the npm dependencies of a tool', () => {
+    const servers = manifest.tools.find((t) => t.name === 'vscode-langservers-extracted');
+    const l10n = servers.dependencies.find((d) => d.name === '@vscode/l10n');
+    expect(dependencyFileName(l10n)).toBe(`npm-vscode-l10n-${l10n.version}.tgz`);
+    const data = Buffer.from('tarball');
+    const dependency = { name: 'x', size: data.length, sha256: sha256(data) };
+    expect(() => checkDependency(dependency, data)).not.toThrow();
+    expect(() => checkDependency(dependency, Buffer.from('other!'))).toThrow(/SHA-256/);
   });
 
   it('checks size and digest', () => {

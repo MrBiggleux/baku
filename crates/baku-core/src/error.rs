@@ -102,6 +102,9 @@ pub enum ErrorCode {
     /// The plugin, its worker or its native side failed or stopped answering; `subject` is the
     /// plugin, `detail` what happened.
     PluginFailed,
+    /// Prettier or `dotnet format` failed (issue #72); `subject` is the formatter, `detail`
+    /// what it printed (a syntax error…).
+    FormatFailed,
     /// A coded error of the Bestiaire kit, kept as the kit names it (camelCase:
     /// `tokenRejected`, `projectNotFound`…) and translated by the UI with the kit's codes
     /// (`connectorErrors`, `analysisErrors`). Serialised as the bare code.

@@ -80,7 +80,7 @@ describe('demo file contents', () => {
     const { DEMO_FILES } = await import('./demoData');
     for (const [workspace, files] of Object.entries(DEMO_FILES))
       for (const file of files) {
-        if (file.path.endsWith('.dll')) continue;
+        if (/\.(dll|png)$/.test(file.path)) continue;
         const read = await demoBackend.readFile(workspace, file.path);
         expect(read.text.length, `${workspace}/${file.path}`).toBeGreaterThan(0);
       }

@@ -9,8 +9,11 @@
 // - tools that change something or run code (build, tests) ask the user first; a refusal is
 //   given back to the model as the tool's error;
 // - `propose_edit` writes nothing: it becomes a proposal the user reviews as a diff, then
-//   applies per file or per hunk.
+//   applies per file or per hunk;
+// - the AI exclusions (issue #72, exclusions.ts): an excluded file is never read nor listed,
+//   and the secret values of `appsettings*.json` files are masked.
 import type { Tool, ToolCall, ToolResult } from '@bestiaire/ai';
+import { EXCLUDED_MESSAGE, redactSecretLine, redactSecretValues } from './exclusions';
 import {
   applySnippets,
   proposedFile,
@@ -192,6 +195,8 @@ export interface ToolEnv {
   tests(path: string | null): Promise<string>;
   /** Masks the secrets of a text before it goes to the model. */
   redact(text: string): string;
+  /** The location is excluded from AI (issue #72): never read, never listed. */
+  excluded?(path: string): boolean;
 }
 
 /** What a tool gives back: its result for the model, and a proposal for `propose_edit`. */
@@ -302,12 +307,19 @@ function reason(error: unknown): string {
 export async function runTool(call: ToolCall, env: ToolEnv): Promise<ToolOutcome> {
   const args = argsOf(call);
   const redact = env.redact;
+  const excluded = (path: string | null) => !!path && !!env.excluded?.(path);
   try {
+    // A file the user excluded from AI: refused before anything is read.
+    const asked = cleanPath(text(args, 'path'));
+    const proposed = Array.isArray(args.files)
+      ? (args.files as FileSpec[]).map((f) => cleanPath(typeof f?.path === 'string' ? f.path : ''))
+      : [];
+    if ([asked, ...proposed].some(excluded)) return failure(call, EXCLUDED_MESSAGE);
     switch (call.name as ToolName) {
       case 'read_file': {
         const path = cleanPath(text(args, 'path'));
         if (!path) return failure(call, 'Missing "path".');
-        const content = await env.readFile(path);
+        const content = redactSecretValues(path, await env.readFile(path));
         const read = numbered(
           content,
           number(args, 'startLine') ?? 1,
@@ -316,7 +328,9 @@ export async function runTool(call: ToolCall, env: ToolEnv): Promise<ToolOutcome
         return ok(call, read.text, { kind: 'lines', count: read.count, path }, redact);
       }
       case 'find_files': {
-        const files = await env.findFiles(text(args, 'query'), FILE_LIMIT);
+        const files = (await env.findFiles(text(args, 'query'), FILE_LIMIT)).filter(
+          (f) => !excluded(f),
+        );
         return ok(
           call,
           files.join('\n') || 'No file found.',
@@ -328,12 +342,16 @@ export async function runTool(call: ToolCall, env: ToolEnv): Promise<ToolOutcome
         const query = text(args, 'query');
         if (!query) return failure(call, 'Missing "query".');
         const include = text(args, 'include');
-        const matches = await env.search(query, {
-          regex: args.regex === true,
-          include: include ? [include] : [],
-          limit: MATCH_LIMIT,
-        });
-        const lines = matches.map((m) => `${m.path}:${m.line}: ${m.text}`);
+        const matches = (
+          await env.search(query, {
+            regex: args.regex === true,
+            include: include ? [include] : [],
+            limit: MATCH_LIMIT,
+          })
+        ).filter((m) => !excluded(m.path));
+        const lines = matches.map(
+          (m) => `${m.path}:${m.line}: ${redactSecretLine(m.path, m.text)}`,
+        );
         return ok(
           call,
           lines.join('\n') || 'No match.',
@@ -352,12 +370,14 @@ export async function runTool(call: ToolCall, env: ToolEnv): Promise<ToolOutcome
           return failure(call, `Line ${line} is past the end of ${path}.`);
         const place = { path, line, column: columnOf(lineText, text(args, 'symbol')) };
         const kind = call.name === 'go_to_definition' ? 'definition' : 'references';
-        const places = await env.locate(kind, place);
-        if (places === null)
+        const found = await env.locate(kind, place);
+        if (found === null)
           return failure(call, `No language server answers for ${path}: use search instead.`);
+        const places = found.filter((p) => !excluded(p.path));
         const shown = places.slice(0, PLACE_LIMIT);
         const body = shown.map(
-          (p) => `${p.path}:${p.line}:${p.column}${p.text ? `: ${p.text}` : ''}`,
+          (p) =>
+            `${p.path}:${p.line}:${p.column}${p.text ? `: ${redactSecretLine(p.path, p.text)}` : ''}`,
         );
         if (places.length > shown.length) body.push(`[… ${places.length - shown.length} more]`);
         return ok(
@@ -369,7 +389,7 @@ export async function runTool(call: ToolCall, env: ToolEnv): Promise<ToolOutcome
       }
       case 'list_diagnostics': {
         const path = cleanPath(text(args, 'path')) || null;
-        const list = await env.diagnostics(path);
+        const list = (await env.diagnostics(path)).filter((d) => !excluded(d.path));
         const body = list
           .slice(0, DIAGNOSTIC_LIMIT)
           .map(

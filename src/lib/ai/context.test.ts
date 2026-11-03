@@ -33,6 +33,9 @@ describe('AI context', () => {
       ['file:b.cs', true],
       ['file:a.cs', true],
     ]);
+    // Excluded from AI (issue #72): neither offered nor added.
+    const excluded = (path: string) => path === 'a.cs';
+    expect(composeChips(auto, manual, [], excluded).map((c) => c.id)).toEqual(['file:b.cs']);
   });
 
   it('redacts each piece and says it is data', () => {

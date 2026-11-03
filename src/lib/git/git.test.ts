@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDecorations, gitStateOf, mergeStatus } from './decorations';
-import { fallbackText, gitsuneLink, MAX_MESSAGE, repoPath, withJiraKey } from './gitsuneLinks';
+import { withIssueKey } from '../ai/commitKey';
+import { fallbackText, gitsuneLink, MAX_MESSAGE, repoPath } from './gitsuneLinks';
 import type { GitStatusEntry } from './types';
 
 const entry = (path: string, state: GitStatusEntry['state'], directory = false) => ({
@@ -90,9 +91,12 @@ describe('gitsune:// links', () => {
     expect(repoPath('', '\\a\\b.cs')).toBe('a/b.cs');
   });
 
-  it('adds the Jira key of the branch to a commit message once', () => {
-    expect(withJiraKey('feat: paging\n', 'SHOP-142')).toBe('feat: paging\n\nSHOP-142');
-    expect(withJiraKey('SHOP-142 feat: paging', 'SHOP-142')).toBe('SHOP-142 feat: paging');
-    expect(withJiraKey('feat: paging', null)).toBe('feat: paging');
+  it('sends a commit message with its Refs trailer once', () => {
+    const message = withIssueKey('feat: paging', 'feature/SHOP-142-paging');
+    expect(message).toBe('feat: paging\n\nRefs: SHOP-142');
+    expect(withIssueKey(message, 'feature/SHOP-142-paging')).toBe(message);
+    expect(gitsuneLink('/r', '', { action: 'commit-message', message })).toBe(
+      'gitsune://commit-message?repo=%2Fr&message=feat%3A%20paging%0A%0ARefs%3A%20SHOP-142',
+    );
   });
 });

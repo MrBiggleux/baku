@@ -1,6 +1,6 @@
 // Built-in plugin `baku.webhooks` (issue #56, first built as an integration in #49): a message to
 // Microsoft Teams (Workflows), Slack, Discord, Google Chat, Mattermost or any JSON service at
-// the end of a build, a test run or a debug session (`events.on`), for the webhooks of the
+// the end of a build, a test run, a debug session or a task (issue #74) (`events.on`), for the webhooks of the
 // `hooks` setting that follow that event (in every workspace, or in the one they name). The
 // address of a webhook is a credential: kept in the plugin's keychain, sent by the private
 // `webhooks` service of the core (the kit's payloads, public internet only). Bundled by
@@ -18,13 +18,15 @@ export interface Hook {
   build?: boolean;
   tests?: boolean;
   debug?: boolean;
+  /** Tasks (npm scripts, custom tasks; issue #74): with `failuresOnly`, a failed task. */
+  tasks?: boolean;
   failuresOnly?: boolean;
   enabled?: boolean;
   /** A workspace path (what was opened); empty: every workspace. */
   workspace?: string;
 }
 
-export type HookEvent = 'build' | 'tests' | 'debug';
+export type HookEvent = 'build' | 'tests' | 'debug' | 'task';
 export type Status = 'succeeded' | 'failed' | 'stopped';
 
 /** The end of a run, as the webhooks see it. */
@@ -59,7 +61,7 @@ export function targets(hooks: readonly Hook[], ending: Ending): Hook[] {
   return hooks.filter(
     (hook) =>
       hook.enabled !== false &&
-      !!hook[ending.event] &&
+      !!hook[ending.event === 'task' ? 'tasks' : ending.event] &&
       (!hook.failuresOnly || ending.status === 'failed') &&
       (!hook.workspace?.trim() ||
         (ending.workspacePath !== null && same(hook.workspace.trim(), ending.workspacePath))),
@@ -131,6 +133,17 @@ export const debugEnding = (data: EventMap['debug.finished']): Ending => ({
   facts: [],
 });
 
+/** The end of a task (issue #74): failed on a non-zero exit code, stopped without one. */
+export const taskEnding = (data: EventMap['task.finished'], t: T): Ending => ({
+  event: 'task',
+  status: data.exitCode === null ? 'stopped' : data.exitCode === 0 ? 'succeeded' : 'failed',
+  what: data.label,
+  workspace: data.workspace,
+  workspacePath: data.workspacePath ?? null,
+  durationMs: null,
+  facts: data.exitCode === null ? [] : [[t('fact.exitCode'), String(data.exitCode)]],
+});
+
 export function activate(baku: Baku) {
   const { t } = baku.l10n;
   const webhooks = service(baku, 'webhooks');
@@ -160,6 +173,7 @@ export function activate(baku: Baku) {
   baku.events.on('build.finished', (data) => void notify(buildEnding(data, t)));
   baku.events.on('tests.finished', (data) => void notify(testsEnding(data, t)));
   baku.events.on('debug.finished', (data) => void notify(debugEnding(data)));
+  baku.events.on('task.finished', (data) => void notify(taskEnding(data, t)));
 
   baku.commands.register('test', async () => {
     const all = hooks();

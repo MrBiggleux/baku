@@ -31,7 +31,7 @@ import { backend } from '../../lib/backend';
 import { openMenuBelow } from '../../lib/contextMenu';
 import { displayPath, workspaceRoots } from '../../lib/locations';
 import { loadedEditorPort } from '../../lib/ai/editorPort';
-import { useAiSettings } from '../../store/aiSettings';
+import { aiExcludedIn, useAiSettings } from '../../store/aiSettings';
 import { runAction, useAiChat, useAiDialogs } from '../../store/aiChat';
 import { useBuild } from '../../store/build';
 import { useCursorStatus, useEditors } from '../../store/editors';
@@ -54,6 +54,8 @@ const ACTIONS: ChatAction[] = ['explain', 'fix', 'tests', 'commit'];
 /** The chips of the composer, following the active editor. */
 function useChips(tabId: string): ContextChip[] {
   const auto = useAiSettings((s) => s.autoContext);
+  // The exclusions (issue #72): a newly excluded file loses its chip.
+  const exclusions = useAiSettings((s) => s.exclusions);
   const active = useEditors((s) => s.tabs[tabId]?.active ?? null);
   // React tip: selectors returning primitives: moving the cursor without a selection changes
   // nothing here, so the composer does not re-render.
@@ -77,10 +79,10 @@ function useChips(tabId: string): ContextChip[] {
             diagnostics: buildCount + markers,
           }
         : null;
-    return composeChips(autoChips(focus), manual ?? [], dismissed ?? []);
+    return composeChips(autoChips(focus), manual ?? [], dismissed ?? [], aiExcludedIn(tabId));
     // `cursorLine`: markers are read again as the user moves (a fixed error goes away).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabId, auto, active, selectedLine, buildCount, manual, dismissed, cursorLine]);
+  }, [tabId, auto, active, selectedLine, buildCount, manual, dismissed, cursorLine, exclusions]);
 }
 
 /** `@query` being typed before the caret, if any. */
@@ -133,7 +135,9 @@ export function Composer({ tabId }: { tabId: string }) {
         .catch(() => ({ matches: [] as { root: string; path: string }[] }));
       if (!live) return;
       setFiles(
-        found.matches.map((m) => (roots.find((r) => r.root === m.root)?.prefix ?? '') + m.path),
+        found.matches
+          .map((m) => (roots.find((r) => r.root === m.root)?.prefix ?? '') + m.path)
+          .filter((path) => !aiExcludedIn(tabId)(path)),
       );
       setActiveFile(0);
     }, 120);

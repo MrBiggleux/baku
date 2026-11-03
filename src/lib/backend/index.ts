@@ -74,6 +74,7 @@ import type { FrameworksFacts, RetargetRequest, RetargetResult } from '../retarg
 import type { PluginBackend } from '../../plugins/types';
 import type { AiBackend } from '../ai/backend';
 import type { GitBackend } from '../git/backend';
+import type { LanguagesBackend } from '../languages/backend';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -556,6 +557,8 @@ export interface Backend {
   nestingRead(root: string, projects: string[]): Promise<NestingInfo>;
   /** A file of the workspace in base64 (8 MB at most): image previews of the `.resx` editor. */
   readBase64(root: string, path: string): Promise<string>;
+  /** Creates a binary file of the workspace from base64 (a pasted image, issue #74; 8 MB). */
+  createBase64(root: string, path: string, data: string): Promise<void>;
   /**
    * Regenerates the `Designer.cs` of a saved `.resx` (path relative to `root`) by the tab's
    * workspace host, when its project asks for it (`Generator`, `StronglyTypedLanguage`).
@@ -576,6 +579,8 @@ export interface Backend {
 
   /* Git state and the Gitsune hand-off (issue #75, `src-tauri/src/git.rs`, lib/git/backend.ts). */
   git: GitBackend;
+  /* Formatters, JSON schemas and exclusions (issue #72, lib/languages/backend.ts). */
+  languages: LanguagesBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

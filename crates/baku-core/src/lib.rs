@@ -9,8 +9,11 @@ pub mod dap;
 pub mod diagrams;
 pub mod dotnet;
 pub mod error;
+// Exclusions and formatters chosen by the user (issue #72).
+pub mod exclusions;
 pub mod file_index;
 pub mod files;
+pub mod formatters;
 pub mod fuzzy;
 // Git state for the editor: status, gutter, blame, branch; Gitsune hand-off (issue #75).
 pub mod git;

@@ -9,6 +9,7 @@ import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
 import { sr as notifications } from './notifications';
 import { sr as outline } from './outline';
+import { sr as languages } from './languages';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -69,7 +70,7 @@ export const sr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'Editor koda stiže u jednoj od sledećih verzija: za sada sredina prozora predstavlja otvoreni radni prostor. Sve radnje su i u [paleti komandi](#commands) ({key:commandPalette}).',
+          text: 'Otvorite fajl iz [Pregledača](#explorer) da biste ga uređivali u sredini prozora, sa [jezičkim serverima](#intelligence) za C# i TypeScript. Sve radnje su i u [paleti komandi](#commands) ({key:commandPalette}).',
         },
       ],
     },
@@ -588,10 +589,11 @@ export const sr: HelpContent = {
       ],
     },
     markdown: {
-      title: 'Markdown pregled',
-      summary: 'Formatiran dokument pored izvora, ili sam, za čitanje.',
+      title: 'Markdown',
+      summary:
+        'Formatiran dokument pored izvora, liste i tabele dok kucate, nalepljene slike, provera linkova i izvoz u HTML.',
       keywords:
-        'markdown md readme pregled jedno pored drugog čitanje mermaid dijagram tabela zadaci fusnota upozorenje emoji link slika struktura',
+        'markdown md readme pregled jedno pored drugog čitanje mermaid dijagram tabela zadaci fusnota upozorenje emoji link slika struktura lista nastavak formatiranje tabele nalepiti sliku assets dopuna sidro pokvaren link markdownlint dijagnostika izvoz html',
       blocks: [
         {
           type: 'p',
@@ -626,8 +628,30 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Link ka fajlu radnog prostora (`docs/architecture.md`) otvara ga u editoru; `#sidro` pomera pregled; web adresa se otvara u pregledaču.',
-            'Slike: web slike i SVG fajlovi radnog prostora se prikazuju; ostali fajlovi slika su za sada zamenjeni svojom putanjom.',
+            'Slike: web slike i fajlovi slika radnog prostora (PNG, JPEG, GIF, WebP, SVG…, najviše 8 MB) se prikazuju.',
+            'Jira ključevi, GitHub reference i Confluence linkovi uključenih dodataka su takođe linkovi ([Jira, Confluence, GitHub](#integrations)).',
           ],
+        },
+        { type: 'h', text: 'Pisanje' },
+        {
+          type: 'list',
+          items: [
+            '**Enter** na kraju stavke liste nastavlja listu (`- `, `2. `, `- [ ] `, `> `); na praznoj stavci završava listu.',
+            '**Markdown: formatiraj tabelu** (paleta ili desni klik) poravnava kolone tabele pod kursorom, uz zadržana poravnanja.',
+            '**Nalepite sliku** (snimak ekrana): čuva se u fascikli `assets/` pored dokumenta i povezuje (`![](assets/…png)`).',
+            'U linku, `](` nudi fajlove radnog prostora (relativne putanje), a `#` naslove dokumenta, ili fajla napisanog pre `#`.',
+            '**Markdown: izvezi u HTML…** piše jedan HTML fajl: slike radnog prostora uključene, svetao ili taman prema sistemu čitaoca.',
+          ],
+        },
+        { type: 'h', text: 'Dijagnostika' },
+        {
+          type: 'p',
+          text: 'Linkovi ka fajlovima koji ne postoje i sidra bez naslova su podvučeni, kao i pravila **markdownlinta** (MIT licenca; radi odvojeno, kucanje nikad ne čeka). Podesite ga datotekom `.markdownlint.json` u korenu radnog prostora; bez nje, sva pravila osim dužine linije (MD013).',
+        },
+        {
+          type: 'code',
+          title: '.markdownlint.json',
+          code: '{\n  "default": true,\n  "MD013": false,\n  "MD033": { "allowed_elements": ["kbd"] }\n}',
         },
         {
           type: 'tip',
@@ -657,18 +681,37 @@ export const sr: HelpContent = {
             ['Lista grešaka', 'dole', 'greške i upozorenja: [Build](#build)'],
             ['Terminal', 'dole', 'šelovi: [Terminal](#terminal)'],
             ['Zadaci', 'dole', 'skripte i zadaci: [Zadaci](#tasks)'],
+            ['Testovi', 'dole', 'testovi radnog prostora: [Testovi](#tests)'],
+            ['Logovi', 'dole (zatvoren)', 'log fajlovi, izvori i tragovi: [Logovi](#logs)'],
+            ['Nalazi', 'dole (zatvoren)', 'rezultati CodeQL-a i SonarQubea: [Analiza](#analysis)'],
+            ['Konzola debagovanja', 'dole (zatvoren)', 'izlaz i izrazi: [Debagovanje](#debug)'],
+            [
+              'Promenljive, Praćenje',
+              'dole (zatvoren)',
+              'vrednosti zaustavljenog programa: [Debagovanje](#debug)',
+            ],
+            [
+              'Stek poziva, Tačke prekida',
+              'dole (zatvoren)',
+              'pozivi i tačke prekida: [Debagovanje](#debug)',
+            ],
+            [
+              'Prikazi dodataka',
+              'desno (zatvoren)',
+              'Jira, Confluence, GitHub…: [Dodaci](#plugins)',
+            ],
+            ['AI asistent', 'desno (zatvoren)', 'razgovor i izmene: [AI asistent](#ai)'],
           ],
         },
         {
           type: 'p',
-          text: 'Debagovanje, testovi, logovi, plaginovi i AI asistent donose svoje panele, zatvorene dok nisu potrebni: meni **Paneli** ih sve prikazuje.',
+          text: 'Zatvoreni paneli se otvaraju kada su potrebni (paneli debagovanja pri prvom zaustavljanju) ili iz menija **Paneli**.',
         },
         { type: 'h', text: 'Prikazivanje i zatvaranje' },
         {
           type: 'list',
           items: [
             'Dugme **Paneli**, desno na naslovnoj traci, navodi sve panele: kvačica za otvorene i njihova oblast. Meni ostaje otvoren da biste uključili ili isključili više njih.',
-            'Prečice: Pregledač {key:toggleSidebar}, Izlaz {key:togglePanel}, Pretraga {key:findInFiles}. Prečica prikazuje panel, ili ga zatvara ako je već na ekranu; {key:newTerminal} otvara novi [terminal](#terminal).',
             'Prečice: Pregledač {key:toggleSidebar}, Izlaz {key:togglePanel}, Pretraga {key:findInFiles}, Terminal {key:newTerminal}. Prečica prikazuje panel, ili ga zatvara ako je već na ekranu; prečica Pretrage ga uvek prikazuje i stavlja kursor u njeno polje.',
             '[Paleta komandi](#commands) nudi **Prikaži panel** za svaki od njih.',
           ],
@@ -1105,6 +1148,7 @@ export const sr: HelpContent = {
     whitespace,
     notifications,
     outline,
+    languages,
     logs,
     logSources,
     resources,

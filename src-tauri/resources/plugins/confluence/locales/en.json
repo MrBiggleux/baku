@@ -19,7 +19,7 @@
   "signedInAs": "Signed in as {user}",
   "truncated": "List cut: narrow the query to see the rest.",
   "name": "Confluence",
-  "description": "Search pages (with the excerpts of Confluence Cloud) or list your favourites, and read a page in Markdown (read-only).",
+  "description": "Search pages (with the excerpts of Confluence Cloud), browse the page tree of a space, list the pages you viewed lately or your favourites, find the spec of the branch’s issue, and read a page in Markdown (read-only).",
   "command.test": "Test the connection",
   "setting.sitesDesc": "Confluence Cloud or Server / Data Center sites. Tokens go to the system keychain.",
   "site.baseUrlDesc": "https://your-company.atlassian.net/wiki, or the address of your server.",
@@ -33,5 +33,17 @@
   "readOnly": "Read-only",
   "openInConfluence": "Open in Confluence",
   "aiContext.pages": "Confluence page",
-  "aiContext.pagesHint": "Title, text or address of a page"
+  "aiContext.pagesHint": "Title, text or address of a page",
+  "command.openSpec": "Open the spec of the branch’s issue",
+  "command.openPage": "Open a page…",
+  "modes.tree": "Page tree",
+  "modes.recent": "Recently viewed",
+  "space": "Space",
+  "allSpaces": "All spaces",
+  "noSpace": "No space on this site.",
+  "specTitle": "Spec of an issue",
+  "specKey": "Jira key of the issue",
+  "noSpec": "No page names {key}.",
+  "specPick": "Pages that name {key}",
+  "openPageTitle": "Open a page (its address)"
 }

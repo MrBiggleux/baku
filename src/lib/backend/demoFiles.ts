@@ -1146,6 +1146,9 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/shop-web/src/app/orders/orders.service.ts': ORDERS_SERVICE_TS,
     'src/shop-web/proxy.conf.js': PROXY_CONF_JS,
     '.baku/launch.json': LAUNCH_JSON,
+    // The workspace bound to its Jira project and Confluence space (issue #74).
+    '.baku/integrations.json':
+      '{\n  "jira": { "projects": ["SHOP"] },\n  "confluence": { "spaces": ["ENG"] }\n}\n',
     'src/shop-web/src/app/orders/orders.service.spec.ts': ORDERS_SERVICE_SPEC_TS,
     'src/shop-web/src/test-setup.ts': TEST_SETUP_TS,
     'src/shop-web/vitest.config.ts': VITEST_CONFIG_TS,

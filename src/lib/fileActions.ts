@@ -14,6 +14,9 @@ import { attempt, notify } from '../store/toasts';
 import { useWorkspace } from '../store/workspace';
 import { backend } from './backend';
 import { askConfirm, askConfirmOption } from './confirm';
+import { typeToRename } from './csharpTypes';
+import { typeRenamer } from './typeRenamePort';
+import { useSettings } from '../store/settings';
 import { nestedUnder, renamedChildren } from './nesting';
 import { nestFolderOf } from '../store/nesting';
 import { absolutePath } from './editorActions';
@@ -103,12 +106,13 @@ export async function newFolder(tabId: string, dir: string) {
 
 /**
  * Renames an entry in its folder. The tree (expanded folders, selection) and the unmodified
- * open documents follow it. Renaming a `.cs` file does not rename its type yet: that is the
- * symbol rename of the C# language server (LSP), which will offer it.
+ * open documents follow it. A `.cs` file that declares only the type named after it offers to
+ * rename the type too (issue #72, editor/typeRename.ts), before the file.
  */
 export async function renameEntry(tabId: string, path: string, name: string): Promise<boolean> {
   const to = joinName(parentOf(path), name);
   if (to === path) return true;
+  await offerTypeRename(tabId, path, name);
   // Nested files named after their parent (`Strings.fr.resx` of `Strings.resx`, issue #61):
   // renamed with it when the user agrees.
   const dir = parentOf(path);
@@ -144,6 +148,34 @@ export async function renameEntry(tabId: string, path: string, name: string): Pr
   }
   reload(tabId, [dir]);
   return true;
+}
+
+/**
+ * A `.cs` file renamed while it declares only the type named after it (`Order.cs`, `Order`):
+ * asks whether to rename the type too, and does it with the C# language server (the editor
+ * is loaded only then).
+ */
+async function offerTypeRename(tabId: string, path: string, name: string) {
+  if (!/\.cs$/i.test(path) || !/\.cs$/i.test(name)) return;
+  const text = await backend
+    .readFile(...onDisk(rootOf(tabId), path))
+    .then((file) => file.text)
+    .catch(() => '');
+  const rename = typeToRename(nameOf(path), name, text);
+  if (!rename) return;
+  const ok = await askConfirm({
+    title: t('languages.rename.typeTitle'),
+    message: t('languages.rename.typeMessage', {
+      file: nameOf(path),
+      from: rename.from,
+      to: rename.to,
+    }),
+    confirmLabel: t('languages.rename.typeConfirm'),
+    cancelLabel: t('languages.rename.keep'),
+  });
+  if (!ok) return;
+  const renamer = await typeRenamer(useSettings.getState().language);
+  await renamer?.(tabId, rootOf(tabId), path, rename.from, rename.to);
 }
 
 /** Closes the unmodified documents at or under a deleted path. */

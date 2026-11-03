@@ -20,7 +20,7 @@ const host = process.env.TAURI_DEV_HOST;
 // if an engine depended on the chunk waiting for it, both would wait for each other and the
 // UI would never start (checked by scripts/check-bundle.mjs).
 const ENGINE_DEPENDENCIES =
-  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts)|i18n[\\/]errors\.ts)/;
+  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts|globs\.ts)|i18n[\\/]errors\.ts)/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in
@@ -74,6 +74,14 @@ export default defineConfig({
         find: /^elkjs\/lib\/elk\.bundled\.js$/,
         replacement: fileURLToPath(new URL('./src/markdown/elkStub.ts', import.meta.url)),
       },
+      // markdownlint runs in a worker (issue #74): the version of this micromark dependency
+      // without `document` (its `worker` export, which Vite does not pick for workers).
+      {
+        find: /^decode-named-character-reference$/,
+        replacement: fileURLToPath(
+          new URL('./node_modules/decode-named-character-reference/index.js', import.meta.url),
+        ),
+      },
       { find: /^@bestiaire\/([^/]+)$/, replacement: `${kit}/$1/src/index.ts` },
       // Plugin API (ADR 0010): its sources, published from packages/plugin-api.
       {
@@ -113,7 +121,7 @@ export default defineConfig({
             // name rules of the file operations (lib/fileOps.ts, also applied by the demo engine).
             {
               name: 'contract',
-              test: /[\\/]src[\\/]lib[\\/](types|fileOps)\.ts/,
+              test: /[\\/]src[\\/]lib[\\/](types|fileOps|globs)\.ts/,
               priority: 3,
             },
             // Vite's preload helper of the `import()` calls: on its own, otherwise the bundler

@@ -44,8 +44,15 @@ pub fn list_dir(
     } else {
         format!("{}/", relative.trim_end_matches('/'))
     };
-    let excluded =
-        |name: &str| DEFAULT_EXCLUSIONS.contains(&name) || exclusions.iter().any(|e| e == name);
+    // The user's exclusions of this root (issue #72).
+    let rules = crate::exclusions::of(root);
+    let excluded = |name: &str, is_dir: bool| {
+        DEFAULT_EXCLUSIONS.contains(&name)
+            || exclusions.iter().any(|e| e == name)
+            || rules
+                .as_ref()
+                .is_some_and(|r| r.excludes(&format!("{prefix}{name}"), is_dir))
+    };
 
     // Names kept by the git rules, to flag the others as ignored.
     let visible: std::collections::HashSet<String> = WalkBuilder::new(&dir)
@@ -64,14 +71,14 @@ pub fn list_dir(
     {
         let Ok(entry) = entry else { continue };
         let name = entry.file_name().to_string_lossy().into_owned();
-        if excluded(&name) {
+        let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+        if excluded(&name, is_dir) {
             continue;
         }
         let ignored = !visible.contains(&name);
         if ignored && !show_ignored {
             continue;
         }
-        let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
         entries.push(FileEntry {
             path: format!("{prefix}{name}"),
             name,
@@ -389,6 +396,12 @@ fn relative_of(root: &Path, path: &Path) -> String {
 /// Creates a file with its content (a template of the "New file" dialog), and its missing
 /// parent folders (an Angular component goes in its own folder). Never replaces a file.
 pub fn create_file(root: &Path, relative: &str, text: &str) -> Result<(), Error> {
+    create_file_bytes(root, relative, text.as_bytes())
+}
+
+/// Creates a file with binary content (an image pasted in a Markdown document, issue #74), and
+/// its missing parent folders. Never replaces a file.
+pub fn create_file_bytes(root: &Path, relative: &str, bytes: &[u8]) -> Result<(), Error> {
     let path = resolve_new(root, relative)?;
     let io = |e: std::io::Error| Error::from(e).subject(relative);
     if let Some(parent) = path.parent() {
@@ -401,7 +414,7 @@ pub fn create_file(root: &Path, relative: &str, text: &str) -> Result<(), Error>
             io(e)
         }
     })?;
-    file.write_all(text.as_bytes()).map_err(io)
+    file.write_all(bytes).map_err(io)
 }
 
 /// Creates a folder (and its missing parents).

@@ -11,6 +11,7 @@ import './styles/updates.css';
 import { startFsWatch } from './store/fsWatch';
 import { startIngest } from './store/logIngest';
 import { restoreTabs, seedDemoRecent } from './store/workspace';
+import { startLanguageSettings } from './store/workspaceSettings';
 
 // Demo mode (browser): the simulated workspaces appear as recent ones.
 void seedDemoRecent();
@@ -18,6 +19,8 @@ void seedDemoRecent();
 restoreTabs();
 // Live sync with the file system: one watcher per workspace tab.
 startFsWatch();
+// Exclusions and JSON schema downloads given to the engine (issue #72).
+startLanguageSettings();
 // Network reception of logs (issue #60), only when the user turned it on.
 startIngest();
 

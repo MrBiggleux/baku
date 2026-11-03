@@ -39,6 +39,8 @@ import { demoTests } from './demoTests';
 import { demoPlugins } from './demoPlugins';
 import { demoAi } from './demoAi';
 import { demoGit } from './demoGit';
+import { demoExcluded, demoLanguages } from './demoLanguages';
+import { demoWeb } from './demoWeb';
 import { demoProjectFacts } from './demoDiagrams';
 import { DEMO_USER_TEMPLATES } from './demoTemplates';
 import type { Backend } from './index';
@@ -48,7 +50,12 @@ const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Simulated server of a server key (`angular@ui` → Angular). */
-const lspOf = (key: string) => (key.split('@')[0] === 'angular' ? demoAngular : demoLsp);
+const lspOf = (key: string) => {
+  const server = key.split('@')[0];
+  // HTML, CSS and JSON (issue #72): demoWeb.ts.
+  if (server === 'html' || server === 'css' || server === 'json') return demoWeb;
+  return server === 'angular' ? demoAngular : demoLsp;
+};
 
 /** Demo: size and notes of the version "published" on the downloads website. */
 const DEMO_UPDATE_SIZE = 38_412_288;
@@ -140,7 +147,8 @@ export const demoBackend: Backend = {
     for (const file of files) {
       if (!file.path.startsWith(prefix)) continue;
       const [name, ...rest] = file.path.slice(prefix.length).split('/');
-      if (!name || exclusions.includes(name)) continue;
+      if (!name || exclusions.includes(name) || demoExcluded(root, prefix + name, rest.length > 0))
+        continue;
       const ignored = !!file.ignored;
       if (ignored && !showIgnored) continue;
       // A folder is ignored only if everything in it is (`bin/`, `node_modules/`).
@@ -272,7 +280,9 @@ export const demoBackend: Backend = {
     const matches = roots
       .flatMap((root) =>
         bestPaths(
-          (DEMO_FILES[root] ?? []).filter((f) => !f.ignored).map((f) => f.path),
+          (DEMO_FILES[root] ?? [])
+            .filter((f) => !f.ignored && !demoExcluded(root, f.path))
+            .map((f) => f.path),
           query,
           limit,
         ).map((m) => ({ root, ...m })),
@@ -362,13 +372,21 @@ export const demoBackend: Backend = {
   lspRestart: (tabId, language) => lspOf(language).restart(tabId, language),
   lspCancelStart: async () => {},
   lspStop: async (tabId) => {
-    await Promise.all([demoLsp.stop(tabId), demoAngular.stop(tabId)]);
+    await Promise.all([demoLsp.stop(tabId), demoAngular.stop(tabId), demoWeb.stop(tabId)]);
   },
   onLspEvent: (listener) => {
-    const stops = [demoLsp.listen(listener), demoAngular.listen(listener)];
+    const stops = [
+      demoLsp.listen(listener),
+      demoAngular.listen(listener),
+      demoWeb.listen(listener),
+    ];
     return () => stops.forEach((stop) => stop());
   },
-  toolsStatus: async () => [...(await demoLsp.toolsStatus()), ...demoAngular.toolsStatus()],
+  toolsStatus: async () => [
+    ...(await demoLsp.toolsStatus()),
+    ...demoAngular.toolsStatus(),
+    ...demoWeb.toolsStatus(),
+  ],
   pickToolsBundle: async () => null,
   importTools: async () => [],
   // Simulated debug sessions on Contoso.Shop: .NET (demoDebug.ts), Node.js and browsers
@@ -422,4 +440,6 @@ export const demoBackend: Backend = {
   ai: demoAi,
   // A simulated repository: Contoso.Shop on a feature branch (demoGit.ts, issue #75).
   git: demoGit,
+  // Formatters, JSON schemas and exclusions (demoLanguages.ts, issue #72).
+  languages: demoLanguages,
 };

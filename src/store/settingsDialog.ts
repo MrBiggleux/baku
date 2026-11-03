@@ -5,6 +5,8 @@ export type SettingsSection =
   | 'appearance'
   // Hidden symbols, indentation and save rules (issue #63).
   | 'editor'
+  // Language servers, formatters and exclusions (issue #72).
+  | 'languages'
   | 'keymap'
   | 'accessibility'
   // Plugins (issue #53), and the built-in Jira, Confluence, GitHub and webhooks (issue #56).

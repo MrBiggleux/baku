@@ -14,6 +14,8 @@ import {
   usePluginDialogs,
   usePlugins,
 } from '../plugins/store';
+import { registerEditorContext } from '../plugins/editorContext';
+import { useEditors } from '../store/editors';
 import { notify } from '../store/toasts';
 import { useWorkspace } from '../store/workspace';
 import { monaco } from './monaco';
@@ -395,4 +397,24 @@ monaco.languages.registerHoverProvider('*', {
     }
     return null;
   },
+});
+
+/* ── The editor's context of plugin commands (issue #74) ──────────────────── */
+
+registerEditorContext(() => {
+  const { activeId } = useWorkspace.getState();
+  const path = useEditors.getState().of(activeId).active;
+  if (!path) return null;
+  const uri = monaco.Uri.from({ scheme: 'baku', authority: activeId, path: `/${path}` }).toString();
+  const editor = monaco.editor.getEditors().find((e) => e.getModel()?.uri.toString() === uri);
+  const model = editor?.getModel();
+  const selection = editor?.getSelection();
+  if (!model || !selection) return { path, line: 1, lineText: '', selection: '' };
+  const line = selection.positionLineNumber;
+  return {
+    path,
+    line,
+    lineText: model.getLineContent(line),
+    selection: selection.isEmpty() ? '' : model.getValueInRange(selection),
+  };
 });

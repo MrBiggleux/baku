@@ -11,7 +11,9 @@
 //! - `typescript`: the TypeScript / JavaScript server (`typescript-language-server` on the
 //!   system Node.js), one per TypeScript root of a tab (server keys `typescript@<folder>`);
 //! - `angular`: the Angular server (`@angular/language-server`) for templates and components,
-//!   next to the TypeScript server (server keys `angular`, `angular@<folder>`).
+//!   next to the TypeScript server (server keys `angular`, `angular@<folder>`);
+//! - `web`: the HTML, CSS (SCSS, Less) and JSON servers of `vscode-langservers-extracted`
+//!   (server keys `html`, `css`, `json`), with the JSON schemas of `schemas` (SchemaStore).
 //!
 //! The UI (src/editor/lsp.ts) converts between LSP and Monaco; this module forwards the
 //! requests as they are, adding the document URI and a relative `path` next to every URI of
@@ -20,8 +22,10 @@
 pub mod angular;
 mod manager;
 pub mod roslyn;
+pub mod schemas;
 mod server;
 pub mod typescript;
+pub mod web;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -33,7 +37,7 @@ use crate::tools::InstallProgress;
 use crate::Error;
 
 pub use manager::{base_language, LspManager, StartRequest, Starter};
-pub use server::{LanguageServer, ServerConfig};
+pub use server::{LanguageServer, Notifier, RequestHook, ServerConfig};
 
 /// Life of a language server, shown in the status bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

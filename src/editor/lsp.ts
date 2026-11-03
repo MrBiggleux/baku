@@ -20,6 +20,8 @@
 //   `typescript@<id>`, paths relative to the folder: `fromServerKeyPath`).
 // - Angular (issue #51, angular.ts): the server of the templates of an Angular project, and the
 //   companion of its `.ts` files, whose answers are merged with TypeScript's (`companions`).
+// - HTML, CSS / SCSS / Less and JSON (issue #72): VS Code's servers (vscode-langservers-
+//   extracted), one each per tab in the main root; JSON schemas from the SchemaStore.
 import { backend } from '../lib/backend';
 import {
   attachedFolderOf,
@@ -99,6 +101,10 @@ const SERVERS: Record<
     ...ANGULAR_TRIGGERS,
     projectFiles: ['tsconfig.json', 'jsconfig.json', 'package.json'],
   },
+  // vscode-langservers-extracted (issue #72): their `initialize` answers (4.10.0).
+  html: { completion: ['.', ':', '<', '"', '=', '/'], signature: ['('], retrigger: [] },
+  css: { completion: ['/', '-', ':'], signature: [], retrigger: [] },
+  json: { completion: ['"', ':'], signature: [], retrigger: [] },
 };
 
 /** Monaco language → its server. */
@@ -110,6 +116,13 @@ const SERVER_OF: Record<string, string> = {
   typescriptreact: 'typescript',
   javascript: 'typescript',
   javascriptreact: 'typescript',
+  // HTML (outside an Angular project), style sheets and JSON (issue #72).
+  html: 'html',
+  css: 'css',
+  scss: 'css',
+  less: 'css',
+  json: 'json',
+  jsonc: 'json',
 };
 
 export const LSP_LANGUAGES: ReadonlySet<string> = new Set(Object.keys(SERVER_OF));
@@ -255,7 +268,11 @@ export async function attachDocument(
 ) {
   const language = model.getLanguageId();
   const angular = !!angularRole(language) && (await inAngularProject(root, path));
-  const server = SERVER_OF[language] ?? (angular ? 'angular' : undefined);
+  // A template of an Angular project has the Angular server only; other HTML the HTML server.
+  const server =
+    angular && angularRole(language) === 'template'
+      ? 'angular'
+      : (SERVER_OF[language] ?? (angular ? 'angular' : undefined));
   if (!server || docs.has(model.uri.toString())) return;
   registerLanguage(language, server);
   const route = await routeOf(root, path, server);

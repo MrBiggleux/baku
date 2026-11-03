@@ -9,8 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
+use baku_core::lsp::schemas::SchemaStore;
 use baku_core::lsp::{
-    angular, roslyn, typescript, EventSink, LspEvent, LspManager, ServerState, StartRequest,
+    angular, roslyn, typescript, web, EventSink, LspEvent, LspManager, ServerState, StartRequest,
     Starter, TextChange,
 };
 use baku_core::node::NodeInstall;
@@ -52,6 +53,8 @@ pub struct LanguageServers {
     requests: Mutex<HashMap<u64, Arc<AtomicBool>>>,
     /// Node.js found for the Node servers (looked for again while there is none).
     node: Mutex<Option<NodeInstall>>,
+    /// JSON schemas of the JSON server (SchemaStore, issue #72), cached in the app cache.
+    schemas: OnceLock<Arc<SchemaStore>>,
 }
 
 fn internal(e: impl std::fmt::Display) -> Error {
@@ -91,7 +94,23 @@ impl LanguageServers {
                 ("typescript".to_owned(), typescript_starter(app.clone())),
                 ("angular".to_owned(), angular_starter(app.clone())),
             ]);
-            LspManager::new(starters, sink)
+            // HTML, CSS and JSON (issue #72).
+            let web = web::LANGUAGES
+                .iter()
+                .map(|language| (language.to_string(), web_starter(app.clone(), language)));
+            LspManager::new(starters.into_iter().chain(web).collect(), sink)
+        })
+    }
+
+    /// `<app cache>/schemas`, shared by the JSON servers of every tab.
+    pub(crate) fn schemas(&self, app: &AppHandle) -> &Arc<SchemaStore> {
+        self.schemas.get_or_init(|| {
+            let dir = app
+                .path()
+                .app_cache_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
+                .join("schemas");
+            Arc::new(SchemaStore::new(dir))
         })
     }
 
@@ -257,6 +276,35 @@ fn angular_starter(app: AppHandle) -> Starter {
             &request.root,
         ))
     })
+}
+
+/// HTML, CSS and JSON (issue #72): the system Node.js, then `vscode-langservers-extracted`
+/// and its npm packages (downloaded on first use); for JSON, the SchemaStore associations.
+fn web_starter(app: AppHandle, language: &'static str) -> Starter {
+    Arc::new(move |request, sink| {
+        let state = app.state::<LanguageServers>();
+        let spec = state.spec(web::TOOL)?;
+        let node = state.node(spec.node_runtime.as_deref().unwrap_or("0"))?;
+        ensure_tool(&app, &spec, request, sink)?;
+        let entry = web::entry(&state.store(&app).dir(&spec), language);
+        let node = &node.executable;
+        Ok(match language {
+            "html" => web::html_config(node, &entry, &request.root),
+            "css" => web::css_config(node, &entry, &request.root),
+            _ => {
+                let schemas = state.schemas(&app).clone();
+                let associations = schemas.associations();
+                web::json_config(node, &entry, &request.root, schemas, associations)
+            }
+        })
+    })
+}
+
+/// "Download JSON schemas" (Settings › Languages): the SchemaStore catalogue and the schemas
+/// of the JSON documents; off, only the schemas already cached are used.
+#[tauri::command]
+pub fn lsp_schema_downloads(app: AppHandle, state: tauri::State<'_, LanguageServers>, on: bool) {
+    state.schemas(&app).set_download(on);
 }
 
 /// Runs blocking work of the language servers off the async runtime.

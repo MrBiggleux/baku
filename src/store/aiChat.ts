@@ -52,13 +52,15 @@ import {
   setEditorPortLoader,
   type AiEditorPort,
 } from '../lib/ai/editorPort';
+import { withIssueKey } from '../lib/ai/commitKey';
 import { actionPrompt, commitPrompt, systemPrompt } from '../lib/ai/prompts';
 import { MAX_DOCUMENT, type SpecReview } from '../lib/ai/specReview';
 import { runTool, TOOLS, type Place, type ToolDiagnostic, type ToolEnv } from '../lib/ai/tools';
 import { onDisk, onDiskAll, workspaceRoots } from '../lib/locations';
 import type { ProcessEvent, Workspace } from '../lib/types';
 import { aiTarget, currentMissing, ensureAiStatus, openAiSettings } from './ai';
-import { useAiSettings } from './aiSettings';
+import { aiExcludedIn, useAiSettings } from './aiSettings';
+import { redactSecretValues } from '../lib/ai/exclusions';
 import { useBuild } from './build';
 import { useCursorStatus, useEditors } from './editors';
 import { useLayout } from './layout';
@@ -377,6 +379,8 @@ export const useAiChat = create<AiChatState>()((set, get) => {
       build: () => buildSummary(tabId),
       tests: (path) => testsSummary(tabId, path),
       redact,
+      // AI exclusions (issue #72), read when the tools run.
+      excluded: (path) => aiExcludedIn(tabId)(path),
     };
   }
 
@@ -423,16 +427,26 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         );
         update(tabId, () => ({ manual: [], dismissed: [] }));
         await runTurns(tabId, workspace);
-        // The commit message is handed to Gitsune (copied, ADR 0005).
+        // The commit message is handed to Gitsune (copied, ADR 0005), with the Jira key of the
+        // branch (issue #74).
         if (action === 'commit') {
           const last = [...conversation(tabId).items].reverse().find((i) => i.kind === 'assistant');
-          if (last?.kind === 'assistant' && last.text.trim())
+          if (last?.kind === 'assistant' && last.text.trim()) {
+            const branch = await runGit(tabId, workspace.root, [
+              'rev-parse',
+              '--abbrev-ref',
+              'HEAD',
+            ])
+              .then((r) => (r.code === 0 ? r.output.trim() : null))
+              .catch(() => null);
+            const text = withIssueKey(last.text.trim(), branch);
             setConversation(tabId, (c) =>
               addItem(
                 { ...c, items: c.items.filter((i) => i.id !== last.id) },
-                { kind: 'commit', id: newId('c'), text: last.text.trim() },
+                { kind: 'commit', id: newId('c'), text },
               ),
             );
+          }
         }
       } catch (error) {
         setConversation(tabId, (c) => addItem(c, { kind: 'error', id: newId('e'), error }));
@@ -644,11 +658,18 @@ async function gatherContext(
   chips: readonly ContextChip[],
 ): Promise<ContextPiece[]> {
   const port = await portIfEditing(tabId);
-  const read = async (path: string) =>
-    port?.documentText(tabId, path) ??
-    (await backend.readFile(...onDisk(workspace.root, path))).text;
+  // AI exclusions (issue #72): an excluded file is never read; appsettings secrets masked.
+  const excluded = aiExcludedIn(tabId);
+  const read = async (path: string) => {
+    if (excluded(path)) return '';
+    const text =
+      port?.documentText(tabId, path) ??
+      (await backend.readFile(...onDisk(workspace.root, path))).text;
+    return redactSecretValues(path, text);
+  };
   const pieces: ContextPiece[] = [];
   for (const chip of chips) {
+    if (chip.path && excluded(chip.path)) continue;
     try {
       switch (chip.kind) {
         case 'file':
@@ -657,7 +678,10 @@ async function gatherContext(
         case 'selection': {
           const selection = port?.selection(tabId);
           if (selection && selection.path === chip.path)
-            pieces.push({ chip: { ...chip, lines: selection.lines }, text: selection.text });
+            pieces.push({
+              chip: { ...chip, lines: selection.lines },
+              text: redactSecretValues(selection.path, selection.text),
+            });
           else if (chip.lines)
             pieces.push({ chip, text: linesOf(await read(chip.path ?? ''), chip.lines) });
           break;
@@ -666,7 +690,8 @@ async function gatherContext(
           const docs = useEditors
             .getState()
             .of(tabId)
-            .docs.map((d) => d.path);
+            .docs.map((d) => d.path)
+            .filter((path) => !excluded(path));
           const texts = await Promise.all(
             docs.map(async (path) => `--- ${path}\n${await read(path).catch(() => '')}`),
           );
@@ -1078,7 +1103,12 @@ export function focusOf(tabId: string): EditorFocus | null {
 /** Chips of the composer of a tab now. */
 export function chipsOf(tabId: string) {
   const chat = useAiChat.getState().tabs[tabId];
-  return composeChips(autoChips(focusOf(tabId)), chat?.manual ?? [], chat?.dismissed ?? []);
+  return composeChips(
+    autoChips(focusOf(tabId)),
+    chat?.manual ?? [],
+    chat?.dismissed ?? [],
+    aiExcludedIn(tabId),
+  );
 }
 
 /** Runs a quick action (panel, palette) with the composer's chips; the panel comes forward. */

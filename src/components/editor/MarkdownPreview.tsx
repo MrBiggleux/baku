@@ -17,11 +17,17 @@ import {
   diagramTheme,
   drawDiagrams,
   highlightBlocks,
+  linkPluginMatches,
   resetDiagrams,
   showImages,
   type Pass,
 } from '../../markdown/enhance';
 import { linkTarget } from '../../markdown/links';
+import { openTextLink } from '../../plugins/textLinks';
+// The export to HTML (issue #74) shares the preview's rendering and sanitising: it lives in this
+// lazy chunk, loaded by the palette command through this module.
+// eslint-disable-next-line react-refresh/only-export-components
+export { exportMarkdownHtml } from '../../markdown/exportHtml';
 import { markdownHeadings, renderMarkdown, type AlertKind } from '../../markdown/render';
 import { lineOfTop, normalizeAnchors, topOfLine, type LineAnchor } from '../../markdown/scrollSync';
 import { useEditors } from '../../store/editors';
@@ -113,6 +119,11 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
         root,
         path,
         (p) => t('editor.markdown.imageUnavailable', { path: p }),
+        current,
+      );
+      await linkPluginMatches(
+        element,
+        (match) => t('editor.markdown.linkTitle', { match }),
         current,
       );
       await highlightBlocks(element, editor.highlightCode, current);
@@ -255,6 +266,8 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
     const link = (e.target as Element).closest('a');
     if (!link || e.button !== 0) return;
     e.preventDefault();
+    // A Jira key or a GitHub reference linked by its plugin (issue #74).
+    if (link.dataset.pluginLink) return void openTextLink(link.dataset.pluginLink);
     const target = linkTarget(path, link.getAttribute('href'));
     if (target.kind === 'anchor') scrollToAnchor(container.current, target.id);
     else if (target.kind === 'external') void backend.openUrl(target.url);

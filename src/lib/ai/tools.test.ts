@@ -60,6 +60,47 @@ describe('AI tools', () => {
     expect(new Set(TOOLS.map((t) => t.name)).size).toBe(TOOLS.length);
   });
 
+  it('never reads nor lists a file excluded from AI (issue #72)', async () => {
+    const files = { ...FILES, '.env': 'TOKEN=abc', 'src/.env.local': 'Order=1' };
+    const excludedEnv = env({
+      readFile: async (path) => files[path as keyof typeof files],
+      findFiles: async () => Object.keys(files),
+      search: async () => [
+        { path: 'src/.env.local', line: 1, text: 'Order=1' },
+        { path: 'src/Order.cs', line: 1, text: 'class Order' },
+        { path: 'appsettings.json', line: 1, text: '"ConnectionString": "Password=x"' },
+      ],
+      locate: async () => [
+        { path: '.env', line: 1, column: 1 },
+        { path: 'src/Order.cs', line: 1, column: 7 },
+      ],
+      redact: (t) => t,
+      excluded: (path) => /(^|\/)\.env/.test(path),
+    });
+    const read = await runTool(call('read_file', { path: '.env' }), excludedEnv);
+    expect(read.result.isError).toBe(true);
+    expect(read.result.content).toContain('excluded from AI');
+    const edit = await runTool(
+      call('propose_edit', { files: [{ path: './.env', content: 'x' }] }),
+      excludedEnv,
+    );
+    expect(edit.result.isError).toBe(true);
+    const found = await runTool(call('find_files', { query: '' }), excludedEnv);
+    expect(found.result.content).not.toContain('.env');
+    const search = await runTool(call('search', { query: 'Order' }), excludedEnv);
+    expect(search.result.content).toBe(
+      'src/Order.cs:1: class Order\nappsettings.json:1: "ConnectionString": "***"',
+    );
+    const places = await runTool(
+      call('find_references', { path: 'src/Order.cs', line: 1, symbol: 'Order' }),
+      excludedEnv,
+    );
+    expect(places.result.content).toBe('src/Order.cs:1:7');
+    // Secret values of appsettings files are masked by their key, even without redaction.
+    const settings = await runTool(call('read_file', { path: 'appsettings.json' }), excludedEnv);
+    expect(settings.result.content).toBe('1│{ "Password": "***" }');
+  });
+
   it('reads numbered lines, redacted, and says when more follow', async () => {
     const out = await runTool(
       call('read_file', { path: './src/Order.cs', startLine: 2, endLine: 3 }),

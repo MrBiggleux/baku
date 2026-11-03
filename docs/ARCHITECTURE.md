@@ -386,6 +386,74 @@ next to an API) joins the workspace of a tab.
   (`demoDocumentSymbols`), the TypeScript ones their classes, interfaces, members, functions and
   constants (`tsSymbols`, whole declarations).
 
+### HTML, CSS and JSON, formatters, exclusions (issue #72)
+
+![JSON schema of a package.json: completion and an error](screenshots/html-css-json-dark.png)
+
+- **Servers** (`crates/baku-core/src/lsp/web.rs`, starters in `src-tauri/src/lsp.rs`): VS Code's
+  HTML, CSS (CSS, SCSS, Less) and JSON servers as published by `vscode-langservers-extracted`
+  4.10.0, on the system Node.js, one per main tab and language (keys `html`, `css`, `json`) in
+  the main root. The package is not bundled: `tools.json` pins its runtime packages as the
+  tool's `dependencies` (`ToolDependency`), each tarball checked like the archive and unpacked
+  into `node_modules/<name>` of the tool folder before the marker (`tools.rs`; offline bundle:
+  `npm-<name>-<version>.tgz`, `scripts/tools-bundle.mjs`). Formatting needs
+  `initializationOptions.provideFormatter`; the HTML and CSS servers read their options through
+  `workspace/configuration`, the JSON server through one `workspace/didChangeConfiguration`
+  after `initialized`. Diagnostics are pulled (CSS, JSON, the `<style>` / `<script>` blocks of
+  HTML). The UI routes `html`, `css`, `scss`, `less`, `json`, `jsonc` to them (`SERVER_OF` in
+  `src/editor/lsp.ts`); a template of an Angular project keeps the Angular server alone. Tested
+  for real by `crates/baku-core/tests/web_servers.rs` (ignored by default: completion and
+  diagnostics in the three languages, a schema from the cache, formatting).
+- **JSON schemas** (`lsp/schemas.rs`): the JSON server is started with
+  `handledSchemaProtocols: ["file"]`, so it asks the client for every `http(s)` schema
+  (`vscode/content`). The SchemaStore catalogue is read when a JSON server starts (never at
+  start-up): from `<app cache>/schemas/catalog.json`, downloaded first when absent (10 s at
+  most), refreshed in the background after a week; its `fileMatch` patterns (without YAML and
+  TOML ones) become `json.schemas`. A schema is answered from the cache, else downloaded on a
+  thread while the request fails, and the server is told with `json/schemaContent`, which
+  validates again. The generic handler of `server.rs` answers the server's own requests through
+  `ServerConfig::requests` (a `RequestHook` with a `Notifier` for the later notification).
+  Setting `schemaDownloads` (Settings › Languages and files, `lsp_schema_downloads`): off, no
+  catalogue and no download; cached schemas still serve.
+- **Formatters** (`crates/baku-core/src/formatters.rs`, `src-tauri/src/languages.rs`,
+  `src/editor/projectFormatters.ts`, pure choice in `src/lib/formatters.ts`): per language group
+  (`store/languages.ts`, `baku.languages`) automatic, language server, Prettier or
+  `dotnet format`. Prettier is the workspace's own (`node_modules/prettier` from the file's
+  folder up to the root, its `bin` run with the system Node.js, `--stdin-filepath`, in the
+  folder of that `node_modules`: `.prettierrc` and `.prettierignore` apply), never downloaded.
+  `dotnet format` formats files on disk: the text is written to the file, `dotnet format
+whitespace <folder> --folder --include <file>` (then `style <project> --include` when asked)
+  runs, the result is read and the file put back as it was. "Automatic" is Prettier when it is
+  installed and configured, else the language server; a missing tool falls back to the server.
+  Both "Format Document" (the LSP provider asks `projectFormatEdits` first; Markdown and YAML
+  get a Prettier-only provider) and "Format on save" (`formatBeforeSave`, before the save rules)
+  take the same path; the result is one minimal edit (`minimalEdit`), one undo step.
+- **Rename a type with its file** (`src/lib/csharpTypes.ts`, `src/editor/typeRename.ts`): a
+  tolerant scan finds the top-level types of a C# file (comments, strings and preprocessor
+  lines skipped, block and file-scoped namespaces). Renaming `Order.cs` to `PurchaseOrder.cs`
+  (`renameEntry`) when the file declares only `Order` asks, then renames the type with
+  `textDocument/rename` on the old path (the server knows it), applies the edits, saves the
+  file if it is open, and only then renames the file. After F2 on such a type, `offerFileRename`
+  offers the file name.
+- **Exclusions** (`crates/baku-core/src/exclusions.rs`): `.gitignore`-style patterns per root,
+  given by the UI (`files_set_exclusions`), applied by the explorer listing (`files::list_dir`),
+  the search (`filter_entry` of the walker, even with ignored files shown), the file index (walk
+  and watcher batches; walked again on a change) and the watcher. The patterns are the user's
+  (`store/languages.ts`) and the workspace's `files.exclude` of `.baku/settings.json`
+  (`lib/workspaceSettings.ts`, `store/workspaceSettings.ts`, read when a tab opens it and on
+  each change of the file, written by Settings › Languages and files).
+- **AI exclusions** (`src/lib/ai/exclusions.ts`): the user's list (Settings › AI, defaults
+  `.env*`, `secrets.json`, `*.pfx`, `*.key`) and the workspace's `ai.exclude`, matched without
+  case in every root (`aiExcludedIn`). The tools refuse to read or propose an excluded file
+  and leave it out of `find_files`, `search`, the language servers' places and the diagnostics
+  (`ToolEnv.excluded`); the context chips leave it out (`composeChips`, `gatherContext`, the
+  `@` picker). The values of the secret settings of `appsettings*.json` (`Password`, `ApiKey`,
+  `ClientSecret`, anything under `ConnectionStrings`…) are masked by key name before they leave
+  (`redactSecretValues`, `redactSecretLine`), with the line layout kept.
+- **Demo**: `demoWeb.ts` simulates the three servers (CSS properties and warnings, HTML elements,
+  JSON syntax and the schemas of `package.json`, `tsconfig.json`, `appsettings*.json`,
+  `launchSettings.json`, `global.json`), `demoLanguages.ts` the formatters and the exclusions.
+
 ### Editor groups, replace in files, restored editors (issue #71)
 
 ![Two editor groups, a tab dragged to the second one](screenshots/split-editor-dark.png)
@@ -772,6 +840,12 @@ Settings › Plugins, nothing runs before.
   `lib/backend/demoConnectors.ts` (a Jira Cloud site with writes, a Confluence space, the
   `contoso/shop` repository, webhooks answering 200), the demo's sites and accounts given as
   the plugins' settings (`demoPlugins.ts`).
+- **Daily work** (issue #74): the kit's `projects`, `issue_types`, `create_issue`, `log_work`,
+  `boards` / `board` (active sprint) and the relations of `issue_detail` for Jira; `spaces`,
+  `page_tree`, `recent` for Confluence; `issue_titles` for GitHub. The workspace is bound to
+  Jira projects and Confluence spaces by `.baku/integrations.json` (docs/plugins.md); the AI's
+  commit message gets the branch's Jira key (`lib/ai/commitKey.ts`); a failed task reaches the
+  webhooks (`task.finished`).
 - **Network**: one request per list or detail (PRs with reviews and checks in one GraphQL
   request of the kit, issues of the editor by `key in (…)`), searches debounced (300 ms by the
   view's bar), retries on 429 / 503 by the kit. GitHub's device-code login needs Baku's OAuth
@@ -1722,6 +1796,30 @@ Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit
   Contoso.Shop.Api with `fr` and `sr-Latn` (one missing translation), an image and a linked SVG;
   `appsettings.Production.json`; nested styles; the legacy WPF tool of Tailspin.Intranet with its
   `Settings.settings`, `App.config` and `DependentUpon`.
+
+## Markdown editing, diagnostics and export (issue #74)
+
+- **Editing** (`src/editor/markdown.ts`, installed by `createView`; pure logic in
+  `src/markdown/editing.ts`, tested): Enter continues a list item or a quote (an editor command
+  under `editorLangId == 'markdown'`, else Monaco's own Enter); _Format the table_ (an editor
+  action and the palette command `markdown.formatTable`); an image pasted from the clipboard is
+  written to `assets/<document>-<date>.<ext>` next to the document by `backend.createBase64`
+  (`files_create_base64`, `baku_core::files::create_file_bytes`: never replaces a file, 8 MB)
+  and linked; link completion after `](` (the engine's file index, `findFiles`, relative paths)
+  and `#` (headings of the document, or of the Markdown file before the `#`).
+- **Diagnostics** (owner `markdown`, debounced 600 ms per model): broken links (a listing per
+  folder, the headings of linked Markdown files cached 10 s) and **markdownlint** 0.42 in a
+  module worker (`src/markdown/lint.worker.ts`, `?worker`, `#node-imports` resolved to its
+  browser build), configured by the workspace's `.markdownlint.json(c)`, else every rule but
+  MD013.
+- **Preview**: workspace images in base64 (`readBase64`, cached 30 s, `img` only); the matches
+  of the plugins' link patterns linked in the text (`linkPluginMatches`, not in code or links).
+- **Export to HTML** (`src/markdown/exportHtml.ts`, lazy): the preview's rendering and
+  sanitising, images embedded as `data:` addresses, a stylesheet of system colours only
+  (`color-scheme: light dark`), saved with `saveText`.
+- **Plugin links outside the editor** (`src/plugins/textLinks.ts`): the `link` patterns of the
+  enabled plugins applied to the Output (`<LogLines findLinks onLinkClick>` of the kit), the
+  logs (`<SyntaxText links onLinkClick>`) and the preview, `verify` batched per pattern.
 
 ## Provenance
 

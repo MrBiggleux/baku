@@ -12,6 +12,7 @@ import { explorer } from './explorer';
 import { git } from './git';
 import { groups } from './groups';
 import { help } from './help';
+import { languages } from './languages';
 import { logs } from './logs';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
@@ -45,6 +46,7 @@ export const sr: Messages = {
   git,
   groups,
   help,
+  languages,
   logs,
   nuget,
   netfx,

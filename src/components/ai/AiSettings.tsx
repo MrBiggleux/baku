@@ -42,6 +42,8 @@ import { useAiSettings } from '../../store/aiSettings';
 import { errorText, notify } from '../../store/toasts';
 import { Combobox, Select } from '../Select';
 import { Setting, Spinner, Switch } from '../ui';
+import { PatternList } from '../settings/PatternList';
+import { DEFAULT_AI_EXCLUSIONS } from '../../lib/ai/exclusions';
 import { AiProviderMark } from './AiProviderMark';
 import '../../styles/ai.css';
 
@@ -52,6 +54,7 @@ export default function AiSettings() {
   const enabled = useAiSettings((s) => s.enabled);
   const provider = useAiSettings((s) => s.provider);
   const redact = useAiSettings((s) => s.redact);
+  const exclusions = useAiSettings((s) => s.exclusions);
   const autoContext = useAiSettings((s) => s.autoContext);
   const set = useAiSettings((s) => s.set);
   const policy = useAi((s) => s.policy);
@@ -121,6 +124,14 @@ export default function AiSettings() {
               onChange={(on) => set({ autoContext: on })}
             />
           </Setting>
+          {/* Issue #72: files the AI never reads nor receives. */}
+          <PatternList
+            label={t('languages.ai.title')}
+            help={t('languages.ai.help')}
+            value={exclusions}
+            placeholder={DEFAULT_AI_EXCLUSIONS.join('\n')}
+            onChange={(patterns) => set({ exclusions: patterns })}
+          />
         </>
       )}
     </div>

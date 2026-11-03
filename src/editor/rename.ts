@@ -13,6 +13,11 @@ import { notify } from '../store/toasts';
 import { at, capabilitiesOf, docOf, releasePeekModel, request, uriOf, type Doc } from './lsp';
 import { toRange, type LspRange } from './lspConvert';
 import { monaco } from './monaco';
+import { offerFileRename, renameTypeOfFile } from './typeRename';
+import { setTypeRenamer } from '../lib/typeRenamePort';
+
+// A C# type renamed with its file (issue #72): the explorer reaches it through this port.
+setTypeRenamer(renameTypeOfFile);
 
 /** Id of the rename action (keymaps: `EDITOR_COMMANDS.rename`). */
 export const RENAME_ACTION = 'baku.rename';
@@ -113,11 +118,13 @@ export async function renameAt(editor: monaco.editor.ICodeEditor) {
     return;
   }
   const version = model.getVersionId();
+  let renamedTo = placeholder;
   useRename.getState().start({
     tabId: doc.tabId,
     path: doc.path,
     placeholder,
     async edits(newName) {
+      renamedTo = newName;
       // Reasons the dialog explains (`editor.rename.errors`).
       if (model.isDisposed() || model.getVersionId() !== version) throw 'changed';
       const answer = await request(model, 'textDocument/rename', { ...at(position), newName });
@@ -131,7 +138,12 @@ export async function renameAt(editor: monaco.editor.ICodeEditor) {
       );
       return { files: previews, outside };
     },
-    apply: (files) => applyFileEdits(doc, files),
+    async apply(files) {
+      const failed = await applyFileEdits(doc, files);
+      // A C# type alone in a file named after it: the file follows (issue #72).
+      if (!failed.length) void offerFileRename(doc, placeholder, renamedTo);
+      return failed;
+    },
     done: () => editor.focus(),
   });
 }
