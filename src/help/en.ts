@@ -748,7 +748,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Language' },
         {
           type: 'p',
-          text: 'Baku speaks **French**, **English** and **Serbian** (Latin). At the first start, it takes the system language when available, otherwise English; changing it in the Settings is immediate, help included.',
+          text: 'Baku speaks **French**, **English** and **Serbian** (Latin). At the first start, it takes the system language when available, otherwise English; changing it in the Settings is immediate, help included. The code editor’s own menus and widgets (context menu, find, peek, hovers) switch at the next start of Baku; in Serbian, the rarest ones stay in English.',
         },
       ],
     },

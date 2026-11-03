@@ -115,10 +115,12 @@ export default defineConfig({
             // may place it in a lazy chunk (Monaco) that start-up would then load.
             { name: 'preload', test: /vite[\\/]preload-helper/, priority: 5 },
             // The editor (ADR 0001): Monaco, TextMate and their dependencies in one lazy chunk,
-            // loaded with the editor area, never at start-up.
+            // loaded with the editor area, never at start-up. Monaco's language packs stay out:
+            // only the one of the UI language is loaded, before it (src/editor/nls, issue #44).
             {
               name: 'monaco',
-              test: (id: string) => MONACO.test(id) && !isMermaid(id),
+              test: (id: string) =>
+                MONACO.test(id) && !isMermaid(id) && !/[\\/]nls[\\/]lang[\\/]/.test(id),
               priority: 4,
             },
             // Everything else from node_modules, except the editor, the TextMate grammars,
