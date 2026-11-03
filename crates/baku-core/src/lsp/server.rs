@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use super::{
-    add_paths, normalise_workspace_edit, path_to_uri, relative_path, uri_to_path, EventSink,
-    LspEvent,
+    add_paths, normalise_answer, normalise_workspace_edit, path_to_uri, relative_path, uri_to_path,
+    EventSink, LspEvent,
 };
 use super::{ServerState, TextChange};
 use crate::dotnet::quiet;
@@ -91,9 +91,24 @@ pub struct LanguageServer {
     ready: Arc<Mutex<bool>>,
     /// Documents (URIs) warmed up for completion (`ServerConfig::completion_warm_up`).
     warmed: Arc<Mutex<HashSet<String>>>,
+    /// What the server asks the client to do while a `workspace/executeCommand` runs
+    /// (`Some`), given to the UI with its answer.
+    command_effects: Effects,
     stopping: AtomicBool,
     sink: EventSink,
 }
+
+/// Requests of the server during a command (code actions, issue #50): `workspace/applyEdit`
+/// (accepted, applied by the UI once the command answers; refused outside a command), and
+/// typescript-language-server's `_typescript.rename` after an extraction (the UI then renames
+/// the new symbol, as VS Code does).
+#[derive(Default)]
+struct CommandEffects {
+    edits: Vec<Value>,
+    rename: Option<Value>,
+}
+
+type Effects = Arc<Mutex<Option<CommandEffects>>>;
 
 /// What Baku can do with the answers (LSP 3.17 client capabilities).
 fn client_capabilities() -> Value {
@@ -139,7 +154,10 @@ fn client_capabilities() -> Value {
         "workspace": {
             "configuration": true,
             "workspaceFolders": true,
-            "applyEdit": false,
+            // Edits of a command run by `workspace/executeCommand` (code actions, issue #50):
+            // collected while it runs and given to the UI with its answer (`CommandEffects`).
+            "applyEdit": true,
+            "executeCommand": {},
             // Rename (issue #41): edits per document, shown in a preview before Baku applies them.
             "workspaceEdit": { "documentChanges": true },
             // Go to symbol in workspace (issue #41).
@@ -180,6 +198,23 @@ fn client_capabilities() -> Value {
             "typeDefinition": { "linkSupport": true },
             "references": {},
             "rename": { "prepareSupport": true },
+            // Code actions (issue #50): literals with lazy edits (`codeAction/resolve`), and
+            // formatting of the document or of a range.
+            "codeAction": {
+                "codeActionLiteralSupport": {
+                    "codeActionKind": { "valueSet": [
+                        "", "quickfix", "refactor", "refactor.extract", "refactor.inline",
+                        "refactor.rewrite", "refactor.move", "source", "source.organizeImports",
+                        "source.fixAll",
+                    ] },
+                },
+                "isPreferredSupport": true,
+                "disabledSupport": true,
+                "dataSupport": true,
+                "resolveSupport": { "properties": ["edit"] },
+            },
+            "formatting": {},
+            "rangeFormatting": {},
             "documentSymbol": {
                 "hierarchicalDocumentSymbolSupport": true,
                 "symbolKind": { "valueSet": (1..=26).collect::<Vec<_>>() },
@@ -262,6 +297,7 @@ impl LanguageServer {
         let documents: Arc<Documents> = Arc::default();
         let ready = Arc::new(Mutex::new(false));
         let warmed: Arc<Mutex<HashSet<String>>> = Arc::default();
+        let command_effects: Effects = Arc::default();
         let (pull_sender, pull_receiver) = mpsc::channel();
         let handler = Self::handler(
             config.clone(),
@@ -270,6 +306,7 @@ impl LanguageServer {
             ready.clone(),
             warmed.clone(),
             pull_sender.clone(),
+            command_effects.clone(),
         );
         let client = Arc::new(RpcClient::with_handler(
             Box::new(stdin),
@@ -288,6 +325,7 @@ impl LanguageServer {
             pull: Mutex::new(None),
             ready,
             warmed,
+            command_effects,
             stopping: AtomicBool::new(false),
             sink,
         };
@@ -378,6 +416,7 @@ impl LanguageServer {
         ready: Arc<Mutex<bool>>,
         warmed: Arc<Mutex<HashSet<String>>>,
         pull: mpsc::Sender<Pull>,
+        command_effects: Effects,
     ) -> Handler {
         let titles: Mutex<HashMap<String, String>> = Mutex::default();
         let language = config.key.clone();
@@ -419,7 +458,28 @@ impl LanguageServer {
                 | "workspace/inlayHint/refresh"
                 | "workspace/codeLens/refresh"
                 | "window/showMessageRequest" => Some(Ok(Value::Null)),
-                "workspace/applyEdit" => Some(Ok(json!({ "applied": false }))),
+                "workspace/applyEdit" | "_typescript.rename" => {
+                    let mut effects = command_effects.lock().unwrap_or_else(|e| e.into_inner());
+                    let Some(effects) = effects.as_mut() else {
+                        return Some(Ok(
+                            json!({ "applied": false, "failureReason": "no command running" }),
+                        ));
+                    };
+                    let mut value = if method == "workspace/applyEdit" {
+                        params.get("edit").cloned().unwrap_or(Value::Null)
+                    } else {
+                        params
+                    };
+                    normalise_workspace_edit(&mut value);
+                    add_paths(&mut value, &config.root);
+                    Some(Ok(if method == "workspace/applyEdit" {
+                        effects.edits.push(value);
+                        json!({ "applied": true })
+                    } else {
+                        effects.rename = Some(value);
+                        Value::Null
+                    }))
+                }
                 _ => {
                     log::debug!("{}: unsupported request {method}", config.name);
                     None
@@ -766,15 +826,35 @@ impl LanguageServer {
                 self.warm_up(&uri, cancel, timeout)?;
             }
         }
-        let mut result = self
+        let command = method == "workspace/executeCommand";
+        if command {
+            *self
+                .command_effects
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(CommandEffects::default());
+        }
+        let answer = self
             .client
             .request_with(method, params, timeout, Some(cancel))
-            .map_err(|e| self.error(method, e))?;
-        if method == "textDocument/rename" {
-            normalise_workspace_edit(&mut result);
-        }
+            .map_err(|e| self.error(method, e));
+        let effects = command
+            .then(|| {
+                self.command_effects
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .take()
+            })
+            .flatten();
+        let mut result = answer?;
+        normalise_answer(method, &mut result);
         add_paths(&mut result, &self.config.root);
-        Ok(result)
+        // A command's answer, with what it asked for (paths already added).
+        Ok(match effects {
+            Some(CommandEffects { edits, rename }) => {
+                json!({ "result": result, "edits": edits, "rename": rename })
+            }
+            None => result,
+        })
     }
 
     /// Sends the warm-up request of the configuration before the first completion of a

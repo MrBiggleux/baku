@@ -81,6 +81,10 @@ export const help = {
     addCursorBelow: 'Ajouter un curseur en dessous',
     addNextOccurrence: 'Sélectionner l’occurrence suivante',
     selectAllOccurrences: 'Sélectionner toutes les occurrences',
+    codeActions: 'Actions de code (ampoule)',
+    formatDocument: 'Mettre en forme le document',
+    formatSelection: 'Mettre en forme la sélection',
+    searchEverywhere: 'Rechercher partout',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

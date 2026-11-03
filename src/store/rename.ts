@@ -19,6 +19,11 @@ export interface RenameRequest {
   /** The current name (`prepareRename`'s placeholder, or the word at the cursor). */
   placeholder: string;
   /**
+   * The edits of a code action over several files (issue #50): the dialog opens on their
+   * preview, titled by the action, without asking for a name.
+   */
+  preview?: { title: string; files: RenameFile[]; outside: number };
+  /**
    * Asks the server for the edits of `newName`; rejects with `'changed'` (the document changed
    * meanwhile), `'failed'` (no answer) or an engine error.
    */

@@ -78,6 +78,10 @@ export const help: Messages['help'] = {
     addCursorBelow: 'Dodaj kursor ispod',
     addNextOccurrence: 'Izaberi sledeće pojavljivanje',
     selectAllOccurrences: 'Izaberi sva pojavljivanja',
+    codeActions: 'Radnje nad kodom (sijalica)',
+    formatDocument: 'Formatiraj dokument',
+    formatSelection: 'Formatiraj izbor',
+    searchEverywhere: 'Pretraži svuda',
   },
   releases: {
     installed: 'Instalirana',

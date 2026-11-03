@@ -384,7 +384,7 @@ export const sr: HelpContent = {
       title: 'Uređivač',
       summary: 'Kartice fajlova, pregled, isticanje, čuvanje, idi na fajl, nazad i napred.',
       keywords:
-        'uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija',
+        'pretraži svuda dvaput shift idi na sve tipovi radnje tekst nedavno uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija',
       blocks: [
         {
           type: 'p',
@@ -409,6 +409,19 @@ export const sr: HelpContent = {
             '**Nazad** ({key:navigateBack}) i **napred** ({key:navigateForward}) vraćaju na mesta koja ste napustili skokom: idi na definiciju, rezultat pretrage, lista grešaka, idi na fajl ili simbol, fajl otvoren iz pregledača, ili pomeranje veće od deset redova koje niste otkucali.',
           ],
         },
+        { type: 'h', text: 'Pretraži svuda' },
+        {
+          type: 'p',
+          text: '**Pretraži svuda** ({key:searchEverywhere}) pronalazi bilo šta u radnom prostoru iz jednog polja, kao u Rideru, u karticama **Sve**, **Fajlovi**, **Tipovi**, **Simboli**, **Radnje** i **Tekst**; **Tab** prelazi na sledeću karticu.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Fajlovi stižu prvi, odmah (iz indeksa radnog prostora); tipovi i simboli jezičkih servera (C# i TypeScript) slede kako koji server odgovori.',
+            '**Tekst** pretražuje sadržaj fajlova, kao panel [pretrage](#search).',
+            'Nedavno izabrane stavke dolaze prve; kada je polje prazno, prikazuju se same.',
+          ],
+        },
       ],
     },
     intelligence: {
@@ -416,7 +429,7 @@ export const sr: HelpContent = {
       summary:
         'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C#, TypeScript / JavaScript i Angular jezičkih servera.',
       keywords:
-        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver ngserver šablon komponenta semantičke boje readonly const jezički server lsp preuzimanje van mreže',
+        'radnje radnja kod sijalica brza ispravka refaktorisanje izdvajanje uvođenje umetanje sređivanje uvoza formatiranje intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže ngserver šablon komponenta',
       blocks: [
         {
           type: 'p',
@@ -433,6 +446,17 @@ export const sr: HelpContent = {
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
             '**Preimenuj**: {key:rename} na simbolu (i u meniju desnog klika), pa novo ime: pregled navodi svaku izmenu, fajl po fajl, pre i posle; poništite izbor fajla da ga ostavite kakav jeste. Otvoreni fajlovi se menjaju u svom editoru (poništavanje tamo vraća preimenovanje), ostali se upisuju na disk.',
             'Tipovi, funkcije, metode, promenljive, parametri i svojstva koje server prepozna dobijaju boje palete; **deklaracije** su podebljane, a simboli **samo za čitanje** (`const`, `readonly`) imaju svoju boju.',
+          ],
+        },
+        { type: 'h', text: 'Radnje nad kodom i formatiranje' },
+        {
+          type: 'list',
+          items: [
+            '**Sijalica** na margini pokazuje da server nudi radnje na mestu kursora: brze ispravke dijagnostike (dodavanje `using` ili `import`, promena tipa…), refaktorisanja (izdvajanje metode ili konstante, uvođenje promenljive ili parametra, umetanje…) i radnje nad izvorom (sređivanje uvoza). Meni otvara {key:codeActions} ili klik na sijalicu; **Refaktoriši...** i **Radnja nad izvorom...** u kontekstnom meniju prikazuju samo te vrste.',
+            'Kada server nudi više varijanti jedne radnje (Roslyn: „Introduce local“, „Fix All“ u dokumentu, projektu ili rešenju), navode se kao „Radnja › Varijanta“.',
+            'Radnja koja menja jedan fajl primenjuje se odmah (poništavanje je vraća); radnja koja menja više fajlova otvara isti pregled kao preimenovanje, fajl po fajl, pre primene. Posle izdvajanja (TypeScript) sledi preimenovanje novog imena.',
+            '**Formatiranje dokumenta**: {key:formatDocument}; **izbora**: {key:formatSelection}; oba su i u kontekstnom meniju. Server prati podešavanja projekta (`.editorconfig` za C#).',
+            '**Formatiranje pri čuvanju**: **Podešavanja › Opšte › Uređivač** ({key:settings}), podrazumevano isključeno.',
           ],
         },
         { type: 'h', text: 'Prva upotreba' },

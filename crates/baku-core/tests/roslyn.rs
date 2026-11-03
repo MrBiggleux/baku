@@ -6,7 +6,8 @@
 //! - `BAKU_TOOLS_DIR`: a Baku tools folder holding the pinned version (`roslyn/<version>/`);
 //!
 //! and a `dotnet` with the runtime it needs is found (`DOTNET_ROOT`, `PATH`…). Timings are
-//! printed (`-- --nocapture`) and recorded in docs/performance.md.
+//! printed (`-- --nocapture`) and recorded in docs/performance.md. Code actions, formatting and
+//! "fix all" (issue #50) are checked on the same document.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -264,6 +265,208 @@ fn roslyn_opens_a_solution_and_answers() {
 
     let symbols = request("textDocument/documentSymbol", json!({}), 2);
     assert!(symbols.to_string().contains("Answer"), "{symbols}");
+
+    // `BAKU_LSP_RECORD=<dir>`: the answers saved there (temporary root as `/w`), the fixtures
+    // of src/editor/codeActions.test.ts.
+    let root_uri = baku_core::lsp::path_to_uri(&root);
+    let record = |name: &str, value: &Value| {
+        if let Some(dir) = std::env::var_os("BAKU_LSP_RECORD") {
+            let text = serde_json::to_string_pretty(value)
+                .unwrap()
+                .replace(&root_uri, "file:///w")
+                .replace(&root.display().to_string(), "/w");
+            std::fs::write(PathBuf::from(dir).join(format!("{name}.json")), text).unwrap();
+        }
+    };
+    // Code actions (issue #50). A missing `using`: the quick fixes come without their edit
+    // (`data` only), `codeAction/resolve` gives it.
+    manager
+        .change(
+            "tab",
+            "csharp",
+            file,
+            3,
+            &[TextChange {
+                start_line: 10,
+                start_character: 0,
+                end_line: 10,
+                end_character: 0,
+                text: "        var sb = new StringBuilder();\n".into(),
+            }],
+        )
+        .unwrap();
+    let missing = |e: &LspEvent| match e {
+        LspEvent::Diagnostics { diagnostics, .. } => diagnostics.to_string().contains("CS0246"),
+        _ => false,
+    };
+    assert!(
+        events.wait(Duration::from_secs(60), missing),
+        "no CS0246 diagnostic"
+    );
+    let diagnostic = events
+        .0
+        .lock()
+        .unwrap()
+        .iter()
+        .rev()
+        .find_map(|e| match e {
+            LspEvent::Diagnostics { diagnostics, .. } => diagnostics
+                .as_array()
+                .and_then(|d| d.iter().find(|d| d["code"] == "CS0246").cloned()),
+            _ => None,
+        })
+        .unwrap();
+    let at = |line: u32, start: u32, end: u32| json!({ "start": { "line": line, "character": start }, "end": { "line": line, "character": end } });
+    let actions_start = Instant::now();
+    let fixes = request(
+        "textDocument/codeAction",
+        json!({ "range": at(10, 25, 25), "context": { "diagnostics": [diagnostic], "triggerKind": 1 } }),
+        3,
+    );
+    let actions_time = actions_start.elapsed();
+    record("roslyn-quickfixes", &fixes);
+    let using = fixes
+        .as_array()
+        .and_then(|a| a.iter().find(|a| a["title"] == "using System.Text;"))
+        .cloned()
+        .unwrap_or_else(|| panic!("no `using System.Text;` in {fixes}"));
+    assert_eq!(using["kind"], "quickfix");
+    assert!(using.get("edit").is_none() && using.get("data").is_some());
+    let resolve_start = Instant::now();
+    let resolved = request("codeAction/resolve", using, 3);
+    let resolve_time = resolve_start.elapsed();
+    record("roslyn-resolved", &resolved);
+    let change = &resolved["edit"]["documentChanges"][0];
+    assert_eq!(change["textDocument"]["path"], file, "{resolved}");
+    assert!(change["edits"][0]["newText"]
+        .as_str()
+        .is_some_and(|t| t.contains("using System.Text;")));
+
+    // Refactorings of `Answer()`: some are nested (`roslyn.client.nestedCodeAction`, the
+    // client picks one of `NestedCodeActions`), each child resolved like any other action.
+    let refactors = request(
+        "textDocument/codeAction",
+        json!({ "range": at(8, 26, 34), "context": { "diagnostics": [], "triggerKind": 1 } }),
+        3,
+    );
+    record("roslyn-refactors", &refactors);
+    let titles: Vec<&str> = refactors
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|a| a["title"].as_str())
+        .collect();
+    assert!(titles.contains(&"Extract method"), "{titles:?}");
+    let nested = refactors
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["command"]["command"] == "roslyn.client.nestedCodeAction")
+        .unwrap_or_else(|| panic!("no nested action in {titles:?}"));
+    let child = nested["command"]["arguments"][0]["NestedCodeActions"][0].clone();
+    let resolved = request("codeAction/resolve", child, 3);
+    assert_eq!(
+        resolved["edit"]["documentChanges"][0]["textDocument"]["path"], file,
+        "{resolved}"
+    );
+
+    // Formatting of the document and of a line.
+    manager
+        .change(
+            "tab",
+            "csharp",
+            file,
+            4,
+            &[TextChange {
+                start_line: 13,
+                start_character: 0,
+                end_line: 13,
+                end_character: 30,
+                text: "    static int   Answer( ) =>42;".into(),
+            }],
+        )
+        .unwrap();
+    let options = json!({ "tabSize": 4, "insertSpaces": true });
+    let format_start = Instant::now();
+    let format = request("textDocument/formatting", json!({ "options": options }), 4);
+    let format_time = format_start.elapsed();
+    assert_eq!(format.as_array().map(Vec::len), Some(3), "{format}");
+    let range_format = request(
+        "textDocument/rangeFormatting",
+        json!({ "range": at(13, 0, 32), "options": options }),
+        4,
+    );
+    assert_eq!(range_format, format);
+
+    // "Fix all" (`roslyn.client.fixAllCodeAction`): resolved for a scope chosen by the client
+    // (`codeAction/resolveFixAll`).
+    manager
+        .change(
+            "tab",
+            "csharp",
+            file,
+            5,
+            &[TextChange {
+                start_line: 0,
+                start_character: 0,
+                end_line: 0,
+                end_character: 0,
+                text: "using System.Collections;\n".into(),
+            }],
+        )
+        .unwrap();
+    let mut fix_all = None;
+    let fix_all_start = Instant::now();
+    while fix_all.is_none() && fix_all_start.elapsed() < Duration::from_secs(30) {
+        let usings = request(
+            "textDocument/codeAction",
+            json!({ "range": at(0, 6, 6), "context": { "diagnostics": [], "triggerKind": 1 } }),
+            5,
+        );
+        fix_all = usings.as_array().and_then(|a| {
+            a.iter()
+                .find(|a| a["command"]["command"] == "roslyn.client.fixAllCodeAction")
+                .cloned()
+        });
+        if fix_all.is_some() {
+            record("roslyn-fixall", &usings);
+        } else {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
+    let fix_all = fix_all.expect("no fix all action");
+    let arguments = &fix_all["command"]["arguments"][0];
+    assert_eq!(arguments["FixAllFlavors"][0], "Document");
+    let all = request(
+        "codeAction/resolveFixAll",
+        json!({ "title": fix_all["title"], "data": arguments, "scope": "Document" }),
+        5,
+    );
+    let edits = &all["edit"]["documentChanges"][0]["edits"];
+    assert_eq!(edits[0]["newText"], "", "{all}");
+
+    let symbol_start = Instant::now();
+    let symbols = manager
+        .request(
+            "tab",
+            "csharp",
+            None,
+            None,
+            "workspace/symbol",
+            json!({ "query": "Answ" }),
+            &cancel,
+        )
+        .unwrap();
+    let symbol_time = symbol_start.elapsed();
+    assert_eq!(symbols[0]["location"]["path"], file, "{symbols}");
+    eprintln!(
+        "Roslyn LS code actions: list {:.0} ms, resolve {:.0} ms, formatting {:.0} ms, first \
+         workspace/symbol {:.0} ms",
+        actions_time.as_secs_f64() * 1000.0,
+        resolve_time.as_secs_f64() * 1000.0,
+        format_time.as_secs_f64() * 1000.0,
+        symbol_time.as_secs_f64() * 1000.0,
+    );
 
     eprintln!(
         "Roslyn LS: server started in {:.2} s, solution loaded after {:.2} s, first completion \

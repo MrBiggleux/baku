@@ -130,7 +130,7 @@ describe('user bindings', () => {
     expect(findConflicts(bindingsOf('baku', { renameFile: { key: 'F8' } }), false)).toEqual({});
     // A single stroke that starts a chord of the same scope.
     const chord = findConflicts(bindingsOf('baku', { find: { mod: true, key: 'K' } }), false);
-    expect(chord.find).toEqual(['addLineComment', 'removeLineComment']);
+    expect(chord.find).toEqual(['addLineComment', 'removeLineComment', 'formatSelection']);
   });
 
   it('are recorded from the keyboard', () => {

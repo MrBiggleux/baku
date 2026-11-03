@@ -103,6 +103,20 @@ export function resolveKey(
   return prefix ? 'prefix' : undefined;
 }
 
+/** Enabled command bound to a modifier tapped twice (`Shift`; `double` shortcuts, issue #50). */
+export function commandForDoubleTap(
+  key: string,
+  commands: readonly Command[] = useCommandRegistry.getState().commands,
+  mac?: boolean,
+): Command | undefined {
+  for (let i = commands.length - 1; i >= 0; i--) {
+    const c = commands[i];
+    const combo = c.shortcut && comboOf(c.shortcut, mac);
+    if (combo && combo.double && combo.key === key && isEnabled(c)) return c;
+  }
+  return undefined;
+}
+
 /** Enabled command whose single-stroke shortcut matches the keyboard event. */
 export function commandForKey(
   e: KeyEventLike,

@@ -26,4 +26,31 @@ export const search = {
   expandAll: 'Tout déplier',
   resultsLabel: 'Résultats de la recherche',
   location: 'Ligne {line}, colonne {column}',
+  /** Search everywhere (issue #50). */
+  everywhere: {
+    title: 'Rechercher partout',
+    tabs: {
+      all: 'Tout',
+      files: 'Fichiers',
+      types: 'Types',
+      symbols: 'Symboles',
+      actions: 'Actions',
+      text: 'Texte',
+    },
+    placeholders: {
+      all: 'Fichiers, types, symboles et actions…',
+      files: 'Rechercher un fichier…',
+      types: 'Rechercher une classe, une interface…',
+      symbols: 'Rechercher un symbole…',
+      actions: 'Rechercher une action…',
+      text: 'Rechercher du texte dans les fichiers…',
+    },
+    recent: 'Récents',
+    type: 'Tapez pour rechercher.',
+    searching: 'Recherche…',
+    noMatch: 'Aucun résultat.',
+    noWorkspace: 'Ouvrez un dossier ou une solution pour y rechercher.',
+    nextTab: 'onglet suivant',
+    servers: 'Symboles des serveurs de langage en route…',
+  },
 };
