@@ -4,13 +4,25 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export const EVERYWHERE_TABS = ['all', 'files', 'types', 'symbols', 'actions', 'text'] as const;
+export const EVERYWHERE_TABS = [
+  'all',
+  'files',
+  'types',
+  'symbols',
+  'actions',
+  'text',
+  // The settings of the Settings window (issue #71).
+  'settings',
+] as const;
 export type EverywhereTab = (typeof EVERYWHERE_TABS)[number];
 
 /** An item chosen in the popup, enough to show it again and to open it. */
 export interface RecentItem {
-  kind: 'file' | 'symbol' | 'action' | 'text';
-  /** Unique per kind: location (`path:line:column:name`), path or command id. */
+  kind: 'file' | 'symbol' | 'action' | 'text' | 'setting';
+  /**
+   * Unique per kind: location (`path:line:column:name`), path, command id, or the title key of
+   * a setting (its section in `path`).
+   */
   key: string;
   label: string;
   hint?: string;

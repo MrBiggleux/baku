@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { fr as ai } from './ai';
+import { fr as groups } from './editorGroups';
 import { fr as integrations } from './integrations';
 import { fr as logs } from './logs';
 import { fr as logSources } from './logSources';
@@ -249,9 +250,19 @@ export const fr: HelpContent = {
             '**Flèche droite** déplie un fichier, **flèche gauche** le replie ou remonte au fichier ; **Entrée** ouvre le résultat.',
           ],
         },
+        { type: 'h', text: 'Remplacer dans les fichiers' },
+        {
+          type: 'list',
+          items: [
+            '{key:replaceInFiles}, ou la flèche à gauche du champ, affiche le champ **Remplacer** ; **Entrée** ou le bouton **Remplacer tout…** ouvre l’aperçu.',
+            'Avec une expression régulière, `$1`, `$2`… reprennent les groupes, `$0` tout le texte trouvé, `\\n` fait un saut de ligne (celui du fichier).',
+            'L’aperçu montre chaque remplacement, fichier par fichier : décochez un fichier ou une seule occurrence pour la laisser.',
+            'Les fichiers ouverts sont modifiés dans l’éditeur (annulables, à enregistrer) ; les autres sont écrits sur le disque dans leur encodage et leurs fins de ligne, sauf s’ils ont changé depuis l’aperçu.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'En attendant l’éditeur, ouvrir un résultat sélectionne son fichier dans l’[Explorateur](#explorer). Le remplacement dans les fichiers viendra ensuite.',
+          text: '**Annuler** dans la notification, ou **Annuler le dernier remplacement dans les fichiers** dans la palette, défait tout le remplacement, tant que les fichiers n’ont pas changé depuis.',
         },
       ],
     },
@@ -423,7 +434,7 @@ export const fr: HelpContent = {
             '**Enregistrer** : {key:save} ; un point sur l’onglet signale un fichier modifié.',
             '**Fermer** l’onglet : {key:closeTab}, la croix ou un clic du milieu ; Baku demande confirmation pour un fichier modifié.',
             '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer, copier le chemin.',
-            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, JSON, XML (projets), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, fichiers .http.',
+            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
             'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
           ],
         },
@@ -439,7 +450,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Rechercher partout' },
         {
           type: 'p',
-          text: '**Rechercher partout** ({key:searchEverywhere}) trouve n’importe quoi dans l’espace de travail depuis un seul champ, comme dans Rider, dans ses onglets **Tout**, **Fichiers**, **Types**, **Symboles**, **Actions** et **Texte** ; **Tab** passe à l’onglet suivant.',
+          text: '**Rechercher partout** ({key:searchEverywhere}) trouve n’importe quoi dans l’espace de travail depuis un seul champ, comme dans Rider, dans ses onglets **Tout**, **Fichiers**, **Types**, **Symboles**, **Actions**, **Texte** et **Réglages** ; **Tab** passe à l’onglet suivant.',
         },
         {
           type: 'list',
@@ -1067,6 +1078,7 @@ export const fr: HelpContent = {
       ],
     },
     integrations,
+    groups,
     patterns,
     whitespace,
     notifications,

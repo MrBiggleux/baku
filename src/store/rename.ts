@@ -9,6 +9,11 @@ export interface RenameFile extends FileEdits {
   changes: LineChange[];
   /** Open in the tab: edited in its editor (undoable there), else written to the disk. */
   open: boolean;
+  /**
+   * `changes[i]` is the change of `edits[i]` (replace in files, issue #71): each occurrence has
+   * its own checkbox, and only the kept edits reach `apply`.
+   */
+  occurrences?: boolean;
 }
 
 /** What the editor gives the dialog for one rename. */
@@ -22,7 +27,13 @@ export interface RenameRequest {
    * The edits of a code action over several files (issue #50): the dialog opens on their
    * preview, titled by the action, without asking for a name.
    */
-  preview?: { title: string; files: RenameFile[]; outside: number };
+  preview?: {
+    title: string;
+    files: RenameFile[];
+    outside: number;
+    /** Applied without failure: replaces the success notification (an "Undo" action, #71). */
+    onApplied?: (summary: string) => void;
+  };
   /**
    * Asks the server for the edits of `newName`; rejects with `'changed'` (the document changed
    * meanwhile), `'failed'` (no answer) or an engine error.

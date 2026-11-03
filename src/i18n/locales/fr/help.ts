@@ -86,6 +86,11 @@ export const help = {
     formatSelection: 'Mettre en forme la sélection',
     searchEverywhere: 'Rechercher partout',
     toggleWhitespace: 'Afficher les espaces',
+    replaceInFiles: 'Remplacer dans les fichiers',
+    splitEditor: 'Diviser l’éditeur',
+    moveEditorToNextGroup: 'Déplacer l’éditeur vers le groupe suivant',
+    moveEditorToPreviousGroup: 'Déplacer l’éditeur vers le groupe précédent',
+    pinTab: 'Épingler ou détacher l’onglet',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

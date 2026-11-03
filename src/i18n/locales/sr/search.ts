@@ -26,6 +26,28 @@ export const search: Messages['search'] = {
   expandAll: 'Raširi sve',
   resultsLabel: 'Rezultati pretrage',
   location: 'Red {line}, kolona {column}',
+  /** Replace in files (issue #71). */
+  replace: {
+    field: 'Zameni sa',
+    placeholder: 'Zameni',
+    toggle: 'Prikaži zamenu',
+    regexHint: 'Grupe: $1, $2…, $0 za ceo pronađeni tekst; \\n za novi red',
+    preview: 'Zameni sve…',
+    previewTip: 'Pogledajte zamene, fajl po fajl, pre nego što ih primenite',
+    title: 'Zameni „{query}” sa „{replace}”',
+    nothing: 'Nema šta da se zameni: ponovo pokrenite pretragu.',
+    failed: 'Nije moguće pripremiti zamene',
+    undo: 'Poništi',
+    undone: 'Zamena je poništena',
+    undoFailed: {
+      one: '{count} fajl izmenjen u međuvremenu nije vraćen',
+      few: '{count} fajla izmenjena u međuvremenu nisu vraćena',
+      other: '{count} fajlova izmenjenih u međuvremenu nije vraćeno',
+    },
+    undoCommand: 'Poništi poslednju zamenu u fajlovima',
+    command: 'Zameni u fajlovima',
+    group: 'Pretraga',
+  },
   everywhere: {
     title: 'Pretraži svuda',
     tabs: {
@@ -35,6 +57,7 @@ export const search: Messages['search'] = {
       symbols: 'Simboli',
       actions: 'Radnje',
       text: 'Tekst',
+      settings: 'Podešavanja',
     },
     placeholders: {
       all: 'Fajlovi, tipovi, simboli i radnje…',
@@ -43,6 +66,7 @@ export const search: Messages['search'] = {
       symbols: 'Potražite simbol…',
       actions: 'Potražite radnju…',
       text: 'Potražite tekst u fajlovima…',
+      settings: 'Potražite podešavanje…',
     },
     recent: 'Nedavno',
     type: 'Kucajte da biste pretražili.',

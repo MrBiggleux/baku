@@ -32,6 +32,9 @@ pub enum ErrorCode {
     /// The system trash is unavailable (network drive, no trash on this volume…); `detail` says
     /// why. The UI then offers to delete permanently.
     TrashFailed,
+    /// The file changed since an operation on it was prepared (the preview of a replace in
+    /// files, issue #71); `subject` is its path.
+    ChangedOnDisk,
     /// Any other input / output failure.
     Io,
     /// Unexpected failure; `detail` says more.

@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { en as ai } from './ai';
+import { en as groups } from './editorGroups';
 import { en as integrations } from './integrations';
 import { en as logs } from './logs';
 import { en as logSources } from './logSources';
@@ -247,9 +248,19 @@ export const en: HelpContent = {
             '**Right arrow** expands a file, **left arrow** collapses it or goes back to the file; **Enter** opens the result.',
           ],
         },
+        { type: 'h', text: 'Replace in files' },
+        {
+          type: 'list',
+          items: [
+            '{key:replaceInFiles}, or the arrow left of the field, shows the **Replace** field; **Enter** or the **Replace all…** button opens the preview.',
+            'With a regular expression, `$1`, `$2`… take the groups back, `$0` the whole match, `\\n` makes a line break (the file’s own).',
+            'The preview shows each replacement, file by file: untick a file or a single occurrence to leave it.',
+            'Open files are changed in the editor (undoable, to be saved); the others are written to the disk in their own encoding and line ends, unless they changed since the preview.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'Until the editor comes, opening a result selects its file in the [Explorer](#explorer). Replace in files comes next.',
+          text: '**Undo** in the notification, or **Undo the last replace in files** in the palette, takes the whole replace back, as long as the files did not change since.',
         },
       ],
     },
@@ -420,7 +431,7 @@ export const en: HelpContent = {
             '**Save**: {key:save}; a dot on the tab shows a modified file.',
             '**Close** the tab: {key:closeTab}, its cross or a middle click; Baku asks for confirmation for a modified file.',
             '**Right click** on a tab: close, close others, close all, copy path.',
-            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, JSON, XML (projects), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, .http files.',
+            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, JSON, XML (projects), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http and .env files; the language of a file is changed from the status bar ([editor groups](#groups)).',
             'A very large file opens read-only, without highlighting, to stay fluid.',
           ],
         },
@@ -436,7 +447,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Search everywhere' },
         {
           type: 'p',
-          text: '**Search everywhere** ({key:searchEverywhere}) finds anything of the workspace from one field, as in Rider, in its tabs **All**, **Files**, **Types**, **Symbols**, **Actions** and **Text**; **Tab** goes to the next tab.',
+          text: '**Search everywhere** ({key:searchEverywhere}) finds anything of the workspace from one field, as in Rider, in its tabs **All**, **Files**, **Types**, **Symbols**, **Actions**, **Text** and **Settings**; **Tab** goes to the next tab.',
         },
         {
           type: 'list',
@@ -1060,6 +1071,7 @@ export const en: HelpContent = {
       ],
     },
     integrations,
+    groups,
     patterns,
     whitespace,
     notifications,

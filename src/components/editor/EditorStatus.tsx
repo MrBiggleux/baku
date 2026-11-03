@@ -1,5 +1,6 @@
 import { useT } from '../../i18n';
 import { useCursorStatus, useEditors } from '../../store/editors';
+import { useLanguagePicker } from '../../store/languageOverrides';
 import { TextFormatStatus } from './TextFormatStatus';
 
 /**
@@ -20,9 +21,18 @@ export function EditorStatus({ tabId }: { tabId: string }) {
       </span>
       {status.readOnly && <span className="status-item">{t('editor.status.readOnly')}</span>}
       <TextFormatStatus tabId={tabId} active={active} />
-      <span className="status-item" data-tip={t('editor.status.language')}>
+      {/* The language mode of the file, chosen here (issue #71). */}
+      <button
+        type="button"
+        className="status-item status-button"
+        data-tip={t('groups.language.change')}
+        aria-label={t('groups.language.button', {
+          name: status.language || t('editor.status.plainText'),
+        })}
+        onClick={() => useLanguagePicker.getState().show(tabId, status.path)}
+      >
         {status.language || t('editor.status.plainText')}
-      </span>
+      </button>
     </>
   );
 }
