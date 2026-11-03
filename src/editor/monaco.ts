@@ -7,7 +7,7 @@ import * as monaco from 'monaco-editor/editor/editor.api.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 
 // Editor features (a subset of `features/register.all`): editing, navigation and find. Left
-// out until a provider exists: code actions, rename, formatting, inlay hints, code lens; and
+// out until a provider exists: code actions, rename, formatting, inlay hints; and
 // Monaco's command palette (F1 is the help of Baku).
 import 'monaco-editor/editor/browser/coreCommands.js';
 import 'monaco-editor/features/codeEditor/register.js';
@@ -56,6 +56,8 @@ import 'monaco-editor/features/gotoError/register.js';
 import 'monaco-editor/features/semanticTokens/register.js';
 // Whole-document semantic tokens (`features/semanticTokens` only has the viewport ones).
 import 'monaco-editor/editor/contrib/semanticTokens/browser/documentSemanticTokens.js';
+// "Run | Debug" over the tests (tests.ts, issue #45).
+import 'monaco-editor/features/codelens/register.js';
 
 // One worker only, the editor's own (links, Unicode highlighting, diffs later): no language
 // service runs in a Monaco worker.

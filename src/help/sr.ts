@@ -673,6 +673,72 @@ export const sr: HelpContent = {
         },
       ],
     },
+    tests: {
+      title: 'Jedinični testovi',
+      summary:
+        'Panel Testovi pronalazi, pokreće i debaguje xUnit, NUnit i MSTest testove, kao i Vitest, Jest, Karma i Playwright testove.',
+      keywords:
+        'test testovi jedinicni jedinični istrazivac xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright pokreni debaguj neuspesan neuspešan stek codelens',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Panel **Testovi** prikazuje testove radnog prostora kao stablo: projekat, zatim imenski prostor ili datoteka, zatim klasa ili `describe` grupa, zatim test, i slučajevi parametrizovanog testa (teorija, `TestCase`, `DataRow`). Svaki ima svoje stanje i trajanje.',
+        },
+        { type: 'h', text: 'Okviri' },
+        {
+          type: 'table',
+          head: ['Vrsta', 'Pronađeno po', 'Pokreće se sa'],
+          rows: [
+            [
+              '.NET: xUnit (v2, v3), NUnit, MSTest',
+              '`IsTestProject`, paketi `Microsoft.NET.Test.Sdk`, `xunit*`, `NUnit*`, `MSTest*`',
+              '`dotnet test` i TRX izveštaj (VSTest), ili test aplikacija i njen TRX izveštaj (Microsoft.Testing.Platform)',
+            ],
+            [
+              'Vitest, Jest',
+              'zavisnosti iz `package.json` i konfiguracione datoteke',
+              'izvršilac samog paketa, JSON izveštaj',
+            ],
+            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`'],
+            [
+              'Playwright Test',
+              '`@playwright/test`, `playwright.config.*`',
+              'JSON izveštaj; naveden, bez debagovanja',
+            ],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Testovi odmah dolaze iz izvornog koda (atributi testova u C# i F#, `describe` / `it` / `test` u JavaScriptu i TypeScriptu), u radnom prostoru i njegovim priključenim fasciklama. Posle prevođenja, `--list-tests` dodaje .NET testove koje izvorni kod ne pokazuje (nasleđene, generisane).',
+            'Lista se sama ažurira kada se datoteka testa promeni i posle svakog prevođenja; dugme za osvežavanje je ponovo čita.',
+          ],
+        },
+        { type: 'h', text: 'Pokretanje i debagovanje' },
+        {
+          type: 'list',
+          items: [
+            '**Pokreni sve testove**, **Ponovo pokreni neuspešne testove**, **Pokreni** izabrani projekat, grupu ili test: iz trake s alatima, dugmetom reda ili desnim klikom (**Shift+F10**). Paleta ({key:commandPalette}) pokreće i testove tekuće datoteke.',
+            '.NET projekti se prvo prevode ([prevođenje](#build)); neuspešno prevođenje zaustavlja izvršavanje, a greške su u listi grešaka.',
+            'Svaki projekat piše izlaz u sopstveni kanal [panela Izlaz](#tasks). **Otkaži** zaustavlja izvršavanje i sve procese koje je pokrenulo.',
+            '**Debaguj** .NET test: Baku prevodi projekat, pokreće test host koji čeka debager i na njega priključuje netcoredbg, tako da se vaše [tačke prekida](#debug) zaustave u testu. JavaScript testovi će se debagovati JavaScript debagerom.',
+          ],
+        },
+        { type: 'h', text: 'Rezultati' },
+        {
+          type: 'list',
+          items: [
+            '**Filter** zadržava testove čije ime, klasa ili datoteka sadrži tekst; **Samo neuspešni** zadržava neuspešne.',
+            'Izabrani test prikazuje poruku, stek poziva i ono što je ispisao; lokacija iz steka (`OrderTests.cs:line 15`) otvara datoteku na tom redu. **Enter** ili dvostruki klik otvara sam test.',
+            'U editoru se **Pokreni** i **Debaguj** pojavljuju iznad svake test metode i svakog `it` / `test`, s poslednjim rezultatom pored.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Test koji čeka debager prikazuje **Waiting for debugger attach** u izlazu: zaustavljanje sesije debagovanja ili otkazivanje izvršavanja ga završava.',
+        },
+      ],
+    },
     commands: {
       title: 'Paleta komandi',
       summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',

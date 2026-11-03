@@ -4,6 +4,7 @@
  * highlighting: a .NET API with its domain, an Angular front end, project files, CI.
  */
 import { UI_CONTENTS } from './demoUiFiles';
+import { ORDERS_SERVICE_SPEC_TS, PRODUCT_TESTS_CS } from './demoTestFiles';
 
 const PROGRAM_CS = `using Contoso.Shop.Domain.Orders;
 using Contoso.Shop.Infrastructure;
@@ -1054,8 +1055,10 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/shop-web/src/app/app.component.html': APP_COMPONENT_HTML,
     'src/shop-web/src/app/orders/orders.component.ts': ORDERS_COMPONENT_TS,
     'src/shop-web/src/app/orders/orders.service.ts': ORDERS_SERVICE_TS,
+    'src/shop-web/src/app/orders/orders.service.spec.ts': ORDERS_SERVICE_SPEC_TS,
     'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj': TESTS_CSPROJ,
     'tests/Contoso.Shop.Tests/OrderTests.cs': ORDER_TESTS_CS,
+    'tests/Contoso.Shop.Tests/Products/ProductTests.cs': PRODUCT_TESTS_CS,
     'src/Contoso.Shop.Api/obj/project.assets.json': '{\n  "version": 3,\n  "targets": {}\n}\n',
     'src/shop-web/node_modules/.package-lock.json':
       '{\n  "name": "shop-web",\n  "lockfileVersion": 3\n}\n',

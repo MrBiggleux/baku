@@ -719,6 +719,37 @@ scenarios['solution-edit'] = async () => {
   await page.close();
 };
 
+// Unit tests (issue #45): the Tests panel after a run, its failure selected (message, stack
+// with its location), then the "Run | Debug" lenses over the tests in the editor.
+scenarios.tests = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Tests');
+  await page.locator('.palette [role="option"]', { hasText: 'Tests' }).last().click();
+  await page.getByRole('tree', { name: 'Tests' }).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Lancer tous les tests' }).click();
+  // Build of the test project, then its run and the Karma specs.
+  await page.locator('.tests-summary .test-count.failed').waitFor({ timeout: 30000 });
+  await page.locator('.tests-summary .test-count.running').waitFor({ state: 'detached' });
+  await page.getByRole('tree', { name: 'Tests' }).waitFor();
+  await tallBottom(page, 330);
+  await page.locator('.test-row', { hasText: 'Total_sums_the_lines' }).click();
+  await page.waitForTimeout(400);
+  await page.mouse.move(870, 160);
+  await shot(page, 'tests-dark');
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['tests', 'Contoso.Shop.Tests']) await item(name).click();
+  await item('OrderTests.cs').dblclick();
+  await tallBottom(page, 600);
+  await page.locator('.monaco-editor .codelens-decoration').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  await page.mouse.move(870, 160);
+  await shot(page, 'tests-editor-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

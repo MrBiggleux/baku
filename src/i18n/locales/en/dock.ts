@@ -9,6 +9,7 @@ export const dock: Messages['dock'] = {
     errors: 'Error List',
     terminal: 'Terminal',
     tasks: 'Tasks',
+    tests: 'Tests',
     variables: 'Variables',
     watch: 'Watch',
     callStack: 'Call Stack',

@@ -4,6 +4,7 @@ import {
   CircleDot,
   CircleX,
   Eye,
+  FlaskConical,
   Layers,
   SquareChevronRight,
   Variable,
@@ -57,6 +58,11 @@ const DebugConsolePanel = lazyPanel(() =>
   import('../debug/DebugConsolePanel').then((m) => ({ default: m.DebugConsolePanel })),
 );
 
+// Tests panel (issue #45), loaded when first shown.
+const TestsPanel = lazyPanel(() =>
+  import('../tests/TestsPanel').then((m) => ({ default: m.TestsPanel })),
+);
+
 /** Props of a panel component. */
 export interface PanelProps {
   id: PanelId;
@@ -88,6 +94,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   // Light shell: xterm.js is only loaded with the first terminal (TerminalView, `React.lazy`).
   terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, component: TerminalPanel },
   tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, component: TasksPanel },
+  tests: { titleKey: 'dock.panels.tests', icon: FlaskConical, component: TestsPanel },
   variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
   watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },
   callStack: { titleKey: 'dock.panels.callStack', icon: Layers, component: CallStackPanel },

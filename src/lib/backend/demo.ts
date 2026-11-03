@@ -25,6 +25,7 @@ import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } fro
 import { bestPaths } from './demoFuzzy';
 import { demoLsp } from './demoLsp';
 import { demoDebug } from './demoDebug';
+import { demoTests } from './demoTests';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -243,6 +244,11 @@ export const demoBackend: Backend = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   },
+  // Simulated test projects and runs (demoTests.ts, issue #45).
+  testsDiscover: (root, request) => demoTests.discover(root, request),
+  testsList: () => demoTests.list(),
+  testsCommand: (root, request) => demoTests.command(root, request),
+  testsResults: (_root, _project, resultsDir) => demoTests.results(resultsDir),
   // Simulated C# and TypeScript language servers (demoLsp.ts, demoTypescript.ts).
   lspOpen: (tabId, language, root, _workspace, path, _version, text) =>
     demoLsp.open(tabId, language, root, path, text),
