@@ -253,6 +253,43 @@ scenarios.editor = async () => {
   }
 };
 
+// Monaco's own UI in the language of Baku (issue #44): the editor context menu and the find /
+// replace widget in French, the context menu in Serbian.
+scenarios['editor-fr'] = async () => {
+  for (const [locale, name, find] of [
+    ['fr-FR', 'editor-fr', true],
+    ['sr-Latn-RS', 'editor-sr', false],
+  ]) {
+    const page = await session('dark', locale);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    const item = (label) => page.getByRole('treeitem', { name: label, exact: true });
+    for (const label of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(label).click();
+    await item('OrdersController.cs').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await page.waitForTimeout(1200);
+    const line = page.locator('.monaco-editor .view-line', { hasText: 'MaxPageSize = 100' });
+    await line.click({ button: 'right' });
+    // The "Peek" submenu open (definition, implementations, references).
+    await page.locator('.monaco-menu .monaco-submenu-item').first().hover();
+    await page.locator('.monaco-menu').nth(1).waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, `${name}-contextmenu`);
+    if (find) {
+      await page.keyboard.press('Escape');
+      await line.click();
+      await page.keyboard.press('Control+H');
+      await page.keyboard.type('order');
+      await page.locator('.monaco-editor .find-widget.visible').waitFor();
+      // The tooltip of the "match case" toggle.
+      await page.locator('.monaco-editor .find-widget .monaco-custom-toggle').first().hover();
+      await page.waitForTimeout(800);
+      await shot(page, `${name}-find`);
+    }
+    await page.close();
+  }
+};
+
 // Markdown preview (issue #18): README.md side by side with its preview (table, alerts,
 // highlighted C#, task list), then docs/architecture.md with its Mermaid flowchart and
 // sequence diagram, in both colour schemes.
