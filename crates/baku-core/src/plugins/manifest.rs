@@ -13,7 +13,7 @@ use crate::{Error, ErrorCode};
 pub const MANIFEST_FILE: &str = "baku-plugin.json";
 
 /// Version of the plugin API implemented by this Baku (`API_VERSION` of `@baku/plugin-api`).
-pub const API_VERSION: &str = "1.0.0";
+pub const API_VERSION: &str = "1.1.0";
 
 /// Events a plugin can follow (`EVENT_NAMES` of `@baku/plugin-api`).
 pub const EVENT_NAMES: &[&str] = &[
@@ -154,6 +154,10 @@ pub enum SettingType {
     Enum,
     /// Kept in the OS keychain under the plugin's namespace, never in the settings file.
     Secret,
+    /// A list of items edited by the user (Jira sites, GitHub accounts, webhooks), each an
+    /// object of the setting's `fields` plus its `id` (`[a-z0-9][a-z0-9_-]{0,31}`, given by
+    /// Baku). A `secret` field of item `x` is the keychain entry `<key>.x.<field>`.
+    List,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -169,6 +173,29 @@ pub struct SettingContribution {
     pub default: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SettingOption>,
+    /// `list`: the fields of an item (any type but `list`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<SettingContribution>,
+}
+
+impl SettingContribution {
+    /// A field of a `list` setting.
+    pub fn field(&self, key: &str) -> Option<&SettingContribution> {
+        self.fields.iter().find(|f| f.key == key)
+    }
+}
+
+/// Id of an item of a `list` setting: `[a-z0-9][a-z0-9_-]{0,31}` (part of keychain names).
+pub fn is_item_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 32
+        && id
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-'))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +241,10 @@ pub struct EditorPattern {
     pub hover: bool,
     #[serde(default)]
     pub link: bool,
+    /// Baku asks the plugin which matches of a document are real (`editor.verify`, one batch
+    /// per document) and links only those (issue keys that exist).
+    #[serde(default)]
+    pub verify: bool,
 }
 
 fn invalid(subject: impl Into<String>, detail: impl std::fmt::Display) -> Error {
@@ -257,6 +288,31 @@ pub fn is_inner_path(path: &str) -> bool {
 fn check_text(subject: &str, text: &str) -> Result<(), Error> {
     if text.trim().is_empty() || text.chars().count() > 400 {
         return Err(invalid(subject, "empty or longer than 400 characters"));
+    }
+    Ok(())
+}
+
+/// Title, options and default of a setting (or of a field of a `list` setting).
+fn check_setting(subject: &str, setting: &SettingContribution) -> Result<(), Error> {
+    check_text(subject, &setting.title)?;
+    if setting.kind == SettingType::Enum && setting.options.is_empty() {
+        return Err(invalid(subject, "an enum setting needs `options`"));
+    }
+    if let Some(default) = &setting.default {
+        let fits = match setting.kind {
+            SettingType::Boolean => default.is_boolean(),
+            SettingType::Number => default.is_number(),
+            SettingType::Secret => false,
+            SettingType::Enum => setting
+                .options
+                .iter()
+                .any(|o| default.as_str() == Some(&o.value)),
+            SettingType::String | SettingType::Url => default.is_string(),
+            SettingType::List => default.is_array(),
+        };
+        if !fits {
+            return Err(invalid(subject, "default of the wrong type"));
+        }
     }
     Ok(())
 }
@@ -368,24 +424,21 @@ impl Manifest {
         check_ids("settings", c.settings.iter().map(|x| x.key.as_str()))?;
         for setting in &c.settings {
             let subject = format!("settings.{}", setting.key);
-            check_text(&subject, &setting.title)?;
-            if setting.kind == SettingType::Enum && setting.options.is_empty() {
-                return Err(invalid(subject, "an enum setting needs `options`"));
-            }
-            if let Some(default) = &setting.default {
-                let fits = match setting.kind {
-                    SettingType::Boolean => default.is_boolean(),
-                    SettingType::Number => default.is_number(),
-                    SettingType::Secret => false,
-                    SettingType::Enum => setting
-                        .options
-                        .iter()
-                        .any(|o| default.as_str() == Some(&o.value)),
-                    SettingType::String | SettingType::Url => default.is_string(),
-                };
-                if !fits {
-                    return Err(invalid(subject, "default of the wrong type"));
+            check_setting(&subject, setting)?;
+            if setting.kind == SettingType::List {
+                if setting.fields.is_empty() {
+                    return Err(invalid(subject, "a list setting needs `fields`"));
                 }
+                check_ids(&subject, setting.fields.iter().map(|x| x.key.as_str()))?;
+                for field in &setting.fields {
+                    let subject = format!("{subject}.{}", field.key);
+                    if field.kind == SettingType::List || field.key == "id" {
+                        return Err(invalid(subject, "lists hold no list and no `id` field"));
+                    }
+                    check_setting(&subject, field)?;
+                }
+            } else if !setting.fields.is_empty() {
+                return Err(invalid(subject, "`fields` is for list settings"));
             }
         }
         for (subject, list) in [
@@ -583,6 +636,49 @@ mod tests {
             refused(with(&["permissions", "processes"], json!(["/usr/bin/sh"]))).1,
             "permissions.processes"
         );
+    }
+
+    #[test]
+    fn list_settings_have_fields_without_lists() {
+        let sites = |fields: serde_json::Value| {
+            let mut m = sample();
+            m["contributes"]["settings"] = json!([
+                { "key": "sites", "type": "list", "title": "Sites", "fields": fields.clone() },
+            ]);
+            let url = fields.to_string().contains("baseUrl");
+            m["permissions"]["network"] = json!(if url {
+                vec!["setting:sites.baseUrl"]
+            } else {
+                vec![]
+            });
+            m["permissions"]["secrets"] = json!(["sites.*.token"]);
+            m
+        };
+        let good = json!([
+            { "key": "baseUrl", "type": "url", "title": "Address" },
+            { "key": "token", "type": "secret", "title": "Token" },
+            { "key": "local", "type": "boolean", "title": "Local", "default": false },
+        ]);
+        let manifest = parse(sites(good)).unwrap();
+        assert_eq!(manifest.contributes.settings[0].fields.len(), 3);
+        // Without fields, the list grants no host either.
+        assert_eq!(refused(sites(json!([]))).0, ErrorCode::PluginInvalid);
+        assert_eq!(
+            refused(sites(json!([
+                { "key": "baseUrl", "type": "url", "title": "A" },
+                { "key": "inner", "type": "list", "title": "B" },
+            ])))
+            .1,
+            "settings.sites.inner"
+        );
+        assert_eq!(
+            refused(sites(
+                json!([{ "key": "id", "type": "string", "title": "Id" }])
+            ))
+            .1,
+            "settings.sites.id"
+        );
+        assert!(is_item_id("acme-0") && !is_item_id("Acme") && !is_item_id("a.b"));
     }
 
     #[test]

@@ -36,7 +36,7 @@
   "setting.githubServer": "GitHub Enterprise Server",
   "setting.githubServerDesc": "Address of your server, for its code scanning alerts. Empty: github.com.",
   "setting.githubToken": "GitHub token",
-  "setting.githubTokenDesc": "Only without a GitHub account in Settings › Integrations: a token allowed to read code scanning alerts (security_events).",
+  "setting.githubTokenDesc": "Only without a GitHub account in Settings › Plugins › GitHub: a token allowed to read code scanning alerts (security_events).",
   "output": "CodeQL",
   "collection.local": "Local analysis",
   "collection.github": "GitHub code scanning",

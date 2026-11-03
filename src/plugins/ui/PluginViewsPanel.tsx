@@ -1,11 +1,22 @@
 // Views of the plugins (ADR 0010): trees, tables and Markdown declared in `contributes.views`,
 // drawn by Baku from the data the plugin gives (`view.data`), so that they follow the theme,
-// the keyboard and the translations; the selected item's Markdown detail on the side (issues,
-// pull requests of the connectors, rules of an analyzer). Loaded on first display.
-import { ChevronRight, LayoutList, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
-import type { ItemTarget, TableRow, ViewData, ViewItem } from '@baku/plugin-api';
-import { useT } from '../../i18n';
+// the keyboard and the translations; the bar of a view (its choices and search, API 1.1); the
+// selected item's Markdown detail with its buttons (issues, pull requests and pages of the
+// built-in Jira, GitHub and Confluence plugins, rules of an analyzer); `views.reveal` selects a
+// view and an item. Loaded on first display.
+import { ChevronRight, LayoutList, RefreshCw, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import type {
+  ItemAction,
+  ItemDetail,
+  ItemTarget,
+  TableRow,
+  ViewData,
+  ViewItem,
+  ViewQuery,
+  ViewToolbar,
+} from '@baku/plugin-api';
+import { describeError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { openLocation } from '../../lib/navigation';
 import { useSettings } from '../../store/settings';
@@ -54,6 +65,15 @@ export default function PluginViewsPanel() {
     [plugins, language],
   );
   const [chosen, setChosen] = useState<string | null>(null);
+  // `views.reveal` of a plugin: that view, its item selected (the request's `n` changes).
+  const reveal = usePlugins((s) => s.reveal);
+  const revealKey = reveal ? `${reveal.pluginId}\n${reveal.view}` : null;
+  const [revealed, setRevealed] = useState(0);
+  if (reveal && reveal.n !== revealed && views.some((v) => v.key === revealKey)) {
+    // React tip: state adjusted while rendering (no effect, no extra paint).
+    setRevealed(reveal.n);
+    setChosen(revealKey);
+  }
   const current = views.find((v) => v.key === chosen) ?? views[0];
   if (!current) return <Empty icon={<LayoutList size={28} />} title={t('plugins.views.empty')} />;
   return (
@@ -77,12 +97,31 @@ export default function PluginViewsPanel() {
         </button>
       </div>
       {/* React tip: `key` resets the content (data, selection) when another view is chosen. */}
-      <ViewContent key={current.key} view={current} />
+      <ViewContent
+        key={current.key}
+        view={current}
+        reveal={reveal && revealKey === current.key ? reveal : null}
+      />
     </div>
   );
 }
 
-function ViewContent({ view }: { view: ViewRef }) {
+/** A detail as Markdown and buttons. */
+function detailOf(d: ItemDetail | null): { text: string | null; actions: ItemAction[] } {
+  if (d === null || d === undefined) return { text: null, actions: [] };
+  if (typeof d === 'string') return { text: d, actions: [] };
+  return { text: d.markdown ?? '', actions: Array.isArray(d.actions) ? d.actions : [] };
+}
+
+const SEARCH_DELAY = 300;
+
+function ViewContent({
+  view,
+  reveal,
+}: {
+  view: ViewRef;
+  reveal: { item: string; n: number } | null;
+}) {
   const t = useT();
   const tab = useActiveTab();
   const version = usePlugins((s) => s.viewVersions[view.key] ?? 0);
@@ -90,34 +129,106 @@ function ViewContent({ view }: { view: ViewRef }) {
   const [failed, setFailed] = useState<unknown>(null);
   const [selected, setSelected] = useState<{ id: string; detail: boolean } | null>(null);
   // The detail of an item, kept with its id: shown only while that item is selected.
-  const [detail, setDetail] = useState<{ id: string; text: string | null } | null>(null);
+  const [detail, setDetail] = useState<{
+    id: string;
+    text: string | null;
+    actions: ItemAction[];
+  } | null>(null);
+  // The bar: the user's choices and search (debounced), sent with every `view.data`.
+  const [query, setQuery] = useState<ViewQuery>({ choices: {}, search: '' });
+  const [typed, setTyped] = useState('');
+  const [toolbar, setToolbar] = useState<ViewToolbar | undefined>(undefined);
+  const [revealed, setRevealed] = useState(0);
+  if (reveal && reveal.n !== revealed) {
+    setRevealed(reveal.n);
+    // An empty item only shows the view (palette command).
+    if (reveal.item) setSelected({ id: reveal.item, detail: true });
+  }
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchKind = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const timer = searchTimer;
+    return () => clearTimeout(timer.current ?? undefined);
+  }, []);
 
   useEffect(() => {
     let live = true;
-    ask(view.pluginId, view.view, (r) => r.request('view.data', { view: view.view }))
+    ask(view.pluginId, view.view, (r) => r.request('view.data', { view: view.view, query }))
       .then((d) => {
-        if (live) {
-          setData(d);
-          setFailed(null);
+        if (!live) return;
+        setData(d);
+        setFailed(null);
+        if (d && d.kind !== 'markdown') {
+          setToolbar(d.toolbar);
+          // Another kind of search (a text, then a JQL query): the field starts again from
+          // the plugin's value.
+          const kind = d.toolbar?.search ? (d.toolbar.search.placeholder ?? '') : null;
+          if (kind !== searchKind.current) {
+            searchKind.current = kind;
+            setTyped(d.toolbar?.search?.value ?? '');
+            if (query.search) setQuery((q) => ({ ...q, search: '' }));
+          }
         }
       })
       .catch((e) => live && setFailed(e));
     return () => {
       live = false;
     };
-  }, [view, version]);
+  }, [view, version, query]);
 
   useEffect(() => {
     let live = true;
     if (!selected?.detail) return;
     const id = selected.id;
     ask(view.pluginId, view.view, (r) => r.request('view.detail', { view: view.view, item: id }))
-      .then((d) => live && setDetail({ id, text: d ?? null }))
-      .catch(() => live && setDetail({ id, text: null }));
+      .then((d) => live && setDetail({ id, ...detailOf(d) }))
+      .catch(() => live && setDetail({ id, text: null, actions: [] }));
     return () => {
       live = false;
     };
   }, [view, selected, version]);
+
+  const choose = (choice: string, value: string) =>
+    setQuery((q) => ({ ...q, choices: { ...q.choices, [choice]: value } }));
+  const search = (text: string) => {
+    setTyped(text);
+    clearTimeout(searchTimer.current ?? undefined);
+    searchTimer.current = setTimeout(
+      () => setQuery((q) => ({ ...q, search: text.trim() })),
+      SEARCH_DELAY,
+    );
+  };
+  const bar = toolbar && (toolbar.choices?.length || toolbar.search) && (
+    <div className="plugin-view-bar">
+      {toolbar.choices?.map((choice) => (
+        <Select<string>
+          key={choice.id}
+          aria-label={choice.title}
+          value={query.choices[choice.id] ?? choice.value}
+          options={choice.options.map((o) => ({ value: o.value, label: o.title }))}
+          onChange={(value) => choose(choice.id, value)}
+        />
+      ))}
+      {toolbar.search && (
+        <label className="plugin-view-search">
+          <Search size={13} aria-hidden />
+          <input
+            className="input"
+            type="search"
+            aria-label={toolbar.search.placeholder ?? t('plugins.views.search')}
+            placeholder={toolbar.search.placeholder ?? t('plugins.views.search')}
+            value={typed}
+            onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              clearTimeout(searchTimer.current ?? undefined);
+              setQuery((q) => ({ ...q, search: typed.trim() }));
+            }}
+          />
+        </label>
+      )}
+    </div>
+  );
 
   const open = useCallback(
     (target: ItemTarget) => {
@@ -144,8 +255,20 @@ function ViewContent({ view }: { view: ViewRef }) {
     [view, t],
   );
 
-  if (failed) return <Empty title={t('plugins.views.failed')} />;
-  if (!data) return <div className="plugin-view-message">{t('common.loading')}</div>;
+  if (failed)
+    return (
+      <>
+        {bar}
+        <Empty title={t('plugins.views.failed')}>{describeError(failed, t)}</Empty>
+      </>
+    );
+  if (!data)
+    return (
+      <>
+        {bar}
+        <div className="plugin-view-message">{t('common.loading')}</div>
+      </>
+    );
   let content;
   if (data.kind === 'markdown')
     content = (
@@ -202,14 +325,31 @@ function ViewContent({ view }: { view: ViewRef }) {
       </ul>
     );
   return (
-    <div className="plugin-view-body">
-      {content}
-      {detail?.text && detail.id === selected?.id && (
-        <aside className="plugin-view-detail">
-          <PluginMarkdown text={detail.text} tabId={tab.id} />
-        </aside>
-      )}
-    </div>
+    <>
+      {bar}
+      <div className="plugin-view-body">
+        {content}
+        {detail && detail.id === selected?.id && (detail.text || detail.actions.length > 0) && (
+          <aside className="plugin-view-detail" aria-label={t('plugins.views.detail')}>
+            {detail.actions.length > 0 && (
+              <div className="plugin-detail-actions">
+                {detail.actions.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className="btn small"
+                    onClick={() => action(detail.id, a.id)}
+                  >
+                    {a.icon && <PluginIcon name={a.icon} size={13} />} {a.title}
+                  </button>
+                ))}
+              </div>
+            )}
+            {detail.text && <PluginMarkdown text={detail.text} tabId={tab.id} />}
+          </aside>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -303,7 +443,7 @@ function TreeItem({
           <span style={{ width: 13 }} />
         )}
         <PluginIcon name={item.icon} size={14} />
-        <span>{item.label}</span>
+        <span className="plugin-view-label">{item.label}</span>
         {item.description && <span className="faint">{item.description}</span>}
         {item.badge && (
           <span className={`plugin-badge tone-${item.badge.tone ?? 'neutral'}`}>

@@ -8,9 +8,6 @@ import {
   Layers,
   SquareChevronRight,
   Variable,
-  BookOpen,
-  GitPullRequest,
-  Ticket,
   FolderTree,
   ListTodo,
   Puzzle,
@@ -71,16 +68,6 @@ const TestsPanel = lazyPanel(() =>
 // Plugins (issue #53): findings and the plugins' views, loaded when first shown.
 const FindingsPanel = lazyPanel(() => import('../../plugins/ui/FindingsPanel'));
 const PluginViewsPanel = lazyPanel(() => import('../../plugins/ui/PluginViewsPanel'));
-// Integrations (issue #49): Jira, GitHub, Confluence, loaded when first shown.
-const JiraPanel = lazyPanel(() =>
-  import('../connectors/JiraPanel').then((m) => ({ default: m.JiraPanel })),
-);
-const GitHubPanel = lazyPanel(() =>
-  import('../connectors/GitHubPanel').then((m) => ({ default: m.GitHubPanel })),
-);
-const ConfluencePanel = lazyPanel(() =>
-  import('../connectors/ConfluencePanel').then((m) => ({ default: m.ConfluencePanel })),
-);
 
 /** Props of a panel component. */
 export interface PanelProps {
@@ -129,7 +116,4 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   },
   findings: { titleKey: 'dock.panels.findings', icon: ShieldAlert, component: FindingsPanel },
   pluginViews: { titleKey: 'dock.panels.pluginViews', icon: Puzzle, component: PluginViewsPanel },
-  jira: { titleKey: 'dock.panels.jira', icon: Ticket, component: JiraPanel },
-  github: { titleKey: 'dock.panels.github', icon: GitPullRequest, component: GitHubPanel },
-  confluence: { titleKey: 'dock.panels.confluence', icon: BookOpen, component: ConfluencePanel },
 };

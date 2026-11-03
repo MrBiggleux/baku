@@ -52,8 +52,11 @@ export const inProcessWorker: WorkerFactory = (code) => {
     setTimeout: (handler: () => void, ms: number) => setTimeout(handler, ms),
   });
   try {
-    // Sloppy-mode `with`: the plugin's bare globals (`definePlugin`) resolve on the fake scope.
-    new Function('self', `with (self) {\n${code}\n}`)(scope);
+    // Sloppy-mode `with`: the plugin's bare globals (`definePlugin`) resolve on the fake scope,
+    // `globalThis` too. A bundled plugin (an ES module) ends with its `export { … }`: not
+    // needed here, and not allowed in a function body.
+    const body = code.replace(/^export \{[^}]*\};?\s*$/gm, '');
+    new Function('self', 'globalThis', `with (self) {\n${body}\n}`)(scope, scope);
   } catch (error) {
     setTimeout(() => worker.onerror?.({ message: String(error) }), 0);
   }

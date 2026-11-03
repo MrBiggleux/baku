@@ -10,15 +10,19 @@ import type {
   EventName,
   Finding,
   FindingsBatch,
+  ItemDetail,
+  OutputLine,
+  PickItem,
   StatusItem,
   ViewData,
+  ViewQuery,
 } from './data';
 
 /** Version of the message protocol (not of the API): both sides must speak the same one. */
 export const PROTOCOL = 1;
 
 /** Version of the plugin API (semver): a plugin asks for a range in `engines.api`. */
-export const API_VERSION = '1.0.0';
+export const API_VERSION = '1.1.0';
 
 /** Coded error, as Baku's engine errors: `code`, what it is about, technical detail. */
 export interface PluginError {
@@ -113,8 +117,42 @@ export interface WorkspaceInfo {
   kind: string;
   /** Absolute root folder (with the `workspace` permission). */
   root: string | null;
+  /** What was opened: the solution or folder path (with the `workspace` permission, API 1.1). */
+  path?: string | null;
   /** Absolute cache folder of the plugin for this workspace (databases, reports). */
   cacheDir: string;
+  /**
+   * Git repository of the workspace, read from its files (with the `workspace` permission,
+   * API 1.1): checked-out branch, remotes, and the workspace root relative to the repository.
+   */
+  repository?: GitRepository | null;
+}
+
+export interface GitRepository {
+  /** `null` when detached. */
+  branch: string | null;
+  remotes: { name: string; url: string }[];
+  /** `''` when the workspace root is the repository root; `/` separators. */
+  prefix: string;
+}
+
+/** Options of `window.pick` (API 1.1). */
+export interface PickOptions {
+  title: string;
+  placeholder?: string;
+}
+
+/** Options of `window.input` (API 1.1). */
+export interface InputOptions {
+  title: string;
+  /** Label of the field. */
+  prompt?: string;
+  value?: string;
+  placeholder?: string;
+  /** A text area (a comment in Markdown) instead of one line. */
+  multiline?: boolean;
+  /** Label of the button (default: OK). */
+  confirmLabel?: string;
 }
 
 /** Requests of the worker to the host (`method` → params, result). */
@@ -128,7 +166,10 @@ export interface HostMethods {
     params: { title: string; message?: string; confirmLabel: string };
     result: boolean;
   };
-  'output.append': { params: { channel?: string; lines: string[] }; result: void };
+  'window.pick': { params: PickOptions & { items: PickItem[] }; result: string | null };
+  'window.input': { params: InputOptions; result: string | null };
+  'window.copyText': { params: { text: string }; result: void };
+  'output.append': { params: { channel?: string; lines: (string | OutputLine)[] }; result: void };
   'output.clear': { params: { channel?: string }; result: void };
   'output.show': { params: { channel?: string }; result: void };
   'status.set': { params: { id: string; item: StatusItem | null }; result: void };
@@ -160,6 +201,7 @@ export interface HostMethods {
   'findings.set': { params: { collection: string } & FindingsBatch; result: void };
   'findings.clear': { params: { collection: string }; result: void };
   'views.refresh': { params: { view: string }; result: void };
+  'views.reveal': { params: { view: string; item: string }; result: void };
   'editor.decorations': { params: { key: string; decorations: Decoration[] }; result: void };
   'editor.commentThreads': { params: { threads: CommentThread[] }; result: void };
   'events.subscribe': { params: { names: EventName[] }; result: void };
@@ -171,8 +213,8 @@ export interface PluginMethods {
   activate: { params: { reason: string }; result: void };
   deactivate: { params: void; result: void };
   'command.run': { params: { command: string; args?: unknown }; result: unknown };
-  'view.data': { params: { view: string; parent?: string }; result: ViewData };
-  'view.detail': { params: { view: string; item: string }; result: string | null };
+  'view.data': { params: { view: string; parent?: string; query?: ViewQuery }; result: ViewData };
+  'view.detail': { params: { view: string; item: string }; result: ItemDetail | null };
   'view.action': { params: { view: string; item: string; action: string }; result: void };
   'editor.hover': {
     params: { pattern: string; match: string; path: string; line: number };
@@ -183,6 +225,8 @@ export interface PluginMethods {
     result: { url?: string; command?: string; args?: unknown } | null;
   };
   'comments.reply': { params: { thread: string; text: string }; result: void };
+  'comments.resolve': { params: { thread: string; resolved: boolean }; result: void };
+  'editor.verify': { params: { pattern: string; matches: string[] }; result: string[] };
   'findings.action': {
     params: { action: string; collection: string; finding: Finding };
     result: void;

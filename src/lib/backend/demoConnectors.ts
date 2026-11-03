@@ -1,32 +1,27 @@
 /*
- * Demo engine: simulated integrations (issue #49). A Jira Cloud site (project SHOP of
- * Contoso.Shop, with writes the kit does not have yet), a Confluence space with page bodies, a
- * GitHub account with the `contoso/shop` repository (issues, PRs with checks, review threads on
- * files of the demo workspace, Actions runs and a job log), and webhooks that "answer" 200.
- * Settings and their tokens stay in memory (the UI only sees `hasToken`, as with the engine).
+ * Demo engine: the core services of the built-in connector plugins (issue #56, first built as
+ * integrations in #49), `jira`, `confluence`, `github` and `webhooks`, answering the kit's actions
+ * as the engine does: a Jira Cloud site (project SHOP of Contoso.Shop, with its writes), a
+ * Confluence space with page bodies, the `contoso/shop` repository on GitHub (issues, PRs with
+ * checks, review threads on files of the demo workspace, Actions runs and a job log), and
+ * webhooks that "answer" 200. The plugins' settings and secrets are those of demoPlugins.ts.
  * Types only: an engine never imports the UI's modules (vite.config.ts, check-bundle.mjs).
  */
 import type {
   ConfluencePage,
-  GitHubAccount,
+  ConfluencePageBody,
   Issue,
+  JiraComment,
+  JiraCommentPage,
   JiraIssue,
+  JiraIssueDetail,
+  JiraTransition,
   PrDetail,
   PrThread,
   PullRequest,
   WorkflowJob,
   WorkflowRun,
 } from '@bestiaire/connectors';
-import type {
-  ConnectorConfigs,
-  ConnectorId,
-  ConnectorsBackend,
-  JiraComment,
-  JiraIssueDetail,
-  JiraTransition,
-  WebhookInput,
-  WebhookView,
-} from '../connectors/types';
 import type { OutputEntry } from '../types';
 
 const sleep = (ms = 180) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -39,57 +34,58 @@ const NOW = Math.floor(Date.UTC(2026, 10, 3, 9, 30) / 1000);
 const HOUR = 3600;
 const iso = (secondsAgo: number) => new Date((NOW - secondsAgo) * 1000).toISOString();
 
-/* ── Settings ──────────────────────────────────────────────────────────── */
-
-const configs: ConnectorConfigs = {
-  jira: {
+/** Settings of the built-in plugins in the demo (the user's own sites and accounts). */
+export const DEMO_CONNECTOR_SETTINGS: Record<string, Record<string, unknown>> = {
+  'baku.jira': {
     sites: [
       {
         id: 'contoso',
         name: 'Contoso',
         baseUrl: JIRA_BASE,
         deployment: 'cloud',
-        auth: { type: 'basic', username: 'ana.martin@contoso.test', token: '', hasToken: true },
+        auth: 'basic',
+        username: 'ana.martin@contoso.test',
         defaultProject: 'SHOP',
       },
     ],
   },
-  confluence: {
+  'baku.confluence': {
     sites: [
       {
         id: 'contoso-wiki',
         name: 'Contoso wiki',
-        baseUrl: JIRA_BASE,
+        baseUrl: `${JIRA_BASE}/wiki`,
         deployment: 'cloud',
-        auth: { type: 'basic', username: 'ana.martin@contoso.test', token: '', hasToken: true },
+        auth: 'basic',
+        username: 'ana.martin@contoso.test',
       },
     ],
   },
-  github: {
-    accounts: [
+  'baku.github': { accounts: [{ id: 'github-com-ana', name: 'ana-martin', server: '' }] },
+  'baku.webhooks': {
+    hooks: [
       {
-        id: 'github.com-ana-martin',
-        name: 'GitHub',
-        host: 'github.com',
-        auth: { type: 'pat', token: '', hasToken: true },
-        login: 'ana-martin',
-      } satisfies GitHubAccount,
+        id: 'team',
+        name: 'Team channel',
+        service: 'teams',
+        build: true,
+        tests: true,
+        debug: false,
+        failuresOnly: true,
+        enabled: true,
+        workspace: '/demo/contoso-shop',
+      },
     ],
   },
 };
 
-/** What the engine returns: tokens never, `hasToken` instead. */
-function redact<K extends ConnectorId>(config: ConnectorConfigs[K]): ConnectorConfigs[K] {
-  const copy = clone(config) as { sites?: { auth: unknown }[]; accounts?: { auth: unknown }[] };
-  for (const item of [...(copy.sites ?? []), ...(copy.accounts ?? [])]) {
-    const auth = item.auth as { token?: string; hasToken?: boolean };
-    if ('token' in auth) {
-      auth.hasToken = Boolean(auth.token) || Boolean(auth.hasToken);
-      auth.token = '';
-    }
-  }
-  return copy as ConnectorConfigs[K];
-}
+/** Their tokens and addresses, as if in the keychain. */
+export const DEMO_CONNECTOR_SECRETS = [
+  'plugin:baku.jira:sites.contoso.token',
+  'plugin:baku.confluence:sites.contoso-wiki.token',
+  'plugin:baku.github:accounts.github-com-ana.token',
+  'plugin:baku.webhooks:hooks.team.url',
+];
 
 /* ── Jira ─────────────────────────────────────────────────────────────── */
 
@@ -171,28 +167,57 @@ var total = order.Lines.Sum(l => l.Quantity * l.UnitPrice); // discount ignored
 Steps: add the *Starter kit* bundle, check out, compare the invoice.`,
 };
 
+const comment = (id: string, key: string, author: string, body: string, secondsAgo: number) =>
+  ({
+    id,
+    author: { name: author, avatarUrl: null },
+    body,
+    created: iso(secondsAgo),
+    updated: null,
+    url: `${JIRA_BASE}/browse/${key}?focusedCommentId=${id}`,
+  }) satisfies JiraComment;
+
 const comments: Record<string, JiraComment[]> = {
   'SHOP-142': [
-    {
-      id: 'c1',
-      author: 'Léa Dubois',
-      body: 'The mobile team asks for `pageSize` up to **100**.',
-      created: iso(26 * HOUR),
-    },
-    {
-      id: 'c2',
-      author: 'Marko Petrović',
-      body: 'Pagination of the repository is ready in `IOrderRepository.ListAsync`.',
-      created: iso(4 * HOUR),
-    },
+    comment(
+      'c1',
+      'SHOP-142',
+      'Léa Dubois',
+      'The mobile team asks for `pageSize` up to **100**.',
+      26 * HOUR,
+    ),
+    comment(
+      'c2',
+      'SHOP-142',
+      'Marko Petrović',
+      'Pagination of the repository is ready in `IOrderRepository.ListAsync`.',
+      4 * HOUR,
+    ),
   ],
 };
 
+const commentPage = (key: string): JiraCommentPage => {
+  const list = comments[key] ?? [];
+  return { comments: list, startAt: 0, total: list.length, nextStartAt: null };
+};
+
+function transition(
+  id: string,
+  name: string,
+  to: { name: string; category: string },
+  requiredFields: JiraTransition['requiredFields'] = [],
+): JiraTransition {
+  return { id, name, to: { ...to }, hasScreen: requiredFields.length > 0, requiredFields };
+}
+
 const TRANSITIONS: Record<string, JiraTransition> = {
-  start: { id: '21', name: 'Start progress', to: { ...STATUS.progress } },
-  review: { id: '31', name: 'Ready for review', to: { ...STATUS.review } },
-  done: { id: '41', name: 'Done', to: { ...STATUS.done } },
-  reopen: { id: '11', name: 'Back to To Do', to: { ...STATUS.todo } },
+  start: transition('21', 'Start progress', STATUS.progress),
+  review: transition('31', 'Ready for review', STATUS.review),
+  // Jira's screen asks for a resolution: the kit does not fill it (`requiredFields`).
+  done: transition('41', 'Done', STATUS.done, [
+    { id: 'resolution', name: 'Resolution', kind: 'resolution' },
+  ]),
+  reopen: transition('11', 'Back to To Do', STATUS.todo),
 };
 
 function transitionsOf(issue: JiraIssue): JiraTransition[] {
@@ -207,6 +232,23 @@ function transitionsOf(issue: JiraIssue): JiraTransition[] {
       return [TRANSITIONS.reopen];
   }
 }
+
+const FILTERS = [
+  {
+    id: '10001',
+    name: 'Sprint 42 — open',
+    jql: 'project = SHOP AND sprint in openSprints()',
+    favourite: true,
+    owner: 'Léa Dubois',
+  },
+  {
+    id: '10002',
+    name: 'Bugs of the shop',
+    jql: 'project = SHOP AND type = Bug',
+    favourite: true,
+    owner: 'Ana Martin',
+  },
+];
 
 const USERS = [
   { accountId: 'ana', name: 'Ana Martin' },
@@ -707,66 +749,14 @@ function failedLog(): OutputEntry[] {
   return lines;
 }
 
-/* ── Webhooks ─────────────────────────────────────────────────────────── */
-
-const hooks = new Map<string, WebhookView[]>([
-  [
-    '/demo/contoso-shop',
-    [
-      {
-        id: 'team',
-        name: 'Team channel',
-        kind: 'teams',
-        events: ['build', 'test'],
-        failuresOnly: true,
-        enabled: true,
-        host: 'contoso.webhook.office.com',
-        hasUrl: true,
-      },
-    ],
-  ],
-]);
-
-function saveHooks(workspace: string, input: WebhookInput[]): WebhookView[] {
-  const previous = hooks.get(workspace) ?? [];
-  const next = input.map(({ url, ...hook }) => {
-    let host = previous.find((h) => h.id === hook.id)?.host ?? hook.host;
-    let hasUrl = previous.some((h) => h.id === hook.id && h.hasUrl);
-    if (url.trim()) {
-      try {
-        const parsed = new URL(url);
-        if (!/^https?:$/.test(parsed.protocol)) throw new Error();
-        host = parsed.host;
-        hasUrl = true;
-      } catch {
-        throw { code: 'invalidUrl', subject: hook.name };
-      }
-    }
-    return { ...hook, host, hasUrl };
-  });
-  hooks.set(workspace, next);
-  return clone(next);
-}
-
 /* ── Engine ───────────────────────────────────────────────────────────── */
 
-const repoOf = (repo: string) => (repo === REPO ? null : fail('notFound', repo));
+type Params = Record<string, unknown>;
+const str = (p: Params, key: string) => (typeof p[key] === 'string' ? (p[key] as string) : '');
+const num = (p: Params, key: string) => Number(p[key]);
 
-export const demoConnectors: ConnectorsBackend = {
-  state: async () => ({
-    connectors: [],
-    deviceLogin: true,
-    jiraWrites: true,
-    confluenceBodies: true,
-  }),
-  getConfig: async (id) => redact(configs[id]),
-  setConfig: async (id, config) => {
-    await sleep(120);
-    (configs as Record<ConnectorId, unknown>)[id] = clone(config);
-    return redact(configs[id]);
-  },
-
-  jiraTest: async () => {
+const JIRA: Record<string, (p: Params) => Promise<unknown>> = {
+  test: async () => {
     await sleep(500);
     return {
       serverTitle: 'Contoso',
@@ -775,86 +765,95 @@ export const demoConnectors: ConnectorsBackend = {
       user: 'Ana Martin',
     };
   },
-  jiraMyIssues: async () => {
+  my_issues: async () => {
     await sleep();
     return {
       issues: clone(jql('assignee = currentUser() AND statusCategory != Done')),
       truncated: false,
     };
   },
-  jiraQuery: async ({ jql: query }) => {
+  query: async (p) => {
     await sleep();
-    return { issues: clone(jql(query ?? '')), truncated: false };
+    if (p.filterId) {
+      const filter = FILTERS.find((f) => f.id === p.filterId);
+      return { issues: clone(jql(filter?.jql ?? '')), truncated: false };
+    }
+    return { issues: clone(jql(str(p, 'jql'))), truncated: false };
   },
-  jiraSearch: async ({ query }) => {
+  search: async (p) => {
     await sleep(120);
-    const q = query.trim().toLowerCase();
+    const q = str(p, 'query').trim().toLowerCase();
     return clone(
       ISSUES.filter((i) => !q || i.key.toLowerCase() === q || i.summary.toLowerCase().includes(q)),
     );
   },
-  jiraIssue: async ({ key }) => {
+  get_issue: async (p) => {
     await sleep(120);
-    const found = findIssue(key);
-    return found ? withDescription(clone(found)) : fail('issueNotFound', key);
+    const found = findIssue(str(p, 'key'));
+    return found ? withDescription(clone(found)) : fail('issueNotFound', str(p, 'key'));
   },
-  jiraIssues: async ({ keys }) => {
+  get_issues: async (p) => {
     await sleep(150);
-    return clone(keys.map(findIssue).filter((i): i is JiraIssue => !!i));
+    const keys = Array.isArray(p.keys) ? (p.keys as string[]) : [];
+    return clone(
+      keys
+        .map(findIssue)
+        .filter((i): i is JiraIssue => !!i)
+        .map(withDescription),
+    );
   },
-  jiraFilters: async () => [
-    {
-      id: '10001',
-      name: 'Sprint 42 — open',
-      jql: 'project = SHOP AND sprint in openSprints()',
-      favourite: true,
-      owner: 'Léa Dubois',
-    },
-    {
-      id: '10002',
-      name: 'Bugs of the shop',
-      jql: 'project = SHOP AND type = Bug',
-      favourite: true,
-      owner: 'Ana Martin',
-    },
-  ],
-  jiraDetail: async ({ key }) => {
+  filters: async () => clone(FILTERS),
+  issue_detail: async (p) => {
     await sleep(200);
-    const found = findIssue(key);
-    if (!found) return fail('issueNotFound', key);
+    const found = findIssue(str(p, 'key'));
+    if (!found) return fail('issueNotFound', str(p, 'key'));
     const detail: JiraIssueDetail = {
       issue: withDescription(found),
       description: DESCRIPTIONS[found.key] ?? null,
-      comments: comments[found.key] ?? [],
+      comments: commentPage(found.key),
       transitions: transitionsOf(found),
     };
     return clone(detail);
   },
-  jiraTransition: async ({ key, transitionId }) => {
+  comments: async (p) => clone(commentPage(str(p, 'key').toUpperCase())),
+  transitions: async (p) => {
+    const found = findIssue(str(p, 'key'));
+    return found ? clone(transitionsOf(found)) : fail('issueNotFound', str(p, 'key'));
+  },
+  transition: async (p) => {
     await sleep(250);
-    const found = findIssue(key);
-    const to = Object.values(TRANSITIONS).find((t) => t.id === transitionId);
+    const found = findIssue(str(p, 'key'));
+    const to = Object.values(TRANSITIONS).find((t) => t.id === String(p.transitionId));
     if (!found || !to) return fail('invalidInput', 'transitionId');
-    found.status = { ...to.to };
+    if (to.requiredFields.length)
+      return Promise.reject({ code: 'invalidInput', subject: 'fields', detail: 'resolution' });
+    found.status = { name: to.to!.name, category: to.to!.category };
     found.updated = iso(0);
+    return null;
   },
-  jiraComment: async ({ key, body }) => {
+  comment: async (p) => {
     await sleep(250);
-    const comment = { id: `c${Date.now()}`, author: 'Ana Martin', body, created: iso(0) };
-    (comments[key] ??= []).push(comment);
-    return clone(comment);
+    const key = str(p, 'key').toUpperCase();
+    const created = comment(`c${Date.now()}`, key, 'Ana Martin', str(p, 'body'), 0);
+    (comments[key] ??= []).push(created);
+    return clone(created);
   },
-  jiraAssignable: async ({ query }) =>
-    USERS.filter((u) => u.name.toLowerCase().includes(query.trim().toLowerCase())),
-  jiraAssign: async ({ key, accountId }) => {
+  assignable_users: async (p) =>
+    USERS.filter((u) => u.name.toLowerCase().includes(str(p, 'query').trim().toLowerCase())).map(
+      (u) => ({ ...u, avatarUrl: null }),
+    ),
+  assign: async (p) => {
     await sleep(200);
-    const found = findIssue(key);
-    if (!found) return fail('issueNotFound', key);
-    const user = USERS.find((u) => u.accountId === accountId);
+    const found = findIssue(str(p, 'key'));
+    if (!found) return fail('issueNotFound', str(p, 'key'));
+    const user = USERS.find((u) => u.accountId === p.accountId);
     found.assignee = user ? { name: user.name, avatarUrl: null } : null;
+    return null;
   },
+};
 
-  confluenceTest: async () => {
+const CONFLUENCE: Record<string, (p: Params) => Promise<unknown>> = {
+  test: async () => {
     await sleep(400);
     return {
       serverTitle: 'Contoso wiki',
@@ -863,28 +862,53 @@ export const demoConnectors: ConnectorsBackend = {
       user: 'Ana Martin',
     };
   },
-  confluenceSearch: async ({ query }) => {
+  search: async (p) => {
     await sleep();
-    const q = query.trim().toLowerCase();
+    const q = str(p, 'query').trim().toLowerCase();
     const pages = PAGES.filter(
-      (p) =>
-        !q || p.title.toLowerCase().includes(q) || (BODIES[p.id] ?? '').toLowerCase().includes(q),
-    );
-    return { pages: clone(pages), truncated: false };
+      (page) =>
+        !q ||
+        page.title.toLowerCase().includes(q) ||
+        (BODIES[page.id] ?? '').toLowerCase().includes(q),
+    ).map((page) => ({ ...page, excerpt: excerptOf(page.id, q) }));
+    return { pages: clone(pages), truncated: false, next: null };
   },
-  confluenceFavourites: async () => ({ pages: clone(PAGES.slice(0, 3)), truncated: false }),
-  confluenceResolve: async ({ reference }) => {
-    const found = PAGES.find((p) => reference.includes(p.id));
-    return found ? clone(found) : fail('pageNotFound', reference);
+  favourites: async () => ({ pages: clone(PAGES.slice(0, 3)), truncated: false }),
+  resolve: async (p) => {
+    const found = PAGES.find((page) => str(p, 'reference').includes(page.id));
+    return found ? clone(found) : fail('pageNotFound', str(p, 'reference'));
   },
-  confluenceBody: async ({ id }) => {
+  page_body: async (p) => {
     await sleep(220);
-    const found = PAGES.find((p) => p.id === id);
+    const id = String(p.id ?? '');
+    const found = PAGES.find((page) => page.id === id);
     if (!found) return fail('pageNotFound', id);
-    return BODIES[id] ?? `# ${found.title}\n\n_This page has no content yet._`;
+    const body: ConfluencePageBody = {
+      id,
+      siteId: found.siteId,
+      title: found.title,
+      kind: found.kind,
+      url: found.url,
+      version: found.version,
+      spaceKey: found.space?.key ?? null,
+      markdown: BODIES[id] ?? '_This page has no content yet._',
+    };
+    return clone(body);
   },
+};
 
-  githubTest: async () => {
+/** The text around a search in a body, as the excerpts of Confluence Cloud. */
+function excerptOf(id: string, query: string): string | undefined {
+  const text = (BODIES[id] ?? '').replace(/[#>*`|[\]()-]/g, ' ').replace(/\s+/g, ' ');
+  if (!query) return text.slice(0, 120).trim() || undefined;
+  const at = text.toLowerCase().indexOf(query);
+  return at < 0 ? undefined : `…${text.slice(Math.max(0, at - 40), at + 80).trim()}…`;
+}
+
+const repoOf = (p: Params) => (str(p, 'repo') === REPO ? null : fail('notFound', str(p, 'repo')));
+
+const GITHUB: Record<string, (p: Params) => Promise<unknown>> = {
+  test: async () => {
     await sleep(500);
     return {
       login: 'ana-martin',
@@ -894,64 +918,27 @@ export const demoConnectors: ConnectorsBackend = {
       tokenKind: 'fineGrained',
       scopes: null,
       missingScopes: [],
-      rateLimit: { limit: 5000, remaining: 4987, used: 13, reset: NOW + HOUR, resource: 'core' },
     };
   },
-  githubLoginStart: async () => {
-    await sleep(300);
-    return {
-      flowId: 'demo-1',
-      userCode: 'BAKU-2026',
-      verificationUri: 'https://github.com/login/device',
-      expiresIn: 900,
-      interval: 5,
-    };
-  },
-  githubLoginWait: async () => {
-    await sleep(2500);
-    return {
-      account: clone(redact<'github'>(configs.github).accounts[0]),
-      check: await demoConnectors.githubTest({}),
-    };
-  },
-  githubLoginCancel: async () => {},
-  githubRepositories: async () => ({
-    items: [
-      {
-        fullName: REPO,
-        name: 'shop',
-        owner: 'contoso',
-        description: 'Contoso.Shop: ASP.NET Core API and Angular front-end',
-        httpsUrl: `${GH}.git`,
-        sshUrl: 'git@github.com:contoso/shop.git',
-        webUrl: GH,
-        private: true,
-        fork: false,
-        archived: false,
-        defaultBranch: 'main',
-        language: 'C#',
-        pushedAt: NOW - HOUR,
-      },
-    ],
-    truncated: false,
-  }),
-  githubIssues: async ({ repo, state, assignedToMe, search }) => {
-    await repoOf(repo);
+  issues: async (p) => {
+    await repoOf(p);
     await sleep();
-    const q = (search ?? '').trim().toLowerCase();
+    const state = str(p, 'state') || 'open';
+    const q = str(p, 'search').trim().toLowerCase();
     const items = GH_ISSUES.filter(
       (i) =>
-        (state === 'all' || i.state === (state ?? 'open')) &&
-        (!assignedToMe || i.assignees.some((a) => a.login === 'ana-martin')) &&
+        (state === 'all' || i.state === state) &&
+        (!p.assignedToMe || i.assignees.some((a) => a.login === 'ana-martin')) &&
         (!q || i.title.toLowerCase().includes(q) || `#${i.number}` === q),
     );
     return { items: clone(items), total: items.length, viewer: 'ana-martin' };
   },
-  githubIssue: async ({ repo, number }) => {
-    await repoOf(repo);
+  issue: async (p) => {
+    await repoOf(p);
     await sleep();
+    const number = num(p, 'number');
     const found = GH_ISSUES.find((i) => i.number === number);
-    if (!found) return fail('issueNotFound', `${repo}#${number}`);
+    if (!found) return fail('issueNotFound', `${REPO}#${number}`);
     return clone({
       issue: found,
       body:
@@ -973,54 +960,66 @@ export const demoConnectors: ConnectorsBackend = {
       projectsError: null,
     });
   },
-  githubCreateIssue: async ({ repo, title }) => {
-    await repoOf(repo);
+  create_issue: async (p) => {
+    await repoOf(p);
     await sleep(300);
-    const created = ghIssue(62, title, [], 'ana-martin', 0);
+    const created: Issue = ghIssue(62, str(p, 'title'), [], 'ana-martin', 0);
     GH_ISSUES.unshift(created);
     return clone(created);
   },
-  githubCommentIssue: async ({ number, body }) => {
+  comment_issue: async (p) => {
     await sleep(250);
-    (ghComments[number] ??= []).push({ author: 'ana-martin', body, hoursAgo: 0 });
-    return { id: `IC_${Date.now()}`, author: user('ana-martin'), body, url: '', createdAt: NOW };
+    (ghComments[num(p, 'number')] ??= []).push({
+      author: 'ana-martin',
+      body: str(p, 'body'),
+      hoursAgo: 0,
+    });
+    return {
+      id: `IC_${Date.now()}`,
+      author: user('ana-martin'),
+      body: str(p, 'body'),
+      url: '',
+      createdAt: NOW,
+    };
   },
-  githubPullRequests: async ({ repo }) => {
-    await repoOf(repo);
+  comment_pull_request: async (p) => GITHUB.comment_issue(p),
+  pull_requests: async (p) => {
+    await repoOf(p);
     await sleep();
     return clone(PULLS);
   },
-  githubPullRequest: async ({ repo, number }) => {
-    await repoOf(repo);
+  pull_request: async (p) => {
+    await repoOf(p);
     await sleep(350);
-    return prDetail(number) ?? fail('pullRequestNotFound', `${repo}#${number}`);
+    return prDetail(num(p, 'number')) ?? fail('pullRequestNotFound', `${REPO}#${num(p, 'number')}`);
   },
-  githubReplyThread: async ({ threadId, body }) => {
+  reply_thread: async (p) => {
     await sleep(250);
-    const comment = {
+    const created = {
       id: `C${Date.now()}`,
       author: 'ana-martin',
       authorAvatar: null,
-      body,
+      body: str(p, 'body'),
       createdAt: NOW,
       url: null,
     };
-    threads.find((t) => t.id === threadId)?.comments.push(comment);
-    return clone(comment);
+    threads.find((t) => t.id === p.threadId)?.comments.push(created);
+    return clone(created);
   },
-  githubResolveThread: async ({ threadId, resolved }) => {
+  resolve_thread: async (p) => {
     await sleep(200);
-    const thread = threads.find((t) => t.id === threadId);
-    if (thread) thread.resolved = resolved;
-    return { resolved };
+    const thread = threads.find((t) => t.id === p.threadId);
+    if (thread) thread.resolved = !!p.resolved;
+    return { resolved: !!p.resolved };
   },
-  githubWorkflowRuns: async ({ repo }) => {
-    await repoOf(repo);
+  workflow_runs: async (p) => {
+    await repoOf(p);
     await sleep();
     return { items: clone(RUNS), total: RUNS.length, truncated: false };
   },
-  githubRunJobs: async ({ runId }) => {
+  run_jobs: async (p) => {
     await sleep();
+    const runId = num(p, 'runId');
     const found = RUNS.find((r) => r.id === runId);
     if (!found) return [];
     const failed = found.conclusion === 'failure';
@@ -1034,8 +1033,9 @@ export const demoConnectors: ConnectorsBackend = {
       job(runId * 10 + 2, runId, 'dotnet (build, tests)', failed ? 'failure' : found.conclusion),
     ];
   },
-  githubJobLog: async ({ jobId }) => {
+  job_entries: async (p) => {
     await sleep(300);
+    const jobId = num(p, 'jobId');
     const entries =
       jobId % 10 === 2 && Math.floor(jobId / 10) === 9412
         ? failedLog()
@@ -1047,31 +1047,42 @@ export const demoConnectors: ConnectorsBackend = {
           ];
     return { jobId, entries, truncated: false };
   },
+};
 
-  repoInfo: async (root) => {
-    if (root !== '/demo/contoso-shop') return { branch: null, remotes: [], prefix: '' };
-    return {
-      branch: 'feature/SHOP-142-order-paging',
-      remotes: [{ name: 'origin', url: 'git@github.com:contoso/shop.git' }],
-      prefix: '',
-    };
-  },
-
-  webhooks: async (workspace) => clone(hooks.get(workspace) ?? []),
-  setWebhooks: async (workspace, input) => {
-    await sleep(120);
-    return saveHooks(workspace, input);
-  },
-  sendWebhooks: async (workspace, notification, only) => {
-    await sleep(400);
-    return (hooks.get(workspace) ?? [])
-      .filter((h) =>
-        only
-          ? h.id === only
-          : h.enabled &&
-            h.events.includes(notification.event) &&
-            (!h.failuresOnly || notification.status === 'failed'),
-      )
-      .map((h) => ({ hookId: h.id, status: 200, error: null }));
+const SERVICES: Record<string, Record<string, (p: Params) => Promise<unknown>>> = {
+  jira: JIRA,
+  confluence: CONFLUENCE,
+  github: GITHUB,
+  // The webhook "answers" 200 (nothing leaves the browser).
+  webhooks: {
+    send: async () => {
+      await sleep(200);
+      return { status: 200 };
+    },
   },
 };
+
+/** The service is one of the connectors' and knows that method (else: another service's). */
+export const hasDemoConnectorMethod = (service: string, method: string) =>
+  !!SERVICES[service]?.[method];
+
+/** A core service of the connector plugins (`services.call` of a built-in plugin). */
+export async function demoConnectorService(
+  service: string,
+  method: string,
+  params: unknown,
+): Promise<unknown> {
+  const handler = SERVICES[service]?.[method];
+  if (!handler) return fail('not-found', `${service}.${method}`);
+  return handler((params ?? {}) as Params);
+}
+
+/** Branch and remotes of the demo repositories (`workspace.current().repository`). */
+export async function demoRepository(root: string) {
+  if (root !== '/demo/contoso-shop') return { branch: null, remotes: [], prefix: '' };
+  return {
+    branch: 'feature/SHOP-142-order-paging',
+    remotes: [{ name: 'origin', url: 'git@github.com:contoso/shop.git' }],
+    prefix: '',
+  };
+}

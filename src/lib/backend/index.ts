@@ -49,7 +49,6 @@ import type {
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
 import type { FrameworksFacts, RetargetRequest, RetargetResult } from '../retarget/types';
 import type { PluginBackend } from '../../plugins/types';
-import type { ConnectorsBackend } from '../connectors/types';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -445,11 +444,6 @@ export interface Backend {
 
   /* Plugins (ADR 0010, issue #53, `src-tauri/src/plugins.rs`), driven by src/plugins/. */
   plugins: PluginBackend;
-  /**
-   * Jira, Confluence, GitHub and webhooks through the Bestiaire kit (issue #49,
-   * `src-tauri/src/connectors/`, contract in lib/connectors/types.ts): one method per operation.
-   */
-  connectors: ConnectorsBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

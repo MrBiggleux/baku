@@ -43,6 +43,10 @@ describe('plugins in demo mode', () => {
   it('lists the plugins disabled, and refuses them until approved', async () => {
     const ids = usePlugins.getState().list.plugins.map((p) => [p.manifest.id, p.active]);
     expect(ids).toEqual([
+      ['baku.jira', false],
+      ['baku.confluence', false],
+      ['baku.github', false],
+      ['baku.webhooks', false],
       ['baku.codeql', false],
       ['baku.sonarqube', false],
       ['baku.demo-analysis', false],

@@ -256,11 +256,26 @@
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .plugin-view-item .faint {
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.plugin-view-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugin-view-item > svg,
+.plugin-view-item > button {
+  flex: none;
+}
 .plugin-badge {
+  flex: none;
+  white-space: nowrap;
   margin-left: auto;
   padding: 0 6px;
   border-radius: var(--radius-sm);
@@ -393,4 +408,180 @@
   width: 100%;
   min-height: 90px;
   resize: vertical;
+}
+
+/* Bar of a view (API 1.1): its choices and search. */
+.plugin-views {
+  container-type: inline-size;
+}
+.plugin-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.plugin-view-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 160px;
+  color: var(--text-muted);
+}
+.plugin-view-search .input {
+  flex: 1;
+  min-width: 0;
+}
+.plugin-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+/* A narrow panel (the right zone): the detail under the list, as a reading pane. */
+@container (max-width: 720px) {
+  .plugin-view-body {
+    flex-direction: column;
+  }
+  .plugin-view-items {
+    flex: 0 1 auto;
+    max-height: 42%;
+  }
+  .plugin-view-detail {
+    flex: 1 1 auto;
+    min-height: 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
+/* `window.pick` and `window.input` of a plugin (API 1.1). */
+.plugin-pick-list {
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.plugin-pick-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.plugin-pick-list li.active {
+  background: var(--bg-elev-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.plugin-input textarea,
+.plugin-input .input {
+  width: 100%;
+}
+.plugin-input textarea {
+  height: auto;
+  min-height: 140px;
+  resize: vertical;
+}
+.plugin-input .field span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+
+/* A `list` setting (API 1.1): one group of fields per item. */
+.plugin-list-setting {
+  margin: 8px 0;
+}
+.plugin-list-head {
+  margin-bottom: 6px;
+}
+.plugin-list-item {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0 12px;
+  margin: 0 0 10px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.plugin-list-item legend {
+  padding: 0 4px;
+  color: var(--text-muted);
+}
+.plugin-list-item .field > span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+.plugin-list-item .setting,
+.plugin-list-item .plugins-toolbar {
+  grid-column: 1 / -1;
+}
+
+/* Plugin Markdown (issue #56): quotes, GitHub alerts, task lists, tables, as in the preview. */
+.plugin-markdown blockquote {
+  margin: 0 0 10px;
+  padding: 0 1em;
+  border-left: 4px solid var(--border-strong);
+  color: var(--text-muted);
+}
+.plugin-markdown .markdown-alert {
+  --alert: var(--info);
+  padding: 6px 12px;
+  border-left: 4px solid var(--alert);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text);
+  background: color-mix(in srgb, var(--alert) 8%, transparent);
+}
+.plugin-markdown .markdown-alert-tip {
+  --alert: var(--ok);
+}
+.plugin-markdown .markdown-alert-important {
+  --alert: var(--accent);
+}
+.plugin-markdown .markdown-alert-warning {
+  --alert: var(--warn);
+}
+.plugin-markdown .markdown-alert-caution {
+  --alert: var(--error);
+}
+.plugin-markdown .markdown-alert-title {
+  margin: 0 0 4px;
+  color: var(--alert);
+  font-weight: 600;
+}
+.plugin-markdown .contains-task-list {
+  padding-left: 1.4em;
+}
+.plugin-markdown .task-list-item {
+  list-style: none;
+}
+.plugin-markdown .task-list-item-checkbox {
+  margin: 0 0.4em 0.2em -1.4em;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+.plugin-markdown table {
+  margin: 0 0 10px;
+  border-collapse: collapse;
+}
+.plugin-markdown th,
+.plugin-markdown td {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.plugin-markdown th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.plugin-markdown hr {
+  height: 1px;
+  margin: 12px 0;
+  border: 0;
+  background: var(--border);
 }

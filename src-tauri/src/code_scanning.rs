@@ -3,16 +3,18 @@
 //! findings next to the local CodeQL results; dismiss (false positive, won't fix, used in tests)
 //! or reopen one.
 //!
-//! **Whose token.** The account of the GitHub integration (Settings › Integrations, issue #49)
-//! whose host is the repository's, when there is one: its token stays in the connector (the
-//! kit's JSON actions are called with its `accountId`), neither the plugin nor this service
-//! read it. Else the plugin's own keychain entry `github-token` (a personal access token typed in
-//! the plugin's settings). The integration's account is used only by a built-in plugin whose
-//! approved permissions name this service (`services: ["github"]`, shown as "use your GitHub
-//! account of Settings › Integrations"), and only towards a host of its `network` permission
-//! (`api.github.com`, or the server typed in its `githubServer` setting for GitHub Enterprise
-//! Server). Reading alerts needs the `security_events` scope (classic token) or "Code scanning
-//! alerts: read" (fine-grained), dismissing them "write".
+//! **Whose token.** The account of the built-in GitHub plugin (its `accounts` setting, issue #56;
+//! the GitHub integration of #49 before) whose host is the repository's, when there is one: its
+//! token stays in the kit's connector (the JSON actions are called with its `accountId`),
+//! neither the plugin nor this service read it. Else the plugin's own keychain entry
+//! `github-token` (a personal access token typed in the plugin's settings). The GitHub plugin's
+//! account is used only by a built-in plugin whose approved permissions name the `github`
+//! service (`services: ["github"]`, shown as "reach GitHub with the accounts of the GitHub
+//! plugin"), and only towards a host of its `network` permission (`api.github.com`, or the
+//! server typed in its `githubServer` setting for GitHub Enterprise Server). Reading alerts
+//! needs the `security_events` scope (classic token) or "Code scanning alerts: read"
+//! (fine-grained), dismissing them "write". This is part of the `github` service of
+//! `connectors::GitHubService` (methods `repository`, `alerts`, `update`).
 //!
 //! Methods: `repository {}`, `alerts { state?, ref? }` (`ref`: `current`, the default, for the
 //! checked-out branch, falling back to the default branch when it has no analysis), `update {
@@ -34,7 +36,7 @@ use serde_json::{json, Value};
 
 use crate::connectors::repo;
 
-/// The kit's GitHub connector of the integration, when the user configured it.
+/// The kit's GitHub connector with the GitHub plugin's accounts, when the user added one.
 pub type Integration = Arc<dyn Fn() -> Option<Arc<dyn Connector>> + Send + Sync>;
 
 /// An error of the connectors, with the kit's code.

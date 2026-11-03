@@ -7,13 +7,19 @@ import type {
   EventName,
   Finding,
   FindingsBatch,
+  ItemDetail,
+  OutputLine,
+  PickItem,
   StatusItem,
   ViewData,
+  ViewQuery,
 } from './data';
 import type {
   DeviceFlowRequest,
   HttpRequest,
   HttpResponse,
+  InputOptions,
+  PickOptions,
   ProcessRequest,
   ProcessResult,
   WorkspaceInfo,
@@ -35,8 +41,14 @@ export interface CancellationSource {
 }
 
 export interface ViewProvider {
-  data(parent: string | undefined, token: CancellationToken): ViewData | Promise<ViewData>;
-  detail?(item: string, token: CancellationToken): string | null | Promise<string | null>;
+  /** `query`: the choices and search of the view's bar (API 1.1; empty without a bar). */
+  data(
+    parent: string | undefined,
+    token: CancellationToken,
+    query: ViewQuery,
+  ): ViewData | Promise<ViewData>;
+  /** Markdown, or Markdown with buttons (API 1.1). */
+  detail?(item: string, token: CancellationToken): ItemDetail | null | Promise<ItemDetail | null>;
   action?(item: string, action: string): void | Promise<void>;
 }
 
@@ -64,9 +76,16 @@ export interface Baku {
     /** Opens an `https://` address in the browser (asks the user unless its host is allowed). */
     openUrl(url: string): Promise<boolean>;
     confirm(title: string, message: string | undefined, confirmLabel: string): Promise<boolean>;
+    /** A choice in a list with a filter field (API 1.1); `null` when dismissed. */
+    pick(items: PickItem[], options: PickOptions): Promise<string | null>;
+    /** A text typed by the user (API 1.1); `null` when dismissed. */
+    input(options: InputOptions): Promise<string | null>;
+    /** Puts a text in the clipboard (API 1.1). */
+    copyText(text: string): Promise<void>;
   };
   readonly output: {
-    append(lines: string | string[], channel?: string): void;
+    /** Lines of text, or decoded lines (`OutputLine`, API 1.1: level, location). */
+    append(lines: string | OutputLine | (string | OutputLine)[], channel?: string): void;
     clear(channel?: string): void;
     show(channel?: string): void;
   };
@@ -127,6 +146,8 @@ export interface Baku {
   readonly views: {
     register(view: string, provider: ViewProvider): Disposable;
     refresh(view: string): void;
+    /** Shows the view in the Plugin views panel with `item` selected and its detail (API 1.1). */
+    reveal(view: string, item: string): void;
   };
   readonly editor: {
     onHover(
@@ -150,6 +171,16 @@ export interface Baku {
     setDecorations(key: string, decorations: Decoration[]): void;
     setCommentThreads(threads: CommentThread[]): void;
     onReply(handler: (thread: string, text: string) => unknown): Disposable;
+    /** "Resolve" / "Reopen" of a thread with `canResolve` (API 1.1). */
+    onResolve(handler: (thread: string, resolved: boolean) => unknown): Disposable;
+    /**
+     * Which matches of a pattern with `verify` are real (API 1.1): Baku asks once per
+     * document with its distinct matches (200 at most) and links only those returned.
+     */
+    onVerify(
+      pattern: string,
+      handler: (matches: string[], token: CancellationToken) => string[] | Promise<string[]>,
+    ): Disposable;
   };
   readonly events: {
     on<E extends EventName>(name: E, listener: (data: EventMap[E]) => void): Disposable;

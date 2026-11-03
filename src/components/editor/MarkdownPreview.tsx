@@ -71,21 +71,6 @@ interface Props {
   view: RefObject<EditorView | null>;
 }
 
-/**
- * Renders read-only Markdown into an element, as the preview does: the views of the
- * integrations (issue #49) load it with this chunk, so that markdown-it stays here alone.
- */
-// Exported from this chunk on purpose (a module of its own would put markdown-it in the shared
-// "app" chunk, scripts/check-bundle.mjs); fast refresh of this file is not needed for it.
-// eslint-disable-next-line react-refresh/only-export-components
-export function renderMarkdownInto(
-  root: HTMLElement,
-  text: string,
-  alertTitles?: Record<AlertKind, string>,
-) {
-  patchBlocks(root, renderMarkdown(text, alertTitles).blocks);
-}
-
 export default function MarkdownPreview({ editor, tabId, root, path, mode, view }: Props) {
   const t = useT();
   const shown = mode !== 'editor';

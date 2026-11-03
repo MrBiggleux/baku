@@ -1,18 +1,23 @@
-//! Wrappers of the kit, tested without internet: a local mock HTTP server (sites declared on the
-//! local network), a memory keychain and a temporary configuration folder.
+//! The connector services of the built-in plugins, tested without internet: a local mock HTTP
+//! server (sites declared on the local network), a memory keychain, the real manifests of
+//! `resources/plugins/`, and a temporary configuration folder for the migration.
 
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use baku_core::plugins::services::{ServiceContext, Services};
+use baku_core::plugins::{ActivePlugin, Manifest, PluginRegistry, PluginSource};
+use baku_core::ErrorCode;
 use bestiaire_secrets::{MemoryStore, SecretStore};
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use super::webhooks::{payload, targets, Hook, HookEvent, HookInput, HookKind, Notification};
 use super::*;
 
-/// Serves `body` (JSON, status 200) to every request; returns the base address and the request
-/// lines received (`GET /path?query`).
+/// Serves `body` (JSON, status 200) to every request; returns the base address and the
+/// requests received (request line and headers).
 async fn serve(body: Value) -> (String, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -25,10 +30,9 @@ async fn serve(body: Value) -> (String, Arc<Mutex<Vec<String>>>) {
             };
             let mut buffer = vec![0u8; 16 * 1024];
             let read = socket.read(&mut buffer).await.unwrap_or(0);
-            let request = String::from_utf8_lossy(&buffer[..read]).to_string();
-            let line = request.lines().next().unwrap_or_default();
-            let target = line.split(' ').take(2).collect::<Vec<_>>().join(" ");
-            log.lock().unwrap().push(target);
+            log.lock()
+                .unwrap()
+                .push(String::from_utf8_lossy(&buffer[..read]).to_string());
             let text = body.to_string();
             let reply = format!(
                 "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{text}",
@@ -40,148 +44,159 @@ async fn serve(body: Value) -> (String, Arc<Mutex<Vec<String>>>) {
     (base, seen)
 }
 
-fn connectors(dir: &std::path::Path, secrets: Arc<dyn SecretStore>) -> Connectors {
-    Connectors::new(client_config().no_proxy(), dir.to_path_buf(), secrets, None)
+fn resources() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/plugins")
+}
+
+/// A built-in plugin of the resources, enabled with its permissions and these settings.
+fn plugin(folder: &str, settings: Value) -> ActivePlugin {
+    let dir = resources().join(folder);
+    let text = std::fs::read_to_string(dir.join("baku-plugin.json")).unwrap();
+    let manifest = Manifest::parse(&text, baku_core::VERSION).unwrap();
+    ActivePlugin {
+        permissions: manifest.permissions.clone(),
+        manifest,
+        dir,
+        source: PluginSource::Builtin,
+        settings: serde_json::from_value::<BTreeMap<String, Value>>(settings).unwrap(),
+    }
+}
+
+fn services(secrets: Arc<dyn SecretStore>) -> Services {
+    let mut services = Services::with_defaults();
+    register(&mut services, client_config().no_proxy(), secrets, |_| None);
+    services
+}
+
+fn call(
+    services: &Services,
+    plugin: &ActivePlugin,
+    service: &str,
+    method: &str,
+    params: Value,
+) -> Result<Value, baku_core::Error> {
+    services.call(
+        &ServiceContext::new(plugin, None, None),
+        service,
+        method,
+        params,
+    )
 }
 
 #[test]
-fn tokens_go_to_the_keychain_never_to_the_file_or_the_ui() {
-    let dir = tempfile::tempdir().unwrap();
+fn the_manifests_of_the_built_in_plugins_are_valid() {
+    for folder in ["jira", "confluence", "github", "webhooks"] {
+        let p = plugin(folder, json!({}));
+        assert_eq!(p.manifest.id, format!("baku.{folder}"));
+        let locales = resources().join(folder).join("locales");
+        for language in ["en", "fr", "sr"] {
+            let text = std::fs::read_to_string(locales.join(format!("{language}.json"))).unwrap();
+            let texts: BTreeMap<String, String> = serde_json::from_str(&text).unwrap();
+            assert!(texts.contains_key("name"), "{folder} {language}");
+        }
+        assert!(
+            resources().join(folder).join("main.js").is_file(),
+            "{folder}: npm run plugins:build"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn jira_uses_the_sites_and_tokens_of_its_plugin_only() {
+    let (base, seen) = serve(json!({ "issues": [], "total": 0 })).await;
     let secrets: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
-    let all = connectors(dir.path(), secrets.clone());
-    let shown = all
-        .set_config(
-            "jira",
-            json!({ "sites": [{ "id": "acme", "baseUrl": "acme.atlassian.net", "deployment": "cloud",
-                "auth": { "type": "basic", "username": "me@acme.test", "token": "s3cret" } }] }),
-        )
-        .unwrap()
+    secrets
+        .set("plugin:baku.jira:sites.dc.token", "pat")
         .unwrap();
-    assert_eq!(shown["sites"][0]["auth"]["hasToken"], true);
-    assert!(!shown.to_string().contains("s3cret"));
-    let file = std::fs::read_to_string(dir.path().join("connectors.json")).unwrap();
-    assert!(!file.contains("s3cret"), "{file}");
-    assert_eq!(
-        secrets
-            .get("connector:jira:sites/acme/auth/token")
-            .unwrap()
-            .as_deref(),
-        Some("s3cret")
-    );
-
-    // Restored at the next start, token from the keychain.
-    let again = connectors(dir.path(), secrets.clone());
-    assert_eq!(
-        again.config("jira").unwrap().unwrap()["sites"][0]["auth"]["hasToken"],
-        true
-    );
-
-    // The site removed: its token is deleted.
-    again.set_config("jira", json!({ "sites": [] })).unwrap();
-    assert_eq!(
-        secrets.get("connector:jira:sites/acme/auth/token").unwrap(),
-        None
-    );
-}
-
-#[test]
-fn confluence_borrows_the_jira_token_of_the_same_host_only() {
-    let dir = tempfile::tempdir().unwrap();
-    let secrets: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
-    let all = connectors(dir.path(), secrets.clone());
-    all.set_config(
+    // Another plugin's entry and the old one of #49 are never read.
+    secrets
+        .set("connector:jira:sites/dc/auth/token", "old")
+        .unwrap();
+    let services = services(secrets.clone());
+    let jira = plugin(
         "jira",
-        json!({ "sites": [{ "id": "acme", "baseUrl": "https://acme.atlassian.net",
-            "auth": { "type": "basic", "username": "me@acme.test", "token": "jira-token" } }] }),
-    )
-    .unwrap();
-    all.set_config(
-        "confluence",
-        json!({ "sites": [{ "id": "wiki", "baseUrl": "https://acme.atlassian.net/wiki", "tokenFrom": "acme",
-            "auth": { "type": "basic", "username": "me@acme.test", "token": "" } }] }),
-    )
-    .unwrap();
-    assert_eq!(
-        secrets
-            .get("connector:confluence:sites/wiki/auth/token")
-            .unwrap()
-            .as_deref(),
-        Some("jira-token")
+        json!({ "sites": [{ "id": "dc", "name": "DC", "baseUrl": base, "deployment": "server",
+            "auth": "bearer", "localNetwork": true }] }),
     );
-    let error = all
-        .set_config(
-            "confluence",
-            json!({ "sites": [{ "id": "x", "baseUrl": "https://elsewhere.test", "tokenFrom": "acme",
-                "auth": { "type": "basic", "username": "a", "token": "" } }] }),
-        )
-        .unwrap_err();
-    assert_eq!(error.code, bestiaire_connectors::ErrorCode::InvalidInput);
+    let found =
+        tokio::task::spawn_blocking(move || call(&services, &jira, "jira", "my_issues", json!({})))
+            .await
+            .unwrap()
+            .unwrap();
+    assert!(found.is_array() || found.is_object(), "{found}");
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1, "{seen:?}");
+    assert!(seen[0].starts_with("GET /rest/api/2/search"), "{seen:?}");
+    assert!(
+        seen[0]
+            .to_ascii_lowercase()
+            .contains("authorization: bearer pat"),
+        "{seen:?}"
+    );
 }
 
 #[test]
-fn errors_are_coded() {
-    let dir = tempfile::tempdir().unwrap();
-    let all = connectors(dir.path(), Arc::new(MemoryStore::default()));
-    let runtime = tokio::runtime::Runtime::new().unwrap();
-    let error = runtime
-        .block_on(all.invoke("jira", "my_issues", json!({})))
-        .unwrap_err();
+fn a_site_outside_the_permissions_is_left_out_and_errors_are_the_kits() {
+    let secrets: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
+    let services = services(secrets);
+    let mut jira = plugin(
+        "jira",
+        json!({ "sites": [{ "id": "acme", "baseUrl": "https://acme.atlassian.net" }] }),
+    );
+    // Approved without its network entry: the site is never configured.
+    jira.permissions.network.clear();
+    let error = call(&services, &jira, "jira", "my_issues", json!({})).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Kit("noSite"));
     assert_eq!(
         serde_json::to_value(&error).unwrap(),
         json!({ "code": "noSite", "subject": "jira" })
     );
-    let error = runtime
-        .block_on(all.invoke("confluence", "search", json!({ "query": "x" })))
-        .unwrap_err();
-    assert_eq!(error.code, bestiaire_connectors::ErrorCode::NoSite);
-    let state = all.state();
-    let ids: Vec<_> = state
-        .connectors
-        .iter()
-        .map(|c| c.manifest.id.as_str())
-        .collect();
-    assert_eq!(ids, ["confluence", "github", "jira", "webhook"]);
-    assert!(state.connectors.iter().all(|c| c.enabled));
-    assert!(!state.device_login);
+    // Only the kit's actions of the list.
+    let error = call(&services, &jira, "jira", "boards", json!({})).unwrap_err();
+    assert_eq!(error.code, ErrorCode::NotFound);
+    // A service the plugin was not granted.
+    let error = call(&services, &jira, "github", "test", json!({})).unwrap_err();
+    assert_eq!(error.code, ErrorCode::PluginDenied);
+    // A user plugin never reaches a private service, even when granted.
+    let mut user = plugin("jira", json!({}));
+    user.source = PluginSource::User;
+    let error = call(&services, &user, "jira", "my_issues", json!({})).unwrap_err();
+    assert_eq!(error.code, ErrorCode::PluginDenied);
 }
 
-#[tokio::test]
-async fn confluence_text_search_is_one_cql_request() {
+#[tokio::test(flavor = "multi_thread")]
+async fn confluence_search_is_the_kits_one_cql_request() {
     let (base, seen) = serve(json!({ "results": [
         { "id": "42", "type": "page", "title": "Release checklist", "space": { "key": "ENG", "name": "Engineering" },
           "version": { "number": 3, "when": "2026-10-30T10:00:00.000Z", "by": { "displayName": "Ana" } },
           "_links": { "webui": "/display/ENG/Release+checklist" } }
     ], "_links": {} }))
     .await;
-    let dir = tempfile::tempdir().unwrap();
-    let all = connectors(dir.path(), Arc::new(MemoryStore::default()));
-    all.set_config(
+    let services = services(Arc::new(MemoryStore::default()));
+    let confluence = plugin(
         "confluence",
-        json!({ "sites": [{ "id": "dc", "baseUrl": base, "deployment": "server", "localNetwork": true,
-            "auth": { "type": "bearer", "token": "pat" } }] }),
-    )
-    .unwrap();
-    let found = all
-        .invoke("confluence", "search", json!({ "query": "release \"v2\"" }))
-        .await
-        .unwrap();
-    assert_eq!(found["pages"][0]["title"], "Release checklist");
-    assert_eq!(
-        found["pages"][0]["url"],
-        format!("{base}/display/ENG/Release+checklist")
+        json!({ "sites": [{ "id": "dc", "baseUrl": base, "deployment": "server", "auth": "none",
+            "localNetwork": true }] }),
     );
+    let found = tokio::task::spawn_blocking(move || {
+        call(
+            &services,
+            &confluence,
+            "confluence",
+            "search",
+            json!({ "query": "release" }),
+        )
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert!(found.to_string().contains("Release checklist"), "{found}");
     let seen = seen.lock().unwrap().clone();
     assert_eq!(seen.len(), 1, "{seen:?}");
     assert!(
-        seen[0].starts_with("GET /rest/api/content/search?cql="),
+        seen[0].starts_with("GET /rest/api/content/search?"),
         "{seen:?}"
     );
-    assert!(seen[0].contains("text+%7E"), "{seen:?}");
-    assert_eq!(
-        search_cql(""),
-        "type in (page, blogpost) order by lastmodified desc"
-    );
-    assert!(search_cql(r#"a "b""#).contains(r#"text ~ "a \"b\"""#));
 }
 
 #[test]
@@ -210,135 +225,303 @@ fn github_job_log_through_the_log_engine() {
     assert_eq!(entries[3].level.as_deref(), Some("ERROR"));
 }
 
-fn notification(status: &str) -> Notification {
-    serde_json::from_value(json!({
-        "event": "build", "status": status, "title": "Build of Contoso.Shop.sln failed",
-        "text": "3 errors", "workspace": "Contoso.Shop", "durationMs": 1200
-    }))
-    .unwrap()
-}
-
-#[test]
-fn webhook_payloads_per_service() {
-    let n = notification("failed");
-    assert_eq!(
-        payload(HookKind::Slack, &n),
-        json!({ "text": "*Build of Contoso.Shop.sln failed*\n3 errors" })
-    );
-    assert_eq!(
-        payload(HookKind::Discord, &n)["content"],
-        "**Build of Contoso.Shop.sln failed**\n3 errors"
-    );
-    let teams = payload(HookKind::Teams, &n);
-    let card = &teams["attachments"][0]["content"];
-    assert_eq!(card["type"], "AdaptiveCard");
-    assert_eq!(card["body"][0]["color"], "Attention");
-    assert_eq!(card["body"][2]["text"], "Contoso.Shop");
-    let generic = payload(HookKind::Generic, &n);
-    assert_eq!(generic["event"], "build");
-    assert_eq!(generic["durationMs"], 1200);
-}
-
-#[test]
-fn webhooks_per_workspace_with_urls_in_the_keychain() {
-    let dir = tempfile::tempdir().unwrap();
+#[tokio::test(flavor = "multi_thread")]
+async fn webhooks_send_to_the_address_of_the_keychain_on_the_public_internet_only() {
     let secrets: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
-    let all = connectors(dir.path(), secrets.clone());
-    let hook = |id: &str, url: &str, failures_only: bool| HookInput {
-        hook: Hook {
-            id: id.into(),
-            name: id.into(),
-            kind: HookKind::Slack,
-            events: vec![HookEvent::Build, HookEvent::Test],
-            failures_only,
-            enabled: true,
-            host: String::new(),
-        },
-        url: url.into(),
-    };
-    let shown = all
-        .webhooks
-        .save(
-            "/w/shop",
-            vec![
-                hook(
-                    "team",
-                    "https://hooks.slack.test/services/T/B/secret",
-                    false,
-                ),
-                hook(
-                    "alerts",
-                    "https://hooks.slack.test/services/T/C/other",
-                    true,
-                ),
-            ],
+    let hooks = json!({ "hooks": [
+        { "id": "n8n", "name": "n8n", "service": "generic", "build": true },
+        { "id": "empty", "name": "Empty", "service": "slack" },
+    ] });
+    secrets
+        .set(
+            "plugin:baku.webhooks:hooks.n8n.url",
+            "http://127.0.0.1:5678/webhook",
         )
         .unwrap();
-    assert!(shown.iter().all(|h| h.has_url));
-    assert_eq!(shown[0].hook.host, "hooks.slack.test");
-    let file = std::fs::read_to_string(dir.path().join("webhooks.json")).unwrap();
-    assert!(!file.contains("secret"), "{file}");
-    // An empty address keeps the saved one.
-    let kept = all
-        .webhooks
-        .save("/w/shop", vec![hook("team", "", false)])
-        .unwrap();
-    assert!(kept[0].has_url);
-    assert_eq!(kept[0].hook.host, "hooks.slack.test");
-    assert_eq!(secrets.get("webhook:/w/shop:alerts").unwrap(), None);
-    assert!(all.webhooks.view("/w/other").is_empty());
-    assert_eq!(
-        all.webhooks
-            .save("/w/shop", vec![hook("bad", "file:///etc/passwd", false)])
-            .unwrap_err()
-            .code,
-        bestiaire_connectors::ErrorCode::InvalidUrl
-    );
-
-    // Who receives what.
-    let hooks: Vec<Hook> = [hook("team", "", false), hook("alerts", "", true)]
-        .into_iter()
-        .map(|h| h.hook)
-        .collect();
-    let ids = |n: &Notification, only: Option<&str>| -> Vec<String> {
-        targets(&hooks, n, only)
-            .into_iter()
-            .map(|h| h.id.clone())
-            .collect()
+    let services = Arc::new(services(secrets));
+    let webhooks = Arc::new(plugin("webhooks", hooks));
+    let message = json!({ "level": "error", "title": "Build failed", "text": "", "facts": [],
+        "link": "", "linkText": "", "source": "x", "context": { "event": "build" } });
+    let send = |hook: &str| {
+        let (services, webhooks, message, hook) = (
+            services.clone(),
+            webhooks.clone(),
+            message.clone(),
+            hook.to_owned(),
+        );
+        tokio::task::spawn_blocking(move || {
+            call(
+                &services,
+                &webhooks,
+                "webhooks",
+                "send",
+                json!({ "hook": hook, "message": message }),
+            )
+        })
     };
-    assert_eq!(ids(&notification("failed"), None), ["team", "alerts"]);
-    assert_eq!(ids(&notification("succeeded"), None), ["team"]);
-    assert_eq!(ids(&notification("succeeded"), Some("alerts")), ["alerts"]);
-    let mut debug = notification("failed");
-    debug.event = HookEvent::Debug;
-    assert!(ids(&debug, None).is_empty());
+    // A local address is refused by the kit (public internet only).
+    assert_eq!(
+        send("n8n").await.unwrap().unwrap_err().code,
+        ErrorCode::Kit("blocked")
+    );
+    // No address in the keychain.
+    let error = send("empty").await.unwrap().unwrap_err();
+    assert_eq!(error.code, ErrorCode::Kit("invalidInput"));
+    assert_eq!(error.subject.as_deref(), Some("url"));
+    assert_eq!(
+        send("other").await.unwrap().unwrap_err().code,
+        ErrorCode::NotFound
+    );
+    // Without `setting:hooks.url`, nothing is sent.
+    let mut denied = plugin("webhooks", json!({}));
+    denied.permissions.network.clear();
+    let services2 = services.clone();
+    let error = tokio::task::spawn_blocking(move || {
+        call(
+            &services2,
+            &denied,
+            "webhooks",
+            "send",
+            json!({ "hook": "n8n", "message": {} }),
+        )
+    })
+    .await
+    .unwrap()
+    .unwrap_err();
+    assert_eq!(error.code, ErrorCode::PluginDenied);
 }
 
-#[tokio::test]
-async fn webhooks_refuse_local_addresses() {
-    let dir = tempfile::tempdir().unwrap();
-    let all = connectors(dir.path(), Arc::new(MemoryStore::default()));
-    all.webhooks
-        .save(
-            "/w",
-            vec![HookInput {
-                hook: Hook {
-                    id: "local".into(),
-                    name: "n8n".into(),
-                    kind: HookKind::Generic,
-                    events: vec![HookEvent::Build],
-                    failures_only: false,
-                    enabled: true,
-                    host: String::new(),
-                },
-                url: "http://127.0.0.1:5678/webhook".into(),
-            }],
-        )
-        .unwrap();
-    let deliveries = all.notify("/w", &notification("failed"), None).await;
-    assert_eq!(deliveries.len(), 1);
-    assert_eq!(
-        deliveries[0].error.as_ref().unwrap().code,
-        bestiaire_connectors::ErrorCode::Blocked
+#[test]
+fn the_settings_of_issue_49_move_to_the_plugins_once() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(
+        config.join("connectors.json"),
+        json!({
+            "jira": { "sites": [{ "id": "contoso.atlassian.net-0", "name": "Contoso",
+                "baseUrl": "https://contoso.atlassian.net", "deployment": "cloud",
+                "auth": { "type": "basic", "username": "ana@contoso.test", "token": "" },
+                "defaultProject": "SHOP", "localNetwork": false }] },
+            "confluence": { "sites": [{ "id": "wiki", "baseUrl": "https://contoso.atlassian.net/wiki",
+                "auth": { "type": "bearer", "token": "" } }] },
+            "github": { "accounts": [
+                { "id": "github.com-0", "name": "ana", "host": "github.com", "auth": { "type": "pat", "token": "" } },
+                { "id": "ghe", "name": "GHE", "host": "ghe.contoso.test:8443", "auth": { "type": "oauth", "token": "" },
+                  "localNetwork": true },
+            ] },
+        })
+        .to_string(),
+    )
+    .unwrap();
+    std::fs::write(
+        config.join("webhooks.json"),
+        json!({ "/work/Contoso.Shop.sln": [{ "id": "h1", "name": "Team", "kind": "teams",
+            "events": ["build", "test"], "failuresOnly": true, "enabled": true, "host": "x.logic.azure.com" }] })
+        .to_string(),
+    )
+    .unwrap();
+    let secrets = MemoryStore::default();
+    for (key, value) in [
+        (
+            "connector:jira:sites/contoso.atlassian.net-0/auth/token",
+            "jira-token",
+        ),
+        ("connector:confluence:sites/wiki/auth/token", "wiki-token"),
+        ("connector:github:accounts/github.com-0/auth/token", "ghp"),
+        ("connector:github:accounts/ghe/auth/token", "gho"),
+        (
+            "webhook:/work/Contoso.Shop.sln:h1",
+            "https://x.logic.azure.com/workflows/abc",
+        ),
+    ] {
+        secrets.set(key, value).unwrap();
+    }
+    let registry = PluginRegistry::new(
+        Some(resources()),
+        temp.path().join("data/plugins"),
+        config.join("plugins.json"),
+        temp.path().join("cache"),
+        baku_core::VERSION,
     );
+    let done = migrate::run(&config, &registry, &secrets).unwrap();
+    assert_eq!(
+        done,
+        migrate::Migrated {
+            sites: 2,
+            accounts: 2,
+            hooks: 1,
+            secrets: 5
+        }
+    );
+    let settings = |id: &str| registry.get(id, None).unwrap().settings;
+    let jira = &settings(JIRA)["sites"][0];
+    assert_eq!(jira["id"], "contoso-atlassian-net-0");
+    assert_eq!(jira["auth"], "basic");
+    assert_eq!(jira["username"], "ana@contoso.test");
+    assert_eq!(jira["defaultProject"], "SHOP");
+    assert_eq!(settings(CONFLUENCE)["sites"][0]["auth"], "bearer");
+    let github = &settings(GITHUB)["accounts"];
+    assert_eq!(github[0]["server"], "");
+    assert_eq!(github[1]["server"], "https://ghe.contoso.test:8443");
+    let hook = &settings(WEBHOOKS)["hooks"][0];
+    assert_eq!(hook["workspace"], "/work/Contoso.Shop.sln");
+    assert_eq!(
+        (
+            hook["build"].as_bool(),
+            hook["tests"].as_bool(),
+            hook["debug"].as_bool()
+        ),
+        (Some(true), Some(true), Some(false))
+    );
+    assert_eq!(hook["failuresOnly"], true);
+    // The tokens moved to the plugins' namespaces, the old entries are gone.
+    let get = |key: &str| secrets.get(key).unwrap();
+    assert_eq!(
+        get("plugin:baku.jira:sites.contoso-atlassian-net-0.token").as_deref(),
+        Some("jira-token")
+    );
+    assert_eq!(
+        get("plugin:baku.confluence:sites.wiki.token").as_deref(),
+        Some("wiki-token")
+    );
+    assert_eq!(
+        get("plugin:baku.github:accounts.github-com-0.token").as_deref(),
+        Some("ghp")
+    );
+    assert_eq!(
+        get("plugin:baku.github:accounts.ghe.token").as_deref(),
+        Some("gho")
+    );
+    assert_eq!(
+        get("plugin:baku.webhooks:hooks.h1.url").as_deref(),
+        Some("https://x.logic.azure.com/workflows/abc")
+    );
+    assert_eq!(
+        get("connector:jira:sites/contoso.atlassian.net-0/auth/token"),
+        None
+    );
+    assert_eq!(get("webhook:/work/Contoso.Shop.sln:h1"), None);
+    // The old files are kept aside; a second run has nothing to do.
+    assert!(config.join("connectors.json.migrated").is_file());
+    assert!(config.join("webhooks.json.migrated").is_file());
+    assert_eq!(
+        migrate::run(&config, &registry, &secrets).unwrap(),
+        migrate::Migrated::default()
+    );
+    // Plugins stay disabled: the UI moves whether each integration was turned on.
+    assert!(!registry.get(JIRA, None).unwrap().enabled);
+}
+
+#[test]
+fn the_migration_never_overwrites_what_the_user_set_since() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = temp.path().to_path_buf();
+    std::fs::write(
+        config.join("connectors.json"),
+        json!({ "jira": { "sites": [{ "id": "old", "baseUrl": "https://old.atlassian.net",
+            "auth": { "type": "none" } }] } })
+        .to_string(),
+    )
+    .unwrap();
+    let secrets = MemoryStore::default();
+    secrets
+        .set("connector:jira:sites/old/auth/token", "kept")
+        .unwrap();
+    let registry = PluginRegistry::new(
+        Some(resources()),
+        temp.path().join("data"),
+        config.join("plugins.json"),
+        temp.path().join("cache"),
+        baku_core::VERSION,
+    );
+    let mut values = BTreeMap::new();
+    values.insert(
+        "sites".to_owned(),
+        json!([{ "id": "new", "baseUrl": "https://new.atlassian.net" }]),
+    );
+    registry.set_settings(JIRA, values).unwrap();
+    migrate::run(&config, &registry, &secrets).unwrap();
+    assert_eq!(
+        registry.get(JIRA, None).unwrap().settings["sites"][0]["id"],
+        "new"
+    );
+    // Not moved, so not deleted.
+    assert_eq!(
+        secrets
+            .get("connector:jira:sites/old/auth/token")
+            .unwrap()
+            .as_deref(),
+        Some("kept")
+    );
+}
+
+/// The code scanning part of `github` (issue #52), answered by a stand-in here.
+struct Alerts;
+
+impl baku_core::plugins::services::PluginService for Alerts {
+    fn name(&self) -> &'static str {
+        "github"
+    }
+    fn public(&self) -> bool {
+        false
+    }
+    fn call(&self, _: &ServiceContext, method: &str, _: Value) -> Result<Value, baku_core::Error> {
+        Ok(json!({ "codeScanning": method }))
+    }
+}
+
+#[test]
+fn github_serves_the_kit_and_the_code_scanning_of_the_codeql_plugin() {
+    let mut services = Services::with_defaults();
+    register(
+        &mut services,
+        client_config().no_proxy(),
+        Arc::new(MemoryStore::default()),
+        |_| Some(Arc::new(Alerts)),
+    );
+    let github = plugin("github", json!({}));
+    assert_eq!(
+        call(&services, &github, "github", "alerts", json!({})).unwrap(),
+        json!({ "codeScanning": "alerts" })
+    );
+    // The kit's actions, with the plugin's own accounts (none here).
+    let error = call(
+        &services,
+        &github,
+        "github",
+        "pull_requests",
+        json!({ "repo": "a/b" }),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, ErrorCode::Kit("noSite"));
+}
+
+#[test]
+fn the_code_scanning_borrows_the_accounts_of_the_github_plugin() {
+    let temp = tempfile::tempdir().unwrap();
+    let registry = PluginRegistry::new(
+        Some(resources()),
+        temp.path().join("data"),
+        temp.path().join("plugins.json"),
+        temp.path().join("cache"),
+        baku_core::VERSION,
+    );
+    assert!(github_plugin(&registry).is_none());
+    let mut values = BTreeMap::new();
+    values.insert(
+        "accounts".to_owned(),
+        json!([{ "id": "ana", "name": "ana", "server": "" }]),
+    );
+    registry.set_settings(GITHUB, values).unwrap();
+    let plugin = github_plugin(&registry).unwrap();
+    let secrets: Arc<dyn SecretStore> = Arc::new(MemoryStore::default());
+    secrets
+        .set("plugin:baku.github:accounts.ana.token", "ghp")
+        .unwrap();
+    let service = ConnectorService::new(services::Kind::GitHub, client_config(), secrets);
+    let connector = service.connector_for(&plugin).unwrap();
+    let config = connector.config().unwrap();
+    assert_eq!(config["accounts"][0]["host"], "github.com");
+    assert_eq!(config["accounts"][0]["auth"]["hasToken"], true);
 }

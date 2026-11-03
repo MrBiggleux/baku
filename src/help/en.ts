@@ -1050,7 +1050,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'GitHub code scanning' },
         {
           type: 'p',
-          text: '**CodeQL: Show the GitHub code scanning alerts** lists the open alerts of the repository (the checked-out branch, else the default branch) next to the local findings, with the account of **Settings › Integrations** or the token of the plugin’s settings. An alert can be dismissed (false positive, won’t fix, used in tests) or reopened on GitHub.',
+          text: '**CodeQL: Show the GitHub code scanning alerts** lists the open alerts of the repository (the checked-out branch, else the default branch) next to the local findings, with the account of the **GitHub** plugin (**Settings › Plugins**) or the token of the plugin’s settings. An alert can be dismissed (false positive, won’t fix, used in tests) or reopened on GitHub.',
         },
         { type: 'h', text: 'SonarQube and SonarCloud' },
         {

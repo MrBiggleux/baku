@@ -8,3 +8,5 @@ CHANGELOG.md
 docs/specification.md
 .claude
 vendor
+# Bundles of the built-in plugins (npm run plugins:build)
+src-tauri/resources/plugins/*/main.js

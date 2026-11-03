@@ -23,6 +23,7 @@ import {
 import { addedPermissions, manifestText, permissionLines, permissionText } from '../model';
 import { usePlugins } from '../store';
 import type { PluginInfo } from '../types';
+import { ListSetting } from './ListSetting';
 import './plugins.css';
 
 export function PermissionList({ info }: { info: PluginInfo }) {
@@ -216,6 +217,8 @@ function PluginSetting({ info, setting }: { info: PluginInfo; setting: SettingCo
   }, [info.manifest.id, setting.key, setting.type]);
 
   switch (setting.type) {
+    case 'list':
+      return <ListSetting info={info} setting={setting} />;
     case 'boolean':
       return (
         <Setting title={title} desc={desc}>

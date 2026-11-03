@@ -89,16 +89,24 @@ export interface CommandContribution {
   icon?: string;
 }
 
-export type SettingType = 'string' | 'url' | 'boolean' | 'number' | 'enum' | 'secret';
+export type SettingType = 'string' | 'url' | 'boolean' | 'number' | 'enum' | 'secret' | 'list';
 
 export interface SettingContribution {
   key: string;
   type: SettingType;
   title: ManifestText;
   description?: ManifestText;
-  default?: string | number | boolean;
+  default?: string | number | boolean | Record<string, unknown>[];
   /** `enum`: the choices. */
   options?: { value: string; title: ManifestText }[];
+  /**
+   * `list` (API 1.1): the fields of an item (any type but `list`), edited in Settings › Plugins.
+   * The value is an array of objects with these fields and an `id` given by Baku
+   * (`[a-z0-9][a-z0-9_-]{0,31}`). A `secret` field of item `x` is the keychain entry
+   * `<key>.x.<field>`, allowed by `<key>.*.<field>` in `permissions.secrets`; a text field is
+   * a host the user typed with `setting:<key>.<field>` in `permissions.network`.
+   */
+  fields?: SettingContribution[];
 }
 
 export interface StatusItemContribution {
@@ -121,6 +129,8 @@ export interface EditorPatternContribution {
   languages?: string[];
   hover?: boolean;
   link?: boolean;
+  /** Only the matches the plugin confirms are linked (`editor.onVerify`, API 1.1). */
+  verify?: boolean;
 }
 
 /**
@@ -138,7 +148,10 @@ export interface Permissions {
   network?: string[];
   /** The open workspace: `read`, or `write` (which includes reading). */
   workspace?: 'read' | 'write';
-  /** Names of its own keychain entries (stored as `plugin:<id>:<name>`). */
+  /**
+   * Names of its own keychain entries (stored as `plugin:<id>:<name>`), or `<list>.*.<field>`
+   * for a secret field of the items of a `list` setting.
+   */
   secrets?: string[];
   /** Core services it calls (`sarif`; connectors of the kit for built-in plugins). */
   services?: string[];

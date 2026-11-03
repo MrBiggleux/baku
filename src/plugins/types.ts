@@ -4,6 +4,7 @@
 import type {
   DeviceFlowRequest,
   FindingsBatch,
+  GitRepository,
   HttpRequest,
   HttpResponse,
   Permissions,
@@ -157,6 +158,8 @@ export interface PluginBackend {
   onEvent(listener: (event: PluginEvent) => void): () => void;
   dismissalsRead(root: string): Promise<Dismissal[]>;
   dismissalsWrite(root: string, dismissed: Dismissal[]): Promise<void>;
+  /** Branch and remotes of a workspace's Git repository (`workspace.current`, API 1.1). */
+  repository(root: string): Promise<GitRepository>;
 }
 
 /** `sarif.read` service answer. */

@@ -1053,7 +1053,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Code scanning de GitHub' },
         {
           type: 'p',
-          text: '**CodeQL : Afficher les alertes code scanning de GitHub** liste les alertes ouvertes du dépôt (la branche en cours, sinon la branche par défaut) à côté des résultats locaux, avec le compte de **Réglages › Intégrations** ou le jeton des réglages du plugin. Une alerte peut être écartée (faux positif, ne sera pas corrigé, utilisé dans les tests) ou rouverte sur GitHub.',
+          text: '**CodeQL : Afficher les alertes code scanning de GitHub** liste les alertes ouvertes du dépôt (la branche en cours, sinon la branche par défaut) à côté des résultats locaux, avec le compte du plugin **GitHub** (**Réglages › Plugins**) ou le jeton des réglages du plugin. Une alerte peut être écartée (faux positif, ne sera pas corrigé, utilisé dans les tests) ou rouverte sur GitHub.',
         },
         { type: 'h', text: 'SonarQube et SonarCloud' },
         {

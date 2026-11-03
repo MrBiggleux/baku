@@ -77,6 +77,9 @@ pub struct Plugins {
     processes: Mutex<HashMap<String, Vec<String>>>,
     cancels: Mutex<HashMap<u64, Arc<AtomicBool>>>,
     flows: Mutex<HashMap<String, DeviceFlow>>,
+    /// Configuration folder (settings of #49 moved to the built-in plugins once).
+    config_dir: PathBuf,
+    migration: std::sync::Once,
 }
 
 static NEXT_FLOW: AtomicU64 = AtomicU64::new(1);
@@ -105,15 +108,27 @@ pub fn state(app: &tauri::AppHandle) -> Plugins {
     let data = path.app_data_dir().unwrap_or_else(|_| fallback.clone());
     let config = path.app_config_dir().unwrap_or_else(|_| fallback.clone());
     let cache = path.app_cache_dir().unwrap_or(fallback);
+    let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new(SERVICE));
     let mut services = Services::with_defaults();
-    // Code scanning alerts with the account of the GitHub integration (connectors, issue #49),
-    // read only when a built-in plugin with the `github` service asks.
+    // Jira, Confluence, GitHub and webhooks of the built-in plugins (issue #56); the code
+    // scanning alerts of the CodeQL plugin (issue #52) in the same `github` service, with the
+    // account of the GitHub plugin (its `accounts` setting and keychain entries), read only
+    // when a built-in plugin with the `github` service asks.
     let handle = app.clone();
-    services.register(Arc::new(CodeScanningService::new(Arc::new(move || {
-        handle
-            .try_state::<crate::connectors::LazyConnectors>()
-            .and_then(|c| c.get().github())
-    }))));
+    crate::connectors::register(
+        &mut services,
+        crate::connectors::client_config(),
+        secrets.clone(),
+        |github| {
+            let service: Arc<dyn baku_core::plugins::services::PluginService> =
+                Arc::new(CodeScanningService::new(Arc::new(move || {
+                    let plugins = handle.try_state::<Plugins>()?;
+                    let plugin = crate::connectors::github_plugin(&plugins.registry)?;
+                    github.connector_for(&plugin).ok()
+                })));
+            Some(service)
+        },
+    );
     Plugins {
         registry: PluginRegistry::new(
             builtin,
@@ -123,11 +138,13 @@ pub fn state(app: &tauri::AppHandle) -> Plugins {
             baku_core::VERSION,
         ),
         services,
-        secrets: Arc::new(KeyringStore::new(SERVICE)),
+        secrets,
         natives: Mutex::default(),
         processes: Mutex::default(),
         cancels: Mutex::default(),
         flows: Mutex::default(),
+        config_dir: config,
+        migration: std::sync::Once::new(),
     }
 }
 
@@ -227,6 +244,25 @@ impl Plugins {
         }
     }
 
+    /// Moves the settings of the integrations of #49 to the built-in plugins, once per run
+    /// (done when their files are renamed; never on the start-up path: the list is read once
+    /// the window is idle, and it asks the keychain).
+    fn migrate(&self) {
+        self.migration.call_once(|| {
+            match crate::connectors::migrate::run(
+                &self.config_dir,
+                &self.registry,
+                self.secrets.as_ref(),
+            ) {
+                Ok(done) if done != Default::default() => {
+                    log::info!("integrations of #49 moved to the built-in plugins: {done:?}")
+                }
+                Ok(_) => {}
+                Err(e) => log::warn!("moving the integrations to the plugins failed: {e}"),
+            }
+        });
+    }
+
     /// Everything stops when Baku exits.
     pub fn stop_all(&self, processes: Option<&Processes>) {
         let ids: Vec<String> = {
@@ -251,7 +287,12 @@ pub async fn plugins_list(
     app: tauri::AppHandle,
     workspace: Option<String>,
 ) -> Result<PluginList, Error> {
-    blocking(move || Ok(app.state::<Plugins>().registry.list(workspace.as_deref()))).await
+    blocking(move || {
+        let plugins = app.state::<Plugins>();
+        plugins.migrate();
+        Ok(plugins.registry.list(workspace.as_deref()))
+    })
+    .await
 }
 
 /// Installs from a folder or a `.bakuplugin` file (replaces an installed version).
@@ -312,7 +353,15 @@ pub async fn plugins_set_settings(
     id: String,
     values: BTreeMap<String, Value>,
 ) -> Result<(), Error> {
-    blocking(move || app.state::<Plugins>().registry.set_settings(&id, values)).await
+    blocking(move || {
+        let plugins = app.state::<Plugins>();
+        // The secret fields of the `list` items removed (a site, a webhook) leave the keychain.
+        for name in plugins.registry.set_settings(&id, values)? {
+            let _ = plugins.secrets.delete(&secret_key(&id, &name));
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// Writes one of the plugin's keychain entries (a secret setting, or `secrets.set`).

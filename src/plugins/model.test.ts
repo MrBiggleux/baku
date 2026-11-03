@@ -6,9 +6,13 @@ import {
   hostAllowed,
   languageOfPath,
   manifestText,
+  newItemId,
   permissionLines,
   pluginMessages,
+  secretAllowed,
+  settingValues,
 } from './model';
+import { outputLines } from './manager';
 import { pluginMarkdownHtml } from './ui/markdownHtml';
 import type { PluginInfo } from './types';
 
@@ -69,6 +73,44 @@ describe('plugin model', () => {
     expect(hostAllowed(null, 'https://api.github.com/', settings)).toBe(false);
   });
 
+  it('reads list settings: hosts of their items, secrets of their fields (API 1.1)', () => {
+    const settings = {
+      sites: [
+        { id: 'acme', baseUrl: 'https://acme.atlassian.net' },
+        { id: 'dc', baseUrl: 'http://jira.lan:8080' },
+      ],
+    };
+    expect(settingValues(settings, 'sites.baseUrl')).toEqual([
+      'https://acme.atlassian.net',
+      'http://jira.lan:8080',
+    ]);
+    expect(settingValues(settings, 'sites.other')).toEqual([]);
+    const permissions = { network: ['setting:sites.baseUrl'], secrets: ['sites.*.token'] };
+    expect(hostAllowed(permissions, 'https://acme.atlassian.net/browse/X-1', settings)).toBe(true);
+    expect(hostAllowed(permissions, 'https://evil.dev/', settings)).toBe(false);
+    expect(secretAllowed(permissions, 'sites.acme.token')).toBe(true);
+    expect(secretAllowed(permissions, 'sites.a.b.token')).toBe(false);
+    expect(secretAllowed(permissions, 'token')).toBe(false);
+    expect(newItemId()).toMatch(/^[a-z0-9][a-z0-9_-]{0,31}$/);
+  });
+
+  it('keeps only text and the decoded fields of output lines', () => {
+    expect(
+      outputLines([
+        'plain',
+        { text: 'e', level: 'error', file: 'a.cs', line: 3, column: 'x', code: 'CS1', html: '<b>' },
+        { level: 'WARN' },
+        42,
+      ]),
+    ).toEqual([
+      { text: 'plain' },
+      { text: 'e', level: 'ERROR', file: 'a.cs', line: 3, code: 'CS1' },
+      { text: '', level: 'WARN' },
+      { text: '' },
+    ]);
+    expect(outputLines('nope')).toEqual([]);
+  });
+
   it('lists the permissions, and what an update adds', () => {
     expect(permissionLines(manifest).map((l) => l.kind)).toEqual([
       'processes',
@@ -95,5 +137,22 @@ describe('plugin model', () => {
     expect(html).not.toContain('<img');
     expect(html).not.toContain('href="javascript:');
     expect(html).toContain('href="https://example.org"');
+  });
+
+  it('renders the GitHub alerts and task lists of a plugin’s Markdown, still without raw HTML', () => {
+    const html = pluginMarkdownHtml(
+      '> [!NOTE]\n> <b>Keep</b> `pageSize`\n\n- [x] done\n- [ ] todo',
+      {
+        note: 'Note',
+        tip: 'Tip',
+        important: 'Important',
+        warning: 'Warning',
+        caution: 'Caution',
+      },
+    );
+    expect(html).toContain('class="markdown-alert markdown-alert-note"');
+    expect(html).toContain('<p class="markdown-alert-title">Note</p>');
+    expect(html).toContain('&lt;b&gt;Keep&lt;/b&gt;');
+    expect(html).toContain('task-list-item-checkbox" disabled checked');
   });
 });

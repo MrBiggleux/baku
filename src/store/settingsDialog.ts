@@ -5,10 +5,8 @@ export type SettingsSection =
   | 'appearance'
   | 'keymap'
   | 'accessibility'
-  // Plugins (issue #53).
+  // Plugins (issue #53), and the built-in Jira, Confluence, GitHub and webhooks (issue #56).
   | 'plugins'
-  // Jira, Confluence, GitHub and webhooks (issue #49).
-  | 'integrations'
   | 'about';
 
 interface SettingsDialogState {

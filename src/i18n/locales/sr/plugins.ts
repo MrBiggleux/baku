@@ -61,7 +61,12 @@ export const plugins: Messages['plugins'] = {
       sonar:
         'Pristup vašem SonarQube ili SonarCloud serveru tokenom iz njegovih podešavanja (Baku servis „sonar”)',
       github:
-        'Čitanje i izmena code scanning upozorenja repozitorijuma vašim GitHub nalogom iz Podešavanja › Integracije, ili tokenom iz njegovih podešavanja',
+        'Pristup GitHubu nalozima dodatka GitHub (Podešavanja › Dodaci): pull requestovi, issues, Actions, code scanning upozorenja; ili tokenom iz sopstvenih podešavanja',
+      jira: 'Pristup vašim Jira sajtovima tokenima iz njegovih podešavanja (Baku servis „jira”)',
+      confluence:
+        'Pristup vašim Confluence sajtovima tokenima iz njegovih podešavanja (Baku servis „confluence”)',
+      webhooks:
+        'Slanje poruka na njegove webhookove, adrese se čuvaju u privesku ključeva (Baku servis „webhooks”)',
     },
     findings: 'Objavljuje nalaze analize (panel Nalazi, editor)',
     decorations: 'Ukrašava editor (opisi, veze, niti komentara)',
@@ -95,6 +100,8 @@ export const plugins: Messages['plugins'] = {
     resolved: 'Rešeno',
     reply: 'Odgovori na nit komentara',
     open: 'Otvori {match}',
+    resolve: 'Reši ili ponovo otvori nit komentara',
+    resolveFailed: 'Nit komentara nije izmenjena',
   },
   views: {
     empty: 'Nijedan uključen dodatak ne nudi prikaz.',
@@ -102,6 +109,23 @@ export const plugins: Messages['plugins'] = {
     refresh: 'Osveži',
     failed: 'Dodatak nije mogao da da ovaj prikaz.',
     actionFailed: 'Radnja dodatka nije uspela',
+    search: 'Pretraga',
+    detail: 'Detalji',
+    show: 'Prikaz: {name}',
+  },
+  pick: {
+    filter: 'Filtriraj',
+    none: 'Nijedan izbor ne odgovara.',
+  },
+  input: {
+    ok: 'U redu',
+  },
+  list: {
+    add: 'Dodaj',
+    remove: 'Ukloni',
+    untitled: 'Nova stavka',
+    empty: 'Nema stavki.',
+    save: 'Sačuvaj',
   },
   findings: {
     noWorkspace: 'Otvorite radni prostor da biste videli nalaze analize.',

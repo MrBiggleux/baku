@@ -214,6 +214,8 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
   const links = new Map<string, Parameters<Baku['editor']['onLink']>[1]>();
   const actions = new Map<string, Parameters<Baku['findings']['onAction']>[1]>();
   const replies = new Set<Parameters<Baku['editor']['onReply']>[0]>();
+  const resolves = new Set<Parameters<Baku['editor']['onResolve']>[0]>();
+  const verifiers = new Map<string, Parameters<Baku['editor']['onVerify']>[1]>();
   const events = new Map<string, Set<(data: never) => void>>();
   const natives = new Map<string, Set<(params: unknown) => void>>();
   const settingsListeners = new Set<(values: Record<string, unknown>) => void>();
@@ -247,12 +249,20 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
       openUrl: (url) => request('window.openUrl', { url }),
       confirm: (title, message, confirmLabel) =>
         request('window.confirm', { title, message, confirmLabel }),
+      pick: (items, opts) => request('window.pick', { ...opts, items }),
+      input: (opts) => request('window.input', opts),
+      copyText: (text) => request('window.copyText', { text }),
     },
     output: {
       append: (lines, channel) =>
         note('output.append', {
           channel,
-          lines: typeof lines === 'string' ? lines.split(/\r?\n/) : lines,
+          lines:
+            typeof lines === 'string'
+              ? lines.split(/\r?\n/)
+              : Array.isArray(lines)
+                ? lines
+                : [lines],
         }),
       clear: (channel) => note('output.clear', { channel }),
       show: (channel) => note('output.show', { channel }),
@@ -298,6 +308,7 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
     views: {
       register: (view, provider) => register(views, view, provider),
       refresh: (view) => note('views.refresh', { view }),
+      reveal: (view, item) => note('views.reveal', { view, item }),
     },
     editor: {
       onHover: (pattern, handler) => register(hovers, pattern, handler),
@@ -308,6 +319,11 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
         replies.add(handler);
         return disposable(() => replies.delete(handler));
       },
+      onResolve: (handler) => {
+        resolves.add(handler);
+        return disposable(() => resolves.delete(handler));
+      },
+      onVerify: (pattern, handler) => register(verifiers, pattern, handler),
     },
     events: {
       on: (name, listener) => {
@@ -365,6 +381,10 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
         return need(views.get(p.view as string), p.view as string).data(
           p.parent as string | undefined,
           token,
+          (p.query as { choices: Record<string, string>; search: string } | undefined) ?? {
+            choices: {},
+            search: '',
+          },
         );
       case 'view.detail':
         return (await views.get(p.view as string)?.detail?.(p.item as string, token)) ?? null;
@@ -383,6 +403,14 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
       case 'comments.reply':
         for (const reply of replies) await reply(p.thread as string, p.text as string);
         return null;
+      case 'comments.resolve':
+        for (const resolve of resolves) await resolve(p.thread as string, !!p.resolved);
+        return null;
+      case 'editor.verify': {
+        const verify = verifiers.get(p.pattern as string);
+        // Without a verifier, every match is kept.
+        return verify ? await verify(p.matches as string[], token) : p.matches;
+      }
       case 'findings.action':
         return need(actions.get(p.action as string), p.action as string)(
           p.finding as never,

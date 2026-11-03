@@ -23,7 +23,7 @@ function whenIdle(run: () => void): () => void {
 }
 
 export function PluginsHost() {
-  const open = usePluginDialogs((s) => !!(s.approval || s.device || s.reply));
+  const open = usePluginDialogs((s) => !!(s.approval || s.device || s.reply || s.pick || s.input));
   useEffect(() => {
     return whenIdle(() => {
       void import('./manager').then((m) => m.startPluginHost());

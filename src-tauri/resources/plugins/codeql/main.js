@@ -7,7 +7,7 @@
 // - The CLI runs through `processes.run` (the `processes` permission, the Output panel, Stop,
 //   kill tree), the SARIF is read by the core's `sarif` service (rules, code flows).
 // - GitHub code scanning alerts come from the core's `github` service (the kit's connector,
-//   with the account of the GitHub integration or the plugin's own token).
+//   with the account of the GitHub plugin or the plugin's own token).
 //
 // Worker module without imports: `definePlugin` is a global of the worker.
 

@@ -14,6 +14,7 @@ import {
   usePluginDialogs,
   usePlugins,
 } from '../plugins/store';
+import { notify } from '../store/toasts';
 import { useWorkspace } from '../store/workspace';
 import { monaco } from './monaco';
 import '../plugins/ui/editor.css';
@@ -213,6 +214,34 @@ monaco.editor.addEditorAction({
   },
 });
 
+// Resolve (or reopen) the thread of the cursor's line (API 1.1, `canResolve`).
+monaco.editor.addEditorAction({
+  id: 'baku.plugins.resolveThread',
+  label: t('plugins.editor.resolve'),
+  contextMenuGroupId: '9_plugins',
+  run: async (editor) => {
+    const model = editor.getModel();
+    const doc = model && docOf(model);
+    const line = editor.getPosition()?.lineNumber;
+    if (!doc || !line) return;
+    const found = threadsOf(doc.path).find(
+      ({ thread }) =>
+        thread.canResolve && line >= thread.line && line <= (thread.endLine ?? thread.line),
+    );
+    if (!found) return;
+    const manager = await import('../plugins/manager');
+    await manager
+      .pluginRequest(found.pluginId, 'onCommand:resolve', (r) =>
+        r.request(
+          'comments.resolve',
+          { thread: found.thread.id, resolved: !found.thread.resolved },
+          { timeoutMs: 0 },
+        ),
+      )
+      .catch((e) => notify.error(t('plugins.editor.resolveFailed'), e));
+  },
+});
+
 /* ── Editor patterns (issue keys…) ───────────────────────────────────────── */
 
 interface Pattern {
@@ -222,6 +251,7 @@ interface Pattern {
   languages: string[] | null;
   hover: boolean;
   link: boolean;
+  verify: boolean;
 }
 
 let patterns: Pattern[] = [];
@@ -240,6 +270,7 @@ function syncPatterns() {
           languages: p.languages?.length && !p.languages.includes('*') ? p.languages : null,
           hover: !!p.hover,
           link: !!p.link,
+          verify: !!p.verify,
         });
       } catch {
         // An invalid expression is ignored (the manifest's author sees no links).
@@ -279,8 +310,11 @@ interface PatternLink extends monaco.languages.ILink {
   match: string;
 }
 
+/** Distinct matches asked to a plugin per document at most (`verify`). */
+const MAX_VERIFIED = 200;
+
 monaco.languages.registerLinkProvider('*', {
-  provideLinks(model) {
+  async provideLinks(model, token) {
     const links: PatternLink[] = [];
     const usable = patterns.filter((p) => p.link && applies(p, model));
     if (!usable.length || !docOf(model)) return { links };
@@ -296,6 +330,25 @@ monaco.languages.registerLinkProvider('*', {
             pattern: pattern.id,
             match: m[0],
           });
+    }
+    // Patterns with `verify`: one request per pattern for the distinct matches; only those
+    // the plugin confirms stay links (the issue keys that exist).
+    for (const pattern of usable.filter((p) => p.verify)) {
+      const own = (l: PatternLink) => l.pluginId === pattern.pluginId && l.pattern === pattern.id;
+      const matches = [...new Set(links.filter(own).map((l) => l.match))].slice(0, MAX_VERIFIED);
+      if (!matches.length) continue;
+      const controller = new AbortController();
+      token.onCancellationRequested(() => controller.abort());
+      const real = await ask(pattern.pluginId, (r) =>
+        r.request(
+          'editor.verify',
+          { pattern: pattern.id, matches },
+          { timeoutMs: 10_000, signal: controller.signal },
+        ),
+      ).catch(() => []);
+      const kept = new Set(Array.isArray(real) ? real : []);
+      for (let i = links.length - 1; i >= 0; i--)
+        if (own(links[i]) && !kept.has(links[i].match)) links.splice(i, 1);
     }
     return { links };
   },

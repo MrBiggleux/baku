@@ -164,7 +164,7 @@
                 "$ref": "#/$defs/id"
               },
               "type": {
-                "enum": ["string", "url", "boolean", "number", "enum", "secret"]
+                "enum": ["string", "url", "boolean", "number", "enum", "secret", "list"]
               },
               "title": {
                 "$ref": "#/$defs/text"
@@ -173,7 +173,7 @@
                 "$ref": "#/$defs/text"
               },
               "default": {
-                "type": ["string", "number", "boolean"]
+                "type": ["string", "number", "boolean", "array"]
               },
               "options": {
                 "type": "array",
@@ -186,6 +186,50 @@
                     },
                     "title": {
                       "$ref": "#/$defs/text"
+                    }
+                  }
+                }
+              },
+              "fields": {
+                "type": "array",
+                "description": "`list` settings: the fields of an item (Baku adds its `id`). A `secret` field of item `x` is the keychain entry `<key>.x.<field>`.",
+                "items": {
+                  "type": "object",
+                  "required": ["key", "type", "title"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "$ref": "#/$defs/id",
+                      "not": {
+                        "const": "id"
+                      }
+                    },
+                    "type": {
+                      "enum": ["string", "url", "boolean", "number", "enum", "secret"]
+                    },
+                    "title": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "description": {
+                      "$ref": "#/$defs/text"
+                    },
+                    "default": {
+                      "type": ["string", "number", "boolean", "array"]
+                    },
+                    "options": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["value", "title"],
+                        "properties": {
+                          "value": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "$ref": "#/$defs/text"
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -277,6 +321,10 @@
               },
               "link": {
                 "type": "boolean"
+              },
+              "verify": {
+                "type": "boolean",
+                "description": "Baku asks the plugin which matches of a document are real (`editor.onVerify`) and links only those."
               }
             }
           }
@@ -329,7 +377,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}(\\.\\*\\.[a-z0-9][a-z0-9._-]{0,63})?$"
           }
         },
         "services": {

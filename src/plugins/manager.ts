@@ -13,6 +13,9 @@ import type {
   EventName,
   FindingsBatch,
   HttpRequest,
+  InputOptions,
+  OutputLine,
+  PickItem,
   PluginError,
   ProcessRequest,
   ProcessResult,
@@ -44,8 +47,9 @@ import {
   pluginMessages,
   pluginName,
 } from './model';
+import { migrateIntegrations } from './migrate';
 import { asPluginError, browserWorker, PluginRuntime, type WorkerFactory } from './runtime';
-import { useEditorContributions, usePluginDialogs, usePlugins } from './store';
+import { askInput, askPick, useEditorContributions, usePluginDialogs, usePlugins } from './store';
 import type { PluginCall, PluginInfo } from './types';
 
 interface Entry {
@@ -189,18 +193,47 @@ export async function runPluginCommand(id: string, command: string, args?: unkno
   }
 }
 
-/** Sends a Baku event to the plugins that follow it (activating those waiting for it). */
+/**
+ * Sends a Baku event to the plugins that follow it (activating those waiting for it). The path
+ * of the workspace (`workspacePath`) only reaches a plugin with the `workspace` permission.
+ */
 export function dispatchEvent<E extends EventName>(name: E, data: EventMap[E]) {
   for (const info of usePlugins.getState().list.plugins) {
     if (!info.active) continue;
     const id = info.manifest.id;
+    const own =
+      'workspacePath' in data && !info.approved?.workspace
+        ? { ...data, workspacePath: null }
+        : data;
     const entry = entries.get(id);
-    if (entry?.events.has(name)) entry.runtime.notify('event', { name, data });
+    if (entry?.events.has(name)) entry.runtime.notify('event', { name, data: own });
     else if (activatedBy(info.manifest, `onEvent:${name}`))
       void ensureActive(id, `onEvent:${name}`).then((e) =>
-        e?.runtime.notify('event', { name, data }),
+        e?.runtime.notify('event', { name, data: own }),
       );
   }
+}
+
+/** Lines of `output.append`: text, or the decoded fields of a line (API 1.1), nothing else. */
+export function outputLines(lines: unknown): OutputLine[] {
+  if (!Array.isArray(lines)) return [];
+  const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  const number = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  return lines.slice(0, 100_000).map((line): OutputLine => {
+    if (typeof line === 'string') return { text: line };
+    const l = (line ?? {}) as Record<string, unknown>;
+    const out: OutputLine = { text: text(l.text) ?? '' };
+    const level = text(l.level);
+    if (level) out.level = level.toUpperCase();
+    const file = text(l.file);
+    if (file) {
+      out.file = file;
+      if (number(l.line)) out.line = number(l.line);
+      if (number(l.column)) out.column = number(l.column);
+    }
+    if (text(l.code)) out.code = text(l.code);
+    return out;
+  });
 }
 
 /* ── Output ──────────────────────────────────────────────────────────────── */
@@ -213,17 +246,12 @@ function outputChannel(info: PluginInfo, channel?: string) {
   return { key: channelKey(info.manifest.id, id), label };
 }
 
-function log(id: string, lines: string[], channel?: string) {
+function log(id: string, lines: (string | OutputLine)[], channel?: string) {
   const info = infoOf(id);
   const tab = activeTab();
   if (!info || !tab) return;
   const { key, label } = outputChannel(info, channel);
-  useOutput.getState().append(
-    tab.id,
-    key,
-    label,
-    lines.map((text) => ({ text })),
-  );
+  useOutput.getState().append(tab.id, key, label, outputLines(lines));
 }
 
 /* ── Router: requests and notifications of a worker ──────────────────────── */
@@ -240,7 +268,7 @@ function note(entry: Entry, method: string, params: unknown) {
   const tab = activeTab();
   switch (method) {
     case 'output.append':
-      log(id, (p.lines as string[]) ?? [], p.channel as string | undefined);
+      log(id, outputLines(p.lines), p.channel as string | undefined);
       break;
     case 'output.clear':
       if (tab) useOutput.getState().clear(tab.id, outputChannel(info, p.channel as string).key);
@@ -259,6 +287,12 @@ function note(entry: Entry, method: string, params: unknown) {
     }
     case 'views.refresh':
       usePlugins.getState().bumpView(id, p.view as string);
+      break;
+    case 'views.reveal':
+      if (info.manifest.contributes?.views?.some((v) => v.id === p.view)) {
+        usePlugins.getState().revealItem(id, String(p.view), String(p.item ?? ''));
+        useLayout.getState().show('pluginViews');
+      }
       break;
     case 'editor.decorations':
       if (info.approved?.decorations)
@@ -317,6 +351,37 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
         message: p.message as string | undefined,
         confirmLabel: String(p.confirmLabel ?? t('common.confirm')),
       });
+    case 'window.pick': {
+      const items = (Array.isArray(p.items) ? (p.items as PickItem[]) : [])
+        .slice(0, 5000)
+        .map((item) => ({
+          id: String(item.id),
+          label: String(item.label ?? item.id),
+          ...(item.description ? { description: String(item.description) } : {}),
+        }));
+      const dismiss = () => usePluginDialogs.getState().pick?.resolve(null);
+      signal.addEventListener('abort', dismiss, { once: true });
+      return askPick(id, items, {
+        title: t('plugins.prefixed', { name, text: String(p.title ?? '') }),
+        placeholder: p.placeholder as string | undefined,
+      }).finally(() => signal.removeEventListener('abort', dismiss));
+    }
+    case 'window.input': {
+      const options = p as unknown as InputOptions;
+      const dismiss = () => usePluginDialogs.getState().input?.resolve(null);
+      signal.addEventListener('abort', dismiss, { once: true });
+      return askInput(id, {
+        title: t('plugins.prefixed', { name, text: String(options.title ?? '') }),
+        prompt: options.prompt,
+        value: options.value,
+        placeholder: options.placeholder,
+        multiline: !!options.multiline,
+        confirmLabel: options.confirmLabel,
+      }).finally(() => signal.removeEventListener('abort', dismiss));
+    }
+    case 'window.copyText':
+      await navigator.clipboard?.writeText(String(p.text ?? ''));
+      return null;
     case 'secrets.has':
       return backend.plugins.secretHas(id, String(p.name));
     case 'secrets.set':
@@ -359,11 +424,16 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
     case 'workspace.current': {
       const workspace = activeTab()?.workspace;
       if (!workspace) return null;
+      const allowed = !!info.approved?.workspace;
       return {
         name: workspace.name,
         kind: workspace.kind,
-        root: info.approved?.workspace ? workspace.root : null,
+        root: allowed ? workspace.root : null,
+        path: allowed ? workspace.path : null,
         cacheDir: await backend.plugins.cacheDir(call),
+        repository: allowed
+          ? await backend.plugins.repository(workspace.root).catch(() => null)
+          : null,
       };
     }
     case 'workspace.readFile':
@@ -516,18 +586,32 @@ function syncCommands() {
   if (signature === registered) return;
   registered = signature;
   unregister?.();
-  const commands: Command[] = plugins.flatMap((info) =>
-    (info.manifest.contributes?.commands ?? []).map((c) => ({
+  const commands: Command[] = plugins.flatMap((info) => [
+    ...(info.manifest.contributes?.commands ?? []).map((c) => ({
       id: commandId(info.manifest.id, c.id),
-      label: (tr) =>
+      label: (tr: typeof t) =>
         tr('plugins.prefixed', {
           name: pluginName(info, language()),
           text: manifestText(info, c.title, language()),
         }),
-      group: (tr) => tr('plugins.group'),
+      group: (tr: typeof t) => tr('plugins.group'),
       run: () => runPluginCommand(info.manifest.id, c.id),
     })),
-  );
+    // Each view of the plugin: shown in the Plugin views panel.
+    ...(info.manifest.contributes?.views ?? []).map((v) => ({
+      id: commandId(info.manifest.id, `view:${v.id}`),
+      label: (tr: typeof t) =>
+        tr('plugins.views.show', {
+          name: `${pluginName(info, language())} · ${manifestText(info, v.title, language())}`,
+        }),
+      group: (tr: typeof t) => tr('plugins.group'),
+      run: () => {
+        usePlugins.getState().revealItem(info.manifest.id, v.id, '');
+        useLayout.getState().show('pluginViews');
+        trigger(`onView:${v.id}`);
+      },
+    })),
+  ]);
   unregister = commands.length ? registerCommands(...commands) : null;
 }
 
@@ -557,8 +641,13 @@ async function workspaceActivation(root: string) {
   for (const pattern of found) trigger(`workspaceContains:${pattern}`);
 }
 
+let migration: Promise<boolean> | null = null;
+
 /** Reads the plugins of the active workspace, then applies them. */
 export async function refresh() {
+  // The integrations of #49 turned on become enabled built-in plugins (once).
+  migration ??= migrateIntegrations();
+  await migration;
   const workspace = activeTab()?.workspace ?? null;
   await usePlugins.getState().load(workspace?.path ?? null);
   syncCommands();
@@ -606,14 +695,17 @@ export function startPluginHost() {
       }
     }
   });
-  const workspaceName = (tabId: string) =>
-    useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace?.name ?? '';
+  const workspaceOf = (tabId: string) =>
+    useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
+  const workspaceName = (tabId: string) => workspaceOf(tabId)?.name ?? '';
+  const pathOf = (tabId: string) => workspaceOf(tabId)?.path ?? null;
   useBuild.subscribe((state, previous) => {
     for (const [tabId, build] of Object.entries(state.tabs)) {
       const result = build.result;
       if (result && result !== previous.tabs[tabId]?.result)
         dispatchEvent('build.finished', {
           workspace: workspaceName(tabId),
+          workspacePath: pathOf(tabId),
           action: result.action,
           target: result.target,
           status: result.status,
@@ -627,7 +719,11 @@ export function startPluginHost() {
     for (const [tabId, tests] of Object.entries(state.tabs)) {
       const last = tests.last;
       if (last && last !== previous.tabs[tabId]?.last)
-        dispatchEvent('tests.finished', { workspace: workspaceName(tabId), ...last });
+        dispatchEvent('tests.finished', {
+          workspace: workspaceName(tabId),
+          workspacePath: pathOf(tabId),
+          ...last,
+        });
     }
   });
   useDebug.subscribe((state, previous) => {
@@ -636,6 +732,7 @@ export function startPluginHost() {
         if (!state.tabs[tabId]?.sessions.some((s) => s.id === session.id) && !session.parentId)
           dispatchEvent('debug.finished', {
             workspace: workspaceName(tabId),
+            workspacePath: pathOf(tabId),
             name: session.name,
             target: session.target,
           });
@@ -648,6 +745,7 @@ export function startPluginHost() {
         if (before?.status === 'running' && channel.status !== 'running')
           dispatchEvent('task.finished', {
             workspace: workspaceName(tabId),
+            workspacePath: pathOf(tabId),
             label: channel.label,
             exitCode: channel.exit?.code ?? null,
           });

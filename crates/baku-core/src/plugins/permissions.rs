@@ -12,7 +12,7 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::manifest::{is_local_id, Contributions, SettingType};
+use super::manifest::{is_item_id, is_local_id, Contributions, SettingType};
 use crate::{Error, ErrorCode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -68,6 +68,48 @@ pub fn secret_key(plugin: &str, name: &str) -> String {
     format!("plugin:{plugin}:{name}")
 }
 
+/// A secret entry of `permissions.secrets`: a name, or `<list>.*.<field>` for the secret field
+/// of every item of a `list` setting (`sites.*.token`).
+pub fn is_secret_entry(entry: &str) -> bool {
+    match entry.split_once(".*.") {
+        Some((list, field)) => {
+            is_secret_name(list) && is_secret_name(field) && !field.contains('*')
+        }
+        None => is_secret_name(entry),
+    }
+}
+
+/// `name` is the entry, or one of its items when the entry is `<list>.*.<field>`.
+fn secret_matches(entry: &str, name: &str) -> bool {
+    match entry.split_once(".*.") {
+        Some((list, field)) => name
+            .strip_prefix(list)
+            .and_then(|rest| rest.strip_prefix('.'))
+            .and_then(|rest| rest.strip_suffix(field))
+            .and_then(|rest| rest.strip_suffix('.'))
+            .is_some_and(is_item_id),
+        None => entry == name,
+    }
+}
+
+/// Values of `setting:<key>`: the setting itself, or the field of every item of a `list`
+/// setting when the key is `<list>.<field>`.
+pub fn setting_values<'a>(settings: &'a BTreeMap<String, Value>, key: &str) -> Vec<&'a str> {
+    if let Some(value) = settings.get(key) {
+        return value.as_str().into_iter().collect();
+    }
+    let Some((list, field)) = key.split_once('.') else {
+        return Vec::new();
+    };
+    settings
+        .get(list)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|item| item.get(field).and_then(Value::as_str))
+        .collect()
+}
+
 /// A secret name: `[a-z0-9][a-z0-9._-]{0,63}`.
 pub fn is_secret_name(name: &str) -> bool {
     !name.is_empty()
@@ -120,12 +162,25 @@ pub struct HostGrant {
 impl Permissions {
     /// Rules of the entries; settings named by `setting:<key>` must exist with a text type.
     pub fn validate(&self, contributes: &Contributions) -> Result<(), Error> {
-        let text_setting = |key: &str| {
+        let text = |kind: SettingType| matches!(kind, SettingType::String | SettingType::Url);
+        // `key`, or `<list>.<field>` (`secret` fields too for hosts: the address of a webhook
+        // is a credential, still typed by the user).
+        let setting = |key: &str, secret: bool| {
             contributes
                 .settings
                 .iter()
-                .any(|s| s.key == key && matches!(s.kind, SettingType::String | SettingType::Url))
+                .any(|s| s.key == key && text(s.kind))
+                || key.split_once('.').is_some_and(|(list, field)| {
+                    contributes.settings.iter().any(|s| {
+                        s.key == list
+                            && s.kind == SettingType::List
+                            && s.field(field).is_some_and(|f| {
+                                text(f.kind) || (secret && f.kind == SettingType::Secret)
+                            })
+                    })
+                })
         };
+        let text_setting = |key: &str| setting(key, false);
         for program in &self.processes {
             let ok = match program.strip_prefix("setting:") {
                 Some(key) => text_setting(key),
@@ -137,7 +192,7 @@ impl Permissions {
         }
         for host in &self.network {
             let ok = match host.strip_prefix("setting:") {
-                Some(key) => text_setting(key),
+                Some(key) => setting(key, true),
                 None => is_host_pattern(host),
             };
             if !ok {
@@ -145,7 +200,7 @@ impl Permissions {
             }
         }
         for name in &self.secrets {
-            if !is_secret_name(name) {
+            if !is_secret_entry(name) {
                 return Err(invalid("permissions.secrets", name));
             }
         }
@@ -161,6 +216,15 @@ impl Permissions {
                     &format!("settings.{}", setting.key),
                     "a secret setting needs its key in `permissions.secrets`",
                 ));
+            }
+            for field in &setting.fields {
+                let entry = format!("{}.*.{}", setting.key, field.key);
+                if field.kind == SettingType::Secret && !self.secrets.contains(&entry) {
+                    return Err(invalid(
+                        &format!("settings.{}.{}", setting.key, field.key),
+                        format!("a secret field needs `{entry}` in `permissions.secrets`"),
+                    ));
+                }
             }
         }
         Ok(())
@@ -243,19 +307,18 @@ impl Permissions {
         let port = parsed.port_or_known_default();
         for entry in &self.network {
             if let Some(key) = entry.strip_prefix("setting:") {
-                let Some(typed) = settings
-                    .get(key)
-                    .and_then(Value::as_str)
-                    .and_then(|v| Url::parse(v.trim()).ok())
-                else {
-                    continue;
-                };
-                if typed.host_str().map(str::to_ascii_lowercase).as_deref() == Some(host.as_str())
-                    && typed.port_or_known_default() == port
-                {
-                    return Ok(HostGrant {
-                        local_network: true,
-                    });
+                let typed = setting_values(settings, key)
+                    .into_iter()
+                    .filter_map(|v| Url::parse(v.trim()).ok());
+                for typed in typed {
+                    if typed.host_str().map(str::to_ascii_lowercase).as_deref()
+                        == Some(host.as_str())
+                        && typed.port_or_known_default() == port
+                    {
+                        return Ok(HostGrant {
+                            local_network: true,
+                        });
+                    }
                 }
                 continue;
             }
@@ -281,7 +344,7 @@ impl Permissions {
 
     /// Keychain key of one of the plugin's secrets.
     pub fn check_secret(&self, plugin: &str, name: &str) -> Result<String, Error> {
-        if is_secret_name(name) && self.secrets.iter().any(|s| s == name) {
+        if is_secret_name(name) && self.secrets.iter().any(|s| secret_matches(s, name)) {
             Ok(secret_key(plugin, name))
         } else {
             Err(denied(name, "secrets"))
@@ -413,6 +476,67 @@ mod tests {
         );
         assert!(p.check_secret("acme.lint", "other").is_err());
         assert!(p.check_secret("acme.lint", "../token").is_err());
+    }
+
+    #[test]
+    fn list_settings_grant_the_hosts_and_secrets_of_their_items() {
+        let p = Permissions {
+            network: vec!["setting:sites.baseUrl".into()],
+            secrets: vec!["sites.*.token".into()],
+            ..Permissions::default()
+        };
+        let mut s = BTreeMap::new();
+        s.insert(
+            "sites".into(),
+            json!([
+                { "id": "acme", "baseUrl": "https://acme.atlassian.net" },
+                { "id": "dc", "baseUrl": "http://jira.lan:8080/" },
+            ]),
+        );
+        assert!(p
+            .check_url("https://acme.atlassian.net/rest/api", &s)
+            .is_ok());
+        assert_eq!(
+            p.check_url("http://jira.lan:8080/rest", &s).unwrap(),
+            HostGrant {
+                local_network: true
+            }
+        );
+        assert!(p.check_url("https://other.atlassian.net/", &s).is_err());
+        assert_eq!(
+            p.check_secret("baku.jira", "sites.acme.token").unwrap(),
+            "plugin:baku.jira:sites.acme.token"
+        );
+        assert!(p.check_secret("baku.jira", "sites.token").is_err());
+        assert!(p.check_secret("baku.jira", "sites.a.b.token").is_err());
+        assert!(p.check_secret("baku.jira", "sites.acme.other").is_err());
+        assert!(is_secret_entry("sites.*.token"));
+        assert!(!is_secret_entry("sites.*.*"));
+        assert!(!is_secret_entry("*.token"));
+    }
+
+    #[test]
+    fn a_secret_field_needs_its_entry() {
+        let contributes: Contributions = serde_json::from_value(json!({
+            "settings": [{ "key": "hooks", "type": "list", "title": "Hooks", "fields": [
+                { "key": "name", "type": "string", "title": "Name" },
+                { "key": "url", "type": "secret", "title": "Address" },
+            ]}],
+        }))
+        .unwrap();
+        let mut p = Permissions {
+            network: vec!["setting:hooks.url".into()],
+            ..Permissions::default()
+        };
+        assert_eq!(
+            p.validate(&contributes).unwrap_err().subject.as_deref(),
+            Some("settings.hooks.url")
+        );
+        p.secrets.push("hooks.*.url".into());
+        assert!(p.validate(&contributes).is_ok());
+        // A field that is not text grants no host.
+        p.network = vec!["setting:hooks.name2".into()];
+        assert!(p.validate(&contributes).is_err());
     }
 
     #[test]

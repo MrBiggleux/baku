@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::manifest::{Manifest, SettingType, MANIFEST_FILE};
+use super::manifest::{is_item_id, Manifest, SettingContribution, SettingType, MANIFEST_FILE};
 use super::permissions::Permissions;
 use crate::{Error, ErrorCode};
 
@@ -132,6 +132,49 @@ pub struct PluginRegistry {
 
 fn io(subject: &Path) -> impl Fn(std::io::Error) -> Error + '_ {
     move |e| Error::from(e).subject(subject.display().to_string())
+}
+
+/// A value of the setting's type (secrets are never values: they go to the keychain).
+fn value_fits(setting: &SettingContribution, value: &Value) -> bool {
+    match setting.kind {
+        SettingType::Boolean => value.is_boolean(),
+        SettingType::Number => value.is_number(),
+        SettingType::Secret => false,
+        SettingType::Enum => setting
+            .options
+            .iter()
+            .any(|o| value.as_str() == Some(&o.value)),
+        SettingType::String => value.is_string(),
+        SettingType::Url => value
+            .as_str()
+            .is_some_and(|v| v.is_empty() || v.starts_with("https://") || v.starts_with("http://")),
+        // Objects with a unique `id` and declared fields only (an empty or `null` field is
+        // unset).
+        SettingType::List => {
+            let Some(items) = value.as_array() else {
+                return false;
+            };
+            let mut seen = std::collections::HashSet::new();
+            items.len() <= 100
+                && items.iter().all(|item| {
+                    let Some(object) = item.as_object() else {
+                        return false;
+                    };
+                    object
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .is_some_and(|id| is_item_id(id) && seen.insert(id.to_owned()))
+                        && object.iter().all(|(key, v)| {
+                            key == "id"
+                                || setting.field(key).is_some_and(|f| {
+                                    v.is_null()
+                                        || (f.kind == SettingType::Secret && v.as_str() == Some(""))
+                                        || value_fits(f, v)
+                                })
+                        })
+                })
+        }
+    }
 }
 
 impl PluginRegistry {
@@ -412,32 +455,45 @@ impl PluginRegistry {
 
     /// Saves settings of a plugin: declared keys only, of their type; secrets never (they go to
     /// the keychain). Only the user changes them (Settings › Plugins): a plugin reads them.
-    pub fn set_settings(&self, id: &str, values: BTreeMap<String, Value>) -> Result<(), Error> {
+    /// Saves settings typed by the user (`null` removes one). Returns the keychain names of the
+    /// secret fields of the `list` items that were removed, for the caller to delete.
+    pub fn set_settings(
+        &self,
+        id: &str,
+        values: BTreeMap<String, Value>,
+    ) -> Result<Vec<String>, Error> {
         let (manifest, _, _) = self.find(id)?;
+        let mut orphans = Vec::new();
+        let previous = self.with_state(|state| state.plugins.get(id).map(|p| p.settings.clone()));
         for (key, value) in &values {
             let setting = manifest.setting(key).ok_or_else(|| {
                 Error::new(ErrorCode::PluginInvalid)
                     .subject(format!("settings.{key}"))
                     .detail("unknown setting")
             })?;
-            let fits = value.is_null()
-                || match setting.kind {
-                    SettingType::Boolean => value.is_boolean(),
-                    SettingType::Number => value.is_number(),
-                    SettingType::Secret => false,
-                    SettingType::Enum => setting
-                        .options
-                        .iter()
-                        .any(|o| value.as_str() == Some(&o.value)),
-                    SettingType::String => value.is_string(),
-                    SettingType::Url => value.as_str().is_some_and(|v| {
-                        v.is_empty() || v.starts_with("https://") || v.starts_with("http://")
-                    }),
-                };
-            if !fits {
+            if !value.is_null() && !value_fits(setting, value) {
                 return Err(Error::new(ErrorCode::PluginInvalid)
                     .subject(format!("settings.{key}"))
                     .detail("value of the wrong type"));
+            }
+            if setting.kind == SettingType::List {
+                let ids = |v: Option<&Value>| -> Vec<String> {
+                    v.and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|item| item["id"].as_str().map(str::to_owned))
+                        .collect()
+                };
+                let kept = ids(Some(value));
+                for old in ids(previous.as_ref().and_then(|p| p.get(key))) {
+                    if !kept.contains(&old) {
+                        for field in &setting.fields {
+                            if field.kind == SettingType::Secret {
+                                orphans.push(format!("{key}.{old}.{}", field.key));
+                            }
+                        }
+                    }
+                }
             }
         }
         self.update(|state| {
@@ -449,7 +505,8 @@ impl PluginRegistry {
                     own.settings.insert(key, value);
                 }
             }
-        })
+        })?;
+        Ok(orphans)
     }
 
     /// Source of the entry module, for the worker (only an active plugin's).
@@ -787,6 +844,50 @@ pub(crate) mod tests {
         let mut values = BTreeMap::new();
         values.insert("other".to_owned(), json!("x"));
         assert!(f.registry.set_settings("baku.sample", values).is_err());
+    }
+
+    #[test]
+    fn list_settings_are_checked_and_removed_items_give_their_secrets_back() {
+        let f = fixture();
+        let mut manifest = hello("baku.sites", &[]);
+        manifest["contributes"]["settings"] = json!([{
+            "key": "sites", "type": "list", "title": "Sites", "fields": [
+                { "key": "baseUrl", "type": "url", "title": "Address" },
+                { "key": "token", "type": "secret", "title": "Token" },
+                { "key": "local", "type": "boolean", "title": "Local" },
+            ],
+        }]);
+        manifest["permissions"] = json!({
+            "network": ["setting:sites.baseUrl"],
+            "secrets": ["sites.*.token"],
+        });
+        write_plugin(&f.builtin.join("baku.sites"), &manifest);
+        let set = |value: Value| {
+            let mut values = BTreeMap::new();
+            values.insert("sites".to_owned(), value);
+            f.registry.set_settings("baku.sites", values)
+        };
+        let two = json!([
+            { "id": "acme", "baseUrl": "https://acme.atlassian.net", "local": false, "token": "" },
+            { "id": "dc", "baseUrl": "http://jira.lan:8080" },
+        ]);
+        assert_eq!(set(two).unwrap(), Vec::<String>::new());
+        // Removing an item gives the keychain names of its secret fields.
+        assert_eq!(
+            set(json!([{ "id": "dc", "baseUrl": "http://jira.lan:8080" }])).unwrap(),
+            ["sites.acme.token"]
+        );
+        // A secret value, an unknown field, a bad id, twice the same id, a wrong type.
+        for bad in [
+            json!([{ "id": "a", "token": "secret" }]),
+            json!([{ "id": "a", "other": 1 }]),
+            json!([{ "id": "A" }]),
+            json!([{ "id": "a" }, { "id": "a" }]),
+            json!([{ "id": "a", "local": "yes" }]),
+            json!({ "id": "a" }),
+        ] {
+            assert!(set(bad).is_err());
+        }
     }
 
     #[test]

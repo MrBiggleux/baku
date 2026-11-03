@@ -182,6 +182,16 @@ mod tests {
     }
 
     #[test]
+    fn passes_the_codes_of_the_kit_as_they_are() {
+        let error = Error::new(ErrorCode::Kit("issueNotFound")).subject("SHOP-1");
+        let json = serde_json::to_value(&error).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "code": "issueNotFound", "subject": "SHOP-1" })
+        );
+    }
+
+    #[test]
     fn maps_io_errors() {
         let io = std::io::Error::new(std::io::ErrorKind::NotFound, "missing");
         let error = Error::from(io);

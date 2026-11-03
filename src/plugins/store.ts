@@ -3,7 +3,15 @@
 // editor decorations and comment threads, the device-flow dialog). The workers themselves are
 // in manager.ts, loaded after start-up.
 import { create } from 'zustand';
-import type { CommentThread, Decoration, PluginError, StatusItem } from '@baku/plugin-api';
+import type {
+  CommentThread,
+  Decoration,
+  InputOptions,
+  PickItem,
+  PickOptions,
+  PluginError,
+  StatusItem,
+} from '@baku/plugin-api';
 import { backend } from '../lib/backend';
 import type { DeviceStart, PluginInfo, PluginList } from './types';
 
@@ -26,12 +34,15 @@ interface PluginsState {
   status: Record<string, StatusItem & { pluginId: string }>;
   /** Incremented when a plugin asks to refresh a view, by `<plugin id>\n<view id>`. */
   viewVersions: Record<string, number>;
+  /** A view to show with one of its items selected (`views.reveal`, API 1.1). */
+  reveal: { pluginId: string; view: string; item: string; n: number } | null;
   load(workspace: string | null): Promise<void>;
   /** Replaces one plugin of the list (after enabling, installing…). */
   put(info: PluginInfo): void;
   setRuntime(id: string, info: PluginRuntimeInfo): void;
   setStatus(pluginId: string, itemId: string, item: StatusItem | null): void;
   bumpView(pluginId: string, viewId: string): void;
+  revealItem(pluginId: string, view: string, item: string): void;
   /** Forgets what a stopped plugin contributed at run time. */
   forget(pluginId: string): void;
 }
@@ -43,6 +54,7 @@ export const usePlugins = create<PluginsState>()((set, get) => ({
   runtime: {},
   status: {},
   viewVersions: {},
+  reveal: null,
   async load(workspace) {
     const list = await backend.plugins.list(workspace);
     set({ list, loaded: true, workspace });
@@ -68,6 +80,8 @@ export const usePlugins = create<PluginsState>()((set, get) => ({
       const key = `${pluginId}\n${viewId}`;
       return { viewVersions: { ...s.viewVersions, [key]: (s.viewVersions[key] ?? 0) + 1 } };
     }),
+  revealItem: (pluginId, view, item) =>
+    set((s) => ({ reveal: { pluginId, view, item, n: (s.reveal?.n ?? 0) + 1 } })),
   forget: (pluginId) =>
     set((s) => ({
       status: Object.fromEntries(
@@ -116,13 +130,60 @@ interface PluginDialogs {
     cancel(): void;
   } | null;
   reply: { pluginId: string; thread: CommentThread } | null;
+  /** `window.pick` of a plugin (API 1.1). */
+  pick:
+    | (PickOptions & { pluginId: string; items: PickItem[]; resolve(id: string | null): void })
+    | null;
+  /** `window.input` of a plugin (API 1.1). */
+  input: (InputOptions & { pluginId: string; resolve(text: string | null): void }) | null;
 }
 
 export const usePluginDialogs = create<PluginDialogs>()(() => ({
   approval: null,
   device: null,
   reply: null,
+  pick: null,
+  input: null,
 }));
+
+/** Shows a plugin's `window.pick` (one at a time: a new one dismisses the previous). */
+export function askPick(
+  pluginId: string,
+  items: PickItem[],
+  options: PickOptions,
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    usePluginDialogs.getState().pick?.resolve(null);
+    usePluginDialogs.setState({
+      pick: {
+        ...options,
+        pluginId,
+        items,
+        resolve: (id) => {
+          usePluginDialogs.setState({ pick: null });
+          resolve(id);
+        },
+      },
+    });
+  });
+}
+
+/** Shows a plugin's `window.input`. */
+export function askInput(pluginId: string, options: InputOptions): Promise<string | null> {
+  return new Promise((resolve) => {
+    usePluginDialogs.getState().input?.resolve(null);
+    usePluginDialogs.setState({
+      input: {
+        ...options,
+        pluginId,
+        resolve: (text) => {
+          usePluginDialogs.setState({ input: null });
+          resolve(text);
+        },
+      },
+    });
+  });
+}
 
 /** Asks the user to approve a plugin's permissions (resolves false when declined). */
 export function askApproval(info: PluginInfo, workspace: string | null): Promise<boolean> {

@@ -61,7 +61,12 @@ export const plugins: Messages['plugins'] = {
       sonar:
         'Reach your SonarQube or SonarCloud server with the token of its settings (Baku’s “sonar” service)',
       github:
-        'Read and update the code scanning alerts of the repository with your GitHub account of Settings › Integrations, or the token of its settings',
+        'Reach GitHub with the accounts of the GitHub plugin (Settings › Plugins): pull requests, issues, Actions, code scanning alerts; or the token of its own settings',
+      jira: 'Reach your Jira sites with the tokens of its settings (Baku’s “jira” service)',
+      confluence:
+        'Reach your Confluence sites with the tokens of its settings (Baku’s “confluence” service)',
+      webhooks:
+        'Send messages to its webhooks, addresses kept in the keychain (Baku’s “webhooks” service)',
     },
     findings: 'Publish analysis findings (Findings panel, editor)',
     decorations: 'Decorate the editor (hovers, links, comment threads)',
@@ -95,6 +100,8 @@ export const plugins: Messages['plugins'] = {
     resolved: 'Resolved',
     reply: 'Reply to the comment thread',
     open: 'Open {match}',
+    resolve: 'Resolve or reopen the comment thread',
+    resolveFailed: 'Comment thread not changed',
   },
   views: {
     empty: 'No enabled plugin offers a view.',
@@ -102,6 +109,23 @@ export const plugins: Messages['plugins'] = {
     refresh: 'Refresh',
     failed: 'The plugin could not give this view.',
     actionFailed: 'Plugin action failed',
+    search: 'Search',
+    detail: 'Detail',
+    show: 'View: {name}',
+  },
+  pick: {
+    filter: 'Filter',
+    none: 'No choice matches.',
+  },
+  input: {
+    ok: 'OK',
+  },
+  list: {
+    add: 'Add',
+    remove: 'Remove',
+    untitled: 'New item',
+    empty: 'No item.',
+    save: 'Save',
   },
   findings: {
     noWorkspace: 'Open a workspace to see its analysis findings.',

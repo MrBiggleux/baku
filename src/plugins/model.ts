@@ -79,6 +79,47 @@ export function activationValues(manifest: PluginManifest, kind: string): string
 export const activatedBy = (manifest: PluginManifest, event: string) =>
   manifest.activationEvents.includes(event);
 
+/** An item of a `list` setting (API 1.1): its `id` and the values of its fields. */
+export type ListItem = { id: string } & Record<string, unknown>;
+
+/** A new item id: `[a-z0-9][a-z0-9_-]{0,31}`, as `is_item_id` of the engine. */
+export function newItemId(): string {
+  return `i${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Values of `setting:<key>`: the setting, or the field of every item of a `list` setting when
+ * the key is `<list>.<field>` (`setting_values` of the engine).
+ */
+export function settingValues(settings: Record<string, unknown>, key: string): string[] {
+  const value = settings[key];
+  if (value !== undefined) return typeof value === 'string' ? [value] : [];
+  const dot = key.indexOf('.');
+  if (dot < 0) return [];
+  const list = settings[key.slice(0, dot)];
+  const field = key.slice(dot + 1);
+  return Array.isArray(list)
+    ? list
+        .map((item) => (item as Record<string, unknown> | null)?.[field])
+        .filter((v): v is string => typeof v === 'string')
+    : [];
+}
+
+/** A keychain name is one of `permissions.secrets` (`sites.*.token`: any item of `sites`). */
+export function secretAllowed(permissions: Permissions | null | undefined, name: string): boolean {
+  return (permissions?.secrets ?? []).some((entry) => {
+    const star = entry.indexOf('.*.');
+    if (star < 0) return entry === name;
+    const prefix = `${entry.slice(0, star)}.`;
+    const suffix = `.${entry.slice(star + 3)}`;
+    const id =
+      name.startsWith(prefix) && name.endsWith(suffix)
+        ? name.slice(prefix.length, name.length - suffix.length)
+        : '';
+    return /^[a-z0-9][a-z0-9_-]{0,31}$/.test(id);
+  });
+}
+
 /**
  * Whether a URL's host is one of the declared `network` hosts (or the host of a URL the user
  * typed in a `setting:` entry). The engine checks the requests themselves; this decides if
@@ -97,14 +138,14 @@ export function hostAllowed(
   }
   const host = parsed.hostname.toLowerCase();
   return (permissions?.network ?? []).some((entry) => {
-    if (entry.startsWith('setting:')) {
-      const value = settings[entry.slice('setting:'.length)];
-      try {
-        return typeof value === 'string' && new URL(value).hostname.toLowerCase() === host;
-      } catch {
-        return false;
-      }
-    }
+    if (entry.startsWith('setting:'))
+      return settingValues(settings, entry.slice('setting:'.length)).some((value) => {
+        try {
+          return new URL(value).hostname.toLowerCase() === host;
+        } catch {
+          return false;
+        }
+      });
     const pattern = entry.split(':')[0];
     return pattern.startsWith('*.') ? host.endsWith(pattern.slice(1)) : host === pattern;
   });
@@ -163,7 +204,15 @@ export function addedPermissions(
 }
 
 /** Core services with their own permission text (`baku_core::plugins::services`). */
-export const KNOWN_SERVICES = ['sarif', 'codeql', 'sonar', 'github'] as const;
+export const KNOWN_SERVICES = [
+  'sarif',
+  'codeql',
+  'sonar',
+  'github',
+  'jira',
+  'confluence',
+  'webhooks',
+] as const;
 
 /** Text of a permission line (also used by the approval dialog). */
 export function permissionText(line: PermissionLine, t: Translate): string {
@@ -174,7 +223,7 @@ export function permissionText(line: PermissionLine, t: Translate): string {
     case 'workspace':
       return t(`plugins.permissions.workspace.${line.value}`);
     case 'services':
-      // Baku's own services say what they reach (the GitHub integration's account…).
+      // Baku's own services say what they reach (the GitHub plugin's accounts…).
       return (KNOWN_SERVICES as readonly string[]).includes(line.value)
         ? t(`plugins.permissions.service.${line.value as (typeof KNOWN_SERVICES)[number]}`)
         : t('plugins.permissions.services', { value: line.value });

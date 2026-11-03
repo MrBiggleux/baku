@@ -108,9 +108,10 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{}: {e}", manifest.display()));
             let services = services::Services::with_defaults();
             for service in &parsed.permissions.services {
-                // `github` is registered by the Tauri layer (the integration's connector).
+                // The connectors' services are registered by the Tauri layer (issue #56).
+                let tauri = ["github", "jira", "confluence", "webhooks"];
                 assert!(
-                    service == "github" || services.has(service),
+                    tauri.contains(&service.as_str()) || services.has(service),
                     "{}: unknown service {service}",
                     parsed.id
                 );
@@ -118,6 +119,16 @@ mod tests {
             ids.push(parsed.id);
         }
         ids.sort();
-        assert_eq!(ids, ["baku.codeql", "baku.sonarqube"]);
+        assert_eq!(
+            ids,
+            [
+                "baku.codeql",
+                "baku.confluence",
+                "baku.github",
+                "baku.jira",
+                "baku.sonarqube",
+                "baku.webhooks"
+            ]
+        );
     }
 }

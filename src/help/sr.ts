@@ -1053,7 +1053,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'GitHub code scanning' },
         {
           type: 'p',
-          text: '**CodeQL: Prikaži GitHub code scanning upozorenja** navodi otvorena upozorenja repozitorijuma (tekuća grana, inače podrazumevana) pored lokalnih nalaza, nalogom iz **Podešavanja › Integracije** ili tokenom iz podešavanja dodatka. Upozorenje se može odbaciti (lažno pozitivan, neće biti ispravljeno, koristi se u testovima) ili ponovo otvoriti na GitHub-u.',
+          text: '**CodeQL: Prikaži GitHub code scanning upozorenja** navodi otvorena upozorenja repozitorijuma (tekuća grana, inače podrazumevana) pored lokalnih nalaza, nalogom dodatka **GitHub** (**Podešavanja › Dodaci**) ili tokenom iz podešavanja dodatka. Upozorenje se može odbaciti (lažno pozitivan, neće biti ispravljeno, koristi se u testovima) ili ponovo otvoriti na GitHub-u.',
         },
         { type: 'h', text: 'SonarQube i SonarCloud' },
         {

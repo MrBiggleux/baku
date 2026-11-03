@@ -32,7 +32,6 @@ import { demoRetarget } from './demoRetarget';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
 import { demoPlugins } from './demoPlugins';
-import { demoConnectors } from './demoConnectors';
 import { demoProjectFacts } from './demoDiagrams';
 import type { Backend } from './index';
 
@@ -335,6 +334,4 @@ export const demoBackend: Backend = {
   retarget: (_tabId, solutionPath, request) => demoRetarget.apply(solutionPath, request),
   // Plugins: the sample "hello" plugin and a fake analyzer (demoPlugins.ts, issue #53).
   plugins: demoPlugins,
-  // Simulated Jira, Confluence, GitHub and webhooks (demoConnectors.ts, issue #49).
-  connectors: demoConnectors,
 };

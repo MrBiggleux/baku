@@ -36,7 +36,7 @@
   "setting.githubServer": "GitHub Enterprise Server",
   "setting.githubServerDesc": "Adresa vašeg servera, za njegova code scanning upozorenja. Prazno: github.com.",
   "setting.githubToken": "GitHub token",
-  "setting.githubTokenDesc": "Samo bez GitHub naloga u Podešavanja › Integracije: token kome je dozvoljeno čitanje code scanning upozorenja (security_events).",
+  "setting.githubTokenDesc": "Samo bez GitHub naloga u Podešavanja › Dodaci › GitHub: token kome je dozvoljeno čitanje code scanning upozorenja (security_events).",
   "output": "CodeQL",
   "collection.local": "Lokalna analiza",
   "collection.github": "GitHub code scanning",

@@ -46,7 +46,6 @@ import type { NugetMethods } from '../nuget/types';
 import type { FrameworksFacts, RetargetResult } from '../retarget/types';
 import type { PluginBackend, PluginEvent } from '../../plugins/types';
 import type { Backend } from './index';
-import { tauriConnectors } from './tauriConnectors';
 
 /**
  * Rust engine through the Tauri commands (`src-tauri/src/commands.rs`). Tauri converts
@@ -292,8 +291,6 @@ export const tauriBackend: Backend = {
   retarget: (tabId, solutionPath, request) =>
     invoke<RetargetResult>('dotnet_retarget', { tabId, solutionPath, request }),
   plugins: tauriPlugins(),
-  // Jira, Confluence, GitHub and webhooks (issue #49, tauriConnectors.ts).
-  connectors: tauriConnectors(invoke),
 };
 
 /** Plugins (issue #53, src-tauri/src/plugins.rs): every call checked by the engine. */
@@ -347,6 +344,7 @@ function tauriPlugins(): PluginBackend {
     },
     dismissalsRead: (root) => invoke('findings_dismissals_read', { root }),
     dismissalsWrite: (root, dismissed) => invoke('findings_dismissals_write', { root, dismissed }),
+    repository: (root) => invoke('git_repo_info', { root }),
   };
 }
 

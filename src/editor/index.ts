@@ -33,7 +33,6 @@ import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
 // Plugins: findings as markers, decorations, comment threads, editor patterns (issue #53).
 import './plugins';
-import { installIntegrations } from './integrations';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -344,8 +343,6 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   installDebugGutter(editor);
   // "Run | Debug" over the tests (tests.ts, issue #45).
   installTestLenses();
-  // Jira keys and GitHub review threads (integrations.ts, issue #49): idle while turned off.
-  installIntegrations();
   let current: Entry | undefined;
 
   // Status bar: position and selection, at most once per frame.

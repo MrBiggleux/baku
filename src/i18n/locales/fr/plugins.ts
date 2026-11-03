@@ -62,7 +62,12 @@ export const plugins = {
       sonar:
         'Joindre votre serveur SonarQube ou SonarCloud avec le jeton de ses réglages (service « sonar » de Baku)',
       github:
-        'Lire et modifier les alertes code scanning du dépôt avec votre compte GitHub de Réglages › Intégrations, ou le jeton de ses réglages',
+        'Joindre GitHub avec les comptes du plugin GitHub (Réglages › Plugins) : pull requests, issues, Actions, alertes code scanning ; ou le jeton de ses propres réglages',
+      jira: 'Joindre vos sites Jira avec les jetons de ses réglages (service « jira » de Baku)',
+      confluence:
+        'Joindre vos sites Confluence avec les jetons de ses réglages (service « confluence » de Baku)',
+      webhooks:
+        'Envoyer des messages à ses webhooks, adresses gardées au trousseau (service « webhooks » de Baku)',
     },
     findings: 'Publier des résultats d’analyse (panneau Analyse, éditeur)',
     decorations: 'Décorer l’éditeur (survols, liens, fils de commentaires)',
@@ -96,6 +101,8 @@ export const plugins = {
     resolved: 'Résolu',
     reply: 'Répondre au fil de commentaires',
     open: 'Ouvrir {match}',
+    resolve: 'Résoudre ou rouvrir le fil de commentaires',
+    resolveFailed: 'Fil de commentaires non modifié',
   },
   views: {
     empty: 'Aucun plugin actif ne propose de vue.',
@@ -103,6 +110,23 @@ export const plugins = {
     refresh: 'Actualiser',
     failed: 'Le plugin n’a pas pu fournir cette vue.',
     actionFailed: 'Action du plugin impossible',
+    search: 'Rechercher',
+    detail: 'Détail',
+    show: 'Vue : {name}',
+  },
+  pick: {
+    filter: 'Filtrer',
+    none: 'Aucun choix ne correspond.',
+  },
+  input: {
+    ok: 'OK',
+  },
+  list: {
+    add: 'Ajouter',
+    remove: 'Retirer',
+    untitled: 'Nouvel élément',
+    empty: 'Aucun élément.',
+    save: 'Enregistrer',
   },
   findings: {
     noWorkspace: 'Ouvrez un espace de travail pour voir ses résultats d’analyse.',

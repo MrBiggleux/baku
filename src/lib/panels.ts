@@ -24,10 +24,6 @@ export const PANEL_IDS = [
   // Plugins (issue #53): findings (CodeQL, SonarQube…) and the plugins' views.
   'findings',
   'pluginViews',
-  // Integrations (issue #49), closed until asked for.
-  'jira',
-  'github',
-  'confluence',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -37,10 +33,7 @@ export const isPanelId = (value: unknown): value is PanelId =>
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [dockGroup('left', ['explorer', 'search'])],
-    right: [
-      dockGroup('right', ['outline', 'pluginViews']),
-      dockGroup('integrations', ['jira', 'github', 'confluence']),
-    ],
+    right: [dockGroup('right', ['outline', 'pluginViews'])],
     bottom: [
       dockGroup('bottom', [
         'output',
@@ -69,9 +62,6 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'debugConsole',
     'findings',
     'pluginViews',
-    'jira',
-    'github',
-    'confluence',
   ],
   collapsed: [],
 };

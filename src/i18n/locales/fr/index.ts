@@ -1,5 +1,4 @@
 import { build } from './build';
-import { connectors } from './connectors';
 import { common } from './common';
 import { debug } from './debug';
 import { diagrams } from './diagrams';
@@ -27,7 +26,6 @@ import { updates } from './updates';
 export const fr = {
   build,
   common,
-  connectors,
   debug,
   diagrams,
   dock,

@@ -1,7 +1,9 @@
 // Demo engine: plugins (issue #53). The sample "hello" plugin (examples/plugins/hello), installed
 // as a user plugin, a built-in fake analysis plugin (demoAnalysis.plugin.js) that publishes
-// SARIF-shaped findings on Contoso.Shop, and the real built-in CodeQL and SonarQube plugins
-// (issue #52) on simulated tools (demoAnalysis.ts), for the screenshots. Both disabled until enabled in
+// SARIF-shaped findings on Contoso.Shop, the real built-in CodeQL and SonarQube plugins
+// (issue #52) on simulated tools (demoAnalysis.ts), and the built-in connector plugins (Jira,
+// Confluence, GitHub, webhooks, issue #56: their real bundles of src-tauri/resources/plugins/,
+// their services simulated by demoConnectors.ts). All disabled until enabled in
 // Settings › Plugins, as in the app; their workers are real Web Workers. The permission checks
 // of the engine (`baku_core::plugins::Permissions`) are mirrored here in a simple form.
 import type { FindingsBatch, Permissions, PluginManifest } from '@baku/plugin-api';
@@ -19,6 +21,33 @@ import helloEn from '../../../examples/plugins/hello/locales/en.json?raw';
 import helloFr from '../../../examples/plugins/hello/locales/fr.json?raw';
 import helloSr from '../../../examples/plugins/hello/locales/sr.json?raw';
 import analysisSource from './demoAnalysis.plugin.js?raw';
+import jiraManifest from '../../../src-tauri/resources/plugins/jira/baku-plugin.json?raw';
+import jiraSource from '../../../src-tauri/resources/plugins/jira/main.js?raw';
+import jiraEn from '../../../src-tauri/resources/plugins/jira/locales/en.json?raw';
+import jiraFr from '../../../src-tauri/resources/plugins/jira/locales/fr.json?raw';
+import jiraSr from '../../../src-tauri/resources/plugins/jira/locales/sr.json?raw';
+import confluenceManifest from '../../../src-tauri/resources/plugins/confluence/baku-plugin.json?raw';
+import confluenceSource from '../../../src-tauri/resources/plugins/confluence/main.js?raw';
+import confluenceEn from '../../../src-tauri/resources/plugins/confluence/locales/en.json?raw';
+import confluenceFr from '../../../src-tauri/resources/plugins/confluence/locales/fr.json?raw';
+import confluenceSr from '../../../src-tauri/resources/plugins/confluence/locales/sr.json?raw';
+import githubManifest from '../../../src-tauri/resources/plugins/github/baku-plugin.json?raw';
+import githubSource from '../../../src-tauri/resources/plugins/github/main.js?raw';
+import githubEn from '../../../src-tauri/resources/plugins/github/locales/en.json?raw';
+import githubFr from '../../../src-tauri/resources/plugins/github/locales/fr.json?raw';
+import githubSr from '../../../src-tauri/resources/plugins/github/locales/sr.json?raw';
+import webhooksManifest from '../../../src-tauri/resources/plugins/webhooks/baku-plugin.json?raw';
+import webhooksSource from '../../../src-tauri/resources/plugins/webhooks/main.js?raw';
+import webhooksEn from '../../../src-tauri/resources/plugins/webhooks/locales/en.json?raw';
+import webhooksFr from '../../../src-tauri/resources/plugins/webhooks/locales/fr.json?raw';
+import webhooksSr from '../../../src-tauri/resources/plugins/webhooks/locales/sr.json?raw';
+import {
+  DEMO_CONNECTOR_SECRETS,
+  DEMO_CONNECTOR_SETTINGS,
+  demoConnectorService,
+  demoRepository,
+  hasDemoConnectorMethod,
+} from './demoConnectors';
 import { ANALYSIS_PLUGINS, demoAnalysisService, demoCodeqlSarif } from './demoAnalysis';
 import { DEMO_FILES } from './demoData';
 import { demoContent } from './demoFs';
@@ -129,7 +158,25 @@ interface Installed {
   locales: Record<string, Record<string, string>>;
 }
 
+/** A built-in plugin of the app's resources, from its files. */
+const resource = (
+  manifest: string,
+  code: string,
+  en: string,
+  fr: string,
+  sr: string,
+): Installed => ({
+  manifest: JSON.parse(manifest) as PluginManifest,
+  source: 'builtin',
+  code,
+  locales: { en: JSON.parse(en), fr: JSON.parse(fr), sr: JSON.parse(sr) },
+});
+
 const INSTALLED: Installed[] = [
+  resource(jiraManifest, jiraSource, jiraEn, jiraFr, jiraSr),
+  resource(confluenceManifest, confluenceSource, confluenceEn, confluenceFr, confluenceSr),
+  resource(githubManifest, githubSource, githubEn, githubFr, githubSr),
+  resource(webhooksManifest, webhooksSource, webhooksEn, webhooksFr, webhooksSr),
   ...ANALYSIS_PLUGINS.map((p) => ({ ...p, source: 'builtin' as const })),
   { manifest: ANALYSIS, source: 'builtin', code: analysisSource, locales: ANALYSIS_LOCALES },
   {
@@ -326,7 +373,8 @@ interface DemoState {
 }
 
 const KEY = 'baku.demo.plugins';
-const secrets = new Map<string, string>();
+// The demo's sites, accounts and webhooks have their tokens (never shown).
+const secrets = new Map<string, string>(DEMO_CONNECTOR_SECRETS.map((key) => [key, 'demo-secret']));
 const dismissed = new Map<string, Dismissal[]>();
 
 function read(): DemoState {
@@ -381,7 +429,8 @@ function infoOf(plugin: Installed, state: DemoState, workspace: string | null): 
     active: (workspaceEnabled ?? !!own.enabled) && !needsApproval,
     approved: own.approved ?? null,
     needsApproval,
-    settings: own.settings ?? {},
+    // The connector plugins come with the demo's sites (as if the user had added them).
+    settings: { ...DEMO_CONNECTOR_SETTINGS[plugin.manifest.id], ...own.settings },
     locales: plugin.locales,
   });
 }
@@ -406,6 +455,33 @@ function active(call: PluginCall): {
   return { plugin, permissions: info.approved!, settings: info.settings };
 }
 
+/** `Permissions::check_secret`: a name of `secrets`, or an item of a `<list>.*.<field>` entry. */
+function secretAllowed(permissions: Permissions | undefined, name: string) {
+  return (permissions?.secrets ?? []).some((entry) => {
+    const star = entry.indexOf('.*.');
+    if (star < 0) return entry === name;
+    const prefix = `${entry.slice(0, star)}.`;
+    const suffix = `.${entry.slice(star + 3)}`;
+    return (
+      name.startsWith(prefix) &&
+      name.endsWith(suffix) &&
+      /^[a-z0-9][a-z0-9_-]{0,31}$/.test(name.slice(prefix.length, name.length - suffix.length))
+    );
+  });
+}
+
+/** Values of `setting:<key>`: the setting, or a field of each item of a `list` setting. */
+function settingValues(settings: Record<string, unknown>, key: string): string[] {
+  if (key in settings) return typeof settings[key] === 'string' ? [settings[key] as string] : [];
+  const [list, field] = key.split('.');
+  const items = settings[list];
+  return Array.isArray(items)
+    ? items
+        .map((item) => (item as Record<string, unknown>)[field])
+        .filter((v) => typeof v === 'string')
+    : [];
+}
+
 const denied = (subject: string, permission: string) => ({
   code: 'plugin-denied',
   subject,
@@ -415,10 +491,14 @@ const denied = (subject: string, permission: string) => ({
 function checkHost(permissions: Permissions, settings: Record<string, unknown>, url: string) {
   const host = new URL(url).hostname;
   const ok = (permissions.network ?? []).some((entry) => {
-    if (entry.startsWith('setting:')) {
-      const value = settings[entry.slice(8)];
-      return typeof value === 'string' && value && new URL(value).hostname === host;
-    }
+    if (entry.startsWith('setting:'))
+      return settingValues(settings, entry.slice(8)).some((value) => {
+        try {
+          return new URL(value).hostname === host;
+        } catch {
+          return false;
+        }
+      });
     return entry.startsWith('*.') ? host.endsWith(entry.slice(1)) : host === entry;
   });
   if (!ok) throw denied(host, 'network');
@@ -471,7 +551,7 @@ export const demoPlugins: PluginBackend = {
     write(state);
   },
   secretSet: async (id, name, value) => {
-    if (!find(id).manifest.permissions?.secrets?.includes(name)) throw denied(name, 'secrets');
+    if (!secretAllowed(find(id).manifest.permissions, name)) throw denied(name, 'secrets');
     secrets.set(`plugin:${id}:${name}`, value);
   },
   secretHas: async (id, name) => secrets.has(`plugin:${id}:${name}`),
@@ -497,7 +577,7 @@ export const demoPlugins: PluginBackend = {
     const { permissions, settings } = active(call);
     checkHost(permissions, settings, request.deviceUrl);
     checkHost(permissions, settings, request.tokenUrl);
-    if (!permissions.secrets?.includes(request.secret)) throw denied(request.secret, 'secrets');
+    if (!secretAllowed(permissions, request.secret)) throw denied(request.secret, 'secrets');
     polls = 0;
     return {
       flowId: 'demo-flow',
@@ -539,6 +619,8 @@ export const demoPlugins: PluginBackend = {
     if (service !== 'sarif') {
       // Services of the kit: built-in plugins only (`PluginService::public`).
       if (plugin.source !== 'builtin') throw denied(service, 'services');
+      // The connectors of the Jira, Confluence, GitHub and webhooks plugins (issue #56).
+      if (hasDemoConnectorMethod(service, method)) return demoConnectorService(service, method, p);
       const hasToken = [...secrets.keys()].some((k) => k.startsWith(`plugin:${call.id}:`));
       const answer = await demoAnalysisService(service, method, p, {
         root: call.root,
@@ -582,4 +664,5 @@ export const demoPlugins: PluginBackend = {
   onEvent: () => () => {},
   dismissalsRead: async (root) => structuredClone(dismissed.get(root) ?? []),
   dismissalsWrite: async (root, list) => void dismissed.set(root, structuredClone(list)),
+  repository: (root) => demoRepository(root),
 };

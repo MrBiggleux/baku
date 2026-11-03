@@ -103,6 +103,13 @@ export interface ItemTarget {
   args?: unknown;
 }
 
+/** A button of an item or of its detail, run by the `action` of its view provider. */
+export interface ItemAction {
+  id: string;
+  title: string;
+  icon?: IconName;
+}
+
 export interface ViewItem extends ItemTarget {
   id: string;
   label: string;
@@ -115,7 +122,7 @@ export interface ViewItem extends ItemTarget {
   /** The plugin can give a Markdown detail of the item (`detail` of its view provider). */
   detail?: boolean;
   /** Buttons of the item, run by the `action` of its view provider. */
-  actions?: { id: string; title: string; icon?: IconName }[];
+  actions?: ItemAction[];
 }
 
 export interface TableColumn {
@@ -129,14 +136,74 @@ export interface TableRow extends ItemTarget {
   id: string;
   cells: Record<string, string>;
   detail?: boolean;
-  actions?: { id: string; title: string; icon?: IconName }[];
+  actions?: ItemAction[];
+}
+
+/** A list of choices above a view (API 1.1): what it shows (`My issues`, `Pull requests`…). */
+export interface ViewChoice {
+  id: string;
+  title: string;
+  options: { value: string; title: string }[];
+  /** The chosen value; Baku keeps the user's choice while the view is shown. */
+  value: string;
+}
+
+/**
+ * The bar of a view (API 1.1): choices and a search field, drawn by Baku. What the user picks
+ * or types comes back in the `query` of the next `data` call (searches debounced).
+ */
+export interface ViewToolbar {
+  choices?: ViewChoice[];
+  /** A search field; `placeholder` may change with the choices (a JQL query, a text). */
+  search?: { placeholder?: string; value?: string };
+}
+
+/** The user's choices and search of a view's bar (API 1.1). */
+export interface ViewQuery {
+  choices: Record<string, string>;
+  search: string;
 }
 
 /** Content of a view, by its kind. */
 export type ViewData =
-  | { kind: 'tree'; items: ViewItem[]; message?: string }
-  | { kind: 'table'; columns: TableColumn[]; rows: TableRow[]; message?: string }
+  | { kind: 'tree'; items: ViewItem[]; message?: string; toolbar?: ViewToolbar }
+  | {
+      kind: 'table';
+      columns: TableColumn[];
+      rows: TableRow[];
+      message?: string;
+      toolbar?: ViewToolbar;
+    }
   | { kind: 'markdown'; markdown: string };
+
+/**
+ * Detail of an item: Markdown, or (API 1.1) Markdown with buttons drawn above it, run by the
+ * `action` of the view provider like the item's own (`Change status…`, `Comment…`).
+ */
+export type ItemDetail = string | { markdown: string; actions?: ItemAction[] };
+
+/** A choice of `window.pick` (API 1.1). */
+export interface PickItem {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+/**
+ * A line of an output channel (API 1.1): its text, and what Baku's log engine would have read
+ * in it (level, location of a diagnostic), so that a plugin can show a decoded log.
+ */
+export interface OutputLine {
+  text: string;
+  /** `ERROR`, `WARN`, `INFO`, `DEBUG`… */
+  level?: string;
+  /** A location in the workspace (relative to its root), opened by a click. */
+  file?: string;
+  line?: number;
+  column?: number;
+  /** Diagnostic code (`CS1002`). */
+  code?: string;
+}
 
 /** A range of a document, 1-based; the whole line when the columns are absent. */
 export interface TextRange {
@@ -171,6 +238,8 @@ export interface CommentThread {
   comments: Comment[];
   /** Baku offers "Reply" (sent to the plugin's `onReply`). */
   canReply?: boolean;
+  /** Baku offers "Resolve" or "Reopen" (sent to the plugin's `onResolve`, API 1.1). */
+  canResolve?: boolean;
 }
 
 export interface StatusItem {
@@ -182,12 +251,17 @@ export interface StatusItem {
   command?: string;
 }
 
-/** Events a plugin can follow (`events.on`, activation `onEvent:<name>`). */
+/**
+ * Events a plugin can follow (`events.on`, activation `onEvent:<name>`). The ends of runs carry
+ * `workspacePath` (API 1.1): what was opened (the solution or folder path), for a plugin with
+ * the `workspace` permission only (`null` otherwise).
+ */
 export interface EventMap {
   'workspace.opened': { name: string; kind: string };
   'file.saved': { path: string };
   'build.finished': {
     workspace: string;
+    workspacePath?: string | null;
     action: string;
     target: string;
     status: 'succeeded' | 'failed' | 'cancelled';
@@ -197,14 +271,25 @@ export interface EventMap {
   };
   'tests.finished': {
     workspace: string;
+    workspacePath?: string | null;
     passed: number;
     failed: number;
     skipped: number;
     durationMs: number;
     cancelled: boolean;
   };
-  'debug.finished': { workspace: string; name: string; target: string };
-  'task.finished': { workspace: string; label: string; exitCode: number | null };
+  'debug.finished': {
+    workspace: string;
+    workspacePath?: string | null;
+    name: string;
+    target: string;
+  };
+  'task.finished': {
+    workspace: string;
+    workspacePath?: string | null;
+    label: string;
+    exitCode: number | null;
+  };
 }
 export type EventName = keyof EventMap;
 export const EVENT_NAMES: readonly EventName[] = [
