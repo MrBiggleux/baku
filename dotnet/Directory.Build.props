@@ -7,7 +7,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Pinned (not `latest`): a newer SDK brings new rules, and with warnings as errors the
+         host would stop building on a machine with a newer SDK than CI's. -->
+    <AnalysisLevel>8.0-recommended</AnalysisLevel>
     <Authors>MrBiggleux</Authors>
     <Copyright>MrBiggleux</Copyright>
     <RepositoryUrl>https://github.com/MrBiggleux/baku</RepositoryUrl>

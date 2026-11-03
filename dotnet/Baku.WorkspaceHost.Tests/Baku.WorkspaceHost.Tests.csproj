@@ -17,5 +17,9 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Expected outputs of Visual Studio's generators (issue #62). -->
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <Import Project="../NuGetPlugin.targets" />
 </Project>

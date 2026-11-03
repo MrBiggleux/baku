@@ -3,6 +3,7 @@ import { en as ai } from './ai';
 import { en as integrations } from './integrations';
 import { en as logs } from './logs';
 import { en as logSources } from './logSources';
+import { en as resources } from './resources';
 import { en as patterns } from './patterns';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -121,6 +122,10 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'The **Explorer** panel shows the workspace of the active tab. Each tab keeps its own tree (expanded folders, selection).',
+        },
+        {
+          type: 'p',
+          text: '**Related files are nested** under their main file, as in Visual Studio and Rider: `Designer.cs` and cultures under the `.resx`, `appsettings.*.json` under `appsettings.json`, `.xaml.cs`, `.razor.css`, `.min.js`, Angular files under their component, lock files under `package.json`… The projects’ `DependentUpon` and Visual Studio’s `.filenesting.json` files (solution, then project) apply too. **→** expands a file with nested files, a click opens it; the nesting button of the bar (or the Settings) shows everything flat. Renaming, moving or deleting a file offers to do the same with its nested files.',
         },
         {
           type: 'p',
@@ -998,6 +1003,7 @@ export const en: HelpContent = {
     patterns,
     logs,
     logSources,
+    resources,
     plugins: {
       title: 'Plugins',
       summary:

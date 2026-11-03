@@ -15,6 +15,7 @@ import {
   validateName,
 } from '../fileOps';
 import { DEMO_FILES } from './demoData';
+import { DEMO_RESOURCE_CONTENTS } from './demoResources';
 import { demoFilesChanged } from './demoWatch';
 
 /** Files written during the session (kept in memory only), by `root\npath`. */
@@ -46,6 +47,9 @@ export async function demoContent(root: string, path: string): Promise<string | 
     if (path === logs.PERF_FILE.path) return logs.perfFileText();
     return (await import('./demoLogFiles')).DEMO_LOG_FILES[path];
   }
+  // Resources, settings and nesting (issues #61, #62, demoResources.ts).
+  const resource = DEMO_RESOURCE_CONTENTS[root]?.[path];
+  if (resource !== undefined) return resource;
   // Loaded on the first opening only: the start-up of the demo stays light.
   const files = await import('./demoFiles');
   if (root === files.HUGE_FILE.root && path === files.HUGE_FILE.path) return files.hugeCSharp();

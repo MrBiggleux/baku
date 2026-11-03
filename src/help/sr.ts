@@ -3,6 +3,7 @@ import { sr as ai } from './ai';
 import { sr as integrations } from './integrations';
 import { sr as logs } from './logs';
 import { sr as logSources } from './logSources';
+import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -120,6 +121,10 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Panel **Pregledač** prikazuje radni prostor aktivne kartice. Svaka kartica čuva svoje stablo (otvorene fascikle, izbor).',
+        },
+        {
+          type: 'p',
+          text: '**Povezane datoteke su ugnežđene** ispod svoje glavne datoteke, kao u Visual Studiju i Rideru: `Designer.cs` i kulture ispod `.resx`, `appsettings.*.json` ispod `appsettings.json`, `.xaml.cs`, `.razor.css`, `.min.js`, Angular datoteke ispod svoje komponente, datoteke zaključavanja ispod `package.json`… Važe i `DependentUpon` projekata i Visual Studio datoteke `.filenesting.json` (rešenje, pa projekat). **→** rasklapa datoteku sa ugnežđenim datotekama, klik je otvara; dugme za ugnežđivanje na traci (ili Podešavanja) prikazuje sve ravno. Preimenovanje, premeštanje ili brisanje datoteke nudi isto i za njene ugnežđene datoteke.',
         },
         {
           type: 'p',
@@ -1001,6 +1006,7 @@ export const sr: HelpContent = {
     patterns,
     logs,
     logSources,
+    resources,
     plugins: {
       title: 'Dodaci',
       summary:

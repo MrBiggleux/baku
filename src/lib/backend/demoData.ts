@@ -4,6 +4,7 @@
  */
 import type { AttachedFolder, Workspace } from '../types';
 import { NETFX_FILES, NETFX_ROOT, NETFX_WORKSPACE } from './demoNetfxData';
+import { DEMO_RESOURCE_FILES } from './demoResources';
 
 const SHOP: Workspace = {
   kind: 'sln',
@@ -168,6 +169,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj',
       'tests/Contoso.Shop.Tests/OrderTests.cs',
       'tests/Contoso.Shop.Tests/Products/ProductTests.cs',
+      // Resources, appsettings and nested files (issues #61, #62, demoResources.ts).
+      ...DEMO_RESOURCE_FILES['/demo/contoso-shop'],
     ].map((path) => ({ path })),
     { path: 'src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api.dll', ignored: true },
     { path: 'src/Contoso.Shop.Api/obj/project.assets.json', ignored: true },
@@ -215,5 +218,5 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     path,
   })),
   // Legacy .NET Framework solution, compile-checked (issue #37).
-  [NETFX_ROOT]: NETFX_FILES,
+  [NETFX_ROOT]: [...NETFX_FILES, ...DEMO_RESOURCE_FILES[NETFX_ROOT].map((path) => ({ path }))],
 };

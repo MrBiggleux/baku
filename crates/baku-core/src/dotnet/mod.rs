@@ -112,6 +112,10 @@ pub struct EvaluatedProject {
     pub imports: Vec<String>,
     #[serde(default)]
     pub duration_ms: u64,
+    /// Files and their `DependentUpon` parent after evaluation (file nesting, issue #61),
+    /// relative to the solution directory.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dependent_upon: Vec<crate::nesting::DependentFile>,
     /// Served from the disk cache (set by Baku, not by the host).
     #[serde(default)]
     pub cached: bool,

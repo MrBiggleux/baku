@@ -11,6 +11,30 @@ export const explorer: Messages['explorer'] = {
   sortedByName: 'Sorted by name (folders, then projects, then items). Click: solution file order.',
   sortedAsFile: 'Solution file order. Click: sort by name.',
   refresh: 'Refresh',
+  nesting: {
+    on: 'Nested files: on (Designer.cs under .resx, appsettings.*.json…). Click: flat.',
+    off: 'Flat files. Click: nest related files.',
+    label: 'Nest related files',
+    desc: 'In the explorer, related files go under their main file, as in Visual Studio and Rider: built-in rules, the projects’ `DependentUpon` and `.filenesting.json` files.',
+    renameTitle: 'Rename the nested files too?',
+    renameMessage: {
+      one: '“{name}” has {count} nested file named after it: {files}',
+      other: '“{name}” has {count} nested files named after it: {files}',
+    },
+    renameConfirm: 'Rename them too',
+    renameOnly: 'Only this file',
+    deleteOption: {
+      one: 'Also delete the nested file ({files})',
+      other: 'Also delete the {count} nested files ({files})',
+    },
+    moveTitle: 'Move the nested files too?',
+    moveMessage: {
+      one: '“{name}” has {count} nested file: {files}',
+      other: '“{name}” has {count} nested files: {files}',
+    },
+    moveConfirm: 'Move them too',
+    moveOnly: 'Only this file',
+  },
   watchFailed: 'File watching unavailable: refresh the explorer by hand.',
   /** Folders attached to the workspace (issue #38), saved by Baku, never in the solution. */
   attached: {

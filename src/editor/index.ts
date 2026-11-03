@@ -313,6 +313,8 @@ export interface EditorView {
   topLine(): number;
   /** Renames the symbol at the cursor (language server, issue #41). */
   rename(): void;
+  /** Shows the references of the symbol at the cursor in a peek (find usages, issue #62). */
+  findReferences(): void;
   dispose(): void;
 }
 
@@ -490,6 +492,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     },
     topLine: lineAtTop,
     rename: () => void renameAt(editor),
+    findReferences: () => void editor.getAction('editor.action.referenceSearch.trigger')?.run(),
     dispose() {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(viewportFrame);

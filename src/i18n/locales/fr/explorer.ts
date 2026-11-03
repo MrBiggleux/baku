@@ -11,6 +11,31 @@ export const explorer = {
     'Trié par nom (dossiers, puis projets, puis éléments). Cliquer : ordre du fichier de solution.',
   sortedAsFile: 'Ordre du fichier de solution. Cliquer : trier par nom.',
   refresh: 'Actualiser',
+  /** File nesting (issue #61): toolbar button, operations on a parent and its nested files. */
+  nesting: {
+    on: 'Fichiers imbriqués : activé (Designer.cs sous .resx, appsettings.*.json…). Cliquer : à plat.',
+    off: 'Fichiers à plat. Cliquer : imbriquer les fichiers liés.',
+    label: 'Imbriquer les fichiers liés',
+    desc: 'Dans l’explorateur, les fichiers liés sont rangés sous leur fichier principal, comme dans Visual Studio et Rider : règles intégrées, `DependentUpon` des projets et fichiers `.filenesting.json`.',
+    renameTitle: 'Renommer aussi les fichiers imbriqués ?',
+    renameMessage: {
+      one: '« {name} » a {count} fichier imbriqué qui porte son nom : {files}',
+      other: '« {name} » a {count} fichiers imbriqués qui portent son nom : {files}',
+    },
+    renameConfirm: 'Renommer aussi',
+    renameOnly: 'Seulement ce fichier',
+    deleteOption: {
+      one: 'Supprimer aussi le fichier imbriqué ({files})',
+      other: 'Supprimer aussi les {count} fichiers imbriqués ({files})',
+    },
+    moveTitle: 'Déplacer aussi les fichiers imbriqués ?',
+    moveMessage: {
+      one: '« {name} » a {count} fichier imbriqué : {files}',
+      other: '« {name} » a {count} fichiers imbriqués : {files}',
+    },
+    moveConfirm: 'Déplacer aussi',
+    moveOnly: 'Seulement ce fichier',
+  },
   watchFailed: 'Suivi des fichiers indisponible : actualisez l’explorateur à la main.',
   /** Folders attached to the workspace (issue #38), saved by Baku, never in the solution. */
   attached: {

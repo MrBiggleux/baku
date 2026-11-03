@@ -3,6 +3,7 @@ import { fr as ai } from './ai';
 import { fr as integrations } from './integrations';
 import { fr as logs } from './logs';
 import { fr as logSources } from './logSources';
+import { fr as resources } from './resources';
 import { fr as patterns } from './patterns';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -122,6 +123,10 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Le panneau **Explorateur** montre l’espace de travail de l’onglet actif. Chaque onglet garde son propre arbre (dossiers dépliés, sélection).',
+        },
+        {
+          type: 'p',
+          text: 'Les **fichiers liés sont imbriqués** sous leur fichier principal, comme dans Visual Studio et Rider : `Designer.cs` et cultures sous le `.resx`, `appsettings.*.json` sous `appsettings.json`, `.xaml.cs`, `.razor.css`, `.min.js`, fichiers Angular sous leur composant, verrous sous `package.json`… Le `DependentUpon` des projets et les fichiers `.filenesting.json` de Visual Studio (solution, puis projet) s’appliquent aussi. **→** déplie un fichier imbriquant, un clic l’ouvre ; le bouton d’imbrication de la barre (ou les Paramètres) affiche tout à plat. Renommer, déplacer ou supprimer un fichier propose de faire de même avec ses fichiers imbriqués.',
         },
         {
           type: 'p',
@@ -1001,6 +1006,7 @@ export const fr: HelpContent = {
     patterns,
     logs,
     logSources,
+    resources,
     plugins: {
       title: 'Plugins',
       summary:

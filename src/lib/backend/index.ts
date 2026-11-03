@@ -10,6 +10,8 @@ import type {
   DebugEvent,
   DotnetEvaluation,
   DotnetStatus,
+  GeneratedFiles,
+  NestingInfo,
   DownloadProgress,
   NewProjectSpec,
   ProjectEdit,
@@ -511,6 +513,19 @@ export interface Backend {
   ): Promise<FrameworksFacts>;
   /** New frameworks, package updates and `global.json` in one operation, all or nothing. */
   retarget(tabId: string, solutionPath: string, request: RetargetRequest): Promise<RetargetResult>;
+
+  /* File nesting and the .NET resource editors (issues #61, #62, src-tauri/src/resources.rs). */
+  /** `.filenesting.json` of the root and of the projects (relative paths), their `DependentUpon`. */
+  nestingRead(root: string, projects: string[]): Promise<NestingInfo>;
+  /** A file of the workspace in base64 (8 MB at most): image previews of the `.resx` editor. */
+  readBase64(root: string, path: string): Promise<string>;
+  /**
+   * Regenerates the `Designer.cs` of a saved `.resx` (path relative to `root`) by the tab's
+   * workspace host, when its project asks for it (`Generator`, `StronglyTypedLanguage`).
+   */
+  generateResxDesigner(tabId: string, root: string, path: string): Promise<GeneratedFiles>;
+  /** After a `.settings` is saved: `App.config` / `Web.config` and `Settings.Designer.cs`. */
+  generateSettings(tabId: string, root: string, path: string): Promise<GeneratedFiles>;
 
   /* Pattern templates (issue #55, lib/templates/). */
   /** Folder of the user's own templates (`<app config>/templates`), created if missing. */

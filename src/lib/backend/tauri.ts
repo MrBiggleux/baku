@@ -12,6 +12,8 @@ import type {
   DebugEvent,
   DotnetEvaluation,
   DotnetStatus,
+  GeneratedFiles,
+  NestingInfo,
   DownloadProgress,
   ProjectEditResult,
   ProjectFacts,
@@ -347,6 +349,13 @@ export const tauriBackend: Backend = {
     invoke<FrameworksFacts>('dotnet_retarget_frameworks', { tabId, solutionPath, projects }),
   retarget: (tabId, solutionPath, request) =>
     invoke<RetargetResult>('dotnet_retarget', { tabId, solutionPath, request }),
+  // File nesting and the .NET resource editors (issues #61, #62, src-tauri/src/resources.rs).
+  nestingRead: (root, projects) => invoke<NestingInfo>('nesting_read', { root, projects }),
+  readBase64: (root, path) => invoke<string>('files_read_base64', { root, path }),
+  generateResxDesigner: (tabId, root, path) =>
+    invoke<GeneratedFiles>('dotnet_resx_generate', { tabId, root, path }),
+  generateSettings: (tabId, root, path) =>
+    invoke<GeneratedFiles>('dotnet_settings_generate', { tabId, root, path }),
   // Pattern templates (issue #55): the user's folder, read with files_list / files_read.
   templatesUserDir: () => invoke<string>('templates_user_dir'),
   plugins: tauriPlugins(),

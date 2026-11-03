@@ -93,7 +93,11 @@ internal sealed record EvaluatedProject(
     IReadOnlyList<string>? ProjectReferences = null,
     ItemCounts? Items = null,
     IReadOnlyList<string>? Imports = null,
+    IReadOnlyList<DependentFile>? DependentUpon = null,
     long DurationMs = 0);
+
+/// <summary>A file and its <c>DependentUpon</c> parent, relative to the solution directory (issue #61).</summary>
+internal sealed record DependentFile(string File, string Parent);
 
 // ── Project properties (issue #33): `project/properties`, `project/setProperties` ──────────
 

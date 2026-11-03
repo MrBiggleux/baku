@@ -31,6 +31,7 @@ import { demoLsp } from './demoLsp';
 import { demoDebug } from './demoDebug';
 import { demoNuget } from './demoNuget';
 import { demoRetarget } from './demoRetarget';
+import { demoResourceEngine } from './demoResourceEngine';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
 import { demoPlugins } from './demoPlugins';
@@ -366,6 +367,8 @@ export const demoBackend: Backend = {
   retargetFrameworks: (_tabId, solutionPath, projects) =>
     demoRetarget.frameworks(solutionPath, projects),
   retarget: (_tabId, solutionPath, request) => demoRetarget.apply(solutionPath, request),
+  // File nesting and the .resx / .settings editors (issues #61, #62, demoResourceEngine.ts).
+  ...demoResourceEngine,
   // Pattern templates (issue #55): a user folder with one template (demoTemplates.ts).
   templatesUserDir: async () => DEMO_USER_TEMPLATES,
   // Plugins: the sample "hello" plugin and a fake analyzer (demoPlugins.ts, issue #53).

@@ -64,6 +64,8 @@ export interface SettingsState {
   workspaceTabs: boolean;
   /** Order of the explorer's Solution view: by name (default) or as in the solution file. */
   solutionSort: 'name' | 'file';
+  /** Related files nested under their main file in the explorer (issue #61). */
+  fileNesting: boolean;
   /** Shell of the new terminals (id of `Shell`); empty: the detected default one. */
   defaultShell: string;
   /**
@@ -107,6 +109,7 @@ export const useSettings = create<SettingsState>()(
       animations: true,
       workspaceTabs: true,
       solutionSort: 'name',
+      fileNesting: true,
       defaultShell: '',
       netfxCompileCheck: true,
       errorListSort: DEFAULT_SORT,
