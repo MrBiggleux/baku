@@ -120,6 +120,23 @@ pub enum ErrorCode {
     /// coverlet.console needs the built test assembly, and it was not found; `subject` is the
     /// project, `detail` where Baku looked.
     CoverageTargetMissing,
+    // Entity Framework manager (ADR 0018).
+    /// The EF probe is not installed with Baku (`npm run dotnet:build` in development);
+    /// `subject` is the expected path.
+    EfProbeMissing,
+    /// The startup project (or the project of the contexts) is not built; `subject` is the
+    /// assembly Baku looked for.
+    EfNotBuilt,
+    /// The model cannot be read on this system: an application on the .NET Framework
+    /// (`detail`: `netfx`), a startup project that is not an application (`no-runtimeconfig`),
+    /// or an operation EF6 does not have (`ef6-operation`); `subject` is the project.
+    EfUnsupported,
+    /// The probe failed before writing its result; `detail` has its last messages.
+    EfProbeFailed,
+    /// `dotnet-ef` is not installed (local tool manifest or global tool).
+    EfToolMissing,
+    /// A `dotnet ef` / `ef6` command failed; `subject` is the command, `detail` its errors.
+    EfCommandFailed,
     /// A coded error of the Bestiaire kit, kept as the kit names it (camelCase:
     /// `tokenRejected`, `projectNotFound`…) and translated by the UI with the kit's codes
     /// (`connectorErrors`, `analysisErrors`). Serialised as the bare code.

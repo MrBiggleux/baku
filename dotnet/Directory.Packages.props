@@ -22,5 +22,8 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <!-- Tests of the EF probe only (ADR 0018): a model built in memory, never shipped (MIT). The
+         probe itself references no EF package. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.32" />
   </ItemGroup>
 </Project>

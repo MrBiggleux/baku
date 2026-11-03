@@ -8,6 +8,8 @@ pub mod dap;
 // Project dependency diagram: project files read without MSBuild (issue #54).
 pub mod diagrams;
 pub mod dotnet;
+// Entity Framework manager: contexts, model probe, EDMX, migrations (ADR 0018).
+pub mod ef;
 pub mod error;
 // Exclusions and formatters chosen by the user (issue #72).
 pub mod exclusions;

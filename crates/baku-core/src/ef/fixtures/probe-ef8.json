@@ -1,0 +1,383 @@
+{
+  "formatVersion": 1,
+  "runtime": ".NET 8.0.33",
+  "framework": "ef-core",
+  "efVersion": "8.0.32",
+  "contexts": [
+    {
+      "name": "AuditContext",
+      "fullName": "Spike.AuditContext",
+      "assembly": "ef8",
+      "provider": "Microsoft.EntityFrameworkCore.Sqlite",
+      "model": {
+        "productVersion": "8.0.32",
+        "entities": [
+          {
+            "name": "Spike.AuditEntry",
+            "displayName": "AuditEntry",
+            "shortName": "AuditEntry",
+            "clrType": "AuditEntry",
+            "table": "Entries",
+            "properties": [
+              {
+                "name": "Id",
+                "clrType": "long",
+                "column": "Id",
+                "columnType": "INTEGER",
+                "primaryKey": true,
+                "valueGenerated": "OnAdd"
+              },
+              { "name": "Text", "clrType": "string", "column": "Text", "columnType": "TEXT" }
+            ],
+            "keys": [{ "properties": ["Id"], "primary": true, "name": "PK_Entries" }],
+            "foreignKeys": [],
+            "navigations": [],
+            "skipNavigations": [],
+            "indexes": []
+          }
+        ]
+      },
+      "durationMs": 734
+    },
+    {
+      "name": "ShopContext",
+      "fullName": "Spike.ShopContext",
+      "assembly": "ef8",
+      "provider": "Microsoft.EntityFrameworkCore.Sqlite",
+      "model": {
+        "productVersion": "8.0.32",
+        "entities": [
+          {
+            "name": "OrderProduct",
+            "displayName": "OrderProduct (Dictionary\u003Cstring, object\u003E)",
+            "shortName": "OrderProduct",
+            "clrType": "Dictionary\u003Cstring, object\u003E",
+            "sharedType": true,
+            "table": "OrderProduct",
+            "properties": [
+              {
+                "name": "OrdersId",
+                "clrType": "int",
+                "column": "OrdersId",
+                "columnType": "INTEGER",
+                "primaryKey": true,
+                "foreignKey": true
+              },
+              {
+                "name": "ProductsId",
+                "clrType": "int",
+                "column": "ProductsId",
+                "columnType": "INTEGER",
+                "primaryKey": true,
+                "foreignKey": true
+              }
+            ],
+            "keys": [
+              {
+                "properties": ["OrdersId", "ProductsId"],
+                "primary": true,
+                "name": "PK_OrderProduct"
+              }
+            ],
+            "foreignKeys": [
+              {
+                "properties": ["OrdersId"],
+                "principalEntity": "Spike.Order",
+                "principalKey": ["Id"],
+                "deleteBehavior": "Cascade",
+                "required": true,
+                "name": "FK_OrderProduct_Orders_OrdersId"
+              },
+              {
+                "properties": ["ProductsId"],
+                "principalEntity": "Spike.Product",
+                "principalKey": ["Id"],
+                "deleteBehavior": "Cascade",
+                "required": true,
+                "name": "FK_OrderProduct_Products_ProductsId"
+              }
+            ],
+            "navigations": [],
+            "skipNavigations": [],
+            "indexes": [{ "properties": ["ProductsId"], "name": "IX_OrderProduct_ProductsId" }]
+          },
+          {
+            "name": "Spike.Address",
+            "displayName": "Address",
+            "shortName": "Address",
+            "clrType": "Address",
+            "owned": true,
+            "ownership": { "owner": "Spike.Customer", "navigation": "Address" },
+            "table": "Customers",
+            "schema": "sales",
+            "properties": [
+              {
+                "name": "CustomerId",
+                "clrType": "int",
+                "column": "CustomerId",
+                "columnType": "INTEGER",
+                "primaryKey": true,
+                "foreignKey": true,
+                "shadow": true
+              },
+              { "name": "City", "clrType": "string", "column": "City", "columnType": "TEXT" },
+              { "name": "Street", "clrType": "string", "column": "Street", "columnType": "TEXT" }
+            ],
+            "keys": [{ "properties": ["CustomerId"], "primary": true, "name": "PK_Customers" }],
+            "foreignKeys": [
+              {
+                "properties": ["CustomerId"],
+                "principalEntity": "Spike.Customer",
+                "principalKey": ["Id"],
+                "deleteBehavior": "Cascade",
+                "required": true,
+                "unique": true,
+                "ownership": true,
+                "principalToDependent": "Address",
+                "name": "FK_Customers_Customers_CustomerId"
+              }
+            ],
+            "navigations": [],
+            "skipNavigations": [],
+            "indexes": []
+          },
+          {
+            "name": "Spike.Book",
+            "displayName": "Book",
+            "shortName": "Book",
+            "clrType": "Book",
+            "baseType": "Spike.Product",
+            "table": "Products",
+            "mappingStrategy": "TPH",
+            "discriminator": "Kind",
+            "discriminatorValue": "book",
+            "properties": [
+              { "name": "Isbn", "clrType": "string", "column": "Isbn", "columnType": "TEXT" }
+            ],
+            "keys": [],
+            "foreignKeys": [],
+            "navigations": [],
+            "skipNavigations": [],
+            "indexes": []
+          },
+          {
+            "name": "Spike.Course",
+            "displayName": "Course",
+            "shortName": "Course",
+            "clrType": "Course",
+            "baseType": "Spike.Product",
+            "table": "Products",
+            "mappingStrategy": "TPH",
+            "discriminator": "Kind",
+            "discriminatorValue": "course",
+            "properties": [
+              { "name": "Hours", "clrType": "int", "column": "Hours", "columnType": "INTEGER" }
+            ],
+            "keys": [],
+            "foreignKeys": [],
+            "navigations": [],
+            "skipNavigations": [],
+            "indexes": []
+          },
+          {
+            "name": "Spike.Customer",
+            "displayName": "Customer",
+            "shortName": "Customer",
+            "clrType": "Customer",
+            "table": "Customers",
+            "schema": "sales",
+            "properties": [
+              {
+                "name": "Id",
+                "clrType": "int",
+                "column": "Id",
+                "columnType": "INTEGER",
+                "primaryKey": true,
+                "valueGenerated": "OnAdd"
+              },
+              {
+                "name": "Name",
+                "clrType": "string",
+                "column": "Name",
+                "columnType": "TEXT",
+                "maxLength": 120
+              }
+            ],
+            "complexProperties": [
+              {
+                "name": "Credit",
+                "clrType": "Money",
+                "properties": [
+                  {
+                    "name": "Amount",
+                    "clrType": "decimal",
+                    "column": "Credit_Amount",
+                    "columnType": "TEXT"
+                  },
+                  {
+                    "name": "Currency",
+                    "clrType": "string",
+                    "column": "Credit_Currency",
+                    "columnType": "TEXT"
+                  }
+                ]
+              }
+            ],
+            "keys": [{ "properties": ["Id"], "primary": true, "name": "PK_Customers" }],
+            "foreignKeys": [],
+            "navigations": [
+              { "name": "Address", "target": "Spike.Address" },
+              {
+                "name": "Orders",
+                "target": "Spike.Order",
+                "collection": true,
+                "inverse": "Customer"
+              }
+            ],
+            "skipNavigations": [],
+            "indexes": [{ "properties": ["Name"], "unique": true, "name": "IX_Customers_Name" }]
+          },
+          {
+            "name": "Spike.Order",
+            "displayName": "Order",
+            "shortName": "Order",
+            "clrType": "Order",
+            "table": "Orders",
+            "properties": [
+              {
+                "name": "Id",
+                "clrType": "int",
+                "column": "Id",
+                "columnType": "INTEGER",
+                "primaryKey": true,
+                "valueGenerated": "OnAdd"
+              },
+              {
+                "name": "CustomerId",
+                "clrType": "int",
+                "column": "CustomerId",
+                "columnType": "INTEGER",
+                "foreignKey": true
+              },
+              { "name": "Placed", "clrType": "DateTime", "column": "Placed", "columnType": "TEXT" }
+            ],
+            "keys": [{ "properties": ["Id"], "primary": true, "name": "PK_Orders" }],
+            "foreignKeys": [
+              {
+                "properties": ["CustomerId"],
+                "principalEntity": "Spike.Customer",
+                "principalKey": ["Id"],
+                "deleteBehavior": "Restrict",
+                "required": true,
+                "dependentToPrincipal": "Customer",
+                "principalToDependent": "Orders",
+                "name": "FK_Orders_Customers_CustomerId"
+              }
+            ],
+            "navigations": [
+              {
+                "name": "Customer",
+                "target": "Spike.Customer",
+                "onDependent": true,
+                "inverse": "Orders"
+              }
+            ],
+            "skipNavigations": [
+              {
+                "name": "Products",
+                "target": "Spike.Product",
+                "collection": true,
+                "joinEntity": "OrderProduct",
+                "inverse": "Orders"
+              }
+            ],
+            "indexes": [{ "properties": ["CustomerId"], "name": "IX_Orders_CustomerId" }]
+          },
+          {
+            "name": "Spike.Product",
+            "displayName": "Product",
+            "shortName": "Product",
+            "clrType": "Product",
+            "abstract": true,
+            "table": "Products",
+            "mappingStrategy": "TPH",
+            "discriminator": "Kind",
+            "discriminatorValue": "Product",
+            "properties": [
+              {
+                "name": "Id",
+                "clrType": "int",
+                "column": "Id",
+                "columnType": "INTEGER",
+                "primaryKey": true,
+                "valueGenerated": "OnAdd"
+              },
+              {
+                "name": "Kind",
+                "clrType": "string",
+                "column": "Kind",
+                "columnType": "TEXT",
+                "shadow": true,
+                "maxLength": 8
+              },
+              {
+                "name": "Price",
+                "clrType": "decimal",
+                "column": "Price",
+                "columnType": "decimal(18,2)"
+              },
+              { "name": "Sku", "clrType": "string", "column": "Sku", "columnType": "TEXT" }
+            ],
+            "keys": [{ "properties": ["Id"], "primary": true, "name": "PK_Products" }],
+            "foreignKeys": [],
+            "navigations": [],
+            "skipNavigations": [
+              {
+                "name": "Orders",
+                "target": "Spike.Order",
+                "collection": true,
+                "joinEntity": "OrderProduct",
+                "inverse": "Products"
+              }
+            ],
+            "indexes": []
+          },
+          {
+            "name": "Spike.SalesTotal",
+            "displayName": "SalesTotal",
+            "shortName": "SalesTotal",
+            "clrType": "SalesTotal",
+            "keyless": true,
+            "view": "SalesTotals",
+            "properties": [
+              {
+                "name": "Customer",
+                "clrType": "string",
+                "column": "Customer",
+                "columnType": "TEXT"
+              },
+              { "name": "Total", "clrType": "decimal", "column": "Total", "columnType": "TEXT" }
+            ],
+            "keys": [],
+            "foreignKeys": [],
+            "navigations": [],
+            "skipNavigations": [],
+            "indexes": []
+          }
+        ]
+      },
+      "durationMs": 372
+    }
+  ],
+  "durationMs": 1139,
+  "messages": [
+    {
+      "level": "warning",
+      "text": "The entity type \u0027Address\u0027 is configured to use schema \u0027sales\u0027, but SQLite does not support schemas. This configuration will be ignored by the SQLite provider."
+    },
+    {
+      "level": "warning",
+      "text": "The entity type \u0027Customer\u0027 is configured to use schema \u0027sales\u0027, but SQLite does not support schemas. This configuration will be ignored by the SQLite provider."
+    }
+  ]
+}

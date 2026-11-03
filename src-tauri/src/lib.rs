@@ -28,6 +28,8 @@ mod retarget;
 mod search;
 mod terminal;
 mod testing;
+// Entity Framework manager (ADR 0018).
+mod ef;
 mod updater;
 mod watch;
 
@@ -235,6 +237,15 @@ pub fn run() {
             testing::tests_command,
             testing::tests_results,
             testing::coverage_branch_changes,
+            // Entity Framework manager (ef.rs, ADR 0018).
+            ef::ef_discover,
+            ef::ef_probe,
+            ef::ef_edmx_read,
+            ef::ef_migrations,
+            ef::ef_context_info,
+            ef::ef_run,
+            ef::ef_diagram_read,
+            ef::ef_diagram_write,
             // Plugins (plugins.rs, ADR 0010, issue #53).
             plugins::plugins_list,
             plugins::plugins_install,

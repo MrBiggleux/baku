@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost) into the application
+// Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost) and the Entity Framework probe
+// (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`) into the application
 // resources (src-tauri/resources/dotnet, not tracked by git), framework-dependent: Tauri
 // bundles it with Baku, and `tauri dev` finds it there. Without a .NET SDK, warns and goes on:
 // Baku works without the host (no MSBuild evaluation in the explorer). Tauri runs it before
@@ -37,11 +38,15 @@ function newestSource(dir) {
 // The NuGet plugin (issue #35) is published with it, into `nuget/`.
 const dll = `${output}/Baku.WorkspaceHost.dll`;
 const plugin = `${output}/nuget/Baku.WorkspaceHost.NuGet.dll`;
+const probeSource = 'dotnet/Baku.EfProbe';
+const probe = `${output}/efprobe/Baku.EfProbe.dll`;
 if (
   process.argv.includes('--if-missing') &&
   existsSync(dll) &&
   existsSync(plugin) &&
-  statSync(dll).mtimeMs >= Math.max(newestSource(source), newestSource(`${source}.NuGet`))
+  existsSync(probe) &&
+  statSync(dll).mtimeMs >= Math.max(newestSource(source), newestSource(`${source}.NuGet`)) &&
+  statSync(probe).mtimeMs >= newestSource(probeSource)
 )
   process.exit(0);
 
@@ -60,26 +65,32 @@ if (sdk.error || sdk.status !== 0 || !sdk.stdout.trim()) {
   );
   process.exit(0);
 }
-const publish = spawnSync(
-  'dotnet',
-  [
-    'publish',
-    source,
-    '-c',
-    'Release',
-    '--no-self-contained',
-    '-p:UseAppHost=false',
-    // Analyzer warnings stay errors in CI and in `dotnet test`, never when building the app: a
-    // newer SDK on the author's machine can report new ones (CA1859 with .NET 10).
-    '-p:TreatWarningsAsErrors=false',
-    '-p:DebugType=none',
-    '-o',
-    output,
-    '--nologo',
-  ],
-  {
-    stdio: 'inherit',
-    env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' },
-  },
-);
-process.exit(publish.status ?? 1);
+const publishTo = (project, folder) =>
+  spawnSync(
+    'dotnet',
+    [
+      'publish',
+      project,
+      '-c',
+      'Release',
+      '--no-self-contained',
+      '-p:UseAppHost=false',
+      // Analyzer warnings stay errors in CI and in `dotnet test`, never when building the app:
+      // a newer SDK on the author's machine can report new ones (CA1859 with .NET 10).
+      '-p:TreatWarningsAsErrors=false',
+      '-p:DebugType=none',
+      '-o',
+      folder,
+      '--nologo',
+    ],
+    {
+      stdio: 'inherit',
+      env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1' },
+    },
+  );
+const host = publishTo(source, output);
+if (host.status !== 0) process.exit(host.status ?? 1);
+// The probe runs with the application's own runtime and EF assemblies (`dotnet exec`): in its
+// own folder, so that nothing of the host's is mistaken for the application's.
+const efProbe = publishTo(probeSource, `${output}/efprobe`);
+process.exit(efProbe.status ?? 1);
