@@ -23,6 +23,8 @@ use baku_core::plugins::analysis::{self, Dismissal};
 use baku_core::plugins::native::NativeSide;
 use baku_core::plugins::net::{self, DeviceStart, DeviceState};
 use baku_core::plugins::services::{ServiceContext, Services};
+
+use crate::code_scanning::CodeScanningService;
 use baku_core::plugins::{
     secret_key, workspace_contains, ActivePlugin, PluginInfo, PluginList, PluginRegistry,
 };
@@ -103,6 +105,15 @@ pub fn state(app: &tauri::AppHandle) -> Plugins {
     let data = path.app_data_dir().unwrap_or_else(|_| fallback.clone());
     let config = path.app_config_dir().unwrap_or_else(|_| fallback.clone());
     let cache = path.app_cache_dir().unwrap_or(fallback);
+    let mut services = Services::with_defaults();
+    // Code scanning alerts with the account of the GitHub integration (connectors, issue #49),
+    // read only when a built-in plugin with the `github` service asks.
+    let handle = app.clone();
+    services.register(Arc::new(CodeScanningService::new(Arc::new(move || {
+        handle
+            .try_state::<crate::connectors::LazyConnectors>()
+            .and_then(|c| c.get().github())
+    }))));
     Plugins {
         registry: PluginRegistry::new(
             builtin,
@@ -111,7 +122,7 @@ pub fn state(app: &tauri::AppHandle) -> Plugins {
             cache.join("plugins"),
             baku_core::VERSION,
         ),
-        services: Services::with_defaults(),
+        services,
         secrets: Arc::new(KeyringStore::new(SERVICE)),
         natives: Mutex::default(),
         processes: Mutex::default(),
@@ -792,7 +803,8 @@ pub fn plugins_cancel(app: tauri::AppHandle, request_id: u64) {
     }
 }
 
-/// A core service (`sarif`, connectors), within the plugin's permissions.
+/// A core service (`sarif`, `codeql`, `sonar`, `github`), within the plugin's permissions;
+/// `request_id`: cancelled by `plugins_cancel` (the plugin's `CancellationToken`).
 #[tauri::command]
 pub async fn plugins_service_call(
     app: tauri::AppHandle,
@@ -800,9 +812,15 @@ pub async fn plugins_service_call(
     service: String,
     method: String,
     params: Value,
+    request_id: Option<u64>,
 ) -> Result<Value, Error> {
-    blocking(move || {
-        let plugins = app.state::<Plugins>();
+    let cancel = Arc::new(AtomicBool::new(false));
+    if let Some(id) = request_id {
+        lock(&app.state::<Plugins>().cancels).insert(id, cancel.clone());
+    }
+    let worker = app.clone();
+    let result = blocking(move || {
+        let plugins = worker.state::<Plugins>();
         let active = plugins.active(&call)?;
         let root = call.root.as_deref().map(PathBuf::from);
         let cache = match &root {
@@ -813,14 +831,24 @@ pub async fn plugins_service_call(
             ),
             None => None,
         };
+        // The service reads the plugin's own entries only (`ServiceContext::secret` checks
+        // the name against its `secrets` permission first).
+        let lookup = |key: &str| plugins.secret(key);
         let context = ServiceContext {
             plugin: &active,
+            workspace: call.workspace.as_deref(),
             root: root.as_deref(),
             cache,
+            secrets: &lookup,
+            cancel: Some(&cancel),
         };
         plugins.services.call(&context, &service, &method, params)
     })
-    .await
+    .await;
+    if let Some(id) = request_id {
+        lock(&app.state::<Plugins>().cancels).remove(&id);
+    }
+    result
 }
 
 /// Where a plugin's file is: the workspace (with its permission) or its own cache folder.

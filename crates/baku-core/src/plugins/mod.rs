@@ -6,6 +6,8 @@
 //! commands are `src-tauri/src/plugins.rs`.
 
 pub mod analysis;
+pub mod codeql;
+pub mod kit;
 pub mod manifest;
 pub mod native;
 pub mod net;
@@ -13,6 +15,7 @@ pub mod permissions;
 pub mod registry;
 pub mod sarif;
 pub mod services;
+pub mod sonar;
 
 use std::path::Path;
 
@@ -89,5 +92,32 @@ mod tests {
             ],
         );
         assert_eq!(found, ["sonar-project.properties", "src/**/*.properties"]);
+    }
+
+    #[test]
+    fn the_built_in_plugins_are_valid_and_reach_their_services() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src-tauri/resources/plugins");
+        let mut ids = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap().filter_map(Result::ok) {
+            let manifest = entry.path().join(MANIFEST_FILE);
+            if !manifest.is_file() {
+                continue;
+            }
+            let text = std::fs::read_to_string(&manifest).unwrap();
+            let parsed = Manifest::parse(&text, crate::VERSION)
+                .unwrap_or_else(|e| panic!("{}: {e}", manifest.display()));
+            let services = services::Services::with_defaults();
+            for service in &parsed.permissions.services {
+                // `github` is registered by the Tauri layer (the integration's connector).
+                assert!(
+                    service == "github" || services.has(service),
+                    "{}: unknown service {service}",
+                    parsed.id
+                );
+            }
+            ids.push(parsed.id);
+        }
+        ids.sort();
+        assert_eq!(ids, ["baku.codeql", "baku.sonarqube"]);
     }
 }

@@ -1,9 +1,12 @@
 import type { Messages } from '../../index';
+import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
 
 export const errors: Messages['errors'] = {
   // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
   ...connectorErrors,
+  // Coded errors of the kit's analyses (issue #52), camelCase codes.
+  ...analysisErrors,
   unknown: 'Unexpected error ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Not found: {subject}.',

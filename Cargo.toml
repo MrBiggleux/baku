@@ -19,6 +19,8 @@ bestiaire-logparse = { path = "vendor/bestiaire/crates/bestiaire-logparse" }
 # Connectors of the suite (issue #49): Jira, Confluence, GitHub, webhooks; HTTP client and keychain.
 bestiaire-connectors = { path = "vendor/bestiaire/crates/bestiaire-connectors" }
 bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
+# Code analyses of the suite (issue #52): SARIF, CodeQL command lines, SonarQube scanners and Web API.
+bestiaire-analysis = { path = "vendor/bestiaire/crates/bestiaire-analysis" }
 bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

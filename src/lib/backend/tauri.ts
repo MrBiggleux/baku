@@ -330,8 +330,14 @@ function tauriPlugins(): PluginBackend {
     nativeNotify: (call, method, params) =>
       invoke('plugins_native_notify', { call, method, params: params ?? null }),
     cancel: (requestId) => invoke('plugins_cancel', { requestId }),
-    serviceCall: (call, service, method, params) =>
-      invoke('plugins_service_call', { call, service, method, params: params ?? null }),
+    serviceCall: (call, service, method, params, requestId) =>
+      invoke('plugins_service_call', {
+        call,
+        service,
+        method,
+        params: params ?? null,
+        requestId,
+      }),
     readFile: (call, area, path) => invoke('plugins_read_file', { call, area, path }),
     writeFile: (call, area, path, text) => invoke('plugins_write_file', { call, area, path, text }),
     listFiles: (call, dir) => invoke('plugins_list_files', { call, dir }),

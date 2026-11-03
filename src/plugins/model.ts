@@ -162,6 +162,9 @@ export function addedPermissions(
   );
 }
 
+/** Core services with their own permission text (`baku_core::plugins::services`). */
+export const KNOWN_SERVICES = ['sarif', 'codeql', 'sonar', 'github'] as const;
+
 /** Text of a permission line (also used by the approval dialog). */
 export function permissionText(line: PermissionLine, t: Translate): string {
   switch (line.kind) {
@@ -170,6 +173,11 @@ export function permissionText(line: PermissionLine, t: Translate): string {
       return t(`plugins.permissions.${line.kind}`);
     case 'workspace':
       return t(`plugins.permissions.workspace.${line.value}`);
+    case 'services':
+      // Baku's own services say what they reach (the GitHub integration's account…).
+      return (KNOWN_SERVICES as readonly string[]).includes(line.value)
+        ? t(`plugins.permissions.service.${line.value as (typeof KNOWN_SERVICES)[number]}`)
+        : t('plugins.permissions.services', { value: line.value });
     default:
       return t(`plugins.permissions.${line.kind}`, { value: line.value });
   }

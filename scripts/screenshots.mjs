@@ -1388,6 +1388,79 @@ scenarios.findings = async () => {
   }
 };
 
+// Built-in analysis plugins (issue #52), on the simulated tools of the demo engine.
+async function enableBuiltin(page, name, shotName) {
+  await page.keyboard.press('Control+,');
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+  await page.locator('.plugin-card').first().waitFor();
+  await page.getByRole('switch', { name: `Activer ${name}` }).click();
+  await page.getByRole('button', { name: 'Approuver et activer' }).waitFor();
+  await page.waitForTimeout(400);
+  if (shotName) await shot(page, shotName);
+  await page.getByRole('button', { name: 'Approuver et activer' }).click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+}
+
+async function runCommand(page, search, option) {
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill(`>${search}`);
+  await page.locator('.palette [role="option"]', { hasText: option }).last().click();
+}
+
+// CodeQL: the approval of its permissions, then an analysis of Contoso.Shop (C# and TypeScript)
+// and the detail of a SQL injection with its code flow (source → sink).
+scenarios.codeql = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    await enableBuiltin(page, 'CodeQL', scheme === 'dark' ? 'codeql-approval' : undefined);
+    await tallBottom(page, 380);
+    await runCommand(page, 'CodeQL', 'Analyser l’espace de travail');
+    const row = page.locator('.finding-row', { hasText: 'cs/sql-injection' });
+    await row.waitFor({ timeout: 20000 });
+    await page.waitForTimeout(600);
+    await row.dblclick();
+    await page.locator('.finding-detail').waitFor();
+    await page.waitForTimeout(1800);
+    await page.locator('.findings-scroll').focus();
+    await page.waitForTimeout(300);
+    await shot(page, `codeql-${scheme}`);
+    await page.close();
+  }
+};
+
+// SonarQube: issues, security hotspots and the quality gate of SonarCloud for the current branch
+// (status bar and Plugin views panel), the detail of an issue.
+scenarios.sonarqube = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    await enableBuiltin(page, 'SonarQube');
+    await tallBottom(page, 380);
+    await runCommand(page, 'SonarQube', 'Rafraîchir les issues');
+    const row = page.locator('.finding-row', { hasText: 'csharpsquid:S3649' });
+    await row.waitFor({ timeout: 20000 });
+    await page.waitForTimeout(600);
+    await row.dblclick();
+    await page.locator('.finding-detail').waitFor();
+    const views = page.getByRole('tab', { name: 'Vues des plugins' });
+    if (await views.count()) {
+      await views.first().click();
+      await page.waitForTimeout(800);
+    }
+    await page.waitForTimeout(1500);
+    await page.locator('.findings-scroll').focus();
+    await page.waitForTimeout(300);
+    await shot(page, `sonarqube-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

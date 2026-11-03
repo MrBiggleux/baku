@@ -1025,6 +1025,49 @@ export const en: HelpContent = {
         },
       ],
     },
+    analysis: {
+      title: 'Code analysis: CodeQL and SonarQube',
+      summary:
+        'Security and quality findings of CodeQL and SonarQube in the Findings panel, with the tools you installed.',
+      keywords:
+        'codeql sonarqube sonarcloud sonar scanner security analysis sarif code scanning github alerts quality gate hotspot vulnerability findings',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Two **built-in plugins**, disabled until you enable them in **Settings › Plugins**: **CodeQL** and **SonarQube**. Baku drives the tools installed and licensed on your machine (the CodeQL CLI or `gh codeql`, `dotnet-sonarscanner`, `sonar-scanner`) and your SonarQube server through its Web API; it never bundles nor downloads them.',
+        },
+        { type: 'h', text: 'CodeQL' },
+        {
+          type: 'list',
+          items: [
+            'The CLI is the one of the **CodeQL CLI** setting, else `codeql` of the `PATH`, else the GitHub CLI extension `gh codeql`. **Show the CLI in use** gives its version.',
+            'Languages: C# (without a build, `build-mode none`, or a **traced build** of the solution) and JavaScript / TypeScript, those of the workspace by default. Query suite: default, security extended, or security and quality, plus your own packs or `.ql` files.',
+            'Run **CodeQL: Create or refresh the database**, then **CodeQL: Analyze the workspace** from the palette. The database stays in the plugin’s cache, per workspace and language; a missing one is created first. **Analyze the changed files** shows only the findings of the files changed since the last commit (and since the branch of its setting).',
+            'The run is in the **Output** panel (CodeQL channel); **Stop**, the status item or **Cancel the analysis** stops it with its processes.',
+            'Each finding shows the rule’s help and its **code flows**: the steps from the source to the sink, each one opens its place.',
+          ],
+        },
+        { type: 'h', text: 'GitHub code scanning' },
+        {
+          type: 'p',
+          text: '**CodeQL: Show the GitHub code scanning alerts** lists the open alerts of the repository (the checked-out branch, else the default branch) next to the local findings, with the account of **Settings › Integrations** or the token of the plugin’s settings. An alert can be dismissed (false positive, won’t fix, used in tests) or reopened on GitHub.',
+        },
+        { type: 'h', text: 'SonarQube and SonarCloud' },
+        {
+          type: 'list',
+          items: [
+            'Settings: the server (SonarCloud by default) and its organization, a user token (kept in the system keychain), the project key (read from `sonar-project.properties` or `SonarQube.Analysis.xml` when empty), the branch or pull request (the checked-out branch by default).',
+            '**SonarQube: Refresh the issues and the quality gate** shows the open issues and the security hotspots to review in the Findings panel, the quality gate in the status bar and in the **Plugin views** panel.',
+            'On an issue: **Accept**, **Mark as false positive**, **Assign**; on a hotspot: **Review** (safe, fixed, acknowledged). The change is made on the server, after a confirmation.',
+            '**SonarQube: Run an analysis** runs `dotnet sonarscanner begin`, `dotnet build`, `dotnet sonarscanner end` for a solution (or `sonar-scanner` otherwise), waits for the server to process it, then refreshes.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'The token never reaches the plugin: Baku puts it into the requests and into `SONAR_TOKEN` for the scanners. See [Plugins](#plugins) for the permissions.',
+        },
+      ],
+    },
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

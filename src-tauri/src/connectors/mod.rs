@@ -101,6 +101,11 @@ impl Connectors {
         }
     }
 
+    /// The kit's GitHub connector, for the `github` service of the plugins (code_scanning.rs).
+    pub(crate) fn github(&self) -> Option<Arc<dyn Connector>> {
+        self.connector("github").ok()
+    }
+
     fn connector(&self, id: &str) -> Result<Arc<dyn Connector>, Error> {
         self.registry
             .read()

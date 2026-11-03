@@ -138,7 +138,14 @@ export interface PluginBackend {
   ): Promise<unknown>;
   nativeNotify(call: PluginCall, method: string, params: unknown): Promise<void>;
   cancel(requestId: number): Promise<void>;
-  serviceCall(call: PluginCall, service: string, method: string, params: unknown): Promise<unknown>;
+  /** Cancelled by `cancel(requestId)` (the plugin's `CancellationToken`). */
+  serviceCall(
+    call: PluginCall,
+    service: string,
+    method: string,
+    params: unknown,
+    requestId: number,
+  ): Promise<unknown>;
   readFile(call: PluginCall, area: 'workspace' | 'cache', path: string): Promise<string>;
   writeFile(
     call: PluginCall,

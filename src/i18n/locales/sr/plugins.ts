@@ -54,6 +54,15 @@ export const plugins: Messages['plugins'] = {
     },
     secrets: 'Čuva tajnu „{value}” u privesku (u sopstvenom prostoru)',
     services: 'Koristi Baku servis „{value}”',
+    /** Known services of Baku (issue #52); other names: `services`. */
+    service: {
+      sarif: 'Čitanje SARIF izveštaja pomoću Baku-a',
+      codeql: 'Pravljenje komandnih linija vašeg CodeQL CLI-ja (Baku servis „codeql”)',
+      sonar:
+        'Pristup vašem SonarQube ili SonarCloud serveru tokenom iz njegovih podešavanja (Baku servis „sonar”)',
+      github:
+        'Čitanje i izmena code scanning upozorenja repozitorijuma vašim GitHub nalogom iz Podešavanja › Integracije, ili tokenom iz njegovih podešavanja',
+    },
     findings: 'Objavljuje nalaze analize (panel Nalazi, editor)',
     decorations: 'Ukrašava editor (opisi, veze, niti komentara)',
     native: 'Pokreće svoj nativni deo „{value}”',
