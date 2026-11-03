@@ -436,9 +436,11 @@ impl LogView {
                 let name = stream::stream_name(&spec.path)
                     .unwrap_or(&spec.path)
                     .to_owned();
-                if self.parts.iter().any(|p| {
-                    matches!(&p.input, Input::Stream { name: n, .. } if *n == name)
-                }) {
+                if self
+                    .parts
+                    .iter()
+                    .any(|p| matches!(&p.input, Input::Stream { name: n, .. } if *n == name))
+                {
                     return Err(Error::new(ErrorCode::AlreadyExists).subject(&name));
                 }
                 let read = stream::read(&name, u64::MAX, 0)
@@ -668,7 +670,9 @@ impl LogView {
             .position(|p| matches!(p.input, Input::Lines))
             .ok_or_else(|| Error::new(ErrorCode::InvalidData).detail("no channel"))?;
         let (from, reset) = self.parts[part].doc.append_lines(lines)?;
-        Ok(self.changed(&[(part, from, reset)]).unwrap_or((from, reset)))
+        Ok(self
+            .changed(&[(part, from, reset)])
+            .unwrap_or((from, reset)))
     }
 
     /// Reads what arrived in the followed sources; `None` when nothing changed.
@@ -941,7 +945,9 @@ impl LogView {
                 }
                 count += 1;
                 let entry = &doc.entries()[i as usize];
-                let text = |c: Option<usize>| c.map_or(String::new(), |c| entry.field(c).trim().to_owned());
+                let text = |c: Option<usize>| {
+                    c.map_or(String::new(), |c| entry.field(c).trim().to_owned())
+                };
                 let ts = entry.ts.map(|t| t.saturating_add(offset));
                 let span = text(span_id);
                 let ms = text(duration).parse::<f64>().ok();
@@ -963,7 +969,11 @@ impl LogView {
                             position,
                             span_id: span,
                             parent_span_id: text(parent),
-                            name: if message.is_empty() { text(name) } else { message.chars().take(500).collect() },
+                            name: if message.is_empty() {
+                                text(name)
+                            } else {
+                                message.chars().take(500).collect()
+                            },
                             service: text(service),
                             kind: text(kind),
                             operation: text(operation),
@@ -1075,7 +1085,11 @@ mod tests {
     #[test]
     fn follows_a_folder_and_a_stream() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("one.log"), clef("2026-11-03T09:00:00Z", "one")).unwrap();
+        std::fs::write(
+            dir.path().join("one.log"),
+            clef("2026-11-03T09:00:00Z", "one"),
+        )
+        .unwrap();
         std::fs::write(dir.path().join("skip.txt"), "x\n").unwrap();
         let name = "test-view-stream";
         stream::append(
@@ -1111,7 +1125,11 @@ mod tests {
             clef("2026-11-03T09:00:05Z", "net2").as_bytes(),
             1,
         );
-        std::fs::write(dir.path().join("two.log"), clef("2026-11-03T09:00:03Z", "two")).unwrap();
+        std::fs::write(
+            dir.path().join("two.log"),
+            clef("2026-11-03T09:00:03Z", "two"),
+        )
+        .unwrap();
         let mut seen = false;
         for _ in 0..FOLDER_EVERY {
             seen |= view.poll().is_some();

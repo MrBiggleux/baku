@@ -268,6 +268,49 @@ about 1.5 million rows at most in one view) and reads its rows by blocks of 200.
 The open time of the demo is its own engine (it filters the generated events in the page); the
 application's is the engine row above.
 
+## Live refresh of the logs (issue #60)
+
+```bash
+BAKU_LIVE_SECONDS=10 cargo test -p baku-core --test logs_live -- --nocapture
+npx vitest run src/lib/logs/live.test.ts --reporter=verbose
+```
+
+**Engine** (`tests/logs_live.rs`): for 10 s, 10 000 lines per second appended to a followed
+CLEF file, 10 000 to a network stream (`bestiaire_logingest::stream`) and 10 000 sent to an
+Output channel's document in batches of 100 (every 10 ms); the file and the stream are merged in
+one view, followed by its thread (a poll every 250 ms, `TAIL_EVERY`). Debug build (the shared
+target of the repository), 4 vCPU Linux cloud VM, 2026-11-03:
+
+| Measure                                              | Result                        |
+| ---------------------------------------------------- | ----------------------------- |
+| merged view (file + stream, 200 002 events): updates | 26 in 10 s, 7 692 events each |
+| longest time between two updates                     | 560 ms                        |
+| last write → view complete                           | 137 ms                        |
+| last block of 200 rows after an update               | 2.0 ms                        |
+| a channel batch of 100 lines (p95)                   | 11.4 ms                       |
+
+Every line arrives; the updates are batched (one per poll, never one per line) and each only
+asks the UI to read again the rows from the first merged position that changed (`from`): new
+events of a source are merged from the key of its last unchanged event (binary searches, a heap
+over the sources), not over the whole view.
+
+**UI** (`src/lib/logs/live.test.ts`, simulated timers): an Output channel writing 10 000 lines
+per second for 10 s (a batch of 500 lines every 50 ms, as the process events), sent by
+`LineBatcher` (one request in flight, the lines that arrive meanwhile leave together) to an
+engine answering in 5 ms or 120 ms per request (plus 1 µs per line); the updates go through
+`frameBatcher` (one render per animation frame).
+
+| Engine latency | Requests | Renders | Lines lost |
+| -------------- | -------- | ------- | ---------- |
+| 5 ms           | 200      | 200     | 0          |
+| 120 ms         | 84       | 84      | 0          |
+
+With a slow engine the requests grow instead of queueing: never one request or one render per
+line. The selection, the expanded events and, without "follow", the row at the top of the
+screen stay on their event (`locateLog`) when events arrive before them; the raw Output keeps
+its top line when the oldest lines are dropped (50 000 kept: `<LogLines>` of the kit, by
+identity), and the debug console its own (5 000 kept, by line id).
+
 ## Editor (spike #13, ADR 0001)
 
 Keystroke-to-paint in Monaco with TextMate highlighting, on a generated 50 000-line C# file

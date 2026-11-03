@@ -55,7 +55,14 @@ fn ten_thousand_lines_per_second_stay_live() {
     let name = "test-live-stream";
     std::fs::write(&path, line("file", 0)).unwrap();
     stream::set_max_bytes(1 << 30);
-    stream::append(name, FormatKind::Json, "http", "127.0.0.1", line("net", 0).as_bytes(), 1);
+    stream::append(
+        name,
+        FormatKind::Json,
+        "http",
+        "127.0.0.1",
+        line("net", 0).as_bytes(),
+        1,
+    );
 
     let updates: Arc<Mutex<Vec<(Instant, LogUpdate)>>> = Arc::default();
     let sink = updates.clone();
@@ -76,7 +83,10 @@ fn ten_thousand_lines_per_second_stay_live() {
     let per_tick = PER_SECOND / TICKS;
     let total = seconds * PER_SECOND;
     let start = Instant::now();
-    let mut file = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+    let mut file = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&path)
+        .unwrap();
     let mut append_times = Vec::new();
     for tick in 0..seconds * TICKS {
         let first = 1 + tick * per_tick;
@@ -90,7 +100,14 @@ fn ten_thousand_lines_per_second_stay_live() {
         }
         file.write_all(file_text.as_bytes()).unwrap();
         file.flush().unwrap();
-        stream::append(name, FormatKind::Json, "http", "127.0.0.1", net_text.as_bytes(), per_tick as u64);
+        stream::append(
+            name,
+            FormatKind::Json,
+            "http",
+            "127.0.0.1",
+            net_text.as_bytes(),
+            per_tick as u64,
+        );
         let appended = Instant::now();
         store.append(&channel.id, &lines).unwrap();
         append_times.push(appended.elapsed());
@@ -119,7 +136,8 @@ fn ten_thousand_lines_per_second_stay_live() {
     let elapsed = written - start;
 
     let updates = updates.lock().unwrap();
-    let mine: Vec<&(Instant, LogUpdate)> = updates.iter().filter(|(_, u)| u.id == merged.id).collect();
+    let mine: Vec<&(Instant, LogUpdate)> =
+        updates.iter().filter(|(_, u)| u.id == merged.id).collect();
     let gaps: Vec<Duration> = mine.windows(2).map(|w| w[1].0 - w[0].0).collect();
     let max_gap = gaps.iter().max().copied().unwrap_or_default();
     let per_update = expected as usize / mine.len().max(1);
@@ -145,7 +163,11 @@ fn ten_thousand_lines_per_second_stay_live() {
     assert!(positions_ok);
     // Batched: about one update per follower tick, never one per line.
     let ticks = elapsed.as_millis() / TAIL_EVERY.as_millis() + 4;
-    assert!(mine.len() as u128 <= ticks, "{} updates for {ticks} ticks", mine.len());
+    assert!(
+        mine.len() as u128 <= ticks,
+        "{} updates for {ticks} ticks",
+        mine.len()
+    );
     assert!(lag < Duration::from_secs(1), "{lag:?}");
     store.close_all();
     stream::remove(name);

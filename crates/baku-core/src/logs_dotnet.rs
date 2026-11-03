@@ -453,7 +453,9 @@ mod tests {
             .profile(&path, 42, "Shop.Api", "http://127.0.0.1:5341/")
             .unwrap();
         assert_eq!(session.stream, "profile-Shop.Api-42");
-        assert!(eventually(|| companions.list()[0].message.contains("profiling 42")));
+        assert!(eventually(|| companions.list()[0]
+            .message
+            .contains("profiling 42")));
 
         let launch = companions
             .launch(

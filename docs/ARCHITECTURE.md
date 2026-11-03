@@ -50,9 +50,14 @@ src-tauri/src/process.rs  process_* / tasks_* / dotnet_build commands, `baku://p
 src/store/output.ts  output channels per main tab (one per task, one for the builds)
 crates/baku-core/src/logs.rs  structured logs (#57): documents of events (kit's decoder, facts,
                      filters, rows), followed files; loginu.rs: Loginu's executable
+crates/baku-core/src/logs_view.rs  views of several sources (#60): files, folders, streams merged
+                     by time, offsets, follower, traces; logs_ingest.rs: network reception (kit);
+                     logs_dotnet.rs: Loginu's .NET companion (profiler, SQL capture)
 src-tauri/src/logs.rs  logs_* and loginu_* commands, `baku://logs` events
 src/components/logs/ structured log view (lazy): filters, virtualised table, details, exceptions;
-                     src/lib/logs/ (stack frames, jump to source), src/store/logView.ts
+                     Logs panel, Sources and Trace panes, .NET companion dialog (#60);
+                     src/lib/logs/ (stack frames, jump to source, live batching, trace),
+                     src/store/logView.ts, logIngest.ts, logSessions.ts
 src/store/tasks.ts   tasks of each tab; src/store/build.ts: configuration, build, diagnostics
 src/components/{output,tasks,build}/  Output panel (<LogLines> of the kit), Tasks panel and
                      editor, Error List, build items of the status bar
@@ -509,7 +514,10 @@ Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `b
 `@bestiaire/log-render` in the Output panel; for the structured logs (#57), `LineDecoder::feed` /
 `entries` / `retract_provisional` / `show_pending`, `builtin_profiles`, `detect_format_bytes`,
 `CompiledQuery` and `utf16_ranges` in `baku-core::logs`, `<SyntaxText>`, `levelTone`,
-`findLocations` and `BUILTIN_PROFILES` in `src/components/logs/`; `bestiaire-connectors` (with `bestiaire-net` and
+`findLocations` and `BUILTIN_PROFILES` in `src/components/logs/`; for the log sources (#60),
+`bestiaire-logingest` (`stream::read` / `revision` / `list`, `folder::scan`, `NamePattern`,
+`listen::Listener` / `IngestPorts`) in `baku-core::logs_view` and `logs_ingest`, and
+`formatSpanDuration` / `shiftedIndex` (the top line of `<LogLines>` kept when lines are dropped); `bestiaire-connectors` (with `bestiaire-net` and
 `bestiaire-secrets`) and `@bestiaire/connectors` for the built-in connector plugins (below).
 
 ## Integrations: Jira, Confluence, GitHub, webhooks (issues #49, #56)
@@ -843,6 +851,78 @@ The output of a run, of a debug session or of a task, and log files, read by the
   (followed: two events every 3 s; frames under `/src/…`, found again by their end) and
   `logs/api-20261103.log`; `logs/generated/perf-1m.log` (ignored by Git), 1 000 000 events
   made on demand, for the scrolling measure (docs/performance.md).
+
+## Log sources, network reception and traces (issue #60)
+
+Loginu's sources in Baku: several files, folders and network streams in one view, the Trace view
+of a request, Loginu's .NET companion, and live refresh of every log view. The reception code
+moved first from Loginu into the kit (`bestiaire-logingest`: `crates/loginu-ingest`,
+`loginu-core/src/stream.rs`, `folder.rs`, `source.rs`), which Loginu now consumes too.
+
+- **Views of several sources** (`baku_core::logs_view::LogView`, behind `LogStore`): one
+  `LogDocument` per source (a file, a file of a followed folder, a network stream or an Output
+  channel), each with a clock offset in minutes. Each event gets a merge key: its time plus the
+  offset, never below the previous event's key (an event without a time, or written late, stays
+  after its predecessor); the merged view is the kept events of every source ordered by
+  `(key, source, position)`. **Decision**: an incremental merge rather than Loginu's sorted order
+  computed again: new data in a source merges again only from the key of its last unchanged
+  event (a binary search in each source, then a heap over the sources), so a live source costs
+  what arrived. One source: no merged view at all (the positions are the document's). A late
+  event (an older time) is placed at its source's running maximum rather than moved back.
+  `locate(source, index)` finds an event's position (selection and scroll kept by the UI),
+  `trace(source, index)` the events of its trace id in every source: spans (an event with a
+  `spanId`, a `duration` and a time: OTLP's `span` lines) and logs, with their positions.
+- **Live**: one follower thread per view (`log-follow`) polls its sources every 250 ms
+  (`TAIL_EVERY`): appended bytes of the files (a smaller file is read again: truncation,
+  rotation), what arrived in the streams (`stream::read` from the last offset; nothing to do
+  while `stream::revision` did not move; a stream whose start was dropped is read again), and
+  every 10 polls the new files of the folders (`folder::scan`: the 200 newest matching the
+  patterns). One `baku://logs` update per poll, whatever arrived: `from` is the first merged
+  position to read again. Measured under load in docs/performance.md.
+- **Network reception** (`logs_ingest::Ingest`, `bestiaire_logingest::listen`): HTTP
+  (`POST /ingest[/{source}]`, `/api/events/raw` of Seq: `Serilog.Sinks.Seq`), UDP (log4j XML),
+  syslog over UDP and TCP (RFC 5424 and 3164) and OTLP/HTTP (`/v1/logs`, `/v1/traces`, protobuf or
+  JSON; a stream per service, `otel-<service>`, spans with `traceId`, `spanId`, `parentSpanId`,
+  `duration`, `operation`). **Off by default**: the settings (Settings › Logs, `store/logIngest.ts`,
+  `baku.logIngest`) give one port per protocol (5341, 7071, 5514, 4318), on the loopback unless
+  "accept other machines"; nothing listens and no runtime is built while every port is off (a
+  small runtime of two threads, `baku-log-ingest`, built when reception is first turned on).
+  Reconfiguring only reopens the protocols that changed; a busy port is reported, coded
+  (`failures`: `inUse`, `denied`), the others listen. Sizes bounded by the kit (16 MB per HTTP
+  request, 64 MB inflated, one datagram, 256 KB per syslog message) and each stream keeps at most
+  the size set (8 to 512 MB, its oldest half dropped beyond).
+- **Loginu's .NET companion** (`logs_dotnet::Companions`): `loginu-dotnet ps --json`, `profile
+--pid` (live profiler, stream `profile-<name>-<pid>`) and `run --attached` (SQL capture of EF
+  Core and EF6 by Loginu's startup hook, streams `sql-<name>` and `console-<name>`), sending to the
+  HTTP reception (`IngestOff` when it does not listen). Each run is a supervised process tree
+  (`process::lifetime`, #59). Found: the path set in Settings › Logs (a `.dll` runs through
+  `dotnet`), the `dotnet/loginu-dotnet.dll` of an installed Loginu (next to its executable, or
+  in `Contents/Resources`, `/usr/lib/Loginu`), `loginu-dotnet` on `PATH`. **Limit**: Baku does
+  not bundle the companion yet (its sources live in Loginu's repository, not in Baku nor the kit;
+  `scripts/dotnet-build.mjs` cannot build it) and shows the profiler's stacks as events, without
+  Loginu's flame graph.
+- **UI**: the **Logs** dock panel (`components/logs/LogsPanel.tsx`, lazy; sources per main tab in
+  `store/logSessions.ts`): a start screen (a folder or file, the received streams), then a
+  `LogView` of kind `sources` with the **Sources** pane (`LogSourcesPane.tsx`: sources and
+  folders with their counts and offsets, add a file, folder or stream, received streams) and a
+  **Source** column in the table. A log file's viewer opens it in the panel with other sources.
+  **Trace** pane (`LogTrace.tsx`, lazy, "Show the trace" in an event's details or menu): the
+  waterfall of `lib/logs/trace.ts` (span tree, critical path, ticks), spans coloured by operation
+  (`--ft-*`), logs on their span's row, a click selects the event, read again while the view
+  grows. `CompanionDialog.tsx`: processes to profile, an application to run with SQL capture,
+  the runs. Settings › Logs: `components/settings/LogSettings.tsx`.
+- **Live refresh in the UI**: a channel's lines go to the engine through `LineBatcher` (one
+  request in flight, the lines that arrive meanwhile leave together), the updates of a view merge
+  until the next animation frame (`frameBatcher`), and `LogTable` keeps the selection, the
+  expanded events (keyed by source and index) and, without "follow", the row at the top of the
+  screen on their event: when an update starts before them (`from`) or the filters change, it
+  asks `locateLog`. The raw Output keeps its top line when the oldest lines are dropped
+  (`<LogLines>` of the kit); the debug console gets a "follow" toggle and keeps its top line too.
+- **Demo** (`lib/backend/demoLogSources.ts`, `demoLogs.ts`): views of several sources over the
+  demo files (a billing worker's file whose clock is two minutes ahead), simulated senders once a
+  port is on (Seq CLEF of `Contoso.Shop.Api`, syslog of a reverse proxy, OTLP traces of
+  `POST /api/orders` with an EF Core query and a payment call, one in four failing), and a
+  "found" companion.
 
 ## Debugging (issues #42, #43)
 
@@ -1185,6 +1265,12 @@ shared packages).
 | `src/lib/confirm.ts` (+ test), `src/components/ConfirmHost.tsx`                                                                                  | Inkoi `d5ddf2a`                                                                        | Default cancel label translated                                                                                                                                                                                                                        |
 | `src/components/TooltipLayer.tsx`                                                                                                                | Loginu `d1cbe0a`                                                                       | Escape hides the tooltip; kept in the window horizontally                                                                                                                                                                                              |
 | `src/components/logs/useLogRows.ts`                                                                                                              | Loginu `6e6cf01` (`src/hooks/useRows.ts`)                                              | English comments; documents of `baku_core::logs` (string id, `logRows`); an imperative `invalidate(from)` instead of `dataVersion` / `invalidFrom`; cache cleared for another document                                                                 |
+| `crates/baku-core/src/logs_view.rs` (views of several sources)                                                                                   | Loginu `6e6cf01` (`crates/loginu-core/src/view.rs`: sources, offsets, trace)           | One `LogDocument` per source and an incremental merge by key instead of one view over all; Baku's rows, filters and facets; trace spans and logs as in `View::trace`                                                                                   |
+| `crates/baku-core/src/logs_dotnet.rs`                                                                                                            | Loginu `6e6cf01` (`src-tauri/src/profiler.rs`)                                         | English, Baku's errors, the companion also found in an installed Loginu, process trees of `process::lifetime`, no one-shot commands (`env`, `ef6`, `sql`)                                                                                              |
+| `src/lib/logs/trace.ts`, `trace.test.ts`, `src/components/logs/LogTrace.tsx`                                                                     | Loginu `6e6cf01` (`src/lib/trace.ts`, `src/components/panels/TracePanel.tsx`)          | English; a pane of the log view; Baku's types and engine calls; `--ft-*` operation colours; keyboard focus shows the details card; close button                                                                                                        |
+| `src/components/logs/LogSourcesPane.tsx`                                                                                                         | Loginu `6e6cf01` (`src/components/panels/SourcesPanel.tsx`, `StreamList.tsx`)          | One pane of the view; offsets in minutes only; no colour per source; Baku's engine calls                                                                                                                                                               |
+| `src/components/settings/LogSettings.tsx`                                                                                                        | Loginu `6e6cf01` (`src/components/settings/NetworkTab.tsx`)                            | English; Baku's settings rows; failures coded by the engine; no server mode; the companion's path                                                                                                                                                      |
+| `src/components/logs/CompanionDialog.tsx`                                                                                                        | Loginu `6e6cf01` (`src/components/dotnet/DotnetDialog.tsx`, `panels/ProfilerMenu.tsx`) | One dialog for the profiler and the SQL capture; Baku's engine; no one-shot commands                                                                                                                                                                   |
 | `src/store/toasts.ts`, `src/store/notifications.ts`, `src/lib/notifications.ts` (+ tests), `src/components/Toasts.tsx`, `NotificationCenter.tsx` | Gitsune `ae9906a`                                                                      | Generic (`source` instead of a repository, no Git progress events, no logs folder); relative times with `Intl`; no OS notifications                                                                                                                    |
 | `src/components/Splitter.tsx`                                                                                                                    | Gitsune `ae9906a`, Makeneko `08ae795`                                                  | Size and bounds passed as props (no layout store)                                                                                                                                                                                                      |
 | `src/components/ColumnResizer.tsx`                                                                                                               | Makeneko `08ae795`, Loginu `d1cbe0a` (fit to content)                                  | Width and saving passed as props; handle on the left or right edge; double click fits the content; keyboard ← → and Enter; `pointercancel`                                                                                                             |
