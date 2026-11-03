@@ -314,19 +314,21 @@ Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `b
   running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
   error and two warnings located in real demo files.
 
-## Debugging (issue #42)
+## Debugging (issues #42, #43)
 
 Debugging goes through the **Debug Adapter Protocol**: Baku is the client, a debug adapter per
 session drives the program. For .NET the adapter is **netcoredbg** (MIT, Samsung), pinned in
 `src-tauri/tools.json` and downloaded on first use like the language servers (ADR 0003); never
-vsdbg, licensed only for Microsoft's products. JavaScript debugging (vscode-js-debug, #43) will
-use the same client.
+vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debugged by
+**vscode-js-debug** (MIT, Microsoft) through the same client, sessions and panels (see
+"JavaScript debugging and compound sessions" below).
 
 - **Client** (`crates/baku-core/src/dap/client.rs`): DAP frames its messages like LSP
   (`Content-Length`, `dotnet::rpc::{read_frame, write_frame}`) but has its own shapes (`seq`,
   `request` / `response` with `request_seq` and `success`, `event`). A reader thread answers the
-  waiting callers and sends the events to a channel; the adapter's own requests
-  (`runInTerminal`) are refused. A request that times out, or that the UI cancels (a hover left
+  waiting callers and sends the events to a channel; the adapter's own requests are handed to
+  the session (`startDebugging`, answered at once, the child started by another thread) or
+  refused (`runInTerminal`). A request that times out, or that the UI cancels (a hover left
   early), is forgotten and cancelled on the adapter when it supports `cancel`.
 - **Session** (`session.rs`): netcoredbg runs as `netcoredbg --interpreter=vscode` in its own
   process group. Start: `initialize`, `launch` (an `.dll` is started by the `dotnet` Baku found)
@@ -361,6 +363,62 @@ use the same client.
 - **Demo** (`src/lib/backend/demoDebug.ts`): a simulated session on Contoso.Shop (an ASP.NET Core
   host, requests reaching `OrdersController.Create`, steps, variables that follow them).
 - Timings of a real session: docs/performance.md.
+
+### JavaScript debugging and compound sessions (issue #43)
+
+- **js-debug** (`crates/baku-core/src/dap/js.rs`): its standalone DAP server
+  (`js-debug-dap-v<version>.tar.gz` of its releases, one archive for every platform, entry
+  `src/dapDebugServer.js`) runs on the **system Node.js** (ADR 0007, version 20 or newer, checked
+  before the download: `node-missing`) as `node dapDebugServer.js 0 127.0.0.1`: it prints the free
+  port it listens on, and **each connection is a session** (`Transport::Server`; netcoredbg is
+  `Transport::Stdio`). Its `PATH` starts with Node's folder, so that `npm` finds `node` even when
+  Baku was opened from a desktop menu.
+- **Child sessions**: the session Baku starts only launches (a Node process, a browser); for each
+  target, js-debug sends the reverse request `startDebugging` with a `__pendingTargetId`. The
+  session answers at once and, on its own thread, opens a new connection to the same port and runs
+  the usual start sequence with that configuration and its own current breakpoints and exception
+  filters (`DebugSession::spawn_child`). Children register in the manager (the UI reaches them by
+  id), send their program output to the root's channel, end with a `terminated` event (or when
+  their connection closes) and are stopped first when their parent stops (`disconnect` on each,
+  then the server's process tree). `started` events carry `parentId`, `name` and `type`.
+- **Launch arguments**: `pwa-node` (a script or a runtime such as `npm run start`, the Node.js
+  found by default, `outputCapture: std` since dev servers write to stdout, child processes
+  attached, `<node_internals>` and with "Just My Code" `node_modules` skipped), attach to an
+  inspector port or a process; `pwa-chrome` / `pwa-msedge` (the browser found by
+  `baku_core::browsers`, a profile of its own, `url`, `webRoot` for the source maps), attach to
+  `--remote-debugging-port`. `__workspaceFolder` is the workspace root: without it js-debug drops
+  its default `outFiles`, and a breakpoint in a `.ts` file never binds before the compiled script
+  runs. Source maps are resolved by js-debug: breakpoints are set on the `.ts` files, frames come
+  back with them.
+- **Browsers** (`crates/baku-core/src/browsers.rs`): `CHROME_PATH` / `EDGE_PATH`, then the usual
+  installation folders (Program Files and LocalAppData on Windows, `/Applications` and
+  `~/Applications` on macOS, `PATH` and `/opt` on Linux; Chromium accepted for Chrome);
+  `browser-missing` names the browser and where Baku looked. A browser of a compound configuration
+  that also launches its dev server waits for the server's port to answer (180 s at most,
+  cancellable) before it opens.
+- **Launch configurations** (`crates/baku-core/src/dap/configurations.rs`, `.baku/launch.json`,
+  next to `.baku/tasks.json`, meant to be committed): `configurations` (`type` `dotnet` with a
+  `project` and a `profile`, `node` with a `program` or an `npmScript`, `chrome` / `msedge` with a
+  `url` and a `webRoot`, `request` `attach` with a `port`; paths relative to the root) and
+  `compounds` (`configurations` by name, `stopAll`, true by default). Comments accepted, defaults
+  left out when saved. The UI resolves them (`src/lib/debug/configurations.ts`: absolute paths,
+  checks before saving) and edits them in `LaunchConfigDialog`.
+- **UI** (`src/store/debug.ts`): a tab holds several sessions, the roots it started (their ids
+  chosen by the UI, `<tab>:s<n>`, so that events never race the start) and js-debug's children
+  after their parent; one is **focused** (a session that stops takes the focus; the call stack
+  gives it on a click), and the toolbar, the steps, Variables, Watch, the console and the editor's
+  current line follow it. F5 starts what the title bar's list chose: the startup project, a
+  configuration or a compound one (its .NET projects built first, then every member at once, each
+  in its own Output channel `debug:<name>`); Shift+F5 stops every session, and a compound with
+  `stopAll` ends as a whole. Each session receives the breakpoints of the files its adapter
+  handles (C#, F#, VB, Razor for netcoredbg; JS, TS, JSX, TSX, Vue, Svelte, HTML for js-debug) and
+  its own exception filters (`user-unhandled` or `uncaught`); what each says about a breakpoint is
+  merged (bound when one session bound it; the launcher's "pending" answers are ignored).
+- **Demo** (`src/lib/backend/demoJsDebug.ts`): Contoso.Shop's `.baku/launch.json` holds the API,
+  `ng serve` (npm start) and Chrome, and the compound "API + web": the dev server's child session
+  stops in `proxy.conf.js`, the page's in `orders.component.ts`, the API in `OrdersController`
+  (screenshots `debug-js`).
+- Timings of real Node.js and Chrome sessions: docs/performance.md.
 
 ## Provenance
 

@@ -9,7 +9,8 @@
 //! A reader thread routes each response to the caller waiting for its `request_seq`, sends the
 //! events to a channel (read by the session's event pump, never on the reader thread: handling
 //! an event may need a request, whose answer the reader thread must be free to deliver), and
-//! answers the adapter's own requests (`runInTerminal`, `startDebugging`) with a failure: Baku
+//! answers the adapter's own requests: `startDebugging` (js-debug's child sessions) through the
+//! [`ReverseHandler`] of the session, the others (`runInTerminal`) with a failure, since Baku
 //! never asks for them. A request that times out or is cancelled by the caller is forgotten, and
 //! cancelled on the adapter when it supports `cancel`.
 
@@ -57,6 +58,11 @@ pub struct DapEvent {
     pub event: String,
     pub body: Value,
 }
+
+/// Answers a reverse request of the adapter (`command`, `arguments`): `Some(body)` accepts it,
+/// `None` refuses it. Called on the reader thread: it must not wait for the adapter (it hands
+/// the work to another thread and answers at once).
+pub type ReverseHandler = Box<dyn Fn(&str, &Value) -> Option<Value> + Send>;
 
 type Outcome = Result<Value, DapError>;
 type Pending = Arc<Mutex<HashMap<i64, mpsc::Sender<Outcome>>>>;
@@ -110,6 +116,16 @@ impl DapClient {
         output: Box<dyn Write + Send>,
         input: Box<dyn Read + Send>,
         thread_name: &str,
+    ) -> (Self, mpsc::Receiver<DapEvent>) {
+        Self::with_reverse(output, input, thread_name, None)
+    }
+
+    /// Same, the adapter's reverse requests answered by `reverse` (refused without it).
+    pub fn with_reverse(
+        output: Box<dyn Write + Send>,
+        input: Box<dyn Read + Send>,
+        thread_name: &str,
+        reverse: Option<ReverseHandler>,
     ) -> (Self, mpsc::Receiver<DapEvent>) {
         let pending: Pending = Arc::default();
         let closed = Arc::new(AtomicBool::new(false));
@@ -165,16 +181,26 @@ impl DapClient {
                             let _ = events.send(event);
                         }
                         Some("request") => {
-                            // Reverse requests (`runInTerminal`…): never asked for by Baku.
+                            // Reverse requests: `startDebugging` when the session handles it,
+                            // never `runInTerminal` (Baku does not ask for it).
                             seq += 1;
-                            let answer = json!({
+                            let command = message
+                                .get("command")
+                                .and_then(Value::as_str)
+                                .unwrap_or_default();
+                            let arguments = message.get("arguments").unwrap_or(&Value::Null);
+                            let body = reverse.as_ref().and_then(|h| h(command, arguments));
+                            let mut answer = json!({
                                 "seq": seq,
                                 "type": "response",
                                 "request_seq": message.get("seq").cloned().unwrap_or(Value::Null),
-                                "command": message.get("command").cloned().unwrap_or(Value::Null),
-                                "success": false,
-                                "message": "not supported by Baku",
+                                "command": command,
+                                "success": body.is_some(),
                             });
+                            match body {
+                                Some(body) => answer["body"] = body,
+                                None => answer["message"] = json!("not supported by Baku"),
+                            }
                             if let (Ok(body), Ok(mut writer)) =
                                 (serde_json::to_vec(&answer), thread_writer.lock())
                             {
@@ -500,6 +526,38 @@ pub(crate) mod tests {
             client.request_with("next", json!({}), Duration::from_secs(5), &flag),
             Err(DapError::Cancelled)
         );
+    }
+
+    #[test]
+    fn hands_reverse_requests_to_the_session() {
+        let (client_out, adapter_in) = pipe();
+        let (adapter_out, client_in) = pipe();
+        let (seen, received) = mpsc::channel();
+        let handler: ReverseHandler = Box::new(move |command, arguments| {
+            (command == "startDebugging").then(|| {
+                let _ = seen.send(arguments.clone());
+                json!({})
+            })
+        });
+        let (_client, _events) = DapClient::with_reverse(
+            Box::new(client_out),
+            Box::new(client_in),
+            "t",
+            Some(handler),
+        );
+        let mut adapter = FakeAdapter::from_pipes(adapter_in, adapter_out);
+        adapter.write(json!({
+            "type": "request", "command": "startDebugging",
+            "arguments": { "request": "launch", "configuration": { "__pendingTargetId": "t1" } },
+        }));
+        let answer = adapter.read().unwrap();
+        assert_eq!(answer["success"], true);
+        assert_eq!(answer["command"], "startDebugging");
+        let arguments = received.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(arguments["configuration"]["__pendingTargetId"], "t1");
+        // Anything else is still refused.
+        adapter.write(json!({ "type": "request", "command": "runInTerminal", "arguments": {} }));
+        assert_eq!(adapter.read().unwrap()["success"], false);
     }
 
     #[test]

@@ -67,6 +67,8 @@ interface BreakpointsState {
   /** Updates the breakpoint the adapter knows by `adapterId`. */
   patchRuntime(adapterId: number, patch: Partial<BreakpointRuntime>): void;
   clearRuntime(): void;
+  /** Replaces what the sessions say (merged by store/debug.ts across the sessions of the tabs). */
+  replaceRuntime(entries: Record<string, BreakpointRuntime>): void;
   edit(request: EditRequest | null): void;
 }
 
@@ -138,6 +140,7 @@ export const useBreakpoints = create<BreakpointsState>()(
           if (id) set({ runtime: { ...runtime, [id]: { ...runtime[id], ...patch } } });
         },
         clearRuntime: () => set({ runtime: {} }),
+        replaceRuntime: (runtime) => set({ runtime }),
         edit: (editing) => set({ editing }),
       };
     },

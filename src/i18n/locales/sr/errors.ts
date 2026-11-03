@@ -30,9 +30,11 @@ export const errors: Messages['errors'] = {
   'tool-unavailable': '{subject} nije dostupan za ovaj sistem.',
   'lsp-failed': 'Jezički server {subject} nije uspeo.',
   'node-missing':
-    'TypeScript / JavaScript server traži Node.js {subject} ili noviji: instalirajte ga (nodejs.org), pa ponovo pokrenite server.',
+    'TypeScript / JavaScript server i JavaScript debager traže Node.js {subject} ili noviji: instalirajte ga (nodejs.org), pa ponovo pokrenite server ili debagovanje.',
   'debug-failed': 'Debager nije uspeo ({subject}).',
   'dotnet-command-failed': 'Komanda {subject} nije uspela.',
+  'browser-missing':
+    '{subject} nije pronađen na ovom računaru: instalirajte ga ili navedite njegov izvršni fajl (promenljiva CHROME_PATH ili EDGE_PATH, ili „Pregledač” u konfiguraciji).',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -64,5 +66,6 @@ export const errors: Messages['errors'] = {
     'node-missing': 'Node.js nije pronađen ili je prestar: instalirajte LTS verziju (nodejs.org).',
     'debug-failed': 'Debager nije uspeo.',
     'dotnet-command-failed': 'Komanda dotnet nije uspela.',
+    'browser-missing': 'Pregledač nije pronađen: instalirajte Chrome ili Edge.',
   },
 };

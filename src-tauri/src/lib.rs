@@ -131,7 +131,10 @@ pub fn run() {
             debug::debug_cancel,
             debug::debug_set_breakpoints,
             debug::debug_launch_profiles,
-            debug::debug_processes
+            debug::debug_processes,
+            debug::debug_launch_read,
+            debug::debug_launch_write,
+            debug::debug_browsers
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")

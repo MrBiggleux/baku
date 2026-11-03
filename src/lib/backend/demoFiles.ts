@@ -887,6 +887,57 @@ export class OrdersComponent {
 }
 `;
 
+const PROXY_CONF_JS = `// Proxy of the dev server (angular.json → serve.options.proxyConfig): the calls to /api go to
+// the ASP.NET Core host of Contoso.Shop.Api.
+const API = 'https://localhost:7043';
+
+module.exports = {
+  '/api': {
+    target: API,
+    secure: false,
+    changeOrigin: true,
+    logLevel: 'info',
+    bypass(req) {
+      const isOrders = req.url.startsWith('/api/orders');
+      if (req.headers.accept?.includes('text/html')) return '/index.html';
+      return isOrders ? undefined : null;
+    },
+  },
+};
+`;
+
+/** Launch configurations of Contoso.Shop (issue #43): the API, its front-end, both together. */
+const LAUNCH_JSON = `{
+  "version": 1,
+  "configurations": [
+    {
+      "name": "Contoso.Shop.Api",
+      "type": "dotnet",
+      "project": "src/Contoso.Shop.Api/Contoso.Shop.Api.csproj",
+      "profile": "https"
+    },
+    {
+      "name": "ng serve",
+      "type": "node",
+      "npmScript": "start",
+      "cwd": "src/shop-web"
+    },
+    {
+      "name": "Chrome",
+      "type": "chrome",
+      "url": "http://localhost:4200",
+      "webRoot": "src/shop-web"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "API + web",
+      "configurations": ["Contoso.Shop.Api", "ng serve", "Chrome"]
+    }
+  ]
+}
+`;
+
 const ORDERS_SERVICE_TS = `import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, retry } from 'rxjs';
@@ -1054,6 +1105,8 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/shop-web/src/app/app.component.html': APP_COMPONENT_HTML,
     'src/shop-web/src/app/orders/orders.component.ts': ORDERS_COMPONENT_TS,
     'src/shop-web/src/app/orders/orders.service.ts': ORDERS_SERVICE_TS,
+    'src/shop-web/proxy.conf.js': PROXY_CONF_JS,
+    '.baku/launch.json': LAUNCH_JSON,
     'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj': TESTS_CSPROJ,
     'tests/Contoso.Shop.Tests/OrderTests.cs': ORDER_TESTS_CS,
     'src/Contoso.Shop.Api/obj/project.assets.json': '{\n  "version": 3,\n  "targets": {}\n}\n',

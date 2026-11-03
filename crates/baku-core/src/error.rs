@@ -72,6 +72,9 @@ pub enum ErrorCode {
     /// A `dotnet` command (`dotnet new`, `dotnet sln migrate`) failed; `subject` is the command,
     /// `detail` what it printed.
     DotnetCommandFailed,
+    /// The browser of a debug session (Chrome, Edge) is not installed; `subject` is its name,
+    /// `detail` where Baku looked.
+    BrowserMissing,
 }
 
 /// Error returned by the engine and sent as is to the UI.

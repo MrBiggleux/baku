@@ -10,7 +10,7 @@ import { t } from '../i18n';
 import { breakpointAt, breakpointLabel, lookOf, type Breakpoint } from '../lib/debug/breakpoints';
 import { openMenu } from '../lib/contextMenu';
 import { breakpointsOf, useBreakpoints } from '../store/breakpoints';
-import { frameLocation, useDebug } from '../store/debug';
+import { focusedOf, frameLocation, useDebug } from '../store/debug';
 import { useWorkspace } from '../store/workspace';
 import { monaco } from './monaco';
 
@@ -127,7 +127,7 @@ function renderFrame(model: Model) {
   const doc = docOf(model);
   if (!doc || model.isDisposed()) return;
   const state = stateOf(model);
-  const session = useDebug.getState().tabs[doc.tabId]?.session;
+  const session = focusedOf(useDebug.getState().tabs[doc.tabId]);
   const frame =
     session?.status === 'stopped'
       ? session.frames.find((f) => f.id === session.frameId)
@@ -167,7 +167,8 @@ useDebug.subscribe((state, previous) => {
   if (state.tabs === previous.tabs) return;
   for (const model of models()) {
     const doc = docOf(model)!;
-    if (state.tabs[doc.tabId]?.session !== previous.tabs[doc.tabId]?.session) renderFrame(model);
+    if (focusedOf(state.tabs[doc.tabId]) !== focusedOf(previous.tabs[doc.tabId]))
+      renderFrame(model);
   }
 });
 monaco.editor.onDidCreateModel((model) => {
@@ -254,12 +255,23 @@ export function expressionAt(
   return { expression, start: start + 1, end: end + 2 };
 }
 
-// Value under the mouse while paused, after the language server's hover.
-monaco.languages.registerHoverProvider(['csharp', 'fsharp', 'vb'], {
+// Value under the mouse while paused, after the language server's hover: .NET languages, and
+// JavaScript / TypeScript under js-debug (issue #43).
+const HOVER_LANGUAGES = [
+  'csharp',
+  'fsharp',
+  'vb',
+  'typescript',
+  'angular-ts',
+  'typescriptreact',
+  'javascript',
+  'javascriptreact',
+];
+monaco.languages.registerHoverProvider(HOVER_LANGUAGES, {
   async provideHover(model, position) {
     const doc = docOf(model);
 
-    const session = doc && useDebug.getState().tabs[doc.tabId]?.session;
+    const session = doc && focusedOf(useDebug.getState().tabs[doc.tabId]);
     if (!doc || session?.status !== 'stopped') return null;
     const found = expressionAt(model.getLineContent(position.lineNumber), position.column);
     if (!found) return null;

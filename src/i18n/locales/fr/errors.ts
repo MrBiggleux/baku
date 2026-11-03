@@ -31,9 +31,11 @@ export const errors = {
   'tool-unavailable': '{subject} n’est pas disponible pour ce système.',
   'lsp-failed': 'Le serveur de langage {subject} a échoué.',
   'node-missing':
-    'Le serveur TypeScript / JavaScript demande Node.js {subject} ou plus récent : installez-le (nodejs.org) puis redémarrez le serveur.',
+    'Le serveur TypeScript / JavaScript et le débogueur JavaScript demandent Node.js {subject} ou plus récent : installez-le (nodejs.org), puis redémarrez le serveur ou le débogage.',
   'debug-failed': 'Le débogueur a échoué ({subject}).',
   'dotnet-command-failed': 'La commande {subject} a échoué.',
+  'browser-missing':
+    '{subject} est introuvable sur cette machine : installez-le, ou indiquez son exécutable (variable CHROME_PATH ou EDGE_PATH, ou « Navigateur » de la configuration).',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -69,5 +71,6 @@ export const errors = {
     'node-missing': 'Node.js introuvable ou trop ancien : installez la version LTS (nodejs.org).',
     'debug-failed': 'Le débogueur a échoué.',
     'dotnet-command-failed': 'Une commande dotnet a échoué.',
+    'browser-missing': 'Navigateur introuvable : installez Chrome ou Edge.',
   },
 };

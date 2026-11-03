@@ -32,9 +32,11 @@ export const errors: Messages['errors'] = {
   'tool-unavailable': '{subject} is not available for this system.',
   'lsp-failed': 'The {subject} language server failed.',
   'node-missing':
-    'The TypeScript / JavaScript server needs Node.js {subject} or newer: install it (nodejs.org), then restart the server.',
+    'The TypeScript / JavaScript server and the JavaScript debugger need Node.js {subject} or newer: install it (nodejs.org), then restart the server or the debugging.',
   'debug-failed': 'The debugger failed ({subject}).',
   'dotnet-command-failed': 'The command {subject} failed.',
+  'browser-missing':
+    '{subject} was not found on this machine: install it, or give its executable (CHROME_PATH or EDGE_PATH variable, or the configuration’s “Browser”).',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -68,5 +70,6 @@ export const errors: Messages['errors'] = {
     'node-missing': 'Node.js not found or too old: install the LTS version (nodejs.org).',
     'debug-failed': 'The debugger failed.',
     'dotnet-command-failed': 'A dotnet command failed.',
+    'browser-missing': 'Browser not found: install Chrome or Edge.',
   },
 };

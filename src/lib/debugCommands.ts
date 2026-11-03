@@ -1,6 +1,7 @@
-// Commands of the debugger (issue #42), offered by the command palette and run by the keys of
-// the keymap preset (F5, Shift+F5, F10, F11… in Baku's and Visual Studio's; F9, F8, F7 in
-// Rider's). They act on the session of the active main tab.
+// Commands of the debugger (issues #42, #43), offered by the command palette and run by the
+// keys of the keymap preset (F5, Shift+F5, F10, F11… in Baku's and Visual Studio's; F9, F8, F7
+// in Rider's). They act on the focused session of the active main tab; stop and restart on all
+// of its sessions (a compound one).
 import {
   ArrowDownToDot,
   ArrowUpFromDot,
@@ -11,6 +12,7 @@ import {
   Plug,
   RedoDot,
   RotateCcw,
+  Settings2,
   Square,
 } from 'lucide-react';
 import { createElement } from 'react';
@@ -19,7 +21,8 @@ import { startupProjects } from './debug/launch';
 import { registerCommands, type Command } from './commands';
 import { shortcutText } from './shortcuts';
 import { useBreakpoints } from '../store/breakpoints';
-import { activeSession, useDebug } from '../store/debug';
+import { activeSession, activeSessions, useDebug } from '../store/debug';
+import { useLaunchConfigs } from '../store/launchConfigs';
 import { useDotnet } from '../store/dotnet';
 import { useCursorStatus } from '../store/editors';
 import { useWorkspace } from '../store/workspace';
@@ -72,11 +75,14 @@ function registerDebugCommandList(): () => void {
       icon: icon(Play),
       shortcut: 'debugStart',
       enabled: () => {
-        const session = activeSession();
-        if (session) return session.status === 'stopped';
+        const sessions = activeSessions();
+        if (sessions.length) return sessions.some((s) => s.status === 'stopped');
         const tabId = activeId();
+        const workspace = activeWorkspace();
+        const file = workspace && useLaunchConfigs.getState().files[workspace.root];
         return (
-          startupProjects(activeWorkspace(), useDotnet.getState().tabs[tabId]?.projects).length > 0
+          startupProjects(workspace, useDotnet.getState().tabs[tabId]?.projects).length > 0 ||
+          !!file?.configurations.length
         );
       },
       run: () => debug().start(activeId()),
@@ -88,6 +94,18 @@ function registerDebugCommandList(): () => void {
       icon: icon(Plug),
       enabled: () => !!activeWorkspace() && !activeSession(),
       run: () => debug().showAttach(activeId()),
+    },
+    {
+      id: 'debug.editLaunch',
+      label: (t) => t('debug.launch.edit'),
+      group,
+      icon: icon(Settings2),
+      enabled: () => !!activeWorkspace(),
+      run: () => {
+        const workspace = activeWorkspace();
+        if (workspace)
+          useLaunchConfigs.getState().edit({ tabId: activeId(), root: workspace.root });
+      },
     },
     {
       id: 'debug.stop',

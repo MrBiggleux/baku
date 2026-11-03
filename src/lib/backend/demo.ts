@@ -261,7 +261,8 @@ export const demoBackend: Backend = {
   toolsStatus: demoLsp.toolsStatus,
   pickToolsBundle: async () => null,
   importTools: async () => [],
-  // Simulated debug session on Contoso.Shop (demoDebug.ts).
+  // Simulated debug sessions on Contoso.Shop: .NET (demoDebug.ts), Node.js and browsers
+  // (demoJsDebug.ts).
   debugStart: demoDebug.start,
   debugCancelStart: async () => {},
   debugStop: demoDebug.stop,
@@ -275,5 +276,11 @@ export const demoBackend: Backend = {
     structuredClone(await demoDebug.setBreakpoints(sessionId, path, breakpoints)),
   launchProfiles: demoDebug.launchProfiles,
   listProcesses: demoDebug.processes,
+  readLaunchConfigurations: demoDebug.readLaunch,
+  writeLaunchConfigurations: demoDebug.writeLaunch,
+  listBrowsers: async () => [
+    { type: 'chrome', path: '/usr/bin/google-chrome' },
+    { type: 'msedge' },
+  ],
   onDebugEvent: (listener) => demoDebug.listen(listener),
 };

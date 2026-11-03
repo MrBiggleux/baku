@@ -1,6 +1,18 @@
 import type { HelpContent } from './types';
 
+/** Example of `.baku/launch.json` (debug topic; the same in every language). */
+const LAUNCH_EXAMPLE = `{
+  "version": 1,
+  "configurations": [
+    { "name": "API", "type": "dotnet", "project": "src/Shop.Api/Shop.Api.csproj", "profile": "https" },
+    { "name": "ng serve", "type": "node", "npmScript": "start", "cwd": "web" },
+    { "name": "Chrome", "type": "chrome", "url": "http://localhost:4200", "webRoot": "web" }
+  ],
+  "compounds": [{ "name": "API + web", "configurations": ["API", "ng serve", "Chrome"] }]
+}`;
+
 /** Help in Serbian, Latin script (same topics and same blocks as fr.ts, the reference). */
+
 export const sr: HelpContent = {
   gestures: [
     ['Zatvaranje kartice radnog prostora', 'srednji klik, ili Del na kartici'],
@@ -615,11 +627,11 @@ export const sr: HelpContent = {
       ],
     },
     debug: {
-      title: 'Debagovanje .NET aplikacije',
+      title: 'Debagovanje .NET-a, Node.js-a i pregledača',
       summary:
-        'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg.',
+        'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg (.NET) i vscode-js-debug (Node.js, Chrome, Edge); složene sesije.',
       keywords:
-        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings početni f5 f9 f10 f11',
+        'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect',
       blocks: [
         {
           type: 'p',
@@ -634,6 +646,25 @@ export const sr: HelpContent = {
             'Program se pokreće kao sa `dotnet run`: `applicationUrl` postaje `ASPNETCORE_URLS`, fascikla projekta je radna fascikla. Njegov izlaz se prikazuje u kanalu **Debagovanje** panela Izlaz.',
             '**Poveži se sa procesom** (dugme naslovne trake ili paleta): izaberite pokrenut .NET proces; zaustavljanje debagera ga odvaja bez gašenja.',
           ],
+        },
+        { type: 'h', text: 'Node.js, pregledač i složene sesije' },
+        {
+          type: 'p',
+          text: 'Node.js programi i veb aplikacije (Angular, React, Vite) debaguju se uz **vscode-js-debug** (MIT), preuzet pri prvoj upotrebi (1,2 MB, otisak proveren) i pokrenut Node.js-om sa vašeg računara (verzija 20 ili novija). Pregledač je vaš **Chrome** ili **Edge**, otvoren sa sopstvenim profilom; Baku to kaže kada ga ne pronađe.',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Konfiguracije pokretanja** (dugme ⚙ na naslovnoj traci, ili paleta: *Konfiguracije pokretanja…*): .NET projekat i njegov profil, Node.js **skripta** ili **npm skripta** (`npm start` pokreće `ng serve` ili `vite`), **priključivanje** na `node --inspect`, **pregledač** otvoren na adresi razvojnog servera (`http://localhost:4200`) sa posluživanom fasciklom za mape izvornog koda.',
+            '**Složena konfiguracija** pokreće nekoliko njih zajedno, na primer ASP.NET Core API, `ng serve` i Chrome: jedan {key:debugStart}, jedan {key:debugStop} ih sve zaustavlja. .NET projekti se prvo grade; pregledač čeka da njegov razvojni server odgovori.',
+            'Izaberite šta {key:debugStart} pokreće na listi naslovne trake: projekat za pokretanje, konfiguraciju ili složenu konfiguraciju. Tačke prekida u `.ts` fajlovima vezuju se preko mapa izvornog koda.',
+            '**Stek poziva** prikazuje sve sesije: procese i stranice koje js-debug debaguje ispod sesije koja ih je pokrenula, svaku sa sopstvenim stekom. Klik na sesiju ili okvir daje joj fokus: koraci, promenljive i konzola debagovanja je prate.',
+          ],
+        },
+        { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
+        {
+          type: 'tip',
+          text: 'Fajl `.baku/launch.json` je namenjen komitovanju: ceo tim dobija iste konfiguracije. Izuzeci: **bačeni** zaustavlja na svakom izuzetku, **neobrađeni** na onima koje vaš kod ne hvata (neuhvaćeni u JavaScript-u).',
         },
         { type: 'h', text: 'Tačke prekida' },
         {
