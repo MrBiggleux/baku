@@ -9,8 +9,11 @@ pub mod dap;
 pub mod diagrams;
 pub mod dotnet;
 pub mod error;
+// Exclusions and formatters chosen by the user (issue #72).
+pub mod exclusions;
 pub mod file_index;
 pub mod files;
+pub mod formatters;
 pub mod fuzzy;
 // Structured logs: Output channels and log files read by the kit (issue #57).
 pub mod logs;

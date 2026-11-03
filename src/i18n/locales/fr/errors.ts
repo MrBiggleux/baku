@@ -59,6 +59,7 @@ export const errors = {
     'Le plugin {subject} n’est pas activé (ou ses permissions ne sont pas approuvées).',
   'plugin-failed': 'Le plugin {subject} a échoué ou ne répond plus.',
   'plugin-error': 'Erreur du plugin ({subject}).',
+  'format-failed': '{subject} n’a pas pu mettre en forme le document.',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -106,5 +107,6 @@ export const errors = {
     'plugin-disabled': 'Le plugin n’est pas activé.',
     'plugin-failed': 'Le plugin a échoué ou ne répond plus.',
     'plugin-error': 'Erreur du plugin.',
+    'format-failed': 'Le formateur n’a pas pu mettre en forme le document.',
   },
 };

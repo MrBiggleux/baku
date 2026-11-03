@@ -113,11 +113,13 @@ export async function renameAt(editor: monaco.editor.ICodeEditor) {
     return;
   }
   const version = model.getVersionId();
+  let renamedTo = placeholder;
   useRename.getState().start({
     tabId: doc.tabId,
     path: doc.path,
     placeholder,
     async edits(newName) {
+      renamedTo = newName;
       // Reasons the dialog explains (`editor.rename.errors`).
       if (model.isDisposed() || model.getVersionId() !== version) throw 'changed';
       const answer = await request(model, 'textDocument/rename', { ...at(position), newName });
@@ -131,7 +133,13 @@ export async function renameAt(editor: monaco.editor.ICodeEditor) {
       );
       return { files: previews, outside };
     },
-    apply: (files) => applyFileEdits(doc, files),
+    async apply(files) {
+      const failed = await applyFileEdits(doc, files);
+      // A C# type alone in a file named after it: the file follows (issue #72).
+      if (!failed.length)
+        void import('./typeRename').then((m) => m.offerFileRename(doc, placeholder, renamedTo));
+      return failed;
+    },
     done: () => editor.focus(),
   });
 }

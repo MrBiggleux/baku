@@ -7,6 +7,7 @@ import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
 import { sr as notifications } from './notifications';
 import { sr as outline } from './outline';
+import { sr as languages } from './languages';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -1046,6 +1047,7 @@ export const sr: HelpContent = {
     whitespace,
     notifications,
     outline,
+    languages,
     logs,
     logSources,
     resources,

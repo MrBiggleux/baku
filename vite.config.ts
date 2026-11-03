@@ -20,7 +20,7 @@ const host = process.env.TAURI_DEV_HOST;
 // if an engine depended on the chunk waiting for it, both would wait for each other and the
 // UI would never start (checked by scripts/check-bundle.mjs).
 const ENGINE_DEPENDENCIES =
-  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts)|i18n[\\/]errors\.ts)/;
+  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts|globs\.ts)|i18n[\\/]errors\.ts)/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in

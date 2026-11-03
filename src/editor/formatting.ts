@@ -11,6 +11,7 @@ import { useSettings } from '../store/settings';
 import { docOf, onLanguage, request } from './lsp';
 import { toPosition, toRange } from './lspConvert';
 import { monaco } from './monaco';
+import { projectFormatEdits } from './projectFormatters';
 
 /** Longest wait for the server before saving without formatting. */
 export const FORMAT_ON_SAVE_MS = 1500;
@@ -27,6 +28,9 @@ const toEdits = (edits: LspTextEdit[] | null): monaco.languages.TextEdit[] | nul
 onLanguage((language) => {
   monaco.languages.registerDocumentFormattingEditProvider(language, {
     async provideDocumentFormattingEdits(model, options, token) {
+      // The project's formatter first (Prettier, dotnet format: issue #72).
+      const project = await projectFormatEdits(model);
+      if (project) return project;
       return toEdits(
         await request<LspTextEdit[]>(
           model,
@@ -62,7 +66,19 @@ onLanguage((language) => {
  * undo step. Nothing changes if the server takes too long or the text changes meanwhile.
  */
 export async function formatBeforeSave(model: monaco.editor.ITextModel): Promise<void> {
-  if (!useSettings.getState().formatOnSave || !docOf(model)?.opened) return;
+  if (!useSettings.getState().formatOnSave) return;
+  // The project's formatter (issue #72), in the same save path: waited for, without the
+  // language server's time limit (its own limits are the engine's).
+  const project = await projectFormatEdits(model);
+  if (project) {
+    if (project.length && !model.isDisposed()) {
+      model.pushStackElement();
+      model.pushEditOperations([], project, () => null);
+      model.pushStackElement();
+    }
+    return;
+  }
+  if (!docOf(model)?.opened) return;
   const version = model.getVersionId();
   const { tabSize, insertSpaces } = model.getOptions();
   const source = new monaco.CancellationTokenSource();

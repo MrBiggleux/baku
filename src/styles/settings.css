@@ -429,3 +429,25 @@
   padding-left: 12px;
   border-left: 2px solid var(--border);
 }
+
+/* Lists of patterns (issue #72): exclusions of Settings › Languages and files and › AI. */
+.pattern-list {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.pattern-list-label {
+  font-size: 13px;
+}
+.pattern-list-text {
+  width: 100%;
+  font-family: var(--font-code);
+  font-size: 12px;
+  resize: vertical;
+}
+.pattern-list-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-faint);
+}

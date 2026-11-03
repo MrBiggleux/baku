@@ -10,6 +10,8 @@ mod connectors;
 mod debug;
 mod diagrams;
 mod dotnet_host;
+// Project formatters and exclusions (issue #72).
+mod languages;
 // Structured logs and log files (issue #57).
 mod logs;
 mod lsp;
@@ -195,6 +197,11 @@ pub fn run() {
             lsp::lsp_stop,
             lsp::tools_status,
             lsp::tools_import,
+            lsp::lsp_schema_downloads,
+            languages::format_detect,
+            languages::format_prettier,
+            languages::format_dotnet,
+            languages::files_set_exclusions,
             // Debugging (debug.rs, issue #42).
             debug::debug_start,
             debug::debug_cancel_start,

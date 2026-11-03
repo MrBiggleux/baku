@@ -227,7 +227,13 @@ impl<'a> Rules<'a> {
 
     /// Is a path (relative) left out: excluded, temporary, or ignored by `.gitignore`?
     fn ignored(&mut self, relative: &Path, is_dir: bool) -> bool {
+        // The user's exclusions (issue #72), read on each batch: they change at run time.
+        let user = || {
+            crate::exclusions::of(self.root)
+                .is_some_and(|rules| rules.excludes(&slash_path(relative), is_dir))
+        };
         if excluded(relative)
+            || user()
             || relative
                 .file_name()
                 .is_some_and(|n| n.to_string_lossy().ends_with(TEMP_SUFFIX))

@@ -9,6 +9,7 @@ import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
+import { languages } from './languages';
 import { logs } from './logs';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
@@ -41,6 +42,7 @@ export const fr = {
   errors,
   explorer,
   help,
+  languages,
   logs,
   nuget,
   netfx,

@@ -44,8 +44,15 @@ pub fn list_dir(
     } else {
         format!("{}/", relative.trim_end_matches('/'))
     };
-    let excluded =
-        |name: &str| DEFAULT_EXCLUSIONS.contains(&name) || exclusions.iter().any(|e| e == name);
+    // The user's exclusions of this root (issue #72).
+    let rules = crate::exclusions::of(root);
+    let excluded = |name: &str, is_dir: bool| {
+        DEFAULT_EXCLUSIONS.contains(&name)
+            || exclusions.iter().any(|e| e == name)
+            || rules
+                .as_ref()
+                .is_some_and(|r| r.excludes(&format!("{prefix}{name}"), is_dir))
+    };
 
     // Names kept by the git rules, to flag the others as ignored.
     let visible: std::collections::HashSet<String> = WalkBuilder::new(&dir)
@@ -64,14 +71,14 @@ pub fn list_dir(
     {
         let Ok(entry) = entry else { continue };
         let name = entry.file_name().to_string_lossy().into_owned();
-        if excluded(&name) {
+        let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+        if excluded(&name, is_dir) {
             continue;
         }
         let ignored = !visible.contains(&name);
         if ignored && !show_ignored {
             continue;
         }
-        let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
         entries.push(FileEntry {
             path: format!("{prefix}{name}"),
             name,

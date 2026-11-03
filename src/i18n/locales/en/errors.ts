@@ -58,6 +58,7 @@ export const errors: Messages['errors'] = {
   'plugin-disabled': 'The plugin {subject} is not enabled (or its permissions are not approved).',
   'plugin-failed': 'The plugin {subject} failed or stopped answering.',
   'plugin-error': 'Error of the plugin ({subject}).',
+  'format-failed': '{subject} could not format the document.',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -103,5 +104,6 @@ export const errors: Messages['errors'] = {
     'plugin-disabled': 'The plugin is not enabled.',
     'plugin-failed': 'The plugin failed or stopped answering.',
     'plugin-error': 'Error of the plugin.',
+    'format-failed': 'The formatter could not format the document.',
   },
 };

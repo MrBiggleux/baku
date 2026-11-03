@@ -8,6 +8,7 @@ import {
   Accessibility,
   Check,
   Code2,
+  FileCog,
   Info,
   Keyboard,
   Monitor,
@@ -47,6 +48,7 @@ import { useSettingsDialog, type SettingsSection } from '../../store/settingsDia
 import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { EditorSettings } from './EditorSettings';
+import { LanguagesSettings } from './LanguagesSettings';
 import { KeymapSettings } from './KeymapSettings';
 import { LogSettings } from './LogSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
@@ -62,6 +64,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'general', icon: <SlidersHorizontal size={16} /> },
   { id: 'appearance', icon: <Palette size={16} /> },
   { id: 'editor', icon: <Code2 size={16} /> },
+  { id: 'languages', icon: <FileCog size={16} /> },
   { id: 'keymap', icon: <Keyboard size={16} /> },
   { id: 'accessibility', icon: <Accessibility size={16} /> },
   { id: 'plugins', icon: <Puzzle size={16} /> },
@@ -116,6 +119,7 @@ export default function SettingsDialog() {
               {section === 'general' && <General />}
               {section === 'appearance' && <Appearance />}
               {section === 'editor' && <EditorSettings />}
+              {section === 'languages' && <LanguagesSettings />}
               {section === 'keymap' && <KeymapSettings />}
               {section === 'accessibility' && <AccessibilitySection />}
               {section === 'plugins' && <PluginsSettings />}

@@ -5,7 +5,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Condvar, Mutex};
+use std::sync::{mpsc, Arc, Condvar, Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -37,6 +37,26 @@ const SERVER_CANCELLED: i64 = -32802;
 /// Answers a `workspace/configuration` item (`csharp|completion.…` for Roslyn).
 pub type Configuration = Arc<dyn Fn(&str) -> Value + Send + Sync>;
 
+/// Answers the server's own requests that the generic handler does not know (the JSON server's
+/// `vscode/content`, issue #72); `None`: unsupported. Runs on the reader thread: it must return
+/// at once, and can use the [`Notifier`] later (another thread) to tell the server what changed.
+pub type RequestHook =
+    Arc<dyn Fn(&str, &Value, &Notifier) -> Option<Result<Value, (i64, String)>> + Send + Sync>;
+
+/// Sends notifications to a running server from outside a request.
+#[derive(Clone, Default)]
+pub struct Notifier(Arc<OnceLock<Weak<RpcClient>>>);
+
+impl Notifier {
+    /// `false` when the server is gone.
+    pub fn notify(&self, method: &str, params: Value) -> bool {
+        self.0
+            .get()
+            .and_then(Weak::upgrade)
+            .is_some_and(|client| client.notify(method, params).is_ok())
+    }
+}
+
 /// How to start and drive a server.
 pub struct ServerConfig {
     /// Language of the server (`csharp`, `typescript`).
@@ -67,6 +87,8 @@ pub struct ServerConfig {
     /// `textDocument/diagnostic`, see `roslyn.rs`). Asked again after `open` and after each
     /// ready notification.
     pub completion_warm_up: Option<String>,
+    /// The server's own requests answered by its language (`None`: the generic ones only).
+    pub requests: Option<RequestHook>,
 }
 
 /// Open documents: URI → version last sent to the server.
@@ -307,6 +329,7 @@ impl LanguageServer {
         let warmed: Arc<Mutex<HashSet<String>>> = Arc::default();
         let command_effects: Effects = Arc::default();
         let (pull_sender, pull_receiver) = mpsc::channel();
+        let notifier = Notifier::default();
         let handler = Self::handler(
             config.clone(),
             tab_id.to_owned(),
@@ -315,6 +338,7 @@ impl LanguageServer {
             warmed.clone(),
             pull_sender.clone(),
             command_effects.clone(),
+            notifier.clone(),
         );
         let client = Arc::new(RpcClient::with_handler(
             Box::new(stdin),
@@ -322,6 +346,7 @@ impl LanguageServer {
             &format!("lsp-{}", config.language),
             Some(handler),
         ));
+        let _ = notifier.0.set(Arc::downgrade(&client));
         let mut server = Self {
             config: config.clone(),
             tab_id: tab_id.to_owned(),
@@ -417,6 +442,7 @@ impl LanguageServer {
     }
 
     /// Notifications and requests of the server (reader thread: never blocks).
+    #[allow(clippy::too_many_arguments)]
     fn handler(
         config: Arc<ServerConfig>,
         tab_id: String,
@@ -425,6 +451,7 @@ impl LanguageServer {
         warmed: Arc<Mutex<HashSet<String>>>,
         pull: mpsc::Sender<Pull>,
         command_effects: Effects,
+        notifier: Notifier,
     ) -> Handler {
         let titles: Mutex<HashMap<String, String>> = Mutex::default();
         let language = config.key.clone();
@@ -489,8 +516,14 @@ impl LanguageServer {
                     }))
                 }
                 _ => {
-                    log::debug!("{}: unsupported request {method}", config.name);
-                    None
+                    let answer = config
+                        .requests
+                        .as_ref()
+                        .and_then(|hook| hook(&method, &params, &notifier));
+                    if answer.is_none() {
+                        log::debug!("{}: unsupported request {method}", config.name);
+                    }
+                    answer
                 }
             },
             Incoming::Notification { method, params } => {

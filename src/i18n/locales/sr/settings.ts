@@ -6,6 +6,7 @@ export const settings: Messages['settings'] = {
     general: 'Opšte',
     appearance: 'Izgled',
     editor: 'Uređivač',
+    languages: 'Jezici i fajlovi',
     keymap: 'Prečice tastature',
     accessibility: 'Pristupačnost',
     plugins: 'Dodaci',

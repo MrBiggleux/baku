@@ -24,6 +24,20 @@ export function bundleFileName(tool, platform) {
   return `${tool.name}-${tool.version}-${platform}.${EXTENSIONS[pkg.archive]}`;
 }
 
+/** Name of an npm dependency's tarball in a bundle (same as `dependency_file_name` in tools.rs). */
+export function dependencyFileName(dependency) {
+  return `npm-${dependency.name.replace(/^@/, '').replace('/', '-')}-${dependency.version}.tgz`;
+}
+
+/** Throws when a downloaded dependency is not the one pinned in the manifest. */
+export function checkDependency(dependency, data) {
+  const digest = sha256(data);
+  if (data.length !== dependency.size || digest !== dependency.sha256.toLowerCase())
+    throw new Error(
+      `${dependency.name}: ${data.length} bytes, SHA-256 ${digest} (expected ${dependency.size} bytes, ${dependency.sha256})`,
+    );
+}
+
 /** Lowercase hexadecimal SHA-256 of a buffer. */
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 

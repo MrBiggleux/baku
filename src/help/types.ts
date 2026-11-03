@@ -25,6 +25,8 @@ export const HELP_TOPICS = [
   'intelligence',
   // Outline panel (issue #70, outline.ts).
   'outline',
+  // HTML, CSS, JSON, formatters and exclusions (issue #72, languages.ts).
+  'languages',
   'diagrams',
   // Design pattern templates (issue #55, patterns.ts).
   'patterns',
@@ -75,6 +77,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   whitespace: 'use',
   intelligence: 'use',
   outline: 'use',
+  languages: 'use',
   diagrams: 'use',
   patterns: 'use',
   markdown: 'use',

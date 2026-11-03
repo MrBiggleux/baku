@@ -64,10 +64,20 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
 
 /// Files under `dir` (inside `root`), `.gitignore`-aware, at most `limit`.
 fn walk(root: &Path, dir: &Path, limit: usize, mut found: impl FnMut(String) -> bool) {
+    // The user's exclusions (issue #72).
+    let rules = crate::exclusions::of(root);
+    let owned_root = root.to_owned();
     let walker = WalkBuilder::new(dir)
         .hidden(false)
         .require_git(false)
-        .filter_entry(|e| !e.file_name().to_str().is_some_and(excluded))
+        .filter_entry(move |e| {
+            !e.file_name().to_str().is_some_and(excluded)
+                && !rules.as_ref().is_some_and(|rules| {
+                    relative(&owned_root, e.path()).is_some_and(|path| {
+                        rules.excludes(&path, e.file_type().is_some_and(|t| t.is_dir()))
+                    })
+                })
+        })
         .build();
     let mut count = 0;
     for entry in walker.flatten() {
@@ -186,8 +196,13 @@ impl FileIndex {
         };
         let mut added = Vec::new();
         let mut removed = Vec::new();
+        let rules = crate::exclusions::of(&self.root);
         for path in files {
             if path.split('/').any(excluded) {
+                continue;
+            }
+            if rules.as_ref().is_some_and(|r| r.excludes(path, false)) {
+                removed.push(path.clone());
                 continue;
             }
             let full = self.root.join(path);
@@ -325,6 +340,17 @@ impl FileIndexes {
         let index = FileIndex::start(root);
         roots.push((index.clone(), 0));
         index
+    }
+
+    /// Walks `root` again, if it has an index (its exclusions changed, issue #72).
+    pub fn rebuild(&self, root: &Path) {
+        let index = {
+            let roots = self.roots.lock().unwrap_or_else(|e| e.into_inner());
+            Self::find(&roots, root).map(|i| roots[i].0.clone())
+        };
+        if let Some(index) = index {
+            index.rebuild();
+        }
     }
 
     /// Applies a batch of the watcher of `root` to its index, if there is one.

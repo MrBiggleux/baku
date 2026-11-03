@@ -7,6 +7,7 @@ import { en as resources } from './resources';
 import { en as patterns } from './patterns';
 import { en as notifications } from './notifications';
 import { en as outline } from './outline';
+import { en as languages } from './languages';
 import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -1047,6 +1048,7 @@ export const en: HelpContent = {
     whitespace,
     notifications,
     outline,
+    languages,
     logs,
     logSources,
     resources,

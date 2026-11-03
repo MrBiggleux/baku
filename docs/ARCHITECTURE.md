@@ -379,6 +379,74 @@ next to an API) joins the workspace of a tab.
   (`demoDocumentSymbols`), the TypeScript ones their classes, interfaces, members, functions and
   constants (`tsSymbols`, whole declarations).
 
+### HTML, CSS and JSON, formatters, exclusions (issue #72)
+
+![JSON schema of a package.json: completion and an error](screenshots/html-css-json-dark.png)
+
+- **Servers** (`crates/baku-core/src/lsp/web.rs`, starters in `src-tauri/src/lsp.rs`): VS Code's
+  HTML, CSS (CSS, SCSS, Less) and JSON servers as published by `vscode-langservers-extracted`
+  4.10.0, on the system Node.js, one per main tab and language (keys `html`, `css`, `json`) in
+  the main root. The package is not bundled: `tools.json` pins its runtime packages as the
+  tool's `dependencies` (`ToolDependency`), each tarball checked like the archive and unpacked
+  into `node_modules/<name>` of the tool folder before the marker (`tools.rs`; offline bundle:
+  `npm-<name>-<version>.tgz`, `scripts/tools-bundle.mjs`). Formatting needs
+  `initializationOptions.provideFormatter`; the HTML and CSS servers read their options through
+  `workspace/configuration`, the JSON server through one `workspace/didChangeConfiguration`
+  after `initialized`. Diagnostics are pulled (CSS, JSON, the `<style>` / `<script>` blocks of
+  HTML). The UI routes `html`, `css`, `scss`, `less`, `json`, `jsonc` to them (`SERVER_OF` in
+  `src/editor/lsp.ts`); a template of an Angular project keeps the Angular server alone. Tested
+  for real by `crates/baku-core/tests/web_servers.rs` (ignored by default: completion and
+  diagnostics in the three languages, a schema from the cache, formatting).
+- **JSON schemas** (`lsp/schemas.rs`): the JSON server is started with
+  `handledSchemaProtocols: ["file"]`, so it asks the client for every `http(s)` schema
+  (`vscode/content`). The SchemaStore catalogue is read when a JSON server starts (never at
+  start-up): from `<app cache>/schemas/catalog.json`, downloaded first when absent (10 s at
+  most), refreshed in the background after a week; its `fileMatch` patterns (without YAML and
+  TOML ones) become `json.schemas`. A schema is answered from the cache, else downloaded on a
+  thread while the request fails, and the server is told with `json/schemaContent`, which
+  validates again. The generic handler of `server.rs` answers the server's own requests through
+  `ServerConfig::requests` (a `RequestHook` with a `Notifier` for the later notification).
+  Setting `schemaDownloads` (Settings › Languages and files, `lsp_schema_downloads`): off, no
+  catalogue and no download; cached schemas still serve.
+- **Formatters** (`crates/baku-core/src/formatters.rs`, `src-tauri/src/languages.rs`,
+  `src/editor/projectFormatters.ts`, pure choice in `src/lib/formatters.ts`): per language group
+  (`store/languages.ts`, `baku.languages`) automatic, language server, Prettier or
+  `dotnet format`. Prettier is the workspace's own (`node_modules/prettier` from the file's
+  folder up to the root, its `bin` run with the system Node.js, `--stdin-filepath`, in the
+  folder of that `node_modules`: `.prettierrc` and `.prettierignore` apply), never downloaded.
+  `dotnet format` formats files on disk: the text is written to the file, `dotnet format
+whitespace <folder> --folder --include <file>` (then `style <project> --include` when asked)
+  runs, the result is read and the file put back as it was. "Automatic" is Prettier when it is
+  installed and configured, else the language server; a missing tool falls back to the server.
+  Both "Format Document" (the LSP provider asks `projectFormatEdits` first; Markdown and YAML
+  get a Prettier-only provider) and "Format on save" (`formatBeforeSave`, before the save rules)
+  take the same path; the result is one minimal edit (`minimalEdit`), one undo step.
+- **Rename a type with its file** (`src/lib/csharpTypes.ts`, `src/editor/typeRename.ts`): a
+  tolerant scan finds the top-level types of a C# file (comments, strings and preprocessor
+  lines skipped, block and file-scoped namespaces). Renaming `Order.cs` to `PurchaseOrder.cs`
+  (`renameEntry`) when the file declares only `Order` asks, then renames the type with
+  `textDocument/rename` on the old path (the server knows it), applies the edits, saves the
+  file if it is open, and only then renames the file. After F2 on such a type, `offerFileRename`
+  offers the file name.
+- **Exclusions** (`crates/baku-core/src/exclusions.rs`): `.gitignore`-style patterns per root,
+  given by the UI (`files_set_exclusions`), applied by the explorer listing (`files::list_dir`),
+  the search (`filter_entry` of the walker, even with ignored files shown), the file index (walk
+  and watcher batches; walked again on a change) and the watcher. The patterns are the user's
+  (`store/languages.ts`) and the workspace's `files.exclude` of `.baku/settings.json`
+  (`lib/workspaceSettings.ts`, `store/workspaceSettings.ts`, read when a tab opens it and on
+  each change of the file, written by Settings › Languages and files).
+- **AI exclusions** (`src/lib/ai/exclusions.ts`): the user's list (Settings › AI, defaults
+  `.env*`, `secrets.json`, `*.pfx`, `*.key`) and the workspace's `ai.exclude`, matched without
+  case in every root (`aiExcludedIn`). The tools refuse to read or propose an excluded file
+  and leave it out of `find_files`, `search`, the language servers' places and the diagnostics
+  (`ToolEnv.excluded`); the context chips leave it out (`composeChips`, `gatherContext`, the
+  `@` picker). The values of the secret settings of `appsettings*.json` (`Password`, `ApiKey`,
+  `ClientSecret`, anything under `ConnectionStrings`…) are masked by key name before they leave
+  (`redactSecretValues`, `redactSecretLine`), with the line layout kept.
+- **Demo**: `demoWeb.ts` simulates the three servers (CSS properties and warnings, HTML elements,
+  JSON syntax and the schemas of `package.json`, `tsconfig.json`, `appsettings*.json`,
+  `launchSettings.json`, `global.json`), `demoLanguages.ts` the formatters and the exclusions.
+
 ## .NET workspace host (sidecar)
 
 The explorer has two stages (ADR 0008, spec review §1.2). The Rust core parses `.sln`, `.slnx`

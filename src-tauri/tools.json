@@ -161,6 +161,146 @@
           "root": "js-debug"
         }
       }
+    },
+    {
+      "name": "vscode-langservers-extracted",
+      "displayName": "HTML, CSS and JSON Language Servers",
+      "version": "4.10.0",
+      "license": "MIT",
+      "source": "registry.npmjs.org: vscode-langservers-extracted (and its dependencies)",
+      "entry": "lib/json-language-server/node/jsonServerMain.js",
+      "nodeRuntime": "14.0",
+      "platforms": {
+        "any": {
+          "url": "https://registry.npmjs.org/vscode-langservers-extracted/-/vscode-langservers-extracted-4.10.0.tgz",
+          "sha256": "d6e2d090d09c4b91daa74e9e7462a3d3f244efb96aa5111004cfffa49d6dc9ef",
+          "size": 135843,
+          "archive": "tar-gz",
+          "root": "package"
+        }
+      },
+      "dependencies": [
+        {
+          "name": "@vscode/l10n",
+          "version": "0.0.18",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/@vscode/l10n/-/l10n-0.0.18.tgz",
+          "sha256": "f1c2dc897488595f6bb42121869f525c6c6a5f7c8dca550754199c3251ed7c5c",
+          "size": 4548
+        },
+        {
+          "name": "core-js",
+          "version": "3.51.0",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/core-js/-/core-js-3.51.0.tgz",
+          "sha256": "2a7abc3121a44b75acdf02b9bdd7408e22633f70f422fc0bd5b9e00abb17bb31",
+          "size": 317056
+        },
+        {
+          "name": "regenerator-runtime",
+          "version": "0.13.11",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.13.11.tgz",
+          "sha256": "96a0a849ceb83d2cd717d775dc60ddb7c2384564f76a75d0d1e6849af04c2b8c",
+          "size": 8520
+        },
+        {
+          "name": "request-light",
+          "version": "0.7.0",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/request-light/-/request-light-0.7.0.tgz",
+          "sha256": "15d60d0da12c1e9eff0bc8f0f00417e760b672165fe9a77b64639de29285ace5",
+          "size": 12422
+        },
+        {
+          "name": "typescript",
+          "version": "4.9.5",
+          "license": "Apache-2.0",
+          "url": "https://registry.npmjs.org/typescript/-/typescript-4.9.5.tgz",
+          "sha256": "6e2faae079c9047aa921e8a307f0cec0da4dc4853e20bb31d18acc678f5bf505",
+          "size": 11620433
+        },
+        {
+          "name": "vscode-css-languageservice",
+          "version": "6.3.10",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-css-languageservice/-/vscode-css-languageservice-6.3.10.tgz",
+          "sha256": "75dfff4a7b2a9b8df08c17d5444a8224a3701e29fc30c2539db12a7a9ffc9448",
+          "size": 451792
+        },
+        {
+          "name": "vscode-html-languageservice",
+          "version": "5.6.2",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-html-languageservice/-/vscode-html-languageservice-5.6.2.tgz",
+          "sha256": "a519e4029da8cf4d7d4cf6d882307038635f203c505862a4ef68f18fa194322a",
+          "size": 279402
+        },
+        {
+          "name": "vscode-json-languageservice",
+          "version": "5.7.2",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-json-languageservice/-/vscode-json-languageservice-5.7.2.tgz",
+          "sha256": "18dc41edc48bdcab2da866a5b5f53956ee722b66fffe9d89740d04ba7f505459",
+          "size": 84771
+        },
+        {
+          "name": "jsonc-parser",
+          "version": "3.3.1",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/jsonc-parser/-/jsonc-parser-3.3.1.tgz",
+          "sha256": "4a0315b8671e7463bae7af7c142cdf19e9aa7ba39eb36dc2df383b8648e3cbc9",
+          "size": 27354
+        },
+        {
+          "name": "vscode-languageserver",
+          "version": "10.1.2",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-languageserver/-/vscode-languageserver-10.1.2.tgz",
+          "sha256": "991c66235ffb604630599a611bbd888768468f4707a6fb8691a977cf72bb286b",
+          "size": 34520
+        },
+        {
+          "name": "vscode-languageserver-protocol",
+          "version": "3.18.4",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.4.tgz",
+          "sha256": "76ff8f83f7f1bac53e351cd30740ff75610277b65b4043141d359660d88f0dcd",
+          "size": 64345
+        },
+        {
+          "name": "vscode-languageserver-types",
+          "version": "3.18.4",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.18.4.tgz",
+          "sha256": "83c119b73d1895194087e9376d0916161b5550c210e9e892b65a3e04a43ea68e",
+          "size": 79419
+        },
+        {
+          "name": "vscode-jsonrpc",
+          "version": "9.0.3",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-jsonrpc/-/vscode-jsonrpc-9.0.3.tgz",
+          "sha256": "282d3d574a565ab9bea0af6518eadac91221dfd0cd55cfd308662b816a7920a7",
+          "size": 37477
+        },
+        {
+          "name": "vscode-languageserver-textdocument",
+          "version": "1.0.16",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-languageserver-textdocument/-/vscode-languageserver-textdocument-1.0.16.tgz",
+          "sha256": "3d00e3f62041ffb10b220a14b057116a9812ee41e04cc7eef12a78ca46302599",
+          "size": 8576
+        },
+        {
+          "name": "vscode-uri",
+          "version": "3.2.0",
+          "license": "MIT",
+          "url": "https://registry.npmjs.org/vscode-uri/-/vscode-uri-3.2.0.tgz",
+          "sha256": "12fa4a47728ca404c3a679e351eda6c54030c8ed3dd9bc6762ab0be1bf04014b",
+          "size": 59281
+        }
+      ]
     }
   ]
 }

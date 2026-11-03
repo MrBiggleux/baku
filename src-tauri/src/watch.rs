@@ -56,6 +56,11 @@ impl Watchers {
         self.tabs.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Walks the index of a root again (its exclusions changed, issue #72).
+    pub(crate) fn rebuild_index(&self, root: &str) {
+        self.indexes.rebuild(Path::new(root));
+    }
+
     /// Watches the workspace of a tab (no effect if it already watches this root).
     fn watch(&self, app: &AppHandle, tab_id: &str, root: &str) -> Result<(), Error> {
         let token = self.next.fetch_add(1, Ordering::Relaxed) + 1;

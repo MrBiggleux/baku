@@ -258,6 +258,9 @@ pub fn search(
         .map_err(|e| Error::new(ErrorCode::InvalidPattern).detail(e))?;
 
     let respect = !options.include_ignored;
+    // The user's exclusions (issue #72), even when ignored files are searched.
+    let rules = crate::exclusions::of(root);
+    let owned_root = root.to_owned();
     let walker = WalkBuilder::new(root)
         .hidden(false)
         .require_git(false)
@@ -268,8 +271,14 @@ pub fn search(
         .parents(respect)
         .max_filesize(Some(options.max_file_size))
         .overrides(overrides)
-        .filter_entry(|entry| {
+        .filter_entry(move |entry| {
             !DEFAULT_EXCLUSIONS.contains(&entry.file_name().to_string_lossy().as_ref())
+                && !rules.as_ref().is_some_and(|rules| {
+                    entry.path().strip_prefix(&owned_root).is_ok_and(|path| {
+                        let path = path.to_string_lossy().replace('\\', "/");
+                        rules.excludes(&path, entry.file_type().is_some_and(|t| t.is_dir()))
+                    })
+                })
         })
         .build_parallel();
 
@@ -472,6 +481,40 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.code, ErrorCode::InvalidPattern);
+    }
+
+    #[test]
+    fn leaves_the_user_exclusions_out_of_the_search_explorer_and_index() {
+        let dir = tree(&[
+            ("src/a.js", "needle\n"),
+            ("src/a.min.js", "needle\n"),
+            ("dist/out.js", "needle\n"),
+        ]);
+        let root = dir.path();
+        crate::exclusions::set(root, &["dist/".into(), "*.min.js".into()]);
+        let (files, _) = run(
+            root,
+            SearchOptions {
+                include_ignored: true,
+                ..query("needle")
+            },
+        );
+        assert_eq!(paths(&files), ["src/a.js"]);
+        let names = |relative: &str| -> Vec<String> {
+            crate::files::list_dir(root, relative, &[], true)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.name)
+                .collect()
+        };
+        assert_eq!(names(""), ["src"]);
+        assert_eq!(names("src"), ["a.js"]);
+        let index = crate::file_index::FileIndex::build_now(root);
+        let (found, _) = index.query("", 10);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path, "src/a.js");
+        crate::exclusions::set(root, &[]);
+        assert_eq!(names(""), ["dist", "src"]);
     }
 
     #[test]

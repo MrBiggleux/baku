@@ -68,15 +68,20 @@ export function autoChips(focus: EditorFocus | null): ContextChip[] {
 
 /**
  * Chips of the composer: the offered ones the user did not remove, then those they added (a
- * manual chip replaces an offered one with the same id).
+ * manual chip replaces an offered one with the same id). A file excluded from AI (issue #72,
+ * `excluded`) gives no chip at all, offered or added.
  */
 export function composeChips(
   auto: readonly ContextChip[],
   manual: readonly ContextChip[],
   dismissed: readonly string[],
+  excluded: (path: string) => boolean = () => false,
 ): ContextChip[] {
   const added = new Set(manual.map((c) => c.id));
-  return [...auto.filter((c) => !dismissed.includes(c.id) && !added.has(c.id)), ...manual];
+  const allowed = (c: ContextChip) => !c.path || !excluded(c.path);
+  return [...auto.filter((c) => !dismissed.includes(c.id) && !added.has(c.id)), ...manual].filter(
+    allowed,
+  );
 }
 
 /** A chip's text, gathered at send time. */

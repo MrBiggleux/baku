@@ -2315,6 +2315,116 @@ scenarios.outline = async () => {
   await page.close();
 };
 
+// HTML, CSS and JSON servers (issue #72): a package.json checked against its SchemaStore schema
+// (a version that is not a string, an unknown module type) with the completion of its keys;
+// then, in the light theme, a SCSS file with an unknown property and the CSS properties offered.
+scenarios['html-css-json'] = async () => {
+  const openFile = async (page, name) => {
+    await page.keyboard.press('Control+P');
+    await page.keyboard.type(name, { delay: 20 });
+    await page.locator('.palette-item').first().waitFor();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Enter');
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+  };
+  /** Replaces `from` by `to` in the active model, then puts the cursor after `cursor`. */
+  const edit = (page, from, to, cursor) =>
+    page.evaluate(
+      async ([from, to, cursor]) => {
+        const { monaco } = await import('/src/editor/monaco.ts');
+        const editor = monaco.editor.getEditors().find((e) => e.hasTextFocus() || e.getModel());
+        const model = editor.getModel();
+        const at = model.getValue().indexOf(from);
+        const start = model.getPositionAt(at);
+        const end = model.getPositionAt(at + from.length);
+        editor.executeEdits('screenshot', [
+          {
+            range: new monaco.Range(start.lineNumber, start.column, end.lineNumber, end.column),
+            text: to,
+          },
+        ]);
+        const target = model.getPositionAt(model.getValue().indexOf(cursor) + cursor.length);
+        editor.setPosition(target);
+        editor.focus();
+      },
+      [from, to, cursor],
+    );
+  let page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await openFile(page, 'shop-web/package.json');
+  await page
+    .locator('.statusbar .lsp-status[data-state="ready"]')
+    .first()
+    .waitFor({ timeout: 20000 });
+  await edit(
+    page,
+    '"version": "1.4.0",\n  "private": true,',
+    '"version": 1.4,\n  "private": true,\n  "type": "esm",\n  ""',
+    '"type": "esm",\n  "',
+  );
+  await page.locator('.monaco-editor .squiggly-warning').first().waitFor({ timeout: 10000 });
+  await page.keyboard.press('Control+Space');
+  await page.locator('.suggest-widget .monaco-list-row').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'html-css-json-dark');
+  await page.close();
+
+  page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await openFile(page, 'shop-web/src/styles.scss');
+  await page
+    .locator('.statusbar .lsp-status[data-state="ready"]')
+    .first()
+    .waitFor({ timeout: 20000 });
+  await edit(page, '  margin: 0;\n', '  margin: 0;\n  colr: $brand;\n  bo\n', '  bo');
+  await page.locator('.monaco-editor .squiggly-warning').first().waitFor({ timeout: 10000 });
+  await page.keyboard.press('Control+Space');
+  await page.locator('.suggest-widget .monaco-list-row').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'html-css-json-light');
+  await page.close();
+};
+
+// Formatters and exclusions (issue #72): Settings › Languages and files, the formatter of each
+// language and the JSON schemas; then (light) the exclusions of the user and of the workspace,
+// the explorer without the excluded folder.
+scenarios.formatters = async () => {
+  const openSection = async (page) => {
+    await page.keyboard.press('Control+,');
+    await page.locator('.settings-nav-item', { hasText: 'Langages et fichiers' }).click();
+    await page.locator('.languages-settings').waitFor();
+  };
+  let page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await openSection(page);
+  const select = page.getByRole('combobox', { name: 'Mise en forme : C#' });
+  await select.click();
+  await page.getByRole('option', { name: 'dotnet format' }).click();
+  await page.getByRole('combobox', { name: 'Mise en forme : TypeScript et JavaScript' }).click();
+  await page.getByRole('option', { name: 'Prettier du projet' }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'formatters-dark');
+  await page.close();
+
+  page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await openSection(page);
+  const user = page.getByLabel('Fichiers et dossiers exclus (tous les espaces de travail)');
+  await user.fill('logs/\n*.clef');
+  await page.getByLabel('Exclusions de Contoso.Shop').fill('docs/adr/');
+  await page.getByLabel('Fichiers interdits à l’IA dans Contoso.Shop').fill('infra/secrets/');
+  await page.getByLabel('Fichiers interdits à l’IA dans Contoso.Shop').blur();
+  await page.waitForTimeout(400);
+  await page.locator('.languages-settings h3', { hasText: 'Exclusions' }).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await shot(page, 'formatters-light');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))
