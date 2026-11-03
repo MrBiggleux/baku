@@ -119,4 +119,15 @@ export const editor: Messages['editor'] = {
       other: '{count} files could not be changed',
     },
   },
+  codeActions: {
+    action: 'Show code actions',
+    scopes: { document: 'Document', project: 'Project', solution: 'Solution' },
+    changed: 'The document changed meanwhile: ask for the actions again.',
+    failed: '“{title}” could not be applied',
+  },
+  settings: {
+    group: 'Editor',
+    formatOnSave: 'Format on save',
+    formatOnSaveDesc: 'The language server (C#, TypeScript) formats the document before each save.',
+  },
 };

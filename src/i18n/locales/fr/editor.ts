@@ -122,4 +122,17 @@ export const editor = {
       other: '{count} fichiers n’ont pas pu être modifiés',
     },
   },
+  /** Code actions and formatting (issue #50). */
+  codeActions: {
+    action: 'Afficher les actions de code',
+    scopes: { document: 'Document', project: 'Projet', solution: 'Solution' },
+    changed: 'Le document a changé entre-temps : demandez à nouveau les actions.',
+    failed: '« {title} » n’a pas pu être appliquée',
+  },
+  settings: {
+    group: 'Éditeur',
+    formatOnSave: 'Mettre en forme à l’enregistrement',
+    formatOnSaveDesc:
+      'Le serveur de langage (C#, TypeScript) met le document en forme avant chaque enregistrement.',
+  },
 };

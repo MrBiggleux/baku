@@ -1,5 +1,5 @@
-//! Language servers (issues #24–#27): the manager of `baku_core::lsp` with the starters of
-//! each language (C#, TypeScript / JavaScript), the tools downloaded on first use (`baku_core::tools`, manifest
+//! Language servers (issues #24–#27, #51): the manager of `baku_core::lsp` with the starters of
+//! each language (C#, TypeScript / JavaScript, Angular), the tools downloaded on first use (`baku_core::tools`, manifest
 //! `tools.json` compiled in), and the commands of the Monaco bridge (src/editor/lsp.ts).
 //! Events go to the UI on `baku://lsp`.
 
@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 use baku_core::lsp::{
-    roslyn, typescript, EventSink, LspEvent, LspManager, ServerState, StartRequest, Starter,
-    TextChange,
+    angular, roslyn, typescript, EventSink, LspEvent, LspManager, ServerState, StartRequest,
+    Starter, TextChange,
 };
 use baku_core::node::NodeInstall;
 use baku_core::tools::{InstallProgress, Manifest, ToolSpec, ToolStatus, ToolStore};
@@ -25,11 +25,17 @@ use crate::dotnet_host::DotnetHosts;
 const MANIFEST: &str = include_str!("../tools.json");
 
 /// Methods the UI may send (requests about documents, completion resolution, symbols of the
-/// workspace).
+/// workspace, code actions resolved and their commands run).
 fn allowed(method: &str) -> bool {
     method.starts_with("textDocument/")
-        || method == "completionItem/resolve"
-        || method == "workspace/symbol"
+        || matches!(
+            method,
+            "completionItem/resolve"
+                | "workspace/symbol"
+                | "codeAction/resolve"
+                | "codeAction/resolveFixAll"
+                | "workspace/executeCommand"
+        )
 }
 
 #[derive(Default)]
@@ -78,6 +84,7 @@ impl LanguageServers {
             let starters = HashMap::from([
                 ("csharp".to_owned(), roslyn_starter(app.clone())),
                 ("typescript".to_owned(), typescript_starter(app.clone())),
+                ("angular".to_owned(), angular_starter(app.clone())),
             ]);
             LspManager::new(starters, sink)
         })
@@ -216,6 +223,32 @@ fn typescript_starter(app: AppHandle) -> Starter {
             &node.executable,
             &cli,
             &tsserver,
+            &request.root,
+        ))
+    })
+}
+
+/// Angular: the system Node.js, then `@angular/language-server`, and the workspace's own
+/// language service and TypeScript, or Baku's pinned pair (both downloaded on first use).
+fn angular_starter(app: AppHandle) -> Starter {
+    Arc::new(move |request, sink| {
+        let state = app.state::<LanguageServers>();
+        let spec = state.spec(angular::SERVER_TOOL)?;
+        let node = state.node(spec.node_runtime.as_deref().unwrap_or("0"))?;
+        let server = ensure_tool(&app, &spec, request, sink)?;
+        let probes = match angular::Probes::workspace(&angular::project_dirs(&request.root)) {
+            Some(probes) => probes,
+            None => {
+                let service = state.spec(angular::SERVICE_TOOL)?;
+                let service = ensure_tool(&app, &service, request, sink)?;
+                let ts = state.spec(typescript::TYPESCRIPT_TOOL)?;
+                angular::Probes::bundled(&service, &ensure_tool(&app, &ts, request, sink)?)
+            }
+        };
+        Ok(angular::config(
+            &node.executable,
+            &server,
+            &probes,
             &request.root,
         ))
     })

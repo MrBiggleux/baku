@@ -1,4 +1,5 @@
 import type { HelpContent } from './types';
+import { en as integrations } from './integrations';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -384,7 +385,7 @@ export const en: HelpContent = {
       title: 'Editor',
       summary: 'File tabs, preview, highlighting, saving, go to file and back / forward.',
       keywords:
-        'editor file tab preview pin save modified highlighting monaco go to file quick open fuzzy symbol back forward history navigation',
+        'search everywhere double shift go to all types actions text recent editor file tab preview pin save modified highlighting monaco go to file quick open fuzzy symbol back forward history navigation',
       blocks: [
         {
           type: 'p',
@@ -409,14 +410,27 @@ export const en: HelpContent = {
             '**Back** ({key:navigateBack}) and **forward** ({key:navigateForward}) return to the places you left by a jump: go to definition, a search result, the Error List, go to file or symbol, a file opened from the explorer, or a move of more than ten lines that you did not type.',
           ],
         },
+        { type: 'h', text: 'Search everywhere' },
+        {
+          type: 'p',
+          text: '**Search everywhere** ({key:searchEverywhere}) finds anything of the workspace from one field, as in Rider, in its tabs **All**, **Files**, **Types**, **Symbols**, **Actions** and **Text**; **Tab** goes to the next tab.',
+        },
+        {
+          type: 'list',
+          items: [
+            'The files come first, at once (from the index of the workspace); the types and symbols of the language servers (C# and TypeScript) follow as each server answers.',
+            '**Text** searches the content of the files, as the [search](#search) panel does.',
+            'The items chosen recently come first; with an empty field, they are listed alone.',
+          ],
+        },
       ],
     },
     intelligence: {
-      title: 'Code assistance (C#, TypeScript)',
+      title: 'Code assistance (C#, TypeScript, Angular)',
       summary:
-        'Completion, hovers, signatures, navigation, diagnostics and colours of the C# and TypeScript / JavaScript language servers.',
+        'Completion, hovers, signatures, navigation, diagnostics and colours of the C#, TypeScript / JavaScript and Angular language servers.',
       keywords:
-        'intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline',
+        'code action actions light bulb quick fix refactoring extract introduce inline organize imports format formatting intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline ngserver template component',
       blocks: [
         {
           type: 'p',
@@ -433,6 +447,17 @@ export const en: HelpContent = {
             '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
             '**Rename**: {key:rename} on a symbol (also in the right-click menu), type the new name: the preview lists every change, file by file, before and after; uncheck a file to leave it as it is. Open files change in their editor (undo there takes the rename back), the others are written to the disk.',
             'Types, functions, methods, variables, parameters and properties recognised by the server take the colours of the palette; **declarations** are in bold, and **read-only** symbols (`const`, `readonly`) take their own colour.',
+          ],
+        },
+        { type: 'h', text: 'Code actions and formatting' },
+        {
+          type: 'list',
+          items: [
+            'A **light bulb** in the margin shows that the server offers actions at the cursor: quick fixes of the diagnostics (add a `using` or an `import`, change a type…), refactorings (extract a method or a constant, introduce a variable or a parameter, inline…) and source actions (organise the imports). Open the menu with {key:codeActions} or a click on the bulb; **Refactor...** and **Source Action...** of the right-click menu show only those kinds.',
+            'When the server offers several variants of an action (Roslyn: “Introduce local”, “Fix All” in the document, the project or the solution), they are listed as “Action › Variant”.',
+            'An action that changes one file applies at once (undo takes it back); one that changes several files opens the same preview as the rename, file by file, before it applies. After an extraction (TypeScript), the rename of the new name follows.',
+            '**Format the document**: {key:formatDocument}; **the selection**: {key:formatSelection}; both are in the right-click menu. The server follows the settings of the project (`.editorconfig` for C#).',
+            '**Format on save**: **Settings › General › Editor** ({key:settings}), off by default.',
           ],
         },
         { type: 'h', text: 'First use' },
@@ -454,12 +479,24 @@ export const en: HelpContent = {
           items: [
             'An **attached folder** with its own `tsconfig.json`, `jsconfig.json` or `package.json` gets its own server, named after it in the status bar: its files are checked with its settings and its TypeScript.',
             'Completion offers the exports of the other files and packages: choosing one adds its `import`.',
-            'Angular templates (`.html`, inline `template`) keep their highlighting; their own language server will come later.',
           ],
         },
         {
           type: 'tip',
           text: 'The server needs **Node.js 22.22.2** or newer (an LTS version from nodejs.org): without it, the status bar says so; once Node.js is installed, click the item to start the server again.',
+        },
+        { type: 'h', text: 'Angular' },
+        {
+          type: 'p',
+          text: 'In an **Angular project** (a folder with an `angular.json`, or an Nx `project.json` that builds with Angular, in the workspace or in an [attached folder](#explorer) such as a `UI` front-end), the first template or component starts **@angular/language-server** (MIT licence) on the same Node.js, next to the TypeScript server. It uses the workspace’s `@angular/language-service` and TypeScript when it has them, else the pair Baku downloads (about 5 MB from the npm registry, checked the same way, with TypeScript if it is not there yet).',
+        },
+        {
+          type: 'list',
+          items: [
+            'In the **templates** (`.html` files and inline `template`): completion of the component’s members, of the `@for` variables, pipes, blocks and elements; hovers; go to the definition of a property in its component; references; rename; the template’s errors underlined (an unknown property, a missing pipe).',
+            'In a **component**’s `.ts` file, TypeScript keeps everything outside Angular; inside the `@Component` decorator (inline template, `templateUrl`, `styleUrl`), both servers answer and Baku joins their results without duplicates. References and rename of a property include its uses in the templates.',
+            'Templates keep their highlighting: the Angular server does not colour them.',
+          ],
         },
         { type: 'h', text: 'Without internet access' },
         {
@@ -912,6 +949,7 @@ export const en: HelpContent = {
         },
       ],
     },
+    integrations,
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

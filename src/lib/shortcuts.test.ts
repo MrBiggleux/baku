@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { translate, type MessageKey } from '../i18n';
 import {
+  doubleTapDetector,
   formatCombo,
   matches,
   SHORTCUTS,
@@ -72,5 +73,47 @@ describe('shortcuts', () => {
     expect(withShortcut('Panneau', 'togglePanel', t)).toBe('Panneau');
     // Untouched shortcuts keep their default keys.
     expect(matches(key('s', { ctrl: true }), 'save', false)).toBe(true);
+  });
+});
+
+describe('double taps (Search everywhere, issue #50)', () => {
+  const tap = (type: 'keydown' | 'keyup', k: string, timeStamp: number, shift = k === 'Shift') => ({
+    ...key(k, { shift }),
+    type,
+    timeStamp,
+  });
+
+  it('are shown as such', () => {
+    const tp = ((k: MessageKey, params?: Record<string, string | number>) =>
+      translate('fr', k, params)) as Parameters<typeof shortcutText>[1];
+    expect(shortcutText('searchEverywhere', tp, false)).toBe('Maj deux fois');
+    expect(shortcutText('searchEverywhere', tp, true)).toBe('⇧ deux fois');
+  });
+
+  it('fire on a modifier pressed twice alone, quickly', () => {
+    const taps = doubleTapDetector(400);
+    expect(taps(tap('keydown', 'Shift', 0))).toBeNull();
+    expect(taps(tap('keyup', 'Shift', 60))).toBeNull();
+    expect(taps(tap('keydown', 'Shift', 150))).toBeNull();
+    expect(taps(tap('keyup', 'Shift', 210))).toBe('Shift');
+    // Once: a third tap starts again.
+    taps(tap('keydown', 'Shift', 300));
+    expect(taps(tap('keyup', 'Shift', 350))).toBeNull();
+  });
+
+  it('never while typing capitals, nor after a slow tap', () => {
+    const taps = doubleTapDetector(400);
+    taps(tap('keydown', 'Shift', 0));
+    taps(tap('keydown', 'H', 40, true));
+    taps(tap('keyup', 'Shift', 80));
+    taps(tap('keydown', 'Shift', 120));
+    expect(taps(tap('keyup', 'Shift', 160))).toBeNull();
+    taps(tap('keydown', 'Shift', 1000));
+    taps(tap('keyup', 'Shift', 1050));
+    taps(tap('keydown', 'Shift', 2000));
+    expect(taps(tap('keyup', 'Shift', 2050))).toBeNull();
+    // Held down too long.
+    taps(tap('keydown', 'Shift', 3000));
+    expect(taps(tap('keyup', 'Shift', 3900))).toBeNull();
   });
 });

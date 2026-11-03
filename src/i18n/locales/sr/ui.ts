@@ -30,6 +30,8 @@ export const ui: Messages['ui'] = {
     down: '↓',
     left: '←',
     right: '→',
+    /** A modifier pressed twice (Search everywhere). */
+    double: 'Dvaput {key}',
   },
   toasts: {
     region: 'Obaveštenja',

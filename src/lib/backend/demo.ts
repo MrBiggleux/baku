@@ -24,6 +24,7 @@ import { demoProcess } from './demoProcess';
 import { demoNetfx } from './demoNetfx';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
+import { demoAngular } from './demoAngular';
 import { demoLsp } from './demoLsp';
 import { demoDebug } from './demoDebug';
 import { demoNuget } from './demoNuget';
@@ -31,11 +32,15 @@ import { demoRetarget } from './demoRetarget';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
 import { demoPlugins } from './demoPlugins';
+import { demoConnectors } from './demoConnectors';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Simulated server of a server key (`angular@ui` → Angular). */
+const lspOf = (key: string) => (key.split('@')[0] === 'angular' ? demoAngular : demoLsp);
 
 /** Demo: size and notes of the version "published" on the downloads website. */
 const DEMO_UPDATE_SIZE = 38_412_288;
@@ -256,22 +261,28 @@ export const demoBackend: Backend = {
   testsList: () => demoTests.list(),
   testsCommand: (root, request) => demoTests.command(root, request),
   testsResults: (_root, _project, resultsDir) => demoTests.results(resultsDir),
-  // Simulated C# and TypeScript language servers (demoLsp.ts, demoTypescript.ts).
+  // Simulated C#, TypeScript and Angular language servers (demoLsp.ts, demoTypescript.ts,
+  // demoAngular.ts: server keys `angular`, `angular@<id>`).
   lspOpen: (tabId, language, root, _workspace, path, _version, text) =>
-    demoLsp.open(tabId, language, root, path, text),
+    lspOf(language).open(tabId, language, root, path, text),
   lspChange: (tabId, language, path, _version, changes) =>
-    demoLsp.change(tabId, language, path, changes),
+    lspOf(language).change(tabId, language, path, changes),
   lspSaved: async () => {},
-  lspClose: (tabId, language, path) => demoLsp.close(tabId, language, path),
+  lspClose: (tabId, language, path) => lspOf(language).close(tabId, language, path),
   lspRequest: async (tabId, language, path, _version, method, params) =>
-    structuredClone(await demoLsp.request(tabId, language, path, method, params)),
+    structuredClone(await lspOf(language).request(tabId, language, path, method, params)),
   lspCancel: async () => {},
-  lspCapabilities: async (tabId, language) => demoLsp.capabilities(tabId, language),
-  lspRestart: demoLsp.restart,
+  lspCapabilities: async (tabId, language) => lspOf(language).capabilities(tabId, language),
+  lspRestart: (tabId, language) => lspOf(language).restart(tabId, language),
   lspCancelStart: async () => {},
-  lspStop: demoLsp.stop,
-  onLspEvent: (listener) => demoLsp.listen(listener),
-  toolsStatus: demoLsp.toolsStatus,
+  lspStop: async (tabId) => {
+    await Promise.all([demoLsp.stop(tabId), demoAngular.stop(tabId)]);
+  },
+  onLspEvent: (listener) => {
+    const stops = [demoLsp.listen(listener), demoAngular.listen(listener)];
+    return () => stops.forEach((stop) => stop());
+  },
+  toolsStatus: async () => [...(await demoLsp.toolsStatus()), ...demoAngular.toolsStatus()],
   pickToolsBundle: async () => null,
   importTools: async () => [],
   // Simulated debug sessions on Contoso.Shop: .NET (demoDebug.ts), Node.js and browsers
@@ -312,4 +323,6 @@ export const demoBackend: Backend = {
   retarget: (_tabId, solutionPath, request) => demoRetarget.apply(solutionPath, request),
   // Plugins: the sample "hello" plugin and a fake analyzer (demoPlugins.ts, issue #53).
   plugins: demoPlugins,
+  // Simulated Jira, Confluence, GitHub and webhooks (demoConnectors.ts, issue #49).
+  connectors: demoConnectors,
 };

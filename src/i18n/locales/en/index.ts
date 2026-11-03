@@ -1,5 +1,6 @@
 import type { Messages } from '../../index';
 import { build } from './build';
+import { connectors } from './connectors';
 import { common } from './common';
 import { debug } from './debug';
 import { dock } from './dock';
@@ -25,6 +26,7 @@ import { updates } from './updates';
 export const en: Messages = {
   build,
   common,
+  connectors,
   debug,
   dock,
   dotnet,

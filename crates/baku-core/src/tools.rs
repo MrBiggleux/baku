@@ -120,6 +120,11 @@ pub struct ToolPackage {
     /// File to launch when it differs from the tool's `entry` (an `.exe` on Windows).
     #[serde(default)]
     pub entry: Option<String>,
+    /// Subfolder of the tool folder that receives `root` (`node_modules/@angular/
+    /// language-service`, so that Node.js resolves the package from the tool folder); empty:
+    /// the tool folder itself.
+    #[serde(default)]
+    pub into: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -342,14 +347,16 @@ impl ToolStore {
                 received,
                 total: package.size,
             });
-            fs::create_dir_all(&unpack_dir)?;
-            unpack(
-                &archive_path,
-                package.archive,
-                &package.root,
-                &unpack_dir,
-                cancel,
-            )?;
+            let dest = match package.into.as_str() {
+                "" => unpack_dir.clone(),
+                into => unpack_dir.join(inside(into, "").ok_or_else(|| {
+                    Error::new(ErrorCode::InvalidData)
+                        .subject(&spec.name)
+                        .detail(into)
+                })?),
+            };
+            fs::create_dir_all(&dest)?;
+            unpack(&archive_path, package.archive, &package.root, &dest, cancel)?;
             let entry = package.entry.as_deref().unwrap_or(&spec.entry);
             if !unpack_dir.join(entry).is_file() {
                 return Err(Error::new(ErrorCode::InvalidData)
@@ -624,6 +631,7 @@ mod tests {
                 archive: kind,
                 root: root.into(),
                 entry: None,
+                into: String::new(),
             },
         );
         ToolSpec {
@@ -770,6 +778,27 @@ mod tests {
     }
 
     #[test]
+    fn unpacks_into_a_subfolder() {
+        let data = zip_bytes(&[("package/index.js", b"js")]);
+        let mut spec = spec(&data, ArchiveKind::Zip, "package");
+        spec.entry = "node_modules/@scope/pkg/index.js".into();
+        let package = spec.platforms.values_mut().next().unwrap();
+        package.into = "node_modules/@scope/pkg".into();
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let entry = install(&store, &spec, &data).unwrap();
+        assert_eq!(fs::read(&entry).unwrap(), b"js");
+        assert_eq!(store.installed(&spec), Some(entry));
+        // Never outside the tool folder.
+        spec.platforms.values_mut().next().unwrap().into = "../escape".into();
+        let store = ToolStore::new(temp.path().join("other"));
+        assert_eq!(
+            install(&store, &spec, &data).unwrap_err().code,
+            ErrorCode::InvalidData
+        );
+    }
+
+    #[test]
     fn imports_an_offline_bundle() {
         let data = zip_bytes(&[("bin/Demo.dll", b"dll")]);
         let spec = spec(&data, ArchiveKind::Zip, "");
@@ -817,7 +846,12 @@ mod tests {
             assert!(package.root.ends_with(platform), "{platform}");
         }
         // npm packages: one archive for every platform, unpacked from `package/`.
-        for name in ["typescript-language-server", "typescript"] {
+        for name in [
+            "typescript-language-server",
+            "typescript",
+            "angular-language-server",
+            "angular-language-service",
+        ] {
             let spec = manifest.get(name).expect(name);
             let (key, package) = spec.package_for("win-arm64").expect(name);
             assert_eq!(key, ANY_PLATFORM);
@@ -830,6 +864,12 @@ mod tests {
             .get("typescript-language-server")
             .and_then(|s| s.node_runtime.as_deref())
             .is_some());
+        // Angular (#51): the language service where Node.js resolves it from its tool folder.
+        let service = manifest.get("angular-language-service").unwrap();
+        assert_eq!(
+            format!("{}/", service.package().unwrap().into),
+            service.entry.trim_end_matches("index.js")
+        );
         // netcoredbg (#42): a native executable per platform, `.exe` on Windows only.
         let netcoredbg = manifest.get("netcoredbg").expect("netcoredbg");
         for platform in ["linux-x64", "linux-arm64", "win-x64", "osx-arm64"] {

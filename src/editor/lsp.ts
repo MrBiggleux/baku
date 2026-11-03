@@ -18,12 +18,15 @@
 //   (`.component.ts` files included), per TypeScript root: the main root, and each attached
 //   folder with its own `tsconfig.json`, `jsconfig.json` or `package.json` (server key
 //   `typescript@<id>`, paths relative to the folder: `fromServerKeyPath`).
+// - Angular (issue #51, angular.ts): the server of the templates of an Angular project, and the
+//   companion of its `.ts` files, whose answers are merged with TypeScript's (`companions`).
 import { backend } from '../lib/backend';
 import {
   attachedFolderOf,
   folderServerKey,
   fromServerKeyPath,
   onDisk,
+  serverLanguage,
   serverPath,
 } from '../lib/locations';
 import { openLocation } from '../lib/navigation';
@@ -52,6 +55,16 @@ import {
   type LspDiagnostic,
   type Place,
 } from './lspConvert';
+import {
+  ANGULAR_TRIGGERS,
+  angularRole,
+  inAngularProject,
+  markCompanion,
+  mergeAnswers,
+  routeFor,
+  unmarked,
+  withoutDuplicates,
+} from './angular';
 import { detectLanguage } from './languages';
 import { monaco } from './monaco';
 import { applyTokenEdits, BAKU_LEGEND, mapTokens, type ServerLegend } from './semantic';
@@ -78,6 +91,11 @@ const SERVERS: Record<
     completion: ['.', '"', "'", '/', '@', '<'],
     signature: ['(', ',', '<'],
     retrigger: [')'],
+    projectFiles: ['tsconfig.json', 'jsconfig.json', 'package.json'],
+  },
+  // Rooted like TypeScript's: both answer with paths relative to the same root (merging).
+  angular: {
+    ...ANGULAR_TRIGGERS,
     projectFiles: ['tsconfig.json', 'jsconfig.json', 'package.json'],
   },
 };
@@ -122,7 +140,11 @@ export interface Doc {
 
 /** Attached documents, by model URI. */
 const docs = new Map<string, Doc>();
-/** Diagnostics received for documents not (yet) loaded, by `tab\npath`. */
+/** The same documents in a second server (Angular, beside TypeScript), by model URI. */
+const companions = new Map<string, Doc>();
+/** Every attachment of the documents (both maps). */
+const allDocs = () => [...docs.values(), ...companions.values()];
+/** Diagnostics received for documents not (yet) loaded, by `tab\npath\nmarker owner`. */
 const pendingMarkers = new Map<string, LspDiagnostic[]>();
 /** Server capabilities by `tab\nlanguage` (semantic tokens legend). */
 const capabilities = new Map<string, Promise<Record<string, unknown> | null>>();
@@ -230,12 +252,37 @@ export async function attachDocument(
   path: string,
   model: monaco.editor.ITextModel,
 ) {
-  const server = SERVER_OF[model.getLanguageId()];
+  const language = model.getLanguageId();
+  const angular = !!angularRole(language) && (await inAngularProject(root, path));
+  const server = SERVER_OF[language] ?? (angular ? 'angular' : undefined);
   if (!server || docs.has(model.uri.toString())) return;
-  registerLanguage(model.getLanguageId(), server);
+  registerLanguage(language, server);
   const route = await routeOf(root, path, server);
+  const companion = angular && server !== 'angular' ? await routeOf(root, path, 'angular') : null;
   // Closed meanwhile, or attached by a concurrent call.
   if (model.isDisposed() || docs.has(model.uri.toString())) return;
+  const doc = newDoc(tabId, root, path, model, route);
+  docs.set(model.uri.toString(), doc);
+  for (const owner of ['lsp', 'lsp-angular']) {
+    const markers = pendingMarkers.get(`${docKey(tabId, path)}\n${owner}`);
+    if (markers) setMarkers(doc.model, markers, owner);
+  }
+  open(doc);
+  if (companion) {
+    const second = newDoc(tabId, root, path, model, companion);
+    companions.set(model.uri.toString(), second);
+    open(second);
+  }
+}
+
+/** A document's attachment to one server, sending its changes to it. */
+function newDoc(
+  tabId: string,
+  root: string,
+  path: string,
+  model: monaco.editor.ITextModel,
+  route: Awaited<ReturnType<typeof routeOf>>,
+): Doc {
   const doc: Doc = {
     tabId,
     root,
@@ -254,34 +301,47 @@ export async function attachDocument(
     model.onDidChangeContent((e) => {
       doc.pending.push(...toTextChanges(e.changes));
       if (!doc.frame) doc.frame = requestAnimationFrame(() => flush(doc));
-      scheduleOutline(doc);
+      if (docs.get(model.uri.toString()) === doc) scheduleOutline(doc);
     }),
   );
-  docs.set(model.uri.toString(), doc);
-  const markers = pendingMarkers.get(docKey(tabId, path));
-  if (markers) setMarkers(doc.model, markers);
-  open(doc);
+  return doc;
 }
 
 /** Closes a document in its server (the model is about to be disposed). */
 export function detachDocument(model: monaco.editor.ITextModel) {
+  const companion = companions.get(model.uri.toString());
+  if (companion) {
+    companions.delete(model.uri.toString());
+    cancelAnimationFrame(companion.frame);
+    companion.listeners.forEach((l) => l.dispose());
+    void companion.chain
+      .then(() => backend.lspClose(companion.tabId, companion.language, companion.server))
+      .catch(() => {});
+  }
   const doc = docOf(model);
   if (!doc) return;
   docs.delete(model.uri.toString());
   lastTokens.delete(model.uri.toString());
+  lspDiagnostics.delete(model.uri.toString());
   cancelAnimationFrame(doc.frame);
   clearTimeout(doc.outlineTimer);
   doc.listeners.forEach((l) => l.dispose());
   useOutline.getState().clear(doc.tabId, doc.path);
-  pendingMarkers.delete(docKey(doc.tabId, doc.path));
+  for (const owner of ['lsp', 'lsp-angular']) {
+    pendingMarkers.delete(`${docKey(doc.tabId, doc.path)}\n${owner}`);
+    shown.delete(`${model.uri.toString()}\n${owner}`);
+  }
   void doc.chain.then(() => backend.lspClose(doc.tabId, doc.language, doc.server)).catch(() => {});
 }
 
 /** Tells the server that a document was saved. */
 export function documentSaved(model: monaco.editor.ITextModel) {
-  const doc = docOf(model);
-  if (doc?.opened) void backend.lspSaved(doc.tabId, doc.language, doc.server).catch(() => {});
+  for (const doc of [docOf(model), companions.get(model.uri.toString())])
+    if (doc?.opened) void backend.lspSaved(doc.tabId, doc.language, doc.server).catch(() => {});
 }
+
+/** The document has a language server (its language may have none elsewhere: `.html`). */
+export const isServed = (model: monaco.editor.ITextModel) => docs.has(model.uri.toString());
 
 /**
  * A request about a document, on the text the server has (pending changes sent first);
@@ -294,7 +354,37 @@ export async function request<T = unknown>(
   token?: monaco.CancellationToken,
 ): Promise<T | null> {
   const doc = docOf(model);
-  if (!doc?.opened) return null;
+  const companion = companions.get(model.uri.toString());
+  if (!doc) return null;
+  // A character only the other server knows (`(` in an inline template): not for this one.
+  const triggers = SERVERS[serverLanguage(doc.language)].completion;
+  const trigger = (params.context as { triggerCharacter?: string } | undefined)?.triggerCharacter;
+  const primary = method !== 'textDocument/completion' || !trigger || triggers.includes(trigger);
+  if (!companion?.opened) return primary ? ask<T>(doc, method, unmarked(params), token) : null;
+  const route = routeFor(
+    method,
+    params,
+    () => model.getValue(),
+    (p) => model.getOffsetAt({ lineNumber: p.line + 1, column: p.character + 1 }),
+    triggers,
+  );
+  const second = () =>
+    route === 'primary'
+      ? null
+      : ask(companion, method, unmarked(params), token).then((a) => markCompanion(method, a));
+  if (route === 'companion') return (await second()) as T | null;
+  const [a, b] = await Promise.all([primary ? ask(doc, method, params, token) : null, second()]);
+  return mergeAnswers(method, a, b) as T | null;
+}
+
+/** A request to one server of a document (`request`). */
+async function ask<T = unknown>(
+  doc: Doc,
+  method: string,
+  params: Record<string, unknown>,
+  token?: monaco.CancellationToken,
+): Promise<T | null> {
+  if (!doc.opened) return null;
   flush(doc);
   // After the changes sent before it (the engine also waits for the version: two calls may
   // overtake each other on the way).
@@ -467,11 +557,28 @@ setEditorBridge({
 
 // --- Diagnostics and server events ----------------------------------------------------------
 
-function setMarkers(model: monaco.editor.ITextModel, diagnostics: LspDiagnostic[]) {
+/** Last diagnostics of each marker owner, by model URI and owner (`withoutDuplicates`). */
+const shown = new Map<string, LspDiagnostic[]>();
+
+/** Marker owner of a server: one per server of a document (TypeScript and Angular). */
+const ownerOf = (key: string) => (serverLanguage(key) === 'angular' ? 'lsp-angular' : 'lsp');
+
+/** Diagnostics of the attached documents as the servers sent them, by model URI (code actions). */
+export const lspDiagnostics = new Map<string, LspDiagnostic[]>();
+
+function setMarkers(model: monaco.editor.ITextModel, diagnostics: LspDiagnostic[], owner = 'lsp') {
+  const uri = model.uri.toString();
+  shown.set(`${uri}\n${owner}`, diagnostics);
+  // The Angular server's minus TypeScript's (the same error reported twice).
+  const other = owner === 'lsp-angular' ? (shown.get(`${uri}\nlsp`) ?? []) : [];
+  lspDiagnostics.set(uri, [
+    ...(shown.get(`${uri}\nlsp`) ?? []),
+    ...(shown.get(`${uri}\nlsp-angular`) ?? []),
+  ]);
   monaco.editor.setModelMarkers(
     model,
-    'lsp',
-    diagnostics.map((d) => {
+    owner,
+    withoutDuplicates(diagnostics, other).map((d) => {
       const marker = toMarker(d);
       const href = d.codeDescription?.href;
       return {
@@ -494,8 +601,9 @@ function onEvent(event: LspEvent) {
       const diagnostics = event.diagnostics as LspDiagnostic[];
       const path = fromServerKeyPath(event.language, event.path);
       const model = monaco.editor.getModel(uriOf(event.tabId, path));
-      if (model && docs.has(model.uri.toString())) setMarkers(model, diagnostics);
-      else pendingMarkers.set(docKey(event.tabId, path), diagnostics);
+      const owner = ownerOf(event.language);
+      if (model && docs.has(model.uri.toString())) setMarkers(model, diagnostics, owner);
+      else pendingMarkers.set(`${docKey(event.tabId, path)}\n${owner}`, diagnostics);
       break;
     }
     case 'refresh':
@@ -503,7 +611,7 @@ function onEvent(event: LspEvent) {
       break;
     case 'state': {
       const key = `${event.tabId}\n${event.language}`;
-      const mine = [...docs.values()].filter(
+      const mine = allDocs().filter(
         (d) => d.tabId === event.tabId && d.language === event.language,
       );
       if (event.state === 'failed' || event.state === 'restarting') {
@@ -531,12 +639,32 @@ backend.onLspEvent(onEvent);
 // --- Providers ----------------------------------------------------------------------------
 
 const registered = new Set<string>();
+/** Providers of other modules (code actions, formatting: issue #50), per language. */
+const languageHooks: ((language: string) => void)[] = [];
+
+/** Registers more providers for each language of the bridge (those already known too). */
+export function onLanguage(hook: (language: string) => void) {
+  languageHooks.push(hook);
+  registered.forEach(hook);
+}
+
+const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
+const withAngular = (t: (typeof SERVERS)[string]) => ({
+  ...t,
+  completion: union(t.completion, ANGULAR_TRIGGERS.completion),
+  signature: union(t.signature, ANGULAR_TRIGGERS.signature),
+  retrigger: union(t.retrigger, ANGULAR_TRIGGERS.retrigger),
+});
 
 /** Registers the Monaco providers of a language (served by `server`), once. */
 function registerLanguage(language: string, server: string) {
   if (registered.has(language)) return;
   registered.add(language);
-  const triggers = SERVERS[server];
+  languageHooks.forEach((hook) => hook(language));
+  // Components: the Angular server's characters too, for their inline templates (`request`
+  // sends each one to the server that knows it).
+  const triggers =
+    angularRole(language) === 'component' ? withAngular(SERVERS[server]) : SERVERS[server];
 
   monaco.languages.registerCompletionItemProvider(language, {
     triggerCharacters: triggers.completion,

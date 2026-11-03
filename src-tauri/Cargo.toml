@@ -37,6 +37,12 @@ semver = "1"
 sha2 = "0.10"
 base64 = "0.22"
 minisign-verify = "0.2"
-# Plugins (plugins.rs, ADR 0010): HTTP client of the kit (SSRF protection) and the keychain.
+# Jira, Confluence, GitHub and webhooks through the Bestiaire kit (issue #49, connectors/).
+bestiaire-connectors.workspace = true
 bestiaire-net.workspace = true
 bestiaire-secrets.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# Local mock HTTP server of the connector tests (connectors/tests.rs).
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }

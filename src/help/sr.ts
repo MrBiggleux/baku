@@ -1,4 +1,5 @@
 import type { HelpContent } from './types';
+import { sr as integrations } from './integrations';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -383,7 +384,7 @@ export const sr: HelpContent = {
       title: 'Uređivač',
       summary: 'Kartice fajlova, pregled, isticanje, čuvanje, idi na fajl, nazad i napred.',
       keywords:
-        'uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija',
+        'pretraži svuda dvaput shift idi na sve tipovi radnje tekst nedavno uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija',
       blocks: [
         {
           type: 'p',
@@ -408,14 +409,27 @@ export const sr: HelpContent = {
             '**Nazad** ({key:navigateBack}) i **napred** ({key:navigateForward}) vraćaju na mesta koja ste napustili skokom: idi na definiciju, rezultat pretrage, lista grešaka, idi na fajl ili simbol, fajl otvoren iz pregledača, ili pomeranje veće od deset redova koje niste otkucali.',
           ],
         },
+        { type: 'h', text: 'Pretraži svuda' },
+        {
+          type: 'p',
+          text: '**Pretraži svuda** ({key:searchEverywhere}) pronalazi bilo šta u radnom prostoru iz jednog polja, kao u Rideru, u karticama **Sve**, **Fajlovi**, **Tipovi**, **Simboli**, **Radnje** i **Tekst**; **Tab** prelazi na sledeću karticu.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Fajlovi stižu prvi, odmah (iz indeksa radnog prostora); tipovi i simboli jezičkih servera (C# i TypeScript) slede kako koji server odgovori.',
+            '**Tekst** pretražuje sadržaj fajlova, kao panel [pretrage](#search).',
+            'Nedavno izabrane stavke dolaze prve; kada je polje prazno, prikazuju se same.',
+          ],
+        },
       ],
     },
     intelligence: {
-      title: 'Pomoć pri kucanju (C#, TypeScript)',
+      title: 'Pomoć pri kucanju (C#, TypeScript, Angular)',
       summary:
-        'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C# i TypeScript / JavaScript jezičkih servera.',
+        'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C#, TypeScript / JavaScript i Angular jezičkih servera.',
       keywords:
-        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže',
+        'radnje radnja kod sijalica brza ispravka refaktorisanje izdvajanje uvođenje umetanje sređivanje uvoza formatiranje intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže ngserver šablon komponenta',
       blocks: [
         {
           type: 'p',
@@ -432,6 +446,17 @@ export const sr: HelpContent = {
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
             '**Preimenuj**: {key:rename} na simbolu (i u meniju desnog klika), pa novo ime: pregled navodi svaku izmenu, fajl po fajl, pre i posle; poništite izbor fajla da ga ostavite kakav jeste. Otvoreni fajlovi se menjaju u svom editoru (poništavanje tamo vraća preimenovanje), ostali se upisuju na disk.',
             'Tipovi, funkcije, metode, promenljive, parametri i svojstva koje server prepozna dobijaju boje palete; **deklaracije** su podebljane, a simboli **samo za čitanje** (`const`, `readonly`) imaju svoju boju.',
+          ],
+        },
+        { type: 'h', text: 'Radnje nad kodom i formatiranje' },
+        {
+          type: 'list',
+          items: [
+            '**Sijalica** na margini pokazuje da server nudi radnje na mestu kursora: brze ispravke dijagnostike (dodavanje `using` ili `import`, promena tipa…), refaktorisanja (izdvajanje metode ili konstante, uvođenje promenljive ili parametra, umetanje…) i radnje nad izvorom (sređivanje uvoza). Meni otvara {key:codeActions} ili klik na sijalicu; **Refaktoriši...** i **Radnja nad izvorom...** u kontekstnom meniju prikazuju samo te vrste.',
+            'Kada server nudi više varijanti jedne radnje (Roslyn: „Introduce local“, „Fix All“ u dokumentu, projektu ili rešenju), navode se kao „Radnja › Varijanta“.',
+            'Radnja koja menja jedan fajl primenjuje se odmah (poništavanje je vraća); radnja koja menja više fajlova otvara isti pregled kao preimenovanje, fajl po fajl, pre primene. Posle izdvajanja (TypeScript) sledi preimenovanje novog imena.',
+            '**Formatiranje dokumenta**: {key:formatDocument}; **izbora**: {key:formatSelection}; oba su i u kontekstnom meniju. Server prati podešavanja projekta (`.editorconfig` za C#).',
+            '**Formatiranje pri čuvanju**: **Podešavanja › Opšte › Uređivač** ({key:settings}), podrazumevano isključeno.',
           ],
         },
         { type: 'h', text: 'Prva upotreba' },
@@ -453,12 +478,24 @@ export const sr: HelpContent = {
           items: [
             '**Priključena fascikla** sa sopstvenim `tsconfig.json`, `jsconfig.json` ili `package.json` dobija svoj server, nazvan po njoj u statusnoj traci: njeni fajlovi se proveravaju njenim podešavanjima i njenim TypeScript-om.',
             'Dovršavanje nudi izvoze drugih fajlova i paketa: izbor jednog dodaje njegov `import`.',
-            'Angular šabloni (`.html`, `template` u kodu) zadržavaju bojenje; njihov jezički server dolazi kasnije.',
           ],
         },
         {
           type: 'tip',
           text: 'Server traži **Node.js 22.22.2** ili noviji (LTS verziju sa nodejs.org): bez njega statusna traka to javlja; kad se Node.js instalira, klik na stavku ponovo pokreće server.',
+        },
+        { type: 'h', text: 'Angular' },
+        {
+          type: 'p',
+          text: 'U **Angular projektu** (fascikla sa `angular.json`, ili Nx `project.json` koji se kompajlira Angularom, u radnom prostoru ili u [priključenoj fascikli](#explorer) kao što je front-end `UI`), prvi šablon ili komponenta pokreće **@angular/language-server** (MIT licenca) na istom Node.js-u, pored TypeScript servera. Koristi `@angular/language-service` i TypeScript radnog prostora kad ih ima, a inače par koji Baku preuzme (oko 5 MB iz npm registra, provereno na isti način, uz TypeScript ako ga još nema).',
+        },
+        {
+          type: 'list',
+          items: [
+            'U **šablonima** (`.html` fajlovi i `template` u kodu): dovršavanje članova komponente, `@for` promenljivih, pipe-ova, blokova i elemenata; opisi; idi na definiciju svojstva u njegovoj komponenti; reference; preimenovanje; greške šablona podvučene (nepoznato svojstvo, nepostojeći pipe).',
+            'U `.ts` fajlu **komponente** TypeScript zadržava sve što nije Angular; u dekoratoru `@Component` (šablon u kodu, `templateUrl`, `styleUrl`) odgovaraju oba servera, a Baku spaja njihove rezultate bez duplikata. Reference i preimenovanje svojstva obuhvataju i njegove upotrebe u šablonima.',
+            'Šabloni zadržavaju bojenje: Angular server ih ne boji.',
+          ],
         },
         { type: 'h', text: 'Bez pristupa internetu' },
         {
@@ -915,6 +952,7 @@ export const sr: HelpContent = {
         },
       ],
     },
+    integrations,
     commands: {
       title: 'Paleta komandi',
       summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',

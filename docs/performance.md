@@ -159,6 +159,16 @@ paths that lack a letter) on all the cores, and returns the 50 best. Engine benc
 A query costs less than a frame on the engine side; the UI asks once per key (no debounce),
 drops late answers, and keeps the previous rows until the new ones arrive.
 
+### Search everywhere (issue #50)
+
+The popup asks the same index at each key, so its first rows (files) come in the time of a query
+above plus a Tauri call; the language servers are asked 150 ms after the last key and each
+server's symbols are shown as it answers, the text search 250 ms after it. In the demo engine
+(`npm run screenshots -- search-everywhere` prints it), the files of `order` were shown 1–2 ms
+after the last key (`data-files-ms` of the popup). Real `workspace/symbol` (integration tests
+below): Roslyn 84–94 ms for its first query after the load, 3 ms then; typescript-language-server
+answers from its loaded project in a few ms.
+
 ## Engine benchmarks
 
 ```bash
@@ -351,6 +361,19 @@ here) and loads it again: `projectInitializationComplete` comes a second time, a
 the diagnostics of the open documents again. Installing the pinned package from its nupkg
 (66 MB, SHA-256, unpacking 125 files / 154 MB) takes about 5 s in a debug build.
 
+**Code actions and formatting** (issue #50, same test, same document): a missing `using`
+(CS0246) offers `using System.Text;` without its edit, `codeAction/resolve` gives it; the
+refactorings of `Answer()` include nested ones (`roslyn.client.nestedCodeAction`), a variant is
+resolved by itself; a `using` made unnecessary offers "Fix All" for the document, the project or
+the solution (`codeAction/resolveFixAll`). 2026-11-03, same VM, three runs:
+
+| Step                                                    | Time       |
+| ------------------------------------------------------- | ---------- |
+| `textDocument/codeAction` (quick fixes of a diagnostic) | 492–628 ms |
+| `codeAction/resolve` (the `using` edit)                 | 102–114 ms |
+| `textDocument/formatting` (one line out of shape)       | 10–11 ms   |
+| First `workspace/symbol` after the load                 | 84–94 ms   |
+
 ## TypeScript / JavaScript server (typescript-language-server, issue #27)
 
 ```bash
@@ -384,6 +407,52 @@ TypeScript 6.0.3 on Node.js 22.23.4, debug build; three runs:
 Ten times faster to start than Roslyn: nothing to evaluate, `tsserver` loads the project of the
 first file it is asked about. A definition asked before anything else on a new server answers
 `[]` (the project is not loaded yet); the editor asks for the symbols and the colours first.
+
+## Angular server (@angular/language-server, issue #51)
+
+```bash
+# Downloads the pinned tools into the folder first (registry.npmjs.org, SHA-256 checked), then
+# makes an app with the Angular CLI (npx, hand-written if unavailable) and installs its runtime
+# packages; needs Node.js 22.22.3 or newer:
+BAKU_TOOLS_DIR=/tmp/baku-tools BAKU_TOOLS_DOWNLOAD=1 \
+  cargo test -p baku-core --test angular -- --ignored --nocapture
+```
+
+The integration test (`crates/baku-core/tests/angular.rs`) runs `ng new --minimal` (22.2.4),
+adds a component with an external template, and drives the server through the LSP manager:
+completion of the component's members in the template, the published diagnostic of an unknown
+property (`ngtsc` 2339), definition of a property from the template, hover, nothing from the
+Angular server outside the decorator of a `.ts` file (`angularOnly`), references and rename of
+a property covering both files, completion in the CLI's inline template; then, with the
+workspace's own `@angular/language-service` installed, a restart on the workspace's pair.
+
+2026-11-03, Linux cloud VM (4 vCPU Xeon 2.1 GHz), @angular/language-server 22.2.4 with Baku's
+@angular/language-service 22.2.4 and TypeScript 6.0.3 on Node.js 22.23.4, debug build; three
+runs:
+
+| Step                                                                    | Time          |
+| ----------------------------------------------------------------------- | ------------- |
+| Download + check + unpack: server (2.1 MB) / language service (3 MB)    | 0.45 / 0.36 s |
+| `ng new --minimal` + `npm install` of the runtime packages (warm cache) | 4.6–6.7 s     |
+| Process start + `initialize` answered                                   | 0.52–0.57 s   |
+| First completion in a template (loads and compiles the project)         | 1.24–1.91 s   |
+| Next completion                                                         | 38–68 ms      |
+| Diagnostic of the template, after opening it                            | 1.41–1.91 s   |
+| Definition of a component property from the template                    | 5 ms          |
+| Completion in an inline template                                        | 95–174 ms     |
+| Workspace's language service: restart + first completion                | 2.02–2.19 s   |
+| `shutdown` + `exit`                                                     | 0.04–0.06 s   |
+
+Slower to start than TypeScript's server: it loads TypeScript and the Angular compiler, and its
+first request compiles the project's templates. It is started by the first template or
+component of an Angular project only.
+
+**Code actions and formatting** (issue #50, second test of `typescript.rs`): the import of a
+function of another file as a quick fix (its edit given with the action, plus a command), a
+constant extracted by `_typescript.applyRefactoring` (its edit comes back through
+`workspace/applyEdit` during the command, then `_typescript.rename`), the imports organised, the
+document formatted. 2026-11-03, same VM, two runs: quick fixes of a diagnostic 411–545 ms (the
+first request of the project), the extraction command with its edit 8–16 ms, formatting 26–47 ms.
 
 ## .NET debugger (netcoredbg over DAP, issue #42)
 

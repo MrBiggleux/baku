@@ -1,0 +1,296 @@
+{
+  "quickFixes": [
+    {
+      "title": "Add import from \"./util\"",
+      "kind": "quickfix",
+      "command": {
+        "command": "_typescript.applyCodeActionCommand",
+        "arguments": [
+          {
+            "action": {
+              "fixName": "import",
+              "description": "Add import from \"./util\"",
+              "changes": [
+                {
+                  "fileName": "/w/src/use.ts",
+                  "textChanges": [
+                    {
+                      "start": {
+                        "line": 1,
+                        "offset": 1
+                      },
+                      "end": {
+                        "line": 1,
+                        "offset": 1
+                      },
+                      "newText": "import { greet } from \"./util\";\n\n"
+                    }
+                  ]
+                }
+              ]
+            },
+            "diagnostic": {
+              "range": {
+                "start": {
+                  "line": 0,
+                  "character": 20
+                },
+                "end": {
+                  "line": 0,
+                  "character": 25
+                }
+              },
+              "message": "Cannot find name 'greet'.",
+              "severity": 1,
+              "code": 2304,
+              "source": "typescript",
+              "tags": []
+            },
+            "documentUri": "file:///w/src/use.ts"
+          }
+        ],
+        "title": ""
+      },
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 20
+            },
+            "end": {
+              "line": 0,
+              "character": 25
+            }
+          },
+          "message": "Cannot find name 'greet'.",
+          "severity": 1,
+          "code": 2304,
+          "source": "typescript",
+          "tags": []
+        }
+      ],
+      "edit": {
+        "documentChanges": [
+          {
+            "textDocument": {
+              "uri": "file:///w/src/use.ts",
+              "version": 1,
+              "path": "src/use.ts"
+            },
+            "edits": [
+              {
+                "range": {
+                  "start": {
+                    "line": 0,
+                    "character": 0
+                  },
+                  "end": {
+                    "line": 0,
+                    "character": 0
+                  }
+                },
+                "newText": "import { greet } from \"./util\";\n\n"
+              }
+            ]
+          }
+        ]
+      },
+      "isPreferred": true
+    },
+    {
+      "title": "Convert default export to named export",
+      "kind": "refactor.rewrite.export.named",
+      "disabled": {
+        "reason": "Could not find export statement"
+      }
+    }
+  ],
+  "refactors": [
+    {
+      "title": "Extract to constant in enclosing scope",
+      "kind": "refactor.extract.constant",
+      "command": {
+        "title": "Extract to constant in enclosing scope",
+        "command": "_typescript.applyRefactoring",
+        "arguments": [
+          {
+            "file": "/w/src/use.ts",
+            "startLine": 1,
+            "startOffset": 21,
+            "endLine": 1,
+            "endOffset": 33,
+            "refactor": "Extract Symbol",
+            "action": "constant_scope_0"
+          }
+        ]
+      }
+    }
+  ],
+  "command": {
+    "result": null,
+    "edits": [
+      {
+        "documentChanges": [
+          {
+            "textDocument": {
+              "uri": "file:///w/src/use.ts",
+              "version": null,
+              "path": "src/use.ts"
+            },
+            "edits": [
+              {
+                "range": {
+                  "start": {
+                    "line": 0,
+                    "character": 0
+                  },
+                  "end": {
+                    "line": 0,
+                    "character": 0
+                  }
+                },
+                "newText": "const newLocal = greet('Ada');\n"
+              },
+              {
+                "range": {
+                  "start": {
+                    "line": 0,
+                    "character": 20
+                  },
+                  "end": {
+                    "line": 0,
+                    "character": 32
+                  }
+                },
+                "newText": "newLocal"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "rename": {
+      "textDocument": {
+        "uri": "file:///w/src/use.ts",
+        "path": "src/use.ts"
+      },
+      "position": {
+        "line": 1,
+        "character": 20
+      }
+    }
+  },
+  "organize": [
+    {
+      "title": "Organize Imports",
+      "edit": {
+        "documentChanges": [
+          {
+            "textDocument": {
+              "uri": "file:///w/src/imports.ts",
+              "version": 1,
+              "path": "src/imports.ts"
+            },
+            "edits": [
+              {
+                "range": {
+                  "start": {
+                    "line": 0,
+                    "character": 0
+                  },
+                  "end": {
+                    "line": 1,
+                    "character": 0
+                  }
+                },
+                "newText": "import { farewell, greet } from './util';\n"
+              }
+            ]
+          }
+        ]
+      },
+      "kind": "source.organizeImports.ts"
+    }
+  ],
+  "formatting": [
+    {
+      "range": {
+        "start": {
+          "line": 1,
+          "character": 12
+        },
+        "end": {
+          "line": 1,
+          "character": 15
+        }
+      },
+      "newText": " "
+    },
+    {
+      "range": {
+        "start": {
+          "line": 1,
+          "character": 20
+        },
+        "end": {
+          "line": 1,
+          "character": 20
+        }
+      },
+      "newText": " "
+    },
+    {
+      "range": {
+        "start": {
+          "line": 1,
+          "character": 21
+        },
+        "end": {
+          "line": 1,
+          "character": 21
+        }
+      },
+      "newText": " "
+    },
+    {
+      "range": {
+        "start": {
+          "line": 1,
+          "character": 25
+        },
+        "end": {
+          "line": 1,
+          "character": 25
+        }
+      },
+      "newText": " "
+    },
+    {
+      "range": {
+        "start": {
+          "line": 1,
+          "character": 26
+        },
+        "end": {
+          "line": 1,
+          "character": 26
+        }
+      },
+      "newText": " "
+    },
+    {
+      "range": {
+        "start": {
+          "line": 1,
+          "character": 30
+        },
+        "end": {
+          "line": 1,
+          "character": 31
+        }
+      },
+      "newText": ""
+    }
+  ]
+}

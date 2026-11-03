@@ -17,16 +17,21 @@ import {
   attachDocument,
   detachDocument,
   documentSaved,
+  isServed,
   LSP_LANGUAGES,
   releasePeekModel,
 } from './lsp';
 import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
+// Code actions and formatting (issue #50): providers registered with the bridge's.
+import './codeActions';
+import { formatBeforeSave } from './formatting';
 import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
 // Plugins: findings as markers, decorations, comment threads, editor patterns (issue #53).
 import './plugins';
+import { installIntegrations } from './integrations';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -112,7 +117,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         useEditors.getState().setDirty(tabId, path, dirty);
       });
       entries.set(key, entry);
-      // Language servers (lsp.ts: C#, TypeScript / JavaScript): started with the first
+      // Language servers (lsp.ts: C#, TypeScript / JavaScript, Angular): started with the first
       // document of their tab.
       if (!tooLarge) void attachDocument(tabId, root, path, model);
       return entry;
@@ -126,6 +131,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
 export async function saveDocument(tabId: string, root: string, path: string): Promise<void> {
   const entry = entries.get(keyOf(tabId, path));
   if (!entry || entry.info.tooLarge) return;
+  await formatBeforeSave(entry.model);
   const version = entry.model.getAlternativeVersionId();
   const text = entry.model.getValue();
   await backend.writeFile(...onDisk(root, path), text);
@@ -336,6 +342,8 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   installDebugGutter(editor);
   // "Run | Debug" over the tests (tests.ts, issue #45).
   installTestLenses();
+  // Jira keys and GitHub review threads (integrations.ts, issue #49): idle while turned off.
+  installIntegrations();
   let current: Entry | undefined;
 
   // Status bar: position and selection, at most once per frame.
@@ -424,7 +432,9 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       current = entry;
       // Another document: its first cursor position is not a jump (opening records it).
       last = null;
-      const lsp = !entry.info.tooLarge && LSP_LANGUAGES.has(entry.info.language.id);
+      const lsp =
+        !entry.info.tooLarge &&
+        (LSP_LANGUAGES.has(entry.info.language.id) || isServed(entry.model));
       editor.updateOptions({
         readOnly: entry.info.tooLarge,
         ariaLabel: path.split('/').pop() ?? path,

@@ -579,6 +579,55 @@ scenarios.typescript = async () => {
   }
 };
 
+// Angular (issue #51, simulated @angular/language-server): a template of the attached
+// front-end, with the completion of a `@for` variable (the fields of a `Product`); then an
+// unknown property underlined, with its message (light theme).
+scenarios.angular = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    await item('contoso-ui').click();
+    await item('src').last().click();
+    await item('app').last().click();
+    await item('products').click();
+    await page.waitForTimeout(200);
+    await item('product-list.component.html').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await tallBottom(page, 860);
+    await page
+      .locator('.statusbar .lsp-status[data-state="ready"]', { hasText: 'Angular' })
+      .waitFor();
+    await page.waitForTimeout(800);
+    const line = page.locator('.monaco-editor .view-line', { hasText: 'product.stock' });
+    await line.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    if (scheme === 'dark') {
+      await page.keyboard.insertText('<td>{{ product.');
+      await page.keyboard.press('Control+Space');
+      await page.locator('.monaco-editor .suggest-widget.visible').waitFor();
+      await page.waitForTimeout(500);
+      await page.keyboard.press('ArrowDown');
+      await page.waitForTimeout(500);
+      await shot(page, 'angular-completion-dark');
+    } else {
+      await page.keyboard.insertText('<td>{{ product.price * discount | percent }}</td>');
+      await page.locator('.monaco-editor .squiggly-error').first().waitFor();
+      await page.waitForTimeout(400);
+      const word = page
+        .locator('.monaco-editor .view-line span span', { hasText: /^discount$/ })
+        .first();
+      await word.hover();
+      await page.locator('.monaco-editor .monaco-hover:not(.hidden)').first().waitFor();
+      await page.waitForTimeout(900);
+      await shot(page, 'angular-diagnostic-light');
+    }
+    await page.close();
+  }
+};
+
 // Go to file (issue #41): the palette on the files of the workspace and of its attached folder,
 // matched letters highlighted; then `@`, the symbols of the open C# file (light theme).
 scenarios.gotofile = async () => {
@@ -1020,6 +1069,189 @@ scenarios['tests-debug-js'] = async () => {
     timeout: 10000,
   });
   await page.close();
+};
+
+// Integrations (issue #49): Jira, GitHub and Confluence turned on (off by default), with the
+// simulated sites and account of the demo engine.
+async function integrationsSession(colorScheme) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme,
+    locale: 'fr-FR',
+  });
+  await page.addInitScript(() => {
+    const enabled = { jira: true, confluence: true, github: true, webhooks: true };
+    localStorage.setItem('baku.integrations', JSON.stringify({ state: { enabled }, version: 1 }));
+  });
+  await page.goto(url);
+  await page.waitForTimeout(800);
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  return page;
+}
+async function showPanel(page, title) {
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill(`>panneau : ${title}`);
+  await page.locator('.palette [role="option"]', { hasText: title }).last().click();
+  await page.waitForTimeout(500);
+}
+async function openOrders(page) {
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+  await item('OrdersController.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(800);
+}
+/** Widens the right zone of the dock (the integration panels). */
+async function wideRight(page, x) {
+  const handle = await page.locator('.dock-resizer-right').boundingBox();
+  if (!handle) return;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(handle.x + handle.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+}
+
+// Jira: my open issues, the issue of the branch, details with transition and comment; then a
+// key in the code, linked, with its hover card. Settings › Integrations.
+scenarios.jira = async () => {
+  const page = await integrationsSession('dark');
+  await openOrders(page);
+  await showPanel(page, 'Jira');
+  await wideRight(page, 860);
+  await page.locator('.cx-row', { hasText: 'SHOP-142' }).click();
+  await page.locator('.cx-detail h3', { hasText: 'Paginate' }).waitFor();
+  await page.waitForTimeout(800);
+  await page.mouse.move(700, 880);
+  await shot(page, 'jira-dark');
+  // A key typed in a comment of the code: a link with its card.
+  const line = page.locator('.monaco-editor .view-line', { hasText: 'MaxPageSize = 100' });
+  await line.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' // SHOP-142: from the options');
+  await page.waitForTimeout(1500);
+  const link = page.locator('.monaco-editor .detected-link', { hasText: 'SHOP-142' }).first();
+  await link.waitFor({ timeout: 10000 });
+  await link.hover({ position: { x: 6, y: 4 } });
+  await page.locator('.monaco-hover', { hasText: 'Paginate' }).first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot(page, 'jira-editor-dark');
+  await page.close();
+  const settings = await integrationsSession('dark');
+  await settings.keyboard.press('Control+,');
+  await settings.getByRole('button', { name: 'Intégrations' }).click();
+  await settings.waitForTimeout(800);
+  await shot(settings, 'integrations-settings');
+  await settings.close();
+};
+
+// GitHub: pull requests with their checks, the review threads of #57 in the editor; the Actions
+// run of #57 with the log of its failed job (log engine: levels, build locations).
+scenarios.github = async () => {
+  const page = await integrationsSession('dark');
+  await openOrders(page);
+  await showPanel(page, 'GitHub');
+  await wideRight(page, 900);
+  await page.locator('.cx-row', { hasText: '#57' }).click();
+  // Enabled once the details of the PR (its threads) are read.
+  const toggle = page.locator(
+    '.cx-switch:has-text("fils de revue") [role="switch"]:not([disabled])',
+  );
+  await toggle.waitFor();
+  await toggle.click();
+  await page.locator('.monaco-editor .cx-review-after').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600);
+  await page.mouse.move(700, 880);
+  await shot(page, 'github-dark');
+  await page.getByRole('radio', { name: 'Actions' }).click();
+  await page.locator('.cx-row', { hasText: 'CI #412' }).click();
+  await page.locator('.cx-log .log-lines').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600);
+  await shot(page, 'github-actions-dark');
+  await page.close();
+};
+
+// Confluence: search, and a page read in the Markdown preview (read-only).
+scenarios.confluence = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await integrationsSession(scheme);
+    await showPanel(page, 'Confluence');
+    await wideRight(page, 820);
+    await page.locator('.cx-row', { hasText: 'Orders API' }).click();
+    await page.locator('.cx-page .md-body table').waitFor({ timeout: 10000 });
+    await page.waitForTimeout(600);
+    await shot(page, `confluence-${scheme}`);
+    await page.close();
+  }
+};
+
+// Code actions (issue #50, simulated Roslyn): `Guid.NewGuid()` selected in Order.Create, then
+// Alt+Enter: quick fixes and refactorings, Roslyn's nested variants listed under their parent;
+// the variant that adds a parameter and updates the call sites opens the preview of its edits
+// in the three files.
+scenarios.codeactions = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Domain', 'Orders']) await item(name).click();
+  await item('Order.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+  await page.waitForTimeout(800);
+  // Find selects the text; Escape leaves the selection in the editor.
+  await page.locator('.monaco-editor .view-line', { hasText: 'Order Create(' }).click();
+  await page.keyboard.press('Control+F');
+  await page.keyboard.type('Guid.NewGuid()', { delay: 20 });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Alt+Enter');
+  await page.locator('.action-widget .monaco-list-row.action').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'codeactions-dark');
+  await page.locator('.action-widget .monaco-list-row.action', { hasText: 'call sites' }).click();
+  await page.locator('.rename-file').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'codeactions-preview-dark');
+  await page.close();
+};
+
+// Search everywhere (issue #50): Shift twice over a workspace whose C# server runs: types, files,
+// symbols and actions of the query in the All tab (recent items first); then the Text tab, in
+// the light theme. Prints the time of the file index's first answer.
+scenarios['search-everywhere'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+    await item('OrdersController.cs').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+    await page.waitForTimeout(800);
+    await page.keyboard.press('Shift');
+    await page.keyboard.press('Shift');
+    await page.locator('.everywhere').waitFor();
+    if (scheme === 'dark') {
+      await page.keyboard.type('order', { delay: 60 });
+      await page.locator('.everywhere-item').first().waitFor();
+      await page.waitForSelector('.everywhere[data-files-ms]');
+      await page.waitForTimeout(700);
+      const ms = await page.locator('.everywhere').getAttribute('data-files-ms');
+      console.log(`search everywhere: first files ${ms} ms after the last key`);
+      await shot(page, 'search-everywhere-dark');
+    } else {
+      for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+      await page.keyboard.type('Cancel', { delay: 40 });
+      await page.locator('.everywhere-item').first().waitFor();
+      await page.waitForTimeout(800);
+      await shot(page, 'search-everywhere-text-light');
+    }
+    await page.close();
+  }
 };
 
 const wanted = process.argv.slice(2);

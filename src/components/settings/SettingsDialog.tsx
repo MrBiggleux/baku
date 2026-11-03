@@ -12,6 +12,7 @@ import {
   Monitor,
   Moon,
   Palette,
+  Plug,
   Plus,
   Puzzle,
   RotateCcw,
@@ -44,6 +45,7 @@ import { useSettingsDialog, type SettingsSection } from '../../store/settingsDia
 import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { KeymapSettings } from './KeymapSettings';
+import { IntegrationsSettings } from '../connectors/IntegrationsSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
@@ -56,6 +58,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'keymap', icon: <Keyboard size={16} /> },
   { id: 'accessibility', icon: <Accessibility size={16} /> },
   { id: 'plugins', icon: <Puzzle size={16} /> },
+  { id: 'integrations', icon: <Plug size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
 
@@ -107,6 +110,7 @@ export default function SettingsDialog() {
               {section === 'keymap' && <KeymapSettings />}
               {section === 'accessibility' && <AccessibilitySection />}
               {section === 'plugins' && <PluginsSettings />}
+              {section === 'integrations' && <IntegrationsSettings />}
               {section === 'about' && <About />}
             </motion.div>
           </AnimatePresence>
@@ -145,6 +149,7 @@ function LanguageSelect() {
 function General() {
   const t = useT();
   const workspaceTabs = useSettings((s) => s.workspaceTabs);
+  const formatOnSave = useSettings((s) => s.formatOnSave);
   return (
     <div className="settings-section">
       <Setting title={t('settings.language')} desc={t('settings.languageDesc')}>
@@ -156,6 +161,17 @@ function General() {
           label={t('settings.workspaceTabs')}
           on={workspaceTabs}
           onChange={(on) => useSettings.getState().set({ workspaceTabs: on })}
+        />
+      </Setting>
+      <h3>{t('editor.settings.group')}</h3>
+      <Setting
+        title={t('editor.settings.formatOnSave')}
+        desc={t('editor.settings.formatOnSaveDesc')}
+      >
+        <Switch
+          label={t('editor.settings.formatOnSave')}
+          on={formatOnSave}
+          onChange={(on) => useSettings.getState().set({ formatOnSave: on })}
         />
       </Setting>
       <h3>{t('dock.panels.terminal')}</h3>

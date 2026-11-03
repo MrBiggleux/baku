@@ -9,12 +9,15 @@
 //! - `roslyn`: the C# server (Roslyn LS) and its non-standard handshake (`solution/open`,
 //!   `project/open`, `workspace/projectInitializationComplete`);
 //! - `typescript`: the TypeScript / JavaScript server (`typescript-language-server` on the
-//!   system Node.js), one per TypeScript root of a tab (server keys `typescript@<folder>`).
+//!   system Node.js), one per TypeScript root of a tab (server keys `typescript@<folder>`);
+//! - `angular`: the Angular server (`@angular/language-server`) for templates and components,
+//!   next to the TypeScript server (server keys `angular`, `angular@<folder>`).
 //!
 //! The UI (src/editor/lsp.ts) converts between LSP and Monaco; this module forwards the
 //! requests as they are, adding the document URI and a relative `path` next to every URI of
 //! the results.
 
+pub mod angular;
 mod manager;
 pub mod roslyn;
 mod server;
@@ -243,6 +246,29 @@ pub fn normalise_workspace_edit(value: &mut Value) {
     edit.insert("documentChanges".into(), Value::Array(documents));
 }
 
+/// Answers in the shapes the UI expects: the `WorkspaceEdit`s of a rename, of the code actions
+/// (`textDocument/codeAction`, each action's `edit`) and of a resolved action
+/// (`codeAction/resolve`) as `documentChanges` (`normalise_workspace_edit`).
+pub fn normalise_answer(method: &str, result: &mut Value) {
+    match method {
+        "textDocument/rename" => normalise_workspace_edit(result),
+        // `resolveFixAll`: Roslyn's "fix all" for a scope (`roslyn.client.fixAllCodeAction`).
+        "codeAction/resolve" | "codeAction/resolveFixAll" => {
+            if let Some(edit) = result.get_mut("edit") {
+                normalise_workspace_edit(edit);
+            }
+        }
+        "textDocument/codeAction" => {
+            if let Value::Array(actions) = result {
+                for edit in actions.iter_mut().filter_map(|a| a.get_mut("edit")) {
+                    normalise_workspace_edit(edit);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Adds `path` next to every `uri` (and `targetPath` next to every `targetUri`) of a result,
 /// relative to the workspace root: the UI never parses URIs.
 pub fn add_paths(value: &mut Value, root: &Path) {
@@ -314,6 +340,26 @@ mod tests {
         let mut null = Value::Null;
         normalise_workspace_edit(&mut null);
         assert!(null.is_null());
+    }
+
+    #[test]
+    fn code_action_edits_in_one_shape() {
+        let mut actions = json!([
+            { "title": "Add import", "edit": { "changes": { "file:///w/a.ts": [] } } },
+            { "title": "Organize", "command": "_typescript.organizeImports" },
+        ]);
+        normalise_answer("textDocument/codeAction", &mut actions);
+        assert_eq!(
+            actions[0]["edit"]["documentChanges"][0]["textDocument"]["uri"],
+            "file:///w/a.ts"
+        );
+        assert!(actions[1].get("edit").is_none());
+        let mut resolved = json!({ "title": "Extract", "edit": { "changes": {} } });
+        normalise_answer("codeAction/resolve", &mut resolved);
+        assert_eq!(resolved["edit"], json!({ "documentChanges": [] }));
+        let mut other = json!({ "changes": {} });
+        normalise_answer("textDocument/hover", &mut other);
+        assert!(other.get("changes").is_some());
     }
 
     #[test]

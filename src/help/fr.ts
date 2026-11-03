@@ -1,4 +1,5 @@
 import type { HelpContent } from './types';
+import { fr as integrations } from './integrations';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -387,7 +388,7 @@ export const fr: HelpContent = {
       summary:
         'Onglets de fichiers, aperçu, coloration, enregistrement, aller au fichier, revenir et avancer.',
       keywords:
-        'éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco aller au fichier ouverture rapide symbole revenir avancer historique navigation',
+        'rechercher partout double maj shift aller à tout types actions texte récents éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco aller au fichier ouverture rapide symbole revenir avancer historique navigation',
       blocks: [
         {
           type: 'p',
@@ -412,14 +413,27 @@ export const fr: HelpContent = {
             '**Revenir** ({key:navigateBack}) et **avancer** ({key:navigateForward}) ramènent aux endroits quittés par un saut : aller à la définition, un résultat de recherche, la liste d’erreurs, aller au fichier ou au symbole, un fichier ouvert depuis l’explorateur, ou un déplacement de plus de dix lignes que vous n’avez pas tapé.',
           ],
         },
+        { type: 'h', text: 'Rechercher partout' },
+        {
+          type: 'p',
+          text: '**Rechercher partout** ({key:searchEverywhere}) trouve n’importe quoi dans l’espace de travail depuis un seul champ, comme dans Rider, dans ses onglets **Tout**, **Fichiers**, **Types**, **Symboles**, **Actions** et **Texte** ; **Tab** passe à l’onglet suivant.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Les fichiers arrivent d’abord, aussitôt (index de l’espace de travail) ; les types et les symboles des serveurs de langage (C# et TypeScript) suivent à mesure que chaque serveur répond.',
+            '**Texte** cherche dans le contenu des fichiers, comme le panneau de [recherche](#search).',
+            'Les éléments choisis récemment viennent en premier ; le champ vide, ils sont listés seuls.',
+          ],
+        },
       ],
     },
     intelligence: {
-      title: 'Aide à la saisie (C#, TypeScript)',
+      title: 'Aide à la saisie (C#, TypeScript, Angular)',
       summary:
-        'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C# et TypeScript / JavaScript.',
+        'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C#, TypeScript / JavaScript et Angular.',
       keywords:
-        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne',
+        'action actions code ampoule correction rapide refactorisation extraire introduire incorporer organiser imports mise en forme formater intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne ngserver template composant',
       blocks: [
         {
           type: 'p',
@@ -436,6 +450,17 @@ export const fr: HelpContent = {
             '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
             '**Renommer** : {key:rename} sur un symbole (aussi dans le menu du clic droit), puis le nouveau nom : l’aperçu liste chaque modification, fichier par fichier, avant et après ; décochez un fichier pour le laisser tel quel. Les fichiers ouverts changent dans leur éditeur (y annuler défait le renommage), les autres sont écrits sur le disque.',
             'Les types, fonctions, méthodes, variables, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette ; les **déclarations** sont en gras et les symboles en **lecture seule** (`const`, `readonly`) ont leur propre couleur.',
+          ],
+        },
+        { type: 'h', text: 'Actions de code et mise en forme' },
+        {
+          type: 'list',
+          items: [
+            'Une **ampoule** dans la marge signale que le serveur propose des actions au curseur : corrections rapides des diagnostics (ajouter un `using` ou un `import`, changer un type…), refactorisations (extraire une méthode ou une constante, introduire une variable ou un paramètre, incorporer…) et actions de la source (organiser les imports). Ouvrez le menu avec {key:codeActions} ou d’un clic sur l’ampoule ; **Remanier...** et **Action de la source** du menu contextuel n’affichent que celles-là.',
+            'Quand le serveur propose plusieurs variantes d’une action (Roslyn : « Introduce local », « Fix All » dans le document, le projet ou la solution), elles sont listées sous la forme « Action › Variante ».',
+            'Une action qui modifie un seul fichier s’applique aussitôt (annuler la défait) ; une action qui en modifie plusieurs ouvre le même aperçu que le renommage, fichier par fichier, avant de s’appliquer. Après une extraction (TypeScript), le renommage du nouveau nom suit.',
+            '**Mettre en forme le document** : {key:formatDocument} ; **la sélection** : {key:formatSelection} ; les deux sont dans le menu contextuel. Le serveur suit les réglages du projet (`.editorconfig` pour C#).',
+            '**Mise en forme à l’enregistrement** : **Réglages › Général › Éditeur** ({key:settings}), désactivée par défaut.',
           ],
         },
         { type: 'h', text: 'Première utilisation' },
@@ -457,12 +482,24 @@ export const fr: HelpContent = {
           items: [
             'Un **dossier rattaché** qui a son propre `tsconfig.json`, `jsconfig.json` ou `package.json` a son propre serveur, nommé d’après lui dans la barre d’état : ses fichiers sont vérifiés avec ses réglages et son TypeScript.',
             'La complétion propose les exports des autres fichiers et paquets : en choisir un ajoute son `import`.',
-            'Les templates Angular (`.html`, `template` en ligne) gardent leur coloration ; leur propre serveur de langage viendra plus tard.',
           ],
         },
         {
           type: 'tip',
           text: 'Le serveur demande **Node.js 22.22.2** ou plus récent (une version LTS de nodejs.org) : sans lui, la barre d’état le signale ; une fois Node.js installé, cliquer sur l’élément redémarre le serveur.',
+        },
+        { type: 'h', text: 'Angular' },
+        {
+          type: 'p',
+          text: 'Dans un **projet Angular** (un dossier avec un `angular.json`, ou un `project.json` Nx qui compile avec Angular, dans l’espace de travail ou dans un [dossier attaché](#explorer) comme un front-end `UI`), le premier template ou composant démarre **@angular/language-server** (licence MIT) sur le même Node.js, à côté du serveur TypeScript. Il utilise le `@angular/language-service` et le TypeScript de l’espace de travail s’il les a, sinon la paire que Baku télécharge (environ 5 Mo depuis le registre npm, vérifiés de la même façon, avec TypeScript s’il n’est pas encore là).',
+        },
+        {
+          type: 'list',
+          items: [
+            'Dans les **templates** (fichiers `.html` et `template` en ligne) : complétion des membres du composant, des variables de `@for`, des pipes, des blocs et des éléments ; infobulles ; aller à la définition d’une propriété dans son composant ; références ; renommage ; les erreurs du template soulignées (une propriété inconnue, un pipe absent).',
+            'Dans le fichier `.ts` d’un **composant**, TypeScript garde tout ce qui n’est pas Angular ; dans le décorateur `@Component` (template en ligne, `templateUrl`, `styleUrl`), les deux serveurs répondent et Baku réunit leurs résultats sans doublons. Les références et le renommage d’une propriété incluent ses usages dans les templates.',
+            'Les templates gardent leur coloration : le serveur Angular ne les colore pas.',
+          ],
         },
         { type: 'h', text: 'Sans accès à internet' },
         {
@@ -915,6 +952,7 @@ export const fr: HelpContent = {
         },
       ],
     },
+    integrations,
     commands: {
       title: 'Palette de commandes',
       summary: 'Toutes les actions de Baku, à portée de clavier : {key:commandPalette}.',

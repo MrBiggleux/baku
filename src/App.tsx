@@ -33,6 +33,7 @@ import { NuGetHost } from './components/nuget/NuGetHost';
 import { RetargetHost } from './components/retarget/RetargetHost';
 // Plugins (issue #53): host loaded once idle, workers on their activation events.
 import { PluginsHost } from './plugins/PluginsHost';
+import { SearchEverywhereHost } from './components/search/SearchEverywhereHost';
 
 // Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
 const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
@@ -122,6 +123,7 @@ export function App() {
       <NuGetHost />
       <RetargetHost />
       <PluginsHost />
+      <SearchEverywhereHost />
       {renameLoaded && (
         <Suspense fallback={null}>
           <RenameDialog />

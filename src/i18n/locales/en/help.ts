@@ -78,6 +78,10 @@ export const help: Messages['help'] = {
     addCursorBelow: 'Add cursor below',
     addNextOccurrence: 'Select next occurrence',
     selectAllOccurrences: 'Select all occurrences',
+    codeActions: 'Code actions (light bulb)',
+    formatDocument: 'Format document',
+    formatSelection: 'Format selection',
+    searchEverywhere: 'Search everywhere',
   },
   releases: {
     installed: 'Installed',

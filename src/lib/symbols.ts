@@ -35,15 +35,37 @@ interface LspSymbolInformation {
 
 let nextRequest = 1_000_000_000;
 
+/** The symbols of a server's answer that can be opened, as entries. */
+function entriesOf(key: string, symbols: LspSymbolInformation[]): SymbolEntry[] {
+  const out: SymbolEntry[] = [];
+  for (const s of symbols) {
+    const path = s.location?.path && fromServerKeyPath(key, s.location.path);
+    // A symbol outside the workspace (a library's, an absolute path) cannot be opened.
+    if (!path || /^(\/|[a-z]:)/i.test(path)) continue;
+    const start = s.location?.range?.start;
+    out.push({
+      name: s.name,
+      kind: s.kind,
+      container: s.containerName ?? '',
+      path,
+      line: (start?.line ?? 0) + 1,
+      column: (start?.character ?? 0) + 1,
+    });
+  }
+  return out;
+}
+
 /**
  * Symbols of the workspace matching `query`, from every running server of the tab (C#,
  * TypeScript and the TypeScript servers of attached folders). A signal that aborts cancels the
- * requests (`$/cancelRequest`).
+ * requests (`$/cancelRequest`). `onServer` gets the symbols of each server as soon as it
+ * answers (search everywhere streams them, issue #50).
  */
 export async function workspaceSymbols(
   tabId: string,
   query: string,
   signal?: AbortSignal,
+  onServer?: (symbols: SymbolEntry[]) => void,
 ): Promise<SymbolEntry[]> {
   const servers = Object.entries(useLsp.getState().tabs[tabId] ?? {})
     .filter(([, status]) => status.state === 'ready' || status.state === 'loading')
@@ -63,29 +85,16 @@ export async function workspaceSymbols(
           { query },
           id,
         );
-        return { key, symbols: Array.isArray(answer) ? (answer as LspSymbolInformation[]) : [] };
+        const symbols = Array.isArray(answer) ? (answer as LspSymbolInformation[]) : [];
+        const entries = entriesOf(key, symbols);
+        if (!signal?.aborted) onServer?.(entries);
+        return entries;
       } catch {
-        return { key, symbols: [] };
+        return [];
       } finally {
         signal?.removeEventListener('abort', cancel);
       }
     }),
   );
-  const out: SymbolEntry[] = [];
-  for (const { key, symbols } of answers)
-    for (const s of symbols) {
-      const path = s.location?.path && fromServerKeyPath(key, s.location.path);
-      // A symbol outside the workspace (a library's, an absolute path) cannot be opened.
-      if (!path || /^(\/|[a-z]:)/i.test(path)) continue;
-      const start = s.location?.range?.start;
-      out.push({
-        name: s.name,
-        kind: s.kind,
-        container: s.containerName ?? '',
-        path,
-        line: (start?.line ?? 0) + 1,
-        column: (start?.character ?? 0) + 1,
-      });
-    }
-  return out;
+  return answers.flat();
 }
