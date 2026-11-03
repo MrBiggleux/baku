@@ -8,6 +8,7 @@ export const dock = {
     errors: 'Liste d’erreurs',
     terminal: 'Terminal',
     tasks: 'Tâches',
+    tests: 'Tests',
     variables: 'Variables',
     watch: 'Espion',
     callStack: 'Pile des appels',

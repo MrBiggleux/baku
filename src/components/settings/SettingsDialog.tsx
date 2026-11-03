@@ -43,6 +43,7 @@ import { useSettingsDialog, type SettingsSection } from '../../store/settingsDia
 import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { KeymapSettings } from './KeymapSettings';
+import { CompileCheckSetting } from '../build/CompileCheckBadge';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
 import { UpdateSettings } from '../updates/UpdateSettings';
@@ -156,6 +157,10 @@ function General() {
       <h3>{t('dock.panels.terminal')}</h3>
       <Setting title={t('terminal.defaultShell')} desc={t('terminal.settingDesc')}>
         <DefaultShellSelect />
+      </Setting>
+      <h3>{t('build.group')}</h3>
+      <Setting title={t('netfx.setting')} desc={t('netfx.settingDesc')}>
+        <CompileCheckSetting />
       </Setting>
     </div>
   );

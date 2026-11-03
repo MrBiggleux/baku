@@ -21,6 +21,7 @@ import {
 } from './demoProjects';
 import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
+import { demoNetfx } from './demoNetfx';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
 import { demoLsp } from './demoLsp';
@@ -28,6 +29,7 @@ import { demoDebug } from './demoDebug';
 import { demoNuget } from './demoNuget';
 import { demoRetarget } from './demoRetarget';
 import type { FrameworkCheckParams } from '../retarget/types';
+import { demoTests } from './demoTests';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -237,7 +239,9 @@ export const demoBackend: Backend = {
   discoverTasks: demoProcess.discover,
   readCustomTasks: demoProcess.readCustom,
   writeCustomTasks: demoProcess.writeCustom,
-  dotnetBuild: demoProcess.build,
+  // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).
+  dotnetBuild: demoNetfx.build,
+  dotnetCompileCheck: demoNetfx.check,
   // A download of the browser instead of the save dialog.
   saveText: async (defaultName, text) => {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -246,6 +250,11 @@ export const demoBackend: Backend = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   },
+  // Simulated test projects and runs (demoTests.ts, issue #45).
+  testsDiscover: (root, request) => demoTests.discover(root, request),
+  testsList: () => demoTests.list(),
+  testsCommand: (root, request) => demoTests.command(root, request),
+  testsResults: (_root, _project, resultsDir) => demoTests.results(resultsDir),
   // Simulated C# and TypeScript language servers (demoLsp.ts, demoTypescript.ts).
   lspOpen: (tabId, language, root, _workspace, path, _version, text) =>
     demoLsp.open(tabId, language, root, path, text),

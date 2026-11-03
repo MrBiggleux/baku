@@ -1,0 +1,95 @@
+{
+  "numFailedTestSuites": 1,
+  "numFailedTests": 1,
+  "numPassedTestSuites": 0,
+  "numPassedTests": 1,
+  "numPendingTestSuites": 0,
+  "numPendingTests": 1,
+  "numRuntimeErrorTestSuites": 0,
+  "numTodoTests": 0,
+  "numTotalTestSuites": 1,
+  "numTotalTests": 3,
+  "openHandles": [],
+  "snapshot": {
+    "added": 0,
+    "didUpdate": false,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0
+  },
+  "startTime": 1793663729921,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["jest math"],
+          "duration": 2,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "jest math adds",
+          "invocations": 1,
+          "location": { "column": 3, "line": 2 },
+          "numPassingAsserts": 1,
+          "retryReasons": [],
+          "status": "passed",
+          "title": "adds"
+        },
+        {
+          "ancestorTitles": ["jest math"],
+          "duration": 4,
+          "failureDetails": [
+            {
+              "matcherResult": {
+                "actual": 3,
+                "expected": 2,
+                "message": "expect(received).toBe(expected) // Object.is equality\n\nExpected: 2\nReceived: 3",
+                "name": "toBe",
+                "pass": false
+              }
+            }
+          ],
+          "failureMessages": [
+            "Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 2\nReceived: 3\n    at Object.toBe (/work/web/src/math.spec.js:6:19)\n    at Promise.then.completed (/work/web/node_modules/jest-circus/build/utils.js:298:28)\n    at new Promise (<anonymous>)\n    at callAsyncCircusFn (/work/web/node_modules/jest-circus/build/utils.js:231:10)\n    at _callCircusTest (/work/web/node_modules/jest-circus/build/run.js:316:40)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at _runTest (/work/web/node_modules/jest-circus/build/run.js:252:3)\n    at _runTestsForDescribeBlock (/work/web/node_modules/jest-circus/build/run.js:126:9)\n    at _runTestsForDescribeBlock (/work/web/node_modules/jest-circus/build/run.js:121:9)\n    at run (/work/web/node_modules/jest-circus/build/run.js:71:3)\n    at runAndTransformResultsToJestFormat (/work/web/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapterInit.js:122:21)\n    at jestAdapter (/work/web/node_modules/jest-circus/build/legacy-code-todo-rewrite/jestAdapter.js:79:19)\n    at runTestInternal (/work/web/node_modules/jest-runner/build/runTest.js:367:16)\n    at runTest (/work/web/node_modules/jest-runner/build/runTest.js:444:34)"
+          ],
+          "fullName": "jest math fails",
+          "invocations": 1,
+          "location": { "column": 3, "line": 5 },
+          "numPassingAsserts": 0,
+          "retryReasons": [],
+          "status": "failed",
+          "title": "fails"
+        },
+        {
+          "ancestorTitles": ["jest math"],
+          "duration": null,
+          "failureDetails": [],
+          "failureMessages": [],
+          "fullName": "jest math skipped",
+          "invocations": 1,
+          "location": { "column": 6, "line": 8 },
+          "numPassingAsserts": 0,
+          "retryReasons": [],
+          "status": "pending",
+          "title": "skipped"
+        }
+      ],
+      "endTime": 1793663730362,
+      "message": "  ● jest math › fails\n\n    expect(received).toBe(expected) // Object.is equality\n\n    Expected: 2\n    Received: 3\n\n      4 |   });\n      5 |   it('fails', () => {\n    > 6 |     expect(1 + 2).toBe(2);\n        |                   ^\n      7 |   });\n      8 |   it.skip('skipped', () => {});\n      9 | });\n\n      at Object.toBe (src/math.spec.js:6:19)\n",
+      "name": "/work/web/src/math.spec.js",
+      "startTime": 1793663729974,
+      "status": "failed",
+      "summary": ""
+    }
+  ],
+  "wasInterrupted": false
+}

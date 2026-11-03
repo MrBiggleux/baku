@@ -4,6 +4,7 @@
 // contents, pager with tooltips.
 import {
   Bug,
+  FlaskConical,
   AppWindow,
   ArrowLeft,
   ArrowRight,
@@ -24,6 +25,7 @@ import {
   Palette,
   PanelsTopLeft,
   Rocket,
+  ScanSearch,
   ScrollText,
   Search,
   Sparkles,
@@ -68,7 +70,9 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   terminal: SquareTerminal,
   tasks: ListTodo,
   build: Hammer,
+  netfx: ScanSearch,
   debug: Bug,
+  tests: FlaskConical,
   commands: Command,
   appearance: Palette,
   shortcuts: Keyboard,

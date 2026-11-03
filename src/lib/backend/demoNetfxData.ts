@@ -1,0 +1,450 @@
+/*
+ * Demo engine: a legacy .NET Framework 4.8 solution (issue #37), compile-checked outside Windows
+ * (demoNetfx.ts): an ASP.NET MVC 5 application with one error, a library with packages.config,
+ * a resource library, an SDK-style net48 library, a legacy WPF tool and an SSDT database project
+ * (skipped). Fictitious names only.
+ */
+import type { CompileCheck, EvaluatedProject, Workspace } from '../types';
+
+export const NETFX_ROOT = '/demo/tailspin-intranet';
+
+const WEB = 'src/Tailspin.Intranet.Web/Tailspin.Intranet.Web.csproj';
+const CORE = 'src/Tailspin.Intranet.Core/Tailspin.Intranet.Core.csproj';
+const RESOURCES = 'src/Tailspin.Intranet.Resources/Tailspin.Intranet.Resources.csproj';
+const CONTRACTS = 'src/Tailspin.Intranet.Contracts/Tailspin.Intranet.Contracts.csproj';
+const ADMIN = 'tools/Tailspin.Intranet.Admin/Tailspin.Intranet.Admin.csproj';
+const DATABASE = 'db/Tailspin.Intranet.Database/Tailspin.Intranet.Database.sqlproj';
+
+/** Projects in build order. */
+export const NETFX_PROJECTS = [CONTRACTS, RESOURCES, CORE, WEB, ADMIN, DATABASE];
+
+export const NETFX_WORKSPACE: Workspace = {
+  kind: 'sln',
+  name: 'Tailspin.Intranet',
+  path: `${NETFX_ROOT}/Tailspin.Intranet.sln`,
+  root: NETFX_ROOT,
+  attached: [],
+  solution: {
+    configurations: ['Debug|Any CPU', 'Release|Any CPU'],
+    nodes: [
+      {
+        type: 'folder',
+        name: 'src',
+        children: [WEB, CORE, RESOURCES, CONTRACTS].map((path) => ({
+          type: 'project' as const,
+          name: path.split('/')[1],
+          path,
+          kind: 'c-sharp' as const,
+        })),
+      },
+      {
+        type: 'folder',
+        name: 'tools',
+        children: [
+          { type: 'project', name: 'Tailspin.Intranet.Admin', path: ADMIN, kind: 'c-sharp' },
+        ],
+      },
+      {
+        type: 'folder',
+        name: 'db',
+        children: [
+          { type: 'project', name: 'Tailspin.Intranet.Database', path: DATABASE, kind: 'other' },
+        ],
+      },
+    ],
+  },
+};
+
+export const NETFX_FILES = [
+  'Tailspin.Intranet.sln',
+  'README.md',
+  WEB,
+  'src/Tailspin.Intranet.Web/Global.asax',
+  'src/Tailspin.Intranet.Web/Global.asax.cs',
+  'src/Tailspin.Intranet.Web/Web.config',
+  'src/Tailspin.Intranet.Web/Controllers/HomeController.cs',
+  'src/Tailspin.Intranet.Web/Views/Home/Index.cshtml',
+  CORE,
+  'src/Tailspin.Intranet.Core/packages.config',
+  'src/Tailspin.Intranet.Core/Reports/ReportService.cs',
+  RESOURCES,
+  'src/Tailspin.Intranet.Resources/Strings.resx',
+  'src/Tailspin.Intranet.Resources/Strings.fr.resx',
+  'src/Tailspin.Intranet.Resources/Strings.de.resx',
+  CONTRACTS,
+  'src/Tailspin.Intranet.Contracts/ReportRequest.cs',
+  ADMIN,
+  'tools/Tailspin.Intranet.Admin/App.xaml',
+  'tools/Tailspin.Intranet.Admin/MainWindow.xaml',
+  'tools/Tailspin.Intranet.Admin/MainWindow.xaml.cs',
+  DATABASE,
+  'db/Tailspin.Intranet.Database/Tables/Report.sql',
+].map((path) => ({ path }));
+
+/** The file of the demo error, at its line and column. */
+export const NETFX_ERROR = {
+  file: 'src/Tailspin.Intranet.Web/Controllers/HomeController.cs',
+  line: 17,
+  column: 26,
+};
+
+/** What the engine would compile-check (`dotnet_compile_check`) for a target of the demo. */
+export function netfxCheckOf(target: string): CompileCheck | null {
+  if (!target.startsWith(`${NETFX_ROOT}/`)) return null;
+  const all = NETFX_PROJECTS.map((path) => {
+    const name = path
+      .split('/')
+      .pop()!
+      .replace(/\.\w+$/, '');
+    return {
+      path: `${NETFX_ROOT}/${path}`,
+      name,
+      legacy: path !== CONTRACTS,
+      frameworks: path === DATABASE ? [] : ['net48'],
+      netfx: path !== DATABASE,
+      ...(path === DATABASE ? { skipped: 'ssdt' as const } : {}),
+    };
+  });
+  const projects = target.endsWith('.sln') ? all : all.filter((p) => p.path === target);
+  return projects.some((p) => p.netfx && !p.skipped) ? { target, projects } : null;
+}
+
+/** MSBuild evaluations of the demo projects (explorer dependencies). */
+export function netfxEvaluations(): Record<string, EvaluatedProject> {
+  const project = (path: string, values: Partial<EvaluatedProject> = {}): EvaluatedProject => {
+    const name = path
+      .split('/')
+      .pop()!
+      .replace(/\.\w+$/, '');
+    return {
+      path,
+      targetFramework: 'net48',
+      targetFrameworks: ['net48'],
+      outputType: 'Library',
+      assemblyName: name,
+      rootNamespace: name,
+      langVersion: '7.3',
+      packageReferences: [],
+      projectReferences: [],
+      items: { compile: 9, none: 1, content: 0 },
+      imports: [],
+      durationMs: 70,
+      cached: false,
+      ...values,
+    };
+  };
+  const pkg = (name: string, version: string) => ({
+    name,
+    version,
+    central: false,
+    implicit: false,
+  });
+  return Object.fromEntries(
+    [
+      project(WEB, {
+        packageReferences: [
+          pkg('Microsoft.AspNet.Mvc', '5.3.0'),
+          pkg('Microsoft.AspNet.Razor', '3.3.0'),
+          pkg('Microsoft.AspNet.WebPages', '3.3.0'),
+        ],
+        projectReferences: [
+          '../Tailspin.Intranet.Core/Tailspin.Intranet.Core.csproj',
+          '../Tailspin.Intranet.Resources/Tailspin.Intranet.Resources.csproj',
+        ],
+        items: { compile: 14, none: 2, content: 38 },
+      }),
+      project(CORE, {
+        packageReferences: [pkg('Newtonsoft.Json', '13.0.3'), pkg('EntityFramework', '6.5.1')],
+        projectReferences: ['../Tailspin.Intranet.Contracts/Tailspin.Intranet.Contracts.csproj'],
+      }),
+      project(RESOURCES),
+      project(CONTRACTS, { sdk: 'Microsoft.NET.Sdk', langVersion: 'latest' }),
+      project(ADMIN, {
+        outputType: 'WinExe',
+        packageReferences: [pkg('MvvmLightLibs', '5.4.1.1')],
+        projectReferences: ['../../src/Tailspin.Intranet.Core/Tailspin.Intranet.Core.csproj'],
+      }),
+    ].map((p) => [p.path, p]),
+  );
+}
+
+const WEB_CSPROJ = `<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6D3A1F52-7B1C-4E8E-9C2A-1F0B6E2D4A10}</ProjectGuid>
+    <ProjectTypeGuids>{349c5851-65df-11da-9384-00065b846f21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}</ProjectTypeGuids>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Tailspin.Intranet.Web</RootNamespace>
+    <AssemblyName>Tailspin.Intranet.Web</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <MvcBuildViews>false</MvcBuildViews>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Web" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNet.Mvc" Version="5.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Controllers\\HomeController.cs" />
+    <Compile Include="Global.asax.cs">
+      <DependentUpon>Global.asax</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Global.asax" />
+    <Content Include="Web.config" />
+    <Content Include="Views\\Home\\Index.cshtml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\\Tailspin.Intranet.Core\\Tailspin.Intranet.Core.csproj" />
+    <ProjectReference Include="..\\Tailspin.Intranet.Resources\\Tailspin.Intranet.Resources.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">17.0</VisualStudioVersion>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\\Microsoft\\VisualStudio\\v$(VisualStudioVersion)</VSToolsPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />
+  <Import Project="$(VSToolsPath)\\WebApplications\\Microsoft.WebApplication.targets" Condition="'$(VSToolsPath)' != ''" />
+</Project>
+`;
+
+const HOME_CONTROLLER_CS = `using System.Web.Mvc;
+using Tailspin.Intranet.Core.Reports;
+
+namespace Tailspin.Intranet.Web.Controllers
+{
+    public class HomeController : Controller
+    {
+        private readonly ReportService _reports = new ReportService();
+
+        public ActionResult Index()
+        {
+            return View(_reports.Latest(10));
+        }
+
+        public ActionResult Report(int id)
+        {
+            var report = ReportServce.Find(id);
+            if (report == null)
+                return HttpNotFound();
+            return View(report);
+        }
+    }
+}
+`;
+
+const REPORT_SERVICE_CS = `using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json;
+using Tailspin.Intranet.Contracts;
+
+namespace Tailspin.Intranet.Core.Reports
+{
+    public class ReportService
+    {
+        private static readonly List<ReportRequest> Reports = new List<ReportRequest>();
+
+        public IReadOnlyList<ReportRequest> Latest(int count) =>
+            Reports.OrderByDescending(r => r.CreatedAt).Take(count).ToList();
+
+        public static ReportRequest Find(int id) => Reports.FirstOrDefault(r => r.Id == id);
+
+        public string ToJson(ReportRequest report) => JsonConvert.SerializeObject(report);
+    }
+}
+`;
+
+const PACKAGES_CONFIG = `<?xml version="1.0" encoding="utf-8"?>
+<packages>
+  <package id="EntityFramework" version="6.5.1" targetFramework="net48" />
+  <package id="Newtonsoft.Json" version="13.0.3" targetFramework="net48" />
+</packages>
+`;
+
+const CONTRACTS_CSPROJ = `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>
+`;
+
+const legacyCsproj = (
+  name: string,
+  extra: string,
+  outputType = 'Library',
+) => `<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <OutputType>${outputType}</OutputType>
+    <RootNamespace>${name}</RootNamespace>
+    <AssemblyName>${name}</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+  </PropertyGroup>
+${extra}  <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />
+</Project>
+`;
+
+const resx = (value: string) => `<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Welcome" xml:space="preserve"><value>${value}</value></data>
+</root>
+`;
+
+const SLN = `Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+${[
+  ['FAE04EC0-301F-11D3-BF4B-00C04F79EFBC', WEB],
+  ['FAE04EC0-301F-11D3-BF4B-00C04F79EFBC', CORE],
+  ['FAE04EC0-301F-11D3-BF4B-00C04F79EFBC', RESOURCES],
+  ['9A19103F-16F7-4668-BE54-9A1E7A4F7556', CONTRACTS],
+  ['FAE04EC0-301F-11D3-BF4B-00C04F79EFBC', ADMIN],
+  ['00D1A9C2-B5F0-4AF3-8072-F6C62B433612', DATABASE],
+]
+  .map(
+    ([kind, path], i) =>
+      `Project("{${kind}}") = "${path.split('/')[1]}", "${path.replace(/\//g, '\\')}", "{6D3A1F52-7B1C-4E8E-9C2A-1F0B6E2D4A1${i}}"\nEndProject`,
+  )
+  .join('\n')}
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+EndGlobal
+`;
+
+/** Contents of the demo files that are opened (the others are empty). */
+export const NETFX_CONTENTS: Record<string, string> = {
+  'README.md':
+    '# Tailspin.Intranet\n\nIntranet of Tailspin Toys: ASP.NET MVC 5 on .NET Framework 4.8.\n\nOn macOS and Linux, Baku compile-checks it with the .NET SDK alone.\n',
+  [WEB]: WEB_CSPROJ,
+  'src/Tailspin.Intranet.Web/Controllers/HomeController.cs': HOME_CONTROLLER_CS,
+  'src/Tailspin.Intranet.Core/Reports/ReportService.cs': REPORT_SERVICE_CS,
+  'src/Tailspin.Intranet.Core/packages.config': PACKAGES_CONFIG,
+  [CONTRACTS]: CONTRACTS_CSPROJ,
+  'Tailspin.Intranet.sln': SLN,
+  'src/Tailspin.Intranet.Web/Global.asax':
+    '<%@ Application Codebehind="Global.asax.cs" Inherits="Tailspin.Intranet.Web.MvcApplication" Language="C#" %>\n',
+  'src/Tailspin.Intranet.Web/Global.asax.cs': `using System.Web.Mvc;
+using System.Web.Routing;
+
+namespace Tailspin.Intranet.Web
+{
+    public class MvcApplication : System.Web.HttpApplication
+    {
+        protected void Application_Start()
+        {
+            AreaRegistration.RegisterAllAreas();
+            RouteTable.Routes.MapRoute("Default", "{controller}/{action}/{id}",
+                new { controller = "Home", action = "Index", id = UrlParameter.Optional });
+        }
+    }
+}
+`,
+  'src/Tailspin.Intranet.Web/Web.config': `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <system.web>
+    <compilation debug="true" targetFramework="4.8" />
+    <httpRuntime targetFramework="4.8" />
+  </system.web>
+</configuration>
+`,
+  'src/Tailspin.Intranet.Web/Views/Home/Index.cshtml':
+    '@model IEnumerable<Tailspin.Intranet.Contracts.ReportRequest>\n<h1>@Tailspin.Intranet.Resources.Strings.Welcome</h1>\n',
+  [CORE]: legacyCsproj(
+    'Tailspin.Intranet.Core',
+    `  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>..\\..\\packages\\Newtonsoft.Json.13.0.3\\lib\\net45\\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Reports\\ReportService.cs" />
+    <None Include="packages.config" />
+  </ItemGroup>
+`,
+  ),
+  [RESOURCES]: legacyCsproj(
+    'Tailspin.Intranet.Resources',
+    `  <ItemGroup>
+    <EmbeddedResource Include="Strings.resx" />
+    <EmbeddedResource Include="Strings.fr.resx" />
+    <EmbeddedResource Include="Strings.de.resx" />
+  </ItemGroup>
+`,
+  ),
+  'src/Tailspin.Intranet.Resources/Strings.resx': resx('Welcome to the intranet'),
+  'src/Tailspin.Intranet.Resources/Strings.fr.resx': resx('Bienvenue sur l’intranet'),
+  'src/Tailspin.Intranet.Resources/Strings.de.resx': resx('Willkommen im Intranet'),
+  'src/Tailspin.Intranet.Contracts/ReportRequest.cs': `using System;
+
+namespace Tailspin.Intranet.Contracts
+{
+    public sealed class ReportRequest
+    {
+        public int Id { get; set; }
+        public string Title { get; set; }
+        public DateTime CreatedAt { get; set; }
+    }
+}
+`,
+  [ADMIN]: legacyCsproj(
+    'Tailspin.Intranet.Admin',
+    `  <PropertyGroup>
+    <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+  </PropertyGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="MainWindow.xaml" />
+    <Compile Include="MainWindow.xaml.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+  </ItemGroup>
+`,
+    'WinExe',
+  ),
+  'tools/Tailspin.Intranet.Admin/App.xaml':
+    '<Application x:Class="Tailspin.Intranet.Admin.App"\n             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n             StartupUri="MainWindow.xaml" />\n',
+  'tools/Tailspin.Intranet.Admin/MainWindow.xaml':
+    '<Window x:Class="Tailspin.Intranet.Admin.MainWindow"\n        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"\n        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"\n        Title="Tailspin admin" Width="640" Height="400">\n  <TextBlock x:Name="Status" Margin="12" />\n</Window>\n',
+  'tools/Tailspin.Intranet.Admin/MainWindow.xaml.cs': `using System.Windows;
+
+namespace Tailspin.Intranet.Admin
+{
+    public partial class MainWindow : Window
+    {
+        public MainWindow()
+        {
+            InitializeComponent();
+            Status.Text = "Ready";
+        }
+    }
+}
+`,
+  [DATABASE]: `<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <PropertyGroup>
+    <Name>Tailspin.Intranet.Database</Name>
+    <DSP>Microsoft.Data.Tools.Schema.Sql.Sql160DatabaseSchemaProvider</DSP>
+  </PropertyGroup>
+  <ItemGroup>
+    <Build Include="Tables\\Report.sql" />
+  </ItemGroup>
+  <Import Project="$(MSBuildExtensionsPath)\\Microsoft\\VisualStudio\\v$(VisualStudioVersion)\\SSDT\\Microsoft.Data.Tools.Schema.SqlTasks.targets" />
+</Project>
+`,
+  'db/Tailspin.Intranet.Database/Tables/Report.sql':
+    'CREATE TABLE [dbo].[Report]\n(\n    [Id] INT NOT NULL PRIMARY KEY,\n    [Title] NVARCHAR(200) NOT NULL,\n    [CreatedAt] DATETIME2 NOT NULL\n);\n',
+};

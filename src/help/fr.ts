@@ -724,6 +724,50 @@ export const fr: HelpContent = {
         },
       ],
     },
+    netfx: {
+      title: 'Vérification de compilation .NET Framework sous macOS et Linux',
+      summary:
+        'Hors de Windows, les solutions .NET Framework (anciens projets ou net4x) sont compilées avec le SDK .NET seul, en vrais assemblys, avec leurs erreurs dans la liste d’erreurs.',
+      keywords:
+        'net framework netfx ancien legacy net48 net472 vérification compilation compile check macos linux assemblys de référence packages.config wpf ssdt sqlproj msbuild windows mvc',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Sous macOS et Linux, le MSBuild de Visual Studio n’existe pas. Quand une solution a des projets **.NET Framework** (anciens projets `TargetFrameworkVersion v4.x`, ou projets SDK `net48`, `net472`…), Baku la génère en **vérification de compilation** : le SDK .NET seul compile de vrais assemblys .NET Framework, et les erreurs remplissent la [liste d’erreurs](#build) comme pour toute génération. La barre d’état affiche **Vérification de compilation** ; un clic ouvre cette page.',
+        },
+        { type: 'h', text: 'Ce qu’elle fait' },
+        {
+          type: 'list',
+          items: [
+            'Rien n’est modifié dans le dépôt : Baku écrit des fichiers MSBuild dans son cache et les passe à `dotnet msbuild`. `obj/` et les sorties vont dans le cache de Baku, **pas dans les dossiers bin/ des projets**.',
+            'Les **assemblys de référence** du .NET Framework (`Microsoft.NETFramework.ReferenceAssemblies`, MIT) sont téléchargés par NuGet à la première génération, dans le cache de Baku.',
+            'Paquets NuGet : les `PackageReference` des anciens projets sont lus dans le résultat de la restauration de NuGet ; les paquets d’un `packages.config` sont téléchargés puis copiés dans le dossier `packages` de la solution, comme Visual Studio les restaure.',
+            'Ressources en plusieurs cultures (assemblys satellites), applications ASP.NET MVC (les cibles web de Visual Studio sont ignorées : elles n’apportent rien à la compilation), anciens projets WPF (compilateur XAML du SDK .NET officiel).',
+            'Sous Linux seulement : un fichier dont le nom ne diffère du projet que par la casse (`HomeFilter.cs` pour `HomeFIlter.cs`) est compilé quand même, avec un avertissement.',
+            'Le `Directory.Build.props` de la solution est gardé, de même que les `CustomBeforeMicrosoftCommonTargets` et `CustomAfterMicrosoftCommonTargets` qu’elle définit.',
+          ],
+        },
+        { type: 'h', text: 'Ce qu’elle ne fait pas' },
+        {
+          type: 'list',
+          items: [
+            '**L’exécution, les tests et le débogage** des programmes .NET Framework demandent toujours Windows, comme IIS Express et la publication.',
+            'Les vues Razor ne sont pas compilées (comme dans une génération Visual Studio par défaut) ; les modèles T4 et le code EDMX ne sont pas régénérés (les fichiers enregistrés dans le dépôt sont compilés).',
+            'Ignorés, avec une note dans la liste d’erreurs : les projets de base de données SQL Server (SSDT, `.sqlproj`) et les projets C++, qui demandent Visual Studio.',
+            'WPF et Windows Forms demandent le SDK .NET de Microsoft : celui de certaines distributions Linux (recompilé depuis les sources) n’a pas la prise en charge du bureau Windows, et ces projets sont ignorés avec un avertissement qui le dit. Sous macOS, c’est toujours le SDK de Microsoft (installateur, `dotnet-install`, Homebrew).',
+          ],
+        },
+        { type: 'h', text: 'La désactiver' },
+        {
+          type: 'p',
+          text: '**Réglages › Général › Vérification de compilation .NET Framework** ({key:settings}) : désactivée, c’est la génération habituelle (`dotnet build`), qui échoue sur les projets .NET Framework hors de Windows.',
+        },
+        {
+          type: 'tip',
+          text: 'La première génération télécharge environ 140 Mo d’assemblys de référence par version du .NET Framework (une fois pour toutes les solutions) ; les suivantes prennent quelques secondes.',
+        },
+      ],
+    },
     debug: {
       title: 'Déboguer .NET, Node.js et le navigateur',
       summary:
@@ -800,6 +844,74 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'Les raccourcis suivent le préréglage du clavier ([raccourcis](#shortcuts)) : avec Rider, {key:debugStart} continue, {key:stepOver} et {key:stepInto} avancent, {key:toggleBreakpoint} pose un point d’arrêt.',
+        },
+      ],
+    },
+    tests: {
+      title: 'Tests unitaires',
+      summary:
+        'Le panneau Tests trouve, lance et débogue les tests xUnit, NUnit et MSTest, et ceux de Vitest, Jest, Karma et Playwright.',
+      keywords:
+        'test tests unitaires explorateur xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright lancer déboguer échec pile codelens js-debug point arrêt spec',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le panneau **Tests** montre les tests de l’espace de travail en arbre : projet, puis espace de noms ou fichier, puis classe ou suite `describe`, puis test, et les cas d’un test paramétré (une théorie, un `TestCase`, un `DataRow`). Chacun a son état et sa durée.',
+        },
+        { type: 'h', text: 'Frameworks' },
+        {
+          type: 'table',
+          head: ['Type', 'Trouvé par', 'Lancé avec'],
+          rows: [
+            [
+              '.NET : xUnit (v2, v3), NUnit, MSTest',
+              '`IsTestProject`, les paquets `Microsoft.NET.Test.Sdk`, `xunit*`, `NUnit*`, `MSTest*`',
+              '`dotnet test` et un rapport TRX (VSTest), ou l’application de test et son rapport TRX (Microsoft.Testing.Platform)',
+            ],
+            [
+              'Vitest, Jest',
+              'les dépendances du `package.json` et les fichiers de configuration',
+              'l’exécuteur du paquet, rapport JSON',
+            ],
+            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false` ; pas débogué'],
+            [
+              'Playwright Test',
+              '`@playwright/test`, `playwright.config.*`',
+              'rapport JSON ; listé, pas débogué',
+            ],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Les tests viennent tout de suite des sources (attributs de test en C# et F#, `describe` / `it` / `test` en JavaScript et TypeScript), dans l’espace de travail et ses dossiers attachés. Après une génération, `--list-tests` ajoute les tests .NET que les sources ne montrent pas (hérités, générés).',
+            'La liste se met à jour quand un fichier de test change et après chaque génération ; le bouton d’actualisation la relit.',
+          ],
+        },
+        { type: 'h', text: 'Lancer et déboguer' },
+        {
+          type: 'list',
+          items: [
+            '**Lancer tous les tests**, **Relancer les échecs**, **Lancer** le projet, le groupe ou le test sélectionné : depuis la barre d’outils, le bouton de la ligne ou le clic droit (**Maj+F10**). La palette ({key:commandPalette}) lance aussi les tests du fichier courant.',
+            'Les projets .NET sont d’abord générés ([génération](#build)) ; une génération en échec arrête l’exécution, ses erreurs dans la liste d’erreurs.',
+            'Chaque projet écrit sa sortie dans son propre canal du [panneau Sortie](#tasks). **Annuler** arrête l’exécution et tous les processus qu’elle a lancés.',
+            '**Déboguer** un test .NET : Baku génère le projet, lance l’hôte de test en attente d’un débogueur et y attache netcoredbg, pour que vos [points d’arrêt](#debug) s’arrêtent dans le test.',
+            '**Déboguer** un test Vitest ou Jest : le débogueur JavaScript ([js-debug](#debug)) lance lui-même l’exécuteur, avec un seul processus de travail et sans délai d’expiration des tests ; un point d’arrêt dans un fichier `.test.ts` ou `.spec.ts` s’arrête donc dans la source TypeScript, et le test n’échoue pas pendant qu’il attend. La sortie de l’exécuteur va toujours dans le canal du projet et les résultats dans le panneau ; **Annuler** ou arrêter la session de débogage termine l’exécution et ses processus.',
+            'Les tests Karma ne se déboguent pas encore : Karma ouvre son propre navigateur et exécute toutes les specs dès qu’il se connecte, avant qu’un débogueur puisse lier les points d’arrêt. Passer à Vitest (l’exécuteur par défaut d’Angular depuis la version 21) les rend débogables.',
+          ],
+        },
+        { type: 'h', text: 'Résultats' },
+        {
+          type: 'list',
+          items: [
+            'Le **filtre** garde les tests dont le nom, la classe ou le fichier contient le texte ; **Échecs seulement** garde ceux en échec.',
+            'Le test sélectionné montre son message, sa pile d’appels et ce qu’il a écrit ; un emplacement de la pile (`OrderTests.cs:line 15`) ouvre le fichier à cette ligne. **Entrée** ou un double clic ouvre le test lui-même.',
+            'Dans l’éditeur, **Lancer** et **Déboguer** apparaissent au-dessus de chaque méthode de test et de chaque `it` / `test`, avec le dernier résultat à côté.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Un test qui attend un débogueur affiche **Waiting for debugger attach** dans sa sortie : arrêter la session de débogage, ou annuler l’exécution, le termine.',
         },
       ],
     },

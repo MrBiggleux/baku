@@ -390,6 +390,33 @@ scenarios.build = async () => {
   await page.close();
 };
 
+// Compile check of .NET Framework outside Windows (issue #37): the legacy Tailspin.Intranet
+// solution built with Ctrl+Shift+B, its "Compile check" badge (tooltip) in the status bar, the
+// CS0246 error and the note of the skipped SSDT project in the Error List (messages shown), the
+// error opened; then its help topic, opened by a click on the badge.
+scenarios.netfx = async () => {
+  const page = await session('dark');
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(400);
+  await tallBottom(page, 520);
+  await page.locator('.compile-check').waitFor();
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.error-row', { hasText: 'CS0246' }).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  await page.locator('.error-list button', { hasText: 'message' }).first().click();
+  await page.locator('.error-row', { hasText: 'CS0246' }).click();
+  await page.locator('.monaco-editor .view-lines').first().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1500);
+  await page.locator('.compile-check').hover();
+  await page.waitForTimeout(700);
+  await shot(page, 'netfx-dark');
+  await page.locator('.compile-check').click();
+  await page.getByRole('dialog').waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'netfx-help-dark');
+  await page.close();
+};
+
 // Explorer context menu (issue #31): right click on a project (file operations, build, terminal,
 // reveal, paths), then the "New file" dialog with its templates.
 scenarios.contextmenu = async () => {
@@ -919,6 +946,80 @@ scenarios.retarget = async () => {
     await shot(page, `retarget-${scheme}`);
     await page.close();
   }
+};
+
+// Unit tests (issue #45): the Tests panel after a run, its failure selected (message, stack
+// with its location), then the "Run | Debug" lenses over the tests in the editor.
+scenarios.tests = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Tests');
+  await page.locator('.palette [role="option"]', { hasText: 'Tests' }).last().click();
+  await page.getByRole('tree', { name: 'Tests' }).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Lancer tous les tests' }).click();
+  // Build of the test project, then its run and the Vitest specs.
+  await page.locator('.tests-summary .test-count.failed').waitFor({ timeout: 30000 });
+  await page.locator('.tests-summary .test-count.running').waitFor({ state: 'detached' });
+  await page.getByRole('tree', { name: 'Tests' }).waitFor();
+  await tallBottom(page, 330);
+  await page.locator('.test-row', { hasText: 'Total_sums_the_lines' }).click();
+  await page.waitForTimeout(400);
+  await page.mouse.move(870, 160);
+  await shot(page, 'tests-dark');
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['tests', 'Contoso.Shop.Tests']) await item(name).click();
+  await item('OrderTests.cs').dblclick();
+  await tallBottom(page, 600);
+  await page.locator('.monaco-editor .codelens-decoration').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  await page.mouse.move(870, 160);
+  await shot(page, 'tests-editor-dark');
+  await page.close();
+};
+
+// Debugging a JavaScript test (issue #47): a breakpoint in the Vitest spec of the Angular app,
+// "Debug" on its test in the Tests panel; js-debug's worker stops in `orders.service.spec.ts`
+// (call stack: launcher, `vitest`, its worker), Vitest's output in the run's channel.
+scenarios['tests-debug-js'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'shop-web', 'src', 'app', 'orders']) {
+    const node = item(name).last();
+    if ((await node.getAttribute('aria-expanded')) !== 'true') await node.click();
+  }
+  await item('orders.service.spec.ts').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(800);
+  const margin = await page.locator('.monaco-editor .glyph-margin').first().boundingBox();
+  const target = await page
+    .locator('.monaco-editor .view-line', { hasText: "params.get('pageSize')" })
+    .first()
+    .boundingBox();
+  await page.mouse.click(margin.x + margin.width / 2, target.y + target.height / 2);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Tests');
+  await page.locator('.palette [role="option"]', { hasText: 'Tests' }).last().click();
+  await page.getByRole('tree', { name: 'Tests' }).waitFor({ timeout: 10000 });
+  await page.locator('.test-row', { hasText: 'sends the page size' }).waitFor({ timeout: 10000 });
+  await page.locator('.test-row', { hasText: 'sends the page size' }).click();
+  await page.getByRole('button', { name: 'Déboguer', exact: true }).click();
+  await page.locator('.session-row.session-stopped').waitFor({ timeout: 20000 });
+  await page.locator('.monaco-editor .debug-current-line').waitFor({ timeout: 10000 });
+  await tallBottom(page, 520);
+  await page.waitForTimeout(900);
+  await page.mouse.move(870, 160);
+  await shot(page, 'tests-debug-js-dark');
+  // Continued: the run ends, its results in the Tests panel.
+  await page.keyboard.press('F5');
+  await page.waitForFunction(() => !document.querySelector('.session-row'), null, {
+    timeout: 10000,
+  });
+  await page.close();
 };
 
 const wanted = process.argv.slice(2);

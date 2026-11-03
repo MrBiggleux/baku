@@ -9,6 +9,7 @@ import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
 import { nuget } from './nuget';
+import { netfx } from './netfx';
 import { output } from './output';
 import { retarget } from './retarget';
 import { search } from './search';
@@ -16,6 +17,7 @@ import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
 import { terminal } from './terminal';
+import { tests } from './tests';
 import { ui } from './ui';
 import { updates } from './updates';
 
@@ -30,6 +32,7 @@ export const sr: Messages = {
   explorer,
   help,
   nuget,
+  netfx,
   output,
   retarget,
   search,
@@ -37,6 +40,7 @@ export const sr: Messages = {
   shell,
   tasks,
   terminal,
+  tests,
   ui,
   updates,
 };

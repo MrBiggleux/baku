@@ -1,6 +1,6 @@
 /*
  * Demo engine: simulated tasks and builds (issues #21 to #23). npm scripts of the Angular app
- * (`ng build` with a warning, `ng serve` that keeps running, `ng test`, `ng lint`), custom tasks
+ * (`ng build` with a warning, `ng serve` that keeps running, `vitest run`, `ng lint`), custom tasks
  * of the workspace, and `dotnet build` of Contoso.Shop with one error and two warnings located
  * in real demo files, so that the Error List opens them. Nothing is ever run.
  *
@@ -49,9 +49,9 @@ function line(parts: Part[], extra: Omit<OutputEntry, 'text' | 'ansi'> = {}): Ou
 const plain = (text: string, extra: Omit<OutputEntry, 'text' | 'ansi'> = {}) => line([text], extra);
 
 /** A step of a simulated run: lines, then a pause (ms) before the next step. */
-type Step = { lines: OutputEntry[]; wait?: number };
+export type Step = { lines: OutputEntry[]; wait?: number };
 
-interface Simulation {
+export interface Simulation {
   steps: Step[];
   /** Exit code at the end; `null`: keeps running until stopped (`ng serve`). */
   exit: number | null;
@@ -220,29 +220,47 @@ function ngServe(): Simulation {
   };
 }
 
-function ngTest(): Simulation {
+function vitestRun(): Simulation {
   return {
     steps: [
-      npmHeader('shop-web@1.4.0', 'test', 'ng test'),
-      { lines: [line([{ text: '❯', fg: CYAN }, ' Building...'])], wait: 900 },
+      npmHeader('shop-web@1.4.0', 'test', 'vitest run'),
       {
         lines: [
-          line([{ text: '✔', fg: GREEN }, ' Building...']),
-          plain('INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/', {
-            level: 'INFO',
-          }),
-          plain('INFO [launcher]: Starting browser ChromeHeadless', { level: 'INFO' }),
+          line([
+            { text: ' RUN ', fg: CYAN, bold: true },
+            ' ',
+            { text: 'v3.2.4', fg: CYAN },
+            ' ',
+            { text: '/demo/contoso-shop/src/shop-web', fg: GREY },
+          ]),
+          plain(''),
         ],
-        wait: 800,
+        wait: 1400,
       },
       {
         lines: [
           line([
-            'Chrome Headless 141.0.0.0 (Linux x86_64): Executed 12 of 12 ',
-            { text: 'SUCCESS', fg: GREEN, bold: true },
-            ' (0.184 secs / 0.162 secs)',
+            { text: ' ✓', fg: GREEN },
+            ' src/app/orders/orders.service.spec.ts ',
+            { text: '(4 tests | 1 skipped)', fg: GREY },
+            ' 41ms',
           ]),
-          line([{ text: 'TOTAL: 12 SUCCESS', fg: GREEN, bold: true }]),
+          plain(''),
+          line([
+            { text: ' Test Files ', dim: true },
+            ' ',
+            { text: '1 passed', fg: GREEN, bold: true },
+            { text: ' (1)', fg: GREY },
+          ]),
+          line([
+            { text: '      Tests ', dim: true },
+            ' ',
+            { text: '3 passed', fg: GREEN, bold: true },
+            ' | ',
+            { text: '1 skipped', fg: YELLOW },
+            { text: ' (4)', fg: GREY },
+          ]),
+          line([{ text: '   Duration ', dim: true }, ' 1.86s']),
         ],
       },
     ],
@@ -416,7 +434,8 @@ const BUILD_ORDER: Record<string, string[]> = {
   [DOMAIN]: [DOMAIN],
   [INFRASTRUCTURE]: [DOMAIN, INFRASTRUCTURE],
   [API]: [DOMAIN, INFRASTRUCTURE, API],
-  [TESTS]: [DOMAIN, INFRASTRUCTURE, API, TESTS],
+  // As its project file: the tests reference the domain only.
+  [TESTS]: [DOMAIN, TESTS],
 };
 
 const projectName = (path: string) =>
@@ -585,14 +604,25 @@ function launch(tabId: string, spec: ProcessSpec, simulate: () => Simulation): s
   return id;
 }
 
+/** Simulations of the other demo engines (test runs, demoTests.ts), tried first. */
+const otherSimulations: ((spec: ProcessSpec) => (() => Simulation) | null)[] = [];
+export function addDemoSimulation(find: (spec: ProcessSpec) => (() => Simulation) | null) {
+  otherSimulations.push(find);
+}
+export type { Simulation as DemoSimulation, Step as DemoStep };
+
 /** Simulation of a command: npm scripts, known custom tasks, anything else echoed. */
 function simulationOf(spec: ProcessSpec): () => Simulation {
+  for (const find of otherSimulations) {
+    const found = find(spec);
+    if (found) return found;
+  }
   const [first, script] = spec.args;
   if (['npm', 'pnpm', 'yarn'].includes(spec.program) && first === 'run') {
     const known: Record<string, () => Simulation> = {
       build: ngBuild,
       start: ngServe,
-      test: ngTest,
+      test: vitestRun,
       lint: ngLint,
     };
     return known[script] ?? (() => generic(spec));
@@ -677,6 +707,10 @@ export const demoProcess = {
   },
   async writeCustom(root: string, tasks: CustomTask[]) {
     customTasks.set(root, structuredClone(tasks));
+  },
+  /** Plays a simulation of another demo module (the compile check, demoNetfx.ts). */
+  simulate(tabId: string, spec: ProcessSpec, simulation: () => Simulation) {
+    return launch(tabId, spec, simulation);
   },
   async build(tabId: string, target: string, action: BuildAction, configuration?: string) {
     await sleep(80);

@@ -720,6 +720,50 @@ export const sr: HelpContent = {
         },
       ],
     },
+    netfx: {
+      title: 'Provera kompajliranja .NET Frameworka na macOS-u i Linuxu',
+      summary:
+        'Van Windowsa, .NET Framework rešenja (stari ili net4x projekti) kompajliraju se samo pomoću .NET SDK-a u prave sklopove, sa greškama u listi grešaka.',
+      keywords:
+        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Na macOS-u i Linuxu MSBuild Visual Studija ne postoji. Kada rešenje ima **.NET Framework** projekte (stare projekte `TargetFrameworkVersion v4.x` ili SDK projekte `net48`, `net472`…), Baku ga izgrađuje kao **proveru kompajliranja**: sam .NET SDK kompajlira prave .NET Framework sklopove, a greške popunjavaju [listu grešaka](#build) kao kod svake izgradnje. Statusna traka prikazuje **Provera kompajliranja**; klik otvara ovu stranicu.',
+        },
+        { type: 'h', text: 'Šta radi' },
+        {
+          type: 'list',
+          items: [
+            'Ništa u repozitorijumu se ne menja: Baku piše MSBuild fajlove u svoj keš i prosleđuje ih komandi `dotnet msbuild`. `obj/` i izlazi idu u Bakuov keš, **ne u bin/ foldere projekata**.',
+            '**Referentni sklopovi** .NET Frameworka (`Microsoft.NETFramework.ReferenceAssemblies`, MIT) preuzimaju se pomoću NuGeta pri prvoj izgradnji, u Bakuov keš.',
+            'NuGet paketi: `PackageReference` stavke starih projekata čitaju se iz rezultata NuGet vraćanja (restore); paketi iz `packages.config` se preuzimaju, pa kopiraju u folder `packages` rešenja, kao što ih Visual Studio vraća.',
+            'Resursi na više kultura (satelitski sklopovi), ASP.NET MVC aplikacije (veb ciljevi Visual Studija se preskaču: ne doprinose kompajliranju), stari WPF projekti (XAML kompajler zvaničnog .NET SDK-a).',
+            'Samo na Linuxu: fajl čije se ime od onog u projektu razlikuje samo po velikim i malim slovima (`HomeFilter.cs` umesto `HomeFIlter.cs`) ipak se kompajlira, uz upozorenje.',
+            '`Directory.Build.props` rešenja se zadržava, kao i `CustomBeforeMicrosoftCommonTargets` i `CustomAfterMicrosoftCommonTargets` koje ono postavlja.',
+          ],
+        },
+        { type: 'h', text: 'Šta ne radi' },
+        {
+          type: 'list',
+          items: [
+            '**Pokretanje, testovi i otklanjanje grešaka** .NET Framework programa i dalje traže Windows, kao i IIS Express i objavljivanje.',
+            'Razor prikazi se ne kompajliraju (kao ni u podrazumevanoj izgradnji Visual Studija); T4 šabloni i EDMX kod se ne generišu ponovo (kompajliraju se fajlovi iz repozitorijuma).',
+            'Preskočeni, uz napomenu u listi grešaka: projekti SQL Server baza podataka (SSDT, `.sqlproj`) i C++ projekti, koji traže Visual Studio.',
+            'WPF i Windows Forms traže Microsoftov .NET SDK: SDK nekih Linux distribucija (izgrađen iz izvornog koda) nema podršku za Windows desktop, pa se ti projekti preskaču uz upozorenje koje to kaže. Na macOS-u je uvek Microsoftov SDK (instaler, `dotnet-install`, Homebrew).',
+          ],
+        },
+        { type: 'h', text: 'Isključivanje' },
+        {
+          type: 'p',
+          text: '**Podešavanja › Opšte › Provera kompajliranja za .NET Framework** ({key:settings}): kada je isključena, radi uobičajena izgradnja (`dotnet build`), koja ne uspeva na .NET Framework projektima van Windowsa.',
+        },
+        {
+          type: 'tip',
+          text: 'Prva izgradnja preuzima oko 140 MB referentnih sklopova po verziji .NET Frameworka (jednom za sva rešenja); sledeće traju nekoliko sekundi.',
+        },
+      ],
+    },
     debug: {
       title: 'Debagovanje .NET-a, Node.js-a i pregledača',
       summary:
@@ -796,6 +840,78 @@ export const sr: HelpContent = {
         {
           type: 'tip',
           text: 'Prečice prate podešavanje tastature ([prečice](#shortcuts)): uz Rider, {key:debugStart} nastavlja, {key:stepOver} i {key:stepInto} idu korak po korak, {key:toggleBreakpoint} postavlja tačku prekida.',
+        },
+      ],
+    },
+    tests: {
+      title: 'Jedinični testovi',
+      summary:
+        'Panel Testovi pronalazi, pokreće i debaguje xUnit, NUnit i MSTest testove, kao i Vitest, Jest, Karma i Playwright testove.',
+      keywords:
+        'test testovi jedinicni jedinični istrazivac xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright pokreni debaguj neuspesan neuspešan stek codelens js-debug tacka prekida tačka spec',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Panel **Testovi** prikazuje testove radnog prostora kao stablo: projekat, zatim imenski prostor ili datoteka, zatim klasa ili `describe` grupa, zatim test, i slučajevi parametrizovanog testa (teorija, `TestCase`, `DataRow`). Svaki ima svoje stanje i trajanje.',
+        },
+        { type: 'h', text: 'Okviri' },
+        {
+          type: 'table',
+          head: ['Vrsta', 'Pronađeno po', 'Pokreće se sa'],
+          rows: [
+            [
+              '.NET: xUnit (v2, v3), NUnit, MSTest',
+              '`IsTestProject`, paketi `Microsoft.NET.Test.Sdk`, `xunit*`, `NUnit*`, `MSTest*`',
+              '`dotnet test` i TRX izveštaj (VSTest), ili test aplikacija i njen TRX izveštaj (Microsoft.Testing.Platform)',
+            ],
+            [
+              'Vitest, Jest',
+              'zavisnosti iz `package.json` i konfiguracione datoteke',
+              'izvršilac samog paketa, JSON izveštaj',
+            ],
+            [
+              'Karma (Angular)',
+              '`karma`, `angular.json`',
+              '`ng test --watch=false`; bez debagovanja',
+            ],
+            [
+              'Playwright Test',
+              '`@playwright/test`, `playwright.config.*`',
+              'JSON izveštaj; naveden, bez debagovanja',
+            ],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Testovi odmah dolaze iz izvornog koda (atributi testova u C# i F#, `describe` / `it` / `test` u JavaScriptu i TypeScriptu), u radnom prostoru i njegovim priključenim fasciklama. Posle prevođenja, `--list-tests` dodaje .NET testove koje izvorni kod ne pokazuje (nasleđene, generisane).',
+            'Lista se sama ažurira kada se datoteka testa promeni i posle svakog prevođenja; dugme za osvežavanje je ponovo čita.',
+          ],
+        },
+        { type: 'h', text: 'Pokretanje i debagovanje' },
+        {
+          type: 'list',
+          items: [
+            '**Pokreni sve testove**, **Ponovo pokreni neuspešne testove**, **Pokreni** izabrani projekat, grupu ili test: iz trake s alatima, dugmetom reda ili desnim klikom (**Shift+F10**). Paleta ({key:commandPalette}) pokreće i testove tekuće datoteke.',
+            '.NET projekti se prvo prevode ([prevođenje](#build)); neuspešno prevođenje zaustavlja izvršavanje, a greške su u listi grešaka.',
+            'Svaki projekat piše izlaz u sopstveni kanal [panela Izlaz](#tasks). **Otkaži** zaustavlja izvršavanje i sve procese koje je pokrenulo.',
+            '**Debaguj** .NET test: Baku prevodi projekat, pokreće test host koji čeka debager i na njega priključuje netcoredbg, tako da se vaše [tačke prekida](#debug) zaustave u testu.',
+            '**Debaguj** Vitest ili Jest test: JavaScript debager ([js-debug](#debug)) sam pokreće izvršioca, sa jednim radnim procesom i bez vremenskog ograničenja testova, tako da se tačka prekida u datoteci `.test.ts` ili `.spec.ts` zaustavlja u TypeScript izvornom kodu, a test ne pada dok čeka. Izlaz izvršioca i dalje ide u kanal projekta, a rezultati u panel; **Otkaži** ili zaustavljanje sesije debagovanja završava izvršavanje i njegove procese.',
+            'Karma testovi se još ne mogu debagovati: Karma otvara sopstveni pregledač i izvršava sve specifikacije čim se on poveže, pre nego što debager može da veže tačke prekida. Prelazak na Vitest (podrazumevani izvršilac Angulara od verzije 21) omogućava njihovo debagovanje.',
+          ],
+        },
+        { type: 'h', text: 'Rezultati' },
+        {
+          type: 'list',
+          items: [
+            '**Filter** zadržava testove čije ime, klasa ili datoteka sadrži tekst; **Samo neuspešni** zadržava neuspešne.',
+            'Izabrani test prikazuje poruku, stek poziva i ono što je ispisao; lokacija iz steka (`OrderTests.cs:line 15`) otvara datoteku na tom redu. **Enter** ili dvostruki klik otvara sam test.',
+            'U editoru se **Pokreni** i **Debaguj** pojavljuju iznad svake test metode i svakog `it` / `test`, s poslednjim rezultatom pored.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Test koji čeka debager prikazuje **Waiting for debugger attach** u izlazu: zaustavljanje sesije debagovanja ili otkazivanje izvršavanja ga završava.',
         },
       ],
     },

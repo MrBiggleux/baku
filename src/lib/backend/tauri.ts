@@ -5,6 +5,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
+  CompileCheck,
   CustomTask,
   DapBreakpoint,
   BrowserInfo,
@@ -31,6 +32,10 @@ import type {
   SearchUpdate,
   Shell,
   TerminalEvent,
+  TestProject,
+  TestCase,
+  TestCommand,
+  TestRunReport,
   TextFile,
   ToolStatus,
   UpdateInfo,
@@ -172,8 +177,15 @@ export const tauriBackend: Backend = {
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
-  dotnetBuild: (tabId, target, action, configuration) =>
-    invoke<string>('dotnet_build', { tabId, target, action, configuration: configuration ?? null }),
+  dotnetBuild: (tabId, target, action, configuration, compileCheck) =>
+    invoke<string>('dotnet_build', {
+      tabId,
+      target,
+      action,
+      configuration: configuration ?? null,
+      compileCheck: compileCheck ?? null,
+    }),
+  dotnetCompileCheck: (target) => invoke<CompileCheck | null>('dotnet_compile_check', { target }),
   saveText: async (defaultName, text) => {
     // Permission `dialog:allow-save` (capabilities/default.json).
     const path = await save({ defaultPath: defaultName });
@@ -181,6 +193,13 @@ export const tauriBackend: Backend = {
     await invoke<void>('files_save_as', { path, text });
     return true;
   },
+  // Unit tests (`src-tauri/src/testing.rs`, issue #45).
+  testsDiscover: (root, request) => invoke<TestProject[]>('tests_discover', { root, request }),
+  testsList: (root, project, configuration) =>
+    invoke<TestCase[]>('tests_list', { root, project, configuration }),
+  testsCommand: (root, request) => invoke<TestCommand>('tests_command', { root, request }),
+  testsResults: (root, project, resultsDir, output) =>
+    invoke<TestRunReport>('tests_results', { root, project, resultsDir, output }),
   // Language servers and their tools (`src-tauri/src/lsp.rs`).
   lspOpen: (tabId, language, root, workspace, path, version, text) =>
     invoke<void>('lsp_open', { tabId, language, root, workspace, path, version, text }),

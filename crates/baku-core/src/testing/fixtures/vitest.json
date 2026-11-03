@@ -1,0 +1,81 @@
+{
+  "numTotalTestSuites": 3,
+  "numPassedTestSuites": 0,
+  "numFailedTestSuites": 3,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 4,
+  "numPassedTests": 2,
+  "numFailedTests": 1,
+  "numPendingTests": 1,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1793663728709,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["math"],
+          "fullName": "math adds",
+          "status": "passed",
+          "title": "adds",
+          "duration": 2.864048999999966,
+          "failureMessages": [],
+          "location": { "line": 4, "column": 3 },
+          "meta": {}
+        },
+        {
+          "ancestorTitles": ["math", "nested"],
+          "fullName": "math nested fails",
+          "status": "failed",
+          "title": "fails",
+          "duration": 6.139656000000002,
+          "failureMessages": [
+            "AssertionError: expected 3 to be 2 // Object.is equality\n    at /work/web/src/math.test.ts:10:21\n    at file:///work/web/node_modules/@vitest/runner/dist/chunk-hooks.js:155:11\n    at file:///work/web/node_modules/@vitest/runner/dist/chunk-hooks.js:752:26\n    at file:///work/web/node_modules/@vitest/runner/dist/chunk-hooks.js:1897:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///work/web/node_modules/@vitest/runner/dist/chunk-hooks.js:1863:10)\n    at runTest (file:///work/web/node_modules/@vitest/runner/dist/chunk-hooks.js:1574:12)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at runSuite (file:///work/web/node_modules/@vitest/runner/dist/chunk-hooks.js:1729:8)\n    at runSuite (file:///work/web/node_modules/@vitest/runner/dist/chunk-hooks.js:1729:8)"
+          ],
+          "location": { "line": 9, "column": 5 },
+          "meta": {}
+        },
+        {
+          "ancestorTitles": ["math", "nested"],
+          "fullName": "math nested skipped",
+          "status": "skipped",
+          "title": "skipped",
+          "failureMessages": [],
+          "location": { "line": 12, "column": 8 },
+          "meta": {}
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "top level",
+          "status": "passed",
+          "title": "top level",
+          "duration": 0.16230899999999338,
+          "failureMessages": [],
+          "location": { "line": 16, "column": 1 },
+          "meta": {}
+        }
+      ],
+      "startTime": 1793663729146,
+      "endTime": 1793663729155.1624,
+      "status": "failed",
+      "message": "",
+      "name": "/work/web/src/math.test.ts"
+    }
+  ]
+}

@@ -3,7 +3,14 @@
  * first time a file is opened. Fictitious code, written to show the editor and its
  * highlighting: a .NET API with its domain, an Angular front end, project files, CI.
  */
+import { NETFX_CONTENTS, NETFX_ROOT } from './demoNetfxData';
 import { UI_CONTENTS } from './demoUiFiles';
+import {
+  ORDERS_SERVICE_SPEC_TS,
+  PRODUCT_TESTS_CS,
+  TEST_SETUP_TS,
+  VITEST_CONFIG_TS,
+} from './demoTestFiles';
 
 const PROGRAM_CS = `using Contoso.Shop.Domain.Orders;
 using Contoso.Shop.Infrastructure;
@@ -719,7 +726,7 @@ const PACKAGE_JSON = `{
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
-    "test": "ng test",
+    "test": "vitest run",
     "lint": "ng lint"
   },
   "dependencies": {
@@ -732,9 +739,13 @@ const PACKAGE_JSON = `{
     "tslib": "^2.8.0"
   },
   "devDependencies": {
+    "@analogjs/vite-plugin-angular": "^1.22.0",
+    "@analogjs/vitest-angular": "^1.22.0",
     "@angular/build": "^20.3.0",
     "@angular/cli": "^20.3.0",
-    "typescript": "~5.9.0"
+    "jsdom": "^27.0.0",
+    "typescript": "~5.9.0",
+    "vitest": "^3.2.4"
   }
 }
 `;
@@ -1107,8 +1118,12 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/shop-web/src/app/orders/orders.service.ts': ORDERS_SERVICE_TS,
     'src/shop-web/proxy.conf.js': PROXY_CONF_JS,
     '.baku/launch.json': LAUNCH_JSON,
+    'src/shop-web/src/app/orders/orders.service.spec.ts': ORDERS_SERVICE_SPEC_TS,
+    'src/shop-web/src/test-setup.ts': TEST_SETUP_TS,
+    'src/shop-web/vitest.config.ts': VITEST_CONFIG_TS,
     'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj': TESTS_CSPROJ,
     'tests/Contoso.Shop.Tests/OrderTests.cs': ORDER_TESTS_CS,
+    'tests/Contoso.Shop.Tests/Products/ProductTests.cs': PRODUCT_TESTS_CS,
     'src/Contoso.Shop.Api/obj/project.assets.json': '{\n  "version": 3,\n  "targets": {}\n}\n',
     'src/shop-web/node_modules/.package-lock.json':
       '{\n  "name": "shop-web",\n  "lockfileVersion": 3\n}\n',
@@ -1128,6 +1143,7 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'meetings/2026-10-28.md': MEETING_MD,
     'diagrams/flow.md': FLOW_MD,
   },
+  [NETFX_ROOT]: NETFX_CONTENTS,
 };
 
 /** Generated Markdown document of the preview measurement (docs/performance.md, issue #18). */

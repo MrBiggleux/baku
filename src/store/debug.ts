@@ -16,6 +16,10 @@
 // Variables and Watch panels and the editor's current line follow it; a session that stops
 // takes the focus. When it stops, the threads and the stack of the stopped thread are read, the
 // top frame of the user's code is selected and shown in the editor (src/editor/debug.ts).
+//
+// The tests store debugs Vitest and Jest runs through `launchTests` (issue #47, registered
+// with lib/tests/debug.ts): the runner's command as a `pwa-node` launch, its output in the
+// test run's own channel rather than a "Debug" one.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
@@ -52,6 +56,7 @@ import { toWorkspacePath } from '../lib/diagnostics';
 import { absolutePath } from '../lib/editorActions';
 import { openLocation } from '../lib/navigation';
 import { joinPath } from '../lib/tasks';
+import { registerJsTestDebugger } from '../lib/tests/debug';
 import type {
   DapEvaluation,
   DapScope,
@@ -63,6 +68,7 @@ import type {
   DebugType,
   InstallProgress,
   ProcessInfo,
+  ProcessSpec,
   Workspace,
 } from '../lib/types';
 import { breakpointsOf, useBreakpoints } from './breakpoints';
@@ -169,6 +175,12 @@ interface DebugState {
   startLaunch(tabId: string, key: LaunchKey): Promise<void>;
   /** Attaches the debugger to a process. */
   attach(tabId: string, process: ProcessInfo): Promise<void>;
+  /**
+   * Launches a test runner's command under js-debug (Vitest, Jest: lib/tests/debug.ts). Resolves
+   * with the session id, also the id of its output and exit as process events (the caller's
+   * Output channel follows them); rejects when it cannot start (`cancelled` when stopped first).
+   */
+  launchTests(tabId: string, spec: ProcessSpec, name: string): Promise<string>;
   /** Stops every session of the tab. */
   stop(tabId: string): void;
   /** Stops a session (its root, and the rest of its compound when it stops all). */
@@ -1020,6 +1032,60 @@ export const useDebug = create<DebugState>()(
           );
         },
 
+        async launchTests(tabId, spec, name) {
+          listen();
+          const workspace = tabOf(tabId)?.workspace;
+          if (!workspace) throw { code: 'cancelled', subject: name };
+          if (sessionsOf(tabId).length)
+            throw { code: 'debug-failed', subject: name, detail: t('tests.debugBusy') };
+          const id = newId(tabId);
+          update(tabId, () => ({
+            sessions: [
+              newSession({
+                id,
+                type: 'node',
+                name,
+                target: name,
+                attach: false,
+                group: null,
+                stopAll: false,
+                launch: null,
+                status: 'starting',
+              }),
+            ],
+            focus: id,
+          }));
+          // The runner as `npm run` scripts are launched: js-debug starts the program, attaches
+          // to it and to its workers (child sessions), source maps resolved from the workspace.
+          const config: DebugConfig = {
+            name,
+            type: 'node',
+            request: 'launch',
+            runtimeExecutable: spec.program,
+            args: spec.args,
+            cwd: spec.cwd,
+            env: spec.env ?? {},
+            workspaceFolder: workspace.root,
+            justMyCode: true,
+            ...breakpointsConfig(workspace, 'node'),
+          };
+          let started = false;
+          try {
+            const engineId = await backend.debugStart(tabId, id, config);
+            started = true;
+            if (cancelled.delete(id)) {
+              void backend.debugStop(engineId).catch(() => {});
+              throw { code: 'cancelled', subject: name };
+            }
+            return engineId;
+          } catch (error) {
+            cancelled.delete(id);
+            // Not started: nothing else will end it.
+            if (!started) remove(tabId, id);
+            throw error;
+          }
+        },
+
         stop(tabId) {
           for (const session of sessionsOf(tabId)) if (!session.parentId) stopRoot(tabId, session);
         },
@@ -1169,6 +1235,12 @@ export const useDebug = create<DebugState>()(
     },
   ),
 );
+
+// Vitest and Jest runs of the tests store are debugged here (issue #47).
+registerJsTestDebugger({
+  start: (tabId, spec, name) => useDebug.getState().launchTests(tabId, spec, name),
+  stop: (tabId) => useDebug.getState().stop(tabId),
+});
 
 /** Focused session of a tab (React tip: a narrow selector, `null` when there is none). */
 export const useDebugSession = (tabId: string) => useDebug((s) => focusedOf(s.tabs[tabId]));

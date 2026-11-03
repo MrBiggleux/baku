@@ -24,6 +24,7 @@ import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
 import { installDebugGutter } from './debug';
+import { installTestLenses } from './tests';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -331,6 +332,8 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   });
   installEditorKeymap(editor);
   installDebugGutter(editor);
+  // "Run | Debug" over the tests (tests.ts, issue #45).
+  installTestLenses();
   let current: Entry | undefined;
 
   // Status bar: position and selection, at most once per frame.

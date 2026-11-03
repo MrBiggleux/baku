@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="90f7bbd4-f5f9-406e-bba0-6edf604fe9b2" name="@host 2026-11-02 23:52:43" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-02T23:52:43.9421263+00:00" queuing="2026-11-02T23:52:43.9421264+00:00" start="2026-11-02T23:52:42.7963738+00:00" finish="2026-11-02T23:52:43.9568045+00:00" />
+  <TestSettings name="default" id="c02a78b2-0b99-4139-8b97-e71b32f5a508">
+    <Deployment runDeploymentRoot="_host_2026-11-02_23_52_43" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="d6b4c137-86ec-463d-b63d-fe77d0baad3b" testId="5c1b6645-b270-fb97-7b69-63ad94a8b58c" testName="Even(2)" computerName="host" duration="00:00:00.0005310" startTime="2026-11-02T23:52:43.7124997+00:00" endTime="2026-11-02T23:52:43.7130305+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d6b4c137-86ec-463d-b63d-fe77d0baad3b" />
+    <UnitTestResult executionId="7c801808-30fa-40b4-830a-99aff0b20048" testId="5beb53ca-d797-77b8-3492-02ee5abe4c29" testName="Even(1)" computerName="host" duration="00:00:00.0675900" startTime="2026-11-02T23:52:43.6329539+00:00" endTime="2026-11-02T23:52:43.7004515+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7c801808-30fa-40b4-830a-99aff0b20048">
+      <Output>
+        <ErrorInfo>
+          <Message>  Expected: 0
+  But was:  1
+</Message>
+          <StackTrace>   at NTests.Tests.Even(Int32 x) in /work/NTests/UnitTest1.cs:line 16
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="fa78902a-7aa6-4505-af90-b0b088b2c0d6" testId="def42764-00f1-7e71-2795-446c5217c5ea" testName="Passes" computerName="host" duration="00:00:00.0008800" startTime="2026-11-02T23:52:43.7180563+00:00" endTime="2026-11-02T23:52:43.7189358+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fa78902a-7aa6-4505-af90-b0b088b2c0d6" />
+    <UnitTestResult executionId="28ce7334-0595-4cf8-b630-430fc5cdc05c" testId="dda9bb52-c15c-40d6-2f43-a796c49dcadd" testName="Fails" computerName="host" duration="00:00:00.0011370" startTime="2026-11-02T23:52:43.7160698+00:00" endTime="2026-11-02T23:52:43.7172073+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="28ce7334-0595-4cf8-b630-430fc5cdc05c">
+      <Output>
+        <ErrorInfo>
+          <Message>  Expected: 2
+  But was:  3
+</Message>
+          <StackTrace>   at NTests.Tests.Fails() in /work/NTests/UnitTest1.cs:line 9
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="7986656e-8a97-4cf6-9a17-472231184dff" testId="9b317f63-9e3f-00d6-d244-a4633d2cbd23" testName="Ignored" computerName="host" duration="00:00:00.0007930" startTime="2026-11-02T23:52:43.7172350+00:00" endTime="2026-11-02T23:52:43.7180273+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="NotExecuted" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7986656e-8a97-4cf6-9a17-472231184dff">
+      <Output>
+        <StdOut>later</StdOut>
+        <ErrorInfo>
+          <Message>later</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Fails" storage="/work/ntests/bin/debug/net8.0/ntests.dll" id="dda9bb52-c15c-40d6-2f43-a796c49dcadd">
+      <Execution id="28ce7334-0595-4cf8-b630-430fc5cdc05c" />
+      <TestMethod codeBase="/work/NTests/bin/Debug/net8.0/NTests.dll" adapterTypeName="executor://nunit3testexecutor/" className="NTests.Tests" name="Fails" />
+    </UnitTest>
+    <UnitTest name="Even(2)" storage="/work/ntests/bin/debug/net8.0/ntests.dll" id="5c1b6645-b270-fb97-7b69-63ad94a8b58c">
+      <Execution id="d6b4c137-86ec-463d-b63d-fe77d0baad3b" />
+      <TestMethod codeBase="/work/NTests/bin/Debug/net8.0/NTests.dll" adapterTypeName="executor://nunit3testexecutor/" className="NTests.Tests" name="Even(2)" />
+    </UnitTest>
+    <UnitTest name="Even(1)" storage="/work/ntests/bin/debug/net8.0/ntests.dll" id="5beb53ca-d797-77b8-3492-02ee5abe4c29">
+      <Execution id="7c801808-30fa-40b4-830a-99aff0b20048" />
+      <TestMethod codeBase="/work/NTests/bin/Debug/net8.0/NTests.dll" adapterTypeName="executor://nunit3testexecutor/" className="NTests.Tests" name="Even(1)" />
+    </UnitTest>
+    <UnitTest name="Ignored" storage="/work/ntests/bin/debug/net8.0/ntests.dll" id="9b317f63-9e3f-00d6-d244-a4633d2cbd23">
+      <Execution id="7986656e-8a97-4cf6-9a17-472231184dff" />
+      <TestMethod codeBase="/work/NTests/bin/Debug/net8.0/NTests.dll" adapterTypeName="executor://nunit3testexecutor/" className="NTests.Tests" name="Ignored" />
+    </UnitTest>
+    <UnitTest name="Passes" storage="/work/ntests/bin/debug/net8.0/ntests.dll" id="def42764-00f1-7e71-2795-446c5217c5ea">
+      <Execution id="fa78902a-7aa6-4505-af90-b0b088b2c0d6" />
+      <TestMethod codeBase="/work/NTests/bin/Debug/net8.0/NTests.dll" adapterTypeName="executor://nunit3testexecutor/" className="NTests.Tests" name="Passes" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="5c1b6645-b270-fb97-7b69-63ad94a8b58c" executionId="d6b4c137-86ec-463d-b63d-fe77d0baad3b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5beb53ca-d797-77b8-3492-02ee5abe4c29" executionId="7c801808-30fa-40b4-830a-99aff0b20048" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="def42764-00f1-7e71-2795-446c5217c5ea" executionId="fa78902a-7aa6-4505-af90-b0b088b2c0d6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="dda9bb52-c15c-40d6-2f43-a796c49dcadd" executionId="28ce7334-0595-4cf8-b630-430fc5cdc05c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9b317f63-9e3f-00d6-d244-a4633d2cbd23" executionId="7986656e-8a97-4cf6-9a17-472231184dff" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="5" executed="4" passed="2" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>NUnit Adapter 4.2.0.0: Test execution started
+Running all tests in /work/NTests/bin/Debug/net8.0/NTests.dll
+   NUnit3TestExecutor discovered 5 of 5 NUnit test cases using Current Discovery mode, Non-Explicit run
+Ignored: later
+NUnit Adapter 4.2.0.0: Test execution complete
+Test 'Ignored' was skipped in the test run.
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

@@ -84,6 +84,12 @@ src/editor/debug.ts  glyph margin (breakpoints, current statement), hover evalua
 src/components/debug/  toolbar of the title bar, Variables, Watch, Call Stack, Breakpoints,
                      Debug Console panels, breakpoint editor, process picker
 src/lib/debug/       launch configuration, breakpoints, trees of values (pure, tested)
+crates/baku-core/src/testing/  unit tests: test projects (detect.rs), source scan (scan.rs),
+                     command lines (command.rs), `--list-tests` (listing.rs), reports (report.rs)
+src-tauri/src/testing.rs  tests_discover / tests_list / tests_command / tests_results
+src/store/tests.ts   tests of each tab: discovery, states, runs (build first, debug attach)
+src/lib/tests/       tree rows, reports applied, lens lines, debug hooks (pure, tested)
+src/components/tests/  Tests panel (lazy); src/editor/tests.ts: "Run | Debug" lenses
 ```
 
 ## Attached folders (issue #38)
@@ -450,6 +456,28 @@ Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `b
   `crates/baku-core/tests/dotnet_build.rs` builds a real project with an error and a warning
   through this path (ignored by default: `cargo test -p baku-core --test dotnet_build -- --ignored`,
   to run by hand on each system).
+- **.NET Framework compile check** (issue #37, design in
+  [spikes/netfx-build-on-macos.md](spikes/netfx-build-on-macos.md)): outside Windows, a target
+  with legacy (`TargetFrameworkVersion v4.x`) or SDK-style `net4x` projects is built by
+  `crates/baku-core/src/dotnet/netfx.rs` instead: `plan` reads the project files (no
+  evaluation) and lists the skipped projects (SSDT, C++, WPF / WinForms without
+  `Microsoft.NET.Sdk.WindowsDesktop`); `generate` writes MSBuild files into
+  `<app cache>/netfx/<target>-<hash>/` (templates in `dotnet/netfx/`), passed as global
+  properties of `dotnet msbuild check.proj -restore`: `netfx.props` (`DirectoryBuildPropsPath`,
+  re-imports the solution's own `Directory.Build.props`, `obj/` in the cache),
+  `netfx.before.targets` / `netfx.after.targets` (`CustomBefore/AfterMicrosoftCommonTargets`,
+  chaining the values the solution or the environment gives them: `bin/` in the cache,
+  reference assemblies, package assets read from `project.assets.json` by an inline task,
+  satellites with `Csc`, case fixes on Linux, WinFX targets), a restore-only project that
+  downloads `Microsoft.NETFramework.ReferenceAssemblies.<tfm>` and the `packages.config`
+  packages into `<app cache>/netfx/packages/` (the .NET SDK's NuGet does not restore
+  `packages.config`: `check.proj` copies them into the solution's `packages/`), and a solution
+  filter without the skipped projects. **Decision**: no SDK-internal targets
+  (`ResolvePackageAssets`), so no SDK band to pin; notes are MSBuild messages with `BAKU00x`
+  codes, read by the same profile and translated by the UI (`store/compileCheck.ts`). The UI
+  asks `dotnet_compile_check` for the status bar badge; the setting `netfxCompileCheck` turns
+  it off. `crates/baku-core/tests/netfx_build.rs` compile-checks the fixture solution
+  `tests/fixtures/netfx` for real (ignored by default, needs nuget.org).
 - **UI**: `store/output.ts` keeps one channel per task key and per tab (a new run replaces the
   output of its channel; 50 000 lines at most); events that arrive before `start` returns are
   kept and replayed. `store/build.ts` turns the entries with a code into diagnostics
@@ -564,6 +592,112 @@ vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debu
   stops in `proxy.conf.js`, the page's in `orders.component.ts`, the API in `OrdersController`
   (screenshots `debug-js`).
 - Timings of real Node.js and Chrome sessions: docs/performance.md.
+
+## Unit tests (issue #45)
+
+A test explorer and runners for .NET and JavaScript / TypeScript: the **Tests** panel (lazy),
+"Run | Debug" lenses in the editor, palette commands. Logic in `baku_core::testing` (no Tauri);
+the UI keeps the tree and the states (`store/tests.ts`, pure parts in `src/lib/tests/`).
+
+- **Test projects** (`detect.rs`): a .NET project of the solution is a test project when its
+  file, the nearest `Directory.Build.props` or the packages the workspace host evaluated say so
+  (`IsTestProject`, `Microsoft.NET.Test.Sdk`, `xunit*`, `xunit.v3*`, `NUnit*`, `MSTest*`,
+  `MSTest.Sdk`; `IsTestProject=false` wins). It runs on **Microsoft.Testing.Platform** with
+  `UseMicrosoftTestingPlatformRunner`, `EnableMSTestRunner`, `EnableNUnitRunner`,
+  `TestingPlatformDotnetTestSupport`, `MSTest.Sdk` (unless `UseVSTest`) or the .NET 10
+  `global.json` switch (`"test": { "runner": "Microsoft.Testing.Platform" }`); on **VSTest**
+  otherwise. JavaScript: the `package.json` files the Tasks panel lists (`tasks::discover_npm`,
+  every root of the workspace), one unit runner each (Vitest, else Jest, else Karma: `karma`
+  or a `:karma` builder in `angular.json`) and Playwright Test (`@playwright/test`, config
+  files); a package with both shares its files out by the `@playwright/test` import.
+- **Discovery**. **Decision**: the tests come from a light scan of the sources (`scan.rs`), not
+  from `--list-tests`: the panel and the lenses fill in at once, without a build, with the file
+  and line of each test, and a C# test has the id TRX gives it (`Ns.Class.Method`, nested
+  classes `Outer+Inner`). C#: comments and strings blanked, then attributes (`Fact`, `Theory`,
+  `Test`, `TestCase*`, `TestMethod`, `DataTestMethod`, `*Fact`, `*Theory`; `Skip =`, `Ignore`)
+  before a method of a class, with block or file-scoped namespaces; F#: the same attributes on
+  `let` / `member` functions of modules and types; JavaScript / TypeScript: `describe` / `it` /
+  `test` (and `.only`, `.skip`, `x…`, `test.describe`…) with a literal title, nested by braces.
+  `DiscoveryCache` keeps each file's tests while its size and modification time stay. After a
+  successful build, `--list-tests` (VSTest, or the test application) adds what the sources do
+  not show (inherited, generated tests), cached per project while its `bin/**/<name>.dll` keeps
+  its time; the run reports add the rest. The UI discovers again 700 ms after a test file
+  changes on disk, after a build and when the MSBuild evaluations end.
+- **Runs** (`command.rs`), one project after the other, each in its own Output channel
+  (`test:<project>`, a task-like process stopped with its tree; "Run again" goes through the
+  store). .NET projects are built first by the build store (one project, or the solution for
+  several; diagnostics in the Error List), then run with `--no-build`:
+  - VSTest: `dotnet test <project> --logger trx --results-directory <dir> --filter
+FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test with its
+    arguments);
+  - Microsoft.Testing.Platform: `dotnet run --project <project> -- --report-trx …` (xUnit.net
+    v3: `--report-xunit-trx`, `--filter-method`), or `dotnet test … -- …` for a project with
+    `TestingPlatformDotnetTestSupport`, or `dotnet test --project …` in the .NET 10 mode;
+  - Vitest and Jest: the package's binary (`node_modules/.bin`, up to the root; else `npx
+--no-install`, `pnpm exec`, `yarn`), JSON reporter to a file, `-t ^(?:full name|…)$`;
+    Playwright: `test <file>:<line>…`, `list,json` reporters; Karma: `ng test --watch=false`.
+    The engine builds the command (`tests_command`) and a fresh report folder under the system's
+    temporary folder; the UI starts it with `process_start` (or hands it to a debugger), then
+    `tests_results` reads the reports of that folder and removes it.
+- **Reports** (`report.rs`, fixtures from real runs in `testing/fixtures/`): TRX of every
+  producer (VSTest's logger, the platform's TRX extension, xUnit.net v3's): `UnitTest` gives
+  the class and method (the id), `UnitTestResult` the outcome of each test or case, message,
+  stack, `StdOut`; Jest-style JSON (Vitest, Jest; a file that fails to load becomes a failed
+  result); Playwright JSON (one case per Playwright project); Karma's output (failures and
+  counts: the other tests passed, `othersPassed`). The UI groups the cases under their test,
+  keeps the state of the tests a filtered run did not touch, and adds unknown tests.
+- **Debugging a test** (`lib/tests/debug.ts`):
+  - .NET: the run sets `VSTEST_HOST_DEBUG=1` (VSTest) or `TESTINGPLATFORM_WAIT_ATTACH_DEBUGGER=1`
+    (platform); the host prints `Process Id: <pid>` and waits; the store attaches netcoredbg
+    through `useDebug.attach` (issue #42), so breakpoints stop in the test; the session ends
+    with the run.
+  - Vitest and Jest (issue #47): a debug run adds `--no-file-parallelism --testTimeout=0
+--hookTimeout=0` (Vitest) or `--runInBand --testTimeout=86400000` (Jest: no "no timeout")
+    to the command, so that the files run in one worker and a test paused at a breakpoint does
+    not fail. store/debug.ts registers a `JsTestDebugger` (`start`, `stop`) with
+    `registerJsTestDebugger`; `launchTests` starts a root session of its own (`<tab>:s<n>`, no
+    "Debug" channel) with a `pwa-node` launch whose `runtimeExecutable` and `args` are the
+    `ProcessSpec`'s, its `cwd` and `env`, the workspace as `__workspaceFolder` and the
+    workspace's JS breakpoints. js-debug attaches to the runner and to its workers (child
+    sessions); breakpoints in `.test.ts` / `.spec.ts` files bind through Vite's (or ts-jest's)
+    source maps. The engine already sends the program output of every child session as process
+    events of the root's id and the root's end as an exit (`killed` when stopped), so the tests
+    store hands that id to `useOutput.run` as for a process: the Output channel, `onExit`, then
+    the JSON report work unchanged. js-debug sends no `exited` event for a Node launch: the exit
+    has no code, and the store settles the channel's status from the report
+    (`useOutput.settle`). Cancel (or the Output panel's stop) calls `stop`, which stops the
+    tab's sessions, also while js-debug is still being downloaded; the engine's stop kills the
+    adapter's process tree, runner and workers included. Restarting the session from the debug
+    toolbar does nothing: "Run again" in the Output panel or the Tests panel runs it again.
+  - **Karma: not debugged. Decision**: Karma starts its own browser (`ChromeHeadless` with a
+    fixed `--remote-debugging-port=9222`) and runs every spec as soon as the browser connects;
+    an attach through js-debug races the run (the first specs ran before the breakpoints bind),
+    and a port fixed at 9222 clashes with any other Chrome being debugged. The robust way is the
+    other one around: `ng test --browsers=false` and a `pwa-chrome` launch of
+    `http://localhost:9876/`, so that the page Karma captures is js-debug's from the start. It
+    depends on how Angular's Karma builder serves the bundles (`/_karma_webpack_/`, esbuild's
+    in-memory output) for the source maps to reach the `.spec.ts` files, which could not be
+    checked here without a full Angular install and a browser in CI; Angular 21 moved new
+    projects to Vitest. "Debug" stays disabled for Karma with a tooltip saying why
+    (`debugBlocker`), as for Playwright Test (listed, not debugged).
+- **Editor** (`src/editor/tests.ts`): a CodeLens provider for C#, F#, TypeScript and
+  JavaScript; Monaco calls it after its own debounce, the lookup reads a few lines per test of
+  the file (`lib/tests/lenses.ts`: the discovered line, else the nearest declaration) and puts
+  the lens above the attributes.
+- **Demo** (`lib/backend/demoTests.ts`): Contoso.Shop.Tests (xUnit: a failure with its stack, a
+  theory, a skipped test) and the Vitest specs of `shop-web` (Analog's Angular plugin,
+  `vitest.config.ts`), found in the demo files; runs print as `dotnet test` and `vitest run`
+  do. A debugged Vitest run goes to the simulated js-debug (`demoJsDebug.ts`): `vitest` and its
+  worker as child sessions, a stop at a breakpoint of `orders.service.spec.ts` ("sends the page
+  size"), the results once continued (screenshot `tests-debug-js`).
+- **Real runs**: `crates/baku-core/tests/unit_tests.rs` makes xUnit, NUnit and MSTest projects
+  with `dotnet new`, an xUnit.net v3 project on the platform and a Vitest package, and runs
+  them through this path (ignored by default, network needed:
+  `cargo test -p baku-core --test unit_tests -- --ignored --nocapture`). On Linux with the .NET
+  8 SDK: discovery under 4 ms per project, `--list-tests` 0.9 to 1.9 s, a run of a built
+  project 1.2 to 2.1 s (VSTest) and 1.2 s (platform), Vitest 0.8 s. A debugged Vitest run:
+  `crates/baku-core/tests/js_debug.rs` (`debugs_a_vitest_test`), timings in
+  docs/performance.md.
 
 ## Provenance
 
