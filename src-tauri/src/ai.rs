@@ -8,7 +8,8 @@
 //! The service is built on first use, never at start-up (three HTTP clients). Keys never go
 //! back to the UI: it only learns which providers have one (`ai_key_status`).
 
-use std::sync::{Arc, OnceLock};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use bestiaire_ai::copilot::{self, CopilotStatus, DeviceCode};
 use bestiaire_ai::{
@@ -37,27 +38,46 @@ pub struct AiStreamChunk {
     pub event: StreamEvent,
 }
 
-/// The AI service of the application, built on first use.
+/// The AI service of the application, built on first use, and the requests that run.
 #[derive(Default)]
-pub struct AiState(OnceLock<Arc<Ai>>);
+pub struct AiState {
+    ai: OnceLock<Arc<Ai>>,
+    /// Requests streaming now, stopped when Baku exits (`stop_all`).
+    running: Mutex<HashSet<String>>,
+}
 
 impl AiState {
     /// A state around a given service (tests: a mock server, a keychain in memory).
     #[cfg(test)]
     fn with(ai: Ai) -> Self {
         let state = Self::default();
-        let _ = state.0.set(Arc::new(ai));
+        let _ = state.ai.set(Arc::new(ai));
         state
     }
 
     fn get(&self) -> Result<Arc<Ai>> {
-        if let Some(ai) = self.0.get() {
+        if let Some(ai) = self.ai.get() {
             return Ok(ai.clone());
         }
         let client = AiClient::new(AppIdentity::new("Baku", baku_core::VERSION))?;
         let secrets: Arc<dyn SecretStore> = Arc::new(KeyringStore::new(SERVICE));
         let ai = Ai::new(client, secrets).with_policy(Policy::from_env(POLICY_VARIABLE));
-        Ok(self.0.get_or_init(|| Arc::new(ai)).clone())
+        Ok(self.ai.get_or_init(|| Arc::new(ai)).clone())
+    }
+
+    fn running(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.running.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Baku exits: every request is cancelled (the kit then stops a Copilot CLI it started, with
+    /// its process tree) and a Copilot sign-in waiting for its code is given up.
+    pub fn stop_all(&self) {
+        if let Some(ai) = self.ai.get() {
+            for op_id in self.running().drain() {
+                ai.cancel(&op_id);
+            }
+        }
+        copilot::cancel_login();
     }
 }
 
@@ -140,16 +160,19 @@ pub async fn ai_stream(
     on_event: Channel<AiStreamChunk>,
 ) -> Result<Reply> {
     let ai = state.get()?;
-    stream(&ai, &op_id, &target, &request, |chunk| {
+    state.running().insert(op_id.clone());
+    let reply = stream(&ai, &op_id, &target, &request, |chunk| {
         let _ = on_event.send(chunk);
     })
-    .await
+    .await;
+    state.running().remove(&op_id);
+    reply
 }
 
 /// Stops the request `op_id` (the text received is kept).
 #[tauri::command]
 pub fn ai_cancel(state: tauri::State<'_, AiState>, op_id: String) {
-    if let Some(ai) = state.0.get() {
+    if let Some(ai) = state.ai.get() {
         ai.cancel(&op_id);
     }
 }
@@ -282,6 +305,8 @@ mod tests {
         .unwrap();
         assert_eq!(reply.stop, StopReason::End);
         assert_eq!(texts.into_inner().unwrap(), reply.text);
+        state.stop_all();
+        assert!(state.running().is_empty());
         let log = log.lock().unwrap();
         assert_eq!(log.len(), 2);
         assert_eq!(log[0].header("x-api-key"), Some("sk-ant-baku"));

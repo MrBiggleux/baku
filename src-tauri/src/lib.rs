@@ -258,6 +258,8 @@ pub fn run() {
                     scope.spawn(|| app.state::<lsp::LanguageServers>().stop_all());
                     // A program under the debugger never outlives Baku either.
                     scope.spawn(|| app.state::<debug::Debuggers>().stop_all());
+                    // AI requests (a Copilot CLI run, a sign-in) end with Baku too.
+                    scope.spawn(|| app.state::<ai::AiState>().stop_all());
                     // Native sides and processes of the plugins.
                     scope.spawn(|| {
                         if let Some(plugins) = app.try_state::<plugins::Plugins>() {

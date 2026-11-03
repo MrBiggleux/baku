@@ -94,7 +94,8 @@ those of the workspace. Nothing is sent again without a new message. Settings: `
 ## Code
 
 - Engine: `src-tauri/src/ai.rs` (the kit's `Ai` built on first use; commands `ai_*` and
-  `copilot_*`; `AiStreamChunk` events through a channel), tested against the kit's mock server.
+  `copilot_*`; `AiStreamChunk` events through a channel; running requests and a Copilot
+  sign-in stopped when Baku exits), tested against the kit's mock server.
 - UI: `lib/ai/` (`chat.ts`, `context.ts`, `tools.ts`, `edits.ts`, `prompts.ts`, `markdown.ts`,
   `editorPort.ts`, `backend.ts`), `store/aiChat.ts` (turns, tools, proposals, history),
   `store/ai.ts` (policy, keys, Copilot), `store/aiSettings.ts`, `components/ai/` (panel, composer,
