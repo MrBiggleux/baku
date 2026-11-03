@@ -916,6 +916,8 @@ export interface DebugConfig {
   url?: string;
   /** Browser: the folder the dev server serves (source maps). */
   webRoot?: string;
+  /** Browser: served paths and their folders (js-debug's `pathMapping`; Karma's page, issue #48). */
+  pathMapping?: Record<string, string>;
   /** Attach (Node, browser): the inspector's port and host. */
   port?: number;
   address?: string;

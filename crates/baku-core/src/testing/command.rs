@@ -14,13 +14,23 @@
 //!   breakpoint does not fail.
 //! - **Playwright Test**: `playwright test <file>:<line>…`, `list` and `json` reporters.
 //! - **Karma**: `ng test --watch=false` (single run), its output read afterwards.
+//! - **Angular's builders** (issue #48): `ng test <project>` (`nx test` for an Nx project),
+//!   single run. Vitest under `@angular/build:unit-test` (Angular 21+): the `json` reporter
+//!   through the builder's `--reporters` and `--output-file`, `--include` (relative to the
+//!   project's source root) and `--filter` for a selection; a plain `vitest run` would miss the
+//!   builder's compilation and globals. Debugging hands the builder a runner config of its own
+//!   (`--runner-config`, over the project's one: one worker, no timeouts). Karma: debugging
+//!   starts no browser (`--no-browsers`) and gives Karma a config without inactivity timeouts
+//!   (`--karma-config`); js-debug opens Karma's page (see [`debug_page`]).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-use super::{detect, TestCase, TestFramework, TestPlatform, TestProject};
+use super::{
+    detect, AngularBuilder, AngularTarget, TestCase, TestFramework, TestPlatform, TestProject,
+};
 use crate::process::ProcessSpec;
 use crate::tasks::{task_dir, PackageManager};
 use crate::{Error, ErrorCode};
@@ -210,7 +220,8 @@ fn escape_regex(text: &str) -> String {
     out
 }
 
-/// `-t` pattern of Vitest and Jest: the full names (suites and title joined by spaces).
+/// `-t` pattern of Vitest and Jest (`--filter` of Angular's unit-test builder): the full
+/// names, suites and title joined by a space (Jest, Vitest up to 4) or by ` > ` (Vitest 5).
 pub fn name_pattern(tests: &[TestCase]) -> Option<String> {
     if tests.is_empty() {
         return None;
@@ -220,7 +231,11 @@ pub fn name_pattern(tests: &[TestCase]) -> Option<String> {
         .map(|t| {
             let mut parts: Vec<&str> = t.suite.iter().skip(1).map(String::as_str).collect();
             parts.push(&t.name);
-            escape_regex(&parts.join(" "))
+            parts
+                .iter()
+                .map(|part| escape_regex(part))
+                .collect::<Vec<_>>()
+                .join("(?: > | )")
         })
         .collect();
     let pattern = format!("^(?:{})$", names.join("|"));
@@ -243,6 +258,184 @@ fn files_of(project: &TestProject, tests: &[TestCase]) -> Vec<String> {
         }
     }
     files
+}
+
+/// `ng test <project>` (`nx test <project>`): the program and its first arguments.
+fn angular_program(
+    root: &Path,
+    cwd: &Path,
+    target: &AngularTarget,
+    manager: PackageManager,
+) -> (String, Vec<String>) {
+    let (program, mut args) = js_program(root, cwd, if target.nx { "nx" } else { "ng" }, manager);
+    args.extend(["test".into(), target.project.clone()]);
+    (program, args)
+}
+
+/// Test files of a selection as the builders' `--include` wants them: relative to the
+/// project's source root.
+fn angular_includes(
+    project: &TestProject,
+    target: &AngularTarget,
+    tests: &[TestCase],
+) -> Vec<String> {
+    let prefix = format!("{}/", target.source_root.trim_matches('/'));
+    files_of(project, tests)
+        .into_iter()
+        .map(|file| match file.strip_prefix(&prefix) {
+            Some(inside) if prefix != "/" => inside.to_owned(),
+            _ => file,
+        })
+        .collect()
+}
+
+/// A path as a JavaScript string literal (JSON quoting), `/` separators.
+fn js_string(path: &Path) -> String {
+    serde_json::to_string(&path.to_string_lossy().replace('\\', "/")).unwrap_or_default()
+}
+
+/// Runner config of a debugged `ng test` (Vitest under `@angular/build:unit-test`), given to
+/// the builder with `--runner-config`: the test files one after the other in a single worker,
+/// no test or hook timeout (a test paused at a breakpoint must not fail), on top of the
+/// project's own config (`own`, absolute) when it has one. Vite bundles the file, the project's
+/// config with it (its own imports resolved from its folder).
+pub fn vitest_debug_config(own: Option<&Path>) -> String {
+    let (import, base) = match own {
+        Some(path) => (format!("import own from {};\n", js_string(path)), "own"),
+        None => (String::new(), "{}"),
+    };
+    format!(
+        "// Debug run of `ng test` by Baku: one worker, no timeouts, over the project's config.\n\
+         {import}const base = {base};\n\
+         export default async (env) => {{\n\
+         \x20 const config = (typeof base === 'function' ? await base(env) : await base) ?? {{}};\n\
+         \x20 return {{\n\
+         \x20   ...config,\n\
+         \x20   test: {{ ...config?.test, fileParallelism: false, testTimeout: 0, hookTimeout: 0 }},\n\
+         \x20 }};\n\
+         }};\n"
+    )
+}
+
+/// Karma config of a debugged run (`--karma-config`, or `--runner-config` for the unit-test
+/// builder's Karma runner): the project's own config (`own`, absolute) or the builder's
+/// built-in one (its plugins loaded from the workspace `dir`; webpack's framework and plugin
+/// for `@angular-devkit/build-angular` in its webpack mode), then no browser of Karma's own
+/// (js-debug opens the page Karma serves) and no inactivity, ping or Jasmine timeout while a
+/// spec is paused at a breakpoint.
+pub fn karma_debug_config(dir: &Path, own: Option<&Path>, webpack: bool) -> String {
+    let own = own.map_or_else(|| "null".to_owned(), js_string);
+    let workspace = js_string(dir);
+    let frameworks = if webpack {
+        "['jasmine', '@angular-devkit/build-angular']"
+    } else {
+        "['jasmine']"
+    };
+    let plugin = if webpack {
+        ", '@angular-devkit/build-angular/plugins/karma'"
+    } else {
+        ""
+    };
+    format!(
+        "// Debug run of Karma by Baku: no browser of Karma's own (js-debug opens its page), no\n\
+         // timeout while a spec is paused at a breakpoint.\n\
+         const {{ createRequire }} = require('node:module');\n\
+         const path = require('node:path');\n\
+         const own = {own};\n\
+         const load = createRequire(path.join({workspace}, 'package.json'));\n\
+         module.exports = function (config) {{\n\
+         \x20 if (own) {{\n\
+         \x20   const base = require(own);\n\
+         \x20   (typeof base === 'function' ? base : base.default)(config);\n\
+         \x20 }} else {{\n\
+         \x20   const plugins = [];\n\
+         \x20   for (const name of ['karma-jasmine', 'karma-chrome-launcher', 'karma-jasmine-html-reporter', 'karma-coverage'{plugin}]) {{\n\
+         \x20     try {{\n\
+         \x20       plugins.push(load(name));\n\
+         \x20     }} catch {{}}\n\
+         \x20   }}\n\
+         \x20   config.set({{\n\
+         \x20     basePath: '',\n\
+         \x20     frameworks: {frameworks},\n\
+         \x20     plugins,\n\
+         \x20     jasmineHtmlReporter: {{ suppressAll: true }},\n\
+         \x20     reporters: ['progress', 'kjhtml'],\n\
+         \x20   }});\n\
+         \x20 }}\n\
+         \x20 const day = 24 * 60 * 60 * 1000;\n\
+         \x20 config.set({{\n\
+         \x20   browsers: [],\n\
+         \x20   browserNoActivityTimeout: day,\n\
+         \x20   pingTimeout: day,\n\
+         \x20   client: {{ jasmine: {{ timeoutInterval: day }} }},\n\
+         \x20 }});\n\
+         }};\n"
+    )
+}
+
+/// What js-debug needs to open the page of a debugged Karma run: the workspace folder, and
+/// where Karma serves the bundles from (`/base/`: the esbuild builders' output folder, whose
+/// source maps name the sources relative to the workspace; `/_karma_webpack_/`: webpack's).
+/// The page's address is printed by Karma when it starts (`server started at …`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebugPage {
+    pub web_root: String,
+    pub path_mapping: BTreeMap<String, String>,
+}
+
+/// The page of a debugged Karma run (`None` for any other run).
+pub fn debug_page(root: &Path, request: &RunRequest) -> Option<DebugPage> {
+    let project = &request.project;
+    if !request.debug || project.framework != TestFramework::Karma || project.angular.is_none() {
+        return None;
+    }
+    let dir = task_dir(root, &project.dir);
+    let folder = format!(
+        "{}/",
+        dir.to_string_lossy()
+            .replace('\\', "/")
+            .trim_end_matches('/')
+    );
+    let mut path_mapping = BTreeMap::new();
+    path_mapping.insert("/base/".to_owned(), folder.clone());
+    path_mapping.insert("/_karma_webpack_/".to_owned(), folder);
+    Some(DebugPage {
+        web_root: dir.to_string_lossy().into_owned(),
+        path_mapping,
+    })
+}
+
+/// `@angular-devkit/build-angular:karma` builds with webpack: its `builderMode` is `browser`
+/// (the default up to Angular 21 at least), or `detect` with a build target that is not the
+/// application builder.
+fn devkit_uses_webpack(dir: &Path, target: &AngularTarget) -> bool {
+    if target.builder != AngularBuilder::DevkitKarma {
+        return false;
+    }
+    let Some(workspace) = std::fs::read_to_string(dir.join("angular.json"))
+        .ok()
+        .and_then(|t| {
+            serde_json::from_str::<serde_json::Value>(&crate::dap::launch::strip_comments(&t)).ok()
+        })
+    else {
+        return true;
+    };
+    let architect = &workspace["projects"][&target.project]["architect"];
+    match architect["test"]["options"]["builderMode"].as_str() {
+        Some("application") => false,
+        Some("detect") => !architect["build"]["builder"]
+            .as_str()
+            .is_some_and(|b| b.ends_with(":application")),
+        _ => true,
+    }
+}
+
+/// Writes a debug runner config in the run's report folder; its path.
+fn write_config(results_dir: &Path, name: &str, text: &str) -> Result<String, Error> {
+    let file = results_dir.join(name);
+    std::fs::write(&file, text).map_err(|e| Error::from(e).subject(file.to_string_lossy()))?;
+    Ok(file.to_string_lossy().into_owned())
 }
 
 /// Command of a run. `dotnet`: the `dotnet` executable found by Baku (`dotnet-sdk-missing`
@@ -324,8 +517,57 @@ pub fn run_spec(
     let manager = project.manager.unwrap_or(PackageManager::Npm);
     let report = |name: &str| results_dir.join(name).to_string_lossy().into_owned();
     let mut env = env(&[("FORCE_COLOR", "1"), ("CI", "1")]);
-    let (program, mut args) = match project.framework {
-        TestFramework::Vitest => {
+    let (program, mut args) = match (project.framework, &project.angular) {
+        (TestFramework::Vitest, Some(target)) => {
+            let (program, mut args) = angular_program(root, &cwd, target, manager);
+            args.extend(["--watch=false".into(), "--no-progress".into()]);
+            // Angular 20's experimental builder has neither `--output-file` nor `--filter`
+            // nor `--runner-config`: the whole project runs, its results in the output only.
+            if target.major().is_none_or(|major| major >= 21) {
+                args.extend([
+                    "--reporters=default".into(),
+                    "--reporters=json".into(),
+                    format!("--output-file={}", report("vitest.json")),
+                ]);
+                for file in angular_includes(project, target, tests) {
+                    args.extend(["--include".into(), file]);
+                }
+                if let Some(pattern) = name_pattern(tests) {
+                    args.extend(["--filter".into(), pattern]);
+                }
+                if request.debug {
+                    let own = target.config.as_ref().map(|c| cwd.join(c));
+                    let config = write_config(
+                        results_dir,
+                        "baku-vitest.config.mjs",
+                        &vitest_debug_config(own.as_deref()),
+                    )?;
+                    args.push(format!("--runner-config={config}"));
+                }
+            }
+            (program, args)
+        }
+        (TestFramework::Karma, Some(target)) => {
+            let (program, mut args) = angular_program(root, &cwd, target, manager);
+            args.extend(["--watch=false".into(), "--no-progress".into()]);
+            for file in angular_includes(project, target, tests) {
+                args.extend(["--include".into(), file]);
+            }
+            if request.debug {
+                let own = target.config.as_ref().map(|c| cwd.join(c));
+                let text =
+                    karma_debug_config(&cwd, own.as_deref(), devkit_uses_webpack(&cwd, target));
+                let config = write_config(results_dir, "baku-karma.conf.cjs", &text)?;
+                if target.builder == AngularBuilder::UnitTest {
+                    // Its browsers come from the config (`--browsers` takes names only).
+                    args.push(format!("--runner-config={config}"));
+                } else {
+                    args.extend(["--no-browsers".into(), format!("--karma-config={config}")]);
+                }
+            }
+            (program, args)
+        }
+        (TestFramework::Vitest, None) => {
             let (program, mut args) = js_program(root, &cwd, "vitest", manager);
             args.push("run".into());
             args.extend(files_of(project, tests));
@@ -347,7 +589,7 @@ pub fn run_spec(
             }
             (program, args)
         }
-        TestFramework::Jest => {
+        (TestFramework::Jest, _) => {
             let (program, mut args) = js_program(root, &cwd, "jest", manager);
             args.extend([
                 "--ci".into(),
@@ -369,7 +611,7 @@ pub fn run_spec(
             );
             (program, args)
         }
-        TestFramework::Playwright => {
+        (TestFramework::Playwright, _) => {
             let (program, mut args) = js_program(root, &cwd, "playwright", manager);
             args.push("test".into());
             args.extend(tests.iter().map(|t| {
@@ -390,7 +632,7 @@ pub fn run_spec(
             env.insert("PLAYWRIGHT_FORCE_TTY".into(), "0".into());
             (program, args)
         }
-        TestFramework::Karma => {
+        (TestFramework::Karma, None) => {
             let (program, mut args) = js_program(root, &cwd, "ng", manager);
             args.extend([
                 "test".into(),
@@ -486,6 +728,7 @@ mod tests {
                 "web".into()
             },
             manager: Some(PackageManager::Npm),
+            angular: None,
             tests: Vec::new(),
         }
     }
@@ -640,7 +883,7 @@ mod tests {
                 "run",
                 "src/a.test.ts",
                 "-t",
-                r"^(?:math adds \(x\))$",
+                r"^(?:math(?: > | )adds \(x\))$",
                 "--reporter=default",
                 "--reporter=json",
                 &format!(
@@ -763,5 +1006,138 @@ mod tests {
         );
         assert_eq!(mtp.args[0], "run");
         assert!(mtp.args.ends_with(&["--".into(), "--list-tests".into()]));
+    }
+
+    fn angular(framework: TestFramework, builder: AngularBuilder, version: &str) -> TestProject {
+        TestProject {
+            angular: Some(AngularTarget {
+                project: "shop".into(),
+                builder,
+                source_root: "src".into(),
+                version: Some(version.into()),
+                config: None,
+                nx: false,
+            }),
+            ..project(framework, TestPlatform::Node)
+        }
+    }
+
+    #[test]
+    fn vitest_under_the_unit_test_builder_runs_through_ng_test() {
+        let dir = tempfile::tempdir().unwrap();
+        let results = tempfile::tempdir().unwrap();
+        let selected = vec![test(
+            "web/src/app/a.spec.ts::math > adds",
+            "adds",
+            &["src/app/a.spec.ts", "math"],
+            "web/src/app/a.spec.ts",
+            3,
+        )];
+        let project = angular(TestFramework::Vitest, AngularBuilder::UnitTest, "21.0.1");
+        let mut run = request(project, selected);
+        let spec = run_spec(None, dir.path(), &run, results.path()).unwrap();
+        assert_eq!(
+            spec.args,
+            [
+                "--no-install",
+                "ng",
+                "test",
+                "shop",
+                "--watch=false",
+                "--no-progress",
+                "--reporters=default",
+                "--reporters=json",
+                &format!(
+                    "--output-file={}",
+                    results.path().join("vitest.json").display()
+                ),
+                "--include",
+                "app/a.spec.ts",
+                "--filter",
+                "^(?:math(?: > | )adds)$",
+            ]
+        );
+        // Debugged: a runner config of Baku's, written in the report folder.
+        run.debug = true;
+        let spec = run_spec(None, dir.path(), &run, results.path()).unwrap();
+        let config = results.path().join("baku-vitest.config.mjs");
+        assert_eq!(
+            spec.args.last().unwrap(),
+            &format!("--runner-config={}", config.display())
+        );
+        let text = std::fs::read_to_string(&config).unwrap();
+        assert!(text.contains("fileParallelism: false, testTimeout: 0, hookTimeout: 0"));
+        assert!(!text.contains("import"));
+        // On top of the project's own config.
+        let own = vitest_debug_config(Some(Path::new("/w/vitest-base.config.ts")));
+        assert!(own.starts_with("// "));
+        assert!(own.contains("import own from \"/w/vitest-base.config.ts\";\nconst base = own;"));
+        // Angular 20's experimental builder: no JSON report, no selection.
+        run.project = angular(TestFramework::Vitest, AngularBuilder::UnitTest, "20.3.1");
+        let spec = run_spec(None, dir.path(), &run, results.path()).unwrap();
+        assert!(spec
+            .args
+            .ends_with(&["--watch=false".into(), "--no-progress".into()]));
+        // Nx: `nx test <project>`.
+        let mut nx = angular(TestFramework::Vitest, AngularBuilder::UnitTest, "21.0.0");
+        nx.angular.as_mut().unwrap().nx = true;
+        let spec = run_spec(None, dir.path(), &request(nx, Vec::new()), results.path()).unwrap();
+        assert_eq!(spec.args[..4], ["--no-install", "nx", "test", "shop"]);
+        // No page to open for anything but Karma.
+        assert_eq!(debug_page(dir.path(), &run), None);
+    }
+
+    #[test]
+    fn debugged_karma_runs_without_a_browser_and_without_timeouts() {
+        let dir = tempfile::tempdir().unwrap();
+        let results = tempfile::tempdir().unwrap();
+        let mut run = request(
+            angular(TestFramework::Karma, AngularBuilder::Karma, "20.3.0"),
+            Vec::new(),
+        );
+        let spec = run_spec(None, dir.path(), &run, results.path()).unwrap();
+        assert_eq!(
+            spec.args,
+            [
+                "--no-install",
+                "ng",
+                "test",
+                "shop",
+                "--watch=false",
+                "--no-progress"
+            ]
+        );
+        assert_eq!(debug_page(dir.path(), &run), None);
+        run.debug = true;
+        let spec = run_spec(None, dir.path(), &run, results.path()).unwrap();
+        let config = results.path().join("baku-karma.conf.cjs");
+        assert!(spec.args.ends_with(&[
+            "--no-browsers".into(),
+            format!("--karma-config={}", config.display())
+        ]));
+        let text = std::fs::read_to_string(&config).unwrap();
+        assert!(text.contains("browsers: [],"));
+        assert!(text.contains("browserNoActivityTimeout: day,"));
+        assert!(text.contains("frameworks: ['jasmine'],"));
+        assert!(text.contains("const own = null;"));
+        // The page: Karma's served folders mapped to the workspace folder.
+        let page = debug_page(dir.path(), &run).unwrap();
+        let web = dir.path().join("web");
+        assert_eq!(page.web_root, web.to_string_lossy());
+        let folder = format!("{}/", web.to_string_lossy().replace('\\', "/"));
+        assert_eq!(page.path_mapping["/base/"], folder);
+        assert_eq!(page.path_mapping["/_karma_webpack_/"], folder);
+        // The unit-test builder's Karma runner takes the config as its runner config.
+        run.project = angular(TestFramework::Karma, AngularBuilder::UnitTest, "21.0.0");
+        let spec = run_spec(None, dir.path(), &run, results.path()).unwrap();
+        assert_eq!(
+            spec.args.last().unwrap(),
+            &format!("--runner-config={}", config.display())
+        );
+        assert!(!spec.args.contains(&"--no-browsers".to_owned()));
+        // `@angular-devkit/build-angular` in its default webpack mode, with a project config.
+        let own = karma_debug_config(Path::new("/w"), Some(Path::new("/w/karma.conf.js")), true);
+        assert!(own.contains("const own = \"/w/karma.conf.js\";"));
+        assert!(own.contains("'@angular-devkit/build-angular/plugins/karma'"));
     }
 }

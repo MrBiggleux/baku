@@ -15,14 +15,17 @@ const PACKAGE_JSON = `{
     "lint": "ng lint"
   },
   "dependencies": {
-    "@angular/common": "^19.2.0",
-    "@angular/core": "^19.2.0",
-    "@angular/router": "^19.2.0",
+    "@angular/common": "^21.0.0",
+    "@angular/core": "^21.0.0",
+    "@angular/router": "^21.0.0",
     "rxjs": "~7.8.0"
   },
   "devDependencies": {
-    "@angular/cli": "^19.2.0",
-    "typescript": "~5.7.0"
+    "@angular/build": "^21.0.3",
+    "@angular/cli": "^21.0.3",
+    "jsdom": "^27.1.0",
+    "typescript": "~5.9.2",
+    "vitest": "^4.0.8"
   }
 }
 `;
@@ -271,11 +274,90 @@ const ENVIRONMENT_TS = `export const environment = {
 };
 `;
 
+const ANGULAR_JSON = `{
+  "version": 1,
+  "projects": {
+    "contoso-ui": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": { "browser": "src/main.ts", "styles": ["src/styles.scss"] }
+        },
+        "serve": { "builder": "@angular/build:dev-server" },
+        "test": { "builder": "@angular/build:unit-test" }
+      }
+    }
+  }
+}
+`;
+
+/** Vitest specs run by `ng test` (`@angular/build:unit-test`, issue #48), with its globals. */
+const PRODUCTS_SERVICE_SPEC_TS = `import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ProductsService } from './products.service';
+
+describe('ProductsService', () => {
+  let service: ProductsService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(ProductsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('lists the products', () => {
+    service.list().subscribe((products) => expect(products).toHaveLength(1));
+    http.expectOne('/api/products').flush([{ id: 'p1', name: 'Mug', price: 9.5, stock: 3 }]);
+  });
+
+  it('updates the stock', () => {
+    service.updateStock('p1', 23).subscribe();
+    const request = http.expectOne('/api/products/p1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ stock: 23 });
+  });
+});
+`;
+
+const PRODUCT_LIST_COMPONENT_SPEC_TS = `import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ProductListComponent } from './product-list.component';
+
+describe('ProductListComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ProductListComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  describe('low stock', () => {
+    it('highlights five items or fewer', () => {
+      const list = TestBed.createComponent(ProductListComponent).componentInstance;
+      expect(list.isLow({ id: 'p1', name: 'Mug', price: 9.5, stock: 5 })).toBe(true);
+      expect(list.isLow({ id: 'p2', name: 'Tea', price: 4, stock: 6 })).toBe(false);
+    });
+
+    it.skip('follows the threshold of the settings', () => {
+      // Waiting for the settings page.
+    });
+  });
+});
+`;
+
 /** Paths of the attached demo front-end (demoData.ts lists them for the explorer). */
 export const UI_CONTENTS: Record<string, string> = {
   '.gitignore': 'node_modules/\ndist/\n.angular/\n',
   'README.md': README_MD,
-  'angular.json': '{\n  "version": 1,\n  "projects": { "contoso-ui": { "root": "" } }\n}\n',
+  'angular.json': ANGULAR_JSON,
   'package.json': PACKAGE_JSON,
   'proxy.conf.json': PROXY_CONF_JSON,
   'tsconfig.json': TSCONFIG_JSON,
@@ -289,7 +371,9 @@ export const UI_CONTENTS: Record<string, string> = {
   'src/app/app.routes.ts': APP_ROUTES_TS,
   'src/app/products/product.ts': PRODUCT_TS,
   'src/app/products/products.service.ts': PRODUCTS_SERVICE_TS,
+  'src/app/products/products.service.spec.ts': PRODUCTS_SERVICE_SPEC_TS,
   'src/app/products/product-list.component.ts': PRODUCT_LIST_COMPONENT_TS,
+  'src/app/products/product-list.component.spec.ts': PRODUCT_LIST_COMPONENT_SPEC_TS,
   'src/app/products/product-list.component.html': PRODUCT_LIST_COMPONENT_HTML,
   'src/app/products/product-list.component.scss': PRODUCT_LIST_COMPONENT_SCSS,
   'node_modules/.package-lock.json': '{\n  "name": "contoso-ui",\n  "lockfileVersion": 3\n}\n',

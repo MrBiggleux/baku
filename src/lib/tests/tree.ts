@@ -51,6 +51,8 @@ export interface TestRow {
   caseIndex?: number;
   /** Project rows. */
   framework?: TestFramework;
+  /** Project rows: run through `ng test` (Angular's test builders, issue #48). */
+  ngTest?: boolean;
   /** Skipped in the source. */
   skip?: boolean;
 }
@@ -218,7 +220,7 @@ export function testRows(
 ): TestRow[] {
   const filtering = !!options.filter?.trim() || !!options.failedOnly;
   const rows: TestRow[] = [];
-  const visit = (node: Node, depth: number, projectKey: string, framework?: TestFramework) => {
+  const visit = (node: Node, depth: number, projectKey: string, project?: TestProject) => {
     const expandable = node.children.length > 0;
     const expanded = expandable && (filtering || !options.collapsed.has(node.key));
     rows.push({
@@ -236,7 +238,8 @@ export function testRows(
       projectKey,
       testId: node.test?.id,
       caseIndex: node.caseIndex,
-      framework: node.kind === 'project' ? framework : undefined,
+      framework: node.kind === 'project' ? project?.framework : undefined,
+      ngTest: node.kind === 'project' && project?.angular ? true : undefined,
       skip: node.test?.skip,
     });
     if (expanded) for (const child of node.children) visit(child, depth + 1, projectKey);
@@ -244,7 +247,7 @@ export function testRows(
   const tree = buildTree(views, states, options);
   views.forEach((view) => {
     const node = tree.find((n) => n.key === projectKeyOf(view.key));
-    if (node) visit(node, 0, view.key, view.project.framework);
+    if (node) visit(node, 0, view.key, view.project);
   });
   return rows;
 }

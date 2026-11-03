@@ -66,7 +66,7 @@ export const tests = {
   noneInFile: 'Aucun test dans ce fichier.',
   debugUnavailable: {
     karma:
-      'Les tests Karma ne se déboguent pas encore : Karma lance son propre navigateur et exécute les specs dès qu’il se connecte. Passez à Vitest ou Jest pour les déboguer.',
+      'Ces tests Karma ne se déboguent pas : sans les builders de tests d’Angular, Karma lance son propre navigateur et exécute les specs dès qu’il se connecte. Lancez-les par `ng test` (builder `:karma` ou `@angular/build:unit-test` dans angular.json) pour les déboguer.',
     playwright: 'Les tests Playwright se lancent, mais ne se déboguent pas encore.',
     unavailable: 'Le débogueur JavaScript n’est pas disponible.',
   },

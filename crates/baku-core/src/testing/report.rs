@@ -742,6 +742,7 @@ mod tests {
             path: "N.csproj".into(),
             dir: String::new(),
             manager: None,
+            angular: None,
             tests: Vec::new(),
         };
         let report = read(Path::new("/work"), &project, dir.path(), None);

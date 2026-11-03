@@ -67,7 +67,7 @@ export const tests: Messages['tests'] = {
   noneInFile: 'Nema testova u ovoj datoteci.',
   debugUnavailable: {
     karma:
-      'Karma testovi se još ne mogu debagovati: Karma pokreće sopstveni pregledač i izvršava specifikacije čim se on poveže. Pređite na Vitest ili Jest da biste ih debagovali.',
+      'Ovi Karma testovi se ne mogu debagovati: bez Angularovih buildera za testove, Karma pokreće sopstveni pregledač i izvršava specifikacije čim se on poveže. Pokrenite ih kroz `ng test` (builder `:karma` ili `@angular/build:unit-test` u angular.json) da biste ih debagovali.',
     playwright: 'Playwright testovi se mogu pokrenuti, ali se još ne mogu debagovati.',
     unavailable: 'JavaScript debager nije dostupan.',
   },
