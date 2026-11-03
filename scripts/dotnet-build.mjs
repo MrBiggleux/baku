@@ -69,6 +69,9 @@ const publish = spawnSync(
     'Release',
     '--no-self-contained',
     '-p:UseAppHost=false',
+    // Analyzer warnings stay errors in CI and in `dotnet test`, never when building the app: a
+    // newer SDK on the author's machine can report new ones (CA1859 with .NET 10).
+    '-p:TreatWarningsAsErrors=false',
     '-p:DebugType=none',
     '-o',
     output,

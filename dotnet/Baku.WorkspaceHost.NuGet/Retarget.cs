@@ -260,7 +260,7 @@ internal static class Retarget
 
     /// <summary>Visual Studio's rule: reinstall when the assets for the new framework (lib, build)
     /// are not those for the old one.</summary>
-    private static bool NeedsReinstall(IReadOnlyList<NuGetFramework> groups, NuGetFramework previous, NuGetFramework next)
+    private static bool NeedsReinstall(List<NuGetFramework> groups, NuGetFramework previous, NuGetFramework next)
     {
         if (groups.Count == 0 || previous.IsUnsupported)
             return false;
