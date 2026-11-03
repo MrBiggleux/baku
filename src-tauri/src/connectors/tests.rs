@@ -152,7 +152,7 @@ fn a_site_outside_the_permissions_is_left_out_and_errors_are_the_kits() {
         json!({ "code": "noSite", "subject": "jira" })
     );
     // Only the kit's actions of the list.
-    let error = call(&services, &jira, "jira", "boards", json!({})).unwrap_err();
+    let error = call(&services, &jira, "jira", "mentions", json!({})).unwrap_err();
     assert_eq!(error.code, ErrorCode::NotFound);
     // A service the plugin was not granted.
     let error = call(&services, &jira, "github", "test", json!({})).unwrap_err();

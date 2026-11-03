@@ -74,6 +74,14 @@ export default defineConfig({
         find: /^elkjs\/lib\/elk\.bundled\.js$/,
         replacement: fileURLToPath(new URL('./src/markdown/elkStub.ts', import.meta.url)),
       },
+      // markdownlint runs in a worker (issue #74): the version of this micromark dependency
+      // without `document` (its `worker` export, which Vite does not pick for workers).
+      {
+        find: /^decode-named-character-reference$/,
+        replacement: fileURLToPath(
+          new URL('./node_modules/decode-named-character-reference/index.js', import.meta.url),
+        ),
+      },
       { find: /^@bestiaire\/([^/]+)$/, replacement: `${kit}/$1/src/index.ts` },
       // Plugin API (ADR 0010): its sources, published from packages/plugin-api.
       {

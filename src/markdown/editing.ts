@@ -257,7 +257,7 @@ export function documentLinks(text: string): DocLink[] {
         m.index + m[0].indexOf(raw, m[0].indexOf('](')) + 1 + (raw.startsWith('<') ? 1 : 0);
       found.push({ line: i + 1, start, end: start + target.length, target, image: m[1] === '!' });
     }
-    const definition = /^\s{0,3}\[[^\]]+\]:\s*(<[^>]*>|\S+)/.exec(line);
+    const definition = /^\s{0,3}\[(?!\^)[^\]]+\]:\s*(<[^>]*>|\S+)/.exec(line);
     if (definition) {
       const raw = definition[1];
       const target = raw.startsWith('<') ? raw.slice(1, -1) : raw;

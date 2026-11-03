@@ -61,7 +61,11 @@ pub async fn files_create_base64(root: String, path: String, data: String) -> Re
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = base64::engine::general_purpose::STANDARD
             .decode(data.as_bytes())
-            .map_err(|e| Error::new(ErrorCode::InvalidData).subject(path.clone()).detail(e))?;
+            .map_err(|e| {
+                Error::new(ErrorCode::InvalidData)
+                    .subject(path.clone())
+                    .detail(e)
+            })?;
         if bytes.len() as u64 > MAX_BINARY {
             return Err(Error::new(ErrorCode::InvalidData)
                 .subject(path)

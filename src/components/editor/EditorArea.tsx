@@ -366,7 +366,7 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
         label: (tr) => tr('editor.markdown.formatTable'),
         group: markdownGroup,
         enabled: markdownActive,
-        run: () => view.current?.runAction('baku.markdown.formatTable'),
+        run: () => view()?.runAction('baku.markdown.formatTable'),
       },
       {
         id: 'markdown.exportHtml',

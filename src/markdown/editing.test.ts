@@ -100,6 +100,7 @@ describe('links', () => {
       '[in code](y.md)',
       '```',
       '[ref]: #intro',
+      '[^note]: A footnote, not a link.',
     ].join('\n');
     const links = documentLinks(text);
     expect(links.map((l) => [l.line, l.target, l.image])).toEqual([
