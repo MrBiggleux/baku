@@ -13,8 +13,10 @@
 //!
 //! Stopping kills the **process tree**, not only the direct child (`npm run start` → `node` →
 //! `ng serve` workers): on Unix the child leads its own process group, which receives `SIGTERM`
-//! then `SIGKILL` after [`KILL_GRACE`]; on Windows `taskkill /T /F` ends the tree (a job object
-//! would need the Win32 API; `taskkill` ships with every Windows).
+//! then `SIGKILL` after [`KILL_GRACE`]; on Windows its job object is terminated. The tree never
+//! outlives Baku, however Baku ends ([`lifetime`]).
+
+pub mod lifetime;
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
@@ -128,7 +130,7 @@ struct Running {
     /// Main tab that owns it (ADR 0009): its processes are stopped with it.
     owner: String,
     spec: ProcessSpec,
-    pid: u32,
+    tree: Arc<lifetime::Tree>,
     stopping: Arc<AtomicBool>,
     done: Arc<AtomicBool>,
 }
@@ -180,7 +182,7 @@ impl Processes {
             .stderr(Stdio::piped());
         new_process_group(&mut command);
         let started = Instant::now();
-        let mut child = command.spawn().map_err(|e| {
+        let (mut child, tree) = lifetime::spawn(command).map_err(|e| {
             let code = match e.kind() {
                 std::io::ErrorKind::NotFound => ErrorCode::NotFound,
                 std::io::ErrorKind::PermissionDenied => ErrorCode::PermissionDenied,
@@ -188,7 +190,7 @@ impl Processes {
             };
             Error::new(code).subject(&spec.program).detail(e)
         })?;
-        let pid = child.id();
+        let tree = Arc::new(tree);
         let id = format!("p{}", NEXT_ID.fetch_add(1, Ordering::Relaxed));
         let stopping = Arc::new(AtomicBool::new(false));
         let done = Arc::new(AtomicBool::new(false));
@@ -220,7 +222,7 @@ impl Processes {
             Running {
                 owner: owner.to_owned(),
                 spec,
-                pid,
+                tree: tree.clone(),
                 stopping: stopping.clone(),
                 done: done.clone(),
             },
@@ -228,9 +230,15 @@ impl Processes {
         let running = self.running.clone();
         let waited = id.clone();
         let flag = done.clone();
+        let stopped = stopping.clone();
         spawn_thread("process-waiter", move || {
             let code = wait(&mut child);
             flag.store(true, Ordering::SeqCst);
+            // Stopped: what the root left is killed now. Ended by itself: released.
+            if stopped.load(Ordering::SeqCst) {
+                tree.kill();
+            }
+            tree.release();
             running
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -259,10 +267,12 @@ impl Processes {
         let target = self
             .running()
             .get(id)
-            .map(|r| (r.pid, r.stopping.clone(), r.done.clone()));
-        if let Some((pid, stopping, done)) = target {
+            .map(|r| (r.tree.clone(), r.stopping.clone(), r.done.clone()));
+        if let Some((tree, stopping, done)) = target {
             stopping.store(true, Ordering::SeqCst);
-            kill_tree(pid, done);
+            let _ = std::thread::Builder::new()
+                .name("process-killer".into())
+                .spawn(move || lifetime::stop_trees(&[(&tree, &done)], KILL_GRACE));
         }
     }
 
@@ -301,12 +311,19 @@ impl Processes {
         }
     }
 
-    /// Stops every process (Baku exits).
+    /// Stops every process (Baku exits): together, and only returns once every tree is gone
+    /// (`KILL_GRACE` at most), since a `SIGKILL` left to a thread would die with Baku.
     pub fn stop_all(&self) {
-        let ids: Vec<String> = self.running().keys().cloned().collect();
-        for id in ids {
-            self.stop(&id);
-        }
+        let targets: Vec<_> = self
+            .running()
+            .values()
+            .map(|r| {
+                r.stopping.store(true, Ordering::SeqCst);
+                (r.tree.clone(), r.done.clone())
+            })
+            .collect();
+        let trees: Vec<_> = targets.iter().map(|(t, d)| (&**t, &**d)).collect();
+        lifetime::stop_trees(&trees, KILL_GRACE);
     }
 
     pub fn is_running(&self, id: &str) -> bool {
@@ -561,48 +578,6 @@ pub(crate) fn new_process_group(command: &mut Command) {
         command.creation_flags(0x0800_0000 | 0x0000_0200);
     }
 }
-
-/// Stops the process `pid` and its descendants.
-#[cfg(unix)]
-pub(crate) fn kill_tree(pid: u32, done: Arc<AtomicBool>) {
-    let group = -(pid as i32);
-    // SAFETY: `kill` only sends a signal; a group that no longer exists is an error code.
-    unsafe {
-        libc::kill(group, libc::SIGTERM);
-    }
-    let _ = std::thread::Builder::new()
-        .name("process-killer".into())
-        .spawn(move || {
-            let deadline = Instant::now() + KILL_GRACE;
-            while Instant::now() < deadline {
-                if done.load(Ordering::SeqCst) {
-                    // The leader ended: its children may still run (they keep the group).
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            // SAFETY: as above.
-            unsafe {
-                libc::kill(group, libc::SIGKILL);
-            }
-        });
-}
-
-/// Stops the process `pid` and its descendants (`taskkill /T /F`).
-#[cfg(windows)]
-pub(crate) fn kill_tree(pid: u32, _done: Arc<AtomicBool>) {
-    use std::os::windows::process::CommandExt;
-    let _ = Command::new("taskkill")
-        .args(["/PID", &pid.to_string(), "/T", "/F"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(0x0800_0000)
-        .status();
-}
-
-#[cfg(not(any(unix, windows)))]
-fn kill_tree(_pid: u32, _done: Arc<AtomicBool>) {}
 
 /// Program to start. On Windows, `npm`, `pnpm`, `yarn` or `ng` are `.cmd` scripts that
 /// `CreateProcess` does not find by name: the `PATH` is searched with the `PATHEXT` extensions.

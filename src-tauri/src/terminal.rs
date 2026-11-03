@@ -1,5 +1,7 @@
 //! Integrated terminal: shells in pseudo-terminals (`portable-pty`: ConPTY on Windows, Unix PTYs
-//! elsewhere), owned by a main tab of the UI (ADR 0009) and killed with it.
+//! elsewhere), owned by a main tab of the UI (ADR 0009) and killed with it, with everything they
+//! run (the shell's jobs: its whole session on Unix, its job object on Windows), and when Baku
+//! ends (`baku_core::process::lifetime`).
 //!
 //! Each terminal has three threads, so nothing blocks the UI or the async runtime:
 //! - a reader, which reads the PTY output;
@@ -12,14 +14,15 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use baku_core::process::lifetime::{self, Tree};
 use baku_core::shells::Shell;
 use baku_core::{Error, ErrorCode};
-use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use tauri::{Emitter, State};
 
@@ -31,6 +34,8 @@ const FLUSH_EVERY: Duration = Duration::from_millis(16);
 const FLUSH_BYTES: usize = 32 * 1024;
 /// After the shell exits, output still read during this delay comes before the exit event.
 const DRAIN_AFTER_EXIT: Duration = Duration::from_millis(60);
+/// Between the hang-up of a killed terminal's session and the `SIGKILL` of what is left.
+const KILL_GRACE: Duration = Duration::from_millis(500);
 
 /// Event sent to the UI: output (text, UTF-8 sequences never cut) or exit of the shell.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -45,7 +50,11 @@ struct Session {
     tab_id: String,
     input: Sender<Vec<u8>>,
     master: Box<dyn MasterPty + Send>,
-    killer: Box<dyn ChildKiller + Send + Sync>,
+    tree: Arc<Tree>,
+    /// Set by `kill`: the waiter then kills what the shell left.
+    killed: Arc<AtomicBool>,
+    /// Set by the waiter once the shell has exited.
+    done: Arc<AtomicBool>,
 }
 
 /// Running terminals, by id (Tauri state).
@@ -130,7 +139,17 @@ impl Terminals {
         })?;
         // The child has its own handle: closing ours lets the reader see the end of the output.
         drop(pair.slave);
-        let killer = child.clone_killer();
+        #[cfg(unix)]
+        let tty = pair.master.tty_name();
+        #[cfg(not(unix))]
+        let tty: Option<std::path::PathBuf> = None;
+        let Some(pid) = child.process_id() else {
+            let _ = child.kill();
+            return Err(internal("shell without a process id"));
+        };
+        let tree = Arc::new(lifetime::adopt_terminal(pid, tty.as_deref()));
+        let killed = Arc::new(AtomicBool::new(false));
+        let done = Arc::new(AtomicBool::new(false));
         let mut reader = pair.master.try_clone_reader().map_err(internal)?;
         let mut writer = pair.master.take_writer().map_err(internal)?;
 
@@ -175,13 +194,21 @@ impl Terminals {
                 tab_id: tab_id.to_owned(),
                 input,
                 master: pair.master,
-                killer,
+                tree: tree.clone(),
+                killed: killed.clone(),
+                done: done.clone(),
             },
         );
         let sessions = self.sessions.clone();
         let waited = id.clone();
         spawn_thread("terminal-waiter", move || {
             let code = child.wait().ok().map(|status| status.exit_code());
+            done.store(true, Ordering::SeqCst);
+            // Killed: its jobs go with it. Ended by itself (`exit`): what it left is released.
+            if killed.load(Ordering::SeqCst) {
+                tree.kill();
+            }
+            tree.release();
             // Closes the PTY (on Windows, the reader only ends once ConPTY is closed).
             let session = sessions
                 .lock()
@@ -211,12 +238,21 @@ impl Terminals {
         }
     }
 
-    /// Kills a terminal; nothing happens if it already ended.
+    /// Kills a terminal and what runs in it (hang-up, then `SIGKILL` after [`KILL_GRACE`], off
+    /// the caller's thread); nothing happens if it already ended.
     pub fn kill(&self, id: &str) {
         let session = self.sessions().remove(id);
-        if let Some(mut session) = session {
-            let _ = session.killer.kill();
+        if let Some(session) = session {
+            let _ = std::thread::Builder::new()
+                .name("terminal-killer".into())
+                .spawn(move || stop(&[session]));
         }
+    }
+
+    /// Kills every terminal (Baku exits); returns once they are gone.
+    pub fn kill_all(&self) {
+        let sessions: Vec<Session> = self.sessions().drain().map(|(_, s)| s).collect();
+        stop(&sessions);
     }
 
     /// Kills every terminal of a main tab (the tab was closed).
@@ -231,6 +267,16 @@ impl Terminals {
             self.kill(&id);
         }
     }
+}
+
+/// Stops the trees of `sessions` together; their PTYs close afterwards (on Unix, closing first
+/// would detach the processes from the terminal they are found by).
+fn stop(sessions: &[Session]) {
+    for session in sessions {
+        session.killed.store(true, Ordering::SeqCst);
+    }
+    let trees: Vec<_> = sessions.iter().map(|s| (&*s.tree, &*s.done)).collect();
+    lifetime::stop_trees(&trees, KILL_GRACE);
 }
 
 fn size(cols: u16, rows: u16) -> PtySize {
@@ -536,5 +582,81 @@ mod tests {
             TerminalEvent::Exit { .. }
         ) {}
         assert!(terminals.write(&id, "x").is_err());
+    }
+
+    /// Running, zombies excluded.
+    #[cfg(unix)]
+    fn alive(pid: &str) -> bool {
+        match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+            Ok(stat) => stat
+                .rsplit(") ")
+                .next()
+                .is_some_and(|r| !r.starts_with('Z')),
+            Err(_) if cfg!(target_os = "linux") => false,
+            Err(_) => std::process::Command::new("kill")
+                .args(["-0", pid])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success()),
+        }
+    }
+
+    /// A shell whose job runs in its own process group (job control) and ignores the hang-up,
+    /// as `nohup npm start &` would: killing the terminal, or every terminal when Baku exits,
+    /// still ends it (issue #59). Returns the pids of the shell and of its job.
+    #[cfg(unix)]
+    fn stubborn_shell(terminals: &Terminals, tab: &str, dir: &Path) -> Vec<String> {
+        let file = dir.join(format!("{tab}.pids"));
+        let shell = Shell {
+            id: "sh".into(),
+            name: "sh".into(),
+            program: "/bin/sh".into(),
+            args: vec![
+                "-c".into(),
+                format!(
+                    "set -m; trap '' HUP; sleep 600 & echo \"$$ $!\" > '{}'; wait",
+                    file.display()
+                ),
+            ],
+            kind: baku_core::shells::ShellKind::Sh,
+            is_default: true,
+        };
+        terminals.spawn(tab, &shell, "/", 80, 24, |_| {}).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let text = std::fs::read_to_string(&file).unwrap_or_default();
+            if text.ends_with('\n') {
+                return text.split_whitespace().map(str::to_owned).collect();
+            }
+            assert!(Instant::now() < deadline, "no pids");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[cfg(unix)]
+    fn assert_gone(pids: &[String]) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pids.iter().any(|p| alive(p)) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!pids.iter().any(|p| alive(p)), "still running: {pids:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_killed_terminal_takes_its_jobs_down() {
+        let dir = tempfile::tempdir().unwrap();
+        let terminals = Terminals::default();
+        let pids = stubborn_shell(&terminals, "tab-3", dir.path());
+        assert!(pids.iter().all(|p| alive(p)));
+        terminals.kill_tab("tab-3");
+        assert_gone(&pids);
+        // Baku exits: every terminal at once, `kill_all` returns once they are gone.
+        let first = stubborn_shell(&terminals, "tab-4", dir.path());
+        let second = stubborn_shell(&terminals, "tab-5", dir.path());
+        let started = Instant::now();
+        terminals.kill_all();
+        assert!(started.elapsed() < Duration::from_secs(3));
+        assert_gone(&[first, second].concat());
     }
 }
