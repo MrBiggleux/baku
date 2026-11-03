@@ -159,9 +159,16 @@ next to an API) joins the workspace of a tab.
   to its own root. A move or paste between two roots is refused (`onDiskAll`).
   The rejected alternative, a `{ rootId, path }` object everywhere, would have changed every
   store key, memoised row prop and engine event for the same result.
-- **Explorer**: Solution view, the attached folders after the solution's nodes (key `d:@<id>`,
-  kind `attached`, icon `folder-shared`); Files view, one root per folder when some are
-  attached (`root:` for the workspace folder, then the attached ones).
+- **Explorer**: the attached folders are roots of both views, in their order (key `d:@<id>`,
+  kind `attached`, icon `folder-shared`, depth 0; issue #66, as Rider): after the solution row
+  in the Solution view (shown when the solution is collapsed too), after the workspace folder in
+  the Files view (`root:`). Their keys are the same in both views, so expanded folders and
+  "reveal" (`revealInExplorer`, no `sln:` to open) carry over.
+- **Empty area of the explorer** (issue #66, `components/explorer/emptyMenu.tsx`): a right click
+  below the rows, or Shift+F10 / the Menu key with no selection (Escape clears it), opens the
+  menu of the view: Solution view, Add (the solution's `addEntries` of `rowMenu.tsx`), Attach
+  folder, Open in the Files view, Collapse all, sort order, Refresh; Files view, New file,
+  pattern, New folder, Paste at the root, Attach folder, Refresh.
 - **Watcher**: one engine watcher per root; an attached folder is watched with the key
   `<tab id>@<folder id>` (no change in `src-tauri/src/watch.rs`), its batches prefixed by
   `store/fsWatch.ts`.

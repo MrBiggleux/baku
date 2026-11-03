@@ -68,6 +68,9 @@ export const explorer = {
     copyRelativePath: 'Copier le chemin relatif',
     copyName: 'Copier le nom',
     properties: 'Propriétés',
+    /** Empty area of the explorer (issue #66). */
+    openFilesView: 'Ouvrir dans la vue Fichiers',
+    sortAsFile: 'Ordre du fichier de solution',
   },
   /** Name of a new folder, renamed at once in the tree. */
   newFolderName: 'NouveauDossier',

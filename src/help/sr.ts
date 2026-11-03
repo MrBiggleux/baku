@@ -165,7 +165,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            'U prikazu **Rešenje** priključene fascikle dolaze posle projekata, sa sopstvenom ikonom; u prikazu **Fajlovi** svaka fascikla je koren, fascikla radnog prostora prva.',
+            'Svaka priključena fascikla je **koren** istraživača, sa sopstvenom ikonom, redosledom priključivanja: pored rešenja u prikazu **Rešenje**, pored fascikle radnog prostora u prikazu **Fajlovi**. Svaka čuva svoje proširene fascikle, a otkrivanje nekog njenog fajla je proširuje.',
             'Sve tamo radi kao i drugde: otvaranje i čuvanje fajlova (opis kartice daje ime fascikle), praćenje diska, [pretraga](#search) (rezultati posle onih iz radnog prostora, ili ograničena na fasciklu sa **Pretraži fasciklu**), npm skripte njenih `package.json` fajlova u [zadacima](#tasks), **Otvori u terminalu**, linkovi pregleda Markdown-a.',
             '**Preimenuj oznaku** ({key:renameFile}) menja prikazano ime, ne ime fascikle; **Odvoji fasciklu** je uklanja iz radnog prostora bez brisanja bilo čega sa diska.',
           ],
@@ -185,7 +185,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Desni klik: napravi, preimenuj, premesti' },
         {
           type: 'p',
-          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. U prikazu **Fajlovi**, desni klik na prazan prostor deluje na koren.',
+          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. Desni klik na **prazan prostor** ispod redova (ili **Shift+F10** kada nijedan red nije izabran: **Escape** uklanja izbor) otvara meni prikaza. Prikaz **Rešenje**: **Dodaj** (novi projekat, postojeći projekat, fascikla rešenja), **Priključi fasciklu…**, **Otvori u prikazu Fajlovi**, **Skupi sve**, redosled sortiranja, **Osveži**. Prikaz **Fajlovi**: **Novi fajl…**, **Nova fascikla**, **Nalepi** u koren, **Priključi fasciklu…**, **Osveži**.',
         },
         {
           type: 'list',

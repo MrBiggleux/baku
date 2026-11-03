@@ -2054,6 +2054,49 @@ scenarios.indentation = async () => {
   await page.close();
 };
 
+// Attached folders as roots next to the solution (issue #66): the Solution view with the
+// solution and the attached Angular back-office side by side, then the Files view.
+scenarios['attached-roots'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('contoso-ui').click();
+  await item('src').last().click();
+  await item('app').click();
+  await page.waitForTimeout(400);
+  await shot(page, 'attached-roots-solution-dark');
+  await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'attached-roots-files-dark');
+  await page.close();
+};
+
+// Menu of the empty area of the explorer (issue #66): Solution view with its "Add" submenu,
+// then the Files view.
+scenarios['explorer-empty-menu'] = async () => {
+  for (const view of ['solution', 'files']) {
+    const page = await session('dark');
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    if (view === 'files') {
+      await page.getByRole('radio', { name: 'Fichiers', exact: true }).click();
+      await page.waitForTimeout(300);
+    }
+    const tree = page.getByRole('tree');
+    const box = await tree.boundingBox();
+    await page.mouse.click(box.x + 120, box.y + box.height - 80, { button: 'right' });
+    await page.waitForTimeout(300);
+    if (view === 'solution') {
+      await page.getByRole('menuitem', { name: 'Ajouter', exact: true }).hover();
+      await page.waitForTimeout(400);
+    }
+    await shot(page, `explorer-empty-menu-${view}-dark`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

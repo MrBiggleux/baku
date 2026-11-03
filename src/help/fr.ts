@@ -167,7 +167,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            'Dans la vue **Solution**, les dossiers attachés suivent les projets, avec leur propre icône ; dans la vue **Fichiers**, chaque dossier est une racine, celui de l’espace de travail en premier.',
+            'Chaque dossier attaché est une **racine** de l’explorateur, avec sa propre icône, dans l’ordre où il a été attaché : à côté de la solution dans la vue **Solution**, à côté du dossier de l’espace de travail dans la vue **Fichiers**. Chacun garde ses dossiers dépliés, et révéler un de ses fichiers le déplie.',
             'Tout y fonctionne comme ailleurs : ouvrir et enregistrer les fichiers (l’infobulle d’un onglet donne le nom du dossier), suivi du disque, [recherche](#search) (résultats après ceux de l’espace de travail, ou limitée au dossier par **Rechercher dans le dossier**), scripts npm de ses `package.json` dans les [tâches](#tasks), **Ouvrir dans le terminal**, liens de l’aperçu Markdown.',
             '**Renommer l’étiquette** ({key:renameFile}) change le nom affiché, pas celui du dossier ; **Détacher le dossier** le retire de l’espace de travail sans rien supprimer sur le disque.',
           ],
@@ -187,7 +187,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Clic droit : créer, renommer, déplacer' },
         {
           type: 'p',
-          text: 'Un **clic droit** sur une ligne (ou la touche **Menu**, ou **Maj+F10**) ouvre ses actions, selon ce qu’elle est : solution, projet, dossier, fichier ou dépendance. Dans la vue **Fichiers**, un clic droit sur la zone vide agit à la racine.',
+          text: 'Un **clic droit** sur une ligne (ou la touche **Menu**, ou **Maj+F10**) ouvre ses actions, selon ce qu’elle est : solution, projet, dossier, fichier ou dépendance. Un clic droit sur la **zone vide** sous les lignes (ou **Maj+F10** sans ligne sélectionnée : **Échap** retire la sélection) ouvre le menu de la vue. Vue **Solution** : **Ajouter** (nouveau projet, projet existant, dossier de solution), **Attacher un dossier…**, **Ouvrir dans la vue Fichiers**, **Tout replier**, ordre de tri, **Actualiser**. Vue **Fichiers** : **Nouveau fichier…**, **Nouveau dossier**, **Coller** à la racine, **Attacher un dossier…**, **Actualiser**.',
         },
         {
           type: 'list',

@@ -94,7 +94,7 @@ function buildEntries(
 }
 
 /** "Add" submenu of the solution and of its folders (issue #34): projects, folders, items. */
-function addEntries(tabId: string, t: Translate, folder: string): MenuItem {
+export function addEntries(tabId: string, t: Translate, folder: string): MenuItem {
   const open = useProjectDialogs.getState().openSolution;
   return {
     label: t('dotnet.solution.menu.add'),

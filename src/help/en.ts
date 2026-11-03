@@ -166,7 +166,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            'In the **Solution** view, attached folders come after the projects, with their own icon; in the **Files** view, each folder is a root, the workspace folder first.',
+            'Each attached folder is a **root** of the explorer, with its own icon, in the order of attachment: next to the solution in the **Solution** view, next to the workspace folder in the **Files** view. Each keeps its expanded folders, and revealing one of its files expands it.',
             'Everything works there as elsewhere: opening and saving files (the tooltip of a tab gives the folder name), disk sync, [search](#search) (results after those of the workspace, or limited to the folder with **Find in folder**), npm scripts of its `package.json` files in the [tasks](#tasks), **Open in terminal**, links of the Markdown preview.',
             '**Rename label** ({key:renameFile}) changes the name shown, not the folder’s; **Detach folder** removes it from the workspace without deleting anything on disk.',
           ],
@@ -186,7 +186,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Right click: create, rename, move' },
         {
           type: 'p',
-          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. In the **Files** view, a right click on the empty area acts on the root.',
+          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. A right click on the **empty area** below the rows (or **Shift+F10** with no row selected: **Escape** clears the selection) opens the menu of the view. **Solution** view: **Add** (new project, existing project, solution folder), **Attach folder…**, **Open in the Files view**, **Collapse all**, sort order, **Refresh**. **Files** view: **New file…**, **New folder**, **Paste** at the root, **Attach folder…**, **Refresh**.',
         },
         {
           type: 'list',

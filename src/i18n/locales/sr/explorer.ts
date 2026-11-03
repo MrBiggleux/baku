@@ -70,6 +70,8 @@ export const explorer: Messages['explorer'] = {
     copyRelativePath: 'Kopiraj relativnu putanju',
     copyName: 'Kopiraj ime',
     properties: 'Svojstva',
+    openFilesView: 'Otvori u prikazu Fajlovi',
+    sortAsFile: 'Redosled iz fajla rešenja',
   },
   newFolderName: 'NovaFascikla',
   renameLabel: 'Novo ime za {name}',

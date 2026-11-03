@@ -20,7 +20,8 @@ export type RowKind =
   | 'project'
   // Root of the Files view when folders are attached (issue #38): the workspace folder…
   | 'root'
-  // …and an attached folder (Solution view: under the projects; Files view: after the root).
+  // …and an attached folder: a root of both views, after the solution or the workspace folder
+  // (issue #66, as Rider's "Attach Existing Folder").
   | 'attached'
   | 'folder'
   | 'file'
@@ -426,9 +427,9 @@ export function explorerRows(
     const nodes =
       sort === 'name' ? sortSolutionNodes(workspace.solution.nodes) : workspace.solution.nodes;
     solutionRows(nodes, 1, '', dirs, expanded, out, deps, nest);
-    // Attached folders come after what the solution file holds, as in Rider.
-    attachedRows(workspace, 1, dirs, expanded, out, nest);
   }
+  // Attached folders are roots next to the solution, as in Rider (issue #66).
+  attachedRows(workspace, 0, dirs, expanded, out, nest);
   return out;
 }
 
