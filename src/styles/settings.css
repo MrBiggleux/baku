@@ -401,3 +401,31 @@
 .key-recorder:focus-visible {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+
+/* Settings › Editor (issue #63): rulers field, language of the overrides and its rows. */
+.rulers-setting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.rulers-input {
+  width: 200px;
+}
+.rulers-input.invalid {
+  border-color: var(--error);
+}
+.rulers-error {
+  font-size: 12px;
+  color: var(--error);
+}
+.indent-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.indent-override {
+  margin-left: 14px;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}

@@ -57,6 +57,7 @@ import type {
   TestCommand,
   TestRunReport,
   TestRunRequest,
+  TextEncoding,
   TextFile,
   ToolStatus,
   UpdateInfo,
@@ -156,8 +157,11 @@ export interface Backend {
    * content is `invalid-data`.
    */
   readFile(root: string, path: string): Promise<TextFile>;
-  /** Saves a text file of the workspace (atomic write, encoding of the existing file kept). */
-  writeFile(root: string, path: string, text: string): Promise<void>;
+  /**
+   * Saves a text file of the workspace (atomic write); the encoding of the existing file is kept,
+   * unless `encoding` is given (issue #63: "Save with encoding", `.editorconfig` `charset`).
+   */
+  writeFile(root: string, path: string, text: string, encoding?: TextEncoding): Promise<void>;
 
   /* File operations of the explorer (issue #31): paths relative to `root`, `/` separators,
      refused outside it (`outside-workspace`). The file watcher reports the changes. */

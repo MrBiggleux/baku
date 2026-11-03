@@ -4,6 +4,21 @@
 // engines (`lib/backend/tauri.ts`, `demo.ts`) may import it (ENGINE_DEPENDENCIES, vite.config.ts).
 import type { MessageKey, Translate } from './index';
 
+/**
+ * `198.18.0.12 benchmark; 10.1.2.3 private` (detail of a `blocked` error, bestiaire-net) →
+ * addresses and categories. Same format as `parseBlockedAddresses` of @bestiaire/connectors,
+ * repeated here because this module may only import types (see above).
+ */
+function blockedAddresses(detail: string): { ip: string; category: string }[] {
+  const entries = detail.split('; ').map((entry) => entry.split(' '));
+  // An address has dots (IPv4) or colons (IPv6), a category is a kebab-case code.
+  const valid = ([ip, category]: string[]) =>
+    /^[0-9a-f.:]+$/i.test(ip ?? '') && /[.:]/.test(ip) && /^[a-z-]+$/.test(category ?? '');
+  return entries.every((parts) => parts.length === 2 && valid(parts))
+    ? entries.map(([ip, category]) => ({ ip, category }))
+    : [];
+}
+
 /** Structured error returned by the engine (`baku_core::Error`, crates/baku-core/src/error.rs). */
 export interface EngineError {
   code: string;
@@ -30,6 +45,22 @@ export function describeError(error: unknown, t: Translate): string {
       translated(`errors.${error.code}`, { subject: error.subject ?? '' }) ||
       t('errors.unknown', { subject: error.code });
     if (!error.detail || error.detail === text) return text;
+    // Refused addresses: each with what it is (a corporate proxy's range…), not the raw detail.
+    const refused = error.code === 'blocked' ? blockedAddresses(error.detail) : [];
+    if (refused.length) {
+      const addresses = refused
+        .map(({ ip, category }) => {
+          const kind =
+            translated(`errors.blockedCategory.${category}`) ??
+            translated('errors.blockedCategory.reserved');
+          return kind ? `${ip} (${kind})` : ip;
+        })
+        .join(', ');
+      return t('errors.withDetail', {
+        message: text,
+        detail: t('errors.blockedAddresses', { addresses }),
+      });
+    }
     return t('errors.withDetail', { message: text, detail: error.detail });
   }
   if (error instanceof Error) return error.message;

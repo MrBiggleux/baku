@@ -113,7 +113,8 @@ export const tauriBackend: Backend = {
   openUrl: (url) => openUrl(url),
   startSearch,
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
-  writeFile: (root, path, text) => invoke<void>('files_write', { root, path, text }),
+  writeFile: (root, path, text, encoding) =>
+    invoke<void>('files_write', { root, path, text, encoding: encoding ?? null }),
   // File operations of the explorer (`commands.rs`, issue #31).
   createFile: (root, path, text) => invoke<void>('files_create', { root, path, text }),
   createFolder: (root, path) => invoke<void>('files_create_dir', { root, path }),

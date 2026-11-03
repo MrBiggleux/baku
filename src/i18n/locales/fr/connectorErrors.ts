@@ -10,8 +10,7 @@ export const connectorErrors = {
     'Cette opération ({subject}) n’est pas encore prise en charge par le kit du Bestiaire.',
   notConfigurable: 'Cette intégration n’a pas de réglages ({subject}).',
   invalidInput: 'Valeur manquante ou invalide : {subject}.',
-  noSite:
-    'Aucun site ni compte configuré pour {subject} : ajoutez-en un dans Réglages › Intégrations.',
+  noSite: 'Aucun site ni compte configuré pour {subject} : ajoutez-en un dans Réglages › Plug-ins.',
   unknownSite: 'Site ou compte inconnu : {subject}.',
   siteNotConfigured: 'Ce site n’est pas configuré : {subject}.',
   duplicateSite: 'Deux sites ont le même identifiant : {subject}.',
@@ -34,6 +33,17 @@ export const connectorErrors = {
   invalidUrl: 'Adresse invalide : {subject}.',
   blocked:
     'Adresse locale ou privée refusée ({subject}) : pour un serveur du réseau local, cochez « Réseau local » dans ses réglages.',
+  /** Categories of `blocked` addresses (`parseBlockedAddresses` of @bestiaire/connectors). */
+  blockedCategory: {
+    loopback: 'cet ordinateur',
+    private: 'réseau privé',
+    'link-local': 'lien local ou métadonnées d’un hébergeur cloud',
+    shared: 'plage partagée, souvent utilisée par les VPN et proxys d’entreprise',
+    benchmark: 'plage de test, souvent utilisée par le DNS des proxys d’entreprise',
+    'unique-local': 'réseau privé IPv6',
+    reserved: 'adresse réservée',
+  },
+  blockedAddresses: 'adresse obtenue : {addresses}',
   tokenRejected: 'Identifiants refusés par {subject}.',
   forbidden: 'Accès refusé par {subject}.',
   notFound: 'Adresse ou ressource introuvable sur {subject}.',

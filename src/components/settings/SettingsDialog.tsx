@@ -2,11 +2,12 @@
 // `src/components/dialogs/SettingsDialog.tsx`; differences: English comments, IDE sections
 // (general with workspace tabs, appearance, accessibility from Makeneko 08ae795, about), theme
 // previews showing code colours (`--syn-*`) instead of a commit graph, keymap section (issue #28,
-// KeymapSettings.tsx).
+// KeymapSettings.tsx), editor section (issue #63, EditorSettings.tsx).
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Accessibility,
   Check,
+  Code2,
   Info,
   Keyboard,
   Monitor,
@@ -45,6 +46,7 @@ import {
 import { useSettingsDialog, type SettingsSection } from '../../store/settingsDialog';
 import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
+import { EditorSettings } from './EditorSettings';
 import { KeymapSettings } from './KeymapSettings';
 import { LogSettings } from './LogSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
@@ -59,6 +61,7 @@ const AiSettings = lazy(() => import('../ai/aiEntry').then((m) => ({ default: m.
 const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'general', icon: <SlidersHorizontal size={16} /> },
   { id: 'appearance', icon: <Palette size={16} /> },
+  { id: 'editor', icon: <Code2 size={16} /> },
   { id: 'keymap', icon: <Keyboard size={16} /> },
   { id: 'accessibility', icon: <Accessibility size={16} /> },
   { id: 'plugins', icon: <Puzzle size={16} /> },
@@ -112,6 +115,7 @@ export default function SettingsDialog() {
             >
               {section === 'general' && <General />}
               {section === 'appearance' && <Appearance />}
+              {section === 'editor' && <EditorSettings />}
               {section === 'keymap' && <KeymapSettings />}
               {section === 'accessibility' && <AccessibilitySection />}
               {section === 'plugins' && <PluginsSettings />}
@@ -160,7 +164,6 @@ function General() {
   const t = useT();
   const workspaceTabs = useSettings((s) => s.workspaceTabs);
   const fileNesting = useSettings((s) => s.fileNesting);
-  const formatOnSave = useSettings((s) => s.formatOnSave);
   return (
     <div className="settings-section">
       <Setting title={t('settings.language')} desc={t('settings.languageDesc')}>
@@ -179,17 +182,6 @@ function General() {
           label={t('explorer.nesting.label')}
           on={fileNesting}
           onChange={(on) => useSettings.getState().set({ fileNesting: on })}
-        />
-      </Setting>
-      <h3>{t('editor.settings.group')}</h3>
-      <Setting
-        title={t('editor.settings.formatOnSave')}
-        desc={t('editor.settings.formatOnSaveDesc')}
-      >
-        <Switch
-          label={t('editor.settings.formatOnSave')}
-          on={formatOnSave}
-          onChange={(on) => useSettings.getState().set({ formatOnSave: on })}
         />
       </Setting>
       <h3>{t('dock.panels.terminal')}</h3>

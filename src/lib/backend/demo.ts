@@ -5,7 +5,7 @@
  * Internal state is never exposed: every method returns a copy (structuredClone), so that
  * React sees new objects and the UI cannot modify the state by mistake.
  */
-import type { AppInfo, AttachedFolder } from '../types';
+import type { AppInfo, AttachedFolder, TextEncoding } from '../types';
 import { DEMO_ATTACHED, DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import { generatedSolution } from './demoGenerated';
 import { demoTerminal } from './demoTerminal';
@@ -24,6 +24,7 @@ import { demoProcess } from './demoProcess';
 import { demoLogs } from './demoLogs';
 import { demoLogSources } from './demoLogSources';
 import { demoNetfx } from './demoNetfx';
+import { NETFX_ROOT } from './demoNetfxData';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
 import { demoAngular } from './demoAngular';
@@ -89,6 +90,20 @@ function demoAttached(): Record<string, AttachedFolder[]> {
     // Storage unavailable (tests, private mode): the defaults.
   }
   return { ...DEMO_ATTACHED, ...saved };
+}
+
+/** Encodings chosen by "Save with encoding" (issue #63), by root and path. */
+const encodings = new Map<string, TextEncoding>();
+
+/**
+ * Encoding of a demo file: the one it was saved with, else UTF-8, except the C# sources of the
+ * legacy .NET Framework solution, written by an older Visual Studio (UTF-8 with a BOM).
+ */
+function demoEncoding(root: string, path: string): TextEncoding {
+  return (
+    encodings.get(`${root}\n${path}`) ??
+    (root === NETFX_ROOT && path.endsWith('.cs') ? 'utf8-bom' : 'utf8')
+  );
 }
 
 export const demoBackend: Backend = {
@@ -187,12 +202,13 @@ export const demoBackend: Backend = {
     if (path.endsWith('.dll')) throw { code: 'invalid-data', subject: path, detail: 'binary file' };
     const text = await demoContent(root, path);
     if (text === undefined) throw { code: 'not-found', subject: path };
-    return { text, encoding: 'utf8' };
+    return { text, encoding: demoEncoding(root, path) };
   },
-  writeFile: async (root, path, text) => {
+  writeFile: async (root, path, text, encoding) => {
     checkInside(path);
     if (!isFile(root, path)) throw { code: 'not-found', subject: path };
     setContent(root, path, text);
+    if (encoding) encodings.set(`${root}\n${path}`, encoding);
     // As on a real disk, the watcher reports the save too.
     demoFilesChanged(root, [path]);
   },

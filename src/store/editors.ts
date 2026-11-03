@@ -2,6 +2,8 @@
 // lives in the Monaco models of the editor facade (src/editor/), never in this store: a
 // keystroke only writes here when the "modified" flag of a document changes.
 import { create } from 'zustand';
+import type { IndentSource } from '../lib/textRules';
+import type { TextEncoding } from '../lib/types';
 import { useWorkspace } from './workspace';
 
 /** An open document (a file of the workspace). */
@@ -230,6 +232,80 @@ export interface CursorStatus {
 export const useCursorStatus = create<{ status: CursorStatus | null }>()(() => ({
   status: null,
 }));
+
+/**
+ * Text format of the document shown by the active editor (issue #63): indentation, line ends and
+ * encoding, shown and changed by the status bar. Published when a document is shown and when
+ * one of them changes, never on a keystroke.
+ */
+export interface TextFormatStatus {
+  tabId: string;
+  path: string;
+  insertSpaces: boolean;
+  tabSize: number;
+  indentSize: number;
+  /** Where the indentation comes from; `detected`: guessed from the content; `manual`: chosen. */
+  source: IndentSource | 'detected' | 'manual';
+  eol: 'lf' | 'crlf';
+  /** Encoding of the file on disk. */
+  encoding: TextEncoding;
+  /** Encoding of the next save, when it differs (`.editorconfig` `charset`). */
+  saveEncoding?: TextEncoding;
+  /** `.editorconfig` sets the line ends: a save converts them. */
+  eolFromConfig?: 'lf' | 'crlf';
+  readOnly: boolean;
+}
+
+/** Text format of each main tab's shown document (each tab has its own editor view). */
+export const useTextFormat = create<{ tabs: Record<string, TextFormatStatus> }>()(() => ({
+  tabs: {},
+}));
+
+/** Publishes (or, `null`, forgets) the text format of a tab, written only when it changes. */
+export function setTextFormat(tabId: string, status: TextFormatStatus | null) {
+  const tabs = useTextFormat.getState().tabs;
+  const current = tabs[tabId];
+  if (!status) {
+    if (current) {
+      const { [tabId]: _gone, ...rest } = tabs;
+      useTextFormat.setState({ tabs: rest });
+    }
+    return;
+  }
+  if (
+    current &&
+    (Object.keys(status) as (keyof TextFormatStatus)[]).every((k) => status[k] === current[k]) &&
+    Object.keys(current).length === Object.keys(status).length
+  )
+    return;
+  useTextFormat.setState({ tabs: { ...tabs, [tabId]: status } });
+}
+
+/**
+ * What the status bar changes in a loaded document. The editor facade (src/editor/, loaded with
+ * the first editor) registers it: the status bar, in the start-up chunk, never imports Monaco.
+ */
+export interface TextFormatPort {
+  /** Indentation of the document (until it is closed): spaces or tabs, and their size. */
+  indentUsing(tabId: string, path: string, insertSpaces: boolean, size: number): void;
+  /** Indentation guessed again from the content. */
+  detectIndentation(tabId: string, path: string): void;
+  /** Leading whitespace of every line rewritten with spaces or tabs (one undo step). */
+  convertIndentation(tabId: string, path: string, toSpaces: boolean): void;
+  /** Line ends of the document (one undo step; the document becomes modified). */
+  setEol(tabId: string, path: string, eol: 'lf' | 'crlf'): void;
+  /** Saves the document now in this encoding. */
+  saveWithEncoding(tabId: string, path: string, encoding: TextEncoding): Promise<void>;
+}
+
+let textFormatPort: TextFormatPort | null = null;
+
+export const setTextFormatPort = (port: TextFormatPort) => {
+  textFormatPort = port;
+};
+
+/** The facade's port, once the editor is loaded (a status shown implies it). */
+export const getTextFormatPort = () => textFormatPort;
 
 // A closed main tab forgets its editors (the editor facade disposes their models).
 useWorkspace.subscribe((state) => {

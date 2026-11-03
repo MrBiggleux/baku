@@ -3,7 +3,7 @@
 // `src/components/Menu.tsx`, whose submenus, separators, titles and shortcuts it keeps);
 // differences: English comments, Gitsune class names (`menu-label`, `menu-shortcut`), named
 // shortcuts shown for the system, separators and titles hidden from screen readers' entries,
-// `tip` of an entry (a disabled entry with a tip stays focusable).
+// `tip` of an entry (a disabled entry with a tip stays focusable), opening above an element.
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
@@ -42,9 +42,11 @@ export function ContextMenu() {
   useLayoutEffect(() => {
     if (!menu || !ref.current) return;
     const { width, height } = ref.current.getBoundingClientRect();
+    // Above: the laid-out height, not the one of the opening animation (scaled down).
+    const y = menu.above ? menu.y - ref.current.offsetHeight : menu.y;
     setPosition({
       x: Math.max(4, Math.min(menu.x, window.innerWidth - width - 6)),
-      y: Math.max(4, Math.min(menu.y, window.innerHeight - height - 6)),
+      y: Math.max(4, Math.min(y, window.innerHeight - height - 6)),
     });
   }, [menu]);
 

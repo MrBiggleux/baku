@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { useSettings } from '../store/settings';
 import { describeError, LANGUAGES, t, translate, type Translate } from './index';
+import { BLOCKED_CATEGORIES } from '@bestiaire/connectors';
 import { fr } from './locales/fr';
 
 /** Every key of a translation object (leaves: texts and plurals). */
@@ -93,6 +94,27 @@ describe('i18n', () => {
     expect(describeError('text', t)).toBe('text');
     useSettings.setState({ language: 'en' });
     expect(describeError({ code: 'permission-denied' }, t)).toBe('Access denied by the system.');
+  });
+
+  it('refused addresses: each with its category, in every language', () => {
+    const detail = '198.18.0.12 benchmark; 10.1.2.3 private';
+    expect(describeError({ code: 'blocked', subject: 'Clarivate', detail }, t)).toBe(
+      'Adresse locale ou privée refusée (Clarivate) : pour un serveur du réseau local, cochez ' +
+        '« Réseau local » dans ses réglages. (adresse obtenue : 198.18.0.12 (plage de test, ' +
+        'souvent utilisée par le DNS des proxys d’entreprise), 10.1.2.3 (réseau privé))',
+    );
+    // Old-format detail (a cause chain): shown as it is.
+    expect(describeError({ code: 'blocked', subject: 'x', detail: 'dns error' }, t)).toContain(
+      '(dns error)',
+    );
+    for (const language of LANGUAGES) {
+      useSettings.setState({ language: language.code });
+      for (const category of BLOCKED_CATEGORIES)
+        expect(
+          describeError({ code: 'blocked', subject: 'h', detail: `10.0.0.1 ${category}` }, t),
+          `${language.code}: ${category}`,
+        ).not.toMatch(/errors\.|\{/);
+    }
   });
 
   it('an unknown key does not compile', () => {

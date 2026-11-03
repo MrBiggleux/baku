@@ -82,6 +82,7 @@ export const help: Messages['help'] = {
     formatDocument: 'Formatiraj dokument',
     formatSelection: 'Formatiraj izbor',
     searchEverywhere: 'Pretraži svuda',
+    toggleWhitespace: 'Prikaži razmake',
   },
   releases: {
     installed: 'Instalirana',

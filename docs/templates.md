@@ -179,8 +179,9 @@ Small cases need no dialog: `singleton`, `strategy`, `factory`, `builder`, `deco
 
 ## Tests
 
-- `src/lib/templates/engine.test.ts`: the engine, names, `.editorconfig`, project facts,
-  generation, manifests, registration sites and edits, loading of folders.
+- `src/lib/templates/engine.test.ts`: the engine, names, project facts, generation, manifests,
+  registration sites and edits, loading of folders; `src/lib/editorconfig.test.ts`: `.editorconfig`
+  (shared with the editor, issue #63).
 - `src/lib/templates/catalogue.test.ts`: every built-in manifest is valid and translated; every
   template, in every variant (defaults, each boolean flipped, each other choice), generates in a
   C# 12 / nullable / file-scoped context and a C# 9 / block / no-nullable / classes context; the

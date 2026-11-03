@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 
 use ignore::WalkBuilder;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{Error, ErrorCode};
 
@@ -94,8 +94,8 @@ pub const LARGE_FILE_BYTES: u64 = 5 * 1024 * 1024;
 /// Files larger than this are not opened at all (`ErrorCode::TooLarge`).
 pub const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
 
-/// Encoding of a text file, kept on save.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// Encoding of a text file, kept on save unless another one is asked for (issue #63).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Encoding {
     Utf8,
@@ -230,11 +230,24 @@ pub fn read_text(root: &Path, relative: &str) -> Result<TextFile, Error> {
 /// encoding and byte order mark of the existing file are kept (UTF-8 for a new file), as
 /// are its permissions.
 pub fn write_text(root: &Path, relative: &str, text: &str) -> Result<(), Error> {
+    write_text_as(root, relative, text, None)
+}
+
+/// [`write_text`] in the given encoding (the editor's "Save with encoding", the `charset` of
+/// `.editorconfig`, issue #63); `None` keeps the one of the existing file.
+pub fn write_text_as(
+    root: &Path,
+    relative: &str,
+    text: &str,
+    encoding: Option<Encoding>,
+) -> Result<(), Error> {
     let path = resolve_inside(root, relative)?;
-    let encoding = std::fs::read(&path)
-        .ok()
-        .and_then(|bytes| decode(&bytes).ok())
-        .map_or(Encoding::Utf8, |(_, encoding)| encoding);
+    let encoding = encoding.unwrap_or_else(|| {
+        std::fs::read(&path)
+            .ok()
+            .and_then(|bytes| decode(&bytes).ok())
+            .map_or(Encoding::Utf8, |(_, encoding)| encoding)
+    });
     let permissions = std::fs::metadata(&path).ok().map(|m| m.permissions());
 
     let dir = path
@@ -641,6 +654,27 @@ mod tests {
         assert_eq!(
             std::fs::read(root.join("a.txt")).unwrap(),
             [0xFF, 0xFE, b'O', 0, b'k', 0]
+        );
+    }
+
+    #[test]
+    fn writes_in_the_encoding_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join("a.cs"), "class A {}").unwrap();
+        write_text_as(root, "a.cs", "class A {}", Some(Encoding::Utf8Bom)).unwrap();
+        assert_eq!(
+            std::fs::read(root.join("a.cs")).unwrap(),
+            b"\xEF\xBB\xBFclass A {}"
+        );
+        assert_eq!(read_text(root, "a.cs").unwrap().encoding, Encoding::Utf8Bom);
+        // Back to plain UTF-8; then kept by a save without an encoding.
+        write_text_as(root, "a.cs", "é", Some(Encoding::Utf8)).unwrap();
+        write_text(root, "a.cs", "è").unwrap();
+        assert_eq!(std::fs::read(root.join("a.cs")).unwrap(), "è".as_bytes());
+        assert_eq!(
+            serde_json::from_str::<Encoding>("\"utf16be\"").unwrap(),
+            Encoding::Utf16be
         );
     }
 

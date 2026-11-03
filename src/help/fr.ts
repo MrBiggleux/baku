@@ -5,6 +5,7 @@ import { fr as logs } from './logs';
 import { fr as logSources } from './logSources';
 import { fr as resources } from './resources';
 import { fr as patterns } from './patterns';
+import { fr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -469,7 +470,7 @@ export const fr: HelpContent = {
             'Quand le serveur propose plusieurs variantes d’une action (Roslyn : « Introduce local », « Fix All » dans le document, le projet ou la solution), elles sont listées sous la forme « Action › Variante ».',
             'Une action qui modifie un seul fichier s’applique aussitôt (annuler la défait) ; une action qui en modifie plusieurs ouvre le même aperçu que le renommage, fichier par fichier, avant de s’appliquer. Après une extraction (TypeScript), le renommage du nouveau nom suit.',
             '**Mettre en forme le document** : {key:formatDocument} ; **la sélection** : {key:formatSelection} ; les deux sont dans le menu contextuel. Le serveur suit les réglages du projet (`.editorconfig` pour C#).',
-            '**Mise en forme à l’enregistrement** : **Réglages › Général › Éditeur** ({key:settings}), désactivée par défaut.',
+            '**Mise en forme à l’enregistrement** : **Réglages › Éditeur** ({key:settings}), désactivée par défaut ; espaces en fin de ligne et dernière fin de ligne : voir [Espaces et indentation](#whitespace).',
           ],
         },
         { type: 'h', text: 'Première utilisation' },
@@ -1004,6 +1005,7 @@ export const fr: HelpContent = {
     },
     integrations,
     patterns,
+    whitespace,
     logs,
     logSources,
     resources,

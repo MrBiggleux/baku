@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyEdits } from '../rename';
 import { angularFacts, csharpFacts, csharpVersion, typescriptValues } from './context';
-import { configDirs, styleFor } from './editorconfig';
 import { renderTemplate, testCondition, TemplateError } from './engine';
 import { applyStyle, checkParameters, generate, wrapNamespace } from './generate';
 import { ManifestError, validateManifest } from './manifest';
@@ -78,28 +77,6 @@ describe('names', () => {
     expect(identifierProblem('2Order')).toBe('invalid');
     expect(identifierProblem('class')).toBe('reserved');
     expect(identifierProblem(' ')).toBe('empty');
-  });
-});
-
-describe('.editorconfig', () => {
-  const files = [
-    {
-      dir: '',
-      text: 'root = true\n[*]\nindent_style = space\nindent_size = 4\n[*.{ts,json}]\nindent_size = 2\n',
-    },
-    { dir: 'src/Api', text: '[*.cs]\nindent_style = tab\nend_of_line = crlf\n' },
-    { dir: 'src', text: 'root = true\n[*.cs]\nindent_size = 3\n' },
-  ];
-  it('applies the nearest files, up to a root', () => {
-    expect(styleFor(files, 'src/Api/Orders/Order.cs', LF_STYLE)).toEqual({
-      indent: 'tab',
-      size: 3,
-      eol: '\r\n',
-      finalNewline: true,
-    });
-    expect(styleFor(files, 'web/app.ts', LF_STYLE).size).toBe(2);
-    expect(styleFor(files, 'src/app.ts', LF_STYLE).size).toBe(4);
-    expect(configDirs('src/Api/Orders')).toEqual(['src/Api/Orders', 'src/Api', 'src', '']);
   });
 });
 

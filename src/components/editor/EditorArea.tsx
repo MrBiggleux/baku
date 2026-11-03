@@ -34,7 +34,15 @@ import { absolutePath, closeDocuments, fileName } from '../../lib/editorActions'
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
 import { isHighContrast } from '../../lib/themes';
-import { useEditors, type EditorDoc, type EditorTabState } from '../../store/editors';
+import {
+  getTextFormatPort,
+  useEditors,
+  useTextFormat,
+  type EditorDoc,
+  type EditorTabState,
+  type TextFormatPort,
+  type TextFormatStatus,
+} from '../../store/editors';
 import { isLogPath, useLogView, type LogFileMode } from '../../store/logView';
 import { isMarkdownPath, useMarkdownView, type MarkdownMode } from '../../store/markdownView';
 import {
@@ -99,10 +107,24 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   const codeFont = useSettings((s) => s.codeFont);
   const fontSize = useSettings((s) => s.codeSize);
   const animations = useAnimations();
+  // Hidden symbols (issue #63).
+  const whitespace = useSettings((s) => s.whitespace);
+  const invisibleCharacters = useSettings((s) => s.invisibleCharacters);
+  const indentGuides = useSettings((s) => s.indentGuides);
+  const rulers = useSettings((s) => s.rulers);
   const options = useMemo(
     // `codeFont` is a dependency: `--font-code` changes with it (hooks/useTheme.ts).
-    () => ({ fontFamily: codeFontFamily(), fontSize, animations, codeFont }),
-    [codeFont, fontSize, animations],
+    () => ({
+      fontFamily: codeFontFamily(),
+      fontSize,
+      animations,
+      codeFont,
+      whitespace,
+      invisibleCharacters,
+      indentGuides,
+      rulers,
+    }),
+    [codeFont, fontSize, animations, whitespace, invisibleCharacters, indentGuides, rulers],
   );
 
   // One Monaco editor for the lifetime of the area (React tip: created in an effect, because
@@ -197,6 +219,19 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
       const path = current().active;
       if (path) useMarkdownView.getState().setMode(absolutePath(root, path), mode);
     };
+    // Indentation and line ends of the shown document (issue #63), through the facade's port.
+    const indentGroup = (tr: typeof translate) => tr('editor.indent.group');
+    const shownText = () => {
+      const status = useTextFormat.getState().tabs[tabId];
+      return isActiveTab() && status && status.path === current().active && !status.readOnly
+        ? status
+        : undefined;
+    };
+    const onText = (run: (port: TextFormatPort, status: TextFormatStatus) => void) => () => {
+      const status = shownText();
+      const port = getTextFormatPort();
+      if (status && port) run(port, status);
+    };
     return registerCommands(
       {
         // Rename symbol (issue #41). Its key (F2) is the editor's own binding only: the same key
@@ -207,6 +242,66 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
         enabled: () => isActiveTab() && !!current().active,
         run: () => view.current?.rename(),
       },
+      {
+        id: 'editor.indentUsingSpaces',
+        label: (tr) => tr('editor.indent.useSpaces'),
+        group: indentGroup,
+        enabled: () => !!shownText(),
+        run: onText((port, s) => port.indentUsing(tabId, s.path, true, s.indentSize)),
+      },
+      {
+        id: 'editor.indentUsingTabs',
+        label: (tr) => tr('editor.indent.useTabs'),
+        group: indentGroup,
+        enabled: () => !!shownText(),
+        run: onText((port, s) => port.indentUsing(tabId, s.path, false, s.tabSize)),
+      },
+      {
+        id: 'editor.detectIndentation',
+        label: (tr) => tr('editor.indent.detect'),
+        group: indentGroup,
+        enabled: () => !!shownText(),
+        run: onText((port, s) => port.detectIndentation(tabId, s.path)),
+      },
+      {
+        id: 'editor.convertIndentationToSpaces',
+        label: (tr) => tr('editor.indent.toSpaces'),
+        group: indentGroup,
+        enabled: () => !!shownText(),
+        run: onText((port, s) => port.convertIndentation(tabId, s.path, true)),
+      },
+      {
+        id: 'editor.convertIndentationToTabs',
+        label: (tr) => tr('editor.indent.toTabs'),
+        group: indentGroup,
+        enabled: () => !!shownText(),
+        run: onText((port, s) => port.convertIndentation(tabId, s.path, false)),
+      },
+      {
+        // Monaco's re-indent, from the indentation rules of the language (languageConfig.ts).
+        id: 'editor.reindentSelection',
+        label: (tr) => tr('editor.indent.reindentSelection'),
+        group: indentGroup,
+        enabled: () => !!shownText(),
+        run: () => view.current?.runAction('editor.action.reindentselectedlines'),
+      },
+      {
+        id: 'editor.reindentDocument',
+        label: (tr) => tr('editor.indent.reindentDocument'),
+        group: indentGroup,
+        enabled: () => !!shownText(),
+        run: () => view.current?.runAction('editor.action.reindentlines'),
+      },
+      ...(['lf', 'crlf'] as const).map((eol) => ({
+        id: `editor.eol.${eol}`,
+        label: (tr: typeof translate) => tr('editor.eol.change', { eol: eol.toUpperCase() }),
+        group: indentGroup,
+        enabled: () => {
+          const status = shownText();
+          return !!status && status.eol !== eol;
+        },
+        run: onText((port, s) => port.setEol(tabId, s.path, eol)),
+      })),
       {
         id: 'markdown.showEditor',
         label: (tr) => tr('editor.markdown.showEditor'),

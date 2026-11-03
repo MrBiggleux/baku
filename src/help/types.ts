@@ -20,6 +20,8 @@ export const HELP_TOPICS = [
   'nuget',
   'retarget',
   'editor',
+  // Hidden symbols, indentation and .editorconfig (issue #63, whitespace.ts).
+  'whitespace',
   'intelligence',
   'diagrams',
   // Design pattern templates (issue #55, patterns.ts).
@@ -66,6 +68,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   nuget: 'use',
   retarget: 'use',
   editor: 'use',
+  whitespace: 'use',
   intelligence: 'use',
   diagrams: 'use',
   patterns: 'use',

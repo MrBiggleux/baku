@@ -9,7 +9,10 @@ src/                 React UI (zustand stores, components, lib)
   hooks/useTheme.ts  applies theme, contrast, motion, focus, density and text size on <html>
   i18n/              translations: engine.ts (createI18n), index.ts (useT, t, useLocale),
                      errors.ts (describeError), locales/{fr,en,sr}/<zone>.ts
-  store/settings.ts  appearance and general settings (persisted: baku.settings)
+  store/settings.ts  appearance, general and editor settings (persisted: baku.settings)
+  lib/editorconfig.ts  `.editorconfig` parser and resolution (templates #55, editor #63)
+  lib/textRules.ts   indentation, line ends, save rules, hidden symbols (#63); applied to the
+                     Monaco models by src/editor/textRules.ts and index.ts
   lib/docking.ts     docking model (zones, groups of tabs, pure and generic over panel ids)
   lib/panels.ts      Baku panel ids and default layout (DEFAULT_DOCKING)
   store/layout.ts    docking and zone sizes (persisted: baku.layout, createLayoutStore)
@@ -121,7 +124,7 @@ src/lib/diagrams/    graph model, cycles, builders (projects, classes, usages ov
 src/templates/       design pattern templates (#55): built-ins (patterns/<language>/<id>/:
                      template.json + .tpl files), editor snippets (snippets.ts)
 src/lib/templates/   pure engine: placeholders and conditions (engine.ts), manifests, project facts
-                     (context.ts), .editorconfig, generation, DI registration sites and edits,
+                     (context.ts), generation, DI registration sites and edits,
                      registry of the sources; workspace.ts reads them through the engine;
                      src/store/patterns.ts; src/components/templates/ (lazy dialog, diagram)
 ```
@@ -277,6 +280,55 @@ next to an API) joins the workspace of a tab.
   comes (`workspaceSymbols(…, onServer)`), the registered commands, and the text search engine of
   the Search panel after 250 ms (streamed batches). Ranking `lib/everywhere.ts` (recent items first,
   per workspace root, `store/searchEverywhere.ts`); the list is virtualised.
+
+### Whitespace, indentation and .editorconfig (issue #63)
+
+![Hidden symbols in a legacy C# file](screenshots/whitespace-dark.png)
+
+- **Hidden symbols** (settings `whitespace`, `invisibleCharacters`, `indentGuides`, `rulers`; Settings
+  › Editor, `components/settings/EditorSettings.tsx`): Monaco's `renderWhitespace`,
+  `renderControlCharacters`, `unicodeHighlight` (invisible characters, strings included),
+  `guides` (plain: the active bracket pair; coloured: every pair) and `rulers`, given to every view
+  through `ViewOptions` (`symbolOptions` in `src/editor/index.ts`). "Show whitespace" toggles `all`
+  and back: the palette (`view.toggleWhitespace`) and an editor action (`baku.toggleWhitespace`,
+  `src/editor/whitespace.ts`) bound to `toggleWhitespace` (Visual Studio's Ctrl+R Ctrl+W, unbound
+  in the Rider preset, where Ctrl+R is Replace). Colours: `--editor-whitespace` (also the rulers),
+  `--editor-indent-guide`, `--editor-indent-guide-active`, `--editor-invisible`, the bracket pair
+  guides from `--syn-*`; contrasts tested in `lib/themes.test.ts`.
+- **Rules** (`lib/textRules.ts`, pure): `resolveRules(global, languageOverride, editorconfig)`:
+  `.editorconfig` wins, then the language override (`indentOverrides`, groups of editor languages:
+  C#, TypeScript / JavaScript, JSON, XML, Razor, Markdown, YAML, CSS, HTML), then the global
+  `indentation`; detection (Monaco's `model.detectIndentation`) only when neither `.editorconfig`
+  nor the language sets the indentation. Defaults: YAML two spaces, Markdown keeps its trailing
+  spaces (a line break there).
+- **`.editorconfig`** (`lib/editorconfig.ts`, moved from `lib/templates/`): sections and globs,
+  `root = true`, `unset`, `indent_size = tab`; `indent_style`, `indent_size`, `tab_width`,
+  `end_of_line`, `trim_trailing_whitespace`, `insert_final_newline`, `charset` (`latin1` is not
+  written: ignored). `src/editor/textRules.ts` reads each folder's file once per root (an attached
+  folder stops at its own root), resolves each document once and keeps both; a batch of the file
+  watcher that touches an `.editorconfig` forgets them and the facade applies the rules again.
+  The opening never waits: the model starts with the settings, then takes the file's properties.
+- **Model** (`src/editor/index.ts`): `applyRules` sets `tabSize`, `indentSize`, `insertSpaces` on
+  the model (or detects them), again when the settings or an `.editorconfig` change; a choice of the
+  status bar (indent using, detect, convert) stays until the document closes. Nothing runs on a
+  keystroke: the status (`useTextFormat` in `store/editors.ts`, per main tab) is published when a
+  document is shown, when its options change, after a save or a change of line ends.
+- **Save** (`saveDocument`): "Format on save" (#50), then `applySaveRules` (`src/editor/formatting.ts`):
+  trailing spaces and tabs removed, a final line end, the `end_of_line` of `.editorconfig`
+  (`pushEOL`), one undo step; then the write in the encoding asked for ("Save with encoding") or
+  the `charset` of `.editorconfig` when it differs from the file's (`files_write` takes an optional
+  `encoding`, `baku_core::files::write_text_as`; the existing file's encoding otherwise).
+- **Status bar** (`components/editor/TextFormatStatus.tsx`, in the start-up chunk, no Monaco):
+  "Spaces: 4" / "Tab size: 4" (tooltip: where it comes from), encoding, LF / CRLF; a click opens
+  a menu above the item (`openMenuAbove`, the shared `ContextMenu`). Its actions go through
+  `TextFormatPort` (`store/editors.ts`), which the facade registers when it loads.
+- **Commands** (palette, `EditorArea.tsx`): indent using spaces / tabs, detect, convert to spaces /
+  tabs (`indentationEdits`), reindent the selection or the document (Monaco's
+  `editor.action.reindent*`, from the `indentationRules` of the brace, JSON and markup families in
+  `languageConfig.ts`, VS Code's patterns), line endings LF / CRLF.
+- **Demo**: Tailspin.Intranet's `.editorconfig` (tabs, CRLF, UTF-8 with a BOM for C#) and
+  `ReportService.cs` (tabs, a line of spaces, trailing whitespace, a no-break and a zero-width
+  space); its C# files read as UTF-8 with a BOM, "Save with encoding" remembered (`demo.ts`).
 
 ## .NET workspace host (sidecar)
 
@@ -1226,7 +1278,8 @@ Format, sources and tests: [templates.md](templates.md).
   read with `files_list` / `files_read`, merged by id (`lib/templates/registry.ts`).
 - **Engine** (`lib/templates/`, pure TypeScript, no `eval`): `engine.ts` renders placeholders,
   filters, `#if` / `#each` and the nullable marks; `generate.ts` checks the parameters, renders
-  the files, wraps C# in its namespace and writes the `.editorconfig` style; `context.ts` turns
+  the files, wraps C# in its namespace and writes the `.editorconfig` style (`lib/editorconfig.ts`,
+  shared with the editor); `context.ts` turns
   the MSBuild evaluation (`store/dotnet.ts`) and `angular.json` / `package.json` into the values
   of a template; `registration.ts` finds `IServiceCollection` extension methods and `Program.cs`
   statements (the engine's search) and builds the edit, as LSP text edits applied with
@@ -1349,7 +1402,7 @@ shared packages).
 | Backend contract pattern (`src/lib/backend/`)                                                                                                    | Gitsune `ae9906a`                                                                           | —                                                                                                                                                                                                                                                      |
 | i18n engine `src/i18n/engine.ts` (`createI18n`, typed keys, plurals)                                                                             | Inkoi `d5ddf2a` (`src/bestiaire/i18n/`)                                                     | English comments; in `src/i18n/` until the shared packages exist                                                                                                                                                                                       |
 | `src/i18n/{index,languages,errors}.ts`, `i18n.test.ts`                                                                                           | Gitsune `ae9906a`, Inkoi `d5ddf2a`                                                          | Built on `createI18n`; language in the settings store; `describeError(error, t)` with a short variant without subject (`errors.bare`)                                                                                                                  |
-| `src/store/settings.ts`                                                                                                                          | Gitsune `ae9906a`, Makeneko `08ae795`                                                       | Appearance and general fields only; `textScale`, `strongFocus` from Makeneko; IDE row heights; key `baku.settings`                                                                                                                                     |
+| `src/store/settings.ts`                                                                                                                          | Gitsune `ae9906a`, Makeneko `08ae795`                                                       | Appearance, general and editor fields only (hidden symbols and indentation, #63); `textScale`, `strongFocus` from Makeneko; IDE row heights; key `baku.settings`                                                                                       |
 | `src/styles/themes.css`, `src/lib/themes.ts`, `themeName.ts`, `themes.test.ts`                                                                   | Gitsune `ae9906a`, Makeneko `08ae795` (Visual Studio palettes)                              | Baku lavender palettes; `--syn-*` extended to TextMate scopes and `--editor-*` chrome in every palette; no `--source-*`; tests of every variable and of the editor contrasts                                                                           |
 | `src/hooks/useTheme.ts`                                                                                                                          | Gitsune `ae9906a`, Makeneko `08ae795`                                                       | `data-focus`, `data-density`, text size through `backend.setZoom`                                                                                                                                                                                      |
 | `src/styles/app.css` (base rules)                                                                                                                | Gitsune `ae9906a`, Makeneko `08ae795`                                                       | Generic rules only; stronger focus and forced colours from Makeneko                                                                                                                                                                                    |
@@ -1358,7 +1411,7 @@ shared packages).
 | `src/store/drag.ts`, `src/components/DragGhost.tsx`                                                                                              | Makeneko `08ae795`, Loginu `d1cbe0a`                                                        | Makeneko's version (accepts, preview, auto-scroll, hold) with the `panel` and explorer `files` kinds; surfaces without `accepts` take everything; `pointercancel`; CSS fade instead of `motion`                                                        |
 | `src/components/dock/` (`Dock`, `PanelsMenu`, `panels`), `src/styles/dock.css`                                                                   | Loginu `d1cbe0a`, Makeneko `08ae795`                                                        | Centre slot; mounted panes (Makeneko); keyboard tabs, tab menu (Shift+F10) and handles; local `DockMenu` until the UI kit's menu; placeholders; forced colours                                                                                         |
 | `src/components/Select.tsx`, `src/lib/listbox.ts` (+ test)                                                                                       | Gitsune `ae9906a` (identical in Makeneko `08ae795`, Loginu `d1cbe0a`, Inkoi `d5ddf2a`)      | English comments                                                                                                                                                                                                                                       |
-| `src/components/Menu.tsx`, `src/lib/contextMenu.ts`                                                                                              | Inkoi `d5ddf2a` (`src/bestiaire/`), Gitsune `ae9906a`                                       | Keyboard opening and focus return from Inkoi; Gitsune class names; named shortcuts shown for the system; `tip` of an entry (focusable when disabled); `openMenuFrom` can give the focus back elsewhere                                                 |
+| `src/components/Menu.tsx`, `src/lib/contextMenu.ts`                                                                                              | Inkoi `d5ddf2a` (`src/bestiaire/`), Gitsune `ae9906a`                                       | Keyboard opening and focus return from Inkoi; Gitsune class names; named shortcuts shown for the system; `tip` of an entry (focusable when disabled); `openMenuFrom` can give the focus back elsewhere; `openMenuAbove` (status bar items, #63)        |
 | `src/components/Modal.tsx`, `src/hooks/useModalSize.ts` (+ test)                                                                                 | Inkoi `d5ddf2a`, Loginu `d1cbe0a`, Gitsune `ae9906a`                                        | Focus trap from Inkoi; icon, `modal-body`, maximise and remembered size (`baku.modal.<key>`); translated labels; `aria-labelledby`                                                                                                                     |
 | `src/lib/confirm.ts` (+ test), `src/components/ConfirmHost.tsx`                                                                                  | Inkoi `d5ddf2a`                                                                             | Default cancel label translated                                                                                                                                                                                                                        |
 | `src/components/TooltipLayer.tsx`                                                                                                                | Loginu `d1cbe0a`                                                                            | Escape hides the tooltip; kept in the window horizontally                                                                                                                                                                                              |

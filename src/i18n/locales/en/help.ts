@@ -82,6 +82,7 @@ export const help: Messages['help'] = {
     formatDocument: 'Format document',
     formatSelection: 'Format selection',
     searchEverywhere: 'Search everywhere',
+    toggleWhitespace: 'Show whitespace',
   },
   releases: {
     installed: 'Installed',

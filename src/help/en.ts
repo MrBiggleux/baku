@@ -5,6 +5,7 @@ import { en as logs } from './logs';
 import { en as logSources } from './logSources';
 import { en as resources } from './resources';
 import { en as patterns } from './patterns';
+import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -466,7 +467,7 @@ export const en: HelpContent = {
             'When the server offers several variants of an action (Roslyn: “Introduce local”, “Fix All” in the document, the project or the solution), they are listed as “Action › Variant”.',
             'An action that changes one file applies at once (undo takes it back); one that changes several files opens the same preview as the rename, file by file, before it applies. After an extraction (TypeScript), the rename of the new name follows.',
             '**Format the document**: {key:formatDocument}; **the selection**: {key:formatSelection}; both are in the right-click menu. The server follows the settings of the project (`.editorconfig` for C#).',
-            '**Format on save**: **Settings › General › Editor** ({key:settings}), off by default.',
+            '**Format on save**: **Settings › Editor** ({key:settings}), off by default; trailing whitespace and the final newline: see [Whitespace and indentation](#whitespace).',
           ],
         },
         { type: 'h', text: 'First use' },
@@ -1001,6 +1002,7 @@ export const en: HelpContent = {
     },
     integrations,
     patterns,
+    whitespace,
     logs,
     logSources,
     resources,

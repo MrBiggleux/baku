@@ -68,12 +68,15 @@ export function buildTheme(read: ReadVariable, base: ThemeBase): editor.IStandal
   set('editorLineNumber.foreground', color('--editor-line-number'));
   set('editorLineNumber.activeForeground', color('--text-muted'));
   set('editorCursor.foreground', color('--editor-cursor'));
+  // Hidden symbols (issue #63): whitespace, guides, rulers, invisible characters.
   set('editorWhitespace.foreground', color('--editor-whitespace'));
   set('editorIndentGuide.background1', color('--editor-indent-guide'));
-  set('editorIndentGuide.activeBackground1', color('--editor-line-number'));
+  set('editorIndentGuide.activeBackground1', color('--editor-indent-guide-active'));
+  set('editorUnicodeHighlight.border', color('--editor-invisible'));
+  set('editorUnicodeHighlight.background', color('--editor-invisible', 0.15));
   set('editorBracketMatch.background', color('--editor-bracket-match'));
   set('editorBracketMatch.border', color('--editor-bracket-match'));
-  set('editorRuler.foreground', color('--editor-indent-guide'));
+  set('editorRuler.foreground', color('--editor-whitespace'));
   set('editorStickyScroll.background', editorBg);
   set('editorStickyScroll.shadow', color('--border-strong'));
   set('editorStickyScrollHover.background', color('--editor-line-highlight'));
@@ -95,7 +98,12 @@ export function buildTheme(read: ReadVariable, base: ThemeBase): editor.IStandal
     '--syn-tag',
     '--syn-type',
     '--syn-number',
-  ].forEach((name, i) => set(`editorBracketHighlight.foreground${i + 1}`, color(name)));
+  ].forEach((name, i) => {
+    set(`editorBracketHighlight.foreground${i + 1}`, color(name));
+    // Coloured indentation guides: each pair's guide in its brackets' colour.
+    set(`editorBracketPairGuide.background${i + 1}`, color(name, 0.45));
+    set(`editorBracketPairGuide.activeBackground${i + 1}`, color(name));
+  });
   // Monaco's widgets (find, hovers, context menu, go to line).
   set('focusBorder', color('--accent'));
   set('editorWidget.background', color('--bg-elev'));

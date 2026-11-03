@@ -8,7 +8,13 @@ import { joinName } from '../fileOps';
 import { onDisk, relocate } from '../locations';
 import type { Workspace } from '../types';
 import { angularFacts, csharpFacts, type AngularFacts, type CSharpFacts } from './context';
-import { configDirs, styleFor, type EditorConfigFile, type TextStyle } from './editorconfig';
+import {
+  configLocations,
+  styleFor,
+  withinRoot,
+  type EditorConfigFile,
+  type TextStyle,
+} from '../editorconfig';
 import { registrationSites, type RegistrationSite } from './registration';
 import {
   builtinTemplates,
@@ -88,13 +94,6 @@ const textAt = (root: string, location: string) =>
     () => undefined,
   );
 
-/** Folders from `dir` up to its root (an attached folder stops at its own root). */
-function parents(dir: string): string[] {
-  const attached = /^@[^/]+/.exec(dir)?.[0];
-  if (!attached) return configDirs(dir);
-  return configDirs(dir.slice(attached.length + 1)).map((d) => (d ? `${attached}/${d}` : attached));
-}
-
 /** Facts of the folder where the files go. */
 export interface FolderFacts {
   /** `.editorconfig` files above the folder (paths relative to the folder's root). */
@@ -114,11 +113,11 @@ export interface FolderFacts {
  */
 export async function folderFacts(workspace: Workspace, dir: string): Promise<FolderFacts> {
   const root = workspace.root;
-  const dirs = parents(dir);
+  const dirs = configLocations(dir);
   const configs = await Promise.all(
     dirs.map(async (d) => {
       const text = await textAt(root, joinName(d, '.editorconfig'));
-      return text === undefined ? null : { dir: d.replace(/^@[^/]+\/?/, ''), text };
+      return text === undefined ? null : { dir: withinRoot(d), text };
     }),
   );
   const project = projectOf(workspace.solution.nodes, dir);
@@ -162,7 +161,7 @@ export function styleOf(
   path: string,
   language: 'csharp' | 'typescript',
 ): TextStyle {
-  const relative = joinName(dir.replace(/^@[^/]+\/?/, ''), path);
+  const relative = joinName(withinRoot(dir), path);
   const fallback: TextStyle = {
     indent: 'space',
     size: language === 'csharp' || path.endsWith('.cs') ? 4 : 2,

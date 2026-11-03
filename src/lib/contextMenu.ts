@@ -38,6 +38,8 @@ interface OpenMenu {
   focusFirst: boolean;
   /** Element that gets the focus back on close. */
   returnFocus: HTMLElement | null;
+  /** `y` is the bottom of the menu (opened above a status bar item). */
+  above?: boolean;
 }
 
 interface MenuState {
@@ -80,6 +82,22 @@ export function openMenuBelow(element: HTMLElement, items: MenuItem[], focusFirs
     items,
     focusFirst,
     returnFocus: element,
+  });
+}
+
+/**
+ * Opens a menu above an element (status bar items, issue #63). With `focusFirst` (opened with
+ * the keyboard), focus on the first entry.
+ */
+export function openMenuAbove(element: HTMLElement, items: MenuItem[], focusFirst = false) {
+  const rect = element.getBoundingClientRect();
+  useMenu.getState().show({
+    x: rect.left,
+    y: rect.top - 4,
+    items,
+    focusFirst,
+    returnFocus: element,
+    above: true,
   });
 }
 

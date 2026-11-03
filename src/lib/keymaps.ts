@@ -95,6 +95,7 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   formatDocument: 'editor',
   formatSelection: 'editor',
   searchEverywhere: 'global',
+  toggleWhitespace: 'editor',
 };
 
 /**
@@ -135,6 +136,8 @@ export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
   codeActions: 'baku.codeActions',
   formatDocument: 'editor.action.formatDocument',
   formatSelection: 'editor.action.formatSelection',
+  // Baku's own action (src/editor/whitespace.ts): the setting of every editor.
+  toggleWhitespace: 'baku.toggleWhitespace',
 };
 
 const F = (key: string, mods: Omit<Stroke, 'key'> = {}): Stroke => ({ ...mods, key });
@@ -221,6 +224,8 @@ export const KEYMAPS: Record<KeymapId, ShortcutOverrides> = {
     // Reformat Code (also the selection's: no separate shortcut).
     formatDocument: { mod: true, alt: true, key: 'L' },
     formatSelection: null,
+    // Ctrl+R is Replace in Rider, which has no key for "Show Whitespaces".
+    toggleWhitespace: null,
   },
   'visual-studio': {
     // Feature search; ⌘Q quits an application on macOS, so ⇧⌘P stays there.

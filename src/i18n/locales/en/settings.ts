@@ -5,6 +5,7 @@ export const settings: Messages['settings'] = {
   sections: {
     general: 'General',
     appearance: 'Appearance',
+    editor: 'Editor',
     keymap: 'Keymap',
     accessibility: 'Accessibility',
     plugins: 'Plugins',
