@@ -1,5 +1,9 @@
 /** Engine errors, by code (`baku_core::ErrorCode`, crates/baku-core/src/error.rs). */
+import { connectorErrors } from './connectorErrors';
+
 export const errors = {
+  // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
+  ...connectorErrors,
   unknown: 'Erreur inattendue ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Introuvable : {subject}.',

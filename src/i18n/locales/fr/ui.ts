@@ -30,6 +30,8 @@ export const ui = {
     down: '↓',
     left: '←',
     right: '→',
+    /** A modifier pressed twice (Search everywhere). */
+    double: '{key} deux fois',
   },
   toasts: {
     region: 'Notifications',

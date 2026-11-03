@@ -1,6 +1,9 @@
 import type { Messages } from '../../index';
+import { connectorErrors } from './connectorErrors';
 
 export const errors: Messages['errors'] = {
+  // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
+  ...connectorErrors,
   unknown: 'Neočekivana greška ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Nije pronađeno: {subject}.',

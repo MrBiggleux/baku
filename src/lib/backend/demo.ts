@@ -31,6 +31,7 @@ import { demoNuget } from './demoNuget';
 import { demoRetarget } from './demoRetarget';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
+import { demoConnectors } from './demoConnectors';
 import { demoProjectFacts } from './demoDiagrams';
 import type { Backend } from './index';
 
@@ -331,4 +332,6 @@ export const demoBackend: Backend = {
   retargetFrameworks: (_tabId, solutionPath, projects) =>
     demoRetarget.frameworks(solutionPath, projects),
   retarget: (_tabId, solutionPath, request) => demoRetarget.apply(solutionPath, request),
+  // Simulated Jira, Confluence, GitHub and webhooks (demoConnectors.ts, issue #49).
+  connectors: demoConnectors,
 };

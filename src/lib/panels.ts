@@ -21,6 +21,10 @@ export const PANEL_IDS = [
   'callStack',
   'breakpoints',
   'debugConsole',
+  // Integrations (issue #49), closed until asked for.
+  'jira',
+  'github',
+  'confluence',
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -30,7 +34,10 @@ export const isPanelId = (value: unknown): value is PanelId =>
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [dockGroup('left', ['explorer', 'search'])],
-    right: [dockGroup('right', ['outline'])],
+    right: [
+      dockGroup('right', ['outline']),
+      dockGroup('integrations', ['jira', 'github', 'confluence']),
+    ],
     bottom: [
       dockGroup('bottom', ['output', 'errors', 'terminal', 'tasks', 'tests', 'debugConsole']),
       // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
@@ -42,6 +49,16 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
   },
   // Outline and the debugging panels: closed until they are asked for (the right zone stays
   // hidden; the debug groups appear when the program first stops).
-  hidden: ['outline', 'variables', 'watch', 'callStack', 'breakpoints', 'debugConsole'],
+  hidden: [
+    'outline',
+    'variables',
+    'watch',
+    'callStack',
+    'breakpoints',
+    'debugConsole',
+    'jira',
+    'github',
+    'confluence',
+  ],
   collapsed: [],
 };

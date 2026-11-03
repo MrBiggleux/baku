@@ -322,6 +322,7 @@ export function detachDocument(model: monaco.editor.ITextModel) {
   if (!doc) return;
   docs.delete(model.uri.toString());
   lastTokens.delete(model.uri.toString());
+  lspDiagnostics.delete(model.uri.toString());
   cancelAnimationFrame(doc.frame);
   clearTimeout(doc.outlineTimer);
   doc.listeners.forEach((l) => l.dispose());
@@ -562,11 +563,18 @@ const shown = new Map<string, LspDiagnostic[]>();
 /** Marker owner of a server: one per server of a document (TypeScript and Angular). */
 const ownerOf = (key: string) => (serverLanguage(key) === 'angular' ? 'lsp-angular' : 'lsp');
 
+/** Diagnostics of the attached documents as the servers sent them, by model URI (code actions). */
+export const lspDiagnostics = new Map<string, LspDiagnostic[]>();
+
 function setMarkers(model: monaco.editor.ITextModel, diagnostics: LspDiagnostic[], owner = 'lsp') {
   const uri = model.uri.toString();
   shown.set(`${uri}\n${owner}`, diagnostics);
   // The Angular server's minus TypeScript's (the same error reported twice).
   const other = owner === 'lsp-angular' ? (shown.get(`${uri}\nlsp`) ?? []) : [];
+  lspDiagnostics.set(uri, [
+    ...(shown.get(`${uri}\nlsp`) ?? []),
+    ...(shown.get(`${uri}\nlsp-angular`) ?? []),
+  ]);
   monaco.editor.setModelMarkers(
     model,
     owner,
@@ -631,6 +639,14 @@ backend.onLspEvent(onEvent);
 // --- Providers ----------------------------------------------------------------------------
 
 const registered = new Set<string>();
+/** Providers of other modules (code actions, formatting: issue #50), per language. */
+const languageHooks: ((language: string) => void)[] = [];
+
+/** Registers more providers for each language of the bridge (those already known too). */
+export function onLanguage(hook: (language: string) => void) {
+  languageHooks.push(hook);
+  registered.forEach(hook);
+}
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 const withAngular = (t: (typeof SERVERS)[string]) => ({
@@ -644,6 +660,7 @@ const withAngular = (t: (typeof SERVERS)[string]) => ({
 function registerLanguage(language: string, server: string) {
   if (registered.has(language)) return;
   registered.add(language);
+  languageHooks.forEach((hook) => hook(language));
   // Components: the Angular server's characters too, for their inline templates (`request`
   // sends each one to the server that knows it).
   const triggers =

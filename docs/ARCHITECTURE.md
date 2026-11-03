@@ -90,6 +90,13 @@ src-tauri/src/testing.rs  tests_discover / tests_list / tests_command / tests_re
 src/store/tests.ts   tests of each tab: discovery, states, runs (build first, debug attach)
 src/lib/tests/       tree rows, reports applied, lens lines, debug hooks (pure, tested)
 src/components/tests/  Tests panel (lazy); src/editor/tests.ts: "Run | Debug" lenses
+src-tauri/src/connectors/  Jira, Confluence, GitHub and webhooks through the kit (#49): settings
+                     and keychain (store.rs), one command per operation (mod.rs), Actions logs
+                     (actions_log.rs), repository of a workspace (repo.rs), webhooks (webhooks.rs)
+src/lib/connectors/  contract (types.ts), pure logic and declared views (jira, github, confluence,
+                     accounts, webhookEvents, views); src/store/{integrations,jira,github,
+                     confluence,webhookNotifier}.ts; src/components/connectors/ (lazy panels,
+                     Settings › Integrations); src/editor/integrations.ts (keys, review threads)
 ```
 
 ## Attached folders (issue #38)
@@ -164,8 +171,9 @@ next to an API) joins the workspace of a tab.
   carries the version it was made on and the engine waits for it. Diagnostics are **pulled**
   (`textDocument/diagnostic`, 300 ms after the last change, all open documents when the server
   asks or has loaded the projects) or taken from `publishDiagnostics`.
-- **Contract**: requests go through as LSP JSON (`lsp_request`, `textDocument/…` and
-  `completionItem/resolve` only); the engine adds the document URI and a relative `path` next
+- **Contract**: requests go through as LSP JSON (`lsp_request`, `textDocument/…`,
+  `completionItem/resolve`, `workspace/symbol`, `codeAction/resolve`, Roslyn's
+  `codeAction/resolveFixAll` and `workspace/executeCommand` only); the engine adds the document URI and a relative `path` next
   to every URI of the answer, so the UI never parses URIs. Conversions to Monaco are pure
   (`lspConvert.ts`, tested); semantic tokens are mapped onto Baku's token types so that they take
   the `--syn-*` colours (`semantic.ts`); places in files that are not open are read into
@@ -208,6 +216,40 @@ next to an API) joins the workspace of a tab.
   TypeScript already reports. The server has no semantic tokens: templates keep their
   TextMate colours (`--syn-*`), and the bridge maps any it would offer like the others.
   Quirks: `crates/baku-core/src/lsp/angular.rs`; timings: docs/performance.md.
+
+### Code actions, formatting and search everywhere (issue #50)
+
+- **Code actions** (`src/editor/codeActions.ts`, pure part `src/lib/codeActions.ts`): Monaco's
+  light bulb and menu (`features/codeAction`), opened by Alt+Enter (`codeActions`, Baku's
+  `baku.codeActions`; Monaco's own Ctrl+. stays), "Refactor…" and "Source Action…". The diagnostics
+  of the range are sent as the server published them (`lspDiagnostics`). Monaco only gets titles
+  and Baku's command `baku.applyCodeAction`: choosing an action resolves it on the version it was
+  offered for (`codeAction/resolve`), applies its `WorkspaceEdit` (one file at once, an open
+  document as one undo step; several files through the rename preview, `RenameRequest.preview`),
+  then runs its command (`workspace/executeCommand`).
+- **Server shapes** (recorded from the real servers, `src/lib/fixtures/`, with
+  `BAKU_LSP_RECORD=<dir>` on the integration tests): Roslyn gives its actions without their edit
+  (`data`), groups variants under `roslyn.client.nestedCodeAction` (listed as "Action › Variant"),
+  and offers "fix all" through `roslyn.client.fixAllCodeAction`, one entry per scope resolved by
+  `codeAction/resolveFixAll` (`{ title, data, scope }`). typescript-language-server gives the edit
+  with a quick fix plus a command to run afterwards, and refactorings as commands only
+  (`_typescript.applyRefactoring`), organising imports only when asked for that kind.
+- **Commands**: while `workspace/executeCommand` runs, the engine accepts the server's
+  `workspace/applyEdit` and keeps the edits, and its `_typescript.rename` (the new name of an
+  extraction); the answer is `{ result, edits, rename }`: the UI applies the edits like an action's,
+  then opens the rename dialog on the new name. Outside a command, `applyEdit` is refused.
+- **Formatting** (`src/editor/formatting.ts`): `textDocument/formatting` and `rangeFormatting`
+  behind Monaco's "Format Document" / "Format Selection"; "Format on save" (setting
+  `formatOnSave`, off by default) formats before the write, never waiting more than 1.5 s.
+- **Search everywhere** (`src/components/search/SearchEverywhere.tsx`, lazy, opened by
+  `SearchEverywhereHost`): Shift twice (a `double` stroke, `doubleTapDetector` in
+  `lib/shortcuts.ts`, watched in the capture phase so that a capital typed in the editor breaks
+  it), Ctrl+T in the Visual Studio preset. Tabs All, Files, Types, Symbols, Actions, Text; rows from
+  `everywhereSources.tsx`: the file index at each key (`findFiles`, as Go to file), then
+  `workspace/symbol` of every server of the tab after 150 ms, each server's answer shown as it
+  comes (`workspaceSymbols(…, onServer)`), the registered commands, and the text search engine of
+  the Search panel after 250 ms (streamed batches). Ranking `lib/everywhere.ts` (recent items first,
+  per workspace root, `store/searchEverywhere.ts`); the list is virtualised.
 
 ## .NET workspace host (sidecar)
 
@@ -442,7 +484,49 @@ commit. Fix it there, never in the submodule of Baku, then bump the submodule he
 
 Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `build_profiles`:
 `dotnet-build`, `tsc`, `npm`) in `baku-core::process`, and `<LogLines>` / `findLocations` of
-`@bestiaire/log-render` in the Output panel.
+`@bestiaire/log-render` in the Output panel; `bestiaire-connectors` (with `bestiaire-net` and
+`bestiaire-secrets`) and `@bestiaire/connectors` for the integrations (below).
+
+## Integrations: Jira, Confluence, GitHub, webhooks (issue #49)
+
+Thin wrappers around the kit's connectors (ADR 0004, 0005, 0006), shaped to become built-in
+plugins of ADR 0010 (#53).
+
+- **Off by default**: each integration is turned on in Settings › Integrations
+  (`store/integrations.ts`, `baku.integrations`). Off, nothing runs: the panels show how to
+  turn them on, the editor providers return nothing, the webhook notifier is not loaded, and
+  the engine builds its connectors on first use (`LazyConnectors`: reading the settings asks
+  the keychain).
+- **Engine** (`src-tauri/src/connectors/`): the kit's registry (`webhook`, `jira`,
+  `confluence`, `github`), all enabled. One Tauri command per operation (`jira_my_issues`,
+  `github_pull_requests`…), the input being the kit action's; errors are the kit's coded
+  errors (camelCase codes, translated in `errors` from `locales/*/connectorErrors.ts`).
+  Baku's own operations: `confluence_search` (CQL text search through the typed `search`),
+  `github_job_log` (`job_log` decoded by `baku_core::process::OutputDecoder`, `dotnet-build`
+  profile, timestamps and `##[error]` commands read), `git_repo_info` (branch, remotes,
+  place in the repository, read from `.git`), `webhooks_*`.
+- **Secrets**: settings in `connectors.json` (configuration folder) without secrets; every
+  secret field in the OS keychain (service `Baku`, `connector:<id>:<path>` of the kit's
+  `credentials`), deleted when its site goes. Webhook addresses are credentials too:
+  `webhooks.json` per workspace path, addresses under `webhook:<workspace>:<id>`. The UI only
+  sees `hasToken` / `hasUrl` and the host. A Confluence site may borrow the token of the Jira
+  site of the same host (`tokenFrom`, `borrow_tokens`).
+- **UI**: contract `lib/connectors/types.ts` (`Backend.connectors`, engines
+  `lib/backend/tauriConnectors.ts` and `demoConnectors.ts`); pure logic and declared views in
+  `lib/connectors/` (items and details as data, drawn by `components/connectors/views.tsx`;
+  Markdown through the preview's renderer, loaded with its chunk); stores call the engine.
+  Panels `jira`, `github`, `confluence` (right zone, hidden, `React.lazy`).
+- **Editor** (`editor/integrations.ts`): Jira keys of a document linked and hovered after one
+  batched, cached lookup (`createIssueLookup`: 120 ms batch, 5 min cache, missing keys
+  cached); review threads of a PR shown from the GitHub panel as line decorations with a
+  hover (resolve through a command link).
+- **Network**: one request per list or detail (PRs with reviews and checks in one GraphQL
+  request of the kit, issues of the editor by `key in (…)`), searches debounced (300 ms),
+  retries on 429 / 503 by the kit.
+- **Not in the kit yet** (flags of `connectors_state`, hidden by the UI, simulated in the
+  demo): Jira writes and full details (`jiraWrites`), Confluence page bodies
+  (`confluenceBodies`). GitHub's device-code login needs Baku's OAuth app
+  (`GITHUB_CLIENT_ID`).
 
 ## Tasks, builds and output (issues #21, #22, #23)
 

@@ -1,7 +1,8 @@
 // Rename symbol (issue #41): the new name, then a preview of the language server's edits, file
 // by file (each can be left out), then applied by the editor (src/editor/rename.ts): undoable
 // in the open documents, written to the disk for the others. Opened by F2 (Shift+F6 in Rider,
-// Ctrl+R Ctrl+R in Visual Studio); loaded on the first rename (App.tsx).
+// Ctrl+R Ctrl+R in Visual Studio); loaded on the first rename (App.tsx). A code action over
+// several files (issue #50) opens it on the preview directly (`RenameRequest.preview`).
 import { ChevronDown, ChevronRight, PencilLine } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useT } from '../../i18n';
@@ -32,7 +33,7 @@ export default function RenameDialog() {
     <Modal
       open={!!request}
       onClose={useRename.getState().close}
-      title={t('editor.rename.title')}
+      title={request?.preview?.title ?? t('editor.rename.title')}
       icon={<PencilLine size={16} />}
       width={680}
       resizable="rename"
@@ -81,7 +82,9 @@ function RenameForm({ request }: { request: RenameRequest }) {
   const t = useT();
   const light = useThemeKind() === 'light';
   const [name, setName] = useState(request.placeholder);
-  const [phase, setPhase] = useState<Phase>({ step: 'name' });
+  const [phase, setPhase] = useState<Phase>(
+    request.preview ? { step: 'preview', ...request.preview } : { step: 'name' },
+  );
   const [error, setError] = useState<string | null>(null);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -136,6 +139,7 @@ function RenameForm({ request }: { request: RenameRequest }) {
     useRename.getState().close();
     if (failed.length)
       notify.error(t('editor.rename.failedFiles', { count: failed.length }), failed.join('\n'));
+    else if (request.preview) notify.success(request.preview.title, summary(changes, kept.length));
     else
       notify.success(t('editor.rename.done', { name: name.trim() }), summary(changes, kept.length));
   };
@@ -158,22 +162,25 @@ function RenameForm({ request }: { request: RenameRequest }) {
 
   return (
     <form id={FORM_ID} className="rename-form" onSubmit={submit}>
-      <label className="field">
-        <span className="field-label">
-          {t('editor.rename.newName', { name: request.placeholder })}
-        </span>
-        <input
-          ref={nameRef}
-          className="input mono"
-          data-autofocus
-          value={name}
-          spellCheck={false}
-          disabled={phase.step !== 'name'}
-          aria-invalid={!!error}
-          onFocus={(e) => e.currentTarget.select()}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
+      {/* A code action has no name to ask for: its preview only. */}
+      {!request.preview && (
+        <label className="field">
+          <span className="field-label">
+            {t('editor.rename.newName', { name: request.placeholder })}
+          </span>
+          <input
+            ref={nameRef}
+            className="input mono"
+            data-autofocus
+            value={name}
+            spellCheck={false}
+            disabled={phase.step !== 'name'}
+            aria-invalid={!!error}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+      )}
       {error && (
         <p className="rename-error" role="alert">
           {error}
@@ -253,7 +260,7 @@ function RenameForm({ request }: { request: RenameRequest }) {
         </>
       )}
       <div className="rename-actions">
-        {phase.step === 'preview' && (
+        {phase.step === 'preview' && !request.preview && (
           <button type="button" className="btn ghost" onClick={() => setPhase({ step: 'name' })}>
             {t('editor.rename.back')}
           </button>

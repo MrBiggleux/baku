@@ -45,6 +45,7 @@ import type {
 import type { NugetMethods } from '../nuget/types';
 import type { FrameworksFacts, RetargetResult } from '../retarget/types';
 import type { Backend } from './index';
+import { tauriConnectors } from './tauriConnectors';
 
 /**
  * Rust engine through the Tauri commands (`src-tauri/src/commands.rs`). Tauri converts
@@ -289,6 +290,8 @@ export const tauriBackend: Backend = {
     invoke<FrameworksFacts>('dotnet_retarget_frameworks', { tabId, solutionPath, projects }),
   retarget: (tabId, solutionPath, request) =>
     invoke<RetargetResult>('dotnet_retarget', { tabId, solutionPath, request }),
+  // Jira, Confluence, GitHub and webhooks (issue #49, tauriConnectors.ts).
+  connectors: tauriConnectors(invoke),
 };
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */

@@ -123,6 +123,16 @@ export function demoDiagnostics(text: string) {
       code: 'CS0029',
       message: "Cannot implicitly convert type 'string' to 'int'",
     });
+  // A type of a namespace not imported: its quick fixes add the `using` (demoCodeActions.ts).
+  if (!/^using System\.Text;/m.test(text))
+    for (const match of text.matchAll(/\bStringBuilder\b/g))
+      out.push({
+        range: rangeOf(text, match.index, 'StringBuilder'.length),
+        severity: 1,
+        code: 'CS0246',
+        message:
+          "The type or namespace name 'StringBuilder' could not be found (are you missing a using directive or an assembly reference?)",
+      });
   return out;
 }
 
@@ -795,6 +805,22 @@ export const demoLsp = {
       });
     }
     if (!doc || !path) return null;
+    // Code actions and formatting (issue #50): demoCodeActions.ts, loaded on first use.
+    if (/codeAction|ormatting|executeCommand/.test(method)) {
+      const { demoCodeActions } = await import('./demoCodeActions');
+      const answer = await demoCodeActions(
+        {
+          root: doc.root,
+          path,
+          text: doc.text,
+          typescript: doc.typescript,
+          sources: () => sourcesOf(tabId, language, doc.root),
+        },
+        method,
+        params,
+      );
+      if (answer !== undefined) return answer;
+    }
     const offset = p.position ? offsetAt(doc.text, p.position) : 0;
     if (method === 'textDocument/prepareRename' || method === 'textDocument/rename') {
       const { word, start } = wordAt(doc.text, offset);
@@ -865,6 +891,12 @@ export const demoLsp = {
         workspaceSymbolProvider: true,
         renameProvider: { prepareProvider: true },
         semanticTokensProvider: { legend: TS_LEGEND, full: true, range: true },
+        codeActionProvider: {
+          codeActionKinds: ['quickfix', 'refactor', 'source.organizeImports.ts'],
+        },
+        executeCommandProvider: { commands: ['_typescript.applyRefactoring'] },
+        documentFormattingProvider: true,
+        documentRangeFormattingProvider: true,
       };
     if (language !== 'csharp') return null;
     return {
@@ -882,6 +914,9 @@ export const demoLsp = {
         full: { delta: true },
       },
       diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false },
+      codeActionProvider: { codeActionKinds: ['quickfix', 'refactor'], resolveProvider: true },
+      documentFormattingProvider: true,
+      documentRangeFormattingProvider: true,
       ...HIERARCHY_CAPABILITIES,
     };
   },

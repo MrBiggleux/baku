@@ -8,7 +8,7 @@ import { backend } from '../lib/backend';
 import { onDisk } from '../lib/locations';
 import { applyEdits, lineChanges, workspaceEditFiles, type LspTextEdit } from '../lib/rename';
 import { useEditors } from '../store/editors';
-import { useRename, type RenameFile } from '../store/rename';
+import { useRename } from '../store/rename';
 import { notify } from '../store/toasts';
 import { at, capabilitiesOf, docOf, releasePeekModel, request, uriOf, type Doc } from './lsp';
 import { toRange, type LspRange } from './lspConvert';
@@ -34,7 +34,7 @@ function openModel(doc: Doc, path: string) {
 }
 
 /** Text of a file of the rename: its open document's (unsaved edits included), else the disk's. */
-async function textOf(doc: Doc, path: string): Promise<{ text: string; open: boolean }> {
+export async function textOf(doc: Doc, path: string): Promise<{ text: string; open: boolean }> {
   const model = openModel(doc, path);
   if (model) return { text: model.getValue(), open: true };
   return { text: (await backend.readFile(...onDisk(doc.root, path))).text, open: false };
@@ -45,8 +45,14 @@ const toOperation = (edit: LspTextEdit): monaco.editor.IIdentifiedSingleEditOper
   text: edit.newText,
 });
 
-/** Applies the files kept in the preview; returns the ones that failed. */
-async function apply(doc: Doc, files: RenameFile[]): Promise<string[]> {
+/**
+ * Applies edits to files of a document's tab (rename, code actions); returns the ones that
+ * failed. An open document is edited in its editor (one undo step), any other file on the disk.
+ */
+export async function applyFileEdits(
+  doc: Doc,
+  files: readonly { path: string; edits: LspTextEdit[] }[],
+): Promise<string[]> {
   const failed: string[] = [];
   for (const file of files) {
     try {
@@ -125,7 +131,7 @@ export async function renameAt(editor: monaco.editor.ICodeEditor) {
       );
       return { files: previews, outside };
     },
-    apply: (files) => apply(doc, files),
+    apply: (files) => applyFileEdits(doc, files),
     done: () => editor.focus(),
   });
 }
