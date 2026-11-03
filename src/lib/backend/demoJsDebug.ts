@@ -10,6 +10,10 @@
  * - Chrome / Edge: the page "Contoso Shop" loads; `OrdersComponent` computes its total: the
  *   child session stops at a breakpoint of `orders.component.ts` (the TypeScript source, as
  *   js-debug's source maps give it).
+ * - A debugged Vitest run of the Tests panel (issue #47, the runner's command as the runtime):
+ *   `vitest` and its worker are child sessions; the worker stops at a breakpoint of
+ *   `orders.service.spec.ts` ("sends the page size"), and the run ends once continued, without
+ *   an exit code (as js-debug), its report read by the tests store (demoTests.ts).
  *
  * Nothing is ever run. Breakpoints are verified on the lines that hold code.
  */
@@ -23,10 +27,12 @@ import type {
 } from '../types';
 import { demoContent } from './demoFs';
 import { demoLine, emitDemoProcessEvent } from './demoProcess';
+import { demoVitestOutput } from './demoTests';
 
 const SHOP = '/demo/contoso-shop';
 const PROXY = 'src/shop-web/proxy.conf.js';
 const ORDERS = 'src/shop-web/src/app/orders/orders.component.ts';
+const ORDERS_SPEC = 'src/shop-web/src/app/orders/orders.service.spec.ts';
 
 const GREEN = 2;
 const CYAN = 6;
@@ -39,6 +45,8 @@ interface Stop {
   line: number;
   frames: DapStackFrame[];
   locals: Value[];
+  /** Runs the rest of the program once continued (a test run's results). */
+  resume?: () => void;
 }
 
 interface Value {
@@ -208,6 +216,65 @@ async function nodeLaunch(root: JsSession, emit: Emit) {
   });
 }
 
+/** A Vitest run under the debugger: the runner, its worker, a stop in the spec, the results. */
+async function testLaunch(
+  root: JsSession,
+  emit: Emit,
+  lines: NonNullable<ReturnType<typeof demoVitestOutput>>,
+) {
+  await sleep(200);
+  if (!sessions.has(root.id)) return;
+  const runner = child(root, emit, 'vitest [5316]', 'node');
+  later(runner, 250, () => {
+    emitDemoProcessEvent({ id: root.output, entries: structuredClone(lines.header) });
+  });
+  const text = await demoContent(SHOP, ORDERS_SPEC);
+  const line = lineOf(text, "expect(request.request.params.get('pageSize'))");
+  const finish = () =>
+    later(runner, 400, () => {
+      emitDemoProcessEvent({ id: root.output, entries: structuredClone(lines.results) });
+      later(runner, 150, () => end(root, emit, false));
+    });
+  later(runner, 900, () => {
+    if (!sessions.has(runner.id)) return;
+    const worker = child(runner, emit, 'process.js [5360]', 'node');
+    const stopped = stopIfBreakpoint(worker, emit, {
+      file: ORDERS_SPEC,
+      line,
+      frames: [
+        {
+          id: 0,
+          name: '<anonymous>',
+          source: { name: 'orders.service.spec.ts', path: `${SHOP}/${ORDERS_SPEC}` },
+          line,
+          column: 5,
+        },
+        external('runTest', 1),
+        external('runSuite', 2),
+        external('runSuite', 3),
+        external('runFiles', 4),
+        external('startTests', 5),
+        external('run', 6),
+      ],
+      locals: [
+        object('request', 'TestRequest', [
+          object('request', 'HttpRequest<unknown>', [
+            leaf('method', "'GET'", 'string'),
+            leaf('url', "'/api/orders'", 'string'),
+            leaf('urlWithParams', "'/api/orders?page=2&pageSize=50'", 'string'),
+            object('params', 'HttpParams', []),
+          ]),
+          leaf('cancelled', 'false', 'boolean'),
+        ]),
+        object('service', 'OrdersService', [object('http', '_HttpClient', [])]),
+        object('http', 'HttpClientTestingBackend', [object('open', 'Array(1)', [])]),
+      ],
+      resume: finish,
+    });
+    if (!stopped) finish();
+  });
+}
+
 async function browserLaunch(root: JsSession, emit: Emit) {
   // The dev server of the same compound answers first.
   await sleep(root.config.waitForServer ? 500 : 200);
@@ -297,14 +364,17 @@ async function verify(path: string, breakpoints: SourceBreakpointSpec[]): Promis
   });
 }
 
-function end(session: JsSession, emit: Emit) {
+/** Ends a session and its children: stopped (`killed`), or its program over. */
+function end(session: JsSession, emit: Emit, killed = true) {
   if (!sessions.delete(session.id)) return;
   for (const timer of session.timers) clearTimeout(timer);
-  for (const other of [...sessions.values()]) if (other.parentId === session.id) end(other, emit);
+  for (const other of [...sessions.values()])
+    if (other.parentId === session.id) end(other, emit, killed);
+  // As js-debug: no exit code for a Node launch.
   if (!session.parentId)
     emitDemoProcessEvent({
       id: session.output,
-      exit: { code: null, killed: true, durationMs: Date.now() - session.started },
+      exit: { code: null, killed, durationMs: Date.now() - session.started },
     });
   emit({ kind: 'ended', sessionId: session.id, tabId: session.tabId });
 }
@@ -377,7 +447,13 @@ export const demoJsDebug = {
       });
       return id;
     }
-    void (type === 'node' ? nodeLaunch(root, emit) : browserLaunch(root, emit));
+    const tests =
+      type === 'node' && config.cwd ? demoVitestOutput({ ...config, cwd: config.cwd }) : null;
+    void (tests
+      ? testLaunch(root, emit, tests)
+      : type === 'node'
+        ? nodeLaunch(root, emit)
+        : browserLaunch(root, emit));
     return id;
   },
 
@@ -464,6 +540,7 @@ export const demoJsDebug = {
         if (!current.stop) return {};
         const stop = current.stop;
         current.stop = null;
+        if (command === 'continue' || command === 'stepOut') stop.resume?.();
         emit({
           kind: 'continued',
           sessionId: id,

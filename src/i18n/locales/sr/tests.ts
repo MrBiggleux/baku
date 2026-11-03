@@ -65,15 +65,18 @@ export const tests: Messages['tests'] = {
   noResults: 'Nema rezultata za {name}: pogledajte njegov izlaz.',
   noFailed: 'Nema neuspešnih testova.',
   noneInFile: 'Nema testova u ovoj datoteci.',
-  debugUnavailable:
-    'Debagovanje još nije dostupno za ove testove (debagovanje JavaScripta stiže uskoro).',
+  debugUnavailable: {
+    karma:
+      'Karma testovi se još ne mogu debagovati: Karma pokreće sopstveni pregledač i izvršava specifikacije čim se on poveže. Pređite na Vitest ili Jest da biste ih debagovali.',
+    playwright: 'Playwright testovi se mogu pokrenuti, ali se još ne mogu debagovati.',
+    unavailable: 'JavaScript debager nije dostupan.',
+  },
   debugBusy: 'Sesija debagovanja je već otvorena u ovoj kartici.',
   lens: {
     run: 'Pokreni',
     debug: 'Debaguj',
     runTip: 'Pokreni ovaj test',
     debugTip: 'Debaguj ovaj test',
-    debugLater: 'Debagovanje JavaScripta stiže uskoro',
     passed: 'Uspešan ({duration})',
     failed: 'Neuspešan',
     skipped: 'Preskočen',

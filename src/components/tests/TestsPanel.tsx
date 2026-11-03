@@ -42,8 +42,8 @@ import { openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
 import { toWorkspacePath } from '../../lib/diagnostics';
 import { openLocation } from '../../lib/navigation';
 import { joinPath } from '../../lib/tasks';
-import { canDebug } from '../../lib/tests/debug';
-import { formatDuration } from '../../lib/tests/format';
+import { debugBlocker } from '../../lib/tests/debug';
+import { debugUnavailableText, formatDuration } from '../../lib/tests/format';
 import {
   expandableKeys,
   parseKey,
@@ -180,14 +180,14 @@ function TabTestsView({
     (row: TestRow): MenuItem[] => {
       const views = useTests.getState().tabs[tabId]?.views ?? [];
       const view = views.find((v) => v.key === row.projectKey);
-      const debuggable = !!view && canDebug(view.project);
+      const blocked = view ? debugUnavailableText(debugBlocker(view.project), t) : null;
       return [
         { label: t('tests.run'), icon: <Play size={14} />, onClick: () => runKey(row.key) },
         {
           label: t('tests.debug'),
           icon: <Bug size={14} />,
-          disabled: !debuggable,
-          tip: debuggable ? undefined : t('tests.debugUnavailable'),
+          disabled: !view || !!blocked,
+          tip: blocked ?? undefined,
           onClick: () => runKey(row.key, true),
         },
         '-',
@@ -280,7 +280,8 @@ function TabTestsView({
   const running = tests.run;
   const view = selectedRow ? tests.views.find((v) => v.key === selectedRow.projectKey) : undefined;
   const canRunSelection = !!selectedRow && !running;
-  const canDebugSelection = canRunSelection && !!view && canDebug(view.project);
+  const debugBlocked = view ? debugUnavailableText(debugBlocker(view.project), t) : null;
+  const canDebugSelection = canRunSelection && !!view && !debugBlocked;
 
   let body: ReactNode;
   if (!tests.views.length)
@@ -352,7 +353,7 @@ function TabTestsView({
           <Play size={14} />
         </ToolButton>
         <ToolButton
-          label={canDebugSelection || !selectedRow ? t('tests.debug') : t('tests.debugUnavailable')}
+          label={debugBlocked ?? t('tests.debug')}
           disabled={!canDebugSelection}
           onClick={() => selectedRow && runKey(selectedRow.key, true)}
         >

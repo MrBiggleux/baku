@@ -1,9 +1,11 @@
 /*
- * Demo engine: unit tests (issue #45). Contoso.Shop has an xUnit project (OrderTests,
+ * Demo engine: unit tests (issues #45, #47). Contoso.Shop has an xUnit project (OrderTests,
  * ProductTests: a failure with its stack, a theory with two cases, a skipped test) and the
- * Karma specs of its Angular front-end; Fabrikam.Logging an F# xUnit test. The tests are found
+ * Vitest specs of its Angular front-end; Fabrikam.Logging an F# xUnit test. The tests are found
  * in the demo files (their lines follow the text, as the engine's scan does), runs print what
- * `dotnet test` and `ng test` print and end with a simulated report. Nothing is ever run.
+ * `dotnet test` and `vitest run` print and end with a simulated report. A debugged Vitest run
+ * goes to the simulated js-debug (demoJsDebug.ts), which prints the same lines through
+ * `demoVitestOutput`. Nothing is ever run.
  */
 import type {
   OutputEntry,
@@ -22,6 +24,8 @@ import { addDemoSimulation, demoLine, type DemoSimulation, type DemoStep } from 
 const RED = 1;
 const GREEN = 2;
 const YELLOW = 3;
+const CYAN = 6;
+const GREY = 8;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -41,9 +45,9 @@ const PROJECTS: Record<string, (Omit<TestProject, 'tests'> & { files: string[] }
       ],
     },
     {
-      id: 'karma:src/shop-web/package.json',
+      id: 'vitest:src/shop-web/package.json',
       name: 'shop-web',
-      framework: 'karma',
+      framework: 'vitest',
       platform: 'node',
       path: 'src/shop-web/package.json',
       dir: 'src/shop-web',
@@ -98,7 +102,7 @@ function dotnetTests(text: string, file: string): TestCase[] {
   return tests;
 }
 
-/** Tests of a Jasmine demo spec: `describe` and `it` / `xit` with a literal title. */
+/** Tests of a Vitest demo spec: `describe` and `it` / `it.skip` with a literal title. */
 function specTests(text: string, file: string, dir: string): TestCase[] {
   const inside = file.slice(dir.length + 1);
   const tests: TestCase[] = [];
@@ -112,7 +116,7 @@ function specTests(text: string, file: string, dir: string): TestCase[] {
       suites.push({ title: suite[1], indent });
       return;
     }
-    const test = /^\s*(x?)it\('(.+?)'/.exec(line);
+    const test = /^\s*it(\.skip)?\('(.+?)'/.exec(line);
     if (!test) return;
     const titles = suites.map((s) => s.title);
     tests.push({
@@ -179,12 +183,10 @@ const OUTCOMES: Record<string, Omit<TestResult, 'id' | 'suite'>[]> = {
 const durationOf = (id: string) =>
   ([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) % 40) / 4 + 0.6;
 
-function resultsOf(tests: readonly TestCase[], karma: boolean): TestResult[] {
+function resultsOf(tests: readonly TestCase[]): TestResult[] {
   return tests.flatMap((test): TestResult[] => {
     const known = OUTCOMES[test.id];
     if (known) return known.map((r) => ({ ...r, id: test.id, suite: test.suite }));
-    // Karma lists its failures only: the others are passed by the UI (`othersPassed`).
-    if (karma) return [];
     return [
       {
         id: test.id,
@@ -270,45 +272,84 @@ function dotnetSimulation(run: PlannedRun, root: string): DemoSimulation {
   return { steps, exit: failed.length ? 1 : 0 };
 }
 
-function karmaSimulation(run: PlannedRun): DemoSimulation {
-  const total = run.tests.length;
-  const skipped = run.tests.filter((t) => t.skip).length;
+/** What `vitest run` prints: its header, then the results once the file ran. */
+function vitestOutput(run: PlannedRun, root: string) {
+  const { request, tests } = run;
+  const skipped = tests.filter((t) => t.skip).length;
+  const passed = tests.length - skipped;
+  const files = [...new Set(tests.map((t) => t.suite[0]))];
+  const header = [
+    demoLine([
+      { text: ' RUN ', fg: CYAN, bold: true },
+      ' ',
+      { text: 'v3.2.4', fg: CYAN },
+      ' ',
+      { text: `${root}/${request.project.dir}`, fg: GREY },
+    ]),
+    plain(''),
+  ];
+  const results = [
+    ...files.map((file) =>
+      demoLine([
+        { text: ' ✓', fg: GREEN },
+        ` ${file} `,
+        {
+          text: `(${tests.length} test${tests.length === 1 ? '' : 's'}${skipped ? ` | ${skipped} skipped` : ''})`,
+          fg: GREY,
+        },
+        ' 41ms',
+      ]),
+    ),
+    plain(''),
+    demoLine([
+      { text: ' Test Files ', dim: true },
+      ' ',
+      { text: `${files.length} passed`, fg: GREEN, bold: true },
+      { text: ` (${files.length})`, fg: GREY },
+    ]),
+    demoLine([
+      { text: '      Tests ', dim: true },
+      ' ',
+      { text: `${passed} passed`, fg: GREEN, bold: true },
+      ...(skipped ? [' | ', { text: `${skipped} skipped`, fg: YELLOW }] : []),
+      { text: ` (${tests.length})`, fg: GREY },
+    ]),
+    demoLine([{ text: '   Duration ', dim: true }, ' 1.86s']),
+  ];
+  return { header, results };
+}
+
+function vitestSimulation(run: PlannedRun, root: string): DemoSimulation {
+  const { header, results } = vitestOutput(run, root);
   return {
     steps: [
-      { lines: [plain('- Generating browser application bundles (phase: setup)...')], wait: 700 },
-      {
-        lines: [
-          demoLine([{ text: '✔', fg: GREEN }, ' Browser application bundle generation complete.']),
-          plain('INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9876/', {
-            level: 'INFO',
-          }),
-          plain('INFO [launcher]: Starting browser ChromeHeadless', { level: 'INFO' }),
-        ],
-        wait: 700,
-      },
-      {
-        lines: [
-          demoLine([
-            `Chrome Headless 141.0.0.0 (Linux x86_64): Executed ${total - skipped} of ${total} `,
-            ...(skipped ? [`(skipped ${skipped}) `] : []),
-            { text: 'SUCCESS', fg: GREEN, bold: true },
-            ' (0.091 secs / 0.054 secs)',
-          ]),
-          demoLine([{ text: `TOTAL: ${total - skipped} SUCCESS`, fg: GREEN, bold: true }]),
-        ],
-      },
+      { lines: header, wait: 1400 },
+      { lines: results, wait: 100 },
     ],
     exit: 0,
   };
 }
 
+/** Lines of a planned Vitest run (by its report folder), for the simulated js-debug. */
+export function demoVitestOutput(spec: { cwd: string; env?: Record<string, string> }) {
+  const key = spec.env?.BAKU_DEMO_TESTS;
+  const run = key ? planned.get(key) : undefined;
+  if (!run || run.request.project.framework !== 'vitest') return null;
+  return vitestOutput(run, rootOf(run, spec.cwd));
+}
+
+const rootOf = (run: PlannedRun, cwd: string) =>
+  cwd.slice(0, cwd.length - run.request.project.dir.length - 1);
+
 addDemoSimulation((spec: ProcessSpec) => {
   const key = spec.env?.BAKU_DEMO_TESTS;
   const run = key ? planned.get(key) : undefined;
   if (!run) return null;
-  const root = spec.cwd.slice(0, spec.cwd.length - run.request.project.dir.length - 1);
+  const root = rootOf(run, spec.cwd);
   return () =>
-    run.request.project.framework === 'karma' ? karmaSimulation(run) : dotnetSimulation(run, root);
+    run.request.project.framework === 'vitest'
+      ? vitestSimulation(run, root)
+      : dotnetSimulation(run, root);
 });
 
 async function command(root: string, request: TestRunRequest): Promise<TestCommand> {
@@ -322,35 +363,34 @@ async function command(root: string, request: TestRunRequest): Promise<TestComma
   const tests = request.tests.length
     ? request.tests
     : (all.find((p) => p.id === project.id)?.tests ?? []);
-  const karma = project.framework === 'karma';
   const resultsDir = `/demo/.results/${nextRun++}`;
   planned.set(resultsDir, {
     request,
     tests,
-    report: {
-      results: resultsOf(tests, karma),
-      found: true,
-      othersPassed: karma,
-      ...(karma
-        ? {
-            summary: {
-              total: tests.length,
-              executed: tests.filter((t) => !t.skip).length,
-              failed: 0,
-              skipped: tests.filter((t) => t.skip).length,
-            },
-          }
-        : {}),
-    },
+    report: { results: resultsOf(tests), found: true, othersPassed: false },
   });
   const dotnet = project.platform !== 'node';
+  const files = [...new Set(request.tests.map((t) => t.file.slice(project.dir.length + 1)))];
+  // As the engine builds them (testing/command.rs), a debug run in one worker without timeouts.
+  const vitest = [
+    'run',
+    ...files,
+    '--reporter=default',
+    '--reporter=json',
+    `--outputFile.json=${resultsDir}/vitest.json`,
+    ...(request.debug ? ['--no-file-parallelism', '--testTimeout=0', '--hookTimeout=0'] : []),
+  ];
   const spec: ProcessSpec = {
-    program: dotnet ? 'dotnet' : 'npx',
+    program: dotnet ? 'dotnet' : `${root}/${project.dir}/node_modules/.bin/vitest`,
     args: dotnet
       ? ['test', `${root}/${project.path}`, '--logger', 'trx', '--results-directory', resultsDir]
-      : ['--no-install', 'ng', 'test', '--watch=false', '--no-progress'],
+      : vitest,
     cwd: `${root}/${project.dir}`,
-    env: { BAKU_DEMO_TESTS: resultsDir, ...(request.debug ? { VSTEST_HOST_DEBUG: '1' } : {}) },
+    env: {
+      BAKU_DEMO_TESTS: resultsDir,
+      ...(dotnet ? {} : { FORCE_COLOR: '1', CI: '1' }),
+      ...(request.debug && dotnet ? { VSTEST_HOST_DEBUG: '1' } : {}),
+    },
     profile: dotnet ? 'dotnet-build' : 'npm',
   };
   return { spec, resultsDir };

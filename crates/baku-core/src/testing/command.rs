@@ -8,7 +8,10 @@
 //!   xUnit.net v3) and its own filters; debugging sets `TESTINGPLATFORM_WAIT_ATTACH_DEBUGGER=1`
 //!   (same `Process Id: <pid>` line).
 //! - **Vitest**, **Jest**: the package's own binary (`node_modules/.bin`), JSON reporter to a
-//!   file, `-t` with the full names of the selected tests.
+//!   file, `-t` with the full names of the selected tests; debugging (the command then runs
+//!   under js-debug, issue #47) runs the files one after the other in a single worker
+//!   (`--no-file-parallelism`, `--runInBand`) without test timeouts, so that a test paused at a
+//!   breakpoint does not fail.
 //! - **Playwright Test**: `playwright test <file>:<line>…`, `list` and `json` reporters.
 //! - **Karma**: `ng test --watch=false` (single run), its output read afterwards.
 
@@ -334,6 +337,14 @@ pub fn run_spec(
                 "--reporter=json".into(),
                 format!("--outputFile.json={}", report("vitest.json")),
             ]);
+            if request.debug {
+                // 0: no timeout at all (Vitest's own meaning).
+                args.extend([
+                    "--no-file-parallelism".into(),
+                    "--testTimeout=0".into(),
+                    "--hookTimeout=0".into(),
+                ]);
+            }
             (program, args)
         }
         TestFramework::Jest => {
@@ -344,6 +355,10 @@ pub fn run_spec(
                 format!("--outputFile={}", report("jest.json")),
                 "--testLocationInResults".into(),
             ]);
+            if request.debug {
+                // Jest has no "no timeout": a day (`setTimeout` stops at 2^31 - 1 ms).
+                args.extend(["--runInBand".into(), "--testTimeout=86400000".into()]);
+            }
             if let Some(pattern) = name_pattern(tests) {
                 args.extend(["-t".into(), pattern]);
             }
@@ -649,6 +664,29 @@ mod tests {
         assert!(spec.program.ends_with(bin));
         assert!(spec.args.contains(&"--testLocationInResults".to_owned()));
         assert_eq!(spec.args.last().unwrap(), r"src\/a\.test\.ts");
+        assert!(!spec.args.contains(&"--runInBand".to_owned()));
+    }
+
+    #[test]
+    fn debugged_js_runs_use_one_worker_and_no_timeouts() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut run = request(
+            project(TestFramework::Vitest, TestPlatform::Node),
+            Vec::new(),
+        );
+        run.debug = true;
+        let spec = run_spec(None, dir.path(), &run, Path::new("/r")).unwrap();
+        assert!(spec.args.ends_with(&[
+            "--no-file-parallelism".into(),
+            "--testTimeout=0".into(),
+            "--hookTimeout=0".into(),
+        ]));
+        run.project = project(TestFramework::Jest, TestPlatform::Node);
+        let spec = run_spec(None, dir.path(), &run, Path::new("/r")).unwrap();
+        assert!(spec.args.contains(&"--runInBand".to_owned()));
+        assert!(spec.args.contains(&"--testTimeout=86400000".to_owned()));
+        // No debugger environment for the JavaScript runners: js-debug attaches by itself.
+        assert!(!spec.env.contains_key("VSTEST_HOST_DEBUG"));
     }
 
     #[test]

@@ -772,7 +772,7 @@ export const fr: HelpContent = {
       summary:
         'Le panneau Tests trouve, lance et débogue les tests xUnit, NUnit et MSTest, et ceux de Vitest, Jest, Karma et Playwright.',
       keywords:
-        'test tests unitaires explorateur xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright lancer déboguer échec pile codelens',
+        'test tests unitaires explorateur xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright lancer déboguer échec pile codelens js-debug point arrêt spec',
       blocks: [
         {
           type: 'p',
@@ -793,7 +793,7 @@ export const fr: HelpContent = {
               'les dépendances du `package.json` et les fichiers de configuration',
               'l’exécuteur du paquet, rapport JSON',
             ],
-            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`'],
+            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false` ; pas débogué'],
             [
               'Playwright Test',
               '`@playwright/test`, `playwright.config.*`',
@@ -815,7 +815,9 @@ export const fr: HelpContent = {
             '**Lancer tous les tests**, **Relancer les échecs**, **Lancer** le projet, le groupe ou le test sélectionné : depuis la barre d’outils, le bouton de la ligne ou le clic droit (**Maj+F10**). La palette ({key:commandPalette}) lance aussi les tests du fichier courant.',
             'Les projets .NET sont d’abord générés ([génération](#build)) ; une génération en échec arrête l’exécution, ses erreurs dans la liste d’erreurs.',
             'Chaque projet écrit sa sortie dans son propre canal du [panneau Sortie](#tasks). **Annuler** arrête l’exécution et tous les processus qu’elle a lancés.',
-            '**Déboguer** un test .NET : Baku génère le projet, lance l’hôte de test en attente d’un débogueur et y attache netcoredbg, pour que vos [points d’arrêt](#debug) s’arrêtent dans le test. Les tests JavaScript seront débogués avec le débogueur JavaScript.',
+            '**Déboguer** un test .NET : Baku génère le projet, lance l’hôte de test en attente d’un débogueur et y attache netcoredbg, pour que vos [points d’arrêt](#debug) s’arrêtent dans le test.',
+            '**Déboguer** un test Vitest ou Jest : le débogueur JavaScript ([js-debug](#debug)) lance lui-même l’exécuteur, avec un seul processus de travail et sans délai d’expiration des tests ; un point d’arrêt dans un fichier `.test.ts` ou `.spec.ts` s’arrête donc dans la source TypeScript, et le test n’échoue pas pendant qu’il attend. La sortie de l’exécuteur va toujours dans le canal du projet et les résultats dans le panneau ; **Annuler** ou arrêter la session de débogage termine l’exécution et ses processus.',
+            'Les tests Karma ne se déboguent pas encore : Karma ouvre son propre navigateur et exécute toutes les specs dès qu’il se connecte, avant qu’un débogueur puisse lier les points d’arrêt. Passer à Vitest (l’exécuteur par défaut d’Angular depuis la version 21) les rend débogables.',
           ],
         },
         { type: 'h', text: 'Résultats' },

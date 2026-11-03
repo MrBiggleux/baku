@@ -64,15 +64,18 @@ export const tests = {
   noResults: 'Aucun résultat pour {name} : voir sa sortie.',
   noFailed: 'Aucun test en échec.',
   noneInFile: 'Aucun test dans ce fichier.',
-  debugUnavailable:
-    'Le débogage n’est pas encore disponible pour ces tests (débogage JavaScript à venir).',
+  debugUnavailable: {
+    karma:
+      'Les tests Karma ne se déboguent pas encore : Karma lance son propre navigateur et exécute les specs dès qu’il se connecte. Passez à Vitest ou Jest pour les déboguer.',
+    playwright: 'Les tests Playwright se lancent, mais ne se déboguent pas encore.',
+    unavailable: 'Le débogueur JavaScript n’est pas disponible.',
+  },
   debugBusy: 'Une session de débogage est déjà ouverte dans cet onglet.',
   lens: {
     run: 'Lancer',
     debug: 'Déboguer',
     runTip: 'Lancer ce test',
     debugTip: 'Déboguer ce test',
-    debugLater: 'Débogage JavaScript à venir',
     passed: 'Réussi ({duration})',
     failed: 'Échec',
     skipped: 'Ignoré',

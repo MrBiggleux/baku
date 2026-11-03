@@ -769,7 +769,7 @@ export const en: HelpContent = {
       summary:
         'The Tests panel finds, runs and debugs the xUnit, NUnit and MSTest tests, and the Vitest, Jest, Karma and Playwright ones.',
       keywords:
-        'test tests unit explorer xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright run debug failed stack codelens',
+        'test tests unit explorer xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright run debug failed stack codelens js-debug breakpoint spec',
       blocks: [
         {
           type: 'p',
@@ -790,7 +790,7 @@ export const en: HelpContent = {
               'the `package.json` dependencies and the config files',
               'the package’s own runner, JSON reporter',
             ],
-            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`'],
+            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`; not debugged'],
             [
               'Playwright Test',
               '`@playwright/test`, `playwright.config.*`',
@@ -812,7 +812,9 @@ export const en: HelpContent = {
             '**Run all**, **Run the failed tests again**, **Run** the selected project, group or test, from the toolbar, the row’s button or the right click (**Shift+F10**). The palette ({key:commandPalette}) also runs the tests of the current file.',
             '.NET projects are built first ([build](#build)); a build that fails stops the run, its errors in the Error List.',
             'Each project writes its output to its own channel of the [Output panel](#tasks). **Cancel** stops the run and every process it started.',
-            '**Debug** a .NET test: Baku builds the project, starts the test host waiting for a debugger and attaches netcoredbg to it, so your [breakpoints](#debug) stop in the test. JavaScript tests will be debugged with the JavaScript debugger.',
+            '**Debug** a .NET test: Baku builds the project, starts the test host waiting for a debugger and attaches netcoredbg to it, so your [breakpoints](#debug) stop in the test.',
+            '**Debug** a Vitest or Jest test: the JavaScript debugger ([js-debug](#debug)) launches the runner itself, in a single worker and without test timeouts, so a breakpoint in a `.test.ts` or `.spec.ts` file stops in the TypeScript source and the test does not fail while it waits. The runner’s output still goes to the project’s channel and the results to the panel; **Cancel** or stopping the debug session ends the run and its processes.',
+            'Karma tests cannot be debugged yet: Karma opens its own browser and runs every spec as soon as it connects, before a debugger could bind the breakpoints. Moving to Vitest (the default runner of Angular since version 21) makes them debuggable.',
           ],
         },
         { type: 'h', text: 'Results' },

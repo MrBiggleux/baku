@@ -1,7 +1,8 @@
 /*
- * Test files of the demo workspaces (issue #45), next to the existing OrderTests.cs and
- * SinkTests.fs: a second xUnit class of Contoso.Shop.Tests (with a skipped test) and the Jasmine
- * specs of the Angular front-end (Karma). Loaded with demoFiles.ts; fictitious names only.
+ * Test files of the demo workspaces (issues #45, #47), next to the existing OrderTests.cs and
+ * SinkTests.fs: a second xUnit class of Contoso.Shop.Tests (with a skipped test) and the specs
+ * of the Angular front-end, run by Vitest (Analog's Angular plugin, `vitest.config.ts`).
+ * Loaded with demoFiles.ts; fictitious names only.
  */
 
 export const PRODUCT_TESTS_CS = `using Contoso.Shop.Domain.Products;
@@ -67,7 +68,30 @@ describe('OrdersService', () => {
       http.expectOne('/api/orders/A%2F1/cancel').flush(null);
     });
 
-    xit('retries when offline', () => {});
+    it.skip('retries when offline', () => {});
   });
 });
+`;
+
+export const VITEST_CONFIG_TS = `/// <reference types="vitest" />
+import angular from '@analogjs/vite-plugin-angular';
+import { defineConfig } from 'vite';
+
+// Unit tests of the front-end: Vitest with Analog's Angular plugin (TestBed in jsdom).
+export default defineConfig({
+  plugins: [angular()],
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: ['src/test-setup.ts'],
+    include: ['src/**/*.spec.ts'],
+  },
+});
+`;
+
+export const TEST_SETUP_TS = `import '@analogjs/vitest-angular/setup-zone';
+import { getTestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+
+getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 `;

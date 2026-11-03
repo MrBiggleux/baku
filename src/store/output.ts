@@ -79,6 +79,11 @@ interface OutputState {
   /** Stops the running process and starts it again (same command), or runs it again. */
   restart(tabId: string, key: string): Promise<void>;
   activate(tabId: string, key: string): void;
+  /**
+   * Status of an ended run whose exit code is unknown (a test runner under js-debug, which
+   * reports none), from what its owner read since (the test report).
+   */
+  settle(tabId: string, key: string, succeeded: boolean): void;
   clear(tabId: string, key: string): void;
   /** Closes a channel (its process is stopped). */
   close(tabId: string, key: string): void;
@@ -235,6 +240,12 @@ export const useOutput = create<OutputState>()((set, get) => {
       }
     },
     activate: (tabId, key) => update(tabId, (t) => ({ ...t, active: key })),
+    settle: (tabId, key, succeeded) =>
+      patch(tabId, key, (c) =>
+        c.exit && c.exit.code === null && !c.exit.killed && !c.engineId
+          ? { status: succeeded ? 'succeeded' : 'failed' }
+          : {},
+      ),
     clear: (tabId, key) => patch(tabId, key, () => ({ lines: [], dropped: 0 })),
     close(tabId, key) {
       const channel = find(tabId, key);

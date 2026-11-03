@@ -458,3 +458,32 @@ Testing 153; two runs:
 
 Each session the UI starts costs one Node.js process (js-debug's server) plus the program or the
 browser; the child sessions are connections to the same server.
+
+### Debugging a Vitest run (issue #47)
+
+```bash
+# Same js-debug; makes a temporary package (`npm install vitest@3`, network) with one
+# `.test.ts` file, then debugs the run the engine builds for "Debug":
+BAKU_TOOLS_DIR=/tmp/baku-tools cargo test -p baku-core --test js_debug -- --ignored --nocapture debugs_a_vitest_test
+```
+
+The runner's command (`node_modules/.bin/vitest run … --no-file-parallelism --testTimeout=0
+--hookTimeout=0`, JSON reporter) is a `pwa-node` launch with the runner as its runtime; js-debug
+attaches to `vitest` and to its fork worker (two child sessions), and the worker stops at a
+breakpoint set on the **`.test.ts`** file (Vite's inline source maps). The test holds the stop
+5.5 s, past Vitest's default 5 s timeout, evaluates a local, continues: the run ends, its output
+came through the root session, the JSON report says "passed". js-debug sends no `exited` event
+for a Node launch: the run ends without an exit code (the report decides). A second run is
+cancelled while paused: the session stops and no process of the package is left.
+
+2026-11-03, same VM, js-debug 1.140.0, Node.js 22.23.4, Vitest 3.2; four runs:
+
+| Step                                                           | Time        |
+| -------------------------------------------------------------- | ----------- |
+| Server started, `initialize` → `launch` answered               | 0.21–0.26 s |
+| Breakpoint in the `.test.ts` file hit (worker), from the start | 1.56–1.73 s |
+| Continue → end of the run (report written, sessions ended)     | 0.39–0.48 s |
+| Cancel while paused (sessions, runner and worker stopped)      | 41–63 ms    |
+
+A normal (not debugged) run of the same package takes about 0.8 s (issue #45): the debugger
+adds about 0.8 s before the first test, mostly js-debug attaching to the two processes.

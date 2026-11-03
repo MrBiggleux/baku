@@ -912,7 +912,7 @@ scenarios.tests = async () => {
   await page.locator('.palette [role="option"]', { hasText: 'Tests' }).last().click();
   await page.getByRole('tree', { name: 'Tests' }).waitFor({ timeout: 10000 });
   await page.getByRole('button', { name: 'Lancer tous les tests' }).click();
-  // Build of the test project, then its run and the Karma specs.
+  // Build of the test project, then its run and the Vitest specs.
   await page.locator('.tests-summary .test-count.failed').waitFor({ timeout: 30000 });
   await page.locator('.tests-summary .test-count.running').waitFor({ state: 'detached' });
   await page.getByRole('tree', { name: 'Tests' }).waitFor();
@@ -929,6 +929,49 @@ scenarios.tests = async () => {
   await page.waitForTimeout(600);
   await page.mouse.move(870, 160);
   await shot(page, 'tests-editor-dark');
+  await page.close();
+};
+
+// Debugging a JavaScript test (issue #47): a breakpoint in the Vitest spec of the Angular app,
+// "Debug" on its test in the Tests panel; js-debug's worker stops in `orders.service.spec.ts`
+// (call stack: launcher, `vitest`, its worker), Vitest's output in the run's channel.
+scenarios['tests-debug-js'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'shop-web', 'src', 'app', 'orders']) {
+    const node = item(name).last();
+    if ((await node.getAttribute('aria-expanded')) !== 'true') await node.click();
+  }
+  await item('orders.service.spec.ts').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(800);
+  const margin = await page.locator('.monaco-editor .glyph-margin').first().boundingBox();
+  const target = await page
+    .locator('.monaco-editor .view-line', { hasText: "params.get('pageSize')" })
+    .first()
+    .boundingBox();
+  await page.mouse.click(margin.x + margin.width / 2, target.y + target.height / 2);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Tests');
+  await page.locator('.palette [role="option"]', { hasText: 'Tests' }).last().click();
+  await page.getByRole('tree', { name: 'Tests' }).waitFor({ timeout: 10000 });
+  await page.locator('.test-row', { hasText: 'sends the page size' }).waitFor({ timeout: 10000 });
+  await page.locator('.test-row', { hasText: 'sends the page size' }).click();
+  await page.getByRole('button', { name: 'Déboguer', exact: true }).click();
+  await page.locator('.session-row.session-stopped').waitFor({ timeout: 20000 });
+  await page.locator('.monaco-editor .debug-current-line').waitFor({ timeout: 10000 });
+  await tallBottom(page, 520);
+  await page.waitForTimeout(900);
+  await page.mouse.move(870, 160);
+  await shot(page, 'tests-debug-js-dark');
+  // Continued: the run ends, its results in the Tests panel.
+  await page.keyboard.press('F5');
+  await page.waitForFunction(() => !document.querySelector('.session-row'), null, {
+    timeout: 10000,
+  });
   await page.close();
 };
 

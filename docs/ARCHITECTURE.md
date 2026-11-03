@@ -563,26 +563,58 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
   result); Playwright JSON (one case per Playwright project); Karma's output (failures and
   counts: the other tests passed, `othersPassed`). The UI groups the cases under their test,
   keeps the state of the tests a filtered run did not touch, and adds unknown tests.
-- **Debugging a test** (`lib/tests/debug.ts`): .NET only for now. The run sets
-  `VSTEST_HOST_DEBUG=1` (VSTest) or `TESTINGPLATFORM_WAIT_ATTACH_DEBUGGER=1` (platform); the
-  host prints `Process Id: <pid>` and waits; the store attaches netcoredbg through
-  `useDebug.attach` (issue #42), so breakpoints stop in the test; the session ends with the
-  run. JavaScript: `registerJsTestDebugger(launcher)` takes the runner's command (a
-  `ProcessSpec`) once js-debug (#43) is there; until then "Debug" is disabled for Vitest, Jest
-  and Karma (Playwright Test is listed, not debugged).
+- **Debugging a test** (`lib/tests/debug.ts`):
+  - .NET: the run sets `VSTEST_HOST_DEBUG=1` (VSTest) or `TESTINGPLATFORM_WAIT_ATTACH_DEBUGGER=1`
+    (platform); the host prints `Process Id: <pid>` and waits; the store attaches netcoredbg
+    through `useDebug.attach` (issue #42), so breakpoints stop in the test; the session ends
+    with the run.
+  - Vitest and Jest (issue #47): a debug run adds `--no-file-parallelism --testTimeout=0
+--hookTimeout=0` (Vitest) or `--runInBand --testTimeout=86400000` (Jest: no "no timeout")
+    to the command, so that the files run in one worker and a test paused at a breakpoint does
+    not fail. store/debug.ts registers a `JsTestDebugger` (`start`, `stop`) with
+    `registerJsTestDebugger`; `launchTests` starts a root session of its own (`<tab>:s<n>`, no
+    "Debug" channel) with a `pwa-node` launch whose `runtimeExecutable` and `args` are the
+    `ProcessSpec`'s, its `cwd` and `env`, the workspace as `__workspaceFolder` and the
+    workspace's JS breakpoints. js-debug attaches to the runner and to its workers (child
+    sessions); breakpoints in `.test.ts` / `.spec.ts` files bind through Vite's (or ts-jest's)
+    source maps. The engine already sends the program output of every child session as process
+    events of the root's id and the root's end as an exit (`killed` when stopped), so the tests
+    store hands that id to `useOutput.run` as for a process: the Output channel, `onExit`, then
+    the JSON report work unchanged. js-debug sends no `exited` event for a Node launch: the exit
+    has no code, and the store settles the channel's status from the report
+    (`useOutput.settle`). Cancel (or the Output panel's stop) calls `stop`, which stops the
+    tab's sessions, also while js-debug is still being downloaded; the engine's stop kills the
+    adapter's process tree, runner and workers included. Restarting the session from the debug
+    toolbar does nothing: "Run again" in the Output panel or the Tests panel runs it again.
+  - **Karma: not debugged. Decision**: Karma starts its own browser (`ChromeHeadless` with a
+    fixed `--remote-debugging-port=9222`) and runs every spec as soon as the browser connects;
+    an attach through js-debug races the run (the first specs ran before the breakpoints bind),
+    and a port fixed at 9222 clashes with any other Chrome being debugged. The robust way is the
+    other one around: `ng test --browsers=false` and a `pwa-chrome` launch of
+    `http://localhost:9876/`, so that the page Karma captures is js-debug's from the start. It
+    depends on how Angular's Karma builder serves the bundles (`/_karma_webpack_/`, esbuild's
+    in-memory output) for the source maps to reach the `.spec.ts` files, which could not be
+    checked here without a full Angular install and a browser in CI; Angular 21 moved new
+    projects to Vitest. "Debug" stays disabled for Karma with a tooltip saying why
+    (`debugBlocker`), as for Playwright Test (listed, not debugged).
 - **Editor** (`src/editor/tests.ts`): a CodeLens provider for C#, F#, TypeScript and
   JavaScript; Monaco calls it after its own debounce, the lookup reads a few lines per test of
   the file (`lib/tests/lenses.ts`: the discovered line, else the nearest declaration) and puts
   the lens above the attributes.
 - **Demo** (`lib/backend/demoTests.ts`): Contoso.Shop.Tests (xUnit: a failure with its stack, a
-  theory, a skipped test) and the Karma specs of `shop-web`, found in the demo files; runs print
-  as `dotnet test` and `ng test` do.
+  theory, a skipped test) and the Vitest specs of `shop-web` (Analog's Angular plugin,
+  `vitest.config.ts`), found in the demo files; runs print as `dotnet test` and `vitest run`
+  do. A debugged Vitest run goes to the simulated js-debug (`demoJsDebug.ts`): `vitest` and its
+  worker as child sessions, a stop at a breakpoint of `orders.service.spec.ts` ("sends the page
+  size"), the results once continued (screenshot `tests-debug-js`).
 - **Real runs**: `crates/baku-core/tests/unit_tests.rs` makes xUnit, NUnit and MSTest projects
   with `dotnet new`, an xUnit.net v3 project on the platform and a Vitest package, and runs
   them through this path (ignored by default, network needed:
   `cargo test -p baku-core --test unit_tests -- --ignored --nocapture`). On Linux with the .NET
   8 SDK: discovery under 4 ms per project, `--list-tests` 0.9 to 1.9 s, a run of a built
-  project 1.2 to 2.1 s (VSTest) and 1.2 s (platform), Vitest 0.8 s.
+  project 1.2 to 2.1 s (VSTest) and 1.2 s (platform), Vitest 0.8 s. A debugged Vitest run:
+  `crates/baku-core/tests/js_debug.rs` (`debugs_a_vitest_test`), timings in
+  docs/performance.md.
 
 ## Provenance
 

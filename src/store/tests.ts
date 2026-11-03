@@ -4,7 +4,9 @@
 // the build store (diagnostics in the Error List), then each project runs in its own channel of
 // the Output panel (`test:<project>`, stopped with its process tree) and its report is read
 // once it has ended. Debugging a .NET test attaches netcoredbg to the test host that waits for
-// it (store/debug.ts); a JavaScript test goes to the JavaScript debugger (lib/tests/debug.ts).
+// it (store/debug.ts); a Vitest or Jest run is launched by js-debug instead of
+// `baku_core::process` (lib/tests/debug.ts): its output still comes to the project's channel
+// and its end to `onExit`, and cancelling stops the debug session with the runner's tree.
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
@@ -12,7 +14,8 @@ import { buildConfiguration } from '../lib/debug/launch';
 import { toWorkspacePath } from '../lib/diagnostics';
 import { workspaceRoots } from '../lib/locations';
 import { joinPath } from '../lib/tasks';
-import { canDebug, debuggeePid, jsTestDebugger } from '../lib/tests/debug';
+import { debugBlocker, debuggeePid, jsTestDebugger } from '../lib/tests/debug';
+import { debugUnavailableText } from '../lib/tests/format';
 import { applyReport, isBusy } from '../lib/tests/results';
 import {
   failedSelections,
@@ -215,6 +218,8 @@ export const useTests = create<TestsState>()((set, get) => {
     let attached = false;
     const started = Date.now();
     let startError: unknown = null;
+    // Vitest, Jest: the runner is launched by js-debug, stopped through it.
+    const debugJs = options.debug && !dotnet ? jsTestDebugger() : null;
     const exit = await new Promise<ExitInfo | null>((resolve) => {
       void useOutput
         .getState()
@@ -224,12 +229,11 @@ export const useTests = create<TestsState>()((set, get) => {
           kind: 'task',
           label: t('tests.channel', { name: view.project.name }),
           cwd,
-          start: () => {
-            const debugJs = options.debug && !dotnet ? jsTestDebugger() : null;
-            return debugJs
-              ? debugJs(tabId, command.spec)
-              : backend.startProcess(tabId, command.spec);
-          },
+          start: () =>
+            debugJs
+              ? debugJs.start(tabId, command.spec, t('tests.channel', { name: view.project.name }))
+              : backend.startProcess(tabId, command.spec),
+          ...(debugJs ? { stop: () => debugJs.stop(tabId) } : {}),
           onEntries(entries) {
             if (karma) for (const entry of entries) text.push(entry.text);
             if (options.debug && dotnet && !attached)
@@ -255,7 +259,10 @@ export const useTests = create<TestsState>()((set, get) => {
         });
     });
     if (startError || !exit) {
-      if (startError) notify.error(t('tests.startFailed', { name: view.project.name }), startError);
+      // Cancelled while js-debug was being downloaded or started: not a failure.
+      const code = (startError as { code?: string } | null)?.code;
+      if (startError && code !== 'cancelled')
+        notify.error(t('tests.startFailed', { name: view.project.name }), startError);
       return null;
     }
     if (exit.killed) return { passed: 0, failed: 0, skipped: 0, durationMs: 0, cancelled: true };
@@ -284,6 +291,9 @@ export const useTests = create<TestsState>()((set, get) => {
     if (addExtras(tabId, view.key, applied.extra))
       update(tabId, () => ({ views: withExtras(tabId) }));
     setStates(tabId, view.key, () => applied.states);
+    // js-debug gives no exit code: the channel ends as the report says.
+    if (debugJs && exit.code === null)
+      useOutput.getState().settle(tabId, testChannel(view.key), report.found && !applied.failed);
     return {
       passed: applied.passed,
       failed: applied.failed,
@@ -362,8 +372,9 @@ export const useTests = create<TestsState>()((set, get) => {
       if (debug) {
         // One project, under one debugger.
         selections = selections.slice(0, 1);
-        if (!canDebug(selections[0].view.project)) {
-          notify.info(t('tests.debugUnavailable'));
+        const blocked = debugUnavailableText(debugBlocker(selections[0].view.project), t);
+        if (blocked) {
+          notify.info(blocked);
           return;
         }
         if (useDebug.getState().tabs[tabId]?.sessions.length) {
@@ -492,7 +503,10 @@ export const useTests = create<TestsState>()((set, get) => {
       const tab = get().tabs[tabId];
       if (!tab?.run) return;
       cancelled.add(tabId);
-      if (tab.run.current) useOutput.getState().stop(tabId, testChannel(tab.run.current));
+      const view = tab.views.find((v) => v.key === tab.run?.current);
+      // A JavaScript run under the debugger: the session goes, even while it starts.
+      if (tab.run.debug && view && !isDotnet(view.project)) jsTestDebugger()?.stop(tabId);
+      else if (tab.run.current) useOutput.getState().stop(tabId, testChannel(tab.run.current));
       else useBuild.getState().cancel(tabId);
     },
 

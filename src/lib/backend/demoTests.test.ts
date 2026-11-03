@@ -5,16 +5,16 @@ const SHOP = '/demo/contoso-shop';
 const TESTS_PROJECT = 'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj';
 
 describe('demo tests', () => {
-  it('finds the xUnit and Karma tests of Contoso.Shop at their lines', async () => {
+  it('finds the xUnit and Vitest tests of Contoso.Shop at their lines', async () => {
     const projects = await demoTests.discover(SHOP, {
       dotnet: [{ path: TESTS_PROJECT, packages: [] }],
       js: true,
     });
     expect(projects.map((p) => [p.name, p.framework])).toEqual([
       ['Contoso.Shop.Tests', 'xunit'],
-      ['shop-web', 'karma'],
+      ['shop-web', 'vitest'],
     ]);
-    const [xunit, karma] = projects;
+    const [xunit, vitest] = projects;
     expect(xunit.tests.map((t) => [t.id, t.line, !!t.skip])).toEqual([
       ['Contoso.Shop.Tests.OrderTests.Total_sums_the_lines', 9, false],
       ['Contoso.Shop.Tests.OrderTests.AddLine_refuses_a_quantity_below_one', 21, false],
@@ -23,12 +23,13 @@ describe('demo tests', () => {
       ['Contoso.Shop.Tests.Products.ProductTests.Rename_keeps_the_sku', 13, false],
       ['Contoso.Shop.Tests.Products.ProductTests.Imports_the_catalogue', 21, true],
     ]);
-    expect(karma.tests.map((t) => t.suite.concat(t.name).join(' > '))).toEqual([
+    expect(vitest.tests.map((t) => t.suite.concat(t.name).join(' > '))).toEqual([
       'src/app/orders/orders.service.spec.ts > OrdersService > lists the placed orders',
       'src/app/orders/orders.service.spec.ts > OrdersService > sends the page size',
       'src/app/orders/orders.service.spec.ts > OrdersService > cancel > posts to the order',
       'src/app/orders/orders.service.spec.ts > OrdersService > cancel > retries when offline',
     ]);
+    expect(vitest.tests.filter((t) => t.skip).map((t) => t.name)).toEqual(['retries when offline']);
     // Without the project in the request (not a solution project), no .NET tests.
     expect(await demoTests.discover(SHOP, { dotnet: [], js: false })).toEqual([]);
   });
@@ -56,5 +57,22 @@ describe('demo tests', () => {
     expect(
       report.results.filter((r) => r.id.endsWith('AddLine_refuses_a_quantity_below_one')),
     ).toHaveLength(2);
+  });
+
+  it('a debug run of the Vitest specs is launched as the engine builds it', async () => {
+    const projects = await demoTests.discover(SHOP, { dotnet: [], js: true });
+    const web = projects.find((p) => p.framework === 'vitest')!;
+    const command = await demoTests.command(SHOP, {
+      project: { ...web, tests: [] },
+      tests: [],
+      noBuild: false,
+      debug: true,
+    });
+    expect(command.spec.program).toBe(`${SHOP}/src/shop-web/node_modules/.bin/vitest`);
+    expect(command.spec.args.slice(0, 1)).toEqual(['run']);
+    expect(command.spec.args).toContain('--no-file-parallelism');
+    expect(command.spec.env?.VSTEST_HOST_DEBUG).toBeUndefined();
+    const report = await demoTests.results(command.resultsDir);
+    expect(report.results.map((r) => r.outcome)).toEqual(['passed', 'passed', 'passed', 'skipped']);
   });
 });

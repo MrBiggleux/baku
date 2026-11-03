@@ -65,15 +65,18 @@ export const tests: Messages['tests'] = {
   noResults: 'No results for {name}: see its output.',
   noFailed: 'No failed test.',
   noneInFile: 'No test in this file.',
-  debugUnavailable:
-    'Debugging is not available for these tests yet (JavaScript debugging is coming).',
+  debugUnavailable: {
+    karma:
+      'Karma tests cannot be debugged yet: Karma starts its own browser and runs the specs as soon as it connects. Move to Vitest or Jest to debug them.',
+    playwright: 'Playwright tests can be run, not debugged yet.',
+    unavailable: 'The JavaScript debugger is not available.',
+  },
   debugBusy: 'A debug session is already open in this tab.',
   lens: {
     run: 'Run',
     debug: 'Debug',
     runTip: 'Run this test',
     debugTip: 'Debug this test',
-    debugLater: 'JavaScript debugging is coming',
     passed: 'Passed ({duration})',
     failed: 'Failed',
     skipped: 'Skipped',

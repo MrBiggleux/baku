@@ -3,8 +3,8 @@
 // a third lens shows the last result. Monaco asks for the lenses after its own debounce (never
 // on a keystroke); the lookup is a few line reads per test of the file (lib/tests/lenses.ts).
 import { t } from '../i18n';
-import { canDebug } from '../lib/tests/debug';
-import { formatDuration } from '../lib/tests/format';
+import { debugBlocker } from '../lib/tests/debug';
+import { debugUnavailableText, formatDuration } from '../lib/tests/format';
 import { locateTests } from '../lib/tests/lenses';
 import { selectionOf, testKeyOf } from '../lib/tests/tree';
 import { useLayout } from '../store/layout';
@@ -36,8 +36,9 @@ function docOf(model: Model): { tabId: string; path: string } | null {
 function run(tabId: string, key: string, debug: boolean) {
   const selection = selectionOf(useTests.getState().tabs[tabId]?.views ?? [], key);
   if (!selection) return;
-  if (debug && !canDebug(selection.view.project)) {
-    notify.info(t('tests.debugUnavailable'));
+  const blocked = debug ? debugUnavailableText(debugBlocker(selection.view.project), t) : null;
+  if (blocked) {
+    notify.info(blocked);
     return;
   }
   void useTests.getState().run(tabId, [selection], { debug });
@@ -79,13 +80,13 @@ function lensesOf(model: Model): monaco.languages.CodeLensList {
         arguments: args,
       },
     });
-    const debuggable = canDebug(item.view.project);
+    const blocked = debugUnavailableText(debugBlocker(item.view.project), t);
     lenses.push({
       range,
       command: {
         id: DEBUG,
         title: `$(debug-alt-small) ${t('tests.lens.debug')}`,
-        tooltip: debuggable ? t('tests.lens.debugTip') : t('tests.lens.debugLater'),
+        tooltip: blocked ?? t('tests.lens.debugTip'),
         arguments: args,
       },
     });

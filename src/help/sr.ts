@@ -768,7 +768,7 @@ export const sr: HelpContent = {
       summary:
         'Panel Testovi pronalazi, pokreće i debaguje xUnit, NUnit i MSTest testove, kao i Vitest, Jest, Karma i Playwright testove.',
       keywords:
-        'test testovi jedinicni jedinični istrazivac xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright pokreni debaguj neuspesan neuspešan stek codelens',
+        'test testovi jedinicni jedinični istrazivac xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright pokreni debaguj neuspesan neuspešan stek codelens js-debug tacka prekida tačka spec',
       blocks: [
         {
           type: 'p',
@@ -789,7 +789,11 @@ export const sr: HelpContent = {
               'zavisnosti iz `package.json` i konfiguracione datoteke',
               'izvršilac samog paketa, JSON izveštaj',
             ],
-            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`'],
+            [
+              'Karma (Angular)',
+              '`karma`, `angular.json`',
+              '`ng test --watch=false`; bez debagovanja',
+            ],
             [
               'Playwright Test',
               '`@playwright/test`, `playwright.config.*`',
@@ -811,7 +815,9 @@ export const sr: HelpContent = {
             '**Pokreni sve testove**, **Ponovo pokreni neuspešne testove**, **Pokreni** izabrani projekat, grupu ili test: iz trake s alatima, dugmetom reda ili desnim klikom (**Shift+F10**). Paleta ({key:commandPalette}) pokreće i testove tekuće datoteke.',
             '.NET projekti se prvo prevode ([prevođenje](#build)); neuspešno prevođenje zaustavlja izvršavanje, a greške su u listi grešaka.',
             'Svaki projekat piše izlaz u sopstveni kanal [panela Izlaz](#tasks). **Otkaži** zaustavlja izvršavanje i sve procese koje je pokrenulo.',
-            '**Debaguj** .NET test: Baku prevodi projekat, pokreće test host koji čeka debager i na njega priključuje netcoredbg, tako da se vaše [tačke prekida](#debug) zaustave u testu. JavaScript testovi će se debagovati JavaScript debagerom.',
+            '**Debaguj** .NET test: Baku prevodi projekat, pokreće test host koji čeka debager i na njega priključuje netcoredbg, tako da se vaše [tačke prekida](#debug) zaustave u testu.',
+            '**Debaguj** Vitest ili Jest test: JavaScript debager ([js-debug](#debug)) sam pokreće izvršioca, sa jednim radnim procesom i bez vremenskog ograničenja testova, tako da se tačka prekida u datoteci `.test.ts` ili `.spec.ts` zaustavlja u TypeScript izvornom kodu, a test ne pada dok čeka. Izlaz izvršioca i dalje ide u kanal projekta, a rezultati u panel; **Otkaži** ili zaustavljanje sesije debagovanja završava izvršavanje i njegove procese.',
+            'Karma testovi se još ne mogu debagovati: Karma otvara sopstveni pregledač i izvršava sve specifikacije čim se on poveže, pre nego što debager može da veže tačke prekida. Prelazak na Vitest (podrazumevani izvršilac Angulara od verzije 21) omogućava njihovo debagovanje.',
           ],
         },
         { type: 'h', text: 'Rezultati' },
