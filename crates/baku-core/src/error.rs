@@ -75,6 +75,20 @@ pub enum ErrorCode {
     /// The browser of a debug session (Chrome, Edge) is not installed; `subject` is its name,
     /// `detail` where Baku looked.
     BrowserMissing,
+    // Plugins (ADR 0010, `crate::plugins`).
+    /// Manifest or package of a plugin refused; `subject` is the field or file, `detail` why.
+    PluginInvalid,
+    /// The plugin needs another version of Baku or of the plugin API; `subject` is the plugin,
+    /// `detail` the range it asks for.
+    PluginIncompatible,
+    /// A plugin asked for something it was not granted; `subject` is the program, host, secret
+    /// or path, `detail` the permission.
+    PluginDenied,
+    /// The plugin is not enabled (for this workspace), or its permissions are not approved.
+    PluginDisabled,
+    /// The plugin, its worker or its native side failed or stopped answering; `subject` is the
+    /// plugin, `detail` what happened.
+    PluginFailed,
 }
 
 /// Error returned by the engine and sent as is to the UI.

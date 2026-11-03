@@ -90,6 +90,11 @@ src-tauri/src/testing.rs  tests_discover / tests_list / tests_command / tests_re
 src/store/tests.ts   tests of each tab: discovery, states, runs (build first, debug attach)
 src/lib/tests/       tree rows, reports applied, lens lines, debug hooks (pure, tested)
 src/components/tests/  Tests panel (lazy); src/editor/tests.ts: "Run | Debug" lenses
+packages/plugin-api/  `@baku/plugin-api`: manifest schema, types, protocol, worker boot (ADR 0010)
+crates/baku-core/src/plugins/  manifests, permissions, registry, native sides, services, SARIF
+src-tauri/src/plugins.rs  plugin host commands (permission checks, network, keychain, processes)
+src/plugins/         UI host: workers, router, contributions, Findings panel, Settings › Plugins
+examples/plugins/hello/  sample plugin (tests, demo, docs/plugins.md)
 src-tauri/src/connectors/  Jira, Confluence, GitHub and webhooks through the kit (#49): settings
                      and keychain (store.rs), one command per operation (mod.rs), Actions logs
                      (actions_log.rs), repository of a workspace (repo.rs), webhooks (webhooks.rs)
@@ -533,6 +538,51 @@ plugins of ADR 0010 (#53).
   demo): Jira writes and full details (`jiraWrites`), Confluence page bodies
   (`confluenceBodies`). GitHub's device-code login needs Baku's OAuth app
   (`GITHUB_CLIENT_ID`).
+
+## Plugins (issue #53, ADR 0010)
+
+Authoring guide, manifest and API reference: [plugins.md](plugins.md).
+
+- **Package** `packages/plugin-api` (`@baku/plugin-api`, alias in `vite.config.ts` and
+  `tsconfig.app.json`): manifest types and JSON schema, data shapes (SARIF-shaped findings,
+  views, decorations, comment threads, events), the message protocol, and `bootWorker`, the
+  worker side of the API. `bootWorker` is **self-contained** (its source text is put in front
+  of the plugin's module, `worker.test.ts` runs it from its text alone).
+- **Core** (`crates/baku-core/src/plugins/`): `manifest.rs` (validation, coded errors
+  `plugin-invalid` / `plugin-incompatible`, API and Baku version ranges), `permissions.rs`
+  (processes, network hosts with `setting:` entries, workspace, keychain namespace
+  `plugin:<id>:<name>`, services; `covers` for the approval of an update), `registry.rs`
+  (built-in plugins from the resources, user plugins in `<app data>/plugins/<id>/`, state in
+  `<app config>/plugins.json`: enabled per user and per workspace path, approved permissions,
+  settings; install from a folder or a `.bakuplugin` zip with the tools' safe unpacking),
+  `native.rs` (native side: JSON-RPC client of `dotnet::rpc`, own process group, kill tree),
+  `services.rs` + `sarif.rs` (core services, `sarif.read`), `net.rs` (`{secret:…}` headers,
+  device flow answers), `analysis.rs` (`.baku/analysis.json`), `workspace_contains`.
+- **Tauri** (`src-tauri/src/plugins.rs`): management commands (Settings › Plugins only) and
+  requests of a plugin (`PluginCall { id, workspace, root }`, each starting with
+  `PluginRegistry::active`, then the permission check). HTTP through the kit's `bestiaire-net`
+  (public internet only, except a host typed in a setting; no redirect followed), secrets
+  through `bestiaire-secrets` (service `Baku`), native notifications as `baku://plugin`.
+  Processes go through `baku_core::process` (output in the plugin's channel), tracked per
+  plugin and stopped with it.
+- **UI** (`src/plugins/`): `PluginsHost.tsx` (in the shell; loads `manager.ts` once idle),
+  `manager.ts` (one worker per plugin, activation events, router of the API, palette commands,
+  events of Baku from the build, tests, debug, output and editor stores), `runtime.ts` (a
+  worker from a blob URL, handshake, requests with timeouts and cancellation, heartbeat;
+  `inProcessWorker.ts` runs it in the tests), `store.ts` (list, worker states, status items,
+  editor contributions, dialogs), `findings/` (model and store), `ui/` (Findings panel,
+  Plugin views panel, Settings › Plugins, approval / device code / reply dialogs, Markdown
+  without raw HTML), `src/editor/plugins.ts` (markers, hovers, decorations, comment threads,
+  editor patterns). Contract: `Backend.plugins` (`src/plugins/types.ts`), engines in
+  `tauri.ts` and `lib/backend/demoPlugins.ts`.
+- **Start-up** (ADR 0008): nothing of the host is in the start-up chunk; the list is read once
+  the window is idle, and a worker starts only on an activation event. The Findings and Plugin
+  views panels are `React.lazy`.
+- **CSP**: unchanged. Workers come from blob URLs (`worker-src 'self' blob:`); the worker's code
+  is one module (boot, then the plugin) so it needs no `script-src blob:`.
+- **Demo**: the sample `examples/plugins/hello` (user plugin) and the built-in fake analysis
+  plugin (`demoAnalysis.plugin.js`: a process, `sarif.read`, findings, an action, issue keys),
+  in real Web Workers; `src/plugins/demo.test.ts` runs both end to end.
 
 ## Tasks, builds and output (issues #21, #22, #23)
 

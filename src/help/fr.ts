@@ -993,6 +993,41 @@ export const fr: HelpContent = {
       ],
     },
     integrations,
+    plugins: {
+      title: 'Plugins',
+      summary:
+        'Les plugins ajoutent à Baku des commandes, des panneaux, des analyses et de l’aide dans l’éditeur ; chacun s’exécute à part et ne fait que ce que vous avez approuvé.',
+      keywords:
+        'plugin plugins extension extensions bakuplugin permissions résultats analyse sarif codeql sonarqube sécurité installer',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Les plugins s’installent dans **Réglages › Plugins**. Les plugins intégrés sont livrés avec Baku ; les autres s’installent depuis un dossier ou un fichier `.bakuplugin`. Chaque plugin est **désactivé** tant que vous ne l’activez pas, pour vous ou seulement pour l’espace de travail de l’onglet actif, et il ne démarre qu’au besoin (une commande de la palette, un langage, un fichier de l’espace de travail, un panneau affiché).',
+        },
+        { type: 'h', text: 'Permissions' },
+        {
+          type: 'p',
+          text: 'Activer un plugin affiche ce qu’il demande : les programmes qu’il peut lancer, les hôtes qu’il peut joindre, la lecture ou l’écriture de l’espace de travail, des secrets gardés dans le trousseau du système sous son propre nom, des résultats d’analyse et des décorations de l’éditeur. Baku refuse tout le reste. Une mise à jour qui demande davantage est approuvée à nouveau.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Un réglage secret (un jeton) va directement dans le trousseau : le plugin peut s’en servir dans ses requêtes, jamais le lire.',
+            'Un serveur saisi dans un réglage du plugin (SonarQube, Jira Data Center) peut être sur le réseau local ; les autres hôtes seulement sur internet.',
+            'Un plugin qui plante ou ne répond plus est arrêté sans gêner Baku ; **Redémarrer** le relance.',
+          ],
+        },
+        { type: 'h', text: 'Résultats d’analyse' },
+        {
+          type: 'p',
+          text: 'Les plugins d’analyse (CodeQL, SonarQube) publient leurs résultats dans le panneau **Analyse** : par gravité, règle ou fichier, avec des filtres, l’aide de la règle et les étapes de la source jusqu’au point sensible. L’éditeur les souligne. **Écartez** un résultat avec une raison : elle est écrite dans `.baku/analysis.json` dans l’espace de travail, pour la partager avec l’équipe.',
+        },
+        {
+          type: 'tip',
+          text: 'Écrire un plugin : voir `docs/plugins.md` et l’exemple `examples/plugins/hello`.',
+        },
+      ],
+    },
     commands: {
       title: 'Palette de commandes',
       summary: 'Toutes les actions de Baku, à portée de clavier : {key:commandPalette}.',

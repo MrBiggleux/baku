@@ -8,6 +8,8 @@ mod diagrams;
 mod dotnet_host;
 mod lsp;
 mod nuget;
+// Plugin host (ADR 0010, issue #53).
+mod plugins;
 mod process;
 mod retarget;
 mod search;
@@ -65,6 +67,8 @@ pub fn run() {
             app.manage(process::state(app.handle()));
             // Folders attached to the workspaces (issue #38), in the application data.
             app.manage(commands::attached_store(app.handle()));
+            // Plugins: registry, native sides, keychain namespaces (plugins.rs, issue #53).
+            app.manage(plugins::state(app.handle()));
             // Jira, Confluence, GitHub and webhooks (issue #49): built on first use.
             app.manage(connectors::state(app.handle()));
             show_main(app.handle());
@@ -162,6 +166,33 @@ pub fn run() {
             testing::tests_list,
             testing::tests_command,
             testing::tests_results,
+            // Plugins (plugins.rs, ADR 0010, issue #53).
+            plugins::plugins_list,
+            plugins::plugins_install,
+            plugins::plugins_uninstall,
+            plugins::plugins_set_enabled,
+            plugins::plugins_set_settings,
+            plugins::plugins_secret_set,
+            plugins::plugins_secret_has,
+            plugins::plugins_secret_delete,
+            plugins::plugins_workspace_contains,
+            plugins::plugins_entry,
+            plugins::plugins_stop,
+            plugins::plugins_cache_dir,
+            plugins::plugins_fetch,
+            plugins::plugins_device_start,
+            plugins::plugins_device_poll,
+            plugins::plugins_device_cancel,
+            plugins::plugins_process_start,
+            plugins::plugins_native_request,
+            plugins::plugins_native_notify,
+            plugins::plugins_cancel,
+            plugins::plugins_service_call,
+            plugins::plugins_read_file,
+            plugins::plugins_write_file,
+            plugins::plugins_list_files,
+            plugins::findings_dismissals_read,
+            plugins::findings_dismissals_write,
             // Jira, Confluence, GitHub and webhooks through the Bestiaire kit (connectors/, #49).
             connectors::connectors_state,
             connectors::connectors_get_config,
@@ -213,6 +244,11 @@ pub fn run() {
                 app.state::<lsp::LanguageServers>().stop_all();
                 // A program under the debugger never outlives Baku either.
                 app.state::<debug::Debuggers>().stop_all();
+                // Native sides and processes of the plugins.
+                if let Some(plugins) = app.try_state::<plugins::Plugins>() {
+                    let processes = app.try_state::<baku_core::process::Processes>();
+                    plugins.stop_all(processes.as_deref());
+                }
             }
         });
 }

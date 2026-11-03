@@ -14,6 +14,7 @@ import {
   Palette,
   Plug,
   Plus,
+  Puzzle,
   RotateCcw,
   Settings,
   SlidersHorizontal,
@@ -49,12 +50,14 @@ import { CompileCheckSetting } from '../build/CompileCheckBadge';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
 import { UpdateSettings } from '../updates/UpdateSettings';
+import { PluginsSettings } from '../../plugins/ui/PluginsSettings';
 
 const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'general', icon: <SlidersHorizontal size={16} /> },
   { id: 'appearance', icon: <Palette size={16} /> },
   { id: 'keymap', icon: <Keyboard size={16} /> },
   { id: 'accessibility', icon: <Accessibility size={16} /> },
+  { id: 'plugins', icon: <Puzzle size={16} /> },
   { id: 'integrations', icon: <Plug size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
@@ -106,6 +109,7 @@ export default function SettingsDialog() {
               {section === 'appearance' && <Appearance />}
               {section === 'keymap' && <KeymapSettings />}
               {section === 'accessibility' && <AccessibilitySection />}
+              {section === 'plugins' && <PluginsSettings />}
               {section === 'integrations' && <IntegrationsSettings />}
               {section === 'about' && <About />}
             </motion.div>

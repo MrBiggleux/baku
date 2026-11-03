@@ -18,7 +18,10 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "paths": { "@bestiaire/*": ["./vendor/bestiaire/packages/*/src/index.ts"] }
+    "paths": {
+      "@bestiaire/*": ["./vendor/bestiaire/packages/*/src/index.ts"],
+      "@baku/plugin-api": ["./packages/plugin-api/src/index.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "packages/plugin-api/src"]
 }

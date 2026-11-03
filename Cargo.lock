@@ -289,6 +289,7 @@ version = "0.1.0"
 dependencies = [
  "bestiaire-logparse",
  "flate2",
+ "globset",
  "grep-matcher",
  "grep-regex",
  "grep-searcher",
@@ -298,6 +299,7 @@ dependencies = [
  "notify",
  "reqwest 0.12.28",
  "roxmltree",
+ "semver",
  "serde",
  "serde_json",
  "sha2",

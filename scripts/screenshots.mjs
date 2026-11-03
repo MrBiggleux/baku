@@ -1331,6 +1331,63 @@ scenarios['diagram-usages'] = async () => {
   await page.close();
 };
 
+// Plugins (issue #53): Settings › Plugins with the built-in demo analysis plugin and the sample
+// "hello" plugin, both disabled, then the approval of the permissions when enabling one.
+async function enableDemoAnalysis(page, shotName) {
+  await page.keyboard.press('Control+,');
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Plugins', exact: true }).click();
+  await page.locator('.plugin-card').first().waitFor();
+  await page.waitForTimeout(400);
+  if (shotName) await shot(page, shotName);
+  await page.getByRole('switch', { name: 'Activer Analyse de code (démo)' }).click();
+  await page.getByRole('button', { name: 'Approuver et activer' }).waitFor();
+  await page.waitForTimeout(400);
+  if (shotName) await shot(page, `${shotName}-approval`);
+  await page.getByRole('button', { name: 'Approuver et activer' }).click();
+  await page.waitForTimeout(400);
+}
+
+scenarios.plugins = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await enableDemoAnalysis(page, 'plugins');
+  await page.locator('summary', { hasText: 'Permissions' }).first().click();
+  await page.locator('summary', { hasText: 'Réglages du plugin' }).first().click();
+  await page.waitForTimeout(300);
+  await shot(page, 'plugins-enabled');
+  await page.close();
+};
+
+// Findings (issues #52, #53): the demo analysis plugin runs its analyzer (Output) and publishes
+// SARIF findings; the Findings panel grouped by severity with the detail of a SQL injection
+// (code flow, rule help), and the squiggles of the editor.
+scenarios.findings = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    await enableDemoAnalysis(page);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await tallBottom(page, 400);
+    await page.keyboard.press('Control+Shift+P');
+    await page.locator('.palette [role="combobox"]').last().fill('>Analyser');
+    await page.locator('.palette [role="option"]', { hasText: 'Analyser l’espace' }).last().click();
+    const row = page.locator('.finding-row', { hasText: 'cs/sql-injection' });
+    await row.waitFor({ timeout: 15000 });
+    await page.waitForTimeout(500);
+    await row.dblclick();
+    await page.locator('.finding-detail').waitFor();
+    await page.waitForTimeout(1800);
+    await page.locator('.findings-scroll').focus();
+    await page.waitForTimeout(300);
+    await shot(page, `findings-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

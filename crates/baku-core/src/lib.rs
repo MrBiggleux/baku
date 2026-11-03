@@ -14,6 +14,8 @@ pub mod files;
 pub mod fuzzy;
 pub mod lsp;
 pub mod node;
+// Plugins: manifests, permissions, registry, native sides, services (ADR 0010, issue #53).
+pub mod plugins;
 pub mod process;
 pub mod search;
 pub mod shells;

@@ -1,0 +1,14 @@
+{
+  "name": "Bonjour",
+  "description": "Plugin d’exemple : une commande, un réglage, un élément d’état, un canal de sortie et une vue.",
+  "command.greet": "Dire bonjour",
+  "setting.greeting": "Salutation",
+  "setting.greetingDesc": "Mot utilisé par « Dire bonjour ».",
+  "output.main": "Salutations",
+  "view.greetings": "Salutations",
+  "view.empty": "Pas encore de salutation : lancez « Bonjour : Dire bonjour » depuis la palette de commandes.",
+  "view.detail": "Dit à {time}.",
+  "status.text": "Bonjour · {count}",
+  "world": "le monde",
+  "build": "Génération de {target} : {status}."
+}

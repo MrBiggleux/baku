@@ -5,6 +5,8 @@ export type SettingsSection =
   | 'appearance'
   | 'keymap'
   | 'accessibility'
+  // Plugins (issue #53).
+  | 'plugins'
   // Jira, Confluence, GitHub and webhooks (issue #49).
   | 'integrations'
   | 'about';

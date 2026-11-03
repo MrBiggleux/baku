@@ -990,6 +990,41 @@ export const en: HelpContent = {
       ],
     },
     integrations,
+    plugins: {
+      title: 'Plugins',
+      summary:
+        'Plugins add commands, panels, analyses and editor help to Baku; each runs on its own and only does what you approved.',
+      keywords:
+        'plugin plugins extension extensions bakuplugin permissions findings analysis sarif codeql sonarqube security worker install',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Plugins are installed in **Settings › Plugins**. Built-in plugins come with Baku; others are installed from a folder or a `.bakuplugin` file. Every plugin is **disabled** until you enable it, for you or only for the workspace of the active tab, and it starts only when needed (a command of the palette, a language, a file of the workspace, a panel shown).',
+        },
+        { type: 'h', text: 'Permissions' },
+        {
+          type: 'p',
+          text: 'Enabling a plugin shows what it asks for: programs it may run, hosts it may reach, reading or writing the workspace, secrets kept in the system keychain under its own name, findings and editor decorations. Baku refuses anything else. An update that asks for more is approved again.',
+        },
+        {
+          type: 'list',
+          items: [
+            'A secret setting (a token) goes straight to the keychain: the plugin can use it in its requests, never read it.',
+            'A server typed in a plugin setting (SonarQube, Jira Data Center) may be on the local network; other hosts only on the internet.',
+            'A plugin that crashes or stops answering is stopped without affecting Baku; **Restart** starts it again.',
+          ],
+        },
+        { type: 'h', text: 'Findings' },
+        {
+          type: 'p',
+          text: 'Analysis plugins (CodeQL, SonarQube) publish their results in the **Findings** panel: by severity, rule or file, with filters, the rule’s help and the source-to-sink steps of each finding. The editor underlines them. **Dismiss** a finding with a reason: it is written to `.baku/analysis.json` in the workspace, so the team can share it.',
+        },
+        {
+          type: 'tip',
+          text: 'Writing a plugin: see `docs/plugins.md` and the sample in `examples/plugins/hello`.',
+        },
+      ],
+    },
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

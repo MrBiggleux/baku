@@ -13,6 +13,8 @@ export const dock = {
     watch: 'Espion',
     callStack: 'Pile des appels',
     breakpoints: 'Points d’arrêt',
+    findings: 'Analyse',
+    pluginViews: 'Vues des plugins',
     jira: 'Jira',
     github: 'GitHub',
     confluence: 'Confluence',

@@ -87,6 +87,8 @@ interface OutputState {
   clear(tabId: string, key: string): void;
   /** Closes a channel (its process is stopped). */
   close(tabId: string, key: string): void;
+  /** Lines written without a process (a plugin's channel, issue #53); created if needed. */
+  append(tabId: string, key: string, label: string, entries: OutputEntry[]): void;
 }
 
 export const useOutput = create<OutputState>()((set, get) => {
@@ -247,6 +249,20 @@ export const useOutput = create<OutputState>()((set, get) => {
           : {},
       ),
     clear: (tabId, key) => patch(tabId, key, () => ({ lines: [], dropped: 0 })),
+    append(tabId, key, label, entries) {
+      if (!find(tabId, key)) {
+        const channel: OutputChannel = {
+          ...{ key, tabId, kind: 'task', label, cwd: '', engineId: null, error: null },
+          ...{ status: 'succeeded', exit: null, lines: [], dropped: 0 },
+        };
+        update(tabId, (t) => ({ channels: [...t.channels, channel], active: t.active ?? key }));
+      }
+      patch(tabId, key, (c) => {
+        const lines = c.lines.concat(entries);
+        const extra = Math.max(0, lines.length - MAX_LINES);
+        return { lines: extra ? lines.slice(extra) : lines, dropped: c.dropped + extra };
+      });
+    },
     close(tabId, key) {
       const channel = find(tabId, key);
       if (!channel) return;

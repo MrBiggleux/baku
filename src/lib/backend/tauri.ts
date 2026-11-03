@@ -44,6 +44,7 @@ import type {
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
 import type { FrameworksFacts, RetargetResult } from '../retarget/types';
+import type { PluginBackend, PluginEvent } from '../../plugins/types';
 import type { Backend } from './index';
 import { tauriConnectors } from './tauriConnectors';
 
@@ -290,9 +291,58 @@ export const tauriBackend: Backend = {
     invoke<FrameworksFacts>('dotnet_retarget_frameworks', { tabId, solutionPath, projects }),
   retarget: (tabId, solutionPath, request) =>
     invoke<RetargetResult>('dotnet_retarget', { tabId, solutionPath, request }),
+  plugins: tauriPlugins(),
   // Jira, Confluence, GitHub and webhooks (issue #49, tauriConnectors.ts).
   connectors: tauriConnectors(invoke),
 };
+
+/** Plugins (issue #53, src-tauri/src/plugins.rs): every call checked by the engine. */
+function tauriPlugins(): PluginBackend {
+  return {
+    list: (workspace) => invoke('plugins_list', { workspace }),
+    pick: async (kind) => {
+      const picked = await open(
+        kind === 'folder'
+          ? { directory: true }
+          : { filters: [{ name: 'Baku plugin', extensions: ['bakuplugin', 'zip'] }] },
+      );
+      return typeof picked === 'string' ? picked : null;
+    },
+    install: (path) => invoke('plugins_install', { path }),
+    uninstall: (id) => invoke('plugins_uninstall', { id }),
+    setEnabled: (id, workspace, enabled, approve) =>
+      invoke('plugins_set_enabled', { id, workspace, enabled, approve }),
+    setSettings: (id, values) => invoke('plugins_set_settings', { id, values }),
+    secretSet: (id, name, value) => invoke('plugins_secret_set', { id, name, value }),
+    secretHas: (id, name) => invoke('plugins_secret_has', { id, name }),
+    secretDelete: (id, name) => invoke('plugins_secret_delete', { id, name }),
+    workspaceContains: (root, patterns) => invoke('plugins_workspace_contains', { root, patterns }),
+    entry: (call) => invoke('plugins_entry', { call }),
+    stop: (id) => invoke('plugins_stop', { id }),
+    cacheDir: (call) => invoke('plugins_cache_dir', { call }),
+    fetch: (call, request) => invoke('plugins_fetch', { call, request }),
+    deviceStart: (call, request) => invoke('plugins_device_start', { call, request }),
+    devicePoll: (id, flowId) => invoke('plugins_device_poll', { id, flowId }),
+    deviceCancel: (flowId) => invoke('plugins_device_cancel', { flowId }),
+    processStart: (call, tabId, spec) => invoke('plugins_process_start', { call, tabId, spec }),
+    nativeRequest: (call, method, params, requestId) =>
+      invoke('plugins_native_request', { call, method, params: params ?? null, requestId }),
+    nativeNotify: (call, method, params) =>
+      invoke('plugins_native_notify', { call, method, params: params ?? null }),
+    cancel: (requestId) => invoke('plugins_cancel', { requestId }),
+    serviceCall: (call, service, method, params) =>
+      invoke('plugins_service_call', { call, service, method, params: params ?? null }),
+    readFile: (call, area, path) => invoke('plugins_read_file', { call, area, path }),
+    writeFile: (call, area, path, text) => invoke('plugins_write_file', { call, area, path, text }),
+    listFiles: (call, dir) => invoke('plugins_list_files', { call, dir }),
+    onEvent: (listener) => {
+      const stop = listen<PluginEvent>('baku://plugin', (event) => listener(event.payload));
+      return () => void stop.then((unlisten) => unlisten());
+    },
+    dismissalsRead: (root) => invoke('findings_dismissals_read', { root }),
+    dismissalsWrite: (root, dismissed) => invoke('findings_dismissals_write', { root, dismissed }),
+  };
+}
 
 /** Payload of the `baku://search` events (`src-tauri/src/search.rs`). */
 interface SearchEvent {

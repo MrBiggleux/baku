@@ -1,0 +1,350 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MrBiggleux/baku/packages/plugin-api/baku-plugin.schema.json",
+  "title": "Baku plugin manifest (baku-plugin.json)",
+  "description": "Manifest of a Baku plugin (ADR 0010, docs/plugins.md). The core validates it with coded errors (crates/baku-core/src/plugins/manifest.rs).",
+  "type": "object",
+  "required": ["id", "name", "version", "license", "engines", "activationEvents"],
+  "additionalProperties": false,
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "description": "A text, or %key% for a text of the plugin's locales/<language>.json."
+    },
+    "icon": {
+      "enum": [
+        "alert",
+        "bug",
+        "check",
+        "clock",
+        "comment",
+        "file",
+        "folder",
+        "git-branch",
+        "git-pull-request",
+        "info",
+        "issue",
+        "link",
+        "play",
+        "refresh",
+        "shield",
+        "sparkles",
+        "star",
+        "tag",
+        "user",
+        "x"
+      ]
+    },
+    "titled": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$",
+      "maxLength": 64,
+      "description": "Unique id, lower case, dot-separated: baku.codeql, acme.lint."
+    },
+    "name": {
+      "$ref": "#/$defs/text"
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version (1.2.0)."
+    },
+    "publisher": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "description": {
+      "$ref": "#/$defs/text"
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "description": "SPDX identifier."
+    },
+    "homepage": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "engines": {
+      "type": "object",
+      "required": ["baku", "api"],
+      "additionalProperties": false,
+      "properties": {
+        "baku": {
+          "type": "string",
+          "description": "Range of Baku versions (>=0.2.0)."
+        },
+        "api": {
+          "type": "string",
+          "description": "Range of the plugin API versions (^1.0.0)."
+        }
+      }
+    },
+    "main": {
+      "type": "string",
+      "pattern": "\\.m?js$",
+      "description": "ES module run in the plugin's Web Worker, relative to the plugin folder."
+    },
+    "native": {
+      "type": "object",
+      "required": ["command"],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "activationEvents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(onLanguage|workspaceContains|onCommand|onView|onEvent|onSetting):.+$"
+      }
+    },
+    "contributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/titled"
+              }
+            ],
+            "properties": {
+              "id": true,
+              "title": true,
+              "icon": {
+                "$ref": "#/$defs/icon"
+              }
+            },
+            "unevaluatedProperties": false
+          }
+        },
+        "settings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "type", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/id"
+              },
+              "type": {
+                "enum": ["string", "url", "boolean", "number", "enum", "secret"]
+              },
+              "title": {
+                "$ref": "#/$defs/text"
+              },
+              "description": {
+                "$ref": "#/$defs/text"
+              },
+              "default": {
+                "type": ["string", "number", "boolean"]
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["value", "title"],
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "$ref": "#/$defs/text"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "statusItems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/titled"
+          }
+        },
+        "outputChannels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/titled"
+          }
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/titled"
+              }
+            ],
+            "required": ["kind"],
+            "properties": {
+              "id": true,
+              "title": true,
+              "kind": {
+                "enum": ["tree", "table", "markdown"]
+              }
+            },
+            "unevaluatedProperties": false
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/titled"
+          }
+        },
+        "findingActions": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/titled"
+              }
+            ],
+            "properties": {
+              "id": true,
+              "title": true,
+              "collections": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              }
+            },
+            "unevaluatedProperties": false
+          }
+        },
+        "editorPatterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "regex"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "regex": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "languages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hover": {
+                "type": "boolean"
+              },
+              "link": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "templates": {
+          "type": "array",
+          "description": "Code templates (issue #55): folders of the plugin with a template manifest and its files.",
+          "items": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/titled"
+              }
+            ],
+            "required": ["path"],
+            "properties": {
+              "id": true,
+              "title": true,
+              "path": {
+                "type": "string",
+                "pattern": "^(?!/)(?!.*\\.\\.)[^\\\\:]+$"
+              }
+            },
+            "unevaluatedProperties": false
+          }
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "processes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"
+          }
+        },
+        "network": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^((\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)*(:[0-9]+)?|setting:[A-Za-z0-9._-]+)$"
+          }
+        },
+        "workspace": {
+          "enum": ["read", "write"]
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          }
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "type": "boolean"
+        },
+        "decorations": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

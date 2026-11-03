@@ -34,6 +34,9 @@ sha2 = "0.10"
 zip = { version = "6", default-features = false, features = ["deflate-flate2"] }
 flate2 = "1"
 tar = "0.4"
+# Plugins (ADR 0010): versions and ranges of the manifests, globs of the activation events.
+semver = "1"
+globset = "0.4"
 
 [target.'cfg(unix)'.dependencies]
 # Signals to the process group of a stopped task (kill tree, process.rs).

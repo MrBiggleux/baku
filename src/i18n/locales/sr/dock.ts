@@ -14,6 +14,8 @@ export const dock: Messages['dock'] = {
     watch: 'Praćenje',
     callStack: 'Stek poziva',
     breakpoints: 'Tačke prekida',
+    findings: 'Nalazi',
+    pluginViews: 'Prikazi dodataka',
     jira: 'Jira',
     github: 'GitHub',
     confluence: 'Confluence',

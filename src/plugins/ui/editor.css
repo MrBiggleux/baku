@@ -1,0 +1,30 @@
+/* Plugins in the editor (src/editor/plugins.ts): decorations and comment threads. */
+.monaco-editor .plugin-decoration-highlight {
+  background: var(--editor-selection);
+  opacity: 0.6;
+}
+.monaco-editor .plugin-decoration-info {
+  border-bottom: 1px dotted var(--info);
+}
+.monaco-editor .plugin-decoration-warning {
+  border-bottom: 1px dotted var(--warn);
+}
+.monaco-editor .plugin-decoration-error {
+  border-bottom: 1px dotted var(--error);
+}
+.monaco-editor .plugin-thread-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.monaco-editor .plugin-thread-glyph::before {
+  content: '';
+  width: 11px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 75%, 45% 75%, 20% 100%, 25% 75%, 0 75%);
+}
+.monaco-editor .plugin-thread-glyph.resolved::before {
+  background: var(--text-faint);
+}

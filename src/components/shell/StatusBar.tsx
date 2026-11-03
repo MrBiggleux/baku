@@ -7,6 +7,7 @@ import { DotnetStatus } from './DotnetStatus';
 import { BuildStatus } from '../build/BuildStatus';
 import '../../styles/output.css';
 import { LanguageServerStatus } from './LanguageServerStatus';
+import { PluginStatusItems } from '../../plugins/PluginStatusItems';
 
 /** Status bar: workspace, projects, build configuration, state of the background work. */
 export function StatusBar() {
@@ -47,6 +48,8 @@ export function StatusBar() {
         <span className="status-item faint">{t('shell.status.noWorkspace')}</span>
       )}
       <span className="grow" />
+      {/* Status items of the plugins (issue #53). */}
+      <PluginStatusItems />
       {/* Active editor: position and language (issue #17). */}
       <EditorStatus tabId={tab.id} />
       {/* Language servers of the tab (issues #24–#26). */}

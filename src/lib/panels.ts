@@ -21,6 +21,9 @@ export const PANEL_IDS = [
   'callStack',
   'breakpoints',
   'debugConsole',
+  // Plugins (issue #53): findings (CodeQL, SonarQube…) and the plugins' views.
+  'findings',
+  'pluginViews',
   // Integrations (issue #49), closed until asked for.
   'jira',
   'github',
@@ -35,11 +38,19 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [dockGroup('left', ['explorer', 'search'])],
     right: [
-      dockGroup('right', ['outline']),
+      dockGroup('right', ['outline', 'pluginViews']),
       dockGroup('integrations', ['jira', 'github', 'confluence']),
     ],
     bottom: [
-      dockGroup('bottom', ['output', 'errors', 'terminal', 'tasks', 'tests', 'debugConsole']),
+      dockGroup('bottom', [
+        'output',
+        'errors',
+        'terminal',
+        'tasks',
+        'tests',
+        'debugConsole',
+        'findings',
+      ]),
       // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
       // right, next to the output (closed until a session needs them).
       dockGroup('debug-values', ['variables', 'watch']),
@@ -56,6 +67,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'callStack',
     'breakpoints',
     'debugConsole',
+    'findings',
+    'pluginViews',
     'jira',
     'github',
     'confluence',
