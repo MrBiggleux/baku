@@ -68,7 +68,9 @@ const REQUIRED = [
     'cursor',
     'whitespace',
     'indent-guide',
+    'indent-guide-active',
     'bracket-match',
+    'invisible',
   ].map((name) => `editor-${name}`),
   // The 16 colours of the terminal (xterm.js theme, components/terminal/xtermTheme.ts).
   ...['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'].flatMap((name) => [
@@ -159,9 +161,35 @@ describe('themes', () => {
           `${name} / selection`,
         ).toBeGreaterThanOrEqual(4.5);
     expect(contrast(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(7);
+    // Hidden symbols (issue #63): whitespace and guides at 3:1 (non-text contrast).
+    for (const name of ['editor-whitespace', 'editor-indent-guide-active'])
+      expect(contrast(v[name], v['editor-bg']), name).toBeGreaterThanOrEqual(3);
     expect(contrast(v['accent'], v['on-accent'])).toBeGreaterThanOrEqual(7);
     expect(contrast(v['error'], v['on-error'])).toBeGreaterThanOrEqual(7);
   });
+
+  // Hidden symbols (issue #63): whitespace dots and arrows discreet but visible, the guide of the
+  // cursor's block above the others, invisible characters framed at 3:1 at least (WCAG 1.4.11)
+  // on the editor and on the current line.
+  it.each(THEMES.map((theme) => theme.id))(
+    '%s: whitespace, guides and invisible characters',
+    (id) => {
+      const v = palette(id);
+      const bg = v['editor-bg'];
+      expect(contrast(v['editor-whitespace'], bg), 'whitespace').toBeGreaterThanOrEqual(1.5);
+      expect(contrast(v['editor-whitespace'], bg), 'whitespace / text').toBeLessThan(
+        contrast(v['text'], bg),
+      );
+      expect(contrast(v['editor-indent-guide-active'], bg), 'active guide').toBeGreaterThan(
+        contrast(v['editor-indent-guide'], bg),
+      );
+      for (const surface of ['editor-bg', 'editor-line-highlight'])
+        expect(
+          contrast(v['editor-invisible'], v[surface]),
+          `invisible / ${surface}`,
+        ).toBeGreaterThanOrEqual(3);
+    },
+  );
 
   it.each(Object.values(DEFAULT_THEMES))('%s: accent and editor contrasts (WCAG AA)', (id) => {
     const v = palette(id);

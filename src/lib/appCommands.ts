@@ -8,6 +8,7 @@ import {
   FolderOpen,
   FolderSymlink,
   Hammer,
+  Pilcrow,
   RotateCw,
   FileCode2,
   LayoutTemplate,
@@ -29,7 +30,7 @@ import { useLayout } from '../store/layout';
 import { useLsp } from '../store/lsp';
 import { canStep, stepHistory } from '../store/navigationHistory';
 import { focusSearch } from '../store/search';
-import { useSettings } from '../store/settings';
+import { toggleWhitespace, useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
 import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
@@ -38,7 +39,7 @@ import type { BuildAction } from './types';
 import { backend } from './backend';
 import { registerCommands, type Command } from './commands';
 import { PANEL_IDS, type PanelId } from './panels';
-import type { ShortcutId } from './shortcuts';
+import { shortcutText, type ShortcutId } from './shortcuts';
 
 const icon = (component: typeof X) => createElement(component, { size: 15 });
 
@@ -190,6 +191,24 @@ export function registerShellCommands(): () => void {
       icon: icon(Settings),
       shortcut: 'settings',
       run: () => useSettingsDialog.getState().show(),
+    },
+    // Hidden symbols of the editor (issue #63); the editor's own shortcut toggles whitespace.
+    {
+      id: 'view.toggleWhitespace',
+      label: (t) => t('editor.whitespace.toggle'),
+      group: view,
+      icon: icon(Pilcrow),
+      hint: (t) => shortcutText('toggleWhitespace', t),
+      run: toggleWhitespace,
+    },
+    {
+      id: 'view.toggleInvisibleCharacters',
+      label: (t) => t('editor.whitespace.toggleInvisible'),
+      group: view,
+      run: () =>
+        useSettings
+          .getState()
+          .set({ invisibleCharacters: !useSettings.getState().invisibleCharacters }),
     },
     {
       id: 'view.resetLayout',

@@ -4,6 +4,7 @@ export const settings = {
   sections: {
     general: 'Général',
     appearance: 'Apparence',
+    editor: 'Éditeur',
     keymap: 'Raccourcis clavier',
     accessibility: 'Accessibilité',
     plugins: 'Plugins',

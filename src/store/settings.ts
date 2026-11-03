@@ -1,6 +1,7 @@
 // From Gitsune ae9906a `src/store/settings.ts`; differences: English comments, only the
 // appearance and general fields (no Git, AI or spelling settings), `textScale` and `strongFocus`
-// from Makeneko 08ae795, row heights for IDE trees, persisted under `baku.settings`.
+// from Makeneko 08ae795, row heights for IDE trees, editor display and indentation (issue #63),
+// persisted under `baku.settings`.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
@@ -14,6 +15,19 @@ import {
 } from '../lib/errorList';
 import { bindingsOf, isKeymapId, validOverrides, type KeymapId } from '../lib/keymaps';
 import { useShortcutBindings, type ShortcutOverrides } from '../lib/shortcuts';
+import {
+  DEFAULT_INDENT,
+  DEFAULT_OVERRIDES,
+  INDENT_GUIDES,
+  validIndent,
+  validIndentOverrides,
+  validRulers,
+  WHITESPACE_MODES,
+  type IndentGuides,
+  type IndentOverrides,
+  type IndentSettings,
+  type WhitespaceMode,
+} from '../lib/textRules';
 import { DEFAULT_THEMES } from '../lib/themes';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
@@ -87,6 +101,18 @@ export interface SettingsState {
   keymapChosen: boolean;
   /** Documents formatted by their language server before they are saved (issue #50). */
   formatOnSave: boolean;
+  /** Whitespace drawn in the editor (issue #63): spaces as dots, tabs as arrows. */
+  whitespace: WhitespaceMode;
+  /** Control characters and invisible Unicode (zero-width, no-break spaces) marked. */
+  invisibleCharacters: boolean;
+  /** Indentation guides: none, plain, or coloured by bracket pair. */
+  indentGuides: IndentGuides;
+  /** Vertical rulers at these columns. */
+  rulers: number[];
+  /** Indentation and save rules of every document (`.editorconfig` and languages win). */
+  indentation: IndentSettings;
+  /** Indentation and save rules per language, over `indentation`. */
+  indentOverrides: IndentOverrides;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -119,6 +145,12 @@ export const useSettings = create<SettingsState>()(
       keyOverrides: {},
       keymapChosen: false,
       formatOnSave: false,
+      whitespace: 'selection',
+      invisibleCharacters: true,
+      indentGuides: 'plain',
+      rulers: [],
+      indentation: DEFAULT_INDENT,
+      indentOverrides: DEFAULT_OVERRIDES,
       set: (patch) => set(patch),
     }),
     {
@@ -135,6 +167,11 @@ export const useSettings = create<SettingsState>()(
           errorListColumns: validColumns(state.errorListColumns),
           keymap: isKeymapId(state.keymap) ? state.keymap : 'baku',
           keyOverrides: validOverrides(state.keyOverrides),
+          whitespace: WHITESPACE_MODES.includes(state.whitespace) ? state.whitespace : 'selection',
+          indentGuides: INDENT_GUIDES.includes(state.indentGuides) ? state.indentGuides : 'plain',
+          rulers: validRulers(state.rulers),
+          indentation: validIndent(state.indentation),
+          indentOverrides: validIndentOverrides(state.indentOverrides),
         };
       },
     },
@@ -152,3 +189,18 @@ useSettings.subscribe((state, previous) => {
   if (state.keymap !== previous.keymap || state.keyOverrides !== previous.keyOverrides)
     applyBindings(state);
 });
+
+/** Whitespace mode before "Show whitespace" turned it to `all` (this session). */
+let whitespaceBefore: WhitespaceMode = 'selection';
+
+/**
+ * "Show whitespace" (issue #63: palette, editor shortcut): every space and tab drawn, or back to
+ * the mode chosen before.
+ */
+export function toggleWhitespace() {
+  const { whitespace, set } = useSettings.getState();
+  if (whitespace !== 'all') {
+    whitespaceBefore = whitespace;
+    set({ whitespace: 'all' });
+  } else set({ whitespace: whitespaceBefore === 'all' ? 'selection' : whitespaceBefore });
+}

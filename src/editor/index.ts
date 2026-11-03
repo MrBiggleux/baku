@@ -7,9 +7,23 @@
 import { backend } from '../lib/backend';
 import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
 import { onDisk } from '../lib/locations';
+import type { EditorConfigProps } from '../lib/editorconfig';
+import {
+  indentationEdits,
+  type IndentGuides,
+  type TextRules,
+  type WhitespaceMode,
+} from '../lib/textRules';
 import type { TextEncoding } from '../lib/types';
 import { NEAR_LINES, type Place } from '../lib/navigationHistory';
-import { useCursorStatus, useEditors } from '../store/editors';
+import {
+  setTextFormat,
+  setTextFormatPort,
+  useCursorStatus,
+  useEditors,
+  type TextFormatStatus,
+} from '../store/editors';
+import { useSettings } from '../store/settings';
 import { recordJump } from '../store/navigationHistory';
 import { onFilesChanged } from '../store/fsWatch';
 import { detectLanguage, languageOfFence, PLAIN_TEXT, type LanguageDef } from './languages';
@@ -28,7 +42,10 @@ import { renameAt } from './rename';
 import './codeActions';
 // "Show class diagram" and "Show usages diagram" in the editor menu (issue #54).
 import './diagrams';
-import { formatBeforeSave } from './formatting';
+import { applySaveRules, formatBeforeSave } from './formatting';
+// Whitespace, indentation and `.editorconfig` (issue #63).
+import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';
+import './whitespace';
 import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
 // Plugins: findings as markers, decorations, comment threads, editor patterns (issue #53).
@@ -55,8 +72,17 @@ export interface DocumentInfo {
   size: number;
 }
 
+/** Indentation options of a model. */
+interface Indent {
+  insertSpaces: boolean;
+  tabSize: number;
+  indentSize: number;
+}
+
 interface Entry {
   tabId: string;
+  /** Root of the workspace of the tab (the document is read and saved there). */
+  root: string;
   path: string;
   model: monaco.editor.ITextModel;
   info: DocumentInfo;
@@ -72,6 +98,12 @@ interface Entry {
   diskCheck: number;
   /** The text is being replaced by the disk's: not an edit of the user. */
   syncing: boolean;
+  /** `.editorconfig` properties, once read (until then, the settings alone). */
+  config: EditorConfigProps;
+  /** Indentation, line ends and save rules in force (settings, language, `.editorconfig`). */
+  rules: TextRules;
+  /** Indentation chosen in the status bar or detected on demand: kept until the document closes. */
+  manual?: { indent: Indent; detected: boolean };
 }
 
 const entries = new Map<string, Entry>();
@@ -103,6 +135,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       ignoreSemanticTokenChanges(model);
       const entry: Entry = {
         tabId,
+        root,
         path,
         model,
         info: { language, tooLarge, encoding: file.encoding, size: file.text.length },
@@ -112,6 +145,8 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         diskHash: hashText(file.text),
         diskCheck: 0,
         syncing: false,
+        config: {},
+        rules: rulesOf(language.id, {}),
       };
       // Only a change of the "modified" flag reaches the store, never every keystroke.
       model.onDidChangeContent(() => {
@@ -122,6 +157,13 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         useEditors.getState().setDirty(tabId, path, dirty);
       });
       entries.set(key, entry);
+      applyRules(entry);
+      // `.editorconfig` read (once per folder) without holding the opening back.
+      void editorConfigOf(root, path).then((config) => {
+        if (entries.get(key) !== entry) return;
+        entry.config = config;
+        applyRules(entry);
+      });
       // Language servers (lsp.ts: C#, TypeScript / JavaScript, Angular): started with the first
       // document of their tab.
       if (!tooLarge) void attachDocument(tabId, root, path, model);
@@ -132,14 +174,28 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
   return pending.then((entry) => entry.info);
 }
 
-/** Saves a document; rejects with the engine error (the caller notifies). */
-export async function saveDocument(tabId: string, root: string, path: string): Promise<void> {
+/**
+ * Saves a document, in `encoding` when given (else the `charset` of `.editorconfig`, else the
+ * file's own); rejects with the engine error (the caller notifies).
+ */
+export async function saveDocument(
+  tabId: string,
+  root: string,
+  path: string,
+  encoding?: TextEncoding,
+): Promise<void> {
   const entry = entries.get(keyOf(tabId, path));
   if (!entry || entry.info.tooLarge) return;
   await formatBeforeSave(entry.model);
+  if (entry.model.isDisposed()) return;
+  // Whitespace rules (issue #63), after the formatting, in the same undo step for each.
+  applySaveRules(entry.model, entry.rules);
   const version = entry.model.getAlternativeVersionId();
   const text = entry.model.getValue();
-  await backend.writeFile(...onDisk(root, path), text);
+  const wanted = encoding ?? entry.rules.encoding;
+  const convert = wanted && wanted !== entry.info.encoding ? wanted : undefined;
+  await backend.writeFile(...onDisk(root, path), text, convert);
+  if (convert) entry.info.encoding = convert;
   entry.savedVersion = version;
   // The watcher reports this save too: the disk then holds what the editor knows.
   entry.diskHash = hashText(text);
@@ -149,7 +205,141 @@ export async function saveDocument(tabId: string, root: string, path: string): P
   entry.dirty = dirty;
   useEditors.getState().setDirty(tabId, path, dirty);
   documentSaved(entry.model);
+  formatChanged(entry);
 }
+
+// ── Indentation, line ends and encoding (issue #63) ────────────────────────────────────────
+
+const indentOf = (model: monaco.editor.ITextModel): Indent => {
+  const { insertSpaces, tabSize, indentSize } = model.getOptions();
+  return { insertSpaces, tabSize, indentSize };
+};
+
+/** Views to tell when a document's format changes (they publish the one they show). */
+const formatListeners = new Set<(entry: Entry) => void>();
+const formatChanged = (entry: Entry) => formatListeners.forEach((listener) => listener(entry));
+
+/** Applies the rules of a document to its model: a chosen indentation first, else the rules. */
+function applyRules(entry: Entry) {
+  if (entry.model.isDisposed()) return;
+  entry.rules = rulesOf(entry.info.language.id, entry.config);
+  const { rules, model } = entry;
+  if (entry.manual) model.updateOptions(entry.manual.indent);
+  else if (rules.detect) model.detectIndentation(rules.insertSpaces, rules.tabSize);
+  else
+    model.updateOptions({
+      insertSpaces: rules.insertSpaces,
+      tabSize: rules.tabSize,
+      indentSize: rules.indentSize,
+    });
+  formatChanged(entry);
+}
+
+/** What the status bar shows of a document. */
+function formatOf(entry: Entry): TextFormatStatus {
+  const indent = indentOf(entry.model);
+  const encoding = entry.info.encoding ?? 'utf8';
+  const { rules } = entry;
+  return {
+    tabId: entry.tabId,
+    path: entry.path,
+    ...indent,
+    source: entry.manual
+      ? entry.manual.detected
+        ? 'detected'
+        : 'manual'
+      : rules.detect
+        ? 'detected'
+        : rules.source,
+    eol: entry.model.getEOL() === '\r\n' ? 'crlf' : 'lf',
+    encoding,
+    saveEncoding: rules.encoding && rules.encoding !== encoding ? rules.encoding : undefined,
+    eolFromConfig: rules.eol,
+    readOnly: entry.info.tooLarge,
+  };
+}
+
+// The settings changed: the rules of every document again.
+useSettings.subscribe((state, previous) => {
+  if (
+    state.indentation !== previous.indentation ||
+    state.indentOverrides !== previous.indentOverrides
+  )
+    for (const entry of entries.values()) applyRules(entry);
+});
+
+// An `.editorconfig` of a root changed (file watcher): its documents read their properties again.
+onEditorConfigChange((root) => {
+  for (const [key, entry] of entries)
+    if (entry.root === root)
+      void editorConfigOf(root, entry.path).then((config) => {
+        if (entries.get(key) !== entry) return;
+        entry.config = config;
+        applyRules(entry);
+      });
+});
+
+const entryOf = (tabId: string, path: string) => {
+  const entry = entries.get(keyOf(tabId, path));
+  return entry && !entry.model.isDisposed() ? entry : undefined;
+};
+
+/** Indentation chosen for a document (status bar, palette): kept until it is closed. */
+function chooseIndent(entry: Entry, indent: Indent, detected = false) {
+  entry.manual = { indent, detected };
+  entry.model.updateOptions(indent);
+  formatChanged(entry);
+}
+
+/** The status bar's actions on a loaded document (store/editors.ts). */
+setTextFormatPort({
+  indentUsing(tabId, path, insertSpaces, size) {
+    const entry = entryOf(tabId, path);
+    if (entry) chooseIndent(entry, { insertSpaces, tabSize: size, indentSize: size });
+  },
+  detectIndentation(tabId, path) {
+    const entry = entryOf(tabId, path);
+    if (!entry) return;
+    entry.model.detectIndentation(entry.rules.insertSpaces, entry.rules.tabSize);
+    chooseIndent(entry, indentOf(entry.model), true);
+  },
+  convertIndentation(tabId, path, toSpaces) {
+    const entry = entryOf(tabId, path);
+    if (!entry || entry.info.tooLarge) return;
+    const { model } = entry;
+    const indent = indentOf(model);
+    const edits = indentationEdits(model.getLinesContent(), toSpaces, indent.tabSize);
+    if (edits.length) {
+      model.pushStackElement();
+      model.pushEditOperations(
+        [],
+        edits.map((e) => ({
+          range: new monaco.Range(e.line, e.startColumn, e.line, e.endColumn),
+          text: e.text,
+        })),
+        () => null,
+      );
+      model.pushStackElement();
+    }
+    chooseIndent(entry, { ...indent, insertSpaces: toSpaces });
+  },
+  setEol(tabId, path, eol) {
+    const entry = entryOf(tabId, path);
+    if (!entry || entry.info.tooLarge) return;
+    const { model } = entry;
+    if (model.getEOL() === (eol === 'crlf' ? '\r\n' : '\n')) return;
+    model.pushStackElement();
+    model.pushEOL(
+      eol === 'crlf' ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF,
+    );
+    model.pushStackElement();
+    formatChanged(entry);
+  },
+  async saveWithEncoding(tabId, path, encoding) {
+    const entry = entryOf(tabId, path);
+    if (entry) await saveDocument(tabId, entry.root, path, encoding);
+  },
+});
 
 /**
  * Replaces the text of a document by the disk's, as the smallest edit (the cursor and the
@@ -292,7 +482,39 @@ export interface ViewOptions {
   fontSize: number;
   /** Smooth scrolling and cursor animation (off when animations are reduced). */
   animations: boolean;
+  /** Hidden symbols (issue #63): whitespace, control and invisible characters, guides, rulers. */
+  whitespace: WhitespaceMode;
+  invisibleCharacters: boolean;
+  indentGuides: IndentGuides;
+  rulers: readonly number[];
 }
+
+/** Monaco options of the hidden symbols. */
+const symbolOptions = (
+  options: ViewOptions,
+): monaco.editor.IEditorOptions & monaco.editor.IGlobalEditorOptions => ({
+  renderWhitespace: options.whitespace,
+  renderControlCharacters: options.invisibleCharacters,
+  // Zero-width and no-break spaces, among others, in strings too (where pasted text lands);
+  // look-alike letters stay marked either way.
+  unicodeHighlight: {
+    invisibleCharacters: options.invisibleCharacters,
+    ambiguousCharacters: true,
+    includeStrings: true,
+  },
+  guides: {
+    indentation: options.indentGuides !== 'off',
+    highlightActiveIndentation: options.indentGuides !== 'off',
+    // Plain: the active pair only, as before; coloured: every pair by its colour.
+    bracketPairs:
+      options.indentGuides === 'brackets'
+        ? true
+        : options.indentGuides === 'plain'
+          ? 'active'
+          : false,
+  },
+  rulers: [...options.rulers],
+});
 
 /** An editor view: one per editor area, showing one document at a time. */
 export interface EditorView {
@@ -315,6 +537,8 @@ export interface EditorView {
   rename(): void;
   /** Shows the references of the symbol at the cursor in a peek (find usages, issue #62). */
   findReferences(): void;
+  /** Runs an editor action of Monaco on the shown document (re-indent, issue #63). */
+  runAction(id: string): void;
   dispose(): void;
 }
 
@@ -331,8 +555,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     minimap: { enabled: true, renderCharacters: false, maxColumn: 100 },
     stickyScroll: { enabled: true },
     bracketPairColorization: { enabled: true },
-    guides: { bracketPairs: 'active', indentation: true },
-    renderWhitespace: 'selection',
+    ...symbolOptions(options),
     scrollBeyondLastLine: false,
     // Suggestions as you type only from a language server (`show`), never word-based.
     quickSuggestions: false,
@@ -373,6 +596,15 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     if (!frame) frame = requestAnimationFrame(publish);
   };
   editor.onDidChangeCursorSelection(schedule);
+
+  // Status bar: indentation, line ends and encoding of the shown document (issue #63), when it
+  // is shown and when they change (never on a keystroke).
+  const publishFormat = (entry: Entry | undefined = current) => {
+    if (entry && entry === current && !entry.model.isDisposed())
+      setTextFormat(entry.tabId, formatOf(entry));
+  };
+  formatListeners.add(publishFormat);
+  editor.onDidChangeModelOptions(() => publishFormat());
 
   // Navigation history (issue #41): a jump of more lines than `NEAR_LINES` that the user did
   // not type (go to definition in the file, go to line or symbol, a click far away) records
@@ -447,6 +679,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       });
       editor.setModel(entry.model);
       if (entry.viewState) editor.restoreViewState(entry.viewState);
+      publishFormat();
       schedule();
       scheduleViewport();
     },
@@ -471,6 +704,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
         fontSize: next.fontSize,
         smoothScrolling: next.animations,
         cursorSmoothCaretAnimation: next.animations ? 'explicit' : 'off',
+        ...symbolOptions(next),
       });
     },
     onScroll(listener) {
@@ -493,10 +727,13 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
     topLine: lineAtTop,
     rename: () => void renameAt(editor),
     findReferences: () => void editor.getAction('editor.action.referenceSearch.trigger')?.run(),
+    runAction: (id) => void editor.getAction(id)?.run(),
     dispose() {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(viewportFrame);
       if (current && !current.model.isDisposed()) current.viewState = editor.saveViewState();
+      formatListeners.delete(publishFormat);
+      if (current) setTextFormat(current.tabId, null);
       editor.dispose();
       useCursorStatus.setState({ status: null });
     },

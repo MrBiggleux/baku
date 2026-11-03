@@ -5,6 +5,7 @@ import { sr as logs } from './logs';
 import { sr as logSources } from './logSources';
 import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
+import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -465,7 +466,7 @@ export const sr: HelpContent = {
             'Kada server nudi više varijanti jedne radnje (Roslyn: „Introduce local“, „Fix All“ u dokumentu, projektu ili rešenju), navode se kao „Radnja › Varijanta“.',
             'Radnja koja menja jedan fajl primenjuje se odmah (poništavanje je vraća); radnja koja menja više fajlova otvara isti pregled kao preimenovanje, fajl po fajl, pre primene. Posle izdvajanja (TypeScript) sledi preimenovanje novog imena.',
             '**Formatiranje dokumenta**: {key:formatDocument}; **izbora**: {key:formatSelection}; oba su i u kontekstnom meniju. Server prati podešavanja projekta (`.editorconfig` za C#).',
-            '**Formatiranje pri čuvanju**: **Podešavanja › Opšte › Uređivač** ({key:settings}), podrazumevano isključeno.',
+            '**Formatiranje pri čuvanju**: **Podešavanja › Uređivač** ({key:settings}), podrazumevano isključeno; razmaci na kraju reda i poslednji kraj reda: videti [Razmaci i uvlačenje](#whitespace).',
           ],
         },
         { type: 'h', text: 'Prva upotreba' },
@@ -1004,6 +1005,7 @@ export const sr: HelpContent = {
     },
     integrations,
     patterns,
+    whitespace,
     logs,
     logSources,
     resources,

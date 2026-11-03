@@ -85,6 +85,7 @@ export const help = {
     formatDocument: 'Mettre en forme le document',
     formatSelection: 'Mettre en forme la sélection',
     searchEverywhere: 'Rechercher partout',
+    toggleWhitespace: 'Afficher les espaces',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

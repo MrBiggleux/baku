@@ -3,6 +3,8 @@ import { create } from 'zustand';
 export type SettingsSection =
   | 'general'
   | 'appearance'
+  // Hidden symbols, indentation and save rules (issue #63).
+  | 'editor'
   | 'keymap'
   | 'accessibility'
   // Plugins (issue #53), and the built-in Jira, Confluence, GitHub and webhooks (issue #56).

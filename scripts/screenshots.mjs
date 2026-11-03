@@ -1876,6 +1876,64 @@ scenarios.appsettings = async () => {
   await page.close();
 };
 
+// Hidden symbols (issue #63), set in Settings › Editor: whitespace always, coloured guides, a ruler
+// at column 100. The legacy C# file of Tailspin.Intranet, written with tabs, CRLF and a BOM (its
+// .editorconfig): tabs as arrows, trailing spaces as dots, the no-break and zero-width spaces of
+// two titles framed; the status bar shows the indentation (its tooltip: from .editorconfig),
+// the encoding and the line ends.
+scenarios.whitespace = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Tailspin.Intranet').first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Control+,');
+    await page.getByRole('button', { name: 'Éditeur', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Espaces et tabulations' }).click();
+    await page.getByRole('option', { name: 'Toujours' }).click();
+    await page.getByRole('radio', { name: 'Colorés' }).click();
+    await page.getByRole('textbox', { name: 'Règles verticales' }).fill('100');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await openResource(page, ['src', 'Tailspin.Intranet.Core', 'Reports'], 'ReportService.cs');
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await page.waitForTimeout(1500);
+    await page.locator('.monaco-editor .view-line', { hasText: 'Latest(int count)' }).click();
+    await page.waitForTimeout(300);
+    await page.locator('.statusbar button', { hasText: 'Tabulations' }).hover();
+    await page.waitForTimeout(800);
+    await shot(page, `whitespace-${scheme}`);
+    await page.close();
+  }
+};
+
+// Indentation (issue #63): the menu of the status bar item (indent using spaces, sizes), then
+// Settings › Editor with the per-language settings of YAML.
+scenarios.indentation = async () => {
+  const page = await session('dark');
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(500);
+  await openResource(page, ['src', 'Tailspin.Intranet.Core', 'Reports'], 'ReportService.cs');
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(1200);
+  await page.locator('.statusbar button', { hasText: 'Tabulations' }).click();
+  await page.getByRole('menuitem', { name: 'Indenter avec des espaces' }).hover();
+  await page.waitForTimeout(600);
+  await shot(page, 'indentation-menu-dark');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+,');
+  await page.getByRole('button', { name: 'Éditeur', exact: true }).click();
+  await page.getByRole('button', { name: 'Agrandir' }).click();
+  await page.getByRole('combobox', { name: 'Langage' }).click();
+  await page.getByRole('option', { name: 'YAML' }).click();
+  await page.waitForTimeout(300);
+  await page.locator('.settings-content').evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.mouse.move(600, 300);
+  await page.waitForTimeout(500);
+  await shot(page, 'indentation-settings-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

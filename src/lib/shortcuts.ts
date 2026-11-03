@@ -155,6 +155,8 @@ export const SHORTCUTS = {
   formatSelection: { mod: true, key: 'K', chord: { mod: true, key: 'F' } },
   // Search everywhere (issue #50): Shift twice, as in Rider.
   searchEverywhere: { key: 'Shift', double: true },
+  // Show whitespace (issue #63): Visual Studio's Ctrl+R Ctrl+W (VS Code has no default key).
+  toggleWhitespace: { mod: true, key: 'R', chord: { mod: true, key: 'W' } },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

@@ -121,6 +121,23 @@ describe('Monaco theme', () => {
     });
     expect(theme.colors['editor.background']).toBe('#12111a');
     expect(theme.colors['editor.inactiveSelectionBackground']).toBe('#3a316099');
+    // Hidden symbols (issue #63): their own variables, bracket pair guides from the syntax.
+    const symbols = buildTheme(
+      (name) =>
+        ({
+          ...vars,
+          '--editor-whitespace': '#3a3650',
+          '--editor-indent-guide-active': '#5e5878',
+          '--editor-invisible': '#f0b450',
+        })[name] ?? '',
+      'vs-dark',
+    );
+    expect(symbols.colors['editorWhitespace.foreground']).toBe('#3a3650');
+    expect(symbols.colors['editorRuler.foreground']).toBe('#3a3650');
+    expect(symbols.colors['editorIndentGuide.activeBackground1']).toBe('#5e5878');
+    expect(symbols.colors['editorUnicodeHighlight.border']).toBe('#f0b450');
+    expect(symbols.colors['editorBracketPairGuide.activeBackground1']).toBe('#b69cff');
+    expect(symbols.colors['editorBracketPairGuide.background1']).toBe('#b69cff73');
     // Missing variables are left to Monaco's defaults, never written as invalid colours.
     expect(Object.values(theme.colors).every((c) => /^#[0-9a-f]{6}([0-9a-f]{2})?$/.test(c))).toBe(
       true,

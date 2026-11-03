@@ -56,6 +56,7 @@ export const NETFX_WORKSPACE: Workspace = {
 };
 
 export const NETFX_FILES = [
+  '.editorconfig',
   'Tailspin.Intranet.sln',
   'README.md',
   WEB,
@@ -238,6 +239,8 @@ namespace Tailspin.Intranet.Web.Controllers
 }
 `;
 
+// Written by an older Visual Studio (issue #63): tabs, CRLF line ends, trailing whitespace, and
+// titles pasted from the old intranet with a no-break space and a zero-width space in them.
 const REPORT_SERVICE_CS = `using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
@@ -245,18 +248,40 @@ using Tailspin.Intranet.Contracts;
 
 namespace Tailspin.Intranet.Core.Reports
 {
-    public class ReportService
-    {
-        private static readonly List<ReportRequest> Reports = new List<ReportRequest>();
+\tpublic class ReportService
+\t{
+\t\tprivate static readonly List<ReportRequest> Reports = new List<ReportRequest>();
+\t\t
+\t\t// Titles pasted from the old intranet.
+\t\tpublic const string MonthlyTitle = "Rapport\u00a0mensuel";  
+\t\tpublic const string YearlyTitle = "Rapport\u200bannuel";
 
-        public IReadOnlyList<ReportRequest> Latest(int count) =>
-            Reports.OrderByDescending(r => r.CreatedAt).Take(count).ToList();
+\t\tpublic IReadOnlyList<ReportRequest> Latest(int count) =>
+\t\t\tReports.OrderByDescending(r => r.CreatedAt).Take(count).ToList();   
 
         public static ReportRequest Find(int id) => Reports.FirstOrDefault(r => r.Id == id);
 
-        public string ToJson(ReportRequest report) => JsonConvert.SerializeObject(report);
-    }
+\t\tpublic string ToJson(ReportRequest report) => JsonConvert.SerializeObject(report);
+\t}
 }
+`.replace(/\n/g, '\r\n');
+
+/** `.editorconfig` of the legacy solution (issue #63): tabs, CRLF and a BOM for C#. */
+const NETFX_EDITORCONFIG = `root = true
+
+[*]
+end_of_line = crlf
+insert_final_newline = true
+
+[*.cs]
+indent_style = tab
+tab_width = 4
+charset = utf-8-bom
+trim_trailing_whitespace = true
+
+[*.{config,csproj,xml,resx}]
+indent_style = space
+indent_size = 2
 `;
 
 const PACKAGES_CONFIG = `<?xml version="1.0" encoding="utf-8"?>
@@ -326,6 +351,7 @@ EndGlobal
 
 /** Contents of the demo files that are opened (the others are empty). */
 export const NETFX_CONTENTS: Record<string, string> = {
+  '.editorconfig': NETFX_EDITORCONFIG,
   'README.md':
     '# Tailspin.Intranet\n\nIntranet of Tailspin Toys: ASP.NET MVC 5 on .NET Framework 4.8.\n\nOn macOS and Linux, Baku compile-checks it with the .NET SDK alone.\n',
   [WEB]: WEB_CSPROJ,

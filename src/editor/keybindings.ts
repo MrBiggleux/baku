@@ -8,11 +8,12 @@ import { monaco } from './monaco';
 import { TOGGLE_BREAKPOINT_ACTION } from './debug';
 import { RENAME_ACTION } from './rename';
 import { CODE_ACTIONS_ACTION } from './codeActions';
+import { TOGGLE_WHITESPACE_ACTION } from './whitespace';
 
 /**
  * Commands of `features/gotoSymbol` (monaco.ts), registered as workbench actions, and Baku's
- * rename and code actions (`addEditorAction`, rename.ts, codeActions.ts): not editor
- * contributions, so `getAction` does not see them.
+ * rename, code actions and whitespace toggle (`addEditorAction`, rename.ts, codeActions.ts,
+ * whitespace.ts): not editor contributions, so `getAction` does not see them.
  */
 const GOTO_COMMANDS = [
   'editor.action.revealDefinition',
@@ -22,6 +23,7 @@ const GOTO_COMMANDS = [
   RENAME_ACTION,
   TOGGLE_BREAKPOINT_ACTION,
   CODE_ACTIONS_ACTION,
+  TOGGLE_WHITESPACE_ACTION,
 ];
 
 let installed = false;
