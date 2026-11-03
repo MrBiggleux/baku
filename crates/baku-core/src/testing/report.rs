@@ -489,12 +489,16 @@ pub fn read(
     report
 }
 
+/// Files of a report folder, coverage reports left out (`coverage-final.json` is no Jest
+/// report; they are read by [`super::coverage::read`]).
 fn collect_files(dir: &Path, out: &mut Vec<std::path::PathBuf>, depth: usize) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = entry.path();
         if path.is_dir() && depth < 4 {
             collect_files(&path, out, depth + 1);
-        } else if path.is_file() {
+        } else if path.is_file()
+            && !bestiaire_coverage::is_report_name(&entry.file_name().to_string_lossy())
+        {
             out.push(path);
         }
     }
@@ -743,6 +747,7 @@ mod tests {
             dir: String::new(),
             manager: None,
             angular: None,
+            coverage: None,
             tests: Vec::new(),
         };
         let report = read(Path::new("/work"), &project, dir.path(), None);

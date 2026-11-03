@@ -16,8 +16,11 @@
 //!   (Vitest under the builder, issue #48). The process itself is [`crate::process`]'s.
 //! - **Results** ([`report`]): TRX, Jest-style JSON (Vitest, Jest), Playwright JSON, and the
 //!   output of Karma's progress reporter.
+//! - **Coverage** ([`coverage`], issue #77): the project's own collector (or coverlet.console),
+//!   its reports read with the kit's `bestiaire-coverage`.
 
 pub mod command;
+pub mod coverage;
 pub mod detect;
 pub mod listing;
 pub mod report;
@@ -111,6 +114,10 @@ pub struct TestProject {
     /// through `ng test <project>` (or `nx test`), with the builder's own options.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub angular: Option<AngularTarget>,
+    /// The coverage collector Baku drives for this project (issue #77); `None`: no coverage
+    /// (Karma, Playwright Test, Angular's builders).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coverage: Option<coverage::CoverageCollector>,
     #[serde(default)]
     pub tests: Vec<TestCase>,
 }

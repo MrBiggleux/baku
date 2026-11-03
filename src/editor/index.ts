@@ -58,6 +58,7 @@ import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';
 import './whitespace';
 import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
+import { installCoverage } from './coverage';
 import { installGit } from './git';
 // Plugins: findings as markers, decorations, comment threads, editor patterns (issue #53).
 import './plugins';
@@ -677,6 +678,8 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   installDebugGutter(editor);
   // Lines changed against HEAD, blame of the line (git.ts, issue #75).
   installGit(editor);
+  // Coverage of the last run with coverage: bands and line tints (coverage.ts, issue #77).
+  installCoverage(editor);
   // "Run | Debug" over the tests (tests.ts, issue #45).
   installTestLenses();
   installMarkdownEditing(editor);

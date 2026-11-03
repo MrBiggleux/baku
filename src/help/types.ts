@@ -48,6 +48,8 @@ export const HELP_TOPICS = [
   'netfx',
   'debug',
   'tests',
+  // Code coverage of the test runs (issue #77, coverage.ts).
+  'coverage',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
   // Git state and the Gitsune hand-off (issue #75, gitsune.ts).
@@ -98,6 +100,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   netfx: 'use',
   debug: 'use',
   tests: 'use',
+  coverage: 'use',
   integrations: 'use',
   git: 'use',
   plugins: 'use',

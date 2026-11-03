@@ -301,6 +301,24 @@
           "size": 59281
         }
       ]
+    },
+    {
+      "name": "coverlet-console",
+      "displayName": "coverlet.console",
+      "version": "10.1.0",
+      "license": "MIT",
+      "source": "nuget.org: coverlet.console",
+      "entry": "coverlet.console.dll",
+      "dotnetRuntime": "8.0",
+      "platforms": {
+        "any": {
+          "url": "https://api.nuget.org/v3-flatcontainer/coverlet.console/10.1.0/coverlet.console.10.1.0.nupkg",
+          "sha256": "b01e98cead98a7888745b5f2a48c4e71d4b5372e6c70e751b81cc8ccf4af0a76",
+          "size": 4373257,
+          "archive": "nupkg",
+          "root": "tools/net8.0/any"
+        }
+      }
     }
   ]
 }

@@ -1,6 +1,7 @@
 // Unit tests (issue #45): types of the contract with the engine (`baku_core::testing`,
 // `src-tauri/src/testing.rs`), re-exported by `lib/types.ts`.
-import type { PackageManager, ProcessSpec } from '../types';
+import type { ChangedLines, CoverageReport } from '@bestiaire/coverage';
+import type { InstallProgress, PackageManager, ProcessSpec } from '../types';
 
 /** Test framework of a project (`TestFramework`). */
 export type TestFramework =
@@ -66,8 +67,27 @@ export interface TestProject {
   manager?: PackageManager;
   /** Angular's test builders (issue #48): run through `ng test <project>`. */
   angular?: AngularTarget;
+  /** The coverage collector Baku drives (issue #77); absent: no coverage for this runner. */
+  coverage?: CoverageCollector;
   tests: TestCase[];
 }
+
+/**
+ * Coverage collector of a test project (`testing::coverage::CoverageCollector`, ADR 0014): the
+ * project's own (`coverlet.collector`, Microsoft.CodeCoverage, `coverlet.MTP`,
+ * Microsoft.Testing.Extensions.CodeCoverage, a Vitest provider, Jest's), else coverlet.console
+ * downloaded by Baku; `vitest-missing`: Vitest without `@vitest/coverage-v8` / `-istanbul`.
+ */
+export type CoverageCollector =
+  | 'coverlet-collector'
+  | 'microsoft-code-coverage'
+  | 'coverlet-mtp'
+  | 'mtp-code-coverage'
+  | 'coverlet-console'
+  | 'vitest-v8'
+  | 'vitest-istanbul'
+  | 'vitest-missing'
+  | 'jest';
 
 /** What `tests_discover` looks at in a root. */
 export interface TestDiscoverRequest {
@@ -89,6 +109,8 @@ export interface TestRunRequest {
   noBuild: boolean;
   /** Wait for a debugger (the test host prints its process id). */
   debug: boolean;
+  /** Collect coverage (issue #77); never with `debug`. */
+  coverage?: boolean;
 }
 
 /**
@@ -141,4 +163,24 @@ export interface TestRunReport {
   summary?: TestSummary;
   /** The tests not listed passed (Karma lists its failures only). */
   othersPassed: boolean;
+  /** Coverage of the run, when it was asked for (`bestiaire-coverage`, paths absolute). */
+  coverage?: CoverageReport;
+  /** A coverage report that could not be read (engine error). */
+  coverageError?: unknown;
 }
+
+/** Lines changed on the branch (`git::branch::BranchChanges`): diff coverage. */
+export interface BranchChanges {
+  /** What the branch is compared with (`origin/main`, `HEAD`). */
+  base: string;
+  /** Added or modified lines by file, relative to the root. */
+  files: ChangedLines[];
+}
+
+/** Events of the test runs (`baku://tests`): coverlet.console being downloaded. */
+export type TestsEvent = {
+  kind: 'download';
+  tabId: string;
+  tool: string;
+  progress?: InstallProgress | null;
+};

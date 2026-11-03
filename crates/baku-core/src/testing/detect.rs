@@ -37,6 +37,9 @@ pub struct ProjectFacts {
     pub use_vstest: bool,
     /// `<Project Sdk="MSTest.Sdk/…">`.
     pub mstest_sdk: bool,
+    /// `<TestingExtensionsProfile>None</TestingExtensionsProfile>` (MSTest.Sdk without its
+    /// extensions, Microsoft's coverage among them).
+    pub no_extensions: bool,
 }
 
 /// Reads the facts of MSBuild XML text; unreadable XML gives nothing.
@@ -65,6 +68,11 @@ pub fn project_facts(text: &str, facts: &mut ProjectFacts) {
             }
             "IsTestProject" => facts.is_test_project = Some(is_true()),
             "UseVSTest" => facts.use_vstest |= is_true(),
+            "TestingExtensionsProfile" => {
+                facts.no_extensions |= node
+                    .text()
+                    .is_some_and(|t| t.trim().eq_ignore_ascii_case("none"));
+            }
             "Sdk"
                 if node
                     .attribute("Name")
@@ -128,6 +136,7 @@ pub fn read_facts(root: &Path, project_file: &Path) -> ProjectFacts {
             facts.is_test_project = facts.is_test_project.or(shared.is_test_project);
             facts.mtp |= shared.mtp;
             facts.use_vstest |= shared.use_vstest;
+            facts.no_extensions |= shared.no_extensions;
             break;
         }
         if folder == root {
@@ -167,6 +176,12 @@ pub fn dotnet_project(root: &Path, hint: &DotnetProjectHint) -> Option<TestProje
             dir,
             manager: None,
             angular: None,
+            coverage: Some(super::coverage::dotnet_collector(
+                &facts.packages,
+                platform,
+                facts.mstest_sdk,
+                !facts.no_extensions,
+            )),
             tests: Vec::new(),
         }
     })
@@ -517,6 +532,13 @@ pub fn js_projects(root: &Path) -> Result<Vec<TestProject>, Error> {
                 path: package.path.clone(),
                 dir: package.dir.clone(),
                 manager: Some(package.manager),
+                coverage: super::coverage::js_collector(
+                    root,
+                    &dir,
+                    &json,
+                    framework,
+                    angular.is_some(),
+                ),
                 angular,
                 tests: Vec::new(),
             });

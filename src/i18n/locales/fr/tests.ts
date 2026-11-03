@@ -76,6 +76,8 @@ export const tests = {
     debug: 'Déboguer',
     runTip: 'Lancer ce test',
     debugTip: 'Déboguer ce test',
+    coverage: 'Couverture',
+    coverageTip: 'Lancer ce test avec la couverture de code',
     passed: 'Réussi ({duration})',
     failed: 'Échec',
     skipped: 'Ignoré',

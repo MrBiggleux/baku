@@ -59,6 +59,10 @@ pub struct RunRequest {
     /// Wait for a debugger (test host or test application).
     #[serde(default)]
     pub debug: bool,
+    /// Collect coverage (issue #77): the command is [`super::coverage::run_spec`]'s, which
+    /// builds on this one.
+    #[serde(default)]
+    pub coverage: bool,
 }
 
 fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -729,6 +733,7 @@ mod tests {
             },
             manager: Some(PackageManager::Npm),
             angular: None,
+            coverage: None,
             tests: Vec::new(),
         }
     }
@@ -752,6 +757,7 @@ mod tests {
             target_framework: None,
             no_build: true,
             debug: false,
+            coverage: false,
         }
     }
 

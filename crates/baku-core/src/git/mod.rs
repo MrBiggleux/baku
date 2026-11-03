@@ -12,6 +12,7 @@
 //! (which may be a sub-folder of the repository), no ownership repair, no gap cache (one pair).
 
 pub mod blame;
+pub mod branch;
 pub mod gitsune;
 pub mod lines;
 pub mod status;

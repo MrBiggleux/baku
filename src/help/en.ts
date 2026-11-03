@@ -10,6 +10,7 @@ import { en as patterns } from './patterns';
 import { en as notifications } from './notifications';
 import { en as outline } from './outline';
 import { en as languages } from './languages';
+import { en as coverage } from './coverage';
 import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -1142,6 +1143,7 @@ export const en: HelpContent = {
         },
       ],
     },
+    coverage,
     integrations,
     git,
     groups,

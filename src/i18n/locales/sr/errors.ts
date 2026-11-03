@@ -2,6 +2,7 @@ import type { Messages } from '../../index';
 import { aiErrors } from './aiErrors';
 import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
+import { coverageErrors } from './coverageErrors';
 
 export const errors: Messages['errors'] = {
   // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
@@ -10,6 +11,8 @@ export const errors: Messages['errors'] = {
   ...analysisErrors,
   // Coded errors of the kit's AI layer (issue #58), camelCase codes.
   ...aiErrors,
+  // Coded errors of the kit's coverage readers (issue #77), camelCase codes.
+  ...coverageErrors,
   unknown: 'Neočekivana greška ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Nije pronađeno: {subject}.',
@@ -60,6 +63,9 @@ export const errors: Messages['errors'] = {
   'plugin-failed': 'Dodatak {subject} nije uspeo ili više ne odgovara.',
   'plugin-error': 'Greška dodatka ({subject}).',
   'format-failed': '{subject} nije uspeo da formatira dokument.',
+  'coverage-unavailable': 'Nema pokrivenosti za {subject}.',
+  'coverage-target-missing':
+    'coverlet.console-u treba izgrađeni sklop testova projekta {subject}: izgradite projekat, pa pokrenite ponovo.',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -106,5 +112,7 @@ export const errors: Messages['errors'] = {
     'plugin-failed': 'Dodatak nije uspeo ili više ne odgovara.',
     'plugin-error': 'Greška dodatka.',
     'format-failed': 'Formater nije uspeo da formatira dokument.',
+    'coverage-unavailable': 'Nema pokrivenosti za ovaj projekat.',
+    'coverage-target-missing': 'Izgrađeni sklop testova nije pronađen.',
   },
 };

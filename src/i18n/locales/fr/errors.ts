@@ -2,6 +2,7 @@
 import { aiErrors } from './aiErrors';
 import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
+import { coverageErrors } from './coverageErrors';
 
 export const errors = {
   // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
@@ -10,6 +11,8 @@ export const errors = {
   ...analysisErrors,
   // Coded errors of the kit's AI layer (issue #58), camelCase codes.
   ...aiErrors,
+  // Coded errors of the kit's coverage readers (issue #77), camelCase codes.
+  ...coverageErrors,
   unknown: 'Erreur inattendue ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Introuvable : {subject}.',
@@ -63,6 +66,9 @@ export const errors = {
   'plugin-failed': 'Le plugin {subject} a échoué ou ne répond plus.',
   'plugin-error': 'Erreur du plugin ({subject}).',
   'format-failed': '{subject} n’a pas pu mettre en forme le document.',
+  'coverage-unavailable': 'Pas de couverture pour {subject}.',
+  'coverage-target-missing':
+    'coverlet.console a besoin de l’assembly de tests générée de {subject} : générez le projet, puis relancez.',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -114,5 +120,7 @@ export const errors = {
     'plugin-failed': 'Le plugin a échoué ou ne répond plus.',
     'plugin-error': 'Erreur du plugin.',
     'format-failed': 'Le formateur n’a pas pu mettre en forme le document.',
+    'coverage-unavailable': 'Pas de couverture pour ce projet.',
+    'coverage-target-missing': 'L’assembly de tests générée est introuvable.',
   },
 };

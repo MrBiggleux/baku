@@ -227,6 +227,7 @@ pub fn run() {
             testing::tests_list,
             testing::tests_command,
             testing::tests_results,
+            testing::coverage_branch_changes,
             // Plugins (plugins.rs, ADR 0010, issue #53).
             plugins::plugins_list,
             plugins::plugins_install,

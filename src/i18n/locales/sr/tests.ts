@@ -77,6 +77,8 @@ export const tests: Messages['tests'] = {
     debug: 'Debaguj',
     runTip: 'Pokreni ovaj test',
     debugTip: 'Debaguj ovaj test',
+    coverage: 'Pokrivenost',
+    coverageTip: 'Pokreni ovaj test sa pokrivenošću koda',
     passed: 'Uspešan ({duration})',
     failed: 'Neuspešan',
     skipped: 'Preskočen',

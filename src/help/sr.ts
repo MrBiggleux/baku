@@ -10,6 +10,7 @@ import { sr as patterns } from './patterns';
 import { sr as notifications } from './notifications';
 import { sr as outline } from './outline';
 import { sr as languages } from './languages';
+import { sr as coverage } from './coverage';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -1141,6 +1142,7 @@ export const sr: HelpContent = {
         },
       ],
     },
+    coverage,
     integrations,
     git,
     groups,

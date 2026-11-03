@@ -5,6 +5,7 @@ import {
   CircleX,
   Eye,
   FlaskConical,
+  ChartPie,
   Layers,
   SquareChevronRight,
   Variable,
@@ -62,6 +63,8 @@ const DebugConsolePanel = lazyPanel(() =>
   import('../debug/DebugConsolePanel').then((m) => ({ default: m.DebugConsolePanel })),
 );
 
+// Coverage panel (issue #77), loaded when first shown.
+const CoveragePanel = lazyPanel(() => import('../coverage/CoveragePanel'));
 // Tests panel (issue #45), loaded when first shown.
 const TestsPanel = lazyPanel(() =>
   import('../tests/TestsPanel').then((m) => ({ default: m.TestsPanel })),
@@ -110,6 +113,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   terminal: { titleKey: 'dock.panels.terminal', icon: SquareTerminal, component: TerminalPanel },
   tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, component: TasksPanel },
   tests: { titleKey: 'dock.panels.tests', icon: FlaskConical, component: TestsPanel },
+  coverage: { titleKey: 'dock.panels.coverage', icon: ChartPie, component: CoveragePanel },
   variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
   watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },
   callStack: { titleKey: 'dock.panels.callStack', icon: Layers, component: CallStackPanel },

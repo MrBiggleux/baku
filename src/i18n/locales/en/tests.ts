@@ -77,6 +77,8 @@ export const tests: Messages['tests'] = {
     debug: 'Debug',
     runTip: 'Run this test',
     debugTip: 'Debug this test',
+    coverage: 'Coverage',
+    coverageTip: 'Run this test with code coverage',
     passed: 'Passed ({duration})',
     failed: 'Failed',
     skipped: 'Skipped',

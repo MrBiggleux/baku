@@ -62,6 +62,8 @@ import type {
   TestCase,
   TestCommand,
   TestRunReport,
+  BranchChanges,
+  TestsEvent,
   TestRunRequest,
   TextEncoding,
   TextFile,
@@ -401,16 +403,25 @@ export interface Backend {
   testsList(root: string, project: TestProject, configuration?: string): Promise<TestCase[]>;
   /**
    * Command of a run and the folder of its report: started with `startProcess` (or handed to
-   * a debugger), then read with `testsResults` once it has ended.
+   * a debugger), then read with `testsResults` once it has ended. With `request.coverage`,
+   * coverlet.console may be downloaded first (progress to `tabId` through `onTestsEvent`).
    */
-  testsCommand(root: string, request: TestRunRequest): Promise<TestCommand>;
-  /** Report of an ended run (`output`: its text, read for Karma). */
+  testsCommand(root: string, request: TestRunRequest, tabId?: string): Promise<TestCommand>;
+  /**
+   * Report of an ended run (`output`: its text, read for Karma; `coverage`: its coverage
+   * reports too, issue #77).
+   */
   testsResults(
     root: string,
     project: TestProject,
     resultsDir: string,
     output: string | null,
+    coverage?: boolean,
   ): Promise<TestRunReport>;
+  /** Lines changed on the branch of a root's repository (diff coverage); `null` outside one. */
+  coverageBranchChanges(root: string): Promise<BranchChanges | null>;
+  /** Events of the test runs (`baku://tests`): coverlet.console being downloaded. */
+  onTestsEvent(listener: (event: TestsEvent) => void): () => void;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
   /**
    * Opens a document in the server of its language for a main tab; the server is started on

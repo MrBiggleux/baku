@@ -20,6 +20,7 @@ import type {
   TestRunReport,
   TestRunRequest,
 } from '../types';
+import { demoBranchChanges, demoCoverage } from './demoCoverage';
 import { demoContent } from './demoFs';
 import { addDemoSimulation, demoLine, type DemoSimulation, type DemoStep } from './demoProcess';
 
@@ -42,6 +43,7 @@ const PROJECTS: Record<string, (Omit<TestProject, 'tests'> & { files: string[] }
       platform: 'vstest',
       path: 'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj',
       dir: 'tests/Contoso.Shop.Tests',
+      coverage: 'coverlet-collector',
       files: [
         'tests/Contoso.Shop.Tests/OrderTests.cs',
         'tests/Contoso.Shop.Tests/Products/ProductTests.cs',
@@ -55,6 +57,7 @@ const PROJECTS: Record<string, (Omit<TestProject, 'tests'> & { files: string[] }
       path: 'src/shop-web/package.json',
       dir: 'src/shop-web',
       manager: 'npm',
+      coverage: 'vitest-v8',
       files: ['src/shop-web/src/app/orders/orders.service.spec.ts'],
     },
   ],
@@ -87,6 +90,7 @@ const PROJECTS: Record<string, (Omit<TestProject, 'tests'> & { files: string[] }
       platform: 'vstest',
       path: 'tests/Fabrikam.Logging.Tests/Fabrikam.Logging.Tests.fsproj',
       dir: 'tests/Fabrikam.Logging.Tests',
+      coverage: 'microsoft-code-coverage',
       files: ['tests/Fabrikam.Logging.Tests/SinkTests.fs'],
     },
   ],
@@ -412,11 +416,20 @@ async function command(root: string, request: TestRunRequest): Promise<TestComma
   const tests = request.tests.length
     ? request.tests
     : (all.find((p) => p.id === project.id)?.tests ?? []);
+  if (request.coverage && request.debug)
+    throw { code: 'coverage-unavailable', subject: project.name, detail: 'debug' };
+  const coverage = request.coverage ? await demoCoverage(project.id) : null;
+  if (request.coverage && !coverage) throw { code: 'coverage-unavailable', subject: project.name };
   const resultsDir = `/demo/.results/${nextRun++}`;
   planned.set(resultsDir, {
     request,
     tests,
-    report: { results: resultsOf(tests), found: true, othersPassed: false },
+    report: {
+      results: resultsOf(tests),
+      found: true,
+      othersPassed: false,
+      ...(coverage ? { coverage } : {}),
+    },
   });
   const dotnet = project.platform !== 'node';
   const files = [...new Set(request.tests.map((t) => inFolder(t.file, project.dir)))];
@@ -442,11 +455,32 @@ async function command(root: string, request: TestRunRequest): Promise<TestComma
     '--reporter=json',
     `--outputFile.json=${resultsDir}/vitest.json`,
     ...(request.debug ? ['--no-file-parallelism', '--testTimeout=0', '--hookTimeout=0'] : []),
+    // As testing/coverage.rs adds them.
+    ...(request.coverage
+      ? [
+          '--coverage.enabled',
+          '--coverage.reporter=json',
+          '--coverage.reportOnFailure',
+          `--coverage.reportsDirectory=${resultsDir}/coverage`,
+        ]
+      : []),
   ];
   const spec: ProcessSpec = {
     program: dotnet ? 'dotnet' : `${cwd}/node_modules/.bin/${angular ? 'ng' : 'vitest'}`,
     args: dotnet
-      ? ['test', `${root}/${project.path}`, '--logger', 'trx', '--results-directory', resultsDir]
+      ? [
+          'test',
+          `${root}/${project.path}`,
+          '--logger',
+          'trx',
+          '--results-directory',
+          resultsDir,
+          ...(request.coverage
+            ? project.coverage === 'coverlet-collector'
+              ? ['--collect', 'XPlat Code Coverage']
+              : ['--collect', 'Code Coverage;Format=cobertura']
+            : []),
+        ]
       : vitest,
     cwd,
     env: {
@@ -467,6 +501,10 @@ export const demoTests = {
     return [];
   },
   command,
+  async branchChanges(root: string) {
+    await sleep(80);
+    return demoBranchChanges(root);
+  },
   async results(resultsDir: string): Promise<TestRunReport> {
     await sleep(60);
     const run = planned.get(resultsDir);

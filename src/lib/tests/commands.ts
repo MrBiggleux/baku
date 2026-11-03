@@ -1,10 +1,14 @@
 // Commands of the unit tests (issue #45), offered by the command palette: run all, the failed
-// ones, the current file's, debug the current file's, cancel. They act on the active main tab.
-import { Bug, FlaskConical, Play, RotateCcw, Square } from 'lucide-react';
+// ones, the current file's, debug the current file's, cancel; with coverage (issue #77): run
+// all or the current file's, show or hide the coverage in the editor, show the Coverage panel.
+// They act on the active main tab.
+import { Bug, ChartPie, Eye, FlaskConical, Play, RotateCcw, Square } from 'lucide-react';
 import { createElement } from 'react';
 import type { Translate } from '../../i18n';
 import { registerCommands } from '../commands';
+import { useCoverage } from '../../store/coverage';
 import { useCursorStatus } from '../../store/editors';
+import { useLayout } from '../../store/layout';
 import { useTests } from '../../store/tests';
 import { useWorkspace } from '../../store/workspace';
 
@@ -60,6 +64,44 @@ export function registerTestCommands(): () => void {
       icon: icon(Bug),
       enabled: () => idle() && !!currentFile(),
       run: () => tests().runFile(activeId(), currentFile() ?? '', true),
+    },
+    {
+      id: 'tests.runAllCoverage',
+      label: (t) => t('coverage.commands.runAll'),
+      group,
+      icon: icon(ChartPie),
+      enabled: idle,
+      run: async () => {
+        await tests().load(activeId());
+        await tests().runAll(activeId(), { coverage: true });
+      },
+    },
+    {
+      id: 'tests.coverFile',
+      label: (t) => t('coverage.commands.runFile'),
+      group,
+      icon: icon(ChartPie),
+      enabled: () => idle() && !!currentFile(),
+      run: () => tests().runFile(activeId(), currentFile() ?? '', false, true),
+    },
+    {
+      id: 'coverage.toggleEditor',
+      label: (t) => t('coverage.commands.toggleEditor'),
+      group,
+      icon: icon(Eye),
+      enabled: () => !!useCoverage.getState().tabs[activeId()]?.projects.length,
+      run: () => {
+        const tab = useCoverage.getState().tabs[activeId()];
+        if (tab) useCoverage.getState().setShow(activeId(), !tab.show);
+      },
+    },
+    {
+      id: 'coverage.show',
+      label: (t) => t('coverage.commands.showPanel'),
+      group,
+      icon: icon(ChartPie),
+      enabled: hasWorkspace,
+      run: () => useLayout.getState().show('coverage'),
     },
     {
       id: 'tests.cancel',

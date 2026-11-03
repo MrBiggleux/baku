@@ -1115,6 +1115,68 @@ scenarios['tests-debug-js'] = async () => {
   await page.close();
 };
 
+/** Contoso.Shop's tests run with coverage from the Coverage panel; the page with its results. */
+async function coverageRun() {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Couverture');
+  await page.locator('.palette [role="option"]', { hasText: 'Couverture' }).last().click();
+  await page.getByRole('button', { name: 'Lancer tous les tests avec la couverture' }).waitFor();
+  // The tests are discovered when the panel's button is first enabled.
+  await page.waitForFunction(
+    () =>
+      !document.querySelector(
+        '.cov-panel button[aria-label="Lancer tous les tests avec la couverture"]:disabled',
+      ),
+    null,
+    { timeout: 20000 },
+  );
+  await page.getByRole('button', { name: 'Lancer tous les tests avec la couverture' }).click();
+  // Build, the xUnit project with coverlet.collector, then shop-web with coverage-v8.
+  await page.getByRole('treegrid', { name: 'Couverture' }).waitFor({ timeout: 40000 });
+  await page.waitForFunction(() => !document.querySelector('.tests-summary .running'), null, {
+    timeout: 40000,
+  });
+  await page.getByRole('treegrid', { name: 'Couverture' }).waitFor();
+  return page;
+}
+
+// Code coverage (issue #77): the Coverage panel after a run with coverage of Contoso.Shop
+// (projects, then files: lines with their bars, branches, lines never run), sorted by lines,
+// then the coverage of the lines changed on the branch.
+scenarios.coverage = async () => {
+  const page = await coverageRun();
+  await tallBottom(page, 360);
+  await page.locator('.cov-sort', { hasText: 'Lignes' }).click();
+  await page.locator('.cov-row', { hasText: 'Order.cs' }).first().click();
+  await page.waitForTimeout(400);
+  await page.mouse.move(870, 160);
+  await shot(page, 'coverage-dark');
+  await page
+    .getByRole('button', { name: 'Couverture des lignes modifiées sur la branche' })
+    .click();
+  await page.locator('.cov-row.diff').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  await shot(page, 'coverage-diff-dark');
+  await page.close();
+};
+
+// The coverage in the editor (issue #77): Order.cs opened from the Coverage panel, its bands
+// (covered, striped where a branch was never taken, hollow where never run) and line tints,
+// beside the "Run | Debug | Coverage" lenses of the tests.
+scenarios['coverage-editor'] = async () => {
+  const page = await coverageRun();
+  await page.locator('.cov-row', { hasText: 'Order.cs' }).first().dblclick();
+  await page.locator('.monaco-editor .cov-band').first().waitFor({ timeout: 15000 });
+  await tallBottom(page, 640);
+  await page.waitForTimeout(700);
+  await page.mouse.move(870, 160);
+  await shot(page, 'coverage-editor-dark');
+  await page.close();
+};
+
 // Angular's test builders (issue #48): the attached back-office `contoso-ui` is an Angular 21
 // app whose `test` target uses `@angular/build:unit-test`; its project ("Vitest · ng test") runs
 // through `ng test`, its results in the Tests panel, then the builder's and Vitest's output in

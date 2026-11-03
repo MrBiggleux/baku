@@ -2,6 +2,7 @@ import type { Messages } from '../../index';
 import { ai } from './ai';
 import { build } from './build';
 import { common } from './common';
+import { coverage } from './coverage';
 import { debug } from './debug';
 import { diagrams } from './diagrams';
 import { dock } from './dock';
@@ -36,6 +37,7 @@ export const en: Messages = {
   ai,
   build,
   common,
+  coverage,
   debug,
   diagrams,
   dock,

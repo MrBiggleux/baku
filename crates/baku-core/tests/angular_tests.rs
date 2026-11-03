@@ -144,6 +144,7 @@ fn request(
         target_framework: None,
         no_build: false,
         debug,
+        coverage: false,
     }
 }
 
