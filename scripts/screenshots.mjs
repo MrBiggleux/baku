@@ -1844,7 +1844,7 @@ scenarios.resx = async () => {
 };
 
 // .settings editor (issue #62): the settings of a legacy WPF tool, values edited by type.
-scenarios.settings = async () => {
+scenarios['settings-file'] = async () => {
   const page = await session('dark');
   await page.getByText('Tailspin.Intranet').first().click();
   await page.waitForTimeout(500);
