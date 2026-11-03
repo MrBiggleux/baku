@@ -1,4 +1,15 @@
 import type {
+  EfContextInfo,
+  EfDiagramPositions,
+  EfDiscovery,
+  EfMigration,
+  EfModel,
+  EfOperation,
+  EfTarget,
+  ProbeRequest,
+  ProbeResult,
+} from '../ef/types';
+import type {
   AppInfo,
   AttachedFolder,
   BuildAction,
@@ -423,6 +434,22 @@ export interface Backend {
   coverageBranchChanges(root: string): Promise<BranchChanges | null>;
   /** Events of the test runs (`baku://tests`): coverlet.console being downloaded. */
   onTestsEvent(listener: (event: TestsEvent) => void): () => void;
+  /* Entity Framework manager (ADR 0018, `src-tauri/src/ef.rs`). */
+  /** Projects using EF (packages, contexts, migrations in the sources), `.edmx` files, tool. */
+  efDiscover(root: string, projects: string[]): Promise<EfDiscovery>;
+  /** Runs the probe on built assemblies (the startup project is built first by the UI). */
+  efProbe(request: ProbeRequest): Promise<ProbeResult>;
+  /** An `.edmx` file of the workspace, as a model. */
+  efEdmxRead(root: string, path: string): Promise<EfModel>;
+  /** Migrations of a context with their status (`dotnet ef migrations list --json`). */
+  efMigrations(target: EfTarget): Promise<EfMigration[]>;
+  /** Provider, server and database of a context (`dbcontext info`): never the password. */
+  efContextInfo(target: EfTarget): Promise<EfContextInfo>;
+  /** Starts an EF command for a tab (add, remove, script, update, scaffold, tool install). */
+  efRun(tabId: string, target: EfTarget, operation: EfOperation): Promise<string>;
+  /** Diagram positions of a context (`.baku/ef/<Context>.diagram.json`), `null` before any. */
+  efDiagramRead(root: string, context: string): Promise<EfDiagramPositions | null>;
+  efDiagramWrite(root: string, positions: EfDiagramPositions): Promise<void>;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
   /**
    * Opens a document in the server of its language for a main tab; the server is started on

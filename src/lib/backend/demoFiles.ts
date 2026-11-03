@@ -260,6 +260,7 @@ public sealed class ShopDbContext(DbContextOptions<ShopDbContext> options) : DbC
             {
                 line.WithOwner().HasForeignKey("OrderId");
                 line.Property(l => l.UnitPrice).HasPrecision(18, 2);
+                line.HasOne<Product>().WithMany().HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.Restrict);
             });
         });
         modelBuilder.Entity<Product>().HasIndex(p => p.Sku).IsUnique();
@@ -1106,8 +1107,51 @@ flowchart LR
 `;
 
 /** Files of the demo workspaces: content by workspace root, then by relative path. */
+const PRICING_EDMX = `<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="3.0" xmlns:edmx="http://schemas.microsoft.com/ado/2009/11/edmx">
+  <edmx:Runtime>
+    <edmx:ConceptualModels>
+      <Schema Namespace="PricingModel" Alias="Self" xmlns="http://schemas.microsoft.com/ado/2009/11/edm">
+        <EntityContainer Name="PricingEntities">
+          <EntitySet Name="PriceLists" EntityType="Self.PriceList" />
+          <EntitySet Name="Prices" EntityType="Self.Price" />
+          <AssociationSet Name="FK_Prices_PriceLists" Association="Self.FK_Prices_PriceLists">
+            <End Role="PriceList" EntitySet="PriceLists" />
+            <End Role="Price" EntitySet="Prices" />
+          </AssociationSet>
+        </EntityContainer>
+        <EntityType Name="PriceList">
+          <Key><PropertyRef Name="PriceListId" /></Key>
+          <Property Name="PriceListId" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" xmlns:annotation="http://schemas.microsoft.com/ado/2009/02/edm/annotation" />
+          <Property Name="Name" Type="String" MaxLength="80" Nullable="false" />
+          <Property Name="ValidFrom" Type="DateTime" Nullable="false" />
+          <NavigationProperty Name="Prices" Relationship="Self.FK_Prices_PriceLists" FromRole="PriceList" ToRole="Price" />
+        </EntityType>
+        <EntityType Name="Price">
+          <Key><PropertyRef Name="PriceId" /></Key>
+          <Property Name="PriceId" Type="Int32" Nullable="false" />
+          <Property Name="PriceListId" Type="Int32" Nullable="false" />
+          <Property Name="Sku" Type="String" MaxLength="32" Nullable="false" />
+          <Property Name="Amount" Type="Decimal" Precision="18" Scale="2" Nullable="false" />
+          <NavigationProperty Name="PriceList" Relationship="Self.FK_Prices_PriceLists" FromRole="Price" ToRole="PriceList" />
+        </EntityType>
+        <Association Name="FK_Prices_PriceLists">
+          <End Role="PriceList" Type="Self.PriceList" Multiplicity="1"><OnDelete Action="Cascade" /></End>
+          <End Role="Price" Type="Self.Price" Multiplicity="*" />
+          <ReferentialConstraint>
+            <Principal Role="PriceList"><PropertyRef Name="PriceListId" /></Principal>
+            <Dependent Role="Price"><PropertyRef Name="PriceListId" /></Dependent>
+          </ReferentialConstraint>
+        </Association>
+      </Schema>
+    </edmx:ConceptualModels>
+  </edmx:Runtime>
+</edmx:Edmx>
+`;
+
 export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
   '/demo/contoso-shop': {
+    'src/Contoso.Shop.Infrastructure/Legacy/Pricing.edmx': PRICING_EDMX,
     '.editorconfig': EDITORCONFIG,
     '.gitignore': GITIGNORE,
     'Contoso.Shop.sln': SHOP_SLN,

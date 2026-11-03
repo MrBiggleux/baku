@@ -101,6 +101,7 @@ export const diagrams: Messages['diagrams'] = {
     struct: 'struktura',
     record: 'record',
     enum: 'nabrajanje',
+    entity: 'entitet',
     'external-type': 'spoljni tip',
     method: 'metoda',
     constructor: 'konstruktor',

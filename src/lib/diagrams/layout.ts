@@ -94,7 +94,15 @@ export function measureNode(
   if (node.folded) h += detail;
   const members = showMembers ? (node.members ?? []) : [];
   if (members.length) {
-    for (const m of members) w = Math.max(w, (memberText(m).length + 2) * codeChar + 2 * padX);
+    for (const m of members)
+      w = Math.max(
+        w,
+        (memberText(m).length + 2) * codeChar +
+          // The visibility mark and the gap after it.
+          12 +
+          (m.tags ?? []).reduce((sum, tag) => sum + tag.length * 6.2 + 18, 0) +
+          2 * padX,
+      );
     const fields = members.filter((m) => m.kind !== 'method' && m.kind !== 'constructor').length;
     const sections = (fields ? 1 : 0) + (members.length - fields ? 1 : 0);
     h += members.length * member + sections * section;

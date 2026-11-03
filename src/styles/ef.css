@@ -1,0 +1,284 @@
+/*
+ * Entity Framework manager (components/ef/, ADR 0018): the EF panel, the model document and its
+ * diagram (drawn by the diagrams viewer, diagrams.css), the dialogs. Theme variables only.
+ */
+
+.ef-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.ef-startup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.ef-startup-select {
+  flex: 1;
+  min-width: 0;
+}
+.ef-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ef-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 0;
+  outline: none;
+}
+.ef-tree:focus-visible .ef-row.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ef-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding-right: 8px;
+  font-size: 13px;
+  cursor: default;
+  white-space: nowrap;
+}
+.ef-row:hover {
+  background: var(--bg-hover);
+}
+.ef-row.selected {
+  background: var(--accent-soft);
+}
+.ef-row.ef-row-problem {
+  height: auto;
+  min-height: 24px;
+  white-space: normal;
+  color: var(--warn);
+}
+.ef-twisty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+.ef-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.ef-icon.accent {
+  color: var(--accent);
+}
+.ef-icon.ok {
+  color: var(--ok);
+}
+.ef-icon.warn {
+  color: var(--warn);
+}
+.ef-icon.faint {
+  opacity: 0.7;
+}
+.ef-label {
+  flex: none;
+  max-width: 70%;
+}
+.ef-detail {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.ef-status {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* The model document. */
+.ef-document {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--editor-bg, var(--bg));
+}
+.ef-doc-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ef-doc-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ef-doc-facts {
+  min-width: 0;
+  font-size: 12px;
+}
+.ef-doc-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.ef-messages {
+  margin: 0;
+  padding: 4px 12px;
+  list-style: none;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--warn);
+}
+.ef-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--text-muted);
+}
+.ef-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ef-error {
+  max-width: 720px;
+  font-family: var(--font-code);
+  font-size: 12px;
+  white-space: pre-wrap;
+  text-align: left;
+}
+.ef-model {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1100px;
+  padding: 12px 16px 24px;
+}
+.ef-filter {
+  width: 280px;
+  max-width: 100%;
+}
+.ef-entity {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev);
+}
+.ef-entity-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+.ef-entity-store {
+  margin-left: auto;
+  font-family: var(--font-code);
+  font-size: 12px;
+  font-weight: normal;
+}
+.ef-entity-facts {
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+.ef-entity-facts:empty {
+  display: none;
+}
+.ef-props {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.ef-props th,
+.ef-props td {
+  padding: 3px 8px 3px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.ef-props thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.ef-props tbody th {
+  font-weight: 500;
+}
+.ef-props .code,
+.ef-list .code {
+  font-family: var(--font-code);
+}
+.ef-subtitle {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.ef-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+/* The diagram of a model (the viewer of #54). */
+.ef-diagram {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.ef-diagram .diagram-stage {
+  flex: 1;
+  min-height: 0;
+}
+.ef-hint {
+  font-size: 12px;
+}
+.dg-tag {
+  flex: none;
+  margin-left: 4px;
+  padding: 0 3px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 9.5px;
+  line-height: 13px;
+  color: var(--accent);
+}
+
+/* Dialogs. */
+.ef-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ef-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ef-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

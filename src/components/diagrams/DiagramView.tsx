@@ -45,7 +45,15 @@ export interface DiagramViewProps {
   onOpen: (place: Place) => void;
   onExpand: (id: string, direction: 'incoming' | 'outgoing') => void;
   onUnfold: (group: string) => void;
+  /**
+   * Nodes can be moved (Entity Framework diagrams, ADR 0018): by dragging, or Alt + arrows on
+   * the focused node; `done` at the end of a drag (the time to save the positions).
+   */
+  onMoveNode?: (id: string, x: number, y: number, done: boolean) => void;
 }
+
+/** Alt + arrow: a step of a node moved with the keyboard (canvas pixels). */
+const MOVE_STEP = 16;
 
 interface View {
   x: number;
@@ -69,6 +77,14 @@ export function DiagramView(props: DiagramViewProps) {
   const [minimap, setMinimap] = useState(true);
   const [focused, setFocused] = useState<string | null>(null);
   const pan = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const drag = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    bx: number;
+    by: number;
+    moved: boolean;
+  } | null>(null);
   // React tip: the latest props in a ref, for the listeners registered once.
   const latest = useRef(props);
   useEffect(() => {
@@ -246,6 +262,18 @@ export function DiagramView(props: DiagramViewProps) {
       ArrowUp: [0, -1],
     };
     const direction = move[e.key];
+    if (direction && e.altKey && current && props.onMoveNode) {
+      e.preventDefault();
+      const box = boxes.get(current);
+      if (box)
+        props.onMoveNode(
+          current,
+          Math.max(0, box.x + direction[0] * MOVE_STEP),
+          Math.max(0, box.y + direction[1] * MOVE_STEP),
+          true,
+        );
+      return;
+    }
     if (direction && e.shiftKey) {
       e.preventDefault();
       setView((v) => ({ ...v, x: v.x - direction[0] * 60, y: v.y - direction[1] * 60 }));
@@ -275,6 +303,17 @@ export function DiagramView(props: DiagramViewProps) {
     e.preventDefault();
   };
 
+  // A node dragged: the pointer is captured by the viewport, which moves it (above).
+  const startDrag = useCallback(
+    (id: string, e: React.PointerEvent) => {
+      const box = boxes.get(id);
+      if (!box || e.button !== 0) return;
+      drag.current = { id, x: e.clientX, y: e.clientY, bx: box.x, by: box.y, moved: false };
+      viewport.current?.setPointerCapture(e.pointerId);
+    },
+    [boxes],
+  );
+
   const tabStop = focused ?? selectedNode ?? layout.nodes[0]?.id ?? null;
   const showLabels = view.zoom >= 0.55;
 
@@ -299,12 +338,36 @@ export function DiagramView(props: DiagramViewProps) {
           e.currentTarget.classList.add('panning');
         }}
         onPointerMove={(e) => {
+          const d = drag.current;
+          if (d) {
+            if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true;
+            if (d.moved)
+              props.onMoveNode?.(
+                d.id,
+                Math.max(0, d.bx + (e.clientX - d.x) / view.zoom),
+                Math.max(0, d.by + (e.clientY - d.y) / view.zoom),
+                false,
+              );
+            return;
+          }
           const p = pan.current;
           if (!p) return;
           if (Math.abs(e.clientX - p.x) + Math.abs(e.clientY - p.y) > 3) p.moved = true;
           setView((v) => ({ ...v, x: p.vx + e.clientX - p.x, y: p.vy + e.clientY - p.y }));
         }}
         onPointerUp={(e) => {
+          const d = drag.current;
+          if (d) {
+            drag.current = null;
+            if (d.moved)
+              props.onMoveNode?.(
+                d.id,
+                Math.max(0, d.bx + (e.clientX - d.x) / view.zoom),
+                Math.max(0, d.by + (e.clientY - d.y) / view.zoom),
+                true,
+              );
+            return;
+          }
           if (pan.current && !pan.current.moved) props.onSelectNode(null);
           pan.current = null;
           e.currentTarget.classList.remove('panning');
@@ -397,6 +460,7 @@ export function DiagramView(props: DiagramViewProps) {
                 onExpand={props.onExpand}
                 onUnfold={props.onUnfold}
                 onFocusNode={setFocused}
+                onDragStart={props.onMoveNode ? startDrag : undefined}
               />
             );
           })}
@@ -523,6 +587,7 @@ const NodeCard = memo(function NodeCard({
   onExpand,
   onUnfold,
   onFocusNode,
+  onDragStart,
 }: {
   node: DiagramNode;
   box: NodeBox;
@@ -536,6 +601,7 @@ const NodeCard = memo(function NodeCard({
   onExpand: (id: string, direction: 'incoming' | 'outgoing') => void;
   onUnfold: (group: string) => void;
   onFocusNode: (id: string) => void;
+  onDragStart?: (id: string, e: React.PointerEvent) => void;
 }) {
   const t = useT();
   const members = showMembers ? (node.members ?? []) : [];
@@ -580,6 +646,11 @@ const NodeCard = memo(function NodeCard({
         {m.visibility ? VISIBILITY[m.visibility] : ' '}
       </span>
       <span className="ellipsis">{memberText(m)}</span>
+      {m.tags?.map((tag) => (
+        <span key={tag} className="dg-tag">
+          {tag}
+        </span>
+      ))}
     </div>
   );
   return (
@@ -592,6 +663,7 @@ const NodeCard = memo(function NodeCard({
       aria-pressed={selected}
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
       onFocus={() => onFocusNode(node.id)}
+      onPointerDown={onDragStart && ((e) => onDragStart(node.id, e))}
       onClick={(e) => {
         e.stopPropagation();
         if (node.folded) onUnfold(node.folded.group);

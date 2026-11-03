@@ -31,6 +31,7 @@ import { useActiveTab } from './store/workspace';
 // NuGet package manager (issue #35): commands, and its window on first use.
 import { NuGetHost } from './components/nuget/NuGetHost';
 import { DiagramHost } from './components/diagrams/DiagramHost';
+import { EfHost } from './components/ef/EfHost';
 import { RetargetHost } from './components/retarget/RetargetHost';
 import { ReferenceHost } from './components/explorer/ReferenceHost';
 // Plugins (issue #53): host loaded once idle, workers on their activation events.
@@ -131,6 +132,7 @@ export function App() {
       )}
       <NuGetHost />
       <DiagramHost />
+      <EfHost />
       <RetargetHost />
       <ReferenceHost />
       <PluginsHost />

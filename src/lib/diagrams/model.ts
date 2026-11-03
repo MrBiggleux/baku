@@ -25,6 +25,8 @@ export type NodeKind =
   | 'record'
   | 'enum'
   | 'external-type'
+  // Entity Framework models (ADR 0018): an entity type (owned, keyless, view in its badges).
+  | 'entity'
   // Usages.
   | 'method'
   | 'constructor'
@@ -45,6 +47,8 @@ export interface Member {
   visibility?: Visibility;
   isStatic?: boolean;
   isAbstract?: boolean;
+  /** Short marks after the member (`PK`, `FK` of an entity's property). */
+  tags?: string[];
   place?: Place;
 }
 

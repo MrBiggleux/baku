@@ -9,6 +9,7 @@ export const dock = {
     terminal: 'Terminal',
     tasks: 'Tâches',
     tests: 'Tests',
+    ef: 'Entity Framework',
     coverage: 'Couverture',
     variables: 'Variables',
     watch: 'Espion',

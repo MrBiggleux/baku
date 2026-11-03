@@ -96,6 +96,7 @@ export const diagrams: Messages['diagrams'] = {
     struct: 'struct',
     record: 'record',
     enum: 'enum',
+    entity: 'entity',
     'external-type': 'external type',
     method: 'method',
     constructor: 'constructor',

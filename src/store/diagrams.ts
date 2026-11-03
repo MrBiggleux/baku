@@ -12,7 +12,12 @@ export type ClassScopeRequest =
   /** The namespace declared in `path`, across the files of its project. */
   | { kind: 'namespace'; path: string; namespace: string }
   /** The type at a place (editor: "Show class diagram"), with its supertypes and subtypes. */
-  | { kind: 'type'; path: string; at: LspPosition };
+  | { kind: 'type'; path: string; at: LspPosition }
+  /**
+   * Given files (the entity classes of an EF context, when its model cannot be read: ADR 0018);
+   * `path` is the first one (its language server).
+   */
+  | { kind: 'files'; path: string; paths: string[]; title: string };
 
 export type DiagramRequest =
   /** `project`: a project to start highlighted. */

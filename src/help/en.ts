@@ -12,6 +12,7 @@ import { en as outline } from './outline';
 import { en as decompiled } from './decompiled';
 import { en as languages } from './languages';
 import { en as coverage } from './coverage';
+import { en as ef } from './ef';
 import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -1145,6 +1146,7 @@ export const en: HelpContent = {
       ],
     },
     coverage,
+    ef,
     integrations,
     git,
     groups,

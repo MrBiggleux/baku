@@ -52,6 +52,8 @@ export const HELP_TOPICS = [
   'tests',
   // Code coverage of the test runs (issue #77, coverage.ts).
   'coverage',
+  // Entity Framework manager (ADR 0018, ef.ts).
+  'ef',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
   // Git state and the Gitsune hand-off (issue #75, gitsune.ts).
@@ -104,6 +106,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   debug: 'use',
   tests: 'use',
   coverage: 'use',
+  ef: 'use',
   integrations: 'use',
   git: 'use',
   plugins: 'use',

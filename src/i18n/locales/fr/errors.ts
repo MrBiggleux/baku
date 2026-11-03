@@ -69,6 +69,21 @@ export const errors = {
   'coverage-unavailable': 'Pas de couverture pour {subject}.',
   'coverage-target-missing':
     'coverlet.console a besoin de l’assembly de tests générée de {subject} : générez le projet, puis relancez.',
+  'ef-probe-missing': 'La sonde Entity Framework n’est pas installée avec Baku ({subject}).',
+  'ef-not-built':
+    'Non compilé : {subject}. Compilez le projet de démarrage, puis relisez le modèle.',
+  'ef-unsupported': 'Le modèle de {subject} ne peut pas être lu sur ce système.',
+  'ef-probe-failed': 'La sonde Entity Framework a échoué.',
+  'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',
+  'ef-command-failed': '{subject} a échoué.',
+  /** Raisons d’un modèle illisible ici (`ef-unsupported`, détail codé). */
+  efUnsupported: {
+    netfx:
+      '{subject} s’exécute sur le .NET Framework : son modèle ne se lit que sous Windows. Le diagramme de classes montre ses entités en attendant.',
+    'no-runtimeconfig':
+      '{subject} n’est pas une application : choisissez un projet de démarrage exécutable (celui qui configure le DbContext).',
+    'ef6-operation': 'Entity Framework 6 n’a pas cette commande ({subject}).',
+  },
   /** Same messages when the error has no subject. */
   'source-link-missing':
     'Pas de source d’origine pour {subject} : pas de PDB, ou pas de SourceLink dedans.',
@@ -128,5 +143,11 @@ export const errors = {
     'source-host-denied': 'Téléchargement refusé : hébergeur de sources inconnu.',
     'coverage-unavailable': 'Pas de couverture pour ce projet.',
     'coverage-target-missing': 'L’assembly de tests générée est introuvable.',
+    'ef-probe-missing': 'La sonde Entity Framework n’est pas installée avec Baku.',
+    'ef-not-built': 'Le projet de démarrage n’est pas compilé.',
+    'ef-unsupported': 'Le modèle ne peut pas être lu sur ce système.',
+    'ef-probe-failed': 'La sonde Entity Framework a échoué.',
+    'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',
+    'ef-command-failed': 'La commande Entity Framework a échoué.',
   },
 };

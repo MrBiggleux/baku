@@ -140,6 +140,9 @@ export async function loadClasses(
       scope = { kind: 'files', title: request.namespace, paths };
       break;
     }
+    case 'files':
+      scope = { kind: 'files', title: request.title, paths: request.paths };
+      break;
     case 'type':
       scope = {
         kind: 'types',

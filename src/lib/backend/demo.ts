@@ -37,6 +37,7 @@ import { demoRetarget } from './demoRetarget';
 import { demoResourceEngine } from './demoResourceEngine';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
+import { demoEf } from './demoEf';
 import { demoPlugins } from './demoPlugins';
 import { demoAi } from './demoAi';
 import { demoGit } from './demoGit';
@@ -359,6 +360,15 @@ export const demoBackend: Backend = {
   testsCommand: (root, request) => demoTests.command(root, request),
   testsResults: (_root, _project, resultsDir) => demoTests.results(resultsDir),
   coverageBranchChanges: (root) => demoTests.branchChanges(root),
+  // Entity Framework manager (demoEf.ts, ADR 0018).
+  efDiscover: (root) => demoEf.discover(root),
+  efProbe: (request) => demoEf.probe(request),
+  efEdmxRead: (root, path) => demoEf.edmx(root, path),
+  efMigrations: () => demoEf.migrations(),
+  efContextInfo: () => demoEf.contextInfo(),
+  efRun: (tabId, target, operation) => demoEf.run(tabId, target, operation),
+  efDiagramRead: (root, context) => demoEf.diagramRead(root, context),
+  efDiagramWrite: (root, positions) => demoEf.diagramWrite(root, positions),
   // coverlet.console is never needed in demo mode: the demo projects have their collector.
   onTestsEvent: () => () => {},
   // Simulated C#, TypeScript and Angular language servers (demoLsp.ts, demoTypescript.ts,

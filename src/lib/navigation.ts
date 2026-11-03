@@ -5,6 +5,7 @@ import { useExplorer } from '../store/explorer';
 import { recordNavigation } from '../store/navigationHistory';
 import { useWorkspace } from '../store/workspace';
 import { isDecompiled } from './decompiled';
+import { isEfDocument } from './ef/documents';
 import { markedId } from './locations';
 import type { SolutionNode } from './types';
 
@@ -39,7 +40,7 @@ const folders = (path: string, from = '') => {
  */
 export function revealInExplorer(tabId: string, path: string) {
   // A document of an assembly (issue #78) is in no view of the explorer.
-  if (isDecompiled(path)) return;
+  if (isDecompiled(path) || isEfDocument(path)) return;
   const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
   if (!workspace) return;
   const explorer = useExplorer.getState();

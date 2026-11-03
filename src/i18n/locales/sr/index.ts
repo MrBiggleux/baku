@@ -8,6 +8,7 @@ import { decompiled } from './decompiled';
 import { diagrams } from './diagrams';
 import { dock } from './dock';
 import { dotnet } from './dotnet';
+import { ef } from './ef';
 import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
@@ -44,6 +45,7 @@ export const sr: Messages = {
   diagrams,
   dock,
   dotnet,
+  ef,
   editor,
   errors,
   explorer,

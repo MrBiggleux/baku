@@ -69,6 +69,20 @@ export const errors: Messages['errors'] = {
   'coverage-unavailable': 'Nema pokrivenosti za {subject}.',
   'coverage-target-missing':
     'coverlet.console-u treba izgrađeni sklop testova projekta {subject}: izgradite projekat, pa pokrenite ponovo.',
+  'ef-probe-missing': 'Entity Framework sonda nije instalirana uz Baku ({subject}).',
+  'ef-not-built':
+    'Nije izgrađeno: {subject}. Izgradite početni projekat, pa ponovo pročitajte model.',
+  'ef-unsupported': 'Model projekta {subject} ne može da se pročita na ovom sistemu.',
+  'ef-probe-failed': 'Entity Framework sonda nije uspela.',
+  'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',
+  'ef-command-failed': '{subject} nije uspelo.',
+  efUnsupported: {
+    netfx:
+      '{subject} radi na .NET Framework-u: njegov model se čita samo na Windows-u. Dijagram klasa u međuvremenu prikazuje entitete.',
+    'no-runtimeconfig':
+      '{subject} nije aplikacija: izaberite izvršni početni projekat (onaj koji podešava DbContext).',
+    'ef6-operation': 'Entity Framework 6 nema ovu komandu ({subject}).',
+  },
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -119,5 +133,11 @@ export const errors: Messages['errors'] = {
     'source-host-denied': 'Preuzimanje odbijeno: nepoznat host izvornog koda.',
     'coverage-unavailable': 'Nema pokrivenosti za ovaj projekat.',
     'coverage-target-missing': 'Izgrađeni sklop testova nije pronađen.',
+    'ef-probe-missing': 'Entity Framework sonda nije instalirana uz Baku.',
+    'ef-not-built': 'Početni projekat nije izgrađen.',
+    'ef-unsupported': 'Model ne može da se pročita na ovom sistemu.',
+    'ef-probe-failed': 'Entity Framework sonda nije uspela.',
+    'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',
+    'ef-command-failed': 'Entity Framework komanda nije uspela.',
   },
 };

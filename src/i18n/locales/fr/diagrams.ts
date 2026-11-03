@@ -95,6 +95,7 @@ export const diagrams = {
     struct: 'structure',
     record: 'record',
     enum: 'énumération',
+    entity: 'entité',
     'external-type': 'type externe',
     method: 'méthode',
     constructor: 'constructeur',

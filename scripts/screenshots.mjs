@@ -1177,6 +1177,100 @@ scenarios['coverage-editor'] = async () => {
   await page.close();
 };
 
+/** Contoso.Shop with the Entity Framework panel shown, its context selected. */
+async function efPanel() {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>Entity Framework : afficher');
+  await page.locator('.palette [role="option"]', { hasText: 'afficher le panneau' }).last().click();
+  await page.locator('.ef-row.ef-row-context').first().waitFor({ timeout: 15000 });
+  await page.locator('.ef-row.ef-row-context').first().click();
+  return page;
+}
+
+/** The model of `ShopDbContext`, built and read by the (demo) probe, opened as a document. */
+async function efModel() {
+  const page = await efPanel();
+  // The demo's API project does not build (its Error List): the context's own project starts.
+  await page.locator('.ef-startup-select').click();
+  await page.getByRole('option', { name: 'Contoso.Shop.Infrastructure' }).click();
+  await page.getByRole('button', { name: 'Ouvrir le modèle' }).click();
+  await page.locator('.ef-entity').first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(300);
+  return page;
+}
+
+// Entity Framework manager (ADR 0018): the EF panel (project, context, entities) and the model
+// of `ShopDbContext` as a document: tables, properties and columns, keys, relations, indexes.
+scenarios['ef-model'] = async () => {
+  const page = await efModel();
+  await wideLeft(page, 400);
+  await page.locator('.ef-row.ef-row-entities').first().click();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  await page.mouse.move(870, 160);
+  await shot(page, 'ef-model-dark');
+  await page.close();
+};
+
+// The diagram of the model (viewer of #54): owned lines, the foreign key to Product, PK / FK
+// marks; one entity moved by the keyboard (positions saved in .baku/ef/).
+scenarios['ef-diagram'] = async () => {
+  const page = await efModel();
+  await page.getByRole('radio', { name: 'Diagramme' }).click();
+  await page.locator('.dg-node').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(400);
+  const product = page.locator('.dg-node', { hasText: 'Product' }).first();
+  const box = await product.boundingBox();
+  if (box) {
+    await page.mouse.move(box.x + 40, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y - 60, { steps: 10 });
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(400);
+  await page.mouse.move(870, 860);
+  await shot(page, 'ef-diagram-dark');
+  await page.close();
+};
+
+// Migrations of `ShopDbContext` with their status (applied, pending) read by `dotnet ef`, beside
+// the model; then the confirmation of `database update`, which names the server and the
+// database (never the connection string or its password).
+scenarios['ef-migrations'] = async () => {
+  const page = await efModel();
+  await wideLeft(page, 470);
+  await page.locator('.ef-row.ef-row-migrations').first().click();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(
+    () => document.querySelectorAll('.ef-row.ef-row-migration').length >= 3,
+    null,
+    { timeout: 15000 },
+  );
+  await page.waitForTimeout(500);
+  await page.locator('.ef-row.ef-row-migration').last().click();
+  await page.mouse.move(870, 860);
+  await shot(page, 'ef-migrations-dark');
+  await page.getByRole('button', { name: 'Mettre à jour la base de données' }).click();
+  await page.getByRole('dialog').waitFor({ timeout: 10000 });
+  await page.waitForTimeout(400);
+  await shot(page, 'ef-update-dark');
+  await page.close();
+};
+
+/** Widens the left dock zone (its resizer dragged to `x`). */
+async function wideLeft(page, x) {
+  const handle = await page.locator('.dock-resizer-left').boundingBox();
+  if (!handle) return;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(handle.x + handle.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.up();
+}
+
 // Angular's test builders (issue #48): the attached back-office `contoso-ui` is an Angular 21
 // app whose `test` target uses `@angular/build:unit-test`; its project ("Vitest · ng test") runs
 // through `ng test`, its results in the Tests panel, then the builder's and Vitest's output in

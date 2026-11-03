@@ -10,6 +10,7 @@ export const dock: Messages['dock'] = {
     terminal: 'Terminal',
     tasks: 'Zadaci',
     tests: 'Testovi',
+    ef: 'Entity Framework',
     coverage: 'Pokrivenost',
     variables: 'Promenljive',
     watch: 'Praćenje',

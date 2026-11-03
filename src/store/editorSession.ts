@@ -7,6 +7,7 @@
 // the tabs come back; the editor chunk (Monaco) then loads like for a file opened by hand, and
 // each view state is applied when its document is first shown.
 import { isDecompiled } from '../lib/decompiled';
+import { isEfDocument } from '../lib/ef/documents';
 import { EMPTY_EDITORS, useEditors, type EditorTabState, type SplitDirection } from './editors';
 import { useSettings } from './settings';
 import { useWorkspace } from './workspace';
@@ -56,11 +57,11 @@ export function snapshot(
 export function restoredState(saved: SavedSession): EditorTabState {
   const groups = saved.groups
     // Documents of assemblies (issue #78) are not restored: Roslyn's folder belongs to the
-    // server that wrote it.
+    // server that wrote it. EF models (ADR 0018) neither: they need a build and the probe.
     .map((g) => ({
       ...g,
       paths: Array.isArray(g.paths)
-        ? g.paths.filter((p) => typeof p === 'string' && !isDecompiled(p))
+        ? g.paths.filter((p) => typeof p === 'string' && !isDecompiled(p) && !isEfDocument(p))
         : [],
     }))
     .filter((g) => g.paths.length)

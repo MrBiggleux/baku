@@ -44,6 +44,7 @@ import {
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
+import { efDocumentTitle, isEfDocument } from '../../lib/ef/documents';
 import { isHighContrast } from '../../lib/themes';
 import { beginDrag, useDropSurface, useDropTarget, type DragData } from '../../store/drag';
 import {
@@ -89,6 +90,8 @@ const LogView = lazy(() => import('../logs/LogView'));
 // .NET resource editors (issue #62): `.resx` and `.settings` tables by default, the effective
 // configuration of `appsettings.json` on demand (their own chunk); Monaco only in the text mode.
 const ResourceView = lazy(() => import('../resx/ResourceView'));
+// Entity Framework models (ADR 0018): an `ef:` document shows the EF view, never Monaco.
+const EfDocument = lazy(() => import('../ef/EfDocument'));
 
 /** The editor facade as the preview uses it (a constant: stable prop). */
 const PREVIEW_ACCESS = { documentText, onDocumentChange, highlightCode };
@@ -666,7 +669,8 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
   const resourceKey = resource ? absolutePath(root, active!) : '';
   const resourceMode = useResourceView((s) => (resourceKey ? s.modes[resourceKey] : undefined));
   const resourceViewer = !!resource && modeOf(resource, resourceMode) === 'view';
-  const viewer = logViewer || resourceViewer;
+  const efDocument = !!active && isEfDocument(active);
+  const viewer = logViewer || resourceViewer || efDocument;
 
   // Active document: loaded on demand, then shown.
   useEffect(() => {
@@ -846,6 +850,13 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
                 path={active!}
                 documentText={documentText}
               />
+            </Suspense>
+          </div>
+        )}
+        {efDocument && (
+          <div className="editor-log-view">
+            <Suspense fallback={null}>
+              <EfDocument key={active} tabId={tabId} path={active!} />
             </Suspense>
           </div>
         )}
@@ -1077,7 +1088,10 @@ function EditorTabs({
             panelId={panelId}
             path={path}
             hint={hints[index]}
-            icon={fileIconUrl(fileIconName(fileName(path), false), light)}
+            icon={fileIconUrl(
+              fileIconName(isEfDocument(path) ? 'model.sql' : fileName(path), false),
+              light,
+            )}
             active={path === active}
             preview={!!doc?.preview}
             dirty={!!doc?.dirty}
@@ -1184,7 +1198,7 @@ interface ItemProps {
 const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
   const { tabId, root, groupId, path, active, preview, dirty, pinned } = props;
   const t = useT();
-  const name = fileName(path);
+  const name = isEfDocument(path) ? efDocumentTitle(path) : fileName(path);
   const close = () => void closeGroupDocuments(tabId, groupId, [path]);
   const menu = () => tabMenu(tabId, root, groupId, path, props.groupIndex, props.groupCount);
 
@@ -1228,7 +1242,7 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       tabIndex={active ? 0 : -1}
       className={`editor-tab${active ? ' active' : ''}${preview ? ' preview' : ''}${dirty ? ' dirty' : ''}${pinned ? ' pinned' : ''}${props.dropBefore ? ' drop-before' : ''}`}
       // In an attached folder, its label instead of its id (`contoso-ui/src/main.ts`).
-      title={displayPath(path)}
+      title={isEfDocument(path) ? efDocumentTitle(path) : displayPath(path)}
       // The name, and its state for screen readers (the dot and the italics are visual only).
       aria-label={label}
       data-tip={preview ? t('editor.preview') : undefined}

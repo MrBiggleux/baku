@@ -1807,6 +1807,95 @@ Three diagrams in one window (`components/diagrams/DiagramWindow.tsx`, loaded on
   (`fixtures/typescript.json`, written by `crates/baku-core/tests/diagrams_typescript.rs` with
   `BAKU_RECORD_DIAGRAMS`); timings in docs/performance.md.
 
+## Entity Framework manager (issue #79, ADR 0018)
+
+Read side of P2-M2: the contexts of the solution, their model as a document and a diagram,
+migrations and scaffolding. Only `store/ef.ts` and the palette commands (`EfHost`) are on the
+start-up path; the **EF** dock panel (`components/ef/EfPanel.tsx`), the document view
+(`EfDocument.tsx`) and the dialogs (`EfDialogs.tsx`) load on first use.
+
+- **Discovery** (`baku_core::ef::discover`, `ef_discover`): files only, in milliseconds. EF
+  packages of each project (`PackageReference`, central versions of `Directory.Packages.props`,
+  `packages.config`), providers, `Microsoft.EntityFrameworkCore.Design`, target frameworks,
+  .NET Framework, executables (startup candidates) and project references; in the C# sources
+  (`bin`/`obj` skipped, 5 000 files of 1 MB at most): concrete `DbContext` classes (directly,
+  through Identity's contexts or another context), design-time factories
+  (`IDesignTimeDbContextFactory<T>`, EF6 `IDbContextFactory<T>`), `DbSet<T>` entity sets with
+  the place of their class or record, migrations (`[Migration]` + `[DbContext]`, EF6
+  `IMigrationMetadata.Id`); connection string **names** of `appsettings*.json`, `app.config`
+  and `web.config`; `.edmx` files; `dotnet-ef` (`tool::find_tool`: the nearest
+  `dotnet-tools.json` up to the file system root, as `dotnet` looks, else
+  `~/.dotnet/tools/dotnet-ef` and the version of its `.store`).
+- **Probe** (`dotnet/Baku.EfProbe`, decision 18; published by `scripts/dotnet-build.mjs` into
+  `resources/dotnet/efprobe/`): net6.0, no EF reference. Baku builds the startup project
+  through `useBuild` (the Error List and the Output panel as for any build), finds both
+  assemblies from the MSBuild evaluation (`TargetPath`, `programOf`), then runs
+  `dotnet exec --depsfile <startup>.deps.json --runtimeconfig <startup>.runtimeconfig.json
+--additionalprobingpath <NuGet packages> Baku.EfProbe.dll --assembly … --startup-assembly …
+--output <file> --working-dir <startup project>` in the startup project's folder
+  (`ef::probe::run`, 120 s at most, supervised process tree), as `dotnet ef` runs `ef.dll`. The
+  probe creates every context with the application's own `DbContextActivator` (design-time
+  factory, then the application's host or minimal hosting through `HostFactoryResolver`, then
+  a parameterless constructor), or without the Design package the factory or the
+  constructor; it reads EF Core 6+'s design-time model (`IDesignTimeModel`, every annotation)
+  and writes it through the public metadata interfaces **by reflection** (`Meta`: the
+  object's type, its interfaces with their default methods, then the extension methods of the
+  loaded EF assemblies; a member missing in a version reads as nothing). Column names are asked
+  in the entity's table (`StoreObjectIdentifier`), so owned and complex properties get their
+  prefixed columns. EF6: `EdmxWriter.WriteEdmx` (code first), read by the same EDMX reader as
+  a file. The result goes to a file, never to stdout (the application's host logs there); a
+  context that throws is reported alone, the others are read. Model shape:
+  `ModelWriter.cs` ↔ `ef/model.rs` ↔ `lib/ef/types.ts`.
+- **EDMX** (`ef::edmx`): a minimal reader (roxmltree) of the conceptual model (entity types,
+  keys, properties, inheritance, complex types, associations, navigations and their inverses,
+  many-to-many) and of the mapping (tables, schemas, columns, column types of the storage
+  model), for EDMX v1 to v3 (local names). The kit's `@bestiaire/ef` (24007af) reads the
+  storage side (tables, routines) and refuses EDMX v1/v2: the full library replaces this
+  reader with model editing (P2-M7).
+- **Model as a document**: `ef:context:<project>#<Context>` and `ef:edmx:<path>` are virtual
+  paths of the editor area (`lib/ef/documents.ts`), shown by `EfDocument` instead of Monaco, not
+  restored with the session. Views: **Model** (a section per entity: store, base type and
+  discriminator, properties with type, column, column type and notes, relations, indexes;
+  filter) and **Diagram**.
+- **Diagram** (`lib/ef/graph.ts`): the model mapped to the graph of #54 (entity nodes with
+  `PK` / `FK` member tags, inheritance, foreign keys and ownership as associations named after
+  their navigation), laid out by dagre in the worker and drawn by `DiagramView`, which can now
+  move nodes (`onMoveNode`: drag, or Alt + arrows). Moved nodes keep their place over the
+  automatic layout (`withPositions`: their edges become straight lines from border to border);
+  positions in `.baku/ef/<Context>.diagram.json` (decision 23, `ef_diagram_read|write`,
+  written at the end of a move, sorted and rounded for git). The kit's ER canvas will replace
+  this view (decision 19).
+- **Fallback**: no successful build, a startup project without a runtime configuration (a
+  library), or an application on the .NET Framework (the probe would need `ef6.exe`'s AppDomain
+  set-up, Windows only): the panel and the document say why (`ef-not-built`,
+  `ef-unsupported` with a coded reason) and offer the class diagram of #54 of the files of the
+  contexts and their entity classes (`ClassScopeRequest` `files`).
+- **Commands** (`ef::tool`): `command_spec` builds the `dotnet ef` line (local tool:
+  `dotnet dotnet-ef`, global: its executable) with `--project`, `--startup-project`,
+  `--context`, `--configuration`, `--json` where the command has it, `--prefix-output`;
+  `parse_prefixed` keeps the tools' own `data:` / `error:` / `warn:` / `info:` lines (padded to
+  nine characters) and drops the application's logging. Lists and `dbcontext info` run to their
+  end (`ef_migrations`, `ef_context_info`); add, remove, script (into the project's `obj/ef`,
+  then opened), `database update` and scaffold run in the **EF** Output channel (`ef_run`), then
+  the lists are read again. `database update` first reads `dbcontext info` and names the
+  server (`dataSource`) and database in the confirmation: never the connection string.
+  Scaffolding only takes a **named** connection string (`Name=ConnectionStrings:…`, decision
+  20; a value with `=` or `;` is refused by the engine and the dialog). A missing tool opens
+  "Install dotnet-ef" at the project's EF Core version (`dotnet tool install dotnet-ef
+--version … --create-manifest-if-needed`, or `--global`). EF6: `ef6.dll` with the startup
+  application's deps and runtime configuration, `ef6.exe` on the .NET Framework (Windows only);
+  EF6 has no remove, info nor scaffold, and lists only the applied migrations.
+- **Demo** (`demoEf.ts`): Contoso.Shop's `ShopDbContext` (EF Core 9, SQL Server), its model,
+  three migrations (one pending), `dotnet ef` runs simulated in the Output panel, and
+  `Legacy/Pricing.edmx`.
+- **Tests**: `ef::*` unit tests (discovery, EDMX reader on a code-first EDMX written by EF6
+  6.5.2 and a designer one, prefixed output recorded from `dotnet ef` 8.0.11, command lines,
+  probe output recorded on an EF Core 8 application); `crates/baku-core/tests/ef_probe.rs`
+  (ignored: a temporary EF Core 8 application built and probed); `dotnet/Baku.EfProbe.Tests`
+  (xUnit: a model built in memory by EF Core 8 with inheritance, owned, complex, keyless,
+  many-to-many, the writer, the discovery and an end-to-end run); `lib/ef/ef.test.ts`. The spike
+  on EF Core 6, 8 and 10 and EF6: `docs/spikes/ef-probe.md`.
+
 ## Design pattern templates (issue #55)
 
 Format, sources and tests: [templates.md](templates.md).

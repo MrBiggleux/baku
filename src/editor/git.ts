@@ -44,7 +44,8 @@ function docOf(model: Model): { tabId: string; path: string } | null {
  */
 const repositoryOf = (model: Model) => {
   const doc = docOf(model);
-  if (!doc || doc.path.startsWith('@') || isDecompiled(doc.path)) return null;
+  if (!doc || doc.path.startsWith('@') || isDecompiled(doc.path) || doc.path.startsWith('ef:'))
+    return null;
   const tab = gitTab(doc.tabId);
   return tab?.info ? { ...doc, root: tab.root, version: tab.version } : null;
 };

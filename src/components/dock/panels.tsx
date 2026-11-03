@@ -6,6 +6,7 @@ import {
   Eye,
   FlaskConical,
   ChartPie,
+  Database,
   Layers,
   SquareChevronRight,
   Variable,
@@ -63,6 +64,8 @@ const DebugConsolePanel = lazyPanel(() =>
   import('../debug/DebugConsolePanel').then((m) => ({ default: m.DebugConsolePanel })),
 );
 
+// Entity Framework panel (ADR 0018), loaded when first shown.
+const EfPanel = lazyPanel(() => import('../ef/EfPanel'));
 // Coverage panel (issue #77), loaded when first shown.
 const CoveragePanel = lazyPanel(() => import('../coverage/CoveragePanel'));
 // Tests panel (issue #45), loaded when first shown.
@@ -114,6 +117,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   tasks: { titleKey: 'dock.panels.tasks', icon: ListTodo, component: TasksPanel },
   tests: { titleKey: 'dock.panels.tests', icon: FlaskConical, component: TestsPanel },
   coverage: { titleKey: 'dock.panels.coverage', icon: ChartPie, component: CoveragePanel },
+  ef: { titleKey: 'dock.panels.ef', icon: Database, component: EfPanel },
   variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
   watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },
   callStack: { titleKey: 'dock.panels.callStack', icon: Layers, component: CallStackPanel },

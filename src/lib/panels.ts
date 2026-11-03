@@ -16,6 +16,8 @@ export const PANEL_IDS = [
   // Unit tests (issue #45), and the coverage of their runs (issue #77).
   'tests',
   'coverage',
+  // Entity Framework manager (ADR 0018).
+  'ef',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -37,7 +39,7 @@ export const isPanelId = (value: unknown): value is PanelId =>
 
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
-    left: [dockGroup('left', ['explorer', 'search'])],
+    left: [dockGroup('left', ['explorer', 'search', 'ef'])],
     right: [dockGroup('right', ['outline', 'pluginViews', 'ai'])],
     bottom: [
       dockGroup('bottom', [
@@ -64,6 +66,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'outline',
     // Shown by the first run with coverage.
     'coverage',
+    // Shown from the palette ("Entity Framework: show the panel").
+    'ef',
     'variables',
     'watch',
     'callStack',

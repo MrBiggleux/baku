@@ -70,6 +70,19 @@ export const errors: Messages['errors'] = {
   'coverage-unavailable': 'No coverage for {subject}.',
   'coverage-target-missing':
     'coverlet.console needs the built test assembly of {subject}: build the project, then run again.',
+  'ef-probe-missing': 'The Entity Framework probe is not installed with Baku ({subject}).',
+  'ef-not-built': 'Not built: {subject}. Build the startup project, then read the model again.',
+  'ef-unsupported': 'The model of {subject} cannot be read on this system.',
+  'ef-probe-failed': 'The Entity Framework probe failed.',
+  'ef-tool-missing': 'dotnet-ef is not installed for this workspace.',
+  'ef-command-failed': '{subject} failed.',
+  efUnsupported: {
+    netfx:
+      '{subject} runs on the .NET Framework: its model is read on Windows only. The class diagram shows its entities meanwhile.',
+    'no-runtimeconfig':
+      '{subject} is not an application: choose an executable startup project (the one that configures the DbContext).',
+    'ef6-operation': 'Entity Framework 6 has no such command ({subject}).',
+  },
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -122,5 +135,11 @@ export const errors: Messages['errors'] = {
     'source-host-denied': 'Download refused: not a well-known source host.',
     'coverage-unavailable': 'No coverage for this project.',
     'coverage-target-missing': 'The built test assembly was not found.',
+    'ef-probe-missing': 'The Entity Framework probe is not installed with Baku.',
+    'ef-not-built': 'The startup project is not built.',
+    'ef-unsupported': 'The model cannot be read on this system.',
+    'ef-probe-failed': 'The Entity Framework probe failed.',
+    'ef-tool-missing': 'dotnet-ef is not installed for this workspace.',
+    'ef-command-failed': 'The Entity Framework command failed.',
   },
 };

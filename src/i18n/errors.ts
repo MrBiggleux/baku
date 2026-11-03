@@ -44,6 +44,12 @@ export function describeError(error: unknown, t: Translate): string {
       (!error.subject && translated(`errors.bare.${error.code}`)) ||
       translated(`errors.${error.code}`, { subject: error.subject ?? '' }) ||
       t('errors.unknown', { subject: error.code });
+    // An EF model that cannot be read here (ADR 0018): the reason is a code, said in full.
+    const reason =
+      error.code === 'ef-unsupported' && error.detail
+        ? translated(`errors.efUnsupported.${error.detail}`, { subject: error.subject ?? '' })
+        : undefined;
+    if (reason) return reason;
     if (!error.detail || error.detail === text) return text;
     // Refused addresses: each with what it is (a corporate proxy's range…), not the raw detail.
     const refused = error.code === 'blocked' ? blockedAddresses(error.detail) : [];
