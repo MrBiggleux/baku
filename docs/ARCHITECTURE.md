@@ -307,6 +307,8 @@ and project files at once (`crates/baku-core/src/workspace/`); the **.NET worksp
 | `project/properties`    | `{ path, solutionPath?, names? }`                                                                                                                                               | Properties window (#33): `{ sdkStyle, sdk?, configurations, properties[{ name, value?, raw?, origin: { kind: project \| import \| sdk \| global \| environment \| none, file?, line?, condition? }, configurations? }], projectReferences[{ path, inProject }], packages, packagesConfig, imports }` |
 | `project/setProperties` | `{ path, changes?[{ name, value \| null, configuration?, file? }], addReferences?, removeReferences?, solutionPath? }`                                                          | `{ written, properties }`: written with `ProjectRootElement` (`preserveFormatting`), where the property is defined in the workspace, else in the project file; one configuration in a `'$(Configuration)' == 'X'` group                                                                              |
 | `solution/edit`         | `{ path, operations[{ op: addProject \| removeProject \| addFolder \| renameFolder \| removeFolder \| move \| addFile \| removeFile, project?, folder?, name?, to?, file? }] }` | The new solution model (as `solution/load`); all or nothing, files on disk never touched (#34)                                                                                                                                                                                                       |
+| `resx/generate`         | `{ path, root }`                                                                                                                                                                | `Designer.cs` of a `.resx` (issue #62): `{ written[], reason? }` (`no-project`, `no-generator`, `unsupported-language`)                                                                                                                                                                              |
+| `settings/generate`     | `{ path, root }`                                                                                                                                                                | `App.config` / `Web.config` and `Settings.Designer.cs` of a `.settings` (issue #62): `{ written[], reason? }`                                                                                                                                                                                        |
 | `solution/migrate`      | `{ path }`                                                                                                                                                                      | The `.slnx` written next to the `.sln` (Baku uses `dotnet sln migrate` from SDK 9.0.200 on)                                                                                                                                                                                                          |
 | `shutdown`, `exit`      | —                                                                                                                                                                               | As in LSP; `$/cancelRequest { id }` cancels a request (error `-32800`)                                                                                                                                                                                                                               |
 
@@ -1066,6 +1068,64 @@ Format, sources and tests: [templates.md](templates.md).
 snippets.ts` for C#, TypeScript and Angular TypeScript (first word of a line only).
 - **Demo**: `lib/backend/demoTemplates.ts` (a user template and a workspace template of
   Contoso.Shop); Contoso.Shop's Program.cs is the registration site of the screenshots.
+
+## File nesting and .NET resource editors (issues #61, #62)
+
+- **Nesting** (`src/lib/nesting/`): rules in Visual Studio's `.filenesting.json` format
+  (schema `vs-nesting.json`: `extensionToExtension`, `fileSuffixToExtension`, `addedExtension`,
+  `pathSegment`, `allExtensions`, `fileToFile`, each `child → potential parents`, applied in file
+  order, the first existing parent wins). Levels merged as Visual Studio does: Baku's built-in
+  rules (`BUILTIN_NESTING`, Visual Studio's and Rider's defaults), the root's `.filenesting.json`,
+  then the project's; `root: true` stops the merge, `remove` takes rules out. MSBuild's
+  `DependentUpon` wins over the rules: read without MSBuild by `baku_core::nesting` (with the rules
+  files, `nesting_read`, once per workspace and again when a project or rules file changes), then
+  from the evaluation (`dependentUpon` of an evaluated project, cache format 3). `store/nesting.ts`
+  builds the nesting function of a tab (`nestFolder`), the same object while its sources do not
+  change; it computes each listed folder once (WeakMap on the listing). `explorerTree.ts` puts the
+  children after their parent (key `f:<parent>` to expand it), `fileActions.ts` offers to rename
+  (children sharing the parent's stem), move or delete the nested files with their parent. Setting
+  `fileNesting` (on), toolbar button.
+- **Views** (`store/resourceView.ts`): `.resx` and `.settings` open in a table, `appsettings.json` in
+  the text editor with **Configuration** on demand; the mode is remembered per file
+  (`baku.resourceView`). Monaco does not load the file while its view is shown; switching modes
+  with unsaved changes saves them first (one side edits a file at a time). `file.save` goes to the
+  view's session.
+- **`.resx`** (`src/lib/resx/`): `xml.ts` reads XML with the offsets of everything, `resx.ts` the
+  resources (strings, linked files, base64 data, other types) and writes them back by splicing the
+  text (header, schema, comments and unknown elements kept byte for byte), `grid.ts` the table of a
+  neutral file and its cultures (pure operations, `writeTable`), `tsv.ts` Excel's TSV.
+  `store/resx.ts` keeps one session per open document: files, table, undo / redo stacks, the tab's
+  "modified" dot; a save writes the changed files, creates a new culture's file from the neutral
+  header, then asks the workspace host for the `Designer.cs`. `components/resx/ResxEditor.tsx`:
+  virtualised table, search, sort, "missing only", cell editor, previews (`ResourcePreview`, images
+  read by `files_read_base64`), "Find usages" (the property of `Designer.cs`, then the language
+  server's references: `reveal.references`).
+- **`Designer.cs`** (`dotnet/Baku.WorkspaceHost/ResxGenerator.cs`, `resx/generate { path, root }`):
+  the project is the nearest one up to the root; its evaluated `EmbeddedResource` item says whether
+  and how to generate (`Generator` = `ResXFileCodeGenerator` / `PublicResXFileCodeGenerator`, or
+  `StronglyTypedLanguage` with `PublicClass`; `CustomToolNamespace`, `StronglyTypedNamespace`,
+  `StronglyTypedClassName`, `LastGenOutput`, `LogicalName`). The text is what
+  `StronglyTypedResourceBuilder` writes through CodeDom: namespace `RootNamespace.Folder`, resource
+  manager named after the manifest resource, properties sorted without case, names made valid,
+  doc comments with the value (escaped, 512 characters, lone LF continued with `///`), CRLF, the
+  existing file's tool version and runtime line kept. Compared with a Visual Studio output fixture
+  and built in a temporary SDK project by the tests. The project file is never written.
+- **`.settings`** (`lib/resx/settings.ts`, `store/settingsFile.ts`, `SettingsEditor.tsx`): name,
+  type, scope and value, written in place (a connection string's `DesignTimeValue` follows).
+  `settings/generate` (`SettingsGenerator.cs`) then keeps `App.config` / `Web.config` in sync
+  (`configSections`, `userSettings` / `applicationSettings`, `connectionStrings` named
+  `Namespace.Settings.Name`; `XmlDocument` with whitespace kept, new elements indented like their
+  neighbours) and writes `Settings.Designer.cs` (`ApplicationSettingsBase`, CodeDom's quoting:
+  strings split every 80 characters) when the item's generator is `SettingsSingleFileGenerator` or
+  `PublicSettingsSingleFileGenerator`.
+- **appsettings** (`lib/resx/appsettings.ts`, `AppSettingsView.tsx`): JSON with comments, keys
+  flattened as Microsoft.Extensions.Configuration does (`:`, array indices, case ignored), the base
+  file then `appsettings.<Environment>.json` (environments from the folder's files), each value
+  with its source and the values it replaces. Read-only; unsaved text of an open file is used.
+- **Demo** (`lib/backend/demoResources.ts`, `demoResourceEngine.ts`): `SharedResource.resx` of
+  Contoso.Shop.Api with `fr` and `sr-Latn` (one missing translation), an image and a linked SVG;
+  `appsettings.Production.json`; nested styles; the legacy WPF tool of Tailspin.Intranet with its
+  `Settings.settings`, `App.config` and `DependentUpon`.
 
 ## Provenance
 

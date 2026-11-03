@@ -1600,6 +1600,101 @@ scenarios['logs-file'] = async () => {
   await page.close();
 };
 
+// File nesting (issue #61): resources, appsettings and styles nested under their main file in
+// the Solution view; a legacy project's DependentUpon (Designer.cs under .resx and .settings).
+scenarios.nesting = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Api', 'Resources']) await item(name).click();
+  // A file with nested files: → expands it (a click opens it).
+  const expand = async (name) => {
+    await item(name).click();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(150);
+  };
+  await expand('SharedResource.resx');
+  await expand('appsettings.json');
+  for (const name of ['wwwroot', 'css']) await item(name).click();
+  await expand('site.scss');
+  await expand('site.css');
+  await item('SharedResource.resx').dblclick();
+  await page.locator('.resx-row', { hasText: 'OrderShipped' }).waitFor();
+  await page.keyboard.press('Control+j');
+  await page.waitForTimeout(800);
+  await shot(page, 'nesting-dark');
+  await page.close();
+};
+
+/** Opens a file of Contoso.Shop.Api (or of the legacy Admin tool) from the Solution view. */
+async function openResource(page, folders, file) {
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of folders) await item(name).click();
+  await item(file).dblclick();
+  await page.waitForTimeout(600);
+}
+
+// .resx editor (issue #62): the cultures side by side, a missing Serbian translation, an image
+// and a linked file, a multi-line value being edited.
+scenarios.resx = async () => {
+  const page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await openResource(page, ['src', 'Contoso.Shop.Api', 'Resources'], 'SharedResource.resx');
+  await page.locator('.resx-row', { hasText: 'OrderShipped' }).waitFor();
+  await page.keyboard.press('Control+j');
+  await page.waitForTimeout(300);
+  const cell = page.locator('.resx-row', { hasText: 'OutOfStock' }).locator('.resx-cell').nth(3);
+  await cell.click();
+  await page.waitForTimeout(200);
+  await page
+    .locator('.resx-row', { hasText: 'OrderShipped' })
+    .locator('.resx-cell')
+    .nth(2)
+    .dblclick();
+  await page.waitForTimeout(300);
+  await shot(page, 'resx-light');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Manquantes/ }).click();
+  await page.waitForTimeout(300);
+  await shot(page, 'resx-missing-light');
+  await page.close();
+};
+
+// .settings editor (issue #62): the settings of a legacy WPF tool, values edited by type.
+scenarios.settings = async () => {
+  const page = await session('dark');
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(500);
+  await openResource(page, ['tools', 'Tailspin.Intranet.Admin', 'Properties'], 'Settings.settings');
+  await page.locator('.settings-table').waitFor();
+  await page.keyboard.press('Control+j');
+  await page.waitForTimeout(300);
+  await page.locator('.settings-table tbody tr').nth(1).locator('input').first().focus();
+  await page.waitForTimeout(200);
+  await shot(page, 'settings-dark');
+  await page.close();
+};
+
+// Effective configuration of appsettings (issue #62): Production over the base file, with the
+// source of each value and the values it replaces.
+scenarios.appsettings = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await openResource(page, ['src', 'Contoso.Shop.Api'], 'appsettings.json');
+  await page.keyboard.press('Control+j');
+  await page.getByRole('radio', { name: 'Configuration', exact: true }).click();
+  await page.locator('.appsettings-table').waitFor();
+  await page.getByRole('combobox', { name: 'Environnement' }).click();
+  await page.getByRole('option', { name: 'Production', exact: true }).click();
+  await page.waitForTimeout(400);
+  await page.mouse.move(1000, 700);
+  await shot(page, 'appsettings-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

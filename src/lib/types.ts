@@ -281,6 +281,8 @@ export interface EvaluatedProject {
   items?: { compile: number; none: number; content: number };
   /** Imported files outside the SDK (`Directory.Build.props`…), absolute paths. */
   imports: string[];
+  /** Items with a `DependentUpon` parent (file nesting, issue #61), relative to the root. */
+  dependentUpon?: DependentFile[];
   durationMs: number;
   /** Served from the disk cache. */
   cached: boolean;
@@ -924,4 +926,29 @@ export interface ProjectFacts {
   packages: { name: string; version: string | null }[];
   /** Unreadable file: drawn without its edges. */
   error: unknown;
+}
+
+// ── File nesting and the .NET resource editors (issues #61, #62, src-tauri/src/resources.rs) ──
+
+/** A file and its MSBuild parent (`DependentUpon`), relative to the workspace root. */
+export interface DependentFile {
+  file: string;
+  parent: string;
+}
+
+/** Nesting sources read by `nesting_read` (`baku_core::nesting`). */
+export interface NestingInfo {
+  /** Text of the root's `.filenesting.json`. */
+  solutionRules?: string;
+  projects: { path: string; rules?: string; dependentUpon: DependentFile[] }[];
+}
+
+/**
+ * What a generator of the workspace host wrote (`resx/generate`, `settings/generate`): files
+ * relative to the workspace root; `reason` when nothing was generated (`no-generator`,
+ * `unsupported-language`, `no-project`).
+ */
+export interface GeneratedFiles {
+  written: string[];
+  reason?: string;
 }

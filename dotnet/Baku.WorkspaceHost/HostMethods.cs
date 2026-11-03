@@ -8,7 +8,7 @@ namespace Baku.WorkspaceHost;
 /// Methods of the workspace host (docs/ARCHITECTURE.md, ".NET workspace host"):
 /// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>,
 /// <c>project/properties</c> and <c>project/setProperties</c> (issue #33), <c>solution/edit</c> and
-/// <c>solution/migrate</c> (issue #34), <c>project/frameworks</c> and <c>project/retarget</c> (issue #36), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
+/// <c>solution/migrate</c> (issue #34), <c>project/frameworks</c> and <c>project/retarget</c> (issue #36), <c>resx/generate</c> and <c>settings/generate</c> (issue #62), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
 /// <c>shutdown</c>, <c>exit</c> and <c>$/cancelRequest</c> are handled by <see cref="JsonRpcServer"/>.
 /// </summary>
 internal static class HostMethods
@@ -60,6 +60,11 @@ internal static class HostMethods
             await Retarget.ReadAsync(Parse<FrameworksParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
         ["project/retarget"] = async (parameters, cancellationToken) =>
             await Retarget.ApplyAsync(Parse<RetargetParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        // Designer.cs of .resx and .settings files, App.config of the settings (issue #62).
+        ["resx/generate"] = async (parameters, cancellationToken) =>
+            await ResxGenerator.GenerateAsync(Parse<GenerateParams>(parameters), cancellationToken).ConfigureAwait(false),
+        ["settings/generate"] = async (parameters, cancellationToken) =>
+            await SettingsGenerator.GenerateAsync(Parse<GenerateParams>(parameters), cancellationToken).ConfigureAwait(false),
     };
 
     internal static InitializeResult Initialize()
