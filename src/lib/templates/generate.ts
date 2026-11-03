@@ -5,7 +5,7 @@
 import { renderTemplate, testCondition, type TemplateValues } from './engine';
 import { identifierProblem, listItems } from './names';
 import type { TemplateManifest, TemplateParameter } from './manifest';
-import type { TextStyle } from './editorconfig';
+import type { TextStyle } from '../editorconfig';
 
 /** A template ready to use: its manifest and the texts of its files (by name in its folder). */
 export interface TemplateSourceFiles {

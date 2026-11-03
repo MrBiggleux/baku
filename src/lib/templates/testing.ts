@@ -3,7 +3,7 @@
 // its parameters (defaults, each boolean flipped, each other choice). Not used by the app.
 import { angularFacts, csharpValues, typescriptValues } from './context';
 import type { TemplateValues } from './engine';
-import type { TextStyle } from './editorconfig';
+import type { TextStyle } from '../editorconfig';
 import { defaultInputs } from './generate';
 import type { TemplateManifest } from './manifest';
 
