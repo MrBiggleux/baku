@@ -43,6 +43,8 @@ bestiaire-net.workspace = true
 bestiaire-secrets.workspace = true
 # Log reception (issue #60): status and stream types of the commands (logs.rs).
 bestiaire-logingest.workspace = true
+# AI chat panel (issue #58, ai.rs): the kit's AI layer.
+bestiaire-ai.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

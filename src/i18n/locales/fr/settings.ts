@@ -8,6 +8,7 @@ export const settings = {
     accessibility: 'Accessibilité',
     plugins: 'Plugins',
     logs: 'Logs',
+    ai: 'IA',
     about: 'À propos',
   },
   workspaces: 'Espaces de travail',

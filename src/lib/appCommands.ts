@@ -23,6 +23,7 @@ import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { attachFolder } from './attachActions';
+import { useAiSettings } from '../store/aiSettings';
 import { buildActive, isBuildable, useBuild } from '../store/build';
 import { useLayout } from '../store/layout';
 import { useLsp } from '../store/lsp';
@@ -132,6 +133,8 @@ export function registerShellCommands(): () => void {
       label: (t) => t('shell.showPanel', { panel: t(`dock.panels.${panel}`) }),
       group: view,
       shortcut: PANEL_SHORTCUTS[panel],
+      // The AI chat only once AI is turned on (issue #58).
+      enabled: panel === 'ai' ? () => useAiSettings.getState().enabled : undefined,
       // A shortcut toggles its panel (shown, or closed when on screen); the palette shows it.
       // Find in files always shows its panel and focuses its query field (as in VS Code).
       run: panel === 'search' ? focusSearch : () => useLayout.getState().toggle(panel),

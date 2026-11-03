@@ -1,4 +1,5 @@
 import type { Messages } from '../../index';
+import { aiErrors } from './aiErrors';
 import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
 
@@ -7,6 +8,8 @@ export const errors: Messages['errors'] = {
   ...connectorErrors,
   // Coded errors of the kit's analyses (issue #52), camelCase codes.
   ...analysisErrors,
+  // Coded errors of the kit's AI layer (issue #58), camelCase codes.
+  ...aiErrors,
   unknown: 'Neočekivana greška ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Nije pronađeno: {subject}.',

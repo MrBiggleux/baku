@@ -1706,6 +1706,81 @@ scenarios['logs-trace'] = async () => {
   await page.close();
 };
 
+// AI chat (issue #58): Contoso.Shop with AI turned on (`baku.ai.settings`), Order.cs open; the
+// simulated provider of the demo reads the tests (a tool call), then proposes a two-file edit.
+async function aiSession() {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'dark',
+    locale: 'fr-FR',
+  });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('baku.shots.seeded')) return;
+    sessionStorage.setItem('baku.shots.seeded', '1');
+    const state = {
+      enabled: true,
+      provider: 'anthropic',
+      models: { anthropic: 'claude-sonnet-5-5' },
+    };
+    localStorage.setItem('baku.ai.settings', JSON.stringify({ state, version: 1 }));
+  });
+  await page.goto(url);
+  await page.waitForTimeout(800);
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Domain', 'Orders']) await item(name).click();
+  await item('Order.cs').dblclick();
+  await page.locator('.monaco-editor').first().waitFor();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Assistant IA');
+  await page.locator('.palette [role="option"]', { hasText: 'Assistant IA' }).last().click();
+  await page.locator('.ai-composer textarea').waitFor();
+  // The palette gives the focus back to the editor as it closes: then into the composer.
+  await page.waitForTimeout(600);
+  await page.locator('.ai-composer textarea').click();
+  await page
+    .locator('.ai-composer textarea')
+    .fill('Peut-on annuler une commande déjà expédiée ? Il faudrait l’interdire.');
+  await page.keyboard.press('Enter');
+  await page.locator('.ai-proposal').waitFor({ timeout: 20000 });
+  // The closing answer, after the proposal.
+  await page.locator('.ai-composer button', { hasText: 'Envoyer' }).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(500);
+  return page;
+}
+
+scenarios['ai-chat'] = async () => {
+  const page = await aiSession();
+  await page.mouse.move(1000, 300);
+  await shot(page, 'ai-chat');
+  await page.close();
+};
+
+// The review window: Monaco's diff editor, the files and the hunks of the proposal.
+scenarios['ai-edit'] = async () => {
+  const page = await aiSession();
+  await page.locator('.ai-proposal button', { hasText: 'Relire' }).click();
+  await page.locator('.ai-diff-host .monaco-diff-editor').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1200);
+  await shot(page, 'ai-edit');
+  await page.close();
+};
+
+// Settings › AI: turned on, Claude with its models and prices, the key in the keychain.
+scenarios['ai-settings'] = async () => {
+  const page = await session('dark');
+  await page.keyboard.press('Control+,');
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'IA', exact: true }).click();
+  await page.waitForTimeout(400);
+  await page.getByRole('switch', { name: 'Activer l’IA' }).click();
+  await page.waitForTimeout(800);
+  await shot(page, 'ai-settings');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

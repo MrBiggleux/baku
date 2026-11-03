@@ -35,6 +35,8 @@ import { installTestLenses } from './tests';
 import './plugins';
 // Live templates of the design patterns: `singleton`, `strategy`… (issue #55).
 import './snippets';
+// The AI chat's side of the editor (issue #58): selection, edits, diff editor.
+import './ai';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';

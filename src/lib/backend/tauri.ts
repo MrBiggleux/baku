@@ -55,6 +55,8 @@ import type {
 import type { NugetMethods } from '../nuget/types';
 import type { FrameworksFacts, RetargetResult } from '../retarget/types';
 import type { PluginBackend, PluginEvent } from '../../plugins/types';
+import type { AiStreamChunk, DeviceCode } from '@bestiaire/ai';
+import type { AiBackend } from '../ai/backend';
 import type { Backend } from './index';
 
 /**
@@ -348,7 +350,32 @@ export const tauriBackend: Backend = {
   // Pattern templates (issue #55): the user's folder, read with files_list / files_read.
   templatesUserDir: () => invoke<string>('templates_user_dir'),
   plugins: tauriPlugins(),
+  ai: tauriAi(),
 };
+
+/** AI chat panel (issue #58, src-tauri/src/ai.rs): the kit's AI layer, keys in the keychain. */
+function tauriAi(): AiBackend {
+  return {
+    policy: () => invoke('ai_policy'),
+    keyStatus: () => invoke('ai_key_status'),
+    setKey: (provider, key) => invoke('ai_set_key', { provider, key }),
+    check: (provider, key) => invoke('ai_check', { provider, key }),
+    models: (target, key) => invoke('ai_models', { target, key }),
+    stream: (opId, target, request, onChunk) => {
+      const onEvent = new Channel<AiStreamChunk>();
+      onEvent.onmessage = onChunk;
+      return invoke('ai_stream', { opId, target, request, onEvent });
+    },
+    cancel: (opId) => invoke('ai_cancel', { opId }),
+    copilotStatus: () => invoke('copilot_status'),
+    copilotLogin: (onCode) => {
+      const channel = new Channel<DeviceCode>();
+      channel.onmessage = onCode;
+      return invoke('copilot_login', { onCode: channel });
+    },
+    copilotLoginCancel: () => invoke('copilot_login_cancel'),
+  };
+}
 
 /** Plugins (issue #53, src-tauri/src/plugins.rs): every call checked by the engine. */
 function tauriPlugins(): PluginBackend {

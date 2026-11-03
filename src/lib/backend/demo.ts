@@ -34,6 +34,7 @@ import { demoRetarget } from './demoRetarget';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
 import { demoPlugins } from './demoPlugins';
+import { demoAi } from './demoAi';
 import { demoProjectFacts } from './demoDiagrams';
 import { DEMO_USER_TEMPLATES } from './demoTemplates';
 import type { Backend } from './index';
@@ -369,4 +370,6 @@ export const demoBackend: Backend = {
   templatesUserDir: async () => DEMO_USER_TEMPLATES,
   // Plugins: the sample "hello" plugin and a fake analyzer (demoPlugins.ts, issue #53).
   plugins: demoPlugins,
+  // A simulated AI provider: a reply with a tool call and a multi-file edit (demoAi.ts, #58).
+  ai: demoAi,
 };

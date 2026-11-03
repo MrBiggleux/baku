@@ -25,6 +25,8 @@ bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
 # Code analyses of the suite (issue #52): SARIF, CodeQL command lines, SonarQube scanners and Web API.
 bestiaire-analysis = { path = "vendor/bestiaire/crates/bestiaire-analysis" }
 bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
+# AI layer of the suite (issue #58): providers, streams, tool calls, Copilot CLI, redaction.
+bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2"

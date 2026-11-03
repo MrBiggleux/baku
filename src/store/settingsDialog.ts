@@ -9,6 +9,8 @@ export type SettingsSection =
   | 'plugins'
   // Log reception and the .NET companion (issue #60).
   | 'logs'
+  // AI chat (issue #58): providers, keys, models.
+  | 'ai'
   | 'about';
 
 interface SettingsDialogState {

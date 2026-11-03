@@ -795,7 +795,7 @@ addDemoSimulation((spec) => {
     const run = codeqlRun(spec.args);
     return run ? () => run : null;
   }
-  if (spec.program === 'git' && spec.args[0] === 'diff')
+  if (spec.program === 'git' && spec.args[0] === 'diff' && spec.args.includes('--name-only'))
     return () => ({ steps: [step([ORDERS, PRODUCTS], 80)], exit: 0 });
   if (spec.program === 'git' && spec.args[0] === 'ls-files') return () => ({ steps: [], exit: 0 });
   if (spec.program === 'dotnet' && spec.args[0] === 'sonarscanner')

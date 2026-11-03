@@ -1,4 +1,5 @@
 import type { HelpContent } from './types';
+import { sr as ai } from './ai';
 import { sr as integrations } from './integrations';
 import { sr as logs } from './logs';
 import { sr as logSources } from './logSources';
@@ -1035,6 +1036,7 @@ export const sr: HelpContent = {
         },
       ],
     },
+    ai,
     analysis: {
       title: 'Analiza koda: CodeQL i SonarQube',
       summary:

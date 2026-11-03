@@ -9,6 +9,7 @@ export const settings: Messages['settings'] = {
     accessibility: 'Pristupačnost',
     plugins: 'Dodaci',
     logs: 'Logovi',
+    ai: 'AI',
     about: 'O programu',
   },
   workspaces: 'Radni prostori',

@@ -1,4 +1,5 @@
 import type { HelpContent } from './types';
+import { fr as ai } from './ai';
 import { fr as integrations } from './integrations';
 import { fr as logs } from './logs';
 import { fr as logSources } from './logSources';
@@ -1035,6 +1036,7 @@ export const fr: HelpContent = {
         },
       ],
     },
+    ai,
     analysis: {
       title: 'Analyse de code : CodeQL et SonarQube',
       summary:

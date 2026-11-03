@@ -18,9 +18,10 @@ import {
   RotateCcw,
   Settings,
   SlidersHorizontal,
+  Sparkles,
   Sun,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { LANGUAGES, type Language } from '../../i18n/languages';
 import { backend } from '../../lib/backend';
@@ -52,6 +53,9 @@ import { Segmented, Setting, Switch } from '../ui';
 import { UpdateSettings } from '../updates/UpdateSettings';
 import { PluginsSettings } from '../../plugins/ui/PluginsSettings';
 
+// Settings › AI (issue #58), with the kit's catalogue: loaded when the section is opened.
+const AiSettings = lazy(() => import('../ai/aiEntry').then((m) => ({ default: m.AiSettings })));
+
 const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'general', icon: <SlidersHorizontal size={16} /> },
   { id: 'appearance', icon: <Palette size={16} /> },
@@ -59,6 +63,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'accessibility', icon: <Accessibility size={16} /> },
   { id: 'plugins', icon: <Puzzle size={16} /> },
   { id: 'logs', icon: <Radio size={16} /> },
+  { id: 'ai', icon: <Sparkles size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
 
@@ -111,6 +116,11 @@ export default function SettingsDialog() {
               {section === 'accessibility' && <AccessibilitySection />}
               {section === 'plugins' && <PluginsSettings />}
               {section === 'logs' && <LogSettings />}
+              {section === 'ai' && (
+                <Suspense fallback={null}>
+                  <AiSettings />
+                </Suspense>
+              )}
               {section === 'about' && <About />}
             </motion.div>
           </AnimatePresence>

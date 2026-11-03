@@ -1,3 +1,4 @@
+import { ai } from './ai';
 import { build } from './build';
 import { common } from './common';
 import { debug } from './debug';
@@ -26,6 +27,7 @@ import { updates } from './updates';
 
 /** Reference of the translations: its type defines the keys (see i18n/index.ts). */
 export const fr = {
+  ai,
   build,
   common,
   debug,

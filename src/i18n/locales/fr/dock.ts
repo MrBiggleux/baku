@@ -15,6 +15,7 @@ export const dock = {
     breakpoints: 'Points d’arrêt',
     findings: 'Analyse',
     pluginViews: 'Vues des plugins',
+    ai: 'Assistant IA',
     debugConsole: 'Console de débogage',
     logs: 'Logs',
   },
