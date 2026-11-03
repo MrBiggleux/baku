@@ -6,7 +6,7 @@ export const connectorErrors: typeof reference = {
   unknownAction: 'This operation ({subject}) is not supported by the Bestiaire kit yet.',
   notConfigurable: 'This integration has no settings ({subject}).',
   invalidInput: 'Missing or invalid value: {subject}.',
-  noSite: 'No site or account set up for {subject}: add one in Settings › Integrations.',
+  noSite: 'No site or account set up for {subject}: add one in Settings › Plugins.',
   unknownSite: 'Unknown site or account: {subject}.',
   siteNotConfigured: 'This site is not set up: {subject}.',
   duplicateSite: 'Two sites have the same id: {subject}.',
@@ -28,6 +28,17 @@ export const connectorErrors: typeof reference = {
   invalidUrl: 'Invalid address: {subject}.',
   blocked:
     'Local or private address refused ({subject}): for a server of the local network, tick “Local network” in its settings.',
+  /** Categories of `blocked` addresses (`parseBlockedAddresses` of @bestiaire/connectors). */
+  blockedCategory: {
+    loopback: 'this computer',
+    private: 'private network',
+    'link-local': 'link-local or cloud metadata',
+    shared: 'shared range, often used by corporate VPNs and proxies',
+    benchmark: 'benchmarking range, often used by the DNS of corporate proxies',
+    'unique-local': 'private IPv6 network',
+    reserved: 'reserved address',
+  },
+  blockedAddresses: 'address obtained: {addresses}',
   tokenRejected: 'Credentials refused by {subject}.',
   forbidden: 'Access denied by {subject}.',
   notFound: 'Address or resource not found on {subject}.',

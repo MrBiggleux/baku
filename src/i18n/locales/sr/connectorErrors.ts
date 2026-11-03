@@ -6,8 +6,7 @@ export const connectorErrors: typeof reference = {
   unknownAction: 'Ovu operaciju ({subject}) Bestiaire kit još ne podržava.',
   notConfigurable: 'Ova integracija nema podešavanja ({subject}).',
   invalidInput: 'Vrednost nedostaje ili nije ispravna: {subject}.',
-  noSite:
-    'Nijedan sajt ni nalog nije podešen za {subject}: dodajte ga u Podešavanja › Integracije.',
+  noSite: 'Nijedan sajt ni nalog nije podešen za {subject}: dodajte ga u Podešavanja › Dodaci.',
   unknownSite: 'Nepoznat sajt ili nalog: {subject}.',
   siteNotConfigured: 'Ovaj sajt nije podešen: {subject}.',
   duplicateSite: 'Dva sajta imaju isti identifikator: {subject}.',
@@ -30,6 +29,17 @@ export const connectorErrors: typeof reference = {
   invalidUrl: 'Neispravna adresa: {subject}.',
   blocked:
     'Lokalna ili privatna adresa je odbijena ({subject}): za server lokalne mreže uključite „Lokalna mreža” u njegovim podešavanjima.',
+  /** Categories of `blocked` addresses (`parseBlockedAddresses` of @bestiaire/connectors). */
+  blockedCategory: {
+    loopback: 'ovaj računar',
+    private: 'privatna mreža',
+    'link-local': 'lokalna veza ili metapodaci cloud hostinga',
+    shared: 'deljeni opseg, koji često koriste VPN-ovi i proksiji firmi',
+    benchmark: 'opseg za testiranje, koji često koristi DNS proksija firmi',
+    'unique-local': 'privatna IPv6 mreža',
+    reserved: 'rezervisana adresa',
+  },
+  blockedAddresses: 'dobijena adresa: {addresses}',
   tokenRejected: '{subject} je odbio akreditive.',
   forbidden: '{subject} je odbio pristup.',
   notFound: 'Adresa ili resurs nisu pronađeni na {subject}.',
