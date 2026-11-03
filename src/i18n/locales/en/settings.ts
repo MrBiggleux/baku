@@ -18,7 +18,8 @@ export const settings: Messages['settings'] = {
   aboutIcons:
     'File icons: Material Icon Theme (MIT licence). Third-party components and licences: docs/licenses.md.',
   language: 'Language',
-  languageDesc: 'Interface language; the change is immediate.',
+  languageDesc:
+    'Interface language; the change is immediate, except for the code editor’s menus (at the next start).',
   theme: 'Theme',
   mode: 'Mode',
   modeDesc: 'System follows your OS light/dark setting.',

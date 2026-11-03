@@ -72,6 +72,8 @@ src-tauri/tools.json pinned tools (version, URL, size, SHA-256 per platform), co
 src-tauri/src/lsp.rs lsp_* and tools_* commands, starters, `baku://lsp` events
 src/editor/lsp.ts    Monaco bridge: providers, markers, semantic tokens (semantic.ts),
                      conversions (lspConvert.ts); src/store/lsp.ts: status bar state
+src/editor/nls/      Monaco's own texts: French pack or Baku's Serbian table (sr.ts), set
+                     before the editor chunk loads (WorkspaceCenter.tsx); English otherwise
 scripts/tools-bundle.mjs  offline bundle (`npm run tools:bundle`)
 crates/baku-core/src/dap/  debugging (DAP): client (client.rs), sessions with Baku's hit counts
                      and logpoints (session.rs), sessions per tab (manager.rs), launch profiles

@@ -18,7 +18,8 @@ export const settings: Messages['settings'] = {
   aboutIcons:
     'Ikone fajlova: Material Icon Theme (MIT licenca). Komponente trećih strana i licence: docs/licenses.md.',
   language: 'Jezik',
-  languageDesc: 'Jezik interfejsa; promena je trenutna.',
+  languageDesc:
+    'Jezik interfejsa; promena je trenutna, osim za menije editora koda (pri sledećem pokretanju).',
   theme: 'Tema',
   mode: 'Režim',
   modeDesc: 'Sistemski režim prati svetlo/tamno podešavanje operativnog sistema.',

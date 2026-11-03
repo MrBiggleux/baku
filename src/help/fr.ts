@@ -751,7 +751,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Langue' },
         {
           type: 'p',
-          text: 'Baku parle **français**, **anglais** et **serbe** (latin). Au premier démarrage, il prend la langue du système si elle est disponible, sinon l’anglais ; le changement dans les Réglages est immédiat, aide comprise.',
+          text: 'Baku parle **français**, **anglais** et **serbe** (latin). Au premier démarrage, il prend la langue du système si elle est disponible, sinon l’anglais ; le changement dans les Réglages est immédiat, aide comprise. Les menus et fenêtres propres à l’éditeur de code (menu contextuel, recherche, aperçus, infobulles) passent dans la nouvelle langue au prochain démarrage de Baku ; en serbe, les plus rares restent en anglais.',
         },
       ],
     },

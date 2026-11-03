@@ -90,6 +90,17 @@ for (const [chunk, code] of chunks)
     console.error(`check-bundle: "${chunk}" contains vscode-textmate (it belongs to the worker).`);
     problems++;
   }
+// Monaco's texts (issue #44): each language table is a chunk of its own, loaded before the
+// editor in that language only; neither the editor nor start-up holds one statically.
+const startup = entry ? reachable(entry) : new Set();
+for (const [chunk, code] of chunks)
+  if (
+    /_VSCODE_NLS_MESSAGES\s*=\s*\[|Pregledajte ovo u pristupačnom prikazu/.test(code) &&
+    (startup.has(chunk) || /^(monaco|EditorArea)[-.]/.test(chunk))
+  ) {
+    console.error(`check-bundle: "${chunk}" holds a Monaco language table (lazy chunk expected).`);
+    problems++;
+  }
 if (problems) process.exit(1);
 console.log(
   'check-bundle: engine split is correct, the editor, the Markdown preview and Mermaid are out of the start-up path, TextMate only in its worker',

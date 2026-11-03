@@ -747,7 +747,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Jezik' },
         {
           type: 'p',
-          text: 'Baku govori **francuski**, **engleski** i **srpski** (latinica). Pri prvom pokretanju uzima jezik sistema ako je dostupan, inače engleski; promena u Podešavanjima je trenutna, uključujući pomoć.',
+          text: 'Baku govori **francuski**, **engleski** i **srpski** (latinica). Pri prvom pokretanju uzima jezik sistema ako je dostupan, inače engleski; promena u Podešavanjima je trenutna, uključujući pomoć. Meniji i prozori samog editora koda (kontekstni meni, pretraga, brzi pregled, oblačići) prelaze na novi jezik pri sledećem pokretanju Bakua; na srpskom, najređi ostaju na engleskom.',
         },
       ],
     },
