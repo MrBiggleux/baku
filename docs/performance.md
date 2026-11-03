@@ -556,3 +556,49 @@ cancelled while paused: the session stops and no process of the package is left.
 
 A normal (not debugged) run of the same package takes about 0.8 s (issue #45): the debugger
 adds about 0.8 s before the first test, mostly js-debug attaching to the two processes.
+
+## Diagrams (issue #54)
+
+```bash
+# typescript-language-server with the pinned TypeScript (see above); with
+# BAKU_RECORD_DIAGRAMS=<file>, the answers become the fixture of the UI tests:
+BAKU_TOOLS_DIR=/tmp/baku-tools BAKU_TOOLS_DOWNLOAD=1 \
+  cargo test -p baku-core --test diagrams_typescript -- --nocapture
+```
+
+The integration test (`crates/baku-core/tests/diagrams_typescript.rs`) asks what the class and
+usage diagrams ask on a temporary project of two files (an interface, an abstract class, two
+subclasses; two functions): the server declares `callHierarchyProvider` and no
+`typeHierarchyProvider`, document symbols, `implementation` of a base class (itself first, then
+its subclasses), `definition` of each name of the base lists, `prepareCallHierarchy`, incoming
+and outgoing calls (items sent back with the engine's `path`), references.
+
+2026-11-03, same VM, typescript-language-server 6.0.2 with TypeScript 6.0.3, Node.js 22.23.4,
+debug build; three runs:
+
+| Request                                         | Time        |
+| ----------------------------------------------- | ----------- |
+| `documentSymbol`, first request (loads project) | 0.87–2.18 s |
+| `implementation` of a class                     | 17–62 ms    |
+| `definition` of a base name                     | 2–22 ms     |
+| `prepareCallHierarchy`                          | 1–50 ms     |
+| `callHierarchy/incomingCalls` / `outgoingCalls` | 3–36 ms     |
+| `references` of an interface method (two files) | 71–116 ms   |
+
+Roslyn LS was not measured (no .NET 10 runtime on the VM): the C# side is tested with the demo
+server, which answers in Roslyn's shapes.
+
+Layout (dagre 3.1.1 in Node.js 22, as in the worker; synthetic trees, nodes 180 × 44), three
+runs each:
+
+| Graph                               | Time       |
+| ----------------------------------- | ---------- |
+| 50 nodes in 5 groups                | 75–134 ms  |
+| 220 nodes in 10 groups (fold limit) | 376–425 ms |
+| 220 nodes, no group                 | 89–108 ms  |
+| 600 nodes, no group                 | 203–408 ms |
+| 1 000 nodes, no group               | 381–474 ms |
+
+Compound layouts (groups) cost about four times as much: above 220 nodes the biggest groups are
+folded (one node each, unfolded on demand) and the drawing only renders what is in view. The
+layout runs in the worker: the window stays responsive meanwhile, a newer layout stops the older.

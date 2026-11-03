@@ -97,6 +97,12 @@ src/lib/connectors/  contract (types.ts), pure logic and declared views (jira, g
                      accounts, webhookEvents, views); src/store/{integrations,jira,github,
                      confluence,webhookNotifier}.ts; src/components/connectors/ (lazy panels,
                      Settings › Integrations); src/editor/integrations.ts (keys, review threads)
+crates/baku-core/src/diagrams.rs  project files read for the dependency diagram (#54);
+                     src-tauri/src/diagrams.rs: diagram_projects, files_save_base64 (PNG export)
+src/lib/diagrams/    graph model, cycles, builders (projects, classes, usages over `LspPort`),
+                     declarations read from the text, dagre layout (layout.worker.ts), exports;
+                     src/store/diagrams.ts; src/components/diagrams/ (lazy window, view, list);
+                     src/editor/diagrams.ts (editor menu), `diagramPort` in src/editor/lsp.ts
 ```
 
 ## Attached folders (issue #38)
@@ -806,6 +812,83 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
   `crates/baku-core/tests/js_debug.rs` (`debugs_a_vitest_test`), timings in
   docs/performance.md.
 
+## Diagrams (issue #54)
+
+Three diagrams in one window (`components/diagrams/DiagramWindow.tsx`, loaded on first use by
+`DiagramHost`; only `store/diagrams.ts` is on the start-up path), opened from the explorer menus
+(solution, project, folder, file: `diagramMenu.tsx`), the editor menu ("Show class diagram",
+"Show usages diagram": `editor/diagrams.ts`) and the palette ("Diagram: …").
+
+- **Model** (`lib/diagrams/model.ts`): nodes (kind, label, detail, badges, members, place,
+  group), edges (reference, package, inherits, implements, association, calls, references, with
+  their places), nested groups. Pure algorithms in `graph.ts`: cycles (Tarjan, iterative, a
+  shortest path shown per component), transitive dependencies / dependents for the highlight,
+  merging of expansions, folding of the biggest groups above 220 nodes (`clusterGraph`).
+- **Project dependencies** (`projects.ts`, `sources.ts`): `diagram_projects` reads every project
+  file of the solution with `workspace::parse_project` (references resolved against the
+  project's folder, no MSBuild), at once; the MSBuild evaluations already in `store/dotnet.ts`
+  replace them when they are there (target frameworks, references after conditions and imports;
+  implicit packages left out). Options: NuGet packages, attached folders with the npm packages
+  of their `package.json`, a solution folder filter (projects outside it that a shown project
+  references stay, faded), highlight of the dependencies or dependents of the selection.
+- **Class diagrams** (`classes.ts`): `textDocument/documentSymbol` of each file (a folder: its
+  source files, 80 at most; a namespace: the C# files of its project that declare it), members
+  completed from the declaration text (`declarations.ts`: visibility, static, abstract, types,
+  parameters, base list, primary constructor); `textDocument/hover` only for a field or
+  property whose type is not written (TypeScript inference), 60 at most. Inheritance from
+  `textDocument/prepareTypeHierarchy` + `typeHierarchy/supertypes|subtypes` when the server has
+  a `typeHierarchyProvider` (Roslyn); typescript-language-server 6.0.2 has none: the names of
+  the base list are resolved with `textDocument/definition`, the subtypes with
+  `textDocument/implementation` (transitive answers reduced to the direct relations).
+  Associations: field, property and primary constructor parameter types that name a shown type
+  (`*` for collections). Types outside the workspace are external nodes.
+- **Usages** (`usages.ts`): `textDocument/prepareCallHierarchy`, then
+  `callHierarchy/incomingCalls|outgoingCalls`, one level, plus `textDocument/references` for
+  the usages that are not calls; without a call hierarchy (or on a type or a field), the
+  references alone, each one shown as the member that contains it (document symbols, cached per
+  file). Grouped by type inside their project (or attached folder); each node expands one more
+  level of callers (`I`) or callees (`O`).
+- **Language servers** (`lspPort.ts`): the builders only see `LspPort`; the real one is
+  `diagramPort` of `editor/lsp.ts`, registered with `setPortFactory` when the editor chunk
+  loads; with no editor shown yet, the window loads that chunk as the editor area does (Monaco's
+  texts first, then `EditorArea`): importing the editor facade from another lazy chunk would put
+  the shared editor modules, and Monaco, into the start-up "app" chunk (`check-bundle.mjs`).
+  A file the editor has open is asked through `request` (pending changes sent, the Angular
+  companion's answer merged as for the editor); another file gets a model attached like a
+  document, released a minute after its last use or when the editor opens the file
+  (`releasePeekModel`). Item requests go to the server that gave the item; answers come back
+  with locations (`fromServerKeyPath`). The engine allows `typeHierarchy/*` and
+  `callHierarchy/incoming|outgoingCalls` (`lsp.rs`), and the client declares both
+  capabilities (typescript-language-server only offers its call hierarchy to a client that
+  does). The window waits for a server that loads its projects (Roslyn's `loading` state). All
+  requests run four at a time and stop with the window (`AbortSignal`, `$/cancelRequest`).
+- **Layout** (`layout.ts`, `layout.worker.ts`, `layoutClient.ts`): dagre (MIT) in a module
+  worker; node sizes measured on the UI thread from the texts (`METRICS`, kept in step with
+  `diagrams.css`), groups as compound nodes, frames drawn around their nodes afterwards. dagre's
+  compound layout fails on some graphs ("Not possible to find intersection inside of the
+  rectangle"): they are laid out flat, keeping the frames that hold only their own nodes. A new
+  layout stops the running one with its worker. Projects top to bottom, base types above their
+  subtypes, callers left of callees. Makeneko's `lib/diagram/layout.ts` lays a structured
+  flowchart out by blocks and does not apply to a general graph; elkjs is excluded (EPL-2.0).
+- **View** (`DiagramView.tsx`, pan and zoom from Makeneko): only the nodes, frames and edges in
+  view are drawn; minimap; edges clickable (wide transparent stroke); a member opens its code;
+  keyboard: Tab enters, arrows go to the nearest node in that direction, Enter opens the code,
+  Space selects, `+ - 0` zoom and fit, Shift + arrows pan. **List** view (`DiagramList.tsx`):
+  the same graph as a virtualised tree (nodes, then their relations), the accessible alternative.
+  **Details** of the selection: members, relations, places, expansions.
+- **Exports** (`export.ts`): Mermaid (`flowchart` with subgraphs, `classDiagram` with
+  annotations; saved in a `.md` file that the Markdown preview draws, or copied), PlantUML,
+  SVG with the palette's colours read from the CSS variables, PNG (that SVG drawn on a canvas at
+  twice its size, written by `files_save_base64`).
+- **Demo** (`demoDiagrams.ts`): the demo project files, and the simulated C# server answers like
+  Roslyn (document symbols with members, type and call hierarchies) from a small C# scanner
+  (strings and comments masked, braces matched, calls resolved by receiver) over Contoso.Shop,
+  which has `OrderService.PlaceOrder` and its caller `CheckoutController` for the usages.
+- **Tests**: pure modules (`*.test.ts`); classes and usages through the demo server (Roslyn's
+  shapes: Roslyn needs a .NET 10 runtime) and answers recorded from typescript-language-server
+  (`fixtures/typescript.json`, written by `crates/baku-core/tests/diagrams_typescript.rs` with
+  `BAKU_RECORD_DIAGRAMS`); timings in docs/performance.md.
+
 ## Provenance
 
 Code taken from other apps of the suite (copied with a provenance header until it moves to the
@@ -845,3 +928,4 @@ shared packages).
 | `docs/SIGNATURE.md`                                                                                                                              | Gitsune `ae9906a`                                                                      | English; local publication instead of the release workflow; `.sig` not listed by the website yet                                                                                                                                                       |
 | `scripts/dotnet-build.mjs`, resources entry `resources/dotnet/` of `tauri.conf.json`                                                             | Loginu `d1cbe0a` (`scripts/dotnet-bundle.mjs`)                                         | English; publishes the workspace host (`--no-self-contained`, no PDB); `npm run dotnet:build`                                                                                                                                                          |
 | `crates/baku-core/src/watch.rs` (+ tests), `src-tauri/src/watch.rs`                                                                              | Gitsune `ae9906a` (`src-tauri/src/watch.rs`)                                           | No Git state, `.git` never watched; `.gitignore` through the `ignore` crate instead of libgit2; Baku exclusions (`node_modules`, `bin`, `obj`, `.vs`); changed directories reported; rescan = everything; keyed by main tab; generic core + Tauri glue |
+| `src/components/diagrams/DiagramView.tsx` (pan, wheel, zoom, fit)                                                                                | Makeneko `08ae795` (`src/components/diagram/DiagramView.tsx`)                          | A laid-out graph instead of a project's steps; only what is in view drawn; minimap; keyboard between the nodes; clickable edges; highlight. The layout (`lib/diagram/layout.ts`) is not taken: a flowchart by blocks, dagre instead                    |
