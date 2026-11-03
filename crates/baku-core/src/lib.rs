@@ -12,6 +12,10 @@ pub mod error;
 pub mod file_index;
 pub mod files;
 pub mod fuzzy;
+// Structured logs: Output channels and log files read by the kit (issue #57).
+pub mod logs;
+// Loginu, the log viewer of the suite, when installed ("Open in Loginu", issue #57).
+pub mod loginu;
 pub mod lsp;
 pub mod node;
 // Plugins: manifests, permissions, registry, native sides, services (ADR 0010, issue #53).

@@ -8,6 +8,8 @@ mod connectors;
 mod debug;
 mod diagrams;
 mod dotnet_host;
+// Structured logs and log files (issue #57).
+mod logs;
 mod lsp;
 mod nuget;
 // Plugin host (ADR 0010, issue #53).
@@ -67,6 +69,8 @@ pub fn run() {
             log::info!("Baku {} started", app.package_info().version);
             // Tasks and builds: running processes, by id (process.rs).
             app.manage(process::state(app.handle()));
+            // Structured logs: documents of the Output channels and log files (logs.rs).
+            app.manage(logs::state(app.handle()));
             // Folders attached to the workspaces (issue #38), in the application data.
             app.manage(commands::attached_store(app.handle()));
             // Plugins: registry, native sides, keychain namespaces (plugins.rs, issue #53).
@@ -134,6 +138,16 @@ pub fn run() {
             process::dotnet_build,
             process::dotnet_compile_check,
             process::files_save_as,
+            logs::logs_open_file,
+            logs::logs_create,
+            logs::logs_append,
+            logs::logs_query,
+            logs::logs_rows,
+            logs::logs_facets,
+            logs::logs_close,
+            logs::logs_close_tab,
+            logs::loginu_locate,
+            logs::loginu_open,
             // Diagrams (diagrams.rs, issue #54).
             diagrams::diagram_projects,
             diagrams::files_save_base64,
@@ -209,6 +223,10 @@ pub fn run() {
                 // Tasks (`ng serve`…) and builds never outlive Baku.
                 if let Some(processes) = app.try_state::<baku_core::process::Processes>() {
                     processes.stop_all();
+                }
+                // Followed log files.
+                if let Some(logs) = app.try_state::<baku_core::logs::LogStore>() {
+                    logs.close_all();
                 }
                 app.state::<lsp::LanguageServers>().stop_all();
                 // A program under the debugger never outlives Baku either.

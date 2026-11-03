@@ -24,6 +24,10 @@ log = "0.4"
 notify = "8"
 # Output of tasks and builds: bytes to entries, ANSI colours, MSBuild / npm / tsc profiles.
 bestiaire-logparse.workspace = true
+# Structured logs (issue #57): filters evaluated in parallel, correlation ids in the text
+# (both already pulled by bestiaire-logparse).
+rayon = "1"
+regex = "1"
 # Delete to the system trash from the explorer (Recycle Bin, macOS Trash, freedesktop trash;
 # MIT).
 trash = "5.2"
