@@ -11,6 +11,7 @@ import {
   TEST_SETUP_TS,
   VITEST_CONFIG_TS,
 } from './demoTestFiles';
+import { CHECKOUT_CONTROLLER_CS, ORDER_SERVICE_CS } from './demoDiagramFiles';
 
 const PROGRAM_CS = `using Contoso.Shop.Domain.Orders;
 using Contoso.Shop.Infrastructure;
@@ -1102,6 +1103,9 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/Contoso.Shop.Domain/Orders/Order.cs': ORDER_CS,
     'src/Contoso.Shop.Domain/Orders/OrderLine.cs': ORDER_LINE_CS,
     'src/Contoso.Shop.Domain/Orders/IOrderRepository.cs': IORDER_REPOSITORY_CS,
+    // Diagrams (issue #54): the subject of the usage diagram and its caller.
+    'src/Contoso.Shop.Domain/Orders/OrderService.cs': ORDER_SERVICE_CS,
+    'src/Contoso.Shop.Api/Controllers/CheckoutController.cs': CHECKOUT_CONTROLLER_CS,
     'src/Contoso.Shop.Domain/Products/Product.cs': PRODUCT_CS,
     'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj': INFRASTRUCTURE_CSPROJ,
     'src/Contoso.Shop.Infrastructure/ShopDbContext.cs': DB_CONTEXT_CS,

@@ -32,6 +32,7 @@
     "clePublique": "BAKU_UPDATE_PUBKEY"
   },
   "dependencies": {
+    "@dagrejs/dagre": "3.1.1",
     "@tanstack/react-virtual": "^3.14.21",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-dialog": "^2.8.3",

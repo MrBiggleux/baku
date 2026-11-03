@@ -31,6 +31,7 @@ import { demoNuget } from './demoNuget';
 import { demoRetarget } from './demoRetarget';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
+import { demoProjectFacts } from './demoDiagrams';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -252,6 +253,17 @@ export const demoBackend: Backend = {
     const link = Object.assign(document.createElement('a'), { href: url, download: defaultName });
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  },
+  // Diagrams (demoDiagrams.ts, issue #54): the demo project files, a download for the PNG.
+  diagramProjects: async (root, projects) =>
+    structuredClone(await demoProjectFacts(root, projects)),
+  saveBase64: async (defaultName, data) => {
+    const link = Object.assign(document.createElement('a'), {
+      href: `data:application/octet-stream;base64,${data}`,
+      download: defaultName,
+    });
+    link.click();
     return true;
   },
   // Simulated test projects and runs (demoTests.ts, issue #45).

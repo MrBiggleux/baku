@@ -14,6 +14,7 @@ import type {
   NewProjectSpec,
   ProjectEdit,
   ProjectEditResult,
+  ProjectFacts,
   ProjectProperties,
   ProjectTemplate,
   SolutionOperation,
@@ -273,6 +274,11 @@ export interface Backend {
   dotnetCompileCheck(target: string): Promise<CompileCheck | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
   saveText(defaultName: string, text: string): Promise<boolean>;
+  /* Diagrams (issue #54, `src-tauri/src/diagrams.rs`). */
+  /** Project files read for the dependency diagram (paths relative to `root`), without MSBuild. */
+  diagramProjects(root: string, projects: string[]): Promise<ProjectFacts[]>;
+  /** Asks where to save a binary file (`data` in base64: a PNG) and writes it; false: cancelled. */
+  saveBase64(defaultName: string, data: string): Promise<boolean>;
   /* Unit tests (issue #45, `src-tauri/src/testing.rs`), driven by store/tests.ts. */
   /**
    * Test projects of a root (workspace or attached folder) with their tests from the sources

@@ -3,6 +3,7 @@
 
 mod commands;
 mod debug;
+mod diagrams;
 mod dotnet_host;
 mod lsp;
 mod nuget;
@@ -124,6 +125,9 @@ pub fn run() {
             process::dotnet_build,
             process::dotnet_compile_check,
             process::files_save_as,
+            // Diagrams (diagrams.rs, issue #54).
+            diagrams::diagram_projects,
+            diagrams::files_save_base64,
             // Language servers and downloaded tools (lsp.rs).
             lsp::lsp_open,
             lsp::lsp_change,

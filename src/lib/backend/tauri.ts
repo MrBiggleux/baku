@@ -14,6 +14,7 @@ import type {
   DotnetStatus,
   DownloadProgress,
   ProjectEditResult,
+  ProjectFacts,
   ProjectProperties,
   ProjectTemplate,
   FileEntry,
@@ -191,6 +192,15 @@ export const tauriBackend: Backend = {
     const path = await save({ defaultPath: defaultName });
     if (!path) return false;
     await invoke<void>('files_save_as', { path, text });
+    return true;
+  },
+  // Diagrams (`src-tauri/src/diagrams.rs`, issue #54).
+  diagramProjects: (root, projects) =>
+    invoke<ProjectFacts[]>('diagram_projects', { root, projects }),
+  saveBase64: async (defaultName, data) => {
+    const path = await save({ defaultPath: defaultName });
+    if (!path) return false;
+    await invoke<void>('files_save_base64', { path, data });
     return true;
   },
   // Unit tests (`src-tauri/src/testing.rs`, issue #45).

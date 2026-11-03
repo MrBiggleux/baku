@@ -20,6 +20,12 @@ import {
   tsSymbols,
   TS_LEGEND,
 } from './demoTypescript';
+import {
+  demoDocumentSymbols,
+  demoHierarchy,
+  HIERARCHY_CAPABILITIES,
+  HIERARCHY_METHODS,
+} from './demoDiagrams';
 
 interface Position {
   line: number;
@@ -778,6 +784,16 @@ export const demoLsp = {
       const query = (params as { query?: string })?.query ?? '';
       return root ? workspaceSymbols(tabId, language, root, query) : null;
     }
+    // Type and call hierarchies of the diagrams (demoDiagrams.ts, issue #54).
+    if (languageOf(language) === 'csharp' && HIERARCHY_METHODS.has(method)) {
+      const root = doc?.root ?? serverRoots.get(`${tabId}\n${language}`) ?? '';
+      return demoHierarchy(method, params, {
+        root,
+        path,
+        text: doc?.text,
+        sources: () => sourcesOf(tabId, language, root),
+      });
+    }
     if (!doc || !path) return null;
     const offset = p.position ? offsetAt(doc.text, p.position) : 0;
     if (method === 'textDocument/prepareRename' || method === 'textDocument/rename') {
@@ -824,7 +840,7 @@ export const demoLsp = {
         }));
       }
       case 'textDocument/documentSymbol':
-        return demoSymbols(doc.text);
+        return demoDocumentSymbols(doc.text);
       case 'textDocument/semanticTokens/full':
       case 'textDocument/semanticTokens/full/delta':
         return { resultId: String(Date.now()), data: demoSemanticTokens(doc.text) };
@@ -866,6 +882,7 @@ export const demoLsp = {
         full: { delta: true },
       },
       diagnosticProvider: { interFileDependencies: true, workspaceDiagnostics: false },
+      ...HIERARCHY_CAPABILITIES,
     };
   },
   async restart(tabId: string, language: string) {

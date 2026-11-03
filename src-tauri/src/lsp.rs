@@ -25,11 +25,18 @@ use crate::dotnet_host::DotnetHosts;
 const MANIFEST: &str = include_str!("../tools.json");
 
 /// Methods the UI may send (requests about documents, completion resolution, symbols of the
-/// workspace).
+/// workspace, and the type and call hierarchies of the diagrams, issue #54).
 fn allowed(method: &str) -> bool {
     method.starts_with("textDocument/")
         || method == "completionItem/resolve"
         || method == "workspace/symbol"
+        || matches!(
+            method,
+            "typeHierarchy/supertypes"
+                | "typeHierarchy/subtypes"
+                | "callHierarchy/incomingCalls"
+                | "callHierarchy/outgoingCalls"
+        )
 }
 
 #[derive(Default)]

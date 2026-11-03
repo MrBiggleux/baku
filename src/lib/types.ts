@@ -833,3 +833,19 @@ export type DebugEvent =
     }
   | { kind: 'thread'; sessionId: string; tabId: string; reason: string; threadId: number }
   | { kind: 'ended'; sessionId: string; tabId: string; exitCode?: number; error?: unknown };
+
+/**
+ * A project file as the dependency diagram reads it (issue #54, `baku_core::diagrams`): without
+ * MSBuild, references resolved against the workspace root.
+ */
+export interface ProjectFacts {
+  path: string;
+  sdk: string | null;
+  targetFrameworks: string[];
+  outputType: string | null;
+  /** Referenced projects, relative to the workspace root. */
+  references: string[];
+  packages: { name: string; version: string | null }[];
+  /** Unreadable file: drawn without its edges. */
+  error: unknown;
+}

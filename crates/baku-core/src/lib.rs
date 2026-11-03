@@ -5,6 +5,8 @@
 
 pub mod browsers;
 pub mod dap;
+// Project dependency diagram: project files read without MSBuild (issue #54).
+pub mod diagrams;
 pub mod dotnet;
 pub mod error;
 pub mod file_index;

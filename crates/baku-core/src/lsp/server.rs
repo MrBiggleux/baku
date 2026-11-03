@@ -179,6 +179,10 @@ fn client_capabilities() -> Value {
             "implementation": { "linkSupport": true },
             "typeDefinition": { "linkSupport": true },
             "references": {},
+            // Class and usage diagrams (issue #54); typescript-language-server offers its call
+            // hierarchy only to a client that declares it.
+            "typeHierarchy": {},
+            "callHierarchy": {},
             "rename": { "prepareSupport": true },
             "documentSymbol": {
                 "hierarchicalDocumentSymbolSupport": true,
