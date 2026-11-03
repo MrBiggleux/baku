@@ -1,0 +1,113 @@
+# 0012. Diagnostics host and profiling
+
+- Status: **accepted** (2026-11-03, author)
+- Specification: §1 (amended), §6c
+- Part 2 plan: [section 3.1](../part2-plan.md#31-a-net-diagnostics-host),
+  [section 4.1](../part2-plan.md#41-profiling-cpu-and-net-live-counters); covers **decisions 2,
+  4, 5 and 24** of [section 10](../part2-plan.md#10-open-decisions-all-areas)
+- Milestone: P2-M3 (the host, CPU profiling, live counters); reused by P2-M5 (memory)
+
+## Context
+
+Profiling, live counters, memory snapshots, dumps and, later, the assembly explorer need .NET
+libraries (Microsoft.Diagnostics.NETCore.Client, TraceEvent, ClrMD, ICSharpCode.Decompiler).
+Baku already runs one .NET process, the workspace host (`dotnet/Baku.WorkspaceHost`), but there
+is one per main tab (ADR 0009) and it loads MSBuild, while a profile targets any process of the
+user.
+
+Loginu already has a flame graph (`crates/loginu-core/src/flame.rs`, `src/lib/flame.ts`,
+`FlameGraph.tsx`, the call tree and endpoint views), themed and keyboard-friendly, and the kit's
+`bestiaire-logparse` already reads speedscope, Chrome trace and V8 `.cpuprofile` files.
+
+Specification §1 said "profilers … are out of scope" while §6c and §12 planned full profiling.
+
+## Decision
+
+### The host (decision 2)
+
+- A separate process **`Baku.DiagnosticsHost`**: net8.0, framework-dependent with
+  `RollForward=LatestMajor` (ADR 0007), the same JSON-RPC framing (LSP headers) as the workspace
+  host, built and bundled the same way.
+- **One per Baku**, not per workspace, so it can attach to any process. Started on first use,
+  never on the start-up path (ADR 0008), stopped with Baku, supervised by `process::lifetime`
+  (#59).
+- Methods: `processes/list` (the user's .NET processes, from the diagnostic ports),
+  `profile/start { pid | launch }`, `profile/stop`, `counters/start`, `counters/stop`. Samples are
+  aggregated per window by the kit's `StackAggregator` (ADR 0011) and sent as notifications; the
+  Rust core folds them with the kit's `from_samples` and keeps the tree. The UI receives pages and
+  summaries (trees cut at `MAX_CHILDREN`), never a whole trace.
+- **Plugin contexts**: heavy readers load as plugins in their own `AssemblyLoadContext`, on first
+  use only, as the NuGet plugin does (#35): ClrMD for dumps (ADR 0013), ICSharpCode.Decompiler for
+  the assembly explorer (ADR 0015). The plan names both hosts for the decompiler (section 3.1:
+  this one; section 4.4: the workspace host); P2-M8's first issue settles it, with the same
+  plugin pattern either way.
+- **Bundled**: the host with NETCore.Client and TraceEvent (managed parts only), and the ClrMD
+  and decompiler plugin folders. **Not run**: `dotnet-trace`, `dotnet-counters`, `dotnet-gcdump`,
+  `dotnet-dump` stay a source reference; their MIT code is copied where needed, with provenance
+  headers (counter payload parsing, the gcdump reader).
+- "Profile" sits next to Run and Debug (launch profiles of `dap/launch.rs`); a profiled run is a
+  supervised process tree with an Output channel, like a task. Node and browser profiles go
+  through js-debug's `startProfile` / `stopProfile` on a debug session, and the file is read by
+  the kit's `cpu_profile` reader.
+- Counters: EventPipe `System.Runtime` EventCounters (.NET Core 3.0+) and
+  `System.Diagnostics.Metrics` meters (.NET 8+). Charts are Baku's own SVG sparklines with a value
+  table; uPlot only if they are not enough. They are shared with OTLP metrics (ADR 0016).
+
+### The flame graph (decision 4)
+
+Loginu's flame graph moves to the kit: `flame.rs` into `bestiaire-logparse` next to
+`cpu_profile.rs` (or a small `bestiaire-flame` crate, chosen at the move), the layout of
+`lib/flame.ts` and `FlameGraph.tsx` into `@bestiaire/log-render` (or `@bestiaire/flame`).
+Prerequisites in Loginu: rendering free of its stores, colours as theme variables. Loginu switches
+to the kit; Baku consumes it. Colours are `--flame-*` tokens of `themes.css`; the call tree is the
+keyboard and table alternative of the flame graph.
+
+### .NET Framework (decision 5)
+
+.NET Framework profiling is **out of scope until asked**: it has no EventPipe, and sampling needs
+ETW, an elevated session (or the Performance Log Users group) and TraceEvent's native parts. The
+process picker lists .NET Framework processes as "not supported" with the reason, as it does for
+processes started with `DOTNET_EnableDiagnostics=0`, in a container or with another `TMPDIR`.
+.NET Framework dumps on Windows stay in scope (ADR 0013).
+
+### Scope of the specification (decision 24)
+
+Specification §1 is amended: JetBrains-class profilers are not cloned; Baku offers the
+profiling, counters and memory tools built on `dotnet/diagnostics` and on js-debug, as planned
+in the [part 2 plan](../part2-plan.md).
+
+## Alternatives rejected
+
+- **Drive the `dotnet-*` command-line tools** (MIT, downloaded on first use): file-based or
+  console output, brittle to parse, no live flame graph, four tools to pin and download.
+- **Extend the workspace host**: one host per main tab while a profile targets a process;
+  TraceEvent and ClrMD loaded beside MSBuild; a native crash in a dump reader would kill the
+  explorer's evaluations.
+- **Embed speedscope** (MIT): its WebGL UI ignores Baku's themes, keyboard model and
+  translations. It stays a file format read by the kit.
+- **d3-flame-graph** (Apache-2.0): not needed, Loginu's renderer is already themed and accessible.
+- **ETW profiling of .NET Framework** now: needs administrator rights or a group membership and
+  native binaries that the host excludes.
+- **Keep §1 as it was**: it contradicted §6c and §12.
+
+## Consequences
+
+- One more .NET project to maintain, built by `scripts/dotnet-build.mjs` with the workspace host.
+- Installer growth of roughly 6 to 10 MB of managed code with ClrMD and the decompiler; those two
+  plugins may move to "downloaded on first use" (ADR 0003) if it matters.
+- Platform limits: .NET Core 3.0+ on Windows, Linux and macOS, same user, no administrator
+  rights; the diagnostic port is a named pipe on Windows and a socket in `$TMPDIR` elsewhere.
+  Sampling costs a few percent plus a rundown per window.
+- Every graphical view has a keyboard path and a table alternative; animations respect "reduce
+  motion"; each view gets a demo engine (`demoProfiler.ts`), F1 help and a screenshot.
+
+## Licences
+
+- Microsoft.Diagnostics.NETCore.Client **0.2.750501** (MIT): bundled.
+- Microsoft.Diagnostics.Tracing.TraceEvent **4.0.0** (MIT): bundled, **native DLLs excluded**
+  (see ADR 0011).
+- dotnet-trace, dotnet-counters (dotnet/diagnostics **10.0.750501**, MIT): source reference only,
+  copied with provenance; `licenses.md` no longer lists them as downloaded on first use.
+- speedscope **1.25.0** (MIT): format only. uPlot **1.6.32** (MIT): only if needed.
+  vscode-js-debug **1.140.0** (MIT): already pinned (#43).
+- **Excluded**: JetBrains dotTrace and the Visual Studio profiler (proprietary).

@@ -11,8 +11,12 @@ Replace JetBrains Rider and Visual Studio for day-to-day .NET + web work
 accounts or telemetry.
 
 **Not** a goal: matching Visual Studio feature for feature. Designers
-(WinForms/WPF/XAML), profilers, Azure tooling and enterprise features are out
-of scope. Success means: *Sylvain opens Baku every morning instead of Rider.*
+(WinForms/WPF/XAML), Azure tooling and enterprise features are out of scope.
+JetBrains-class profilers are not cloned: Baku offers the profiling, counters and
+memory tools built on the MIT-licensed `dotnet/diagnostics` libraries and on
+js-debug (§6c; amended 2026-11-03, [part 2 plan](part2-plan.md) decision 24,
+[ADR 0012](adr/0012-diagnostics-host.md)). Success means: *Sylvain opens Baku
+every morning instead of Rider.*
 
 ### Guiding principles
 - **Fast first**: instant startup, editor usable before indexing finishes,
@@ -342,13 +346,29 @@ explorer (#45, #47), project dependency, class and usage diagrams (#54), spec co
 review of the branch's code against their requirements, with `file:line` evidence).
 
 **v1.x**
-Markdown → Confluence publishing, .NET live counters, live preview of React and Angular
-components with a props grid (#39).
+Markdown → Confluence publishing, live preview of React and Angular
+components with a props grid (#39). (.NET live counters moved to part 2, P2-M3.)
+
+**Part 2** (accepted 2026-11-03, in this order: [part 2 plan](part2-plan.md), section 7;
+decisions recorded in ADRs 0011 to 0018)
+
+1. **P2-M1**: test coverage (MVP and diff coverage); decompiled sources through Roslyn LS.
+2. **P2-M2**: Entity Framework manager, read: discovery, model probe, model view, ER diagram,
+   migrations panel, scaffold.
+3. **P2-M3**: CPU profiling (.NET, Node, browser), .NET live counters, open profile files.
+4. **P2-M4**: OpenTelemetry: run with telemetry, trace list, automatic instrumentation,
+   endpoint statistics, OTLP metrics, service map, span → code.
+5. **P2-M5**: memory: GC heap snapshots and comparison, Node heap snapshots, then full dumps.
+6. **P2-M6**: mini-Kodama: `.http` files, Kodama collections, endpoints explorer and lenses,
+   assertions as tests, trace link (after Kodama's merge).
+7. **P2-M7**: Entity Framework manager, model creation and editing (EF Core code, EF6 EDMX,
+   update from database, class generation).
+8. **P2-M8**: decompilation, full: assembly explorer, decompiled debugger frames; spike on
+   breakpoints in decompiled code.
 
 **v2**
-Full profiling (CPU flame graphs, memory snapshots, Node profiles), Hot Reload,
-inline AI completions, decompilation, multi-window,
-refactorings beyond LSP, additional connectors.
+Hot Reload, inline AI completions, multi-window, refactorings beyond LSP, additional
+connectors. (Full profiling and decompilation moved to part 2.)
 
 ## 13. Open decisions
 
