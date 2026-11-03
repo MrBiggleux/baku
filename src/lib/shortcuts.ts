@@ -40,6 +40,8 @@ export interface Stroke {
    * layout: `` ` `` is `~` with Shift on a US keyboard, a dead key on a French one.
    */
   code?: string;
+  /** A modifier pressed twice alone (`Shift` of Rider's Search Everywhere, issue #50). */
+  double?: boolean;
 }
 
 /** A key combination: one stroke, or a chord of two (Ctrl+K Ctrl+C, as in Visual Studio). */
@@ -146,6 +148,13 @@ export const SHORTCUTS = {
   addCursorBelow: { mod: true, alt: true, key: 'ArrowDown' },
   addNextOccurrence: { mod: true, key: 'D' },
   selectAllOccurrences: { mod: true, shift: true, key: 'L' },
+  // Code actions and formatting (issue #50): Alt+Enter, as Rider and Visual Studio (Monaco's
+  // Ctrl+. of VS Code stays bound); formatting as in VS Code.
+  codeActions: { alt: true, key: 'Enter' },
+  formatDocument: { shift: true, alt: true, key: 'F' },
+  formatSelection: { mod: true, key: 'K', chord: { mod: true, key: 'F' } },
+  // Search everywhere (issue #50): Shift twice, as in Rider.
+  searchEverywhere: { key: 'Shift', double: true },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;
@@ -225,6 +234,10 @@ export const comboStrokes = (combo: Combo): Stroke[] =>
 
 /** Keys of one stroke, one by one (for separate `<kbd>`). */
 export function comboKeys(combo: Stroke, t: Translate, mac = isMac): string[] {
+  if (combo.double) {
+    const key = combo.key === 'Shift' ? (mac ? '⇧' : t('ui.keys.shift')) : combo.key;
+    return [key, key];
+  }
   const named = NAMED[combo.key];
   if (mac) {
     return [
@@ -249,8 +262,42 @@ export function comboKeys(combo: Stroke, t: Translate, mac = isMac): string[] {
  */
 export const formatCombo = (combo: Combo, t: Translate, mac = isMac) =>
   comboStrokes(combo)
-    .map((stroke) => comboKeys(stroke, t, mac).join(mac ? '' : '+'))
+    .map((stroke) =>
+      stroke.double
+        ? t('ui.keys.double', { key: comboKeys(stroke, t, mac)[0] })
+        : comboKeys(stroke, t, mac).join(mac ? '' : '+'),
+    )
     .join(mac ? ' ' : ', ');
+
+/**
+ * Taps of a modifier alone (`double` shortcuts): call it with every `keydown` and `keyup` of
+ * the window; returns the modifier tapped twice within `interval` ms (nothing else pressed in
+ * between, each tap short), once.
+ */
+export function doubleTapDetector(interval = 400) {
+  let down: { key: string; at: number } | null = null;
+  let last: { key: string; at: number } | null = null;
+  return (e: KeyEventLike & { type: string; timeStamp: number; repeat?: boolean }) => {
+    const alone = isModifierKey(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (e.type === 'keydown') {
+      if (e.repeat) return null;
+      down = alone ? { key: e.key, at: e.timeStamp } : null;
+      if (!alone) last = null;
+      return null;
+    }
+    if (!down || down.key !== e.key || e.timeStamp - down.at > interval) {
+      down = null;
+      return null;
+    }
+    down = null;
+    if (last?.key === e.key && e.timeStamp - last.at <= interval) {
+      last = null;
+      return e.key;
+    }
+    last = { key: e.key, at: e.timeStamp };
+    return null;
+  };
+}
 
 /** Named shortcut as text, for this system; empty when it is unbound. */
 export function shortcutText(id: ShortcutId, t: Translate, mac = isMac): string {

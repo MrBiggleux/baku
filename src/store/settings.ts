@@ -83,6 +83,8 @@ export interface SettingsState {
   keyOverrides: ShortcutOverrides;
   /** The keymap was chosen (or the choice dismissed) on the start page, at the first start. */
   keymapChosen: boolean;
+  /** Documents formatted by their language server before they are saved (issue #50). */
+  formatOnSave: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -113,6 +115,7 @@ export const useSettings = create<SettingsState>()(
       keymap: 'baku',
       keyOverrides: {},
       keymapChosen: false,
+      formatOnSave: false,
       set: (patch) => set(patch),
     }),
     {

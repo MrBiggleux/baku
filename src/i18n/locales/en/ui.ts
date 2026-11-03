@@ -29,6 +29,8 @@ export const ui: Messages['ui'] = {
     down: '↓',
     left: '←',
     right: '→',
+    /** A modifier pressed twice (Search everywhere). */
+    double: 'Double {key}',
   },
   toasts: {
     region: 'Notifications',

@@ -131,4 +131,15 @@ export const editor: Messages['editor'] = {
       other: '{count} fajlova nije moglo da se izmeni',
     },
   },
+  codeActions: {
+    action: 'Prikaži radnje nad kodom',
+    scopes: { document: 'Dokument', project: 'Projekat', solution: 'Rešenje' },
+    changed: 'Dokument se u međuvremenu promenio: ponovo zatražite radnje.',
+    failed: '„{title}“ nije moguće primeniti',
+  },
+  settings: {
+    group: 'Uređivač',
+    formatOnSave: 'Formatiraj pri čuvanju',
+    formatOnSaveDesc: 'Jezički server (C#, TypeScript) formatira dokument pre svakog čuvanja.',
+  },
 };

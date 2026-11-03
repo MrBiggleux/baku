@@ -23,6 +23,9 @@ import {
 import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
+// Code actions and formatting (issue #50): providers registered with the bridge's.
+import './codeActions';
+import { formatBeforeSave } from './formatting';
 import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
 import { monaco } from './monaco';
@@ -124,6 +127,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
 export async function saveDocument(tabId: string, root: string, path: string): Promise<void> {
   const entry = entries.get(keyOf(tabId, path));
   if (!entry || entry.info.tooLarge) return;
+  await formatBeforeSave(entry.model);
   const version = entry.model.getAlternativeVersionId();
   const text = entry.model.getValue();
   await backend.writeFile(...onDisk(root, path), text);

@@ -91,6 +91,10 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   addCursorBelow: 'editor',
   addNextOccurrence: 'editor',
   selectAllOccurrences: 'editor',
+  codeActions: 'editor',
+  formatDocument: 'editor',
+  formatSelection: 'editor',
+  searchEverywhere: 'global',
 };
 
 /**
@@ -127,6 +131,10 @@ export const EDITOR_COMMANDS: Partial<Record<ShortcutId, string>> = {
   addCursorBelow: 'editor.action.insertCursorBelow',
   addNextOccurrence: 'editor.action.addSelectionToNextFindMatch',
   selectAllOccurrences: 'editor.action.selectHighlights',
+  // Baku's own action (src/editor/codeActions.ts): Monaco's `editor.action.quickFix` keeps Ctrl+.
+  codeActions: 'baku.codeActions',
+  formatDocument: 'editor.action.formatDocument',
+  formatSelection: 'editor.action.formatSelection',
 };
 
 const F = (key: string, mods: Omit<Stroke, 'key'> = {}): Stroke => ({ ...mods, key });
@@ -210,11 +218,15 @@ export const KEYMAPS: Record<KeymapId, ShortcutOverrides> = {
       key: 'J',
       mac: F('G', { ctrl: true, mod: true }),
     },
+    // Reformat Code (also the selection's: no separate shortcut).
+    formatDocument: { mod: true, alt: true, key: 'L' },
+    formatSelection: null,
   },
   'visual-studio': {
     // Feature search; ⌘Q quits an application on macOS, so ⇧⌘P stays there.
     commandPalette: { mod: true, key: 'Q', mac: F('P', { mod: true, shift: true }) },
-    quickOpen: { mod: true, key: 'T' }, // Go To All
+    searchEverywhere: { mod: true, key: 'T' }, // Go To All
+    quickOpen: { mod: true, shift: true, key: 'T' }, // Go To File
     newWorkspaceTab: { mod: true, shift: true, key: 'N' }, // New Project
     toggleSidebar: { mod: true, alt: true, key: 'L' }, // Solution Explorer
     togglePanel: { mod: true, alt: true, key: 'O' }, // Output
@@ -240,6 +252,7 @@ export const KEYMAPS: Record<KeymapId, ShortcutOverrides> = {
     shrinkSelection: { shift: true, alt: true, key: '-', code: 'Minus' },
     addNextOccurrence: { shift: true, alt: true, key: '.', code: 'Period' },
     selectAllOccurrences: { shift: true, alt: true, key: ';', code: 'Semicolon' },
+    formatDocument: { mod: true, key: 'K', chord: F('D', { mod: true }) },
   },
 };
 
@@ -274,7 +287,7 @@ export function strokeId(stroke: Stroke, mac: boolean): string {
     : stroke.mod || stroke.ctrl
       ? 'C'
       : '';
-  return `${mods}${stroke.alt ? 'A' : ''}${stroke.shift ? 'S' : ''}+${keyOf(stroke)}`;
+  return `${mods}${stroke.alt ? 'A' : ''}${stroke.shift ? 'S' : ''}${stroke.double ? '2' : ''}+${keyOf(stroke)}`;
 }
 
 /** Comparable form of a combination (its strokes). */

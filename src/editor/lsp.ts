@@ -269,6 +269,7 @@ export function detachDocument(model: monaco.editor.ITextModel) {
   if (!doc) return;
   docs.delete(model.uri.toString());
   lastTokens.delete(model.uri.toString());
+  lspDiagnostics.delete(model.uri.toString());
   cancelAnimationFrame(doc.frame);
   clearTimeout(doc.outlineTimer);
   doc.listeners.forEach((l) => l.dispose());
@@ -467,7 +468,11 @@ setEditorBridge({
 
 // --- Diagnostics and server events ----------------------------------------------------------
 
+/** Diagnostics of the attached documents as the server sent them, by model URI (code actions). */
+export const lspDiagnostics = new Map<string, LspDiagnostic[]>();
+
 function setMarkers(model: monaco.editor.ITextModel, diagnostics: LspDiagnostic[]) {
+  lspDiagnostics.set(model.uri.toString(), diagnostics);
   monaco.editor.setModelMarkers(
     model,
     'lsp',
@@ -531,11 +536,20 @@ backend.onLspEvent(onEvent);
 // --- Providers ----------------------------------------------------------------------------
 
 const registered = new Set<string>();
+/** Providers of other modules (code actions, formatting: issue #50), per language. */
+const languageHooks: ((language: string) => void)[] = [];
+
+/** Registers more providers for each language of the bridge (those already known too). */
+export function onLanguage(hook: (language: string) => void) {
+  languageHooks.push(hook);
+  registered.forEach(hook);
+}
 
 /** Registers the Monaco providers of a language (served by `server`), once. */
 function registerLanguage(language: string, server: string) {
   if (registered.has(language)) return;
   registered.add(language);
+  languageHooks.forEach((hook) => hook(language));
   const triggers = SERVERS[server];
 
   monaco.languages.registerCompletionItemProvider(language, {
