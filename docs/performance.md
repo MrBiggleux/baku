@@ -210,6 +210,64 @@ A full pass over the 20 000 files takes under 100 ms; a common term stops at the
 few tens of milliseconds. The UI debounces typing (300 ms) and cancels the previous search
 on each change, so a search never waits for the one before it.
 
+## Structured logs (issue #57)
+
+```bash
+cargo run --release -p baku-core --example logs                    # 1 000 000 JSON events
+cargo run --release -p baku-core --example logs -- 1000000 --serilog
+cargo run --release -p baku-core --example logs -- path/to/app.log
+npm run build && node scripts/bench-logs.mjs --preview             # UI, 1 000 000 rows
+```
+
+**Engine** (`examples/logs.rs`, `baku_core::logs`): a generated file of 1 000 000 events,
+in the console JSON format of ASP.NET Core (every event with its `State` and two scopes:
+`TraceId`, `RequestId`; an exception every 500 events; 535 MB) and in Serilog's console format
+(`[HH:mm:ss INF] Source: message`, multi-line exceptions; 1 006 000 lines, 147 MB). Best of
+three runs per filter, 4 vCPU Linux cloud VM, 2026-11-03:
+
+| Case                                               | JSON console (535 MB) | Serilog console (147 MB) |
+| -------------------------------------------------- | --------------------- | ------------------------ |
+| open: read, detect, decode, facts                  | 4.5 s                 | 1.5 s                    |
+| level: errors (2 000 kept)                         | 3.0 ms                | 2.0 ms                   |
+| level: warnings and errors (22 000 kept)           | 3.0 ms                | 2.1 ms                   |
+| category prefix (333 333 kept)                     | 4.8 ms                | 3.0 ms                   |
+| text, common (76 769 kept)                         | 96 ms                 | 68 ms                    |
+| text, rare (2 000 kept)                            | 71 ms                 | 45 ms                    |
+| text, no match                                     | 56 ms                 | 48 ms                    |
+| only this request (8 kept)                         | 1.4 ms                | 1.3 ms                   |
+| no filter                                          | 4.2 ms                | 3.8 ms                   |
+| rows: one block of 200 (scrolling)                 | 0.2 ms                | 0.1 ms                   |
+| stream: a batch of 2 000 lines (an Output channel) | 10.5 ms               | 3.4 ms                   |
+
+Level, category and request filters read the facts computed once per event (level, interned
+category and correlation id) and stay under 5 ms on a million events; the text filter runs the
+kit's `CompiledQuery` over every event and its values, in parallel, under 100 ms. The UI types
+the text filters with a 200 ms pause and a newer query cancels an older one. Opening is
+dominated by the decoding of the kit (JSON parsing of every line); it runs off the UI thread and
+the table appears when the document is read. Memory: the decoder keeps the text of every event
+and its column spans, plus 12 bytes of facts and 4 bytes of filtered view per event; peak
+resident memory of the example (one document of the file, plus its text read again for the
+stream case): 1.55 GB for the JSON file, 0.8 GB for the Serilog file, so a document costs about
+1.7 times its file for long JSON lines and about 3.5 times for short text lines (allocations
+per event in the decoder).
+
+**UI** (`scripts/bench-logs.mjs`, Playwright, headless Chromium, production build, demo mode,
+1440 × 900): the demo's `logs/generated/perf-1m.log`, 1 000 000 events made on demand by the
+demo engine, in the log viewer. The table is virtualised (`@tanstack/react-virtual`, 22 px rows:
+a 22 000 024 px scroll height, under the 33 554 432 px layout limit of Chromium and WebKit, so
+about 1.5 million rows at most in one view) and reads its rows by blocks of 200.
+
+| Measure (2026-11-03, 4 vCPU Linux cloud VM)                | Result                                |
+| ---------------------------------------------------------- | ------------------------------------- |
+| wheel scrolling (120 steps of 600 px, 16 ms apart), frames | p50 16.7 ms, p95 16.8 ms, max 16.8 ms |
+| long tasks while scrolling                                 | 0                                     |
+| End key → last rows drawn                                  | 27–30 ms                              |
+| jump to the middle (scroll bar) → rows drawn               | 23–28 ms                              |
+| open (double click → last rows drawn), demo engine         | 1.8–2.2 s                             |
+
+The open time of the demo is its own engine (it filters the generated events in the page); the
+application's is the engine row above.
+
 ## Editor (spike #13, ADR 0001)
 
 Keystroke-to-paint in Monaco with TextMate highlighting, on a generated 50 000-line C# file

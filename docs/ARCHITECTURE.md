@@ -46,6 +46,11 @@ crates/baku-core/src/tasks.rs    npm / pnpm / yarn scripts of the package.json f
                      tasks (`.baku/tasks.json`), `dotnet build | rebuild | clean` command line
 src-tauri/src/process.rs  process_* / tasks_* / dotnet_build commands, `baku://process` events
 src/store/output.ts  output channels per main tab (one per task, one for the builds)
+crates/baku-core/src/logs.rs  structured logs (#57): documents of events (kit's decoder, facts,
+                     filters, rows), followed files; loginu.rs: Loginu's executable
+src-tauri/src/logs.rs  logs_* and loginu_* commands, `baku://logs` events
+src/components/logs/ structured log view (lazy): filters, virtualised table, details, exceptions;
+                     src/lib/logs/ (stack frames, jump to source), src/store/logView.ts
 src/store/tasks.ts   tasks of each tab; src/store/build.ts: configuration, build, diagnostics
 src/components/{output,tasks,build}/  Output panel (<LogLines> of the kit), Tasks panel and
                      editor, Error List, build items of the status bar
@@ -499,7 +504,10 @@ commit. Fix it there, never in the submodule of Baku, then bump the submodule he
 
 Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `build_profiles`:
 `dotnet-build`, `tsc`, `npm`) in `baku-core::process`, and `<LogLines>` / `findLocations` of
-`@bestiaire/log-render` in the Output panel; `bestiaire-connectors` (with `bestiaire-net` and
+`@bestiaire/log-render` in the Output panel; for the structured logs (#57), `LineDecoder::feed` /
+`entries` / `retract_provisional` / `show_pending`, `builtin_profiles`, `detect_format_bytes`,
+`CompiledQuery` and `utf16_ranges` in `baku-core::logs`, `<SyntaxText>`, `levelTone`,
+`findLocations` and `BUILTIN_PROFILES` in `src/components/logs/`; `bestiaire-connectors` (with `bestiaire-net` and
 `bestiaire-secrets`) and `@bestiaire/connectors` for the built-in connector plugins (below).
 
 ## Integrations: Jira, Confluence, GitHub, webhooks (issues #49, #56)
@@ -665,6 +673,83 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
 - **Demo** (`lib/backend/demoProcess.ts`): `ng build` with a warning, `ng serve` that keeps
   running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
   error and two warnings located in real demo files.
+
+## Structured logs (issue #57)
+
+The output of a run, of a debug session or of a task, and log files, read by the kit's log engine
+(Loginu's, ADR 0004) as events with columns, shown by a lighter Loginu.
+
+- **Engine** (`baku_core::logs`): a `LogDocument` keeps every event of its source in the kit's
+  decoder (`feed` mode: the last multi-line event may still grow, a followed file's last line is
+  shown provisionally), plus three facts per event computed once, in parallel (rayon): common
+  level, category (interned: `logger` / `SourceContext` / `Category`) and correlation id
+  (interned). The correlation id is the first non-empty column named `TraceId`, `RequestId`,
+  `CorrelationId`, `x-correlation-id`, `reqId` or `OperationId` (also as `…:TraceId`, the
+  kit's `@tr` → `traceId`), else one written in the text by the console formats
+  (`=> SpanId:…, TraceId:…`, `RequestId:…`). The filtered view is a list of event indices;
+  new data only decodes and filters the events from the first that changed (`LogUpdate.from` is
+  the first filtered position to read again). Filters (`LogQuery`): shown levels (an event
+  without a level counts as INFO), category prefix (without case), text (the kit's
+  `CompiledQuery` over the event and all its values; matches of the message returned as UTF-16
+  ranges) and correlation id; evaluated by blocks of 64 K events in parallel, a newer query for
+  the same document cancels an older one between blocks (`cancelled`). Rows (`LogRow`): time
+  (as written, and in ms when the format has one), level, category, message without its
+  exception, exception (the `exception` column of JSON formats; else the next lines of a
+  multi-line event, or the lines of a message from the first that starts an exception or a
+  stack trace, the six-space indentation of the ASP.NET Core console removed), correlation id
+  and the other non-empty columns as properties (64 at most, values clipped at 4 000
+  characters). 2 000 rows per call at most.
+- **Sources**: an Output channel (`logs_create`, then `logs_append` with the text of its new
+  lines, one call after the other: the UI already holds the lines, decoded by the process
+  pipeline, and a channel is at most 50 000 lines); a log file of a root (`logs_open_file`,
+  `resolve_inside`): read at once by blocks of 4 MB, then followed by a thread that looks at
+  its size every 300 ms (`TAIL_EVERY`): appended bytes are decoded (`baku://logs` update), a
+  smaller file (truncated, rotated) is read again from its start (`reset`). **Decision**:
+  polling rather than the workspace watcher: logs often sit in ignored folders (`logs/`,
+  `bin/`), outside the workspace or on network shares, and a rotation replaces the file.
+  Documents belong to a main tab and are closed with it (`logs_close_tab`, ADR 0009) and when
+  Baku exits.
+- **Format**: chosen in the view's **Format** list (remembered per task key or file path), or
+  detected among the kit's `builtin_profiles` (CPU profiles and HAR left out): from the first
+  64 KB of a file; for a stream, again at each batch while its first 200 lines arrive (the
+  document is rebuilt from the sample when the format changes, `reset`). Up to eight leading
+  lines that no format recognises are skipped (`dotnet run` prints "Building…"). The kit
+  recognises the consoles of Microsoft.Extensions.Logging (`aspnetcore` simple,
+  `aspnetcore-systemd`, JSON with `State` and `Scopes` as properties), Serilog
+  (`serilog-console`, `serilog` file, CLEF), NLog, log4net, pino and winston (error objects)
+  and generic JSON lines; `aspnetcore-systemd`, `serilog-console`, the .NET JSON console's
+  scopes and pino's `err.stack` were added to the kit for this issue.
+- **UI** (`src/components/logs/`, its own chunk loaded by `React.lazy`): `LogView` (document
+  lifecycle, filters, Loginu), `LogTable` (`@tanstack/react-virtual` over the filtered count,
+  rows measured when expanded; rows read by blocks of 200 by `useLogRows`, adapted from
+  Loginu's `useRows`; memoised rows with stable props; keyboard: arrows, pages, Home / End,
+  Enter / Space / → / ← to expand, Menu key for the actions), `LogDetails` (message,
+  exception, properties, actions). Exceptions (`lib/logs/exception.ts`): frames (`at …`,
+  `File "…", line n`) with the last `file:line` location of the line, framework frames
+  (`System.`, `Microsoft.`, `node:`, `node_modules`…) folded by runs of two or more. **Jump to
+  source** (`lib/logs/source.ts`): a location inside the workspace or an attached folder
+  (`toWorkspacePath`), else the file of the same name (`findFiles`) whose path ends the most
+  like the printed one (a container's `/src/App/…`).
+- **Where**: the Output panel's **Structured view** button (per channel, remembered per task key
+  in `baku.logView`); the debug console's **Program output** tab (the session's `debug:<name>`
+  channel); `*.log`, `*.clef` and `*.ndjson` files in the editor area (`isLogPath`): the
+  viewer by default, **Logs | Text** in the tab bar (Monaco only loads the file in the text
+  mode; remembered per file).
+- **Loginu** (`baku_core::loginu`): found like the browsers: `LOGINU_PATH`, then
+  `%LOCALAPPDATA%\Loginu\loginu.exe` and `%ProgramFiles%\Loginu\` (Windows),
+  `Loginu.app` in `/Applications` or `~/Applications` (macOS), `loginu` on `PATH`, `/usr/bin`
+  or `~/.local/bin` (Linux; an AppImage has no fixed place: `LOGINU_PATH`). "Open in Loginu"
+  starts it detached with the file as its argument. **Limit**: Loginu does not read a path from
+  its command line yet (no `argv` handling, no `RunEvent::Opened`), so the UI also copies the
+  path to the clipboard and says so; the argument works as soon as Loginu reads it.
+- **Demo** (`lib/backend/demoLogs.ts`): a small decoder of the formats the demo writes (JSON
+  console of ASP.NET Core, CLEF, pino / winston lines, the simple console, Serilog's console
+  and file formats) with the same filters, rows and facets; the custom tasks "API (JSON console
+  logs)" and "API (Serilog console)" of Contoso.Shop (three requests, one failing with an
+  exception in `Order.AddLine`, TraceId and RequestId in the scopes); `logs/api-20261103.clef`
+  (followed: two events every 3 s; frames under `/src/…`, found again by their end) and
+  `logs/api-20261103.log`; `logs/generated/perf-1m.log` (ignored by Git), 1 000 000 events
+  made on demand, for the scrolling measure (docs/performance.md).
 
 ## Debugging (issues #42, #43)
 
@@ -1006,6 +1091,7 @@ shared packages).
 | `src/components/Modal.tsx`, `src/hooks/useModalSize.ts` (+ test)                                                                                 | Inkoi `d5ddf2a`, Loginu `d1cbe0a`, Gitsune `ae9906a`                                   | Focus trap from Inkoi; icon, `modal-body`, maximise and remembered size (`baku.modal.<key>`); translated labels; `aria-labelledby`                                                                                                                     |
 | `src/lib/confirm.ts` (+ test), `src/components/ConfirmHost.tsx`                                                                                  | Inkoi `d5ddf2a`                                                                        | Default cancel label translated                                                                                                                                                                                                                        |
 | `src/components/TooltipLayer.tsx`                                                                                                                | Loginu `d1cbe0a`                                                                       | Escape hides the tooltip; kept in the window horizontally                                                                                                                                                                                              |
+| `src/components/logs/useLogRows.ts`                                                                                                              | Loginu `6e6cf01` (`src/hooks/useRows.ts`)                                              | English comments; documents of `baku_core::logs` (string id, `logRows`); an imperative `invalidate(from)` instead of `dataVersion` / `invalidFrom`; cache cleared for another document                                                                 |
 | `src/store/toasts.ts`, `src/store/notifications.ts`, `src/lib/notifications.ts` (+ tests), `src/components/Toasts.tsx`, `NotificationCenter.tsx` | Gitsune `ae9906a`                                                                      | Generic (`source` instead of a repository, no Git progress events, no logs folder); relative times with `Intl`; no OS notifications                                                                                                                    |
 | `src/components/Splitter.tsx`                                                                                                                    | Gitsune `ae9906a`, Makeneko `08ae795`                                                  | Size and bounds passed as props (no layout store)                                                                                                                                                                                                      |
 | `src/components/ColumnResizer.tsx`                                                                                                               | Makeneko `08ae795`, Loginu `d1cbe0a` (fit to content)                                  | Width and saving passed as props; handle on the left or right edge; double click fits the content; keyboard ← → and Enter; `pointercancel`                                                                                                             |
