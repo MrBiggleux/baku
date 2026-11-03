@@ -34,11 +34,14 @@ function newestSource(dir) {
 }
 
 // A host published before its sources changed would answer "method not found" to a newer Baku.
+// The NuGet plugin (issue #35) is published with it, into `nuget/`.
 const dll = `${output}/Baku.WorkspaceHost.dll`;
+const plugin = `${output}/nuget/Baku.WorkspaceHost.NuGet.dll`;
 if (
   process.argv.includes('--if-missing') &&
   existsSync(dll) &&
-  statSync(dll).mtimeMs >= newestSource(source)
+  existsSync(plugin) &&
+  statSync(dll).mtimeMs >= Math.max(newestSource(source), newestSource(`${source}.NuGet`))
 )
   process.exit(0);
 
