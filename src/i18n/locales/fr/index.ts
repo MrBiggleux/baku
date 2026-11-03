@@ -8,6 +8,7 @@ import { dotnet } from './dotnet';
 import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
+import { groups } from './groups';
 import { help } from './help';
 import { logs } from './logs';
 import { nuget } from './nuget';
@@ -40,6 +41,7 @@ export const fr = {
   editor,
   errors,
   explorer,
+  groups,
   help,
   logs,
   nuget,

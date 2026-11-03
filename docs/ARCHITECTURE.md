@@ -379,6 +379,60 @@ next to an API) joins the workspace of a tab.
   (`demoDocumentSymbols`), the TypeScript ones their classes, interfaces, members, functions and
   constants (`tsSymbols`, whole declarations).
 
+### Editor groups, replace in files, restored editors (issue #71)
+
+![Two editor groups, a tab dragged to the second one](screenshots/split-editor-dark.png)
+
+- **Groups** (`src/store/editors.ts`, pure operations tested in `editors.test.ts`): each main tab
+  has `groups` (their tab paths, pinned first, and the active one), `activeGroup`, `split` (`row`:
+  side by side, `column`: stacked; one direction for all the groups) and `weights` (flex shares).
+  `docs` keeps every open document once with its flags (preview, dirty, pinned) and `active` is the
+  active group's document, so that the features reading "the open files" and "the current file"
+  did not change. `openDoc` opens in the active group, or activates the group that already shows
+  the file (as Rider and Visual Studio); `splitGroup`, `moveToGroup` (another group, or a new one
+  beside a group), `closeInGroup` (a document still shown elsewhere stays open; an empty group
+  closes), `setPinned`, `joinGroups`. `closeGroupDocuments` (`lib/editorActions.ts`) asks only
+  for the modified documents no other group shows.
+- **Views** (`EditorArea.tsx`): one `EditorGroupView` per group with its tab strip and its own
+  Monaco view (`createView`), resizable `Splitter`s between them (sizes measured by a
+  `ResizeObserver`), the commands of the tab acting on the active group's view. A document has one
+  model shared by the groups; each view keeps its own view state per document (a `WeakMap`),
+  `entry.viewState` being the last one of any view. The focused view publishes the status bar.
+  Tabs move by the tab menu, the palette, shortcuts of the presets (`splitEditor`,
+  `moveEditorToNextGroup` / `Previous`, `pinTab`; Rider leaves the moves and the pin unbound) and
+  pointer drag (`DragData` kind `editor`): onto a strip at the marked index, onto the middle of an
+  editor into its group, onto an edge into a new group on that side.
+- **Pinned tabs**: kept first in their group, never replaced by a preview, left by "close
+  others"; their close button is a pin that unpins.
+- **Restored editors** (`src/store/editorSession.ts`, `snapshot` / `restoredState` tested): the
+  groups, files, pinned tabs, active file and each file's Monaco view state (cursor, scroll,
+  folding, collected through `ViewStatePort`) are kept per workspace path in `localStorage`
+  (`baku.editorSession`, 30 workspaces), saved 600 ms after a change or a cursor move and on
+  `pagehide`. Once a tab's workspace is loaded and the window idle (`requestIdleCallback`), only
+  the store is restored; the editor chunk then loads as for a file opened by hand (ADR 0008:
+  nothing of Monaco on the start-up path), and `loadDocument` applies the saved view state
+  (`takeViewState`) when the document is first shown. Setting `restoreEditors`.
+- **Replace in files** (`crates/baku-core/src/replace.rs`, tested): `preview` recomputes the
+  matches of the search (the same matcher) in the files of the results, in parallel, on the
+  editor's text for loaded documents (`DocumentPort`, `src/store/documents.ts`) or the disk's,
+  with the replacement interpolated by `grep-matcher` (`$1`, `${name}`, `$0`; Baku adds `$&`, and
+  `\n` / `\t`, `\n` being the file's own line end) and a fingerprint of the text (FNV-1a);
+  `apply` writes a closed file only if its fingerprint is unchanged (`changed-on-disk`), through
+  `write_text` (its encoding and BOM kept, #63), and returns the edits that undo it. Commands
+  `search_replace_preview` / `search_replace_apply`; demo: `demoReplace.ts`. The UI
+  (`lib/replace.ts`, `lib/replaceActions.ts`) shows the rename's multi-file preview (#41) with one
+  checkbox per occurrence (`RenameFile.occurrences`), edits the loaded documents through their
+  models (one undo step each) and the others through the engine; "Undo" (toast, palette) takes
+  the whole operation back while nothing changed since.
+- **Language override** (`src/store/languageOverrides.ts`, `LanguageDialog.tsx`): a language
+  chosen per file (absolute path) or per extension, from the status bar or the palette, kept in
+  `localStorage` (`baku.languages`); the facade re-languages the open models at once (TextMate,
+  rules, language server detached and attached again). `.env` (`dotenv`) and PL/SQL (`plsql`)
+  are detected by name, with their grammars from `tm-grammars`.
+- **Minimap** (`minimap` setting: shown, side, size), and a **Settings** tab in search everywhere
+  (`lib/settingsIndex.ts`: every setting by its title and description keys, opened in its section
+  and scrolled to).
+
 ## .NET workspace host (sidecar)
 
 The explorer has two stages (ADR 0008, spec review §1.2). The Rust core parses `.sln`, `.slnx`

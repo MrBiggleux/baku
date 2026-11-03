@@ -137,6 +137,14 @@ export const LANGUAGES: readonly LanguageDef[] = [
   },
   { id: 'sql', name: 'SQL', scope: 'source.sql', family: 'sql', extensions: ['sql'] },
   {
+    // Oracle PL/SQL packages, procedures and triggers (issue #71).
+    id: 'plsql',
+    name: 'PL/SQL',
+    scope: 'source.plsql.oracle',
+    family: 'sql',
+    extensions: ['pls', 'plsql', 'pks', 'pkb', 'pck', 'pkg', 'prc', 'fnc', 'trg', 'tps', 'tpb'],
+  },
+  {
     id: 'powershell',
     name: 'PowerShell',
     scope: 'source.powershell',
@@ -166,6 +174,14 @@ export const LANGUAGES: readonly LanguageDef[] = [
     family: 'ini',
     extensions: ['ini', 'cfg', 'editorconfig', 'gitconfig', 'properties'],
     filenames: ['.editorconfig', '.gitconfig', '.npmrc'],
+  },
+  {
+    // `.env`, `.env.local`, `.env.production`… (issue #71; `.env.*` in `detectLanguage`).
+    id: 'dotenv',
+    name: 'dotenv',
+    scope: 'source.dotenv',
+    family: 'hash',
+    extensions: ['env'],
   },
   { id: 'toml', name: 'TOML', scope: 'source.toml', family: 'hash', extensions: ['toml'] },
   { id: 'http', name: 'HTTP', scope: 'source.http', family: 'hash', extensions: ['http', 'rest'] },
@@ -207,6 +223,8 @@ export function detectLanguage(path: string, firstLine = ''): LanguageDef {
   }
   // `Dockerfile.dev`, `api.Dockerfile`.
   if (name.startsWith('dockerfile.')) return languageById('dockerfile');
+  // `.env.local`, `.env.development`.
+  if (name.startsWith('.env.')) return languageById('dotenv');
   if (firstLine.startsWith('#!')) {
     // `#!/bin/bash`, `#!/usr/bin/env -S node --flag`: the program, after `env` and its options.
     const words = firstLine.slice(2).trim().split(/\s+/);
@@ -239,6 +257,8 @@ const FENCE_ALIASES: Record<string, string> = {
   xaml: 'xml',
   svg: 'xml',
   json5: 'jsonc',
+  env: 'dotenv',
+  'pl/sql': 'plsql',
 };
 
 /**

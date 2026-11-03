@@ -157,6 +157,12 @@ export const SHORTCUTS = {
   searchEverywhere: { key: 'Shift', double: true },
   // Show whitespace (issue #63): Visual Studio's Ctrl+R Ctrl+W (VS Code has no default key).
   toggleWhitespace: { mod: true, key: 'R', chord: { mod: true, key: 'W' } },
+  // Replace in files and editor groups (issue #71): VS Code's keys.
+  replaceInFiles: { mod: true, shift: true, key: 'H' },
+  splitEditor: { mod: true, key: '\\', code: 'Backslash' },
+  moveEditorToNextGroup: { mod: true, alt: true, key: 'ArrowRight' },
+  moveEditorToPreviousGroup: { mod: true, alt: true, key: 'ArrowLeft' },
+  pinTab: { mod: true, key: 'K', chord: { shift: true, key: 'Enter' } },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

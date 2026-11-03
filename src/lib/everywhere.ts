@@ -25,6 +25,7 @@ export const ALL_SECTIONS: { tab: Exclude<EverywhereTab, 'all' | 'text'>; limit:
   { tab: 'files', limit: 8 },
   { tab: 'symbols', limit: 6 },
   { tab: 'actions', limit: 5 },
+  { tab: 'settings', limit: 4 },
 ];
 
 const recentKey = (item: { kind: string; key: string }) => `${item.kind}\n${item.key}`;
@@ -61,12 +62,13 @@ export function recentMatches(
 
 /** Kinds of items each tab shows. */
 export const TAB_KINDS: Record<EverywhereTab, ReadonlySet<RecentItem['kind']>> = {
-  all: new Set(['file', 'symbol', 'action']),
+  all: new Set(['file', 'symbol', 'action', 'setting']),
   files: new Set(['file']),
   types: new Set(['symbol']),
   symbols: new Set(['symbol']),
   actions: new Set(['action']),
   text: new Set(['text']),
+  settings: new Set(['setting']),
 };
 
 /** One line found by the text search. */

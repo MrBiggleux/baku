@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { sr as ai } from './ai';
+import { sr as groups } from './editorGroups';
 import { sr as integrations } from './integrations';
 import { sr as logs } from './logs';
 import { sr as logSources } from './logSources';
@@ -246,9 +247,19 @@ export const sr: HelpContent = {
             '**Strelica desno** širi fajl, **strelica levo** ga skuplja ili se vraća na fajl; **Enter** otvara rezultat.',
           ],
         },
+        { type: 'h', text: 'Zamena u fajlovima' },
+        {
+          type: 'list',
+          items: [
+            '{key:replaceInFiles}, ili strelica levo od polja, prikazuje polje **Zameni**; **Enter** ili dugme **Zameni sve…** otvara pregled.',
+            'Sa regularnim izrazom, `$1`, `$2`… vraćaju grupe, `$0` ceo pronađeni tekst, `\\n` pravi novi red (onaj iz fajla).',
+            'Pregled prikazuje svaku zamenu, fajl po fajl: isključite fajl ili jednu pojavu da je ostavite.',
+            'Otvoreni fajlovi se menjaju u editoru (mogu se poništiti, treba ih sačuvati); ostali se upisuju na disk u svom kodiranju i svojim krajevima redova, osim ako su se promenili posle pregleda.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'Dok uređivač ne stigne, otvaranje rezultata bira njegov fajl u [Pregledaču](#explorer). Zamena u fajlovima dolazi zatim.',
+          text: '**Poništi** u obaveštenju, ili **Poništi poslednju zamenu u fajlovima** u paleti, vraća celu zamenu, dok god se fajlovi u međuvremenu nisu promenili.',
         },
       ],
     },
@@ -419,7 +430,7 @@ export const sr: HelpContent = {
             '**Sačuvaj**: {key:save}; tačka na kartici označava izmenjen fajl.',
             '**Zatvori** karticu: {key:closeTab}, krstić ili srednji klik; Baku traži potvrdu za izmenjen fajl.',
             '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve, kopiraj putanju.',
-            'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, JSON, XML (projekti), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, .http fajlovi.',
+            'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, JSON, XML (projekti), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http i .env fajlovi; jezik fajla se menja iz statusne trake ([grupe editora](#groups)).',
             'Veoma veliki fajl se otvara samo za čitanje, bez isticanja, da bi ostao brz.',
           ],
         },
@@ -435,7 +446,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Pretraži svuda' },
         {
           type: 'p',
-          text: '**Pretraži svuda** ({key:searchEverywhere}) pronalazi bilo šta u radnom prostoru iz jednog polja, kao u Rideru, u karticama **Sve**, **Fajlovi**, **Tipovi**, **Simboli**, **Radnje** i **Tekst**; **Tab** prelazi na sledeću karticu.',
+          text: '**Pretraži svuda** ({key:searchEverywhere}) pronalazi bilo šta u radnom prostoru iz jednog polja, kao u Rideru, u karticama **Sve**, **Fajlovi**, **Tipovi**, **Simboli**, **Radnje**, **Tekst** i **Podešavanja**; **Tab** prelazi na sledeću karticu.',
         },
         {
           type: 'list',
@@ -1042,6 +1053,7 @@ export const sr: HelpContent = {
       ],
     },
     integrations,
+    groups,
     patterns,
     whitespace,
     notifications,

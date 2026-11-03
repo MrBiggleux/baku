@@ -29,6 +29,7 @@ export const errors: Messages['errors'] = {
   'already-exists': '„{subject}” već postoji.',
   'invalid-name': 'Sistem odbija ime: „{subject}”.',
   'into-itself': 'Fascikla ne može ići u samu sebe: {subject}.',
+  'changed-on-disk': 'Fajl se promenio posle pregleda: {subject}.',
   'trash-failed': 'Sistemska kanta za otpatke nije dostupna ({subject}).',
   'dotnet-sdk-missing': '.NET SDK nije pronađen ({subject}).',
   'dotnet-host-missing': 'Bakuov .NET host nije pronađen: {subject}.',
@@ -74,6 +75,7 @@ export const errors: Messages['errors'] = {
     'already-exists': 'Fajl ili fascikla tog imena već postoji.',
     'invalid-name': 'Sistem odbija ime.',
     'into-itself': 'Fascikla ne može ići u samu sebe.',
+    'changed-on-disk': 'Fajl se promenio posle pregleda.',
     'trash-failed': 'Sistemska kanta za otpatke nije dostupna.',
     'dotnet-sdk-missing':
       '.NET SDK nije pronađen: instalirajte .NET 8 SDK ili noviji za MSBuild evaluaciju.',

@@ -105,6 +105,8 @@ pub fn run() {
             terminal::terminal_kill_tab,
             search::search_start,
             search::search_cancel,
+            search::search_replace_preview,
+            search::search_replace_apply,
             commands::files_read,
             commands::files_write,
             // File operations of the explorer (issue #31).

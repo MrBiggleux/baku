@@ -108,7 +108,7 @@ pub struct SearchStats {
 
 /// Matcher of the options: literal or regex, case, whole word. An invalid pattern is an
 /// `invalid-pattern` error whose detail is the message of the regex engine.
-fn matcher(options: &SearchOptions) -> Result<RegexMatcher, Error> {
+pub(crate) fn matcher(options: &SearchOptions) -> Result<RegexMatcher, Error> {
     RegexMatcherBuilder::new()
         .case_insensitive(!options.case_sensitive)
         .word(options.whole_word)
@@ -125,7 +125,7 @@ fn matcher(options: &SearchOptions) -> Result<RegexMatcher, Error> {
 }
 
 /// Number of UTF-16 code units of a text (JavaScript string length).
-fn utf16_len(text: &str) -> usize {
+pub(crate) fn utf16_len(text: &str) -> usize {
     text.chars().map(char::len_utf16).sum()
 }
 

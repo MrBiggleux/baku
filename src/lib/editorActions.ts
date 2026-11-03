@@ -42,3 +42,32 @@ export async function closeDocuments(tabId: string, paths: readonly string[]): P
   close(tabId, paths);
   return true;
 }
+
+/**
+ * Closes tabs of one editor group (issue #71); asks first for the modified documents that no
+ * other group shows (closing them loses their changes). Returns false when the user cancels.
+ */
+export async function closeGroupDocuments(
+  tabId: string,
+  groupId: string,
+  paths: readonly string[],
+): Promise<boolean> {
+  const state = useEditors.getState().of(tabId);
+  const elsewhere = new Set(state.groups.filter((g) => g.id !== groupId).flatMap((g) => g.paths));
+  const leaving = paths.filter((p) => !elsewhere.has(p));
+  const dirty = state.docs.filter((d) => d.dirty && leaving.includes(d.path));
+  if (dirty.length) {
+    const ok = await askConfirm({
+      title: t('editor.confirmClose.title'),
+      message:
+        dirty.length === 1
+          ? t('editor.confirmClose.single', { name: fileName(dirty[0].path) })
+          : t('editor.confirmClose.many', { count: dirty.length }),
+      confirmLabel: t('editor.confirmClose.confirm'),
+      danger: true,
+    });
+    if (!ok) return false;
+  }
+  useEditors.getState().closeInGroup(tabId, groupId, paths);
+  return true;
+}
