@@ -133,11 +133,17 @@ pub async fn files_read(
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
 
-/// Saves a text file of the workspace (atomic write, encoding of the existing file kept).
+/// Saves a text file of the workspace (atomic write; encoding of the existing file kept, or the
+/// one given: "Save with encoding" and `.editorconfig` `charset`, issue #63).
 #[tauri::command]
-pub async fn files_write(root: String, path: String, text: String) -> Result<(), baku_core::Error> {
+pub async fn files_write(
+    root: String,
+    path: String,
+    text: String,
+    encoding: Option<baku_core::files::Encoding>,
+) -> Result<(), baku_core::Error> {
     tauri::async_runtime::spawn_blocking(move || {
-        baku_core::files::write_text(std::path::Path::new(&root), &path, &text)
+        baku_core::files::write_text_as(std::path::Path::new(&root), &path, &text, encoding)
     })
     .await
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
