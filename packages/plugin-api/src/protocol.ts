@@ -1,0 +1,193 @@
+// Messages between Baku (the host, in the window) and a plugin's Web Worker. Both sides send
+// requests with an id (answered once, possibly with a coded error), notifications without one,
+// and can cancel a request they sent. The first message of the worker is `ready` (version
+// handshake); the host then sends `activate`. While active, the host pings the worker: a worker
+// that stops answering is considered hung and stopped.
+import type {
+  CommentThread,
+  Decoration,
+  EventMap,
+  EventName,
+  Finding,
+  FindingsBatch,
+  StatusItem,
+  ViewData,
+} from './data';
+
+/** Version of the message protocol (not of the API): both sides must speak the same one. */
+export const PROTOCOL = 1;
+
+/** Version of the plugin API (semver): a plugin asks for a range in `engines.api`. */
+export const API_VERSION = '1.0.0';
+
+/** Coded error, as Baku's engine errors: `code`, what it is about, technical detail. */
+export interface PluginError {
+  code: string;
+  subject?: string;
+  detail?: string;
+}
+
+/** Messages of the worker. */
+export type WorkerMessage =
+  | { t: 'ready'; protocol: number; api: string; defined: boolean; pluginApi?: string }
+  | { t: 'req'; id: number; method: string; params: unknown }
+  | { t: 'note'; method: string; params: unknown }
+  | { t: 'res'; id: number; ok: true; result: unknown }
+  | { t: 'res'; id: number; ok: false; error: PluginError }
+  | { t: 'cancel'; id: number }
+  | { t: 'pong'; n: number };
+
+/** Messages of the host. */
+export type HostMessage =
+  | { t: 'req'; id: number; method: string; params: unknown }
+  | { t: 'note'; method: string; params: unknown }
+  | { t: 'res'; id: number; ok: true; result: unknown }
+  | { t: 'res'; id: number; ok: false; error: PluginError }
+  | { t: 'cancel'; id: number }
+  | { t: 'ping'; n: number };
+
+export interface HttpRequest {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
+  url: string;
+  /**
+   * Header values may hold `{secret:<name>}`: the core puts the secret there, so that the token
+   * never reaches the worker (`Authorization: Bearer {secret:token}`).
+   */
+  headers?: Record<string, string>;
+  body?: string;
+  /** Default 30 s, at most 120 s. */
+  timeoutMs?: number;
+}
+
+export interface HttpResponse {
+  status: number;
+  headers: Record<string, string>;
+  /** As text (at most 16 MiB). */
+  body: string;
+}
+
+export interface DeviceFlowRequest {
+  /** OAuth 2.0 device authorisation endpoint (RFC 8628), a host of `permissions.network`. */
+  deviceUrl: string;
+  /** Token endpoint, a host of `permissions.network`. */
+  tokenUrl: string;
+  clientId: string;
+  scope?: string;
+  /** Keychain entry where the core keeps the access token (one of `permissions.secrets`). */
+  secret: string;
+}
+
+export interface ProcessRequest {
+  /** A program of `permissions.processes`, by name. */
+  program: string;
+  args?: string[];
+  /** Relative to the workspace root (default: the root); `${cache}` for the plugin's cache. */
+  cwd?: string;
+  env?: Record<string, string>;
+  /** Environment variables taken from the plugin's keychain entries: `{ SONAR_TOKEN: 'token' }`. */
+  secretEnv?: Record<string, string>;
+  /** Output profile of Baku (`dotnet-build`, `tsc`, `npm`) for the Output panel. */
+  profile?: string;
+  /** Output channel of the plugin (`outputChannels`); default: the first one. */
+  channel?: string;
+  /** Title of the run in the Output panel. */
+  label?: string;
+  /** Keep the output text in the result (at most 4 MiB). */
+  capture?: boolean;
+}
+
+export interface ProcessResult {
+  exitCode: number | null;
+  killed: boolean;
+  durationMs: number;
+  output?: string;
+}
+
+export interface WorkspaceInfo {
+  name: string;
+  kind: string;
+  /** Absolute root folder (with the `workspace` permission). */
+  root: string | null;
+  /** Absolute cache folder of the plugin for this workspace (databases, reports). */
+  cacheDir: string;
+}
+
+/** Requests of the worker to the host (`method` → params, result). */
+export interface HostMethods {
+  'window.showMessage': {
+    params: { level: 'info' | 'success' | 'warning' | 'error'; text: string; detail?: string };
+    result: void;
+  };
+  'window.openUrl': { params: { url: string }; result: boolean };
+  'window.confirm': {
+    params: { title: string; message?: string; confirmLabel: string };
+    result: boolean;
+  };
+  'output.append': { params: { channel?: string; lines: string[] }; result: void };
+  'output.clear': { params: { channel?: string }; result: void };
+  'output.show': { params: { channel?: string }; result: void };
+  'status.set': { params: { id: string; item: StatusItem | null }; result: void };
+  'secrets.has': { params: { name: string }; result: boolean };
+  'secrets.set': { params: { name: string; value: string }; result: void };
+  'secrets.delete': { params: { name: string }; result: void };
+  'network.fetch': { params: HttpRequest; result: HttpResponse };
+  'auth.deviceFlow': { params: DeviceFlowRequest; result: boolean };
+  'processes.run': { params: ProcessRequest; result: ProcessResult };
+  'native.request': { params: { method: string; params?: unknown }; result: unknown };
+  'native.notify': { params: { method: string; params?: unknown }; result: void };
+  'services.call': {
+    params: { service: string; method: string; params?: unknown };
+    result: unknown;
+  };
+  'workspace.current': { params: void; result: WorkspaceInfo | null };
+  'workspace.readFile': {
+    params: { path: string; area?: 'workspace' | 'cache' };
+    result: string;
+  };
+  'workspace.writeFile': {
+    params: { path: string; text: string; area?: 'workspace' | 'cache' };
+    result: void;
+  };
+  'workspace.listFiles': {
+    params: { dir: string };
+    result: { name: string; path: string; isDir: boolean }[];
+  };
+  'findings.set': { params: { collection: string } & FindingsBatch; result: void };
+  'findings.clear': { params: { collection: string }; result: void };
+  'views.refresh': { params: { view: string }; result: void };
+  'editor.decorations': { params: { key: string; decorations: Decoration[] }; result: void };
+  'editor.commentThreads': { params: { threads: CommentThread[] }; result: void };
+  'events.subscribe': { params: { names: EventName[] }; result: void };
+}
+export type HostMethod = keyof HostMethods;
+
+/** Requests of the host to the worker. */
+export interface PluginMethods {
+  activate: { params: { reason: string }; result: void };
+  deactivate: { params: void; result: void };
+  'command.run': { params: { command: string; args?: unknown }; result: unknown };
+  'view.data': { params: { view: string; parent?: string }; result: ViewData };
+  'view.detail': { params: { view: string; item: string }; result: string | null };
+  'view.action': { params: { view: string; item: string; action: string }; result: void };
+  'editor.hover': {
+    params: { pattern: string; match: string; path: string; line: number };
+    result: string | null;
+  };
+  'editor.link': {
+    params: { pattern: string; match: string };
+    result: { url?: string; command?: string; args?: unknown } | null;
+  };
+  'comments.reply': { params: { thread: string; text: string }; result: void };
+  'findings.action': {
+    params: { action: string; collection: string; finding: Finding };
+    result: void;
+  };
+}
+export type PluginMethod = keyof PluginMethods;
+
+/** Notifications of the host to the worker. */
+export interface PluginNotifications {
+  event: { name: EventName; data: EventMap[EventName] };
+  'settings.changed': { values: Record<string, unknown> };
+  'native.notification': { method: string; params: unknown };
+}

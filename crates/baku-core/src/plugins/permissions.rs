@@ -1,0 +1,445 @@
+//! Permissions of a plugin (ADR 0010): declared in its manifest, approved by the user when it is
+//! enabled, approved again when an update asks for more, and checked here for every request the
+//! plugin makes through the core (processes, network hosts, workspace, keychain, services).
+//!
+//! Nothing is implicit. A plugin reaches the network, starts a program or reads a secret only
+//! through a Tauri command that calls one of these checks with the plugin's id: the worker has
+//! no `fetch` nor `invoke` of its own (docs/plugins.md, "Limits").
+
+use std::collections::BTreeMap;
+
+use reqwest::Url;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::manifest::{is_local_id, Contributions, SettingType};
+use crate::{Error, ErrorCode};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WorkspaceAccess {
+    Read,
+    /// Reading and writing.
+    Write,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Permissions {
+    /// Programs, by name (`codeql`), or `setting:<key>` for a path the user typed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub processes: Vec<String>,
+    /// Hosts (`api.github.com`, `*.atlassian.net`, `host:8443`), or `setting:<key>` for the
+    /// host of a URL the user typed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub network: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<WorkspaceAccess>,
+    /// Keychain entries of the plugin's own namespace (`plugin:<id>:<name>`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<String>,
+    /// Core services (`sarif`, and the kit's connectors for built-in plugins).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub services: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub findings: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub decorations: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
+}
+
+fn denied(subject: impl Into<String>, permission: &str) -> Error {
+    Error::new(ErrorCode::PluginDenied)
+        .subject(subject)
+        .detail(permission)
+}
+
+fn invalid(subject: &str, detail: impl std::fmt::Display) -> Error {
+    Error::new(ErrorCode::PluginInvalid)
+        .subject(subject)
+        .detail(detail)
+}
+
+/// Keychain key of a plugin's secret: `plugin:<id>:<name>` (never another plugin's, never Baku's).
+pub fn secret_key(plugin: &str, name: &str) -> String {
+    format!("plugin:{plugin}:{name}")
+}
+
+/// A secret name: `[a-z0-9][a-z0-9._-]{0,63}`.
+pub fn is_secret_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-'))
+}
+
+/// A program name without a path: `codeql`, `dotnet-sonarscanner`, `sonar-scanner`.
+fn is_program_name(name: &str) -> bool {
+    name.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+}
+
+/// `host`, `*.host` or `host:port`, lower case.
+fn is_host_pattern(entry: &str) -> bool {
+    let (host, port) = match entry.rsplit_once(':') {
+        Some((host, port)) => (host, Some(port)),
+        None => (entry, None),
+    };
+    let host = host.strip_prefix("*.").unwrap_or(host);
+    port.is_none_or(|p| p.parse::<u16>().is_ok())
+        && !host.is_empty()
+        && host.split('.').all(|label| {
+            !label.is_empty()
+                && label
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        })
+}
+
+/// What a granted host allows besides the request itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HostGrant {
+    /// The host is one the user typed (a setting): it may be on the local network (a SonarQube
+    /// or Jira Data Center server), and plain `http` is accepted. Declared hosts are reached on
+    /// the public internet only, in `https`.
+    pub local_network: bool,
+}
+
+impl Permissions {
+    /// Rules of the entries; settings named by `setting:<key>` must exist with a text type.
+    pub fn validate(&self, contributes: &Contributions) -> Result<(), Error> {
+        let text_setting = |key: &str| {
+            contributes
+                .settings
+                .iter()
+                .any(|s| s.key == key && matches!(s.kind, SettingType::String | SettingType::Url))
+        };
+        for program in &self.processes {
+            let ok = match program.strip_prefix("setting:") {
+                Some(key) => text_setting(key),
+                None => is_program_name(program),
+            };
+            if !ok {
+                return Err(invalid("permissions.processes", program));
+            }
+        }
+        for host in &self.network {
+            let ok = match host.strip_prefix("setting:") {
+                Some(key) => text_setting(key),
+                None => is_host_pattern(host),
+            };
+            if !ok {
+                return Err(invalid("permissions.network", host));
+            }
+        }
+        for name in &self.secrets {
+            if !is_secret_name(name) {
+                return Err(invalid("permissions.secrets", name));
+            }
+        }
+        for service in &self.services {
+            if !is_local_id(service) {
+                return Err(invalid("permissions.services", service));
+            }
+        }
+        // A secret setting is a keychain entry: it must be one of the plugin's secrets.
+        for setting in &contributes.settings {
+            if setting.kind == SettingType::Secret && !self.secrets.contains(&setting.key) {
+                return Err(invalid(
+                    &format!("settings.{}", setting.key),
+                    "a secret setting needs its key in `permissions.secrets`",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Everything `requested` asks for was granted by these (approved) permissions.
+    pub fn covers(&self, requested: &Permissions) -> bool {
+        let all = |granted: &[String], asked: &[String]| asked.iter().all(|a| granted.contains(a));
+        all(&self.processes, &requested.processes)
+            && all(&self.network, &requested.network)
+            && all(&self.secrets, &requested.secrets)
+            && all(&self.services, &requested.services)
+            && requested.workspace <= self.workspace
+            && (!requested.findings || self.findings)
+            && (!requested.decorations || self.decorations)
+    }
+
+    /// The program may be started: one of the names (`codeql` = `codeql.exe` = `CodeQL.cmd` on
+    /// Windows), or exactly the path the user typed in a `setting:<key>` entry.
+    pub fn allows_program(&self, program: &str, settings: &BTreeMap<String, Value>) -> bool {
+        let named = is_program_name(program);
+        let stem = |name: &str| {
+            let lower = name.to_ascii_lowercase();
+            for ext in [".exe", ".cmd", ".bat", ".com"] {
+                if let Some(stem) = lower.strip_suffix(ext) {
+                    return stem.to_owned();
+                }
+            }
+            lower
+        };
+        self.processes
+            .iter()
+            .any(|entry| match entry.strip_prefix("setting:") {
+                Some(key) => settings
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| !path.trim().is_empty() && path == program),
+                None => {
+                    named
+                        && if cfg!(windows) {
+                            stem(entry) == stem(program)
+                        } else {
+                            entry == program
+                        }
+                }
+            })
+    }
+
+    /// Checks a program; `plugin-denied` otherwise.
+    pub fn check_program(
+        &self,
+        program: &str,
+        settings: &BTreeMap<String, Value>,
+    ) -> Result<(), Error> {
+        if self.allows_program(program, settings) {
+            Ok(())
+        } else {
+            Err(denied(program, "processes"))
+        }
+    }
+
+    /// Checks the address of a request: `https` to a declared host (sub-domains for `*.`; the
+    /// default port unless the entry names one), or a host the user typed in a setting (any
+    /// port, `http` accepted).
+    pub fn check_url(
+        &self,
+        url: &str,
+        settings: &BTreeMap<String, Value>,
+    ) -> Result<HostGrant, Error> {
+        let parsed = Url::parse(url).map_err(|e| {
+            Error::new(ErrorCode::PluginDenied)
+                .subject(url)
+                .detail(format!("network: {e}"))
+        })?;
+        let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+        let scheme = parsed.scheme();
+        if !matches!(scheme, "https" | "http") || host.is_empty() {
+            return Err(denied(url, "network"));
+        }
+        let port = parsed.port_or_known_default();
+        for entry in &self.network {
+            if let Some(key) = entry.strip_prefix("setting:") {
+                let Some(typed) = settings
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .and_then(|v| Url::parse(v.trim()).ok())
+                else {
+                    continue;
+                };
+                if typed.host_str().map(str::to_ascii_lowercase).as_deref() == Some(host.as_str())
+                    && typed.port_or_known_default() == port
+                {
+                    return Ok(HostGrant {
+                        local_network: true,
+                    });
+                }
+                continue;
+            }
+            if scheme != "https" {
+                continue;
+            }
+            let (pattern, wanted_port) = match entry.rsplit_once(':') {
+                Some((pattern, port)) => (pattern, port.parse::<u16>().ok()),
+                None => (entry.as_str(), Some(443)),
+            };
+            let matches = match pattern.strip_prefix("*.") {
+                Some(domain) => host.ends_with(&format!(".{domain}")),
+                None => host == pattern,
+            };
+            if matches && wanted_port == port {
+                return Ok(HostGrant {
+                    local_network: false,
+                });
+            }
+        }
+        Err(denied(host, "network"))
+    }
+
+    /// Keychain key of one of the plugin's secrets.
+    pub fn check_secret(&self, plugin: &str, name: &str) -> Result<String, Error> {
+        if is_secret_name(name) && self.secrets.iter().any(|s| s == name) {
+            Ok(secret_key(plugin, name))
+        } else {
+            Err(denied(name, "secrets"))
+        }
+    }
+
+    pub fn check_workspace(&self, write: bool) -> Result<(), Error> {
+        let needed = if write {
+            WorkspaceAccess::Write
+        } else {
+            WorkspaceAccess::Read
+        };
+        if self.workspace >= Some(needed) {
+            Ok(())
+        } else {
+            Err(denied(if write { "write" } else { "read" }, "workspace"))
+        }
+    }
+
+    pub fn check_service(&self, service: &str) -> Result<(), Error> {
+        if self.services.iter().any(|s| s == service) {
+            Ok(())
+        } else {
+            Err(denied(service, "services"))
+        }
+    }
+
+    pub fn check_findings(&self) -> Result<(), Error> {
+        if self.findings {
+            Ok(())
+        } else {
+            Err(denied("findings", "findings"))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn permissions() -> Permissions {
+        Permissions {
+            processes: vec!["codeql".into(), "setting:cli".into()],
+            network: vec![
+                "api.github.com".into(),
+                "*.atlassian.net".into(),
+                "sonar.example.com:9000".into(),
+                "setting:server".into(),
+            ],
+            workspace: Some(WorkspaceAccess::Read),
+            secrets: vec!["token".into()],
+            services: vec!["sarif".into()],
+            findings: true,
+            decorations: false,
+        }
+    }
+
+    fn settings() -> BTreeMap<String, Value> {
+        let mut settings = BTreeMap::new();
+        settings.insert("server".into(), json!("http://sonar.lan:9000/"));
+        settings.insert("cli".into(), json!("/opt/codeql/codeql"));
+        settings
+    }
+
+    #[test]
+    fn hosts_are_declared_or_typed_by_the_user() {
+        let p = permissions();
+        let s = settings();
+        let ok = |url: &str| p.check_url(url, &s);
+        assert_eq!(
+            ok("https://api.github.com/repos").unwrap(),
+            HostGrant {
+                local_network: false
+            }
+        );
+        assert!(ok("https://acme.atlassian.net/rest").is_ok());
+        assert!(ok("https://a.b.atlassian.net/").is_ok());
+        // The domain itself is not one of its sub-domains.
+        assert!(ok("https://atlassian.net/").is_err());
+        // Declared hosts: https only, default port unless named.
+        assert!(ok("http://api.github.com/").is_err());
+        assert!(ok("https://api.github.com:8443/").is_err());
+        assert!(ok("https://sonar.example.com:9000/").is_ok());
+        assert!(ok("https://sonar.example.com/").is_err());
+        // Look-alike hosts.
+        assert!(ok("https://api.github.com.evil.dev/").is_err());
+        assert!(ok("https://evilatlassian.net/").is_err());
+        // The server typed in a setting: http and the local network allowed, same port only.
+        assert_eq!(
+            ok("http://sonar.lan:9000/api/issues").unwrap(),
+            HostGrant {
+                local_network: true
+            }
+        );
+        assert!(ok("http://sonar.lan:9001/").is_err());
+        // Other schemes never.
+        assert!(ok("file:///etc/passwd").is_err());
+        let error = ok("https://example.org/").unwrap_err();
+        assert_eq!(error.code, ErrorCode::PluginDenied);
+        assert_eq!(error.subject.as_deref(), Some("example.org"));
+        // Without the setting, its entry grants nothing.
+        assert!(p
+            .check_url("http://sonar.lan:9000/", &BTreeMap::new())
+            .is_err());
+    }
+
+    #[test]
+    fn programs_by_name_or_the_path_the_user_typed() {
+        let p = permissions();
+        let s = settings();
+        assert!(p.check_program("codeql", &s).is_ok());
+        assert!(p.check_program("/opt/codeql/codeql", &s).is_ok());
+        assert!(p.check_program("/usr/bin/codeql", &s).is_err());
+        assert!(p.check_program("sh", &s).is_err());
+        assert!(p.check_program("../codeql", &s).is_err());
+        assert_eq!(
+            p.check_program("bash", &s).unwrap_err().code,
+            ErrorCode::PluginDenied
+        );
+    }
+
+    #[test]
+    fn secrets_live_in_the_plugin_namespace() {
+        let p = permissions();
+        assert_eq!(
+            p.check_secret("acme.lint", "token").unwrap(),
+            "plugin:acme.lint:token"
+        );
+        assert!(p.check_secret("acme.lint", "other").is_err());
+        assert!(p.check_secret("acme.lint", "../token").is_err());
+    }
+
+    #[test]
+    fn workspace_services_and_findings() {
+        let p = permissions();
+        assert!(p.check_workspace(false).is_ok());
+        assert!(p.check_workspace(true).is_err());
+        assert!(p.check_service("sarif").is_ok());
+        assert!(p.check_service("jira").is_err());
+        assert!(p.check_findings().is_ok());
+        assert!(Permissions::default().check_findings().is_err());
+    }
+
+    #[test]
+    fn an_update_asking_for_more_is_not_covered() {
+        let approved = permissions();
+        let mut requested = permissions();
+        assert!(approved.covers(&requested));
+        requested.network.push("evil.dev".into());
+        assert!(!approved.covers(&requested));
+        let mut requested = permissions();
+        requested.workspace = Some(WorkspaceAccess::Write);
+        assert!(!approved.covers(&requested));
+        let mut requested = permissions();
+        requested.decorations = true;
+        assert!(!approved.covers(&requested));
+        // Asking for less stays covered.
+        assert!(approved.covers(&Permissions::default()));
+    }
+}

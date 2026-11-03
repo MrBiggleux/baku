@@ -37,3 +37,6 @@ semver = "1"
 sha2 = "0.10"
 base64 = "0.22"
 minisign-verify = "0.2"
+# Plugins (plugins.rs, ADR 0010): HTTP client of the kit (SSRF protection) and the keychain.
+bestiaire-net.workspace = true
+bestiaire-secrets.workspace = true

@@ -1,0 +1,147 @@
+// What a plugin sees: the `baku` object given to `activate`, and `definePlugin`. Implemented in
+// the worker by `bootWorker` (worker.ts) over the messages of protocol.ts.
+import type {
+  CommentThread,
+  Decoration,
+  EventMap,
+  EventName,
+  Finding,
+  FindingsBatch,
+  StatusItem,
+  ViewData,
+} from './data';
+import type {
+  DeviceFlowRequest,
+  HttpRequest,
+  HttpResponse,
+  ProcessRequest,
+  ProcessResult,
+  WorkspaceInfo,
+} from './protocol';
+
+export interface Disposable {
+  dispose(): void;
+}
+
+/** Cancellation of a request, in both directions (Baku cancels a hover; a plugin a fetch). */
+export interface CancellationToken {
+  readonly cancelled: boolean;
+  onCancelled(listener: () => void): Disposable;
+}
+
+export interface CancellationSource {
+  readonly token: CancellationToken;
+  cancel(): void;
+}
+
+export interface ViewProvider {
+  data(parent: string | undefined, token: CancellationToken): ViewData | Promise<ViewData>;
+  detail?(item: string, token: CancellationToken): string | null | Promise<string | null>;
+  action?(item: string, action: string): void | Promise<void>;
+}
+
+/** The API, given to `activate`. Every call goes through Baku, which checks the permissions. */
+export interface Baku {
+  readonly apiVersion: string;
+  readonly plugin: { id: string; version: string };
+  readonly l10n: {
+    /** Language of the UI (`fr`, `en`, `sr`). */
+    readonly language: string;
+    /** Text of the plugin's `locales/<language>.json` (English, then the key, as fallbacks). */
+    t(key: string, params?: Record<string, string | number>): string;
+  };
+  readonly cancellation: { source(): CancellationSource };
+  readonly commands: {
+    /** Handler of a command declared in `contributes.commands`. */
+    register(id: string, handler: (args: unknown) => unknown): Disposable;
+  };
+  readonly window: {
+    showMessage(
+      level: 'info' | 'success' | 'warning' | 'error',
+      text: string,
+      detail?: string,
+    ): Promise<void>;
+    /** Opens an `https://` address in the browser (asks the user unless its host is allowed). */
+    openUrl(url: string): Promise<boolean>;
+    confirm(title: string, message: string | undefined, confirmLabel: string): Promise<boolean>;
+  };
+  readonly output: {
+    append(lines: string | string[], channel?: string): void;
+    clear(channel?: string): void;
+    show(channel?: string): void;
+  };
+  readonly status: {
+    /** Shows (or hides with `null`) a status item declared in `contributes.statusItems`. */
+    set(id: string, item: StatusItem | null): void;
+  };
+  readonly settings: {
+    get<T = unknown>(key: string): T | undefined;
+    all(): Record<string, unknown>;
+    onChange(listener: (values: Record<string, unknown>) => void): Disposable;
+  };
+  /** The plugin's own keychain entries: values can be written and deleted, never read back. */
+  readonly secrets: {
+    has(name: string): Promise<boolean>;
+    set(name: string, value: string): Promise<void>;
+    delete(name: string): Promise<void>;
+  };
+  readonly network: {
+    fetch(request: HttpRequest, token?: CancellationToken): Promise<HttpResponse>;
+  };
+  readonly auth: {
+    /** OAuth device flow: Baku shows the code, opens the page, and keeps the token. */
+    deviceFlow(request: DeviceFlowRequest, token?: CancellationToken): Promise<boolean>;
+  };
+  readonly processes: {
+    run(request: ProcessRequest, token?: CancellationToken): Promise<ProcessResult>;
+  };
+  readonly native: {
+    request(method: string, params?: unknown, token?: CancellationToken): Promise<unknown>;
+    notify(method: string, params?: unknown): void;
+    onNotification(method: string, listener: (params: unknown) => void): Disposable;
+  };
+  readonly services: {
+    call(service: string, method: string, params?: unknown, token?: CancellationToken): Promise<unknown>;
+  };
+  readonly workspace: {
+    current(): Promise<WorkspaceInfo | null>;
+    readFile(path: string, area?: 'workspace' | 'cache'): Promise<string>;
+    writeFile(path: string, text: string, area?: 'workspace' | 'cache'): Promise<void>;
+    listFiles(dir: string): Promise<{ name: string; path: string; isDir: boolean }[]>;
+  };
+  readonly findings: {
+    /** Replaces the findings of a collection declared in `contributes.findings`. */
+    set(collection: string, batch: FindingsBatch): Promise<void>;
+    clear(collection: string): Promise<void>;
+    /** Handler of a `contributes.findingActions` action. */
+    onAction(action: string, handler: (finding: Finding, collection: string) => unknown): Disposable;
+  };
+  readonly views: {
+    register(view: string, provider: ViewProvider): Disposable;
+    refresh(view: string): void;
+  };
+  readonly editor: {
+    onHover(
+      pattern: string,
+      handler: (match: string, place: { path: string; line: number }, token: CancellationToken) => string | null | Promise<string | null>,
+    ): Disposable;
+    onLink(
+      pattern: string,
+      handler: (match: string) => { url?: string; command?: string; args?: unknown } | null | Promise<{ url?: string; command?: string; args?: unknown } | null>,
+    ): Disposable;
+    /** Replaces the decorations of `key` (one set per purpose). */
+    setDecorations(key: string, decorations: Decoration[]): void;
+    setCommentThreads(threads: CommentThread[]): void;
+    onReply(handler: (thread: string, text: string) => unknown): Disposable;
+  };
+  readonly events: {
+    on<E extends EventName>(name: E, listener: (data: EventMap[E]) => void): Disposable;
+  };
+}
+
+export interface PluginDefinition {
+  /** Version of `@baku/plugin-api` the plugin was built with (set by `definePlugin`). */
+  apiVersion?: string;
+  activate(baku: Baku): void | Promise<void>;
+  deactivate?(): void | Promise<void>;
+}

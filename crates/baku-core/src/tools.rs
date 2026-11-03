@@ -489,7 +489,7 @@ fn download(url: &str) -> Result<reqwest::blocking::Response, Error> {
 
 /// Relative path of an archive entry inside `root` (`/` separators), without `.` / `..` /
 /// absolute parts; `None` for entries outside `root` or unsafe ones.
-fn inside(name: &str, root: &str) -> Option<PathBuf> {
+pub(crate) fn inside(name: &str, root: &str) -> Option<PathBuf> {
     let name = name.replace('\\', "/");
     let root = root.trim_matches('/');
     let rest = if root.is_empty() {
@@ -518,7 +518,7 @@ fn is_package_metadata(name: &str) -> bool {
         || (!name.contains('/') && name.ends_with(".nuspec"))
 }
 
-fn unpack(
+pub(crate) fn unpack(
     archive: &Path,
     kind: ArchiveKind,
     root: &str,

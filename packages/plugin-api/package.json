@@ -1,0 +1,13 @@
+{
+  "name": "@baku/plugin-api",
+  "version": "1.0.0",
+  "description": "Types and worker client of the Baku plugin API (ADR 0010, docs/plugins.md)",
+  "license": "MIT",
+  "type": "module",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./baku-plugin.schema.json": "./baku-plugin.schema.json"
+  },
+  "files": ["src", "baku-plugin.schema.json"]
+}
