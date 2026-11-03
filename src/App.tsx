@@ -31,6 +31,8 @@ import { useActiveTab } from './store/workspace';
 // NuGet package manager (issue #35): commands, and its window on first use.
 import { NuGetHost } from './components/nuget/NuGetHost';
 import { RetargetHost } from './components/retarget/RetargetHost';
+// Plugins (issue #53): host loaded once idle, workers on their activation events.
+import { PluginsHost } from './plugins/PluginsHost';
 
 // Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
 const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
@@ -119,6 +121,7 @@ export function App() {
       )}
       <NuGetHost />
       <RetargetHost />
+      <PluginsHost />
       {renameLoaded && (
         <Suspense fallback={null}>
           <RenameDialog />

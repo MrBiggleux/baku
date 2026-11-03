@@ -37,6 +37,13 @@ export const errors: Messages['errors'] = {
   'dotnet-command-failed': 'The command {subject} failed.',
   'browser-missing':
     '{subject} was not found on this machine: install it, or give its executable (CHROME_PATH or EDGE_PATH variable, or the configuration’s “Browser”).',
+  // Plugins (issue #53).
+  'plugin-invalid': 'Plugin refused: {subject} is not valid.',
+  'plugin-incompatible': 'The plugin {subject} needs another version of Baku or of its API.',
+  'plugin-denied': 'The plugin is not allowed: {subject}.',
+  'plugin-disabled': 'The plugin {subject} is not enabled (or its permissions are not approved).',
+  'plugin-failed': 'The plugin {subject} failed or stopped answering.',
+  'plugin-error': 'Error of the plugin ({subject}).',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -71,5 +78,12 @@ export const errors: Messages['errors'] = {
     'debug-failed': 'The debugger failed.',
     'dotnet-command-failed': 'A dotnet command failed.',
     'browser-missing': 'Browser not found: install Chrome or Edge.',
+    // Plugins (issue #53).
+    'plugin-invalid': 'Plugin refused: invalid manifest or package.',
+    'plugin-incompatible': 'The plugin needs another version of Baku or of its API.',
+    'plugin-denied': 'The plugin does not have this permission.',
+    'plugin-disabled': 'The plugin is not enabled.',
+    'plugin-failed': 'The plugin failed or stopped answering.',
+    'plugin-error': 'Error of the plugin.',
   },
 };

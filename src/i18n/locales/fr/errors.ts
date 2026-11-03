@@ -36,6 +36,14 @@ export const errors = {
   'dotnet-command-failed': 'La commande {subject} a échoué.',
   'browser-missing':
     '{subject} est introuvable sur cette machine : installez-le, ou indiquez son exécutable (variable CHROME_PATH ou EDGE_PATH, ou « Navigateur » de la configuration).',
+  // Plugins (issue #53).
+  'plugin-invalid': 'Plugin refusé : {subject} n’est pas valide.',
+  'plugin-incompatible': 'Le plugin {subject} demande une autre version de Baku ou de son API.',
+  'plugin-denied': 'Le plugin n’a pas la permission : {subject}.',
+  'plugin-disabled':
+    'Le plugin {subject} n’est pas activé (ou ses permissions ne sont pas approuvées).',
+  'plugin-failed': 'Le plugin {subject} a échoué ou ne répond plus.',
+  'plugin-error': 'Erreur du plugin ({subject}).',
   /** Same messages when the error has no subject. */
   bare: {
     'not-found': 'Fichier ou dossier introuvable.',
@@ -72,5 +80,12 @@ export const errors = {
     'debug-failed': 'Le débogueur a échoué.',
     'dotnet-command-failed': 'Une commande dotnet a échoué.',
     'browser-missing': 'Navigateur introuvable : installez Chrome ou Edge.',
+    // Plugins (issue #53).
+    'plugin-invalid': 'Plugin refusé : manifeste ou paquet non valide.',
+    'plugin-incompatible': 'Le plugin demande une autre version de Baku ou de son API.',
+    'plugin-denied': 'Le plugin n’a pas cette permission.',
+    'plugin-disabled': 'Le plugin n’est pas activé.',
+    'plugin-failed': 'Le plugin a échoué ou ne répond plus.',
+    'plugin-error': 'Erreur du plugin.',
   },
 };

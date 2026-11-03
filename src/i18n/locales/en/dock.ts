@@ -14,6 +14,8 @@ export const dock: Messages['dock'] = {
     watch: 'Watch',
     callStack: 'Call Stack',
     breakpoints: 'Breakpoints',
+    findings: 'Findings',
+    pluginViews: 'Plugin views',
     debugConsole: 'Debug Console',
   },
   comingIn: 'Coming in milestone {milestone}.',

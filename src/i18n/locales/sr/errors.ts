@@ -35,6 +35,13 @@ export const errors: Messages['errors'] = {
   'dotnet-command-failed': 'Komanda {subject} nije uspela.',
   'browser-missing':
     '{subject} nije pronađen na ovom računaru: instalirajte ga ili navedite njegov izvršni fajl (promenljiva CHROME_PATH ili EDGE_PATH, ili „Pregledač” u konfiguraciji).',
+  // Plugins (issue #53).
+  'plugin-invalid': 'Dodatak je odbijen: {subject} nije ispravan.',
+  'plugin-incompatible': 'Dodatak {subject} traži drugu verziju Baku-a ili njegovog API-ja.',
+  'plugin-denied': 'Dodatak nema dozvolu: {subject}.',
+  'plugin-disabled': 'Dodatak {subject} nije uključen (ili njegove dozvole nisu odobrene).',
+  'plugin-failed': 'Dodatak {subject} nije uspeo ili više ne odgovara.',
+  'plugin-error': 'Greška dodatka ({subject}).',
   bare: {
     'not-found': 'Fajl ili fascikla nisu pronađeni.',
     'permission-denied': 'Sistem je odbio pristup.',
@@ -67,5 +74,12 @@ export const errors: Messages['errors'] = {
     'debug-failed': 'Debager nije uspeo.',
     'dotnet-command-failed': 'Komanda dotnet nije uspela.',
     'browser-missing': 'Pregledač nije pronađen: instalirajte Chrome ili Edge.',
+    // Plugins (issue #53).
+    'plugin-invalid': 'Dodatak je odbijen: manifest ili paket nije ispravan.',
+    'plugin-incompatible': 'Dodatak traži drugu verziju Baku-a ili njegovog API-ja.',
+    'plugin-denied': 'Dodatak nema ovu dozvolu.',
+    'plugin-disabled': 'Dodatak nije uključen.',
+    'plugin-failed': 'Dodatak nije uspeo ili više ne odgovara.',
+    'plugin-error': 'Greška dodatka.',
   },
 };

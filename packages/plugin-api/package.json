@@ -9,5 +9,8 @@
     ".": "./src/index.ts",
     "./baku-plugin.schema.json": "./baku-plugin.schema.json"
   },
-  "files": ["src", "baku-plugin.schema.json"]
+  "files": [
+    "src",
+    "baku-plugin.schema.json"
+  ]
 }

@@ -1,0 +1,14 @@
+{
+  "name": "Hello",
+  "description": "Sample plugin: a command, a setting, a status item, an output channel and a view.",
+  "command.greet": "Say hello",
+  "setting.greeting": "Greeting",
+  "setting.greetingDesc": "Word used by “Say hello”.",
+  "output.main": "Greetings",
+  "view.greetings": "Greetings",
+  "view.empty": "No greeting yet: run “Hello: Say hello” from the command palette.",
+  "view.detail": "Said at {time}.",
+  "status.text": "Hello · {count}",
+  "world": "world",
+  "build": "Build of {target}: {status}."
+}

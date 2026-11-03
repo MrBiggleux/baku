@@ -25,6 +25,8 @@ import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
 import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
+// Plugins: findings as markers, decorations, comment threads, editor patterns (issue #53).
+import './plugins';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';

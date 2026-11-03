@@ -101,7 +101,12 @@ export interface Baku {
     onNotification(method: string, listener: (params: unknown) => void): Disposable;
   };
   readonly services: {
-    call(service: string, method: string, params?: unknown, token?: CancellationToken): Promise<unknown>;
+    call(
+      service: string,
+      method: string,
+      params?: unknown,
+      token?: CancellationToken,
+    ): Promise<unknown>;
   };
   readonly workspace: {
     current(): Promise<WorkspaceInfo | null>;
@@ -114,7 +119,10 @@ export interface Baku {
     set(collection: string, batch: FindingsBatch): Promise<void>;
     clear(collection: string): Promise<void>;
     /** Handler of a `contributes.findingActions` action. */
-    onAction(action: string, handler: (finding: Finding, collection: string) => unknown): Disposable;
+    onAction(
+      action: string,
+      handler: (finding: Finding, collection: string) => unknown,
+    ): Disposable;
   };
   readonly views: {
     register(view: string, provider: ViewProvider): Disposable;
@@ -123,11 +131,20 @@ export interface Baku {
   readonly editor: {
     onHover(
       pattern: string,
-      handler: (match: string, place: { path: string; line: number }, token: CancellationToken) => string | null | Promise<string | null>,
+      handler: (
+        match: string,
+        place: { path: string; line: number },
+        token: CancellationToken,
+      ) => string | null | Promise<string | null>,
     ): Disposable;
     onLink(
       pattern: string,
-      handler: (match: string) => { url?: string; command?: string; args?: unknown } | null | Promise<{ url?: string; command?: string; args?: unknown } | null>,
+      handler: (
+        match: string,
+      ) =>
+        | { url?: string; command?: string; args?: unknown }
+        | null
+        | Promise<{ url?: string; command?: string; args?: unknown } | null>,
     ): Disposable;
     /** Replaces the decorations of `key` (one set per purpose). */
     setDecorations(key: string, decorations: Decoration[]): void;

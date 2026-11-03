@@ -75,6 +75,11 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./src/markdown/elkStub.ts', import.meta.url)),
       },
       { find: /^@bestiaire\/([^/]+)$/, replacement: `${kit}/$1/src/index.ts` },
+      // Plugin API (ADR 0010): its sources, published from packages/plugin-api.
+      {
+        find: /^@baku\/plugin-api$/,
+        replacement: fileURLToPath(new URL('./packages/plugin-api/src/index.ts', import.meta.url)),
+      },
     ],
     // One copy of React, the application's (the kit only has peer dependencies).
     dedupe: ['react', 'react-dom'],
@@ -147,7 +152,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs', 'packages/*/src/**/*.test.ts'],
     // Palettes read by lib/themes.test.ts (contrast) and token colours of the Markdown preview
     // (markdown/markdown.test.ts); other styles are ignored.
     css: { include: /(themes|markdown)\.css/ },

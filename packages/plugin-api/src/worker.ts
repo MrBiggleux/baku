@@ -13,7 +13,13 @@
 // the first place. This is **not a security boundary** on its own (docs/plugins.md, "Limits"):
 // a plugin still runs JavaScript in Baku's origin; the real checks are in the core, which only
 // does what the user approved for that plugin.
-import type { Baku, CancellationSource, CancellationToken, Disposable, PluginDefinition } from './api';
+import type {
+  Baku,
+  CancellationSource,
+  CancellationToken,
+  Disposable,
+  PluginDefinition,
+} from './api';
 import type { HostMessage, PluginError } from './protocol';
 
 /** What the host passes to the worker (embedded as JSON in its code). */
@@ -123,7 +129,12 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
       // A result that cannot be cloned (a function…): answered as an error instead.
       const m = message as { t?: string; id?: number };
       if (m.t === 'res' && typeof m.id === 'number')
-        post({ t: 'res', id: m.id, ok: false, error: { code: 'invalid-data', detail: String(error) } });
+        post({
+          t: 'res',
+          id: m.id,
+          ok: false,
+          error: { code: 'invalid-data', detail: String(error) },
+        });
     }
   };
   const toError = (e: PluginError) =>
@@ -169,7 +180,10 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
   };
 
   let nextId = 1;
-  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: unknown) => void }>();
+  const pending = new Map<
+    number,
+    { resolve: (v: unknown) => void; reject: (e: unknown) => void }
+  >();
   const request = <T>(method: string, params: unknown, token?: CancellationToken): Promise<T> =>
     new Promise<T>((resolve, reject) => {
       if (token?.cancelled) return reject(toError({ code: 'cancelled', subject: method }));
@@ -236,7 +250,10 @@ export function bootWorker(scope: WorkerScope, options: BootOptions): void {
     },
     output: {
       append: (lines, channel) =>
-        note('output.append', { channel, lines: typeof lines === 'string' ? lines.split(/\r?\n/) : lines }),
+        note('output.append', {
+          channel,
+          lines: typeof lines === 'string' ? lines.split(/\r?\n/) : lines,
+        }),
       clear: (channel) => note('output.clear', { channel }),
       show: (channel) => note('output.show', { channel }),
     },

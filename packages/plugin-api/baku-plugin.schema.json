@@ -4,14 +4,7 @@
   "title": "Baku plugin manifest (baku-plugin.json)",
   "description": "Manifest of a Baku plugin (ADR 0010, docs/plugins.md). The core validates it with coded errors (crates/baku-core/src/plugins/manifest.rs).",
   "type": "object",
-  "required": [
-    "id",
-    "name",
-    "version",
-    "license",
-    "engines",
-    "activationEvents"
-  ],
+  "required": ["id", "name", "version", "license", "engines", "activationEvents"],
   "additionalProperties": false,
   "$defs": {
     "id": {
@@ -50,10 +43,7 @@
     },
     "titled": {
       "type": "object",
-      "required": [
-        "id",
-        "title"
-      ],
+      "required": ["id", "title"],
       "properties": {
         "id": {
           "$ref": "#/$defs/id"
@@ -99,10 +89,7 @@
     },
     "engines": {
       "type": "object",
-      "required": [
-        "baku",
-        "api"
-      ],
+      "required": ["baku", "api"],
       "additionalProperties": false,
       "properties": {
         "baku": {
@@ -122,9 +109,7 @@
     },
     "native": {
       "type": "object",
-      "required": [
-        "command"
-      ],
+      "required": ["command"],
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -172,25 +157,14 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": [
-              "key",
-              "type",
-              "title"
-            ],
+            "required": ["key", "type", "title"],
             "additionalProperties": false,
             "properties": {
               "key": {
                 "$ref": "#/$defs/id"
               },
               "type": {
-                "enum": [
-                  "string",
-                  "url",
-                  "boolean",
-                  "number",
-                  "enum",
-                  "secret"
-                ]
+                "enum": ["string", "url", "boolean", "number", "enum", "secret"]
               },
               "title": {
                 "$ref": "#/$defs/text"
@@ -199,20 +173,13 @@
                 "$ref": "#/$defs/text"
               },
               "default": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean"
-                ]
+                "type": ["string", "number", "boolean"]
               },
               "options": {
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": [
-                    "value",
-                    "title"
-                  ],
+                  "required": ["value", "title"],
                   "properties": {
                     "value": {
                       "type": "string"
@@ -246,18 +213,12 @@
                 "$ref": "#/$defs/titled"
               }
             ],
-            "required": [
-              "kind"
-            ],
+            "required": ["kind"],
             "properties": {
               "id": true,
               "title": true,
               "kind": {
-                "enum": [
-                  "tree",
-                  "table",
-                  "markdown"
-                ]
+                "enum": ["tree", "table", "markdown"]
               }
             },
             "unevaluatedProperties": false
@@ -294,10 +255,7 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": [
-              "id",
-              "regex"
-            ],
+            "required": ["id", "regex"],
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -332,9 +290,7 @@
                 "$ref": "#/$defs/titled"
               }
             ],
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "properties": {
               "id": true,
               "title": true,
@@ -367,10 +323,7 @@
           }
         },
         "workspace": {
-          "enum": [
-            "read",
-            "write"
-          ]
+          "enum": ["read", "write"]
         },
         "secrets": {
           "type": "array",

@@ -13,6 +13,8 @@ export const dock = {
     watch: 'Espion',
     callStack: 'Pile des appels',
     breakpoints: 'Points d’arrêt',
+    findings: 'Analyse',
+    pluginViews: 'Vues des plugins',
     debugConsole: 'Console de débogage',
   },
   comingIn: 'Arrive au jalon {milestone}.',

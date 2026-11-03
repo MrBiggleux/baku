@@ -11,6 +11,7 @@ import { help } from './help';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
 import { output } from './output';
+import { plugins } from './plugins';
 import { retarget } from './retarget';
 import { search } from './search';
 import { settings } from './settings';
@@ -34,6 +35,7 @@ export const en: Messages = {
   nuget,
   netfx,
   output,
+  plugins,
   retarget,
   search,
   settings,

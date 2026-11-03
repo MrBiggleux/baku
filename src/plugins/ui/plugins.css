@@ -1,0 +1,396 @@
+/*
+ * Plugins (ADR 0010): Findings panel, plugin views, Settings › Plugins, the host's dialogs and
+ * the plugins' Markdown. Theme variables only (styles/themes.css); the toolbar reuses the Error
+ * List's (styles/output.css).
+ */
+
+.findings-panel,
+.plugin-views {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.findings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.findings-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.findings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  font-size: 12.5px;
+}
+.findings-scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.finding-row {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  cursor: default;
+  white-space: nowrap;
+}
+.finding-row.grouped {
+  padding-left: 30px;
+}
+.finding-row:hover {
+  background: var(--bg-hover);
+}
+.finding-row.selected {
+  background: var(--bg-elev-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.finding-row.dismissed {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.finding-group {
+  font-weight: 600;
+}
+.finding-group .chevron {
+  flex: none;
+  transition: transform 0.12s;
+}
+.finding-group .chevron.open {
+  transform: rotate(90deg);
+}
+.finding-rule {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+}
+.finding-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.finding-file,
+.finding-count {
+  flex: none;
+  color: var(--text-muted);
+}
+.finding-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sev-critical,
+.sev-high {
+  color: var(--error);
+}
+.sev-medium {
+  color: var(--warn);
+}
+.sev-low,
+.sev-note {
+  color: var(--info);
+}
+.finding-detail {
+  flex: 0 0 min(420px, 45%);
+  min-width: 260px;
+  overflow: auto;
+  padding: 10px 14px;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 12.5px;
+}
+.finding-detail h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13.5px;
+}
+.finding-detail h4 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.finding-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.finding-badge {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+}
+.finding-flow ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.finding-actions,
+.finding-dismissal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.finding-dismissal p {
+  margin: 0;
+  flex-basis: 100%;
+  color: var(--text-muted);
+}
+.finding-dismissal .input {
+  flex: 1 1 140px;
+  height: 26px;
+}
+.plugin-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.plugin-link:hover {
+  text-decoration: underline;
+}
+.plugin-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Markdown of the plugins (no raw HTML, no images). */
+.plugin-markdown {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.plugin-markdown > :first-child {
+  margin-top: 0;
+}
+.plugin-markdown h1,
+.plugin-markdown h2,
+.plugin-markdown h3 {
+  font-size: 13px;
+  margin: 10px 0 4px;
+}
+.plugin-markdown code {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+}
+.plugin-markdown pre {
+  overflow: auto;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--editor-bg);
+}
+.plugin-markdown pre code {
+  padding: 0;
+  background: none;
+}
+.plugin-markdown a {
+  color: var(--accent);
+}
+
+/* Views of the plugins. */
+.plugin-views-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.plugin-view-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.plugin-view-items {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+.plugin-view-items ul {
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+}
+.plugin-view-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 8px;
+}
+.plugin-view-item:hover {
+  background: var(--bg-hover);
+}
+.plugin-view-item:focus-visible,
+.plugin-view-item.selected {
+  outline: none;
+  background: var(--bg-elev-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.plugin-view-item .faint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugin-badge {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  background: var(--bg-elev-2);
+}
+.plugin-badge.tone-success {
+  color: var(--ok);
+}
+.plugin-badge.tone-warning {
+  color: var(--warn);
+}
+.plugin-badge.tone-danger {
+  color: var(--error);
+}
+.plugin-badge.tone-info {
+  color: var(--info);
+}
+.plugin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.plugin-table th,
+.plugin-table td {
+  padding: 3px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plugin-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.plugin-table tr:focus-visible,
+.plugin-table tr.selected {
+  outline: none;
+  background: var(--bg-elev-2);
+}
+.plugin-view-detail {
+  flex: 0 0 min(380px, 45%);
+  overflow: auto;
+  padding: 10px 14px;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 12.5px;
+}
+.plugin-view-message {
+  padding: 10px;
+  color: var(--text-muted);
+}
+
+/* Settings › Plugins. */
+.plugin-card {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.plugin-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.plugin-card-head h4 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.plugin-card-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.plugin-card .desc {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.plugin-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.plugin-tag {
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.plugin-tag.warn {
+  color: var(--warn);
+  border-color: currentColor;
+}
+.plugin-tag.error {
+  color: var(--error);
+  border-color: currentColor;
+}
+.plugin-card-body {
+  margin-top: 8px;
+}
+.plugin-permissions {
+  margin: 6px 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+.plugin-permissions li.added {
+  color: var(--warn);
+  font-weight: 600;
+}
+.plugins-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+/* Device code dialog. */
+.device-code {
+  margin: 12px 0;
+  font-family: var(--font-code);
+  font-size: 24px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  user-select: all;
+}
+.plugin-reply textarea {
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+}

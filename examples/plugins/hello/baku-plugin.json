@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../packages/plugin-api/baku-plugin.schema.json",
+  "id": "example.hello",
+  "name": "%name%",
+  "version": "1.0.0",
+  "publisher": "Baku examples",
+  "description": "%description%",
+  "license": "MIT",
+  "engines": { "baku": ">=0.1.0", "api": "^1.0.0" },
+  "main": "main.js",
+  "activationEvents": ["onCommand:greet", "onView:greetings", "onEvent:build.finished"],
+  "contributes": {
+    "commands": [{ "id": "greet", "title": "%command.greet%", "icon": "sparkles" }],
+    "settings": [
+      {
+        "key": "greeting",
+        "type": "string",
+        "title": "%setting.greeting%",
+        "description": "%setting.greetingDesc%",
+        "default": "Hello"
+      }
+    ],
+    "statusItems": [{ "id": "count", "title": "%command.greet%" }],
+    "outputChannels": [{ "id": "main", "title": "%output.main%" }],
+    "views": [{ "id": "greetings", "title": "%view.greetings%", "kind": "tree" }]
+  },
+  "permissions": {}
+}
