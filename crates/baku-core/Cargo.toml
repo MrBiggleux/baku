@@ -52,6 +52,8 @@ globset = "0.4"
 # plugin services (`plugins::kit`).
 bestiaire-analysis.workspace = true
 bestiaire-net.workspace = true
+# Coverage reports of the test runs (issue #77, ADR 0014): readers, merge, diff coverage, export.
+bestiaire-coverage.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
 
 [target.'cfg(unix)'.dependencies]

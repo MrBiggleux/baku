@@ -13,8 +13,9 @@ export const PANEL_IDS = [
   'errors',
   'terminal',
   'tasks',
-  // Unit tests (issue #45).
+  // Unit tests (issue #45), and the coverage of their runs (issue #77).
   'tests',
+  'coverage',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -45,6 +46,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
         'terminal',
         'tasks',
         'tests',
+        'coverage',
         'debugConsole',
         'findings',
         'logs',
@@ -60,6 +62,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
   // hidden; the debug groups appear when the program first stops).
   hidden: [
     'outline',
+    // Shown by the first run with coverage.
+    'coverage',
     'variables',
     'watch',
     'callStack',

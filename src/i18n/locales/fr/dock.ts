@@ -9,6 +9,7 @@ export const dock = {
     terminal: 'Terminal',
     tasks: 'Tâches',
     tests: 'Tests',
+    coverage: 'Couverture',
     variables: 'Variables',
     watch: 'Espion',
     callStack: 'Pile des appels',

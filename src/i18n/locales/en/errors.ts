@@ -2,6 +2,7 @@ import type { Messages } from '../../index';
 import { aiErrors } from './aiErrors';
 import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
+import { coverageErrors } from './coverageErrors';
 
 export const errors: Messages['errors'] = {
   // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
@@ -10,6 +11,8 @@ export const errors: Messages['errors'] = {
   ...analysisErrors,
   // Coded errors of the kit's AI layer (issue #58), camelCase codes.
   ...aiErrors,
+  // Coded errors of the kit's coverage readers (issue #77), camelCase codes.
+  ...coverageErrors,
   unknown: 'Unexpected error ({subject}).',
   withDetail: '{message} ({detail})',
   'not-found': 'Not found: {subject}.',
@@ -64,6 +67,9 @@ export const errors: Messages['errors'] = {
   'format-failed': '{subject} could not format the document.',
   'source-link-missing': 'No original source for {subject}: no PDB, or no SourceLink in it.',
   'source-host-denied': 'Download refused: {subject} is not a well-known source host.',
+  'coverage-unavailable': 'No coverage for {subject}.',
+  'coverage-target-missing':
+    'coverlet.console needs the built test assembly of {subject}: build the project, then run again.',
   bare: {
     'not-found': 'File or folder not found.',
     'permission-denied': 'Access denied by the system.',
@@ -114,5 +120,7 @@ export const errors: Messages['errors'] = {
     'format-failed': 'The formatter could not format the document.',
     'source-link-missing': 'No original source: no PDB, or no SourceLink in it.',
     'source-host-denied': 'Download refused: not a well-known source host.',
+    'coverage-unavailable': 'No coverage for this project.',
+    'coverage-target-missing': 'The built test assembly was not found.',
   },
 };

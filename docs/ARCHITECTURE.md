@@ -115,7 +115,12 @@ crates/baku-core/src/testing/  unit tests: test projects (detect.rs), source sca
 src-tauri/src/testing.rs  tests_discover / tests_list / tests_command / tests_results
 src/store/tests.ts   tests of each tab: discovery, states, runs (build first, debug attach)
 src/lib/tests/       tree rows, reports applied, lens lines, debug hooks (pure, tested)
-src/components/tests/  Tests panel (lazy); src/editor/tests.ts: "Run | Debug" lenses
+src/components/tests/  Tests panel (lazy); src/editor/tests.ts: "Run | Debug | Coverage" lenses
+crates/baku-core/src/testing/coverage.rs  coverage: collector policy, command lines, reports
+crates/baku-core/src/git/branch.rs  lines changed on the branch (diff coverage)
+src/store/coverage.ts  coverage of each tab: projects, by location, editor toggle, diff, export
+src/lib/coverage/    rows, texts, HTML summary, collectors (pure, tested)
+src/components/coverage/  Coverage panel (lazy); src/editor/coverage.ts: bands and line tints
 packages/plugin-api/  `@baku/plugin-api`: manifest schema, types, protocol, worker boot (ADR 0010)
 crates/baku-core/src/plugins/  manifests, permissions, registry, native sides, services, SARIF
 src-tauri/src/plugins.rs  plugin host commands (permission checks, network, keychain, processes)
@@ -814,7 +819,10 @@ Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `b
 `bestiaire-logingest` (`stream::read` / `revision` / `list`, `folder::scan`, `NamePattern`,
 `listen::Listener` / `IngestPorts`) in `baku-core::logs_view` and `logs_ingest`, and
 `formatSpanDuration` / `shiftedIndex` (the top line of `<LogLines>` kept when lines are dropped); `bestiaire-connectors` (with `bestiaire-net` and
-`bestiaire-secrets`) and `@bestiaire/connectors` for the built-in connector plugins (below).
+`bestiaire-secrets`) and `@bestiaire/connectors` for the built-in connector plugins (below);
+`bestiaire-coverage` (readers, merge, diff coverage) in `baku-core::testing::coverage` and
+`git::branch`, and `@bestiaire/coverage` (totals, merge, sort, `toCobertura`, `diffCoverage`) in
+the Coverage panel and the editor (issue #77).
 
 ## Git and Gitsune (issue #75, ADR 0005)
 
@@ -1640,6 +1648,87 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
   project 1.2 to 2.1 s (VSTest) and 1.2 s (platform), Vitest 0.8 s. A debugged Vitest run:
   `crates/baku-core/tests/js_debug.rs` (`debugs_a_vitest_test`), timings in
   docs/performance.md.
+
+## Code coverage (issue #77, ADR 0014)
+
+"Run with coverage" in the Tests panel (toolbar, context menu), the editor's **Coverage** lens
+and the palette; a lazy **Coverage** panel; bands and line tints in the editor. Decisions 8, 9
+and 10 of the part 2 plan (§4.5).
+
+- **Collector policy** (`baku_core::testing::coverage`, decision 8): the project's own
+  collector, detected with the test project (`detect.rs`: the package references the workspace
+  host evaluated, then the project files; `TestProject.coverage`):
+
+  | Project                                                                                                                                    | Options added to the run                                                                                                                                                         |
+  | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | VSTest + `coverlet.collector`                                                                                                              | `--collect "XPlat Code Coverage"` (Cobertura)                                                                                                                                    |
+  | VSTest + `Microsoft.NET.Test.Sdk` (Microsoft.CodeCoverage)                                                                                 | `--collect "Code Coverage;Format=cobertura"`                                                                                                                                     |
+  | Microsoft.Testing.Platform + `coverlet.MTP`                                                                                                | `--coverlet --coverlet-output-format cobertura` (to `--results-directory`)                                                                                                       |
+  | Microsoft.Testing.Platform + Microsoft.Testing.Extensions.CodeCoverage (MSTest.Sdk's default profile, not `TestingExtensionsProfile=None`) | `--coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml`                                                                                         |
+  | None of them                                                                                                                               | **coverlet.console** wraps the run (below)                                                                                                                                       |
+  | Vitest + `@vitest/coverage-v8` / `-istanbul`                                                                                               | `--coverage.enabled --coverage.reporter=json --coverage.reportOnFailure --coverage.reportsDirectory=<dir>/coverage` (`--coverage.provider=istanbul` when only that one is there) |
+  | Jest                                                                                                                                       | `--coverage --coverageReporters=json --coverageDirectory=<dir>/coverage`                                                                                                         |
+
+  Vitest without a provider is `vitest-missing`: the UI says what to install. Karma, Playwright
+  and Angular's builders have no collector yet. The options of coverlet.MTP 10.1.0 and of
+  Microsoft.Testing.Extensions.CodeCoverage 18.12.0 were checked against their documentation and
+  the option names in their assemblies. Baku never adds a package to the project.
+
+- **coverlet.console** (fallback, ADR 0003): `coverlet-console` in `src-tauri/tools.json`
+  (10.1.0, nupkg pinned by size and SHA-256, only `tools/net8.0/any` unpacked), downloaded by the
+  `ToolStore` of the language servers on the first run that needs it (progress on
+  `baku://tests`, shown by the Coverage panel). The run is `dotnet exec --roll-forward Major
+coverlet.console.dll <test dll> --target dotnet --targetargs "<the run, --no-build>" --format
+cobertura --output <dir>/coverage/coverage.cobertura.xml`: the test assembly
+  (`test_assembly`: `bin/<configuration>/<tfm>/<AssemblyName>.dll`, or the artifacts layout) is
+  instrumented in place, so the run never builds (the tests store builds first); the arguments
+  of the inner run are quoted with the rules .NET splits them by (`quote_arg`).
+- **Microsoft.Testing.Extensions.CodeCoverage** (decision 9): only for a project that references
+  it; the first run with coverage of such a project asks once, with a note on its terms
+  (`coverage.terms`, remembered in the browser storage of the app).
+- **Reports**: in the run's report folder (`<dir>/coverage`, or `<dir>/<guid>/` for the VSTest
+  collectors), never in the project. `tests_results(…, coverage)` reads them with the kit's
+  `bestiaire_coverage::read_dir` (Cobertura, OpenCover, LCOV, Istanbul; merged; relative paths
+  resolved against the Cobertura `sources`, else the folder the tests ran in) and leaves out the
+  test project's own sources (Microsoft.CodeCoverage counts them, coverlet does not); a report
+  that cannot be read comes back as `coverageError` next to the test results. The TRX and
+  Jest-style readers skip the coverage files (`coverage-final.json` is no Jest report).
+- **Debugging and coverage are exclusive**: `coverage::run_spec` refuses `debug`
+  (`coverage-unavailable`, detail `debug`), the tests store before it.
+- **UI**: `store/coverage.ts` per main tab: each project's report with its files mapped to
+  workspace locations (`toWorkspacePath`, attached folders included), merged by location for the
+  editor (`mergeReports`: hits added, the highest count of taken branches kept), the editor
+  toggle, coverlet.console's download, the diff coverage. A run with coverage replaces the
+  previous coverage and brings the Coverage panel forward. The panel
+  (`components/coverage/CoveragePanel.tsx`, `lib/coverage/rows.ts`) lists projects then files,
+  with line and branch percentages (bar and text, never the colour alone) and the count of lines
+  never run; sortable headers (`aria-sort`), filter, virtualised rows in `memo`, keyboard as a
+  tree. `editor/coverage.ts` draws a band per instrumented line in Monaco's line decorations
+  column, right of the Git bar (`linesDecorationsClassName`: solid, striped when a branch was
+  never taken, hollow when never run; the glyph margin stays for breakpoints), a tint of the
+  line, and the hits in the band's tooltip; colours `--cov-*` in `themes.css`, derived from the
+  palette's states (stronger in the high contrast palettes).
+- **Diff coverage**: `git::branch::branch_changes` (libgit2) diffs the working tree, index and
+  untracked files included, against the merge base of HEAD and the base branch
+  (`origin/HEAD`, else `origin/main`, `origin/master`, `main`, `master`; HEAD on the base branch
+  itself), added and modified lines only; `diffCoverage` of the kit keeps the instrumented ones,
+  never run or partly covered. Main root only (an attached folder is another repository).
+- **Export**: Cobertura 1.9 (`toCobertura` of the kit, the same text as `cobertura::write`) and
+  an HTML summary (`lib/coverage/html.ts`: Baku's own page in the theme's colours, no
+  ReportGenerator), both through `saveText`.
+- **Demo engine**: `demoCoverage.ts` (Order.cs as coverlet would report it, the other files
+  from their statements; a branch with changed lines of Order.cs and OrderService.cs);
+  screenshots `coverage`, `coverage-editor`.
+- **Real runs**: `crates/baku-core/tests/coverage_tests.rs` (ignored by default, network:
+  `cargo test -p baku-core --test coverage_tests -- --ignored --nocapture`): an xUnit project
+  with coverlet.collector 10.1.0, one with Microsoft.CodeCoverage (Microsoft.NET.Test.Sdk 17.6;
+  the 18.x data collector needs the test platform of the .NET 10 SDK), an xUnit.net v3 project on
+  Microsoft.Testing.Platform without collector (coverlet.console downloaded and checked by the
+  `ToolStore`), and a Vitest 5.1 package without then with `@vitest/coverage-v8`. On Linux with
+  the .NET 8 SDK: a run with coverage 2.6 s (coverlet.collector), 3.4 s
+  (Microsoft.CodeCoverage), 1.6 s (coverlet.console, after its download + check + unpack in
+  1.0 s), Vitest 0.8 s; each finds the same 10 of 17 lines and 3 of 8 branches of the sample as
+  coverlet's own summary.
 
 ## Diagrams (issue #54)
 

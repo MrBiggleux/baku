@@ -51,6 +51,8 @@ import type {
   TestCase,
   TestCommand,
   TestRunReport,
+  BranchChanges,
+  TestsEvent,
   TextFile,
   ToolStatus,
   UpdateInfo,
@@ -282,9 +284,17 @@ export const tauriBackend: Backend = {
   testsDiscover: (root, request) => invoke<TestProject[]>('tests_discover', { root, request }),
   testsList: (root, project, configuration) =>
     invoke<TestCase[]>('tests_list', { root, project, configuration }),
-  testsCommand: (root, request) => invoke<TestCommand>('tests_command', { root, request }),
-  testsResults: (root, project, resultsDir, output) =>
-    invoke<TestRunReport>('tests_results', { root, project, resultsDir, output }),
+  testsCommand: (root, request, tabId) =>
+    invoke<TestCommand>('tests_command', { root, request, tabId }),
+  testsResults: (root, project, resultsDir, output, coverage) =>
+    invoke<TestRunReport>('tests_results', { root, project, resultsDir, output, coverage }),
+  // Code coverage (issue #77, `src-tauri/src/testing.rs`).
+  coverageBranchChanges: (root) =>
+    invoke<BranchChanges | null>('coverage_branch_changes', { root }),
+  onTestsEvent: (listener) => {
+    const stop = listen<TestsEvent>('baku://tests', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
   // Language servers and their tools (`src-tauri/src/lsp.rs`).
   lspOpen: (tabId, language, root, workspace, path, version, text) =>
     invoke<void>('lsp_open', { tabId, language, root, workspace, path, version, text }),

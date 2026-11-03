@@ -1,0 +1,203 @@
+/*
+ * Code coverage (issue #77): the Coverage panel (components/coverage/) and the editor's bands
+ * and line tints (editor/coverage.ts). Theme variables only: `--cov-covered`, `--cov-partial`,
+ * `--cov-uncovered` and their `-bg` tints (themes.css). Never the colour alone: a partly
+ * covered line has a striped band, a line never run a hollow one, and the panel writes every
+ * percentage.
+ */
+
+.cov-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.cov-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cov-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  font-size: 12.5px;
+}
+.cov-scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Columns: name, lines, branches, lines never run (diff: name, changed lines, the lines). */
+.cov-header,
+.cov-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 150px 80px 80px;
+  align-items: center;
+  column-gap: 8px;
+}
+.cov-header.diff,
+.cov-row.diff {
+  grid-template-columns: minmax(160px, 1fr) 160px minmax(120px, 1.2fr);
+}
+.cov-panel.narrow .cov-header,
+.cov-panel.narrow .cov-row {
+  grid-template-columns: minmax(120px, 1fr) 110px 56px;
+}
+.cov-panel.narrow .cov-header > :nth-child(4),
+.cov-panel.narrow .cov-row > :nth-child(4) {
+  display: none;
+}
+.cov-header {
+  min-height: 24px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.cov-sort {
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cov-sort:hover {
+  color: var(--text);
+}
+.cov-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+[aria-sort='ascending'] .cov-sort,
+[aria-sort='descending'] .cov-sort {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cov-row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  padding-right: 8px;
+  white-space: nowrap;
+  cursor: default;
+}
+.cov-row:hover {
+  background: var(--bg-hover);
+}
+.cov-row.selected {
+  background: var(--accent-soft);
+}
+.cov-scroll:focus-visible .cov-row.selected {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.cov-row.project {
+  font-weight: 600;
+}
+.cov-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.cov-name .test-chevron {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+.cov-file-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.cov-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cov-folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+.cov-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cov-bar {
+  flex: none;
+  width: 70px;
+  height: 7px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--cov-uncovered-bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.cov-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--cov-covered);
+}
+.cov-percent,
+.cov-percent-cell,
+.cov-count {
+  font-variant-numeric: tabular-nums;
+}
+.cov-count {
+  color: var(--text-muted);
+}
+.cov-lines {
+  display: flex;
+  gap: 3px;
+  overflow: hidden;
+}
+.cov-line-chip {
+  padding: 0 5px;
+  border: 1px solid var(--cov-uncovered);
+  border-radius: 3px;
+  background: var(--cov-uncovered-bg);
+  color: var(--text);
+  font: 11px var(--font-code);
+  cursor: pointer;
+}
+.cov-line-chip:hover {
+  background: var(--bg-hover);
+}
+.cov-diff-summary {
+  color: var(--text);
+}
+
+/* ── Editor: bands in Monaco's line decorations column, after the Git bar ─── */
+.monaco-editor .cov-band {
+  margin-left: 7px;
+  width: 3px !important;
+}
+.monaco-editor .cov-band.covered {
+  background: var(--cov-covered);
+}
+/* Partly covered: stripes. */
+.monaco-editor .cov-band.partial {
+  background: repeating-linear-gradient(to bottom, var(--cov-partial) 0 3px, transparent 3px 5px);
+}
+/* Never run: a hollow band. */
+.monaco-editor .cov-band.uncovered {
+  box-sizing: border-box;
+  border: 1px solid var(--cov-uncovered);
+}
+.monaco-editor .cov-line.covered {
+  background: var(--cov-covered-bg);
+}
+.monaco-editor .cov-line.partial {
+  background: var(--cov-partial-bg);
+}
+.monaco-editor .cov-line.uncovered {
+  background: var(--cov-uncovered-bg);
+}

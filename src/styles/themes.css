@@ -30,6 +30,8 @@
  *     yellow, blue, magenta, cyan, white), as the terminal of the theme's own IDE draws them
  * Variables of a family: --tg-* (tab groups), --lane-* (branches), --ft-* (file icons),
  * --row-alt, --shadow, --scrim (backdrop of the modal windows and of the command palette).
+ * Derived from a palette's states: --diff-*, --modified, --cov-* (code coverage: covered,
+ * partial, uncovered, and their `-bg` line tints).
  */
 
 /* Dark family (default, before the theme is applied). */
@@ -1011,6 +1013,14 @@
   --diff-del: color-mix(in srgb, var(--error) 15%, transparent);
   --diff-del-strong: color-mix(in srgb, var(--error) 32%, transparent);
   --modified: var(--warn);
+  /* Code coverage (issue #77): editor bands and line tints, Coverage panel bars. A pattern
+   * (stripes: partly covered, hollow: not covered) says the same without the colour. */
+  --cov-covered: var(--ok);
+  --cov-partial: var(--warn);
+  --cov-uncovered: var(--error);
+  --cov-covered-bg: color-mix(in srgb, var(--ok) 10%, transparent);
+  --cov-partial-bg: color-mix(in srgb, var(--warn) 14%, transparent);
+  --cov-uncovered-bg: color-mix(in srgb, var(--error) 12%, transparent);
 }
 [data-kind='light'] {
   --accent-strong: color-mix(in srgb, var(--accent) 85%, black);
@@ -1209,6 +1219,9 @@
   --diff-add-strong: color-mix(in srgb, var(--ok) 42%, transparent);
   --diff-del: color-mix(in srgb, var(--error) 22%, transparent);
   --diff-del-strong: color-mix(in srgb, var(--error) 42%, transparent);
+  --cov-covered-bg: color-mix(in srgb, var(--ok) 20%, transparent);
+  --cov-partial-bg: color-mix(in srgb, var(--warn) 26%, transparent);
+  --cov-uncovered-bg: color-mix(in srgb, var(--error) 24%, transparent);
 }
 
 /* ── Forced colours (Windows contrast themes) ─────────────────────────────

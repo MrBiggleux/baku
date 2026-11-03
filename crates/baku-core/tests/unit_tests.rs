@@ -201,6 +201,7 @@ fn dotnet_test_projects_end_to_end() {
                 target_framework: None,
                 no_build: true,
                 debug: false,
+                coverage: false,
             };
             let spec = run_spec(Some(&dotnet), root, &request, results_dir.path()).unwrap();
             let started = Instant::now();
@@ -288,6 +289,7 @@ fn vitest_package_end_to_end() {
             target_framework: None,
             no_build: false,
             debug: false,
+            coverage: false,
         };
         let spec = run_spec(None, root, &request, results_dir.path()).unwrap();
         let started = Instant::now();
@@ -391,6 +393,7 @@ fn testing_platform_project_end_to_end() {
             target_framework: None,
             no_build: true,
             debug: false,
+            coverage: false,
         };
         let spec = run_spec(Some(&dotnet), root, &request, results_dir.path()).unwrap();
         let started = Instant::now();
@@ -424,6 +427,7 @@ fn testing_platform_project_end_to_end() {
         target_framework: None,
         no_build: true,
         debug: true,
+        coverage: false,
     };
     let results_dir = tempfile::tempdir().unwrap();
     let spec = run_spec(Some(&dotnet), root, &request, results_dir.path()).unwrap();

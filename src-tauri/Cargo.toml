@@ -45,6 +45,8 @@ bestiaire-secrets.workspace = true
 bestiaire-logingest.workspace = true
 # AI chat panel (issue #58, ai.rs): the kit's AI layer.
 bestiaire-ai.workspace = true
+# Coverage of the test runs (issue #77, testing.rs): the report type of the results.
+bestiaire-coverage.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

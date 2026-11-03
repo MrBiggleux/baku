@@ -1,8 +1,10 @@
-// "Run | Debug" lenses over the tests in the editor (issue #45): C# and F# test methods,
-// JavaScript and TypeScript `it` / `test` calls, as discovered by the engine (store/tests.ts);
-// a third lens shows the last result. Monaco asks for the lenses after its own debounce (never
+// "Run | Debug | Coverage" lenses over the tests in the editor (issues #45, #77): C# and F#
+// test methods, JavaScript and TypeScript `it` / `test` calls, as discovered by the engine
+// (store/tests.ts); "Coverage" runs the test with coverage when its project has a collector
+// (lib/coverage/collectors.ts); a last lens shows the last result. Monaco asks for the lenses after its own debounce (never
 // on a keystroke); the lookup is a few line reads per test of the file (lib/tests/lenses.ts).
 import { t } from '../i18n';
+import { coverageBlocker } from '../lib/coverage/collectors';
 import { debugBlocker } from '../lib/tests/debug';
 import { debugUnavailableText, formatDuration } from '../lib/tests/format';
 import { locateTests } from '../lib/tests/lenses';
@@ -24,6 +26,7 @@ const LANGUAGES = [
 const RUN = 'baku.tests.run';
 const DEBUG = 'baku.tests.debug';
 const SHOW = 'baku.tests.show';
+const COVER = 'baku.tests.cover';
 
 type Model = monaco.editor.ITextModel;
 
@@ -33,7 +36,7 @@ function docOf(model: Model): { tabId: string; path: string } | null {
   return { tabId: model.uri.authority, path: model.uri.path.slice(1) };
 }
 
-function run(tabId: string, key: string, debug: boolean) {
+function run(tabId: string, key: string, debug: boolean, coverage = false) {
   const selection = selectionOf(useTests.getState().tabs[tabId]?.views ?? [], key);
   if (!selection) return;
   const blocked = debug ? debugUnavailableText(debugBlocker(selection.view.project), t) : null;
@@ -41,7 +44,7 @@ function run(tabId: string, key: string, debug: boolean) {
     notify.info(blocked);
     return;
   }
-  void useTests.getState().run(tabId, [selection], { debug });
+  void useTests.getState().run(tabId, [selection], { debug, coverage });
 }
 
 const NONE: monaco.languages.CodeLensList = { lenses: [], dispose() {} };
@@ -90,6 +93,16 @@ function lensesOf(model: Model): monaco.languages.CodeLensList {
         arguments: args,
       },
     });
+    if (!coverageBlocker(item.view.project))
+      lenses.push({
+        range,
+        command: {
+          id: COVER,
+          title: `$(coverage) ${t('tests.lens.coverage')}`,
+          tooltip: t('tests.lens.coverageTip'),
+          arguments: args,
+        },
+      });
     const status = item.state?.status;
     if (status === 'passed' || status === 'failed' || status === 'skipped') {
       const duration = item.state?.durationMs ?? 0;
@@ -116,6 +129,9 @@ export function installTestLenses() {
   );
   monaco.editor.registerCommand(DEBUG, (_accessor, tabId: string, key: string) =>
     run(tabId, key, true),
+  );
+  monaco.editor.registerCommand(COVER, (_accessor, tabId: string, key: string) =>
+    run(tabId, key, false, true),
   );
   monaco.editor.registerCommand(SHOW, (_accessor, tabId: string, key: string) => {
     useTests.getState().select(tabId, key);

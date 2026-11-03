@@ -111,6 +111,15 @@ pub enum ErrorCode {
     /// A SourceLink address is not on a well-known source host over `https` (issue #78):
     /// nothing is downloaded; `subject` is the host.
     SourceHostDenied,
+    // Code coverage (issue #77, ADR 0014).
+    /// A run with coverage that this project cannot do: no collector Baku can drive (Karma,
+    /// Playwright, Angular's builders), a Vitest project without `@vitest/coverage-v8` or
+    /// `-istanbul`, or a debug run; `subject` is the project, `detail` the package to install
+    /// (or `debug`).
+    CoverageUnavailable,
+    /// coverlet.console needs the built test assembly, and it was not found; `subject` is the
+    /// project, `detail` where Baku looked.
+    CoverageTargetMissing,
     /// A coded error of the Bestiaire kit, kept as the kit names it (camelCase:
     /// `tokenRejected`, `projectNotFound`…) and translated by the UI with the kit's codes
     /// (`connectorErrors`, `analysisErrors`). Serialised as the bare code.
@@ -169,6 +178,17 @@ impl std::error::Error for Error {}
 /// Errors of the kit's analyses (issue #52): same code, subject and detail.
 impl From<bestiaire_analysis::Error> for Error {
     fn from(e: bestiaire_analysis::Error) -> Self {
+        Self {
+            code: ErrorCode::Kit(e.code.as_str()),
+            subject: e.subject,
+            detail: e.detail,
+        }
+    }
+}
+
+/// Errors of the kit's coverage readers (issue #77): same code, subject and detail.
+impl From<bestiaire_coverage::Error> for Error {
+    fn from(e: bestiaire_coverage::Error) -> Self {
         Self {
             code: ErrorCode::Kit(e.code.as_str()),
             subject: e.subject,

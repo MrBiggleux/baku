@@ -24,6 +24,8 @@ bestiaire-connectors = { path = "vendor/bestiaire/crates/bestiaire-connectors" }
 bestiaire-net = { path = "vendor/bestiaire/crates/bestiaire-net" }
 # Code analyses of the suite (issue #52): SARIF, CodeQL command lines, SonarQube scanners and Web API.
 bestiaire-analysis = { path = "vendor/bestiaire/crates/bestiaire-analysis" }
+# Code coverage of the suite (issue #77, ADR 0014): Cobertura, OpenCover, LCOV and Istanbul reports.
+bestiaire-coverage = { path = "vendor/bestiaire/crates/bestiaire-coverage" }
 bestiaire-secrets = { path = "vendor/bestiaire/crates/bestiaire-secrets" }
 # AI layer of the suite (issue #58): providers, streams, tool calls, Copilot CLI, redaction.
 bestiaire-ai = { path = "vendor/bestiaire/crates/bestiaire-ai" }

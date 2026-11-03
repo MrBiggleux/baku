@@ -10,6 +10,7 @@ export const dock: Messages['dock'] = {
     terminal: 'Terminal',
     tasks: 'Zadaci',
     tests: 'Testovi',
+    coverage: 'Pokrivenost',
     variables: 'Promenljive',
     watch: 'Praćenje',
     callStack: 'Stek poziva',

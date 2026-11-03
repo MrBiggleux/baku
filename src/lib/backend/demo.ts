@@ -358,6 +358,9 @@ export const demoBackend: Backend = {
   testsList: () => demoTests.list(),
   testsCommand: (root, request) => demoTests.command(root, request),
   testsResults: (_root, _project, resultsDir) => demoTests.results(resultsDir),
+  coverageBranchChanges: (root) => demoTests.branchChanges(root),
+  // coverlet.console is never needed in demo mode: the demo projects have their collector.
+  onTestsEvent: () => () => {},
   // Simulated C#, TypeScript and Angular language servers (demoLsp.ts, demoTypescript.ts,
   // demoAngular.ts: server keys `angular`, `angular@<id>`).
   lspOpen: (tabId, language, root, _workspace, path, _version, text) =>

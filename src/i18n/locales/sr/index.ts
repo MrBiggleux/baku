@@ -2,6 +2,7 @@ import type { Messages } from '../../index';
 import { ai } from './ai';
 import { build } from './build';
 import { common } from './common';
+import { coverage } from './coverage';
 import { debug } from './debug';
 import { decompiled } from './decompiled';
 import { diagrams } from './diagrams';
@@ -37,6 +38,7 @@ export const sr: Messages = {
   ai,
   build,
   common,
+  coverage,
   debug,
   decompiled,
   diagrams,

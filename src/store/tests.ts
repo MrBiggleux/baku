@@ -10,9 +10,13 @@
 // Angular's builders (issue #48) run through `ng test`; a debugged Karma run is a process
 // without a browser, whose page js-debug opens once Karma prints its address (the page's
 // session ends with Karma, and stopping it from the debug toolbar stops Karma).
+// A run with coverage (issue #77, ADR 0014) asks each project's collector for its report; the
+// reports go to store/coverage.ts. Coverage and debugging are exclusive.
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
+import { askConfirm } from '../lib/confirm';
+import { coverageBlocker } from '../lib/coverage/collectors';
 import { buildConfiguration } from '../lib/debug/launch';
 import { toWorkspacePath } from '../lib/diagnostics';
 import { workspaceRoots } from '../lib/locations';
@@ -30,6 +34,7 @@ import {
 } from '../lib/tests/tree';
 import type { ExitInfo, TestCase, TestProject, TestRunRequest, Workspace } from '../lib/types';
 import { configurationOf, isBuildable, useBuild } from './build';
+import { followDownloads, markTermsSeen, termsSeen, useCoverage } from './coverage';
 import { useDebug } from './debug';
 import { evaluableProjects, useDotnet } from './dotnet';
 import { useLayout } from './layout';
@@ -55,7 +60,12 @@ export interface TabTests {
   /** Last discovery failure (engine error). */
   error: unknown;
   /** The run in progress: its projects (keys) and the one running. */
-  run: { projects: readonly string[]; current: string | null; debug: boolean } | null;
+  run: {
+    projects: readonly string[];
+    current: string | null;
+    debug: boolean;
+    coverage: boolean;
+  } | null;
   last: RunSummary | null;
   /** Row selected in the panel (lib/tests/tree.ts keys). */
   selected: string | null;
@@ -152,18 +162,40 @@ function buildAndWait(tabId: string, project?: string): Promise<'succeeded' | 'f
 
 const isDotnet = (project: TestProject) => project.platform !== 'node';
 
+/** How tests run: under the debugger, or with coverage (never both). */
+export interface RunOptions {
+  debug?: boolean;
+  coverage?: boolean;
+}
+
+/**
+ * Microsoft.Testing.Extensions.CodeCoverage is driven only for a project that references it,
+ * after a note on its terms, once (ADR 0014, decision 9).
+ */
+async function acceptTerms(selections: readonly ProjectSelection[]): Promise<boolean> {
+  if (termsSeen() || !selections.some((s) => s.view.project.coverage === 'mtp-code-coverage'))
+    return true;
+  const ok = await askConfirm({
+    title: t('coverage.terms.title'),
+    message: t('coverage.terms.message'),
+    confirmLabel: t('coverage.terms.accept'),
+  });
+  if (ok) markTermsSeen();
+  return ok;
+}
+
 interface TestsState {
   tabs: Record<string, TabTests>;
   /** Discovers the tests of a tab once (again with `force`). */
   load(tabId: string, force?: boolean): Promise<void>;
   /** After a build: discovery again, then `--list-tests` of the built .NET test projects. */
   refreshAfterBuild(tabId: string): Promise<void>;
-  /** Runs (or debugs) tests: one selection per project. */
-  run(tabId: string, selections: ProjectSelection[], options?: { debug?: boolean }): Promise<void>;
-  runAll(tabId: string): Promise<void>;
+  /** Runs (or debugs, or covers) tests: one selection per project. */
+  run(tabId: string, selections: ProjectSelection[], options?: RunOptions): Promise<void>;
+  runAll(tabId: string, options?: RunOptions): Promise<void>;
   runFailed(tabId: string): Promise<void>;
   /** Tests of a file (location), e.g. the current editor's. */
-  runFile(tabId: string, location: string, debug?: boolean): Promise<void>;
+  runFile(tabId: string, location: string, debug?: boolean, coverage?: boolean): Promise<void>;
   cancel(tabId: string): void;
   select(tabId: string, key: string | null): void;
 }
@@ -195,7 +227,7 @@ export const useTests = create<TestsState>()((set, get) => {
   async function runProject(
     tabId: string,
     selection: ProjectSelection,
-    options: { debug: boolean; noBuild: boolean; configuration?: string },
+    options: { debug: boolean; coverage: boolean; noBuild: boolean; configuration?: string },
   ): Promise<RunSummary | null> {
     const { view } = selection;
     const workspace = tabOf(tabId)?.workspace;
@@ -206,16 +238,19 @@ export const useTests = create<TestsState>()((set, get) => {
       configuration: options.configuration,
       noBuild: options.noBuild,
       debug: options.debug,
+      ...(options.coverage ? { coverage: true } : {}),
     };
     const karma = view.project.framework === 'karma';
     const dotnet = isDotnet(view.project);
     const cwd = joinPath(view.root, view.project.dir);
     let command;
     try {
-      command = await backend.testsCommand(view.root, request);
+      command = await backend.testsCommand(view.root, request, tabId);
     } catch (error) {
       notify.error(t('tests.startFailed', { name: view.project.name }), error);
       return null;
+    } finally {
+      if (options.coverage) useCoverage.getState().setDownload(tabId, null);
     }
     const text: string[] = [];
     let attached = false;
@@ -299,7 +334,7 @@ export const useTests = create<TestsState>()((set, get) => {
           },
           onExit: resolve,
           // "Run again" in the Output panel: the same tests, through the store.
-          restart: () => get().run(tabId, [selection]),
+          restart: () => get().run(tabId, [selection], { coverage: options.coverage }),
         })
         .then((error) => {
           startError = error;
@@ -326,6 +361,7 @@ export const useTests = create<TestsState>()((set, get) => {
         request.project,
         command.resultsDir,
         karma ? text.join('\n') : null,
+        options.coverage,
       );
     } catch (error) {
       notify.error(t('tests.resultsFailed', { name: view.project.name }), error);
@@ -340,6 +376,11 @@ export const useTests = create<TestsState>()((set, get) => {
       const location = toWorkspacePath(workspace.root, cwd, printed, workspace.attached);
       return location?.startsWith(view.prefix) ? location.slice(view.prefix.length) : null;
     };
+    if (report.coverage) useCoverage.getState().add(tabId, view, cwd, report.coverage);
+    else if (report.coverageError != null)
+      notify.error(t('coverage.readFailed', { name: view.project.name }), report.coverageError);
+    else if (options.coverage && report.found)
+      notify.info(t('coverage.noReport', { name: view.project.name }));
     const applied = applyReport(view.project.tests, selection.tests, report, previous, toFile);
     if (addExtras(tabId, view.key, applied.extra))
       update(tabId, () => ({ views: withExtras(tabId) }));
@@ -415,12 +456,28 @@ export const useTests = create<TestsState>()((set, get) => {
 
     async run(tabId, selections, options = {}) {
       const debug = !!options.debug;
+      const coverage = !!options.coverage;
       const tab = tabOf(tabId);
       const workspace = tab?.workspace;
       if (!workspace || !selections.length) return;
       if (get().tabs[tabId]?.run) {
         notify.info(t('tests.busy'));
         return;
+      }
+      if (coverage) {
+        if (debug) {
+          notify.info(t('coverage.notWithDebug'));
+          return;
+        }
+        // The projects without coverage are left out, and said.
+        for (const { view } of selections) {
+          const why = coverageBlocker(view.project);
+          if (why) notify.info(t(`coverage.unavailable.${why}`, { name: view.project.name }));
+        }
+        selections = selections.filter((s) => !coverageBlocker(s.view.project));
+        if (!selections.length || !(await acceptTerms(selections))) return;
+        followDownloads();
+        useCoverage.getState().begin(tabId);
       }
       if (debug) {
         // One project, under one debugger.
@@ -437,7 +494,10 @@ export const useTests = create<TestsState>()((set, get) => {
       }
       cancelled.delete(tabId);
       const keys = selections.map((s) => s.view.key);
-      update(tabId, () => ({ run: { projects: keys, current: null, debug }, last: null }));
+      update(tabId, () => ({
+        run: { projects: keys, current: null, debug, coverage },
+        last: null,
+      }));
       // Queued: every selected test, until its project runs.
       for (const { view, tests } of selections)
         setStates(tabId, view.key, (states) =>
@@ -505,6 +565,7 @@ export const useTests = create<TestsState>()((set, get) => {
         );
         const summary = await runProject(tabId, selection, {
           debug,
+          coverage,
           noBuild: noBuild && isDotnet(selection.view.project),
           configuration,
         });
@@ -520,8 +581,10 @@ export const useTests = create<TestsState>()((set, get) => {
         }
       }
       update(tabId, () => ({ run: null, last: total }));
-      // The results come forward (the Output panel took the place during the run).
-      if (!total.cancelled) useLayout.getState().show('tests');
+      // The results come forward (the Output panel took the place during the run): the
+      // coverage after a run with coverage, else the tests.
+      const covered = coverage && !!useCoverage.getState().tabs[tabId]?.projects.length;
+      if (!total.cancelled) useLayout.getState().show(covered ? 'coverage' : 'tests');
       // Notification centre (issue #68): the end of the run, a toast when tests failed.
       if (!total.cancelled && total.passed + total.failed + total.skipped > 0) {
         const failed = total.failed > 0;
@@ -540,11 +603,15 @@ export const useTests = create<TestsState>()((set, get) => {
       }
     },
 
-    runAll(tabId) {
+    runAll(tabId, options) {
       const views = get().tabs[tabId]?.views ?? [];
       return get().run(
         tabId,
-        views.map((view) => ({ view, tests: null })),
+        views
+          // With coverage: the projects that have some (the others are not said, one by one).
+          .filter((view) => !options?.coverage || !coverageBlocker(view.project))
+          .map((view) => ({ view, tests: null })),
+        options,
       );
     },
 
@@ -558,14 +625,14 @@ export const useTests = create<TestsState>()((set, get) => {
       return get().run(tabId, selections);
     },
 
-    async runFile(tabId, location, debug) {
+    async runFile(tabId, location, debug, coverage) {
       await get().load(tabId);
       const selections = fileSelections(get().tabs[tabId]?.views ?? [], location);
       if (!selections.length) {
         notify.info(t('tests.noneInFile'));
         return;
       }
-      await get().run(tabId, selections, { debug });
+      await get().run(tabId, selections, { debug, coverage });
     },
 
     cancel(tabId) {

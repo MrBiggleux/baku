@@ -7,6 +7,7 @@ import { findLocations } from '@bestiaire/log-render';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   Bug,
+  ChartPie,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -42,6 +43,7 @@ import { openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
 import { toWorkspacePath } from '../../lib/diagnostics';
 import { openLocation } from '../../lib/navigation';
 import { joinPath } from '../../lib/tasks';
+import { coverageBlocker } from '../../lib/coverage/collectors';
 import { debugBlocker } from '../../lib/tests/debug';
 import { debugUnavailableText, formatDuration } from '../../lib/tests/format';
 import {
@@ -160,9 +162,9 @@ function TabTestsView({
     [],
   );
   const runKey = useCallback(
-    (key: string, debug = false) => {
+    (key: string, debug = false, coverage = false) => {
       const selection = selectionOf(useTests.getState().tabs[tabId]?.views ?? [], key);
-      if (selection) void useTests.getState().run(tabId, [selection], { debug });
+      if (selection) void useTests.getState().run(tabId, [selection], { debug, coverage });
     },
     [tabId],
   );
@@ -181,6 +183,7 @@ function TabTestsView({
       const views = useTests.getState().tabs[tabId]?.views ?? [];
       const view = views.find((v) => v.key === row.projectKey);
       const blocked = view ? debugUnavailableText(debugBlocker(view.project), t) : null;
+      const uncovered = view ? coverageBlocker(view.project) : null;
       return [
         { label: t('tests.run'), icon: <Play size={14} />, onClick: () => runKey(row.key) },
         {
@@ -189,6 +192,13 @@ function TabTestsView({
           disabled: !view || !!blocked,
           tip: blocked ?? undefined,
           onClick: () => runKey(row.key, true),
+        },
+        {
+          label: t('coverage.runWith'),
+          icon: <ChartPie size={14} />,
+          disabled: !view || !!uncovered,
+          tip: view ? coverageTip(view.project.name, uncovered, t) : undefined,
+          onClick: () => runKey(row.key, false, true),
         },
         '-',
         (row.kind === 'test' || row.kind === 'case') && {
@@ -282,6 +292,8 @@ function TabTestsView({
   const canRunSelection = !!selectedRow && !running;
   const debugBlocked = view ? debugUnavailableText(debugBlocker(view.project), t) : null;
   const canDebugSelection = canRunSelection && !!view && !debugBlocked;
+  const coverBlocked = view ? coverageBlocker(view.project) : null;
+  const canCoverSelection = canRunSelection && !!view && !coverBlocked;
 
   let body: ReactNode;
   if (!tests.views.length)
@@ -360,6 +372,13 @@ function TabTestsView({
           <Bug size={14} />
         </ToolButton>
         <ToolButton
+          label={(view && coverageTip(view.project.name, coverBlocked, t)) || t('coverage.runWith')}
+          disabled={!canCoverSelection}
+          onClick={() => selectedRow && runKey(selectedRow.key, false, true)}
+        >
+          <ChartPie size={14} />
+        </ToolButton>
+        <ToolButton
           label={t('tests.cancel')}
           disabled={!running}
           onClick={() => store.cancel(tabId)}
@@ -432,6 +451,15 @@ function TabTestsView({
       </div>
     </div>
   );
+}
+
+/** Why a project has no coverage, as a tooltip. */
+function coverageTip(
+  name: string,
+  why: ReturnType<typeof coverageBlocker>,
+  t: ReturnType<typeof useT>,
+): string | undefined {
+  return why ? t(`coverage.unavailable.${why}`, { name }) : undefined;
 }
 
 function ToolButton({
