@@ -39,7 +39,7 @@ function listSetting(baku, key) {
 /** Webhooks that follow an ending: enabled, its event, its workspace, failures if asked. */
 function targets(hooks, ending) {
 	const same = (a, b) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
-	return hooks.filter((hook) => hook.enabled !== false && !!hook[ending.event] && (!hook.failuresOnly || ending.status === "failed") && (!hook.workspace?.trim() || ending.workspacePath !== null && same(hook.workspace.trim(), ending.workspacePath)));
+	return hooks.filter((hook) => hook.enabled !== false && !!hook[ending.event === "task" ? "tasks" : ending.event] && (!hook.failuresOnly || ending.status === "failed") && (!hook.workspace?.trim() || ending.workspacePath !== null && same(hook.workspace.trim(), ending.workspacePath)));
 }
 function message(ending, t) {
 	const seconds = ending.durationMs === null ? null : Math.round(ending.durationMs / 1e3);
@@ -98,6 +98,16 @@ var debugEnding = (data) => ({
 	durationMs: null,
 	facts: []
 });
+/** The end of a task (issue #74): failed on a non-zero exit code, stopped without one. */
+var taskEnding = (data, t) => ({
+	event: "task",
+	status: data.exitCode === null ? "stopped" : data.exitCode === 0 ? "succeeded" : "failed",
+	what: data.label,
+	workspace: data.workspace,
+	workspacePath: data.workspacePath ?? null,
+	durationMs: null,
+	facts: data.exitCode === null ? [] : [[t("fact.exitCode"), String(data.exitCode)]]
+});
 function activate(baku) {
 	const { t } = baku.l10n;
 	const webhooks = service(baku, "webhooks");
@@ -127,6 +137,7 @@ function activate(baku) {
 	baku.events.on("build.finished", (data) => void notify(buildEnding(data, t)));
 	baku.events.on("tests.finished", (data) => void notify(testsEnding(data, t)));
 	baku.events.on("debug.finished", (data) => void notify(debugEnding(data)));
+	baku.events.on("task.finished", (data) => void notify(taskEnding(data, t)));
 	baku.commands.register("test", async () => {
 		const all = hooks();
 		if (!all.length) return baku.window.showMessage("info", t("noHook"));
@@ -157,4 +168,4 @@ function activate(baku) {
 	});
 }
 var main_default = definePlugin({ activate });
-export { activate, buildEnding, debugEnding, main_default as default, message, targets, testsEnding };
+export { activate, buildEnding, debugEnding, main_default as default, message, targets, taskEnding, testsEnding };

@@ -2,7 +2,10 @@
 // (my open issues, a search, a JQL query, the saved filters; the issue of the branch first), the
 // detail of an issue with its description and comments, and its writes (change the status,
 // comment, assign); issue keys of the editor linked and hovered (`editorPatterns`, one batched
-// and cached lookup). Everything goes through the private `jira` service of the core (the kit's
+// and cached lookup). Issue #74: the active sprint, the issues of the workspace's projects
+// (`.baku/integrations.json`), work logged, an issue or a sub-task created from a selection or a
+// `TODO`, sub-tasks, linked issues and attachments in the detail, the branch's issue in the
+// status bar. Everything goes through the private `jira` service of the core (the kit's
 // connector, with the sites of the `sites` setting and their tokens in the plugin's keychain).
 // The AI panel gets issues as context (`aiContext`, issue #64) and can post a review on one.
 // Bundled by `npm run plugins:build` into src-tauri/resources/plugins/jira/main.js.
@@ -10,6 +13,7 @@ import { definePlugin } from '@baku/plugin-api';
 import type {
   AiContextItem,
   Baku,
+  EditorContext,
   ItemDetail,
   Tone,
   ViewData,
@@ -18,16 +22,22 @@ import type {
 } from '@baku/plugin-api';
 import { branchJiraKey, MY_ISSUES_JQL } from '@bestiaire/connectors';
 import type {
+  JiraBoard,
+  JiraBoardInfo,
   JiraComment,
   JiraFilter,
   JiraIssue,
   JiraIssueDetail,
   JiraIssueList,
+  JiraIssueType,
+  JiraProject,
   JiraTestResult,
   JiraUser,
+  JiraWorklog,
 } from '@bestiaire/connectors';
 import {
   ago,
+  boundSite,
   codeOf,
   createLookup,
   dateText,
@@ -35,7 +45,9 @@ import {
   fieldsTable,
   isoSeconds,
   listSetting,
+  readBinding,
   service,
+  sizeText,
 } from '../shared';
 
 type T = Baku['l10n']['t'];
@@ -105,6 +117,103 @@ export function issueHover(issue: JiraIssue, t: T): string {
 const commentMarkdown = (c: JiraComment, language: string) =>
   `**${escapeMarkdown(c.author?.name ?? '?')}** · ${dateText(isoSeconds(c.created), language)}\n\n${c.body}`;
 
+const issueLine = (issue: JiraIssue) =>
+  `[${issue.key}](${issue.url}) ${escapeMarkdown(issue.summary)}${issue.status ? ` · _${escapeMarkdown(issue.status.name)}_` : ''}`;
+
+/** Parent, sub-tasks, linked issues and attachments of a detail (issue #74). */
+export function relationsMarkdown(detail: JiraIssueDetail, t: T, language: string): string {
+  const parts: string[] = [];
+  if (detail.parent) parts.push(`${t('parent')} ${issueLine(detail.parent)}`);
+  if (detail.subtasks?.length)
+    parts.push(
+      `#### ${t('subtasks', { count: detail.subtasks.length })}`,
+      detail.subtasks.map((s) => `- ${issueLine(s)}`).join('\n'),
+    );
+  if (detail.links?.length)
+    parts.push(
+      `#### ${t('links', { count: detail.links.length })}`,
+      detail.links.map((l) => `- ${escapeMarkdown(l.relation)} ${issueLine(l.issue)}`).join('\n'),
+    );
+  if (detail.attachments?.length)
+    parts.push(
+      `#### ${t('attachments', { count: detail.attachments.length })}`,
+      detail.attachments
+        .map((a) => {
+          const facts = [sizeText(a.size, language), a.author?.name].filter(Boolean).join(' · ');
+          return `- [${escapeMarkdown(a.filename)}](${a.url}) · ${escapeMarkdown(facts)}`;
+        })
+        .join('\n'),
+    );
+  return parts.join('\n\n');
+}
+
+/**
+ * A duration typed by the user in Jira's format: `1h 30m`, `1h30m`, `1.5h`, `2d`; a bare number
+ * is minutes. `null` when unreadable.
+ */
+export function jiraDuration(text: string): string | null {
+  const trimmed = text.trim().toLowerCase().replace(',', '.');
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) > 0 ? `${Number(trimmed)}m` : null;
+  const parts = trimmed.match(/\d+(?:\.\d+)?\s*[wdhm]/g);
+  if (!parts || parts.join('').replace(/\s/g, '') !== trimmed.replace(/\s/g, '')) return null;
+  const tidy = parts.map((p) => p.replace(/\s/g, ''));
+  return tidy.some((p) => parseFloat(p) > 0) ? tidy.join(' ') : null;
+}
+
+/** What an issue created from the editor says (issue #74): its summary and description. */
+export function issueFromEditor(
+  editor: EditorContext | null | undefined,
+  t: T,
+): { summary: string; description: string } {
+  if (!editor) return { summary: '', description: '' };
+  const place = `\`${editor.path}:${editor.line}\``;
+  const selection = editor.selection.trim();
+  // A TODO or FIXME comment of the cursor's line: its text is the summary.
+  const todo = /\b(?:TODO|FIXME|HACK)\b(?:\([^)]*\))?[:\s]*(.*)$/i.exec(editor.lineText);
+  if (!selection && todo) {
+    const summary = todo[1].replace(/\s*(\*\/|-->|#\}|%\})\s*$/, '').trim();
+    return { summary, description: t('fromTodo', { place }) };
+  }
+  if (!selection) return { summary: '', description: '' };
+  const first = selection
+    .split('\n')[0]
+    .replace(/^[\s/#*>-]+/, '')
+    .trim();
+  const fence = selection.includes('```') ? '~~~' : '```';
+  return {
+    summary: first.length > 120 ? `${first.slice(0, 117)}…` : first,
+    description: `${t('fromSelection', { place })}\n\n${fence}\n${selection}\n${fence}`,
+  };
+}
+
+/** The active sprint of a board as a tree: the sprint, its columns, their issues. */
+export function sprintItems(board: JiraBoard, t: T, language: string): ViewItem[] {
+  const columns: ViewItem[] = board.columns.map((column) => ({
+    id: `column:${board.id}:${column.name}`,
+    label: column.name,
+    description: String(column.issues.length),
+    icon: 'folder',
+    children: column.issues.map((issue) => issueItem(issue, language)),
+  }));
+  if (board.kind !== 'scrum') return columns;
+  if (!board.sprint) return [];
+  const ends = isoSeconds(board.sprint.endDate);
+  return [
+    {
+      id: `sprint:${board.sprint.id}`,
+      label: board.sprint.name,
+      description: [
+        board.name,
+        ends === null ? '' : t('sprintEnds', { date: dateText(ends, language) }),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      icon: 'clock',
+      children: columns,
+    },
+  ];
+}
+
 /** Detail of an issue: fields, whole description, comments (newest last). */
 export function detailMarkdown(detail: JiraIssueDetail, t: T, language: string): string {
   const { issue } = detail;
@@ -120,6 +229,7 @@ export function detailMarkdown(detail: JiraIssueDetail, t: T, language: string):
     ]),
     `#### ${t('description')}`,
     detail.description ?? issue.description ?? `_${t('noDescription')}_`,
+    relationsMarkdown(detail, t, language),
   ];
   const page = detail.comments;
   if (page.comments.length) {
@@ -151,9 +261,13 @@ interface Site {
   id: string;
   name?: string;
   baseUrl?: string;
+  defaultProject?: string;
 }
 
 const keyOf = (item: string) => item.replace(/^branch:/, '');
+
+/** Project of an issue key (`SHOP-142` → `SHOP`). */
+export const projectOf = (key: string) => key.replace(/-\d+$/, '');
 
 export function activate(baku: Baku) {
   const { t } = baku.l10n;
@@ -176,14 +290,26 @@ export function activate(baku: Baku) {
     filters = null;
     lookup.clear();
     baku.views.refresh('issues');
+    void showBranchIssue();
   });
 
-  const siteOf = (query: ViewQuery) => query.choices.site || undefined;
+  /** The site bound by `.baku/integrations.json`, else the view's choice (else the first). */
+  let boundSiteId: string | undefined;
+  const siteOf = (query: ViewQuery) => query.choices.site || boundSiteId;
 
-  async function list(query: ViewQuery): Promise<{ issues: JiraIssue[]; truncated: boolean }> {
+  async function list(
+    query: ViewQuery,
+    projects: string[],
+  ): Promise<{ issues: JiraIssue[]; truncated: boolean }> {
     const siteId = siteOf(query);
-    const mode = query.choices.mode ?? 'mine';
+    const mode = query.choices.mode ?? (projects.length ? 'project' : 'mine');
     const text = query.search.trim();
+    if (mode === 'project' && projects.length)
+      return jira<JiraIssueList>('query', {
+        jql: `project in (${projects.map((p) => `"${p}"`).join(', ')}) AND statusCategory != Done ORDER BY updated DESC`,
+        limit: 200,
+        siteId,
+      });
     if (mode === 'search' && text) {
       const issues = await jira<JiraIssue[]>('search', { query: text, limit: 50, siteId });
       return { issues, truncated: false };
@@ -197,15 +323,22 @@ export function activate(baku: Baku) {
   async function issuesView(query: ViewQuery): Promise<ViewData> {
     const configured = sites();
     if (!configured.length) return { kind: 'tree', items: [], message: t('noSite') };
+    const binding = (await readBinding(baku)).jira;
+    boundSiteId = boundSite(configured, binding.site);
+    const projects = binding.projects;
     filters ??= await jira<JiraFilter[]>('filters', { siteId: siteOf(query) }).catch(() => []);
-    const mode = query.choices.mode ?? 'mine';
+    const mode = query.choices.mode ?? (projects.length ? 'project' : 'mine');
     const choices = [
       {
         id: 'mode',
         title: t('mode'),
         value: mode,
         options: [
+          ...(projects.length
+            ? [{ value: 'project', title: t('modes.project', { projects: projects.join(', ') }) }]
+            : []),
           { value: 'mine', title: t('modes.mine') },
+          { value: 'sprint', title: t('modes.sprint') },
           { value: 'search', title: t('modes.search') },
           { value: 'jql', title: t('modes.jql') },
           ...filters.map((f) => ({
@@ -219,9 +352,10 @@ export function activate(baku: Baku) {
       choices.push({
         id: 'site',
         title: t('site'),
-        value: query.choices.site ?? configured[0].id,
+        value: query.choices.site ?? boundSiteId ?? configured[0].id,
         options: configured.map((s) => ({ value: s.id, title: s.name || s.baseUrl || s.id })),
       });
+    if (mode === 'sprint') return sprintView(query, projects, { choices });
     const toolbar = {
       choices,
       search:
@@ -236,7 +370,7 @@ export function activate(baku: Baku) {
     const workspace = await baku.workspace.current().catch(() => null);
     const branch = workspace?.repository?.branch ?? null;
     const branchKey = branchJiraKey(branch);
-    const { issues, truncated } = await list(query);
+    const { issues, truncated } = await list(query, projects);
     remember(issues);
     if (branchKey) {
       const issue = known.get(branchKey) ?? (await lookup([branchKey])).get(branchKey);
@@ -258,6 +392,42 @@ export function activate(baku: Baku) {
     };
   }
 
+  /**
+   * The active sprint (issue #74): the boards of the bound project (else of the site's default
+   * project, else all), the first Scrum board with an active sprint, its columns and issues.
+   */
+  async function sprintView(
+    query: ViewQuery,
+    projects: string[],
+    toolbar: {
+      choices: {
+        id: string;
+        title: string;
+        value: string;
+        options: { value: string; title: string }[];
+      }[];
+    },
+  ): Promise<ViewData> {
+    const siteId = siteOf(query);
+    const site = sites().find((s) => s.id === siteId) ?? sites()[0];
+    const project = projects[0] ?? site?.defaultProject ?? undefined;
+    const boards = await jira<JiraBoardInfo[]>('boards', { project, siteId });
+    const scrum = boards.filter((b) => b.kind === 'scrum');
+    for (const info of scrum.length ? scrum : boards.slice(0, 1)) {
+      const board = await jira<JiraBoard>('board', { boardId: info.id, siteId });
+      for (const column of board.columns) remember(column.issues);
+      const items = sprintItems(board, t, language);
+      if (items.length)
+        return {
+          kind: 'tree',
+          items,
+          toolbar,
+          message: board.truncated ? t('truncated') : undefined,
+        };
+    }
+    return { kind: 'tree', items: [], toolbar, message: t(boards.length ? 'noSprint' : 'noBoard') };
+  }
+
   async function detail(item: string): Promise<ItemDetail> {
     const key = keyOf(item);
     const d = await jira<JiraIssueDetail>('issue_detail', { key, limit: 20 });
@@ -269,6 +439,10 @@ export function activate(baku: Baku) {
         : []),
       { id: 'assign', title: t('assign'), icon: 'user' as const },
       { id: 'comment', title: t('comment'), icon: 'comment' as const },
+      { id: 'logWork', title: t('logWork'), icon: 'clock' as const },
+      ...(d.parent || d.issue.issueType?.name.match(/sub-?t[aâ]?[cs]?k|podzadatak|sous-tâche/i)
+        ? []
+        : [{ id: 'subtask', title: t('createSubtask'), icon: 'issue' as const }]),
       { id: 'branch', title: t('copyBranch'), icon: 'git-branch' as const },
       { id: 'open', title: t('openInJira'), icon: 'link' as const },
     ];
@@ -334,6 +508,137 @@ export function activate(baku: Baku) {
     baku.views.refresh('issues');
   }
 
+  /** Work logged on an issue (issue #74): a duration in Jira's format, an optional comment. */
+  async function logWork(key: string) {
+    let duration: string | null = null;
+    let typed: string | null = '';
+    while (duration === null) {
+      typed = await baku.window.input({
+        title: t('logWorkTitle', { key }),
+        prompt: t('logWorkPrompt'),
+        placeholder: '1h 30m',
+        value: typed ?? '',
+      });
+      if (typed === null) return;
+      duration = jiraDuration(typed);
+      if (duration === null)
+        await baku.window.showMessage('warning', t('badDuration', { text: typed }));
+    }
+    const comment = await baku.window.input({
+      title: t('logWorkTitle', { key }),
+      prompt: t('logWorkComment'),
+      multiline: true,
+      confirmLabel: t('logWork'),
+    });
+    if (comment === null) return;
+    const log = await jira<JiraWorklog>('log_work', {
+      key,
+      timeSpent: duration,
+      comment: comment.trim() || undefined,
+    });
+    await baku.window.showMessage(
+      'success',
+      t('workLogged', { key, time: log.timeSpent ?? duration }),
+    );
+    baku.views.refresh('issues');
+  }
+
+  /** Projects offered when creating an issue: the bound ones first, then the site's. */
+  async function pickProject(siteId: string | undefined, bound: string[]): Promise<string | null> {
+    if (bound.length === 1) return bound[0];
+    const all = await jira<JiraProject[]>('projects', { siteId }).catch(() => [] as JiraProject[]);
+    const items = [
+      ...bound.map((key) => ({
+        id: key,
+        label: key,
+        description: all.find((p) => p.key === key)?.name,
+      })),
+      ...all
+        .filter((p) => !bound.includes(p.key))
+        .map((p) => ({ id: p.key, label: p.key, description: p.name })),
+    ];
+    if (!items.length) return null;
+    return baku.window.pick(items, { title: t('projectTitle'), placeholder: t('projectHint') });
+  }
+
+  /**
+   * Creates an issue (issue #74), or a sub-task of `parent`: from the editor's selection or the
+   * `TODO` of the cursor's line when run from the palette. The new key is copied.
+   */
+  async function createIssue(editor: EditorContext | null | undefined, parent?: JiraIssue) {
+    if (!sites().length) return baku.window.showMessage('info', t('noSite'));
+    const binding = (await readBinding(baku)).jira;
+    boundSiteId = boundSite(sites(), binding.site);
+    const siteId = parent?.siteId ?? boundSiteId;
+    const project = parent ? projectOf(parent.key) : await pickProject(siteId, binding.projects);
+    if (!project) return;
+    const types = (await jira<JiraIssueType[]>('issue_types', { project, siteId })).filter(
+      (type) => type.subtask === !!parent,
+    );
+    if (!types.length) return baku.window.showMessage('warning', t('noIssueType', { project }));
+    const typeId =
+      types.length === 1
+        ? types[0].id
+        : await baku.window.pick(
+            types.map((type) => ({ id: type.id, label: type.name })),
+            { title: t('issueTypeTitle', { project }) },
+          );
+    if (!typeId) return;
+    const draft = issueFromEditor(editor, t);
+    const summary = await baku.window.input({
+      title: parent ? t('subtaskTitle', { key: parent.key }) : t('createTitle', { project }),
+      prompt: t('summary'),
+      value: draft.summary,
+      confirmLabel: t('create'),
+    });
+    if (!summary?.trim()) return;
+    const created = await jira<JiraIssue>('create_issue', {
+      project,
+      issueTypeId: typeId,
+      summary: summary.trim(),
+      description: draft.description || undefined,
+      parent: parent?.key,
+      siteId,
+    });
+    remember([created]);
+    await baku.window.copyText(created.key);
+    await baku.window.showMessage(
+      'success',
+      t('created', { key: created.key }),
+      editor?.lineText && /\b(TODO|FIXME|HACK)\b/i.test(editor.lineText)
+        ? t('createdTodo')
+        : t('keyCopied'),
+    );
+    lookup.clear();
+    baku.views.refresh('issues');
+    baku.views.reveal('issues', created.key);
+  }
+
+  /** The issue of the branch in the status bar (issue #74); a click shows it. */
+  let statusKey: string | null = null;
+  async function showBranchIssue() {
+    if (!sites().length) {
+      statusKey = null;
+      return baku.status.set('issue', null);
+    }
+    const workspace = await baku.workspace.current().catch(() => null);
+    const key = branchJiraKey(workspace?.repository?.branch ?? null);
+    const issue = key ? ((await lookup([key])).get(key) ?? null) : null;
+    statusKey = issue?.key ?? null;
+    baku.status.set(
+      'issue',
+      issue
+        ? {
+            text: issue.key,
+            tooltip: [issue.summary, issue.status?.name].filter(Boolean).join('\n'),
+            icon: 'issue',
+            tone: statusTone(issue.status?.category) === 'success' ? 'success' : undefined,
+            command: 'branchIssue',
+          }
+        : null,
+    );
+  }
+
   async function comment(key: string) {
     const body = await baku.window.input({
       title: t('commentTitle', { key }),
@@ -358,6 +663,13 @@ export function activate(baku: Baku) {
           return assign(key);
         case 'comment':
           return comment(key);
+        case 'logWork':
+          return logWork(key);
+        case 'subtask': {
+          const issue = known.get(key) ?? (await lookup([key])).get(key);
+          if (issue) await createIssue(null, issue);
+          return;
+        }
         case 'branch': {
           const issue = known.get(key);
           if (!issue) return;
@@ -434,6 +746,30 @@ export function activate(baku: Baku) {
         : await baku.window.input({ title: t('openIssueTitle'), placeholder: 'SHOP-142' });
     if (key?.trim()) baku.views.reveal('issues', key.trim().toUpperCase());
   });
+  const editorOf = (args: unknown) =>
+    args && typeof args === 'object' ? (args as { editor?: EditorContext | null }).editor : null;
+  /** The issue of the branch, else a key typed by the user. */
+  async function issueKey(title: string): Promise<string | null> {
+    if (statusKey) return statusKey;
+    const typed = await baku.window.input({ title, placeholder: 'SHOP-142' });
+    return typed?.trim() ? typed.trim().toUpperCase() : null;
+  }
+  baku.commands.register('createIssue', (args) => createIssue(editorOf(args)));
+  baku.commands.register('logWork', async () => {
+    await showBranchIssue();
+    const key = await issueKey(t('openIssueTitle'));
+    if (key) await logWork(key);
+  });
+  baku.commands.register('branchIssue', async () => {
+    await showBranchIssue();
+    if (statusKey) baku.views.reveal('issues', `branch:${statusKey}`);
+    else await baku.window.showMessage('info', t('noBranchIssue'));
+  });
+  baku.events.on('workspace.opened', () => void showBranchIssue());
+  // The branch may change in Gitsune: read again from time to time (one cached lookup).
+  setInterval(() => void showBranchIssue(), 120_000);
+  void showBranchIssue();
+
   baku.commands.register('test', async () => {
     const result = await jira<JiraTestResult>('test');
     await baku.window.showMessage(

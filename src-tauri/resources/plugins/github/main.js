@@ -27,8 +27,13 @@ function definePlugin(definition) {
 	return declared;
 }
 // vendor/bestiaire/packages/connectors/src/github.ts
+/** Empreinte de commit : 7 caractères hexadécimaux au moins (abrégée), 64 au plus. */
+var SHA = /^[0-9a-f]{7,64}$/i;
 /** Nom de propriétaire ou de dépôt : lettres, chiffres, `.`, `_`, `-` (100 au plus). */
 var NAME = /^[\w.-]{1,100}$/;
+function isCommitSha(text) {
+	return SHA.test(text);
+}
 /** `propriétaire/nom` (`.git` final toléré), ou `null`. Même règle que `RepoRef::parse`. */
 function parseRepoRef(text) {
 	const slash = text.trim().indexOf("/");
@@ -85,6 +90,50 @@ function parseGitRemote(url) {
 		name: repo.name
 	} : null;
 }
+/** Numéro d'issue ou de PR (1 à 10 chiffres, pas 0), ou `null`. */
+function issueNumber(text) {
+	if (!text || !/^\d{1,10}$/.test(text)) return null;
+	const n = Number(text);
+	return n > 0 ? n : null;
+}
+/** Référence écrite dans un texte (sans adresse), ou `null`. */
+function parseGitHubReference(input) {
+	const text = input.trim();
+	const short = /^(?:#|GH-)(.*)$/.exec(text);
+	if (short) {
+		const number = issueNumber(short[1]);
+		return number ? {
+			kind: "issue",
+			repo: null,
+			number
+		} : null;
+	}
+	const hash = text.indexOf("#");
+	if (hash >= 0) {
+		const repo = parseRepoRef(text.slice(0, hash));
+		const number = issueNumber(text.slice(hash + 1));
+		return repo && number ? {
+			kind: "issue",
+			repo,
+			number
+		} : null;
+	}
+	const at = text.indexOf("@");
+	if (at >= 0) {
+		const repo = parseRepoRef(text.slice(0, at));
+		const sha = text.slice(at + 1);
+		return repo && isCommitSha(sha) ? {
+			kind: "commit",
+			repo,
+			sha: sha.toLowerCase()
+		} : null;
+	}
+	return isCommitSha(text) ? {
+		kind: "commit",
+		repo: null,
+		sha: text.toLowerCase()
+	} : null;
+}
 // src/plugins/builtin/shared.ts
 /** A typed call of a core service. */
 var service = (baku, name) => (method, params = {}) => baku.services.call(name, method, params);
@@ -131,6 +180,57 @@ function checkTone(state) {
 		case "queued": return "warning";
 		default: return "neutral";
 	}
+}
+/**
+* Batched, cached lookup (editor hovers and links): the keys asked within `delay` ms go in one
+* request, results kept `ttl` ms, missing keys too (never asked again for each hover).
+*/
+function createLookup(fetch, keyOf, { delay = 120, ttl = 3e5, now = () => Date.now() } = {}) {
+	const cache = /* @__PURE__ */ new Map();
+	let pending = null;
+	const batch = (keys) => {
+		if (!pending) {
+			const current = {
+				keys: /* @__PURE__ */ new Set(),
+				done: Promise.resolve()
+			};
+			current.done = new Promise((resolve) => setTimeout(resolve, delay)).then(async () => {
+				pending = null;
+				const asked = [...current.keys];
+				try {
+					const found = await fetch(asked);
+					const at = now();
+					for (const key of asked) cache.set(key, {
+						at,
+						value: null
+					});
+					for (const value of found) cache.set(keyOf(value), {
+						at,
+						value
+					});
+				} catch {}
+			});
+			pending = current;
+		}
+		for (const key of keys) pending.keys.add(key);
+		return pending.done;
+	};
+	const lookup = (async (keys) => {
+		const fresh = (key) => {
+			const hit = cache.get(key);
+			return hit && now() - hit.at < ttl ? hit : null;
+		};
+		const missing = [...new Set(keys)].filter((key) => !fresh(key));
+		if (missing.length) await batch(missing);
+		const out = /* @__PURE__ */ new Map();
+		for (const key of keys) {
+			const hit = fresh(key);
+			if (hit) out.set(key, hit.value);
+		}
+		return out;
+	});
+	lookup.clear = () => cache.clear();
+	return lookup;
 }
 /** Items of a `list` setting. */
 function listSetting(baku, key) {
@@ -335,6 +435,24 @@ function issueMarkdown(detail, t, language) {
 		parts.push(detail.comments.map((c) => `**${escapeMarkdown(c.author?.login ?? "?")}** · ${dateText(c.createdAt, language)}\n\n${c.body}`).join("\n\n---\n\n"));
 	}
 	return parts.filter(Boolean).join("\n\n");
+}
+/**
+* Repository and number of a reference typed in a text (`#12`, `owner/repo#12`, issue #74);
+* `null` when it is not one. `repo`: the workspace's when the reference names none.
+*/
+function referenceOf(match, current) {
+	const ref = parseGitHubReference(match);
+	if (!ref || ref.kind !== "issue" && ref.kind !== "pullRequest") return null;
+	const repo = ref.repo ? `${ref.repo.owner}/${ref.repo.name}` : current;
+	return repo ? {
+		repo,
+		number: ref.number
+	} : null;
+}
+/** Hover of a reference: title, issue or pull request, and its state. */
+function referenceHover(title, repo, t) {
+	const kind = title.pullRequest ? t("ref.pull") : t("ref.issue");
+	return `**[${escapeMarkdown(repo)}#${title.number}](${title.url})** ${escapeMarkdown(title.title)}\n\n${kind} · ${t(`ref.${title.state}`)}`;
 }
 function activate(baku) {
 	const { t } = baku.l10n;
@@ -600,6 +718,45 @@ function activate(baku) {
 		});
 		if (shown) await showThreads(shown.number);
 	});
+	const titles = createLookup(async (refs) => {
+		const byRepo = /* @__PURE__ */ new Map();
+		for (const ref of refs) {
+			const [repo, number] = ref.split("#");
+			byRepo.set(repo, [...byRepo.get(repo) ?? [], Number(number)]);
+		}
+		return (await Promise.all([...byRepo].map(([repo, numbers]) => github("issue_titles", {
+			repo,
+			numbers
+		}).then((list) => list.map((title) => ({
+			...title,
+			ref: `${repo}#${title.number}`
+		}))).catch(() => [])))).flat();
+	}, (title) => title.ref);
+	const refKey = async (match) => {
+		if (!accounts().length) return null;
+		const found = referenceOf(match, (await context()).repo);
+		return found ? `${found.repo}#${found.number}` : null;
+	};
+	baku.editor.onVerify("issueRef", async (matches) => {
+		const keys = /* @__PURE__ */ new Map();
+		for (const match of matches) {
+			const key = await refKey(match);
+			if (key) keys.set(match, key);
+		}
+		if (!keys.size) return [];
+		const found = await titles([...new Set(keys.values())]);
+		return matches.filter((m) => keys.has(m) && found.get(keys.get(m)));
+	});
+	baku.editor.onHover("issueRef", async (match) => {
+		const key = await refKey(match);
+		const title = key ? (await titles([key])).get(key) : null;
+		return title ? referenceHover(title, key.split("#")[0], t) : null;
+	});
+	baku.editor.onLink("issueRef", async (match) => {
+		const key = await refKey(match);
+		const title = key ? (await titles([key])).get(key) : null;
+		return title ? { url: title.url } : null;
+	});
 	baku.commands.register("hideThreads", () => {
 		shown = null;
 		baku.editor.setCommentThreads([]);
@@ -634,4 +791,4 @@ function activate(baku) {
 	});
 }
 var main_default = definePlugin({ activate });
-export { activate, ciPathToWorkspace, main_default as default, editorThreads, issueItem, jobItem, logLines, pullItem, runItem, workspaceRepo };
+export { activate, ciPathToWorkspace, main_default as default, editorThreads, issueItem, jobItem, logLines, pullItem, referenceHover, referenceOf, runItem, workspaceRepo };

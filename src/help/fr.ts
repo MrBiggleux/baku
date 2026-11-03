@@ -68,7 +68,7 @@ export const fr: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'L’éditeur de code arrive dans une prochaine version : pour l’instant, le centre de la fenêtre présente l’espace de travail ouvert. Toutes les actions sont aussi dans la [palette de commandes](#commands) ({key:commandPalette}).',
+          text: 'Ouvrez un fichier de l’[Explorateur](#explorer) pour le modifier au centre de la fenêtre, avec les [serveurs de langage](#intelligence) de C# et de TypeScript. Toutes les actions sont aussi dans la [palette de commandes](#commands) ({key:commandPalette}).',
         },
       ],
     },
@@ -580,10 +580,11 @@ export const fr: HelpContent = {
       ],
     },
     markdown: {
-      title: 'Aperçu Markdown',
-      summary: 'Le document mis en forme à côté du source, ou seul pour le lire.',
+      title: 'Markdown',
+      summary:
+        'Le document mis en forme à côté du source, listes et tableaux à la frappe, images collées, liens vérifiés et export HTML.',
       keywords:
-        'markdown md readme aperçu prévisualisation côte à côte lecture mermaid diagramme tableau tâches note de bas de page alerte emoji lien image plan',
+        'markdown md readme aperçu prévisualisation côte à côte lecture mermaid diagramme tableau tâches note de bas de page alerte emoji lien image plan liste continuer mettre en forme tableau coller image assets complétion ancre lien cassé markdownlint diagnostics exporter html',
       blocks: [
         {
           type: 'p',
@@ -618,8 +619,30 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Un lien vers un fichier de l’espace de travail (`docs/architecture.md`) l’ouvre dans l’éditeur ; `#ancre` fait défiler l’aperçu ; une adresse web s’ouvre dans le navigateur.',
-            'Images : celles du web et les fichiers SVG de l’espace de travail s’affichent ; les autres fichiers d’image sont remplacés par leur chemin pour l’instant.',
+            'Images : celles du web et les fichiers d’image de l’espace de travail (PNG, JPEG, GIF, WebP, SVG…, 8 Mo au plus) s’affichent.',
+            'Les clés Jira, les références GitHub et les liens Confluence des plugins activés sont aussi des liens ([Jira, Confluence, GitHub](#integrations)).',
           ],
+        },
+        { type: 'h', text: 'Écrire' },
+        {
+          type: 'list',
+          items: [
+            '**Entrée** à la fin d’un élément de liste continue la liste (`- `, `2. `, `- [ ] `, `> `) ; sur un élément vide, elle termine la liste.',
+            '**Markdown : mettre en forme le tableau** (palette ou clic droit) aligne les colonnes du tableau sous le curseur, en gardant ses alignements.',
+            '**Coller une image** (une capture d’écran) : elle est enregistrée dans un dossier `assets/` à côté du document, et liée (`![](assets/…png)`).',
+            'Dans un lien, `](` propose les fichiers de l’espace de travail (chemins relatifs) et `#` les titres du document, ou du fichier écrit avant le `#`.',
+            '**Markdown : exporter en HTML…** écrit un seul fichier HTML : images de l’espace de travail incluses, clair ou sombre selon le système du lecteur.',
+          ],
+        },
+        { type: 'h', text: 'Diagnostics' },
+        {
+          type: 'p',
+          text: 'Les liens vers des fichiers absents et les ancres sans titre sont soulignés, comme les règles de **markdownlint** (licence MIT ; il tourne à part, la frappe n’attend jamais). Configurez-le avec un `.markdownlint.json` à la racine de l’espace de travail ; sans lui, toutes les règles sauf la longueur des lignes (MD013).',
+        },
+        {
+          type: 'code',
+          title: '.markdownlint.json',
+          code: '{\n  "default": true,\n  "MD013": false,\n  "MD033": { "allowed_elements": ["kbd"] }\n}',
         },
         {
           type: 'tip',
@@ -657,18 +680,45 @@ export const fr: HelpContent = {
             ['Liste d’erreurs', 'en bas', 'les erreurs et avertissements : [Génération](#build)'],
             ['Terminal', 'en bas', 'les shells : [Terminal](#terminal)'],
             ['Tâches', 'en bas', 'les scripts et les tâches : [Tâches](#tasks)'],
+            ['Tests', 'en bas', 'les tests de l’espace de travail : [Tests](#tests)'],
+            ['Logs', 'en bas (fermé)', 'fichiers de logs, sources et traces : [Logs](#logs)'],
+            [
+              'Analyse',
+              'en bas (fermé)',
+              'les résultats de CodeQL et SonarQube : [Analyse](#analysis)',
+            ],
+            ['Console de débogage', 'en bas (fermé)', 'sortie et expressions : [Débogage](#debug)'],
+            [
+              'Variables, Espion',
+              'en bas (fermé)',
+              'les valeurs d’un programme arrêté : [Débogage](#debug)',
+            ],
+            [
+              'Pile des appels, Points d’arrêt',
+              'en bas (fermé)',
+              'les appels et les points d’arrêt : [Débogage](#debug)',
+            ],
+            [
+              'Vues des plugins',
+              'à droite (fermé)',
+              'Jira, Confluence, GitHub… : [Plugins](#plugins)',
+            ],
+            [
+              'Assistant IA',
+              'à droite (fermé)',
+              'conversation et modifications : [Assistant IA](#ai)',
+            ],
           ],
         },
         {
           type: 'p',
-          text: 'Le débogage, les tests, les journaux, les plugins et l’assistant IA apportent leurs propres panneaux, fermés tant qu’on n’en a pas besoin : le menu **Panneaux** les liste tous.',
+          text: 'Les panneaux fermés s’ouvrent quand on en a besoin (ceux du débogage au premier arrêt) ou depuis le menu **Panneaux**.',
         },
         { type: 'h', text: 'Afficher ou fermer' },
         {
           type: 'list',
           items: [
             'Le bouton **Panneaux**, à droite de la barre de titre, liste tous les panneaux : une coche pour ceux qui sont ouverts, et leur zone. Le menu reste ouvert pour en basculer plusieurs.',
-            'Raccourcis : Explorateur {key:toggleSidebar}, Sortie {key:togglePanel}, Recherche {key:findInFiles}. Un raccourci affiche le panneau, ou le ferme s’il est déjà à l’écran ; {key:newTerminal} ouvre un nouveau [terminal](#terminal).',
             'Raccourcis : Explorateur {key:toggleSidebar}, Sortie {key:togglePanel}, Recherche {key:findInFiles}, Terminal {key:newTerminal}. Un raccourci affiche le panneau, ou le ferme s’il est déjà à l’écran ; celui de la Recherche l’affiche toujours et place le curseur dans son champ.',
             'La [palette de commandes](#commands) propose **Afficher le panneau** pour chacun.',
           ],

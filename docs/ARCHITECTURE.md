@@ -677,6 +677,12 @@ Settings › Plugins, nothing runs before.
   `lib/backend/demoConnectors.ts` (a Jira Cloud site with writes, a Confluence space, the
   `contoso/shop` repository, webhooks answering 200), the demo's sites and accounts given as
   the plugins' settings (`demoPlugins.ts`).
+- **Daily work** (issue #74): the kit's `projects`, `issue_types`, `create_issue`, `log_work`,
+  `boards` / `board` (active sprint) and the relations of `issue_detail` for Jira; `spaces`,
+  `page_tree`, `recent` for Confluence; `issue_titles` for GitHub. The workspace is bound to
+  Jira projects and Confluence spaces by `.baku/integrations.json` (docs/plugins.md); the AI's
+  commit message gets the branch's Jira key (`lib/ai/commitKey.ts`); a failed task reaches the
+  webhooks (`task.finished`).
 - **Network**: one request per list or detail (PRs with reviews and checks in one GraphQL
   request of the kit, issues of the editor by `key in (…)`), searches debounced (300 ms by the
   view's bar), retries on 429 / 503 by the kit. GitHub's device-code login needs Baku's OAuth
@@ -1497,6 +1503,30 @@ Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit
   Contoso.Shop.Api with `fr` and `sr-Latn` (one missing translation), an image and a linked SVG;
   `appsettings.Production.json`; nested styles; the legacy WPF tool of Tailspin.Intranet with its
   `Settings.settings`, `App.config` and `DependentUpon`.
+
+## Markdown editing, diagnostics and export (issue #74)
+
+- **Editing** (`src/editor/markdown.ts`, installed by `createView`; pure logic in
+  `src/markdown/editing.ts`, tested): Enter continues a list item or a quote (an editor command
+  under `editorLangId == 'markdown'`, else Monaco's own Enter); _Format the table_ (an editor
+  action and the palette command `markdown.formatTable`); an image pasted from the clipboard is
+  written to `assets/<document>-<date>.<ext>` next to the document by `backend.createBase64`
+  (`files_create_base64`, `baku_core::files::create_file_bytes`: never replaces a file, 8 MB)
+  and linked; link completion after `](` (the engine's file index, `findFiles`, relative paths)
+  and `#` (headings of the document, or of the Markdown file before the `#`).
+- **Diagnostics** (owner `markdown`, debounced 600 ms per model): broken links (a listing per
+  folder, the headings of linked Markdown files cached 10 s) and **markdownlint** 0.42 in a
+  module worker (`src/markdown/lint.worker.ts`, `?worker`, `#node-imports` resolved to its
+  browser build), configured by the workspace's `.markdownlint.json(c)`, else every rule but
+  MD013.
+- **Preview**: workspace images in base64 (`readBase64`, cached 30 s, `img` only); the matches
+  of the plugins' link patterns linked in the text (`linkPluginMatches`, not in code or links).
+- **Export to HTML** (`src/markdown/exportHtml.ts`, lazy): the preview's rendering and
+  sanitising, images embedded as `data:` addresses, a stylesheet of system colours only
+  (`color-scheme: light dark`), saved with `saveText`.
+- **Plugin links outside the editor** (`src/plugins/textLinks.ts`): the `link` patterns of the
+  enabled plugins applied to the Output (`<LogLines findLinks onLinkClick>` of the kit), the
+  logs (`<SyntaxText links onLinkClick>`) and the preview, `verify` batched per pattern.
 
 ## Provenance
 

@@ -25,6 +25,7 @@ import { isMenuKey, openMenu, openMenuFrom, type MenuItem } from '../../lib/cont
 import { firstLine } from '../../lib/logs/exception';
 import { rowKey } from '../../lib/logs/live';
 import { backend } from '../../lib/backend';
+import { onTextLinkClick, useTextLinkList } from '../../plugins/textLinks';
 import type { LogRow } from '../../lib/types';
 import { LogDetails, type DetailActions } from './LogDetails';
 import { useLogRows } from './useLogRows';
@@ -95,6 +96,8 @@ const Row = memo(function Row({
   sourceName,
 }: RowProps) {
   const t = useT();
+  // Issue keys and references of the plugins (#74), before any early return (rules of hooks).
+  const links = useTextLinkList(row ? firstLine(row.message) : '');
   if (!row)
     return (
       <div
@@ -170,6 +173,8 @@ const Row = memo(function Row({
               text={message}
               ranges={row.highlights?.filter(([start]) => start < message.length)}
               onPathClick={actions.onPath}
+              links={links}
+              onLinkClick={onTextLinkClick}
             />
           </span>
           {row.exception && <span className="log-exception-hint">{firstLine(row.exception)}</span>}

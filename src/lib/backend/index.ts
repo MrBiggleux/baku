@@ -526,6 +526,8 @@ export interface Backend {
   nestingRead(root: string, projects: string[]): Promise<NestingInfo>;
   /** A file of the workspace in base64 (8 MB at most): image previews of the `.resx` editor. */
   readBase64(root: string, path: string): Promise<string>;
+  /** Creates a binary file of the workspace from base64 (a pasted image, issue #74; 8 MB). */
+  createBase64(root: string, path: string, data: string): Promise<void>;
   /**
    * Regenerates the `Designer.cs` of a saved `.resx` (path relative to `root`) by the tab's
    * workspace host, when its project asks for it (`Generator`, `StronglyTypedLanguage`).

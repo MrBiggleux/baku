@@ -147,3 +147,86 @@ export function listSetting<T>(baku: Baku, key: string): (T & { id: string })[] 
   const value = baku.settings.get<unknown>(key);
   return Array.isArray(value) ? (value as (T & { id: string })[]) : [];
 }
+
+/**
+ * Binding of a workspace to Jira projects and Confluence spaces (issue #74): its
+ * `.baku/integrations.json`, written by the team and committed. `site`: the id, name or address
+ * of a site of the plugin's `sites` setting (the first one when absent).
+ */
+export interface Binding {
+  jira: { site?: string; projects: string[] };
+  confluence: { site?: string; spaces: string[] };
+}
+
+export const BINDING_FILE = '.baku/integrations.json';
+
+const names = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? [
+        ...new Set(
+          value
+            .filter((v): v is string => typeof v === 'string' && !!v.trim())
+            .map((v) => v.trim()),
+        ),
+      ]
+    : [];
+
+/** `.baku/integrations.json` read leniently: an unreadable file binds nothing. */
+export function parseBinding(text: string | null): Binding {
+  let json: Record<string, Record<string, unknown> | undefined> = {};
+  try {
+    const value: unknown = text ? JSON.parse(text) : {};
+    if (value && typeof value === 'object' && !Array.isArray(value)) json = value as typeof json;
+  } catch {
+    // Invalid JSON: no binding.
+  }
+  const site = (part: Record<string, unknown> | undefined) =>
+    typeof part?.site === 'string' && part.site.trim() ? part.site.trim() : undefined;
+  return {
+    jira: {
+      site: site(json.jira),
+      projects: names(json.jira?.projects).map((p) => p.toUpperCase()),
+    },
+    confluence: { site: site(json.confluence), spaces: names(json.confluence?.spaces) },
+  };
+}
+
+/** The workspace's binding (read at each call: a small file, written by hand). */
+export async function readBinding(baku: Baku): Promise<Binding> {
+  const text = await baku.workspace.readFile(BINDING_FILE).catch(() => null);
+  return parseBinding(text);
+}
+
+const hostOf = (url: string | undefined) => {
+  try {
+    return url ? new URL(url).host.toLowerCase() : '';
+  } catch {
+    return '';
+  }
+};
+
+/** Id of the bound site among the configured ones (id, name, address or host). */
+export function boundSite(
+  sites: readonly { id: string; name?: string; baseUrl?: string }[],
+  wanted: string | undefined,
+): string | undefined {
+  if (!wanted) return undefined;
+  const lower = wanted.toLowerCase();
+  const host = hostOf(wanted) || lower;
+  return sites.find(
+    (s) => s.id === wanted || s.name?.toLowerCase() === lower || hostOf(s.baseUrl) === host,
+  )?.id;
+}
+
+/** A file size in the UI language (`2.4 MB`). */
+export function sizeText(bytes: number, language: string): string {
+  const units = ['B', 'kB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const digits = unit === 0 || value >= 10 ? 0 : 1;
+  return `${value.toLocaleString(locale(language), { maximumFractionDigits: digits })} ${units[unit]}`;
+}

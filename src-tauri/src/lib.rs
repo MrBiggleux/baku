@@ -137,6 +137,7 @@ pub fn run() {
             // File nesting and the .resx / .settings editors (issues #61, #62, resources.rs).
             resources::nesting_read,
             resources::files_read_base64,
+            resources::files_create_base64,
             resources::dotnet_resx_generate,
             resources::dotnet_settings_generate,
             watch::watch_start,

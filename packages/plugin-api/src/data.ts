@@ -242,6 +242,19 @@ export interface CommentThread {
   canResolve?: boolean;
 }
 
+/**
+ * The editor when a command runs from the palette: the argument `{ editor }` of the handler
+ * (`null` without an open document). Paths are relative to the workspace root, lines 1-based.
+ */
+export interface EditorContext {
+  path: string;
+  /** Line of the cursor, and its text. */
+  line: number;
+  lineText: string;
+  /** Selected text (`''`: none). */
+  selection: string;
+}
+
 export interface StatusItem {
   text: string;
   tooltip?: string;

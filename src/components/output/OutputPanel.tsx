@@ -33,6 +33,7 @@ import {
   useTabOutput,
   type OutputChannel,
 } from '../../store/output';
+import { findTextLinks, onTextLinkClick, useTextLinks } from '../../plugins/textLinks';
 import { useLogView } from '../../store/logView';
 import { notify } from '../../store/toasts';
 import { useActiveTab } from '../../store/workspace';
@@ -126,6 +127,11 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
     },
     [root, attached, channel.cwd, tabId, t],
   );
+
+  // Issue keys and references of the plugins (#74): a new function once matches are confirmed,
+  // so that the visible rows link them.
+  const linkRevision = useTextLinks((s) => s.revision);
+  const findLinks = useCallback((text: string) => findTextLinks(text), [linkRevision]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The user scrolls up: the end is no longer followed; back at the bottom, it is again.
   const onScroll = (e: UIEvent<HTMLDivElement>) => {
@@ -320,6 +326,8 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
             <LogLines
               rows={rows}
               onPathClick={onPathClick}
+              findLinks={findLinks}
+              onLinkClick={onTextLinkClick}
               follow={follow}
               syntax={false}
               label={t('output.lines')}

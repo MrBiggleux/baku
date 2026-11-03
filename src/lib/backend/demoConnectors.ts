@@ -4,13 +4,19 @@
  * as the engine does: a Jira Cloud site (project SHOP of Contoso.Shop, with its writes), a
  * Confluence space with page bodies, the `contoso/shop` repository on GitHub (issues, PRs with
  * checks, review threads on files of the demo workspace, Actions runs and a job log), and
- * webhooks that "answer" 200. The plugins' settings and secrets are those of demoPlugins.ts.
+ * webhooks that "answer" 200. Issue #74: the active sprint of the SHOP board, issues and
+ * sub-tasks created, work logged, the relations of SHOP-142, the page tree of the spaces and the
+ * pages viewed lately, the titles of `#12` references. The plugins' settings and secrets are
+ * those of demoPlugins.ts.
  * Types only: an engine never imports the UI's modules (vite.config.ts, check-bundle.mjs).
  */
 import type {
   ConfluencePage,
   ConfluencePageBody,
+  ConfluenceSpace,
   Issue,
+  IssueTitle,
+  JiraBoard,
   JiraComment,
   JiraCommentPage,
   JiraIssue,
@@ -72,6 +78,7 @@ export const DEMO_CONNECTOR_SETTINGS: Record<string, Record<string, unknown>> = 
         build: true,
         tests: true,
         debug: false,
+        tasks: true,
         failuresOnly: true,
         enabled: true,
         workspace: '/demo/contoso-shop',
@@ -257,7 +264,66 @@ const USERS = [
   { accountId: 'lea', name: 'Léa Dubois' },
 ];
 
-const findIssue = (key: string) => ISSUES.find((i) => i.key === key.trim().toUpperCase());
+const findIssue = (key: string) =>
+  [...ISSUES, ...Object.values(SUBTASKS).flat()].find((i) => i.key === key.trim().toUpperCase());
+
+/** Sub-tasks by parent (issue #74); created ones are added. */
+const SUBTASKS: Record<string, JiraIssue[]> = {
+  'SHOP-142': [
+    issue(152, 'Clamp pageSize to 100 in the API', 'done', 'Sub-task', 'High', ana, 3),
+    issue(
+      153,
+      'Load the next page when scrolling (Angular)',
+      'progress',
+      'Sub-task',
+      'High',
+      ana,
+      1,
+    ),
+  ],
+};
+
+/** Relations shown in the detail of an issue (issue #74). */
+const RELATIONS: Record<string, Pick<JiraIssueDetail, 'links' | 'attachments'>> = {
+  'SHOP-142': {
+    links: [
+      { id: '1', relation: 'blocks', issue: ISSUES[2] },
+      { id: '2', relation: 'relates to', issue: ISSUES[4] },
+    ],
+    attachments: [
+      {
+        id: '10400',
+        filename: 'orders-page2.har',
+        size: 48_213,
+        mimeType: 'application/json',
+        created: iso(26 * HOUR),
+        author: lea,
+        url: `${JIRA_BASE}/secure/attachment/10400/orders-page2.har`,
+      },
+      {
+        id: '10401',
+        filename: 'mobile-scroll.png',
+        size: 312_640,
+        mimeType: 'image/png',
+        created: iso(20 * HOUR),
+        author: { name: 'Marko Petrović', avatarUrl: null },
+        url: `${JIRA_BASE}/secure/attachment/10401/mobile-scroll.png`,
+      },
+    ],
+  },
+};
+
+/** Work logged in the demo (issue #74), by issue key. */
+export const worklogs: Record<string, { timeSpent: string; comment: string }[]> = {};
+
+/** Seconds of a duration in Jira's format (`1h 30m`; 8 h a day, 5 days a week). */
+const seconds = (text: string) =>
+  [...text.matchAll(/(\d+(?:\.\d+)?)([wdhm])/g)].reduce(
+    (total, [, n, unit]) =>
+      total +
+      Number(n) * { w: 5 * 8 * HOUR, d: 8 * HOUR, h: HOUR, m: 60 }[unit as 'w' | 'd' | 'h' | 'm'],
+    0,
+  );
 
 function withDescription(issue: JiraIssue): JiraIssue {
   const text = DESCRIPTIONS[issue.key];
@@ -306,6 +372,9 @@ const PAGES: ConfluencePage[] = [
   // The spec of the branch's feature, for the spec coverage review (issue #64).
   page('9006', 'Orders paging (SHOP-142)', 'ENG', 'Marko Petrović', 3),
 ];
+
+/** Parent of each page of the tree (issue #74); the others are at the root of their space. */
+const PARENTS: Record<string, string> = { '9006': '9001', '9005': '9001', '9002': '9003' };
 
 const BODIES: Record<string, string> = {
   '9006': ORDERS_PAGING_SPEC,
@@ -811,13 +880,83 @@ const JIRA: Record<string, (p: Params) => Promise<unknown>> = {
     await sleep(200);
     const found = findIssue(str(p, 'key'));
     if (!found) return fail('issueNotFound', str(p, 'key'));
+    const parent = Object.entries(SUBTASKS).find(([, list]) => list.includes(found))?.[0];
     const detail: JiraIssueDetail = {
       issue: withDescription(found),
       description: DESCRIPTIONS[found.key] ?? null,
       comments: commentPage(found.key),
       transitions: transitionsOf(found),
+      parent: parent ? (findIssue(parent) ?? null) : null,
+      subtasks: SUBTASKS[found.key] ?? [],
+      links: RELATIONS[found.key]?.links ?? [],
+      attachments: RELATIONS[found.key]?.attachments ?? [],
     };
     return clone(detail);
+  },
+  // Issue #74: projects, issue types, creation, work logged, the active sprint.
+  projects: async () => [
+    { id: '10000', key: 'OPS', name: 'Operations' },
+    { id: '10001', key: 'SHOP', name: 'Contoso Shop' },
+  ],
+  issue_types: async (p) =>
+    str(p, 'project').toUpperCase() === 'SHOP' || str(p, 'project').toUpperCase() === 'OPS'
+      ? [
+          { id: '10001', name: 'Story', subtask: false },
+          { id: '10002', name: 'Task', subtask: false },
+          { id: '10004', name: 'Bug', subtask: false },
+          { id: '10003', name: 'Sub-task', subtask: true },
+        ]
+      : fail('projectNotFound', str(p, 'project')),
+  create_issue: async (p) => {
+    await sleep(300);
+    const summary = str(p, 'summary').trim();
+    if (!summary) return fail('invalidInput', 'summary');
+    const all = [...ISSUES, ...Object.values(SUBTASKS).flat()];
+    const number = Math.max(...all.map((i) => Number(i.key.split('-')[1]))) + 1;
+    const type = { '10001': 'Story', '10002': 'Task', '10004': 'Bug', '10003': 'Sub-task' }[
+      str(p, 'issueTypeId') as '10001'
+    ];
+    const created = issue(number, summary, 'todo', type ?? 'Task', 'Medium', ana, 0);
+    const parent = str(p, 'parent').toUpperCase();
+    if (parent) (SUBTASKS[parent] ??= []).push(created);
+    else ISSUES.unshift(created);
+    if (str(p, 'description')) DESCRIPTIONS[created.key] = str(p, 'description');
+    return clone(created);
+  },
+  log_work: async (p) => {
+    await sleep(250);
+    const key = str(p, 'key').toUpperCase();
+    if (!findIssue(key)) return fail('issueNotFound', key);
+    const timeSpent = str(p, 'timeSpent');
+    (worklogs[key] ??= []).push({ timeSpent, comment: str(p, 'comment') });
+    return {
+      id: String(10_000 + Object.values(worklogs).flat().length),
+      timeSpentSeconds: seconds(timeSpent),
+      timeSpent,
+      started: iso(0),
+      author: ana,
+    };
+  },
+  boards: async () => [
+    { id: 7, name: 'SHOP board', kind: 'scrum', project: 'SHOP' },
+    { id: 9, name: 'SHOP support', kind: 'kanban', project: 'SHOP' },
+  ],
+  board: async (p) => {
+    await sleep(220);
+    if (num(p, 'boardId') !== 7) return fail('notFound', String(p.boardId));
+    const columns = ['To Do', 'In Progress', 'In Review', 'Done'].map((name) => ({
+      name,
+      issues: ISSUES.filter((i) => i.status?.name === name && Number(i.key.slice(5)) >= 128),
+    }));
+    const board: JiraBoard = {
+      id: 7,
+      name: 'SHOP board',
+      kind: 'scrum',
+      sprint: { id: 31, name: 'Sprint 31 · Orders', endDate: iso(-4 * 24 * HOUR) },
+      columns,
+      truncated: false,
+    };
+    return clone(board);
   },
   comments: async (p) => clone(commentPage(str(p, 'key').toUpperCase())),
   transitions: async (p) => {
@@ -881,6 +1020,34 @@ const CONFLUENCE: Record<string, (p: Params) => Promise<unknown>> = {
     return { pages: clone(pages), truncated: false, next: null };
   },
   favourites: async () => ({ pages: clone(PAGES.slice(0, 3)), truncated: false }),
+  // Issue #74: the pages viewed lately, the spaces and their page tree.
+  recent: async () => ({
+    pages: clone(['9006', '9001', '9002'].map((id) => PAGES.find((page) => page.id === id)!)),
+    truncated: false,
+  }),
+  spaces: async () =>
+    clone(
+      [
+        { key: 'ENG', name: 'Engineering' },
+        { key: 'OPS', name: 'Operations' },
+      ].map((s): ConfluenceSpace => ({
+        ...s,
+        kind: 'global',
+        url: `${JIRA_BASE}/wiki/spaces/${s.key}`,
+      })),
+    ),
+  page_tree: async (p) => {
+    await sleep(150);
+    const parent = p.parentId === undefined ? null : String(p.parentId);
+    const space = str(p, 'space').toUpperCase();
+    const pages = PAGES.filter((page) =>
+      parent ? PARENTS[page.id] === parent : !PARENTS[page.id] && page.space?.key === space,
+    ).map((page) => ({
+      ...page,
+      hasChildren: PAGES.some((child) => PARENTS[child.id] === page.id),
+    }));
+    return { pages: clone(pages), truncated: false };
+  },
   resolve: async (p) => {
     const found = PAGES.find((page) => str(p, 'reference').includes(page.id));
     return found ? clone(found) : fail('pageNotFound', str(p, 'reference'));
@@ -977,6 +1144,29 @@ const GITHUB: Record<string, (p: Params) => Promise<unknown>> = {
       projects: [],
       projectsError: null,
     });
+  },
+  // Titles of `#12` references (issue #74): issues and pull requests of the repository.
+  issue_titles: async (p) => {
+    await repoOf(p);
+    await sleep(120);
+    const numbers = Array.isArray(p.numbers) ? (p.numbers as number[]) : [];
+    const titles: IssueTitle[] = [
+      ...GH_ISSUES.map((i) => ({
+        number: i.number,
+        title: i.title,
+        state: i.state,
+        pullRequest: false,
+        url: i.url,
+      })),
+      ...PULLS.map((pr) => ({
+        number: pr.number,
+        title: pr.title,
+        state: pr.state,
+        pullRequest: true,
+        url: pr.url,
+      })),
+    ];
+    return clone(titles.filter((t) => numbers.includes(t.number)));
   },
   create_issue: async (p) => {
     await repoOf(p);

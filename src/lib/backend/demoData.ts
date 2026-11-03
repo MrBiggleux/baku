@@ -123,6 +123,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
   '/demo/contoso-shop': [
     ...[
       '.baku/launch.json',
+      '.baku/integrations.json',
       '.editorconfig',
       '.gitignore',
       'Contoso.Shop.sln',
@@ -131,6 +132,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       '.github/workflows/ci.yml',
       'docs/architecture.md',
       'docs/adr/0001-modular-monolith.md',
+      'docs/images/overview.png',
       // Log files of the API (issue #57): Serilog compact JSON (followed) and text.
       'logs/api-20261103.clef',
       'logs/api-20261103.log',

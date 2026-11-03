@@ -56,6 +56,8 @@ import './snippets';
 import './ai';
 // Structural outlines of JSON and XML documents (Outline panel, issue #70).
 import './outline';
+// Markdown: lists, tables, pasted images, link completion, diagnostics (issue #74).
+import { installMarkdownEditing } from './markdown';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -574,6 +576,7 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
   installDebugGutter(editor);
   // "Run | Debug" over the tests (tests.ts, issue #45).
   installTestLenses();
+  installMarkdownEditing(editor);
   let current: Entry | undefined;
 
   // Status bar: position and selection, at most once per frame.

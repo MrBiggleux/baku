@@ -67,7 +67,7 @@ export const en: HelpContent = {
         },
         {
           type: 'tip',
-          text: 'The code editor comes in a later version: for now, the centre of the window presents the open workspace. Every action is also in the [command palette](#commands) ({key:commandPalette}).',
+          text: 'Open a file of the [Explorer](#explorer) to edit it in the centre of the window, with the [language servers](#intelligence) of C# and TypeScript. Every action is also in the [command palette](#commands) ({key:commandPalette}).',
         },
       ],
     },
@@ -577,10 +577,11 @@ export const en: HelpContent = {
       ],
     },
     markdown: {
-      title: 'Markdown preview',
-      summary: 'The formatted document next to its source, or alone to read it.',
+      title: 'Markdown',
+      summary:
+        'The formatted document next to its source, lists and tables as you type, pasted images, link checks and export to HTML.',
       keywords:
-        'markdown md readme preview side by side reading mermaid diagram table task footnote alert emoji link image outline',
+        'markdown md readme preview side by side reading mermaid diagram table task footnote alert emoji link image outline list continue format table paste image assets completion anchor broken link markdownlint lint diagnostics export html',
       blocks: [
         {
           type: 'p',
@@ -615,8 +616,30 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'A link to a file of the workspace (`docs/architecture.md`) opens it in the editor; `#anchor` scrolls the preview; a web address opens in the browser.',
-            'Images: web images and SVG files of the workspace are shown; other image files are replaced by their path for now.',
+            'Images: web images and the image files of the workspace (PNG, JPEG, GIF, WebP, SVG…, 8 MB at most) are shown.',
+            'Jira keys, GitHub references and Confluence links of the enabled plugins are links too ([Jira, Confluence, GitHub](#integrations)).',
           ],
+        },
+        { type: 'h', text: 'Writing' },
+        {
+          type: 'list',
+          items: [
+            '**Enter** at the end of a list item continues the list (`- `, `2. `, `- [ ] `, `> `); on an empty item, it ends the list.',
+            '**Markdown: format the table** (palette or right-click) aligns the columns of the table under the cursor, its alignments kept.',
+            '**Paste an image** (a screenshot): it is saved in an `assets/` folder next to the document and linked (`![](assets/…png)`).',
+            'In a link, `](` offers the files of the workspace (relative paths) and `#` the headings of the document, or of the file before the `#`.',
+            '**Markdown: export to HTML…** writes one HTML file: the workspace’s images embedded, light or dark as the reader’s system.',
+          ],
+        },
+        { type: 'h', text: 'Diagnostics' },
+        {
+          type: 'p',
+          text: 'Links to missing files and anchors without a heading are underlined, as are the rules of **markdownlint** (MIT licence; it runs apart, typing never waits). Configure it with a `.markdownlint.json` at the root of the workspace; without one, every rule but the line length (MD013).',
+        },
+        {
+          type: 'code',
+          title: '.markdownlint.json',
+          code: '{\n  "default": true,\n  "MD013": false,\n  "MD033": { "allowed_elements": ["kbd"] }\n}',
         },
         {
           type: 'tip',
@@ -650,18 +673,33 @@ export const en: HelpContent = {
             ['Error List', 'bottom', 'errors and warnings: [Build](#build)'],
             ['Terminal', 'bottom', 'shells: [Terminal](#terminal)'],
             ['Tasks', 'bottom', 'scripts and tasks: [Tasks](#tasks)'],
+            ['Tests', 'bottom', 'the tests of the workspace: [Tests](#tests)'],
+            ['Logs', 'bottom (closed)', 'log files, sources and traces: [Logs](#logs)'],
+            ['Findings', 'bottom (closed)', 'CodeQL and SonarQube results: [Analysis](#analysis)'],
+            ['Debug Console', 'bottom (closed)', 'output and expressions: [Debugging](#debug)'],
+            [
+              'Variables, Watch',
+              'bottom (closed)',
+              'values of a stopped program: [Debugging](#debug)',
+            ],
+            [
+              'Call Stack, Breakpoints',
+              'bottom (closed)',
+              'frames and breakpoints: [Debugging](#debug)',
+            ],
+            ['Plugin views', 'right (closed)', 'Jira, Confluence, GitHub…: [Plugins](#plugins)'],
+            ['AI assistant', 'right (closed)', 'chat and edits: [AI assistant](#ai)'],
           ],
         },
         {
           type: 'p',
-          text: 'Debugging, tests, logs, plugins and the AI assistant bring their own panels, closed until they are needed: the **Panels** menu lists them all.',
+          text: 'The closed ones open when they are needed (the debugging panels at the first stop) or from the **Panels** menu.',
         },
         { type: 'h', text: 'Show or close' },
         {
           type: 'list',
           items: [
             'The **Panels** button, on the right of the title bar, lists every panel: a check mark for the open ones, and their zone. The menu stays open to toggle several of them.',
-            'Shortcuts: Explorer {key:toggleSidebar}, Output {key:togglePanel}, Search {key:findInFiles}. A shortcut shows the panel, or closes it when it is already on screen; {key:newTerminal} opens a new [terminal](#terminal).',
             'Shortcuts: Explorer {key:toggleSidebar}, Output {key:togglePanel}, Search {key:findInFiles}, Terminal {key:newTerminal}. A shortcut shows the panel, or closes it when it is already on screen; the one of Search always shows it and puts the cursor in its field.',
             'The [command palette](#commands) offers **Show panel** for each of them.',
           ],

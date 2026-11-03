@@ -70,5 +70,10 @@
   "create": "Créer",
   "created": "Issue #{number} créée",
   "signedInAs": "Connecté en tant que {user}",
-  "missingScopes": "Portées manquantes : {scopes}."
+  "missingScopes": "Portées manquantes : {scopes}.",
+  "ref.issue": "Issue",
+  "ref.pull": "Pull request",
+  "ref.open": "ouverte",
+  "ref.closed": "fermée",
+  "ref.merged": "fusionnée"
 }
