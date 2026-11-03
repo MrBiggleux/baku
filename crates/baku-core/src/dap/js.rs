@@ -109,6 +109,9 @@ pub fn launch_arguments(config: &DebugConfig, runtime: &Runtime) -> Value {
             .unwrap_or_else(|| config.cwd.clone());
         put(&mut out, "webRoot", Some(&web_root));
         put(&mut out, "url", config.url.as_ref());
+        if !config.path_mapping.is_empty() {
+            out["pathMapping"] = json!(config.path_mapping);
+        }
         if attach {
             out["port"] = json!(config.port.unwrap_or(9222));
             out["address"] = json!(config.address.as_deref().unwrap_or("localhost"));
@@ -331,6 +334,14 @@ mod tests {
         assert_eq!(launch["webRoot"], "/w/web");
         assert_eq!(launch["runtimeExecutable"], "/usr/bin/google-chrome");
         assert_eq!(launch["userDataDir"], true);
+        assert!(launch.get("pathMapping").is_none());
+        // Karma's page (issue #48): its served folders mapped to the workspace.
+        let karma = DebugConfig {
+            path_mapping: [("/base/".to_owned(), "/w/web/".to_owned())].into(),
+            ..config.clone()
+        };
+        let launch = launch_arguments(&karma, &runtime());
+        assert_eq!(launch["pathMapping"]["/base/"], "/w/web/");
         // The browser of the configuration wins; the web root defaults to the cwd.
         let edge = DebugConfig {
             kind: AdapterKind::Msedge,

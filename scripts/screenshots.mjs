@@ -1115,6 +1115,45 @@ scenarios['tests-debug-js'] = async () => {
   await page.close();
 };
 
+// Angular's test builders (issue #48): the attached back-office `contoso-ui` is an Angular 21
+// app whose `test` target uses `@angular/build:unit-test`; its project ("Vitest · ng test") runs
+// through `ng test`, its results in the Tests panel, then the builder's and Vitest's output in
+// the run's channel.
+scenarios['angular-tests'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Tests');
+  await page.locator('.palette [role="option"]', { hasText: 'Tests' }).last().click();
+  await page.getByRole('tree', { name: 'Tests' }).waitFor({ timeout: 10000 });
+  // The back-office's specs only (a filter keeps their groups open).
+  await page.getByRole('searchbox', { name: 'Filtrer les tests' }).fill('app/products');
+  const project = page.locator('.test-row.project', { hasText: 'contoso-ui' });
+  await project.waitFor({ timeout: 10000 });
+  await project.click();
+  await page
+    .getByRole('tabpanel', { name: 'Tests' })
+    .getByRole('button', { name: 'Lancer', exact: true })
+    .first()
+    .click();
+  const test = page.locator('.test-row', { hasText: 'highlights five items or fewer' });
+  await test.waitFor({ timeout: 10000 });
+  await page.locator('.tests-summary .test-count.passed').waitFor({ timeout: 30000 });
+  await page.locator('.tests-summary .test-count.running').waitFor({ state: 'detached' });
+  await page.getByRole('tree', { name: 'Tests' }).waitFor();
+  await tallBottom(page, 330);
+  await test.click();
+  await page.waitForTimeout(400);
+  await page.mouse.move(870, 160);
+  await shot(page, 'angular-tests-dark');
+  await page.getByRole('tab', { name: 'Sortie' }).click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(870, 160);
+  await shot(page, 'angular-tests-output-dark');
+  await page.close();
+};
+
 // Jira, GitHub and Confluence (issues #49, #56): the built-in plugins, enabled (off by default)
 // as the integrations turned on before them are (`baku.integrations`, moved once by
 // src/plugins/migrate.ts), with the simulated sites and account of the demo engine.

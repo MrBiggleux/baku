@@ -7,6 +7,9 @@
 // it (store/debug.ts); a Vitest or Jest run is launched by js-debug instead of
 // `baku_core::process` (lib/tests/debug.ts): its output still comes to the project's channel
 // and its end to `onExit`, and cancelling stops the debug session with the runner's tree.
+// Angular's builders (issue #48) run through `ng test`; a debugged Karma run is a process
+// without a browser, whose page js-debug opens once Karma prints its address (the page's
+// session ends with Karma, and stopping it from the debug toolbar stops Karma).
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
@@ -14,7 +17,7 @@ import { buildConfiguration } from '../lib/debug/launch';
 import { toWorkspacePath } from '../lib/diagnostics';
 import { workspaceRoots } from '../lib/locations';
 import { joinPath } from '../lib/tasks';
-import { debugBlocker, debuggeePid, jsTestDebugger } from '../lib/tests/debug';
+import { debugBlocker, debuggeePid, jsTestDebugger, karmaServerUrl } from '../lib/tests/debug';
 import { debugUnavailableText } from '../lib/tests/format';
 import { applyReport, isBusy } from '../lib/tests/results';
 import {
@@ -218,14 +221,46 @@ export const useTests = create<TestsState>()((set, get) => {
     let attached = false;
     const started = Date.now();
     let startError: unknown = null;
-    // Vitest, Jest: the runner is launched by js-debug, stopped through it.
-    const debugJs = options.debug && !dotnet ? jsTestDebugger() : null;
+    // Vitest, Jest: the runner is launched by js-debug, stopped through it. Karma of Angular's
+    // builders: `ng test` runs as a process, its page is opened by js-debug once Karma serves it.
+    const page = options.debug && karma ? command.page : undefined;
+    const debugJs = options.debug && !dotnet && !page ? jsTestDebugger() : null;
+    const pageDebugger = page ? jsTestDebugger() : null;
+    const channel = testChannel(view.key);
+    let pageOpened = false;
+    let ended = false;
+    let unwatch = () => {};
+    const openPage = (url: string) => {
+      if (!page || !pageDebugger) return;
+      pageOpened = true;
+      const name = t('tests.channel', { name: view.project.name });
+      void pageDebugger
+        .openPage(tabId, { ...page, url }, name)
+        .then(() => {
+          if (ended) return;
+          // The page's session ended first (stopped from the debug toolbar): Karma goes too.
+          let seen = !!useDebug.getState().tabs[tabId]?.sessions.length;
+          unwatch = useDebug.subscribe((state) => {
+            const open = !!state.tabs[tabId]?.sessions.length;
+            if (open) seen = true;
+            else if (seen) {
+              unwatch();
+              useOutput.getState().stop(tabId, channel);
+            }
+          });
+        })
+        .catch((error: unknown) => {
+          useOutput.getState().stop(tabId, channel);
+          if ((error as { code?: string } | null)?.code !== 'cancelled')
+            notify.error(t('tests.startFailed', { name: view.project.name }), error);
+        });
+    };
     const exit = await new Promise<ExitInfo | null>((resolve) => {
       void useOutput
         .getState()
         .run({
           tabId,
-          key: testChannel(view.key),
+          key: channel,
           kind: 'task',
           label: t('tests.channel', { name: view.project.name }),
           cwd,
@@ -236,6 +271,14 @@ export const useTests = create<TestsState>()((set, get) => {
           ...(debugJs ? { stop: () => debugJs.stop(tabId) } : {}),
           onEntries(entries) {
             if (karma) for (const entry of entries) text.push(entry.text);
+            if (page && !pageOpened)
+              for (const entry of entries) {
+                const url = karmaServerUrl(entry.text);
+                if (url) {
+                  openPage(url);
+                  break;
+                }
+              }
             if (options.debug && dotnet && !attached)
               for (const entry of entries) {
                 const pid = debuggeePid(entry.text);
@@ -262,6 +305,12 @@ export const useTests = create<TestsState>()((set, get) => {
           startError = error;
         });
     });
+    if (page) {
+      ended = true;
+      unwatch();
+      // Karma ended (or was stopped): its page goes with it, also while it is still opening.
+      if (pageOpened) pageDebugger?.stop(tabId);
+    }
     if (startError || !exit) {
       // Cancelled while js-debug was being downloaded or started: not a failure.
       const code = (startError as { code?: string } | null)?.code;
@@ -524,8 +573,10 @@ export const useTests = create<TestsState>()((set, get) => {
       if (!tab?.run) return;
       cancelled.add(tabId);
       const view = tab.views.find((v) => v.key === tab.run?.current);
-      // A JavaScript run under the debugger: the session goes, even while it starts.
-      if (tab.run.debug && view && !isDotnet(view.project)) jsTestDebugger()?.stop(tabId);
+      // A JavaScript run under the debugger: the session goes, even while it starts. Karma runs
+      // as a process (its page under the debugger): the process goes, then its page.
+      const karma = view?.project.framework === 'karma';
+      if (tab.run.debug && view && !isDotnet(view.project) && !karma) jsTestDebugger()?.stop(tabId);
       else if (tab.run.current) useOutput.getState().stop(tabId, testChannel(tab.run.current));
       else useBuild.getState().cancel(tabId);
     },

@@ -973,7 +973,7 @@ export const sr: HelpContent = {
       summary:
         'Panel Testovi pronalazi, pokreće i debaguje xUnit, NUnit i MSTest testove, kao i Vitest, Jest, Karma i Playwright testove.',
       keywords:
-        'test testovi jedinicni jedinični istrazivac xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright pokreni debaguj neuspesan neuspešan stek codelens js-debug tacka prekida tačka spec',
+        'test testovi jedinicni jedinični istrazivac xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test builder unit-test angular.json nx playwright pokreni debaguj neuspesan neuspešan stek codelens js-debug tacka prekida tačka spec',
       blocks: [
         {
           type: 'p',
@@ -995,10 +995,16 @@ export const sr: HelpContent = {
               'izvršilac samog paketa, JSON izveštaj',
             ],
             [
-              'Karma (Angular)',
-              '`karma`, `angular.json`',
-              '`ng test --watch=false`; bez debagovanja',
+              'Angular: Vitest pod builderom',
+              'builder `@angular/build:unit-test` cilja `test` u `angular.json` (ili u Nx `project.json`), Angular 21 i noviji',
+              '`ng test <projekat>`, jedno izvršavanje, JSON izveštaj buildera',
             ],
+            [
+              'Angular: Karma',
+              'builderi `:karma` (ili `unit-test` sa `runner: "karma"`)',
+              '`ng test <projekat> --watch=false`, izlaz Karme',
+            ],
+            ['Samo Karma', '`karma`, `karma.conf.*`', '`ng test --watch=false`; bez debagovanja'],
             [
               'Playwright Test',
               '`@playwright/test`, `playwright.config.*`',
@@ -1011,6 +1017,7 @@ export const sr: HelpContent = {
           items: [
             'Testovi odmah dolaze iz izvornog koda (atributi testova u C# i F#, `describe` / `it` / `test` u JavaScriptu i TypeScriptu), u radnom prostoru i njegovim priključenim fasciklama. Posle prevođenja, `--list-tests` dodaje .NET testove koje izvorni kod ne pokazuje (nasleđene, generisane).',
             'Lista se sama ažurira kada se datoteka testa promeni i posle svakog prevođenja; dugme za osvežavanje je ponovo čita.',
+            'Angular radni prostor daje po jedan projekat za svaki Angular projekat čiji cilj `test` koristi Angularove buildere (označen sa **ng test** u stablu): njegovi testovi su oni iz njegovog korena izvornog koda. Običan `vitest run` bi propustio prevođenje i globalne promenljive buildera, pa Baku uvek ide kroz `ng test` (ili `nx test`).',
           ],
         },
         { type: 'h', text: 'Pokretanje i debagovanje' },
@@ -1022,7 +1029,9 @@ export const sr: HelpContent = {
             'Svaki projekat piše izlaz u sopstveni kanal [panela Izlaz](#tasks). **Otkaži** zaustavlja izvršavanje i sve procese koje je pokrenulo.',
             '**Debaguj** .NET test: Baku prevodi projekat, pokreće test host koji čeka debager i na njega priključuje netcoredbg, tako da se vaše [tačke prekida](#debug) zaustave u testu.',
             '**Debaguj** Vitest ili Jest test: JavaScript debager ([js-debug](#debug)) sam pokreće izvršioca, sa jednim radnim procesom i bez vremenskog ograničenja testova, tako da se tačka prekida u datoteci `.test.ts` ili `.spec.ts` zaustavlja u TypeScript izvornom kodu, a test ne pada dok čeka. Izlaz izvršioca i dalje ide u kanal projekta, a rezultati u panel; **Otkaži** ili zaustavljanje sesije debagovanja završava izvršavanje i njegove procese.',
-            'Karma testovi se još ne mogu debagovati: Karma otvara sopstveni pregledač i izvršava sve specifikacije čim se on poveže, pre nego što debager može da veže tačke prekida. Prelazak na Vitest (podrazumevani izvršilac Angulara od verzije 21) omogućava njihovo debagovanje.',
+            '**Debaguj** test Angularovog buildera za jedinične testove: `ng test` se na isti način pokreće pod js-debug, a builder dobija Baku Vitest konfiguraciju (jedan radni proces, bez vremenskih ograničenja) preko konfiguracije projekta.',
+            '**Debaguj** Karma test Angularovih buildera: Karma se pokreće bez sopstvenog pregledača, a zatim JavaScript debager otvara stranicu Karme u Chromeu; specifikacije se tako izvršavaju u pregledaču koji se debaguje od početka, a tačka prekida u datoteci `.spec.ts` zaustavlja se pre nego što se specifikacija izvrši. Karma ne napušta stranicu dok je pauzirana. Kada se Karma završi, njena stranica se zatvara; zaustavljanje sesije debagovanja završava i Karmu.',
+            'Karma bez Angularovih buildera (`karma.conf.js` pokrenut na drugi način) se pokreće, ali se ne debaguje: Karma otvara sopstveni pregledač i izvršava sve specifikacije čim se on poveže.',
           ],
         },
         { type: 'h', text: 'Rezultati' },
@@ -1037,6 +1046,10 @@ export const sr: HelpContent = {
         {
           type: 'tip',
           text: 'Test koji čeka debager prikazuje **Waiting for debugger attach** u izlazu: zaustavljanje sesije debagovanja ili otkazivanje izvršavanja ga završava.',
+        },
+        {
+          type: 'tip',
+          text: 'Eksperimentalni builder za jedinične testove u Angularu 20 nema ni datoteku izveštaja ni filter: izvršava se ceo njegov projekat, a rezultati su samo u izlazu.',
         },
       ],
     },

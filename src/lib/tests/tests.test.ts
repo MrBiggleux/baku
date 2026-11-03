@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TestCase, TestProject, TestResult, TestRunReport } from '../types';
-import { debuggeePid } from './debug';
+import { debuggeePid, karmaServerUrl } from './debug';
 import { declares, locateTests } from './lenses';
 import { applyReport, fullName } from './results';
 import {
@@ -287,5 +287,30 @@ describe('debugging a test', () => {
       11953,
     );
     expect(debuggeePid('Starting test execution, please wait...')).toBeNull();
+  });
+
+  it("reads the address of Karma's page (issue #48)", () => {
+    expect(
+      karmaServerUrl(
+        '03 11 2026 16:24:37.935:INFO [karma-server]: Karma v6.4.4 server started at http://localhost:9877/',
+      ),
+    ).toBe('http://localhost:9877/');
+    expect(karmaServerUrl('Application bundle generation complete.')).toBeNull();
+  });
+
+  it('marks the projects run through `ng test` (Angular’s builders)', () => {
+    const ng = view(
+      project([], {
+        id: 'vitest:package.json',
+        framework: 'vitest',
+        platform: 'node',
+        angular: { project: 'shop', builder: 'unit-test', sourceRoot: 'src' },
+      }),
+    );
+    const rows = testRows([VIEW, ng], {}, { collapsed: new Set() });
+    expect(rows.filter((r) => r.kind === 'project').map((r) => [r.framework, r.ngTest])).toEqual([
+      ['xunit', undefined],
+      ['vitest', true],
+    ]);
   });
 });

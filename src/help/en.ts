@@ -974,7 +974,7 @@ export const en: HelpContent = {
       summary:
         'The Tests panel finds, runs and debugs the xUnit, NUnit and MSTest tests, and the Vitest, Jest, Karma and Playwright ones.',
       keywords:
-        'test tests unit explorer xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright run debug failed stack codelens js-debug breakpoint spec',
+        'test tests unit explorer xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test builder unit-test angular.json nx playwright run debug failed stack codelens js-debug breakpoint spec chrome',
       blocks: [
         {
           type: 'p',
@@ -995,7 +995,17 @@ export const en: HelpContent = {
               'the `package.json` dependencies and the config files',
               'the package’s own runner, JSON reporter',
             ],
-            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`; not debugged'],
+            [
+              'Angular: Vitest under the builder',
+              'the `@angular/build:unit-test` builder of the `test` target in `angular.json` (or an Nx `project.json`), Angular 21 and later',
+              '`ng test <project>`, single run, the builder’s JSON report',
+            ],
+            [
+              'Angular: Karma',
+              'the `:karma` builders (or `unit-test` with `runner: "karma"`)',
+              '`ng test <project> --watch=false`, Karma’s output',
+            ],
+            ['Karma alone', '`karma`, `karma.conf.*`', '`ng test --watch=false`; not debugged'],
             [
               'Playwright Test',
               '`@playwright/test`, `playwright.config.*`',
@@ -1008,6 +1018,7 @@ export const en: HelpContent = {
           items: [
             'The tests come from the sources at once (test attributes in C# and F#, `describe` / `it` / `test` in JavaScript and TypeScript), in the workspace and its attached folders. After a build, `--list-tests` adds the .NET tests the sources do not show (inherited, generated).',
             'The list updates itself when a test file changes and after each build; the refresh button reads it again.',
+            'An Angular workspace gives one project per Angular project whose `test` target uses Angular’s builders (marked **ng test** in the tree): its tests are those of its source root. A plain `vitest run` would miss the builder’s compilation and globals, so Baku always goes through `ng test` (or `nx test`).',
           ],
         },
         { type: 'h', text: 'Run and debug' },
@@ -1019,7 +1030,9 @@ export const en: HelpContent = {
             'Each project writes its output to its own channel of the [Output panel](#tasks). **Cancel** stops the run and every process it started.',
             '**Debug** a .NET test: Baku builds the project, starts the test host waiting for a debugger and attaches netcoredbg to it, so your [breakpoints](#debug) stop in the test.',
             '**Debug** a Vitest or Jest test: the JavaScript debugger ([js-debug](#debug)) launches the runner itself, in a single worker and without test timeouts, so a breakpoint in a `.test.ts` or `.spec.ts` file stops in the TypeScript source and the test does not fail while it waits. The runner’s output still goes to the project’s channel and the results to the panel; **Cancel** or stopping the debug session ends the run and its processes.',
-            'Karma tests cannot be debugged yet: Karma opens its own browser and runs every spec as soon as it connects, before a debugger could bind the breakpoints. Moving to Vitest (the default runner of Angular since version 21) makes them debuggable.',
+            '**Debug** a test of Angular’s unit-test builder: `ng test` runs under js-debug in the same way, the builder getting a Vitest configuration of Baku’s (one worker, no timeouts) on top of the project’s own.',
+            '**Debug** a Karma test of Angular’s builders: Karma starts without a browser of its own, then the JavaScript debugger opens Karma’s page in Chrome, so the specs run in a browser it debugs from the start and a breakpoint in a `.spec.ts` file stops before the spec runs. Karma does not drop the page while it is paused. When Karma ends, its page closes; stopping the debug session also ends Karma.',
+            'Karma without Angular’s builders (a `karma.conf.js` run another way) is run but not debugged: Karma opens its own browser and runs every spec as soon as it connects.',
           ],
         },
         { type: 'h', text: 'Results' },
@@ -1034,6 +1047,10 @@ export const en: HelpContent = {
         {
           type: 'tip',
           text: 'A test that waits for a debugger shows **Waiting for debugger attach** in its output: stopping the debug session, or cancelling the run, ends it.',
+        },
+        {
+          type: 'tip',
+          text: 'Angular 20’s experimental unit-test builder has neither a report file nor a filter: its whole project runs, and its results are only in the output.',
         },
       ],
     },

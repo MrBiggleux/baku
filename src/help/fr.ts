@@ -977,7 +977,7 @@ export const fr: HelpContent = {
       summary:
         'Le panneau Tests trouve, lance et débogue les tests xUnit, NUnit et MSTest, et ceux de Vitest, Jest, Karma et Playwright.',
       keywords:
-        'test tests unitaires explorateur xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright lancer déboguer échec pile codelens js-debug point arrêt spec',
+        'test tests unitaires explorateur xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test builder unit-test angular.json nx playwright lancer déboguer échec pile codelens js-debug point arrêt spec chrome',
       blocks: [
         {
           type: 'p',
@@ -998,7 +998,17 @@ export const fr: HelpContent = {
               'les dépendances du `package.json` et les fichiers de configuration',
               'l’exécuteur du paquet, rapport JSON',
             ],
-            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false` ; pas débogué'],
+            [
+              'Angular : Vitest sous le builder',
+              'le builder `@angular/build:unit-test` de la cible `test` d’`angular.json` (ou d’un `project.json` Nx), Angular 21 et suivants',
+              '`ng test <projet>`, une seule exécution, le rapport JSON du builder',
+            ],
+            [
+              'Angular : Karma',
+              'les builders `:karma` (ou `unit-test` avec `runner: "karma"`)',
+              '`ng test <projet> --watch=false`, la sortie de Karma',
+            ],
+            ['Karma seul', '`karma`, `karma.conf.*`', '`ng test --watch=false` ; pas débogué'],
             [
               'Playwright Test',
               '`@playwright/test`, `playwright.config.*`',
@@ -1011,6 +1021,7 @@ export const fr: HelpContent = {
           items: [
             'Les tests viennent tout de suite des sources (attributs de test en C# et F#, `describe` / `it` / `test` en JavaScript et TypeScript), dans l’espace de travail et ses dossiers attachés. Après une génération, `--list-tests` ajoute les tests .NET que les sources ne montrent pas (hérités, générés).',
             'La liste se met à jour quand un fichier de test change et après chaque génération ; le bouton d’actualisation la relit.',
+            'Un espace de travail Angular donne un projet par projet Angular dont la cible `test` utilise les builders d’Angular (marqué **ng test** dans l’arbre) : ses tests sont ceux de sa racine des sources. Un simple `vitest run` manquerait la compilation et les globales du builder : Baku passe donc toujours par `ng test` (ou `nx test`).',
           ],
         },
         { type: 'h', text: 'Lancer et déboguer' },
@@ -1022,7 +1033,9 @@ export const fr: HelpContent = {
             'Chaque projet écrit sa sortie dans son propre canal du [panneau Sortie](#tasks). **Annuler** arrête l’exécution et tous les processus qu’elle a lancés.',
             '**Déboguer** un test .NET : Baku génère le projet, lance l’hôte de test en attente d’un débogueur et y attache netcoredbg, pour que vos [points d’arrêt](#debug) s’arrêtent dans le test.',
             '**Déboguer** un test Vitest ou Jest : le débogueur JavaScript ([js-debug](#debug)) lance lui-même l’exécuteur, avec un seul processus de travail et sans délai d’expiration des tests ; un point d’arrêt dans un fichier `.test.ts` ou `.spec.ts` s’arrête donc dans la source TypeScript, et le test n’échoue pas pendant qu’il attend. La sortie de l’exécuteur va toujours dans le canal du projet et les résultats dans le panneau ; **Annuler** ou arrêter la session de débogage termine l’exécution et ses processus.',
-            'Les tests Karma ne se déboguent pas encore : Karma ouvre son propre navigateur et exécute toutes les specs dès qu’il se connecte, avant qu’un débogueur puisse lier les points d’arrêt. Passer à Vitest (l’exécuteur par défaut d’Angular depuis la version 21) les rend débogables.',
+            '**Déboguer** un test du builder de tests unitaires d’Angular : `ng test` est lancé de la même façon sous js-debug, et le builder reçoit une configuration Vitest de Baku (un seul processus de travail, sans délai d’expiration) par-dessus celle du projet.',
+            '**Déboguer** un test Karma des builders d’Angular : Karma démarre sans navigateur à lui, puis le débogueur JavaScript ouvre la page de Karma dans Chrome ; les specs s’exécutent ainsi dans un navigateur débogué dès le départ, et un point d’arrêt dans un fichier `.spec.ts` s’arrête avant que la spec ne s’exécute. Karma ne lâche pas la page pendant la pause. Quand Karma se termine, sa page se ferme ; arrêter la session de débogage termine aussi Karma.',
+            'Karma sans les builders d’Angular (un `karma.conf.js` lancé autrement) se lance mais ne se débogue pas : Karma ouvre son propre navigateur et exécute toutes les specs dès qu’il se connecte.',
           ],
         },
         { type: 'h', text: 'Résultats' },
@@ -1037,6 +1050,10 @@ export const fr: HelpContent = {
         {
           type: 'tip',
           text: 'Un test qui attend un débogueur affiche **Waiting for debugger attach** dans sa sortie : arrêter la session de débogage, ou annuler l’exécution, le termine.',
+        },
+        {
+          type: 'tip',
+          text: 'Le builder expérimental de tests unitaires d’Angular 20 n’a ni fichier de rapport ni filtre : tout son projet s’exécute, et ses résultats ne sont que dans la sortie.',
         },
       ],
     },

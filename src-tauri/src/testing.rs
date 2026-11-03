@@ -31,6 +31,9 @@ pub struct Tests {
 pub struct TestCommand {
     pub spec: ProcessSpec,
     pub results_dir: String,
+    /// A debugged Karma run: the page js-debug opens once Karma prints its address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page: Option<command::DebugPage>,
 }
 
 async fn blocking<T: Send + 'static>(
@@ -101,10 +104,12 @@ pub async fn tests_command(
     blocking(move || {
         let dotnet = dotnet(&app);
         let results_dir = command::results_dir()?;
-        let spec = command::run_spec(dotnet.as_deref(), Path::new(&root), &request, &results_dir)?;
+        let root = Path::new(&root);
+        let spec = command::run_spec(dotnet.as_deref(), root, &request, &results_dir)?;
         Ok(TestCommand {
             spec,
             results_dir: results_dir.to_string_lossy().into_owned(),
+            page: command::debug_page(root, &request),
         })
     })
     .await
