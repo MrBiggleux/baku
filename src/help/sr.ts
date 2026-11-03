@@ -626,6 +626,50 @@ export const sr: HelpContent = {
         },
       ],
     },
+    netfx: {
+      title: 'Provera kompajliranja .NET Frameworka na macOS-u i Linuxu',
+      summary:
+        'Van Windowsa, .NET Framework rešenja (stari ili net4x projekti) kompajliraju se samo pomoću .NET SDK-a u prave sklopove, sa greškama u listi grešaka.',
+      keywords:
+        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Na macOS-u i Linuxu MSBuild Visual Studija ne postoji. Kada rešenje ima **.NET Framework** projekte (stare projekte `TargetFrameworkVersion v4.x` ili SDK projekte `net48`, `net472`…), Baku ga izgrađuje kao **proveru kompajliranja**: sam .NET SDK kompajlira prave .NET Framework sklopove, a greške popunjavaju [listu grešaka](#build) kao kod svake izgradnje. Statusna traka prikazuje **Provera kompajliranja**; klik otvara ovu stranicu.',
+        },
+        { type: 'h', text: 'Šta radi' },
+        {
+          type: 'list',
+          items: [
+            'Ništa u repozitorijumu se ne menja: Baku piše MSBuild fajlove u svoj keš i prosleđuje ih komandi `dotnet msbuild`. `obj/` i izlazi idu u Bakuov keš, **ne u bin/ foldere projekata**.',
+            '**Referentni sklopovi** .NET Frameworka (`Microsoft.NETFramework.ReferenceAssemblies`, MIT) preuzimaju se pomoću NuGeta pri prvoj izgradnji, u Bakuov keš.',
+            'NuGet paketi: `PackageReference` stavke starih projekata čitaju se iz rezultata NuGet vraćanja (restore); paketi iz `packages.config` se preuzimaju, pa kopiraju u folder `packages` rešenja, kao što ih Visual Studio vraća.',
+            'Resursi na više kultura (satelitski sklopovi), ASP.NET MVC aplikacije (veb ciljevi Visual Studija se preskaču: ne doprinose kompajliranju), stari WPF projekti (XAML kompajler zvaničnog .NET SDK-a).',
+            'Samo na Linuxu: fajl čije se ime od onog u projektu razlikuje samo po velikim i malim slovima (`HomeFilter.cs` umesto `HomeFIlter.cs`) ipak se kompajlira, uz upozorenje.',
+            '`Directory.Build.props` rešenja se zadržava, kao i `CustomBeforeMicrosoftCommonTargets` i `CustomAfterMicrosoftCommonTargets` koje ono postavlja.',
+          ],
+        },
+        { type: 'h', text: 'Šta ne radi' },
+        {
+          type: 'list',
+          items: [
+            '**Pokretanje, testovi i otklanjanje grešaka** .NET Framework programa i dalje traže Windows, kao i IIS Express i objavljivanje.',
+            'Razor prikazi se ne kompajliraju (kao ni u podrazumevanoj izgradnji Visual Studija); T4 šabloni i EDMX kod se ne generišu ponovo (kompajliraju se fajlovi iz repozitorijuma).',
+            'Preskočeni, uz napomenu u listi grešaka: projekti SQL Server baza podataka (SSDT, `.sqlproj`) i C++ projekti, koji traže Visual Studio.',
+            'WPF i Windows Forms traže Microsoftov .NET SDK: SDK nekih Linux distribucija (izgrađen iz izvornog koda) nema podršku za Windows desktop, pa se ti projekti preskaču uz upozorenje koje to kaže. Na macOS-u je uvek Microsoftov SDK (instaler, `dotnet-install`, Homebrew).',
+          ],
+        },
+        { type: 'h', text: 'Isključivanje' },
+        {
+          type: 'p',
+          text: '**Podešavanja › Opšte › Provera kompajliranja za .NET Framework** ({key:settings}): kada je isključena, radi uobičajena izgradnja (`dotnet build`), koja ne uspeva na .NET Framework projektima van Windowsa.',
+        },
+        {
+          type: 'tip',
+          text: 'Prva izgradnja preuzima oko 140 MB referentnih sklopova po verziji .NET Frameworka (jednom za sva rešenja); sledeće traju nekoliko sekundi.',
+        },
+      ],
+    },
     debug: {
       title: 'Debagovanje .NET-a, Node.js-a i pregledača',
       summary:

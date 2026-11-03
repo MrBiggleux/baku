@@ -627,6 +627,50 @@ export const en: HelpContent = {
         },
       ],
     },
+    netfx: {
+      title: '.NET Framework compile check on macOS and Linux',
+      summary:
+        'Outside Windows, .NET Framework solutions (legacy or net4x projects) are compiled with the .NET SDK alone into real assemblies, with their errors in the Error List.',
+      keywords:
+        'net framework netfx legacy net48 net472 compile check macos linux reference assemblies packages.config wpf ssdt sqlproj msbuild windows mvc',
+      blocks: [
+        {
+          type: 'p',
+          text: 'On macOS and Linux, the MSBuild of Visual Studio does not exist. When a solution has **.NET Framework** projects (legacy `TargetFrameworkVersion v4.x` projects, or SDK-style `net48`, `net472`…), Baku builds it as a **compile check**: the .NET SDK alone compiles real .NET Framework assemblies, and the errors fill the [Error List](#build) as for any build. The status bar shows **Compile check**; a click opens this page.',
+        },
+        { type: 'h', text: 'What it does' },
+        {
+          type: 'list',
+          items: [
+            'Nothing in the repository is changed: Baku writes MSBuild files in its cache and passes them to `dotnet msbuild`. `obj/` and the outputs go to Baku’s cache, **not to the bin/ folders of the projects**.',
+            'The **reference assemblies** of the .NET Framework (`Microsoft.NETFramework.ReferenceAssemblies`, MIT) are downloaded by NuGet on the first build, into Baku’s cache.',
+            'NuGet packages: the `PackageReference` items of legacy projects are read from NuGet’s restore output; the packages of a `packages.config` are downloaded, then copied into the `packages` folder of the solution, as Visual Studio restores them.',
+            'Resources in several cultures (satellite assemblies), ASP.NET MVC applications (the web targets of Visual Studio are skipped: they add nothing to compilation), legacy WPF projects (XAML compiler of the official .NET SDK).',
+            'On Linux only: a file whose name differs from the project only by case (`HomeFilter.cs` for `HomeFIlter.cs`) is compiled anyway, with a warning.',
+            'The `Directory.Build.props` of the solution is kept, as are the `CustomBeforeMicrosoftCommonTargets` and `CustomAfterMicrosoftCommonTargets` it sets.',
+          ],
+        },
+        { type: 'h', text: 'What it does not do' },
+        {
+          type: 'list',
+          items: [
+            '**Running, tests and debugging** of .NET Framework programs still need Windows, as do IIS Express and publishing.',
+            'Razor views are not compiled (as in a default Visual Studio build); T4 templates and EDMX code are not regenerated (the files checked in are compiled).',
+            'Skipped, with a note in the Error List: SQL Server database projects (SSDT, `.sqlproj`) and C++ projects, which need Visual Studio.',
+            'WPF and Windows Forms need Microsoft’s .NET SDK: the SDK of some Linux distributions (built from source) has no Windows desktop support, and those projects are skipped with a warning that says so. On macOS, it is always Microsoft’s SDK (installer, `dotnet-install`, Homebrew).',
+          ],
+        },
+        { type: 'h', text: 'Turn it off' },
+        {
+          type: 'p',
+          text: '**Settings › General › .NET Framework compile check** ({key:settings}): off, the usual build runs (`dotnet build`), which fails on .NET Framework projects outside Windows.',
+        },
+        {
+          type: 'tip',
+          text: 'The first build downloads about 140 MB of reference assemblies per .NET Framework version (once for all solutions); the next ones take a few seconds.',
+        },
+      ],
+    },
     debug: {
       title: 'Debug .NET, Node.js and the browser',
       summary:

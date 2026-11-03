@@ -8,6 +8,7 @@ import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { help } from './help';
+import { netfx } from './netfx';
 import { output } from './output';
 import { search } from './search';
 import { settings } from './settings';
@@ -27,6 +28,7 @@ export const en: Messages = {
   errors,
   explorer,
   help,
+  netfx,
   output,
   search,
   settings,

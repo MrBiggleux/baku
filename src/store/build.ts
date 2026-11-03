@@ -8,9 +8,11 @@ import { backend } from '../lib/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
 import { joinPath } from '../lib/tasks';
 import type { BuildAction, ExitInfo, Workspace } from '../lib/types';
+import { compileCheckFor, localizeNote } from './compileCheck';
 import { useDotnet } from './dotnet';
 import { useLayout } from './layout';
 import { useOutput } from './output';
+import { useSettings } from './settings';
 import { notify } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -22,6 +24,8 @@ export interface BuildResult {
   errors: number;
   warnings: number;
   durationMs: number;
+  /** Built by the compile check of .NET Framework projects (issue #37). */
+  compileCheck?: boolean;
 }
 
 export interface TabBuild {
@@ -100,6 +104,8 @@ export const useBuild = create<BuildState>()((set, get) => {
         diagnostics: [],
         result: null,
       }));
+      // Outside Windows, .NET Framework projects: the compile check (issue #37), said in the label.
+      const compileCheck = !!(await compileCheckFor(tabId, target, workspace.path));
       const done = (exit: ExitInfo | null) => {
         const diagnostics = get().tabs[tabId]?.diagnostics ?? [];
         const errors = diagnostics.filter((d) => d.severity === 'error').length;
@@ -113,6 +119,7 @@ export const useBuild = create<BuildState>()((set, get) => {
             errors,
             warnings,
             durationMs: exit.durationMs,
+            compileCheck,
           },
         }));
         // As in Visual Studio: the Error List comes forward when the build has errors.
@@ -122,13 +129,24 @@ export const useBuild = create<BuildState>()((set, get) => {
         tabId,
         key: BUILD_CHANNEL,
         kind: 'build',
-        label: t('build.channel', { action: t(`build.actions.${action}`), target: targetName }),
+        label: compileCheck
+          ? t('netfx.channel', { target: targetName })
+          : t('build.channel', { action: t(`build.actions.${action}`), target: targetName }),
         cwd,
-        start: () => backend.dotnetBuild(tabId, target, action, configuration),
+        start: () =>
+          backend.dotnetBuild(
+            tabId,
+            target,
+            action,
+            configuration,
+            useSettings.getState().netfxCompileCheck,
+          ),
         onEntries(entries) {
           const found: Diagnostic[] = [];
           for (const entry of entries) {
-            const diagnostic = toDiagnostic(entry, workspace.root, cwd, workspace.attached);
+            const diagnostic = localizeNote(
+              toDiagnostic(entry, workspace.root, cwd, workspace.attached),
+            );
             if (diagnostic && !seen.has(diagnostic.key)) {
               seen.add(diagnostic.key);
               found.push(diagnostic);

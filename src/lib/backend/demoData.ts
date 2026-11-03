@@ -3,6 +3,7 @@
  * plain folder. Fictitious names only.
  */
 import type { AttachedFolder, Workspace } from '../types';
+import { NETFX_FILES, NETFX_ROOT, NETFX_WORKSPACE } from './demoNetfxData';
 
 const SHOP: Workspace = {
   kind: 'sln',
@@ -102,7 +103,7 @@ const NOTES: Workspace = {
   solution: { configurations: [], nodes: [] },
 };
 
-export const DEMO_WORKSPACES: readonly Workspace[] = [SHOP, LIBRARY, NOTES];
+export const DEMO_WORKSPACES: readonly Workspace[] = [SHOP, LIBRARY, NOTES, NETFX_WORKSPACE];
 
 /** Angular back-office attached to Contoso.Shop by default (issue #38), outside its folder. */
 export const DEMO_UI_FOLDER: AttachedFolder = {
@@ -201,4 +202,6 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
   '/demo/team-notes': ['README.md', 'meetings/2026-10-28.md', 'diagrams/flow.md'].map((path) => ({
     path,
   })),
+  // Legacy .NET Framework solution, compile-checked (issue #37).
+  [NETFX_ROOT]: NETFX_FILES,
 };

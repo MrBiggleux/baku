@@ -5,6 +5,7 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
+  CompileCheck,
   CustomTask,
   DapBreakpoint,
   BrowserInfo,
@@ -170,8 +171,15 @@ export const tauriBackend: Backend = {
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
-  dotnetBuild: (tabId, target, action, configuration) =>
-    invoke<string>('dotnet_build', { tabId, target, action, configuration: configuration ?? null }),
+  dotnetBuild: (tabId, target, action, configuration, compileCheck) =>
+    invoke<string>('dotnet_build', {
+      tabId,
+      target,
+      action,
+      configuration: configuration ?? null,
+      compileCheck: compileCheck ?? null,
+    }),
+  dotnetCompileCheck: (target) => invoke<CompileCheck | null>('dotnet_compile_check', { target }),
   saveText: async (defaultName, text) => {
     // Permission `dialog:allow-save` (capabilities/default.json).
     const path = await save({ defaultPath: defaultName });

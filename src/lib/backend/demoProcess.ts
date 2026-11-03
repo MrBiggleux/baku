@@ -49,9 +49,9 @@ function line(parts: Part[], extra: Omit<OutputEntry, 'text' | 'ansi'> = {}): Ou
 const plain = (text: string, extra: Omit<OutputEntry, 'text' | 'ansi'> = {}) => line([text], extra);
 
 /** A step of a simulated run: lines, then a pause (ms) before the next step. */
-type Step = { lines: OutputEntry[]; wait?: number };
+export type Step = { lines: OutputEntry[]; wait?: number };
 
-interface Simulation {
+export interface Simulation {
   steps: Step[];
   /** Exit code at the end; `null`: keeps running until stopped (`ng serve`). */
   exit: number | null;
@@ -677,6 +677,10 @@ export const demoProcess = {
   },
   async writeCustom(root: string, tasks: CustomTask[]) {
     customTasks.set(root, structuredClone(tasks));
+  },
+  /** Plays a simulation of another demo module (the compile check, demoNetfx.ts). */
+  simulate(tabId: string, spec: ProcessSpec, simulation: () => Simulation) {
+    return launch(tabId, spec, simulation);
   },
   async build(tabId: string, target: string, action: BuildAction, configuration?: string) {
     await sleep(80);

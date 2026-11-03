@@ -2,6 +2,7 @@ import type {
   AppInfo,
   AttachedFolder,
   BuildAction,
+  CompileCheck,
   CustomTask,
   DapBreakpoint,
   BrowserInfo,
@@ -250,14 +251,18 @@ export interface Backend {
   /**
    * `dotnet build | rebuild | clean` of a solution or project (absolute path) for a main tab,
    * output decoded by the kit's `dotnet-build` profile; returns the process id.
-   * `dotnet-sdk-missing` without a .NET SDK.
+   * `dotnet-sdk-missing` without a .NET SDK. Outside Windows, .NET Framework projects go through
+   * the compile check (issue #37) unless `compileCheck` is false.
    */
   dotnetBuild(
     tabId: string,
     target: string,
     action: BuildAction,
     configuration?: string,
+    compileCheck?: boolean,
   ): Promise<string>;
+  /** What a build of `target` would compile-check; `null` on Windows or without .NET Framework. */
+  dotnetCompileCheck(target: string): Promise<CompileCheck | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
   saveText(defaultName: string, text: string): Promise<boolean>;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */

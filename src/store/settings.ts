@@ -66,6 +66,11 @@ export interface SettingsState {
   solutionSort: 'name' | 'file';
   /** Shell of the new terminals (id of `Shell`); empty: the detected default one. */
   defaultShell: string;
+  /**
+   * Outside Windows, .NET Framework projects are built by the compile check (issue #37): .NET SDK
+   * alone, outputs in Baku's cache. Off: the usual `dotnet build`.
+   */
+  netfxCompileCheck: boolean;
   /** Error List (issue #40): column sorted and its direction. */
   errorListSort: ErrorListSort;
   /** Error List: grouping of the diagnostics. */
@@ -101,6 +106,7 @@ export const useSettings = create<SettingsState>()(
       workspaceTabs: true,
       solutionSort: 'name',
       defaultShell: '',
+      netfxCompileCheck: true,
       errorListSort: DEFAULT_SORT,
       errorListGroup: 'none',
       errorListColumns: DEFAULT_COLUMNS,

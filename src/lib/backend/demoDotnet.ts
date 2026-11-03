@@ -11,6 +11,7 @@ import type {
   MsbuildInfo,
 } from '../types';
 import { GENERATED_ROOT } from './demoGenerated';
+import { NETFX_ROOT, netfxEvaluations } from './demoNetfxData';
 
 const MSBUILD: MsbuildInfo = {
   version: '17.14.28',
@@ -122,6 +123,7 @@ const EVALUATIONS: Record<string, Record<string, EvaluatedProject>> = {
       }),
     ].map((p) => [p.path, p]),
   ),
+  [NETFX_ROOT]: netfxEvaluations(),
 };
 
 /** Tabs whose simulated host is "running". */

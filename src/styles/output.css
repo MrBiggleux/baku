@@ -489,6 +489,10 @@ button.status-item:hover {
 .status-item.error {
   color: var(--error);
 }
+/* Compile check of .NET Framework projects (issue #37). */
+.status-item.compile-check {
+  color: var(--accent);
+}
 
 /* ── Explorer: errors and warnings of the last build on a project ────────── */
 
