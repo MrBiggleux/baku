@@ -1,0 +1,135 @@
+{
+  "$schema": "../../../../packages/plugin-api/baku-plugin.schema.json",
+  "id": "baku.sonarqube",
+  "name": "%name%",
+  "version": "1.0.0",
+  "publisher": "Baku",
+  "description": "%description%",
+  "license": "MIT",
+  "homepage": "https://www.sonarsource.com/products/sonarqube/",
+  "engines": { "baku": ">=0.1.0", "api": "^1.0.0" },
+  "main": "main.js",
+  "activationEvents": [
+    "onCommand:refresh",
+    "onCommand:analyze",
+    "onCommand:test",
+    "onCommand:dashboard",
+    "onCommand:cancel",
+    "onView:gate",
+    "onSetting:refreshAfterBuild"
+  ],
+  "contributes": {
+    "commands": [
+      { "id": "refresh", "title": "%command.refresh%", "icon": "refresh" },
+      { "id": "analyze", "title": "%command.analyze%", "icon": "play" },
+      { "id": "test", "title": "%command.test%", "icon": "check" },
+      { "id": "dashboard", "title": "%command.dashboard%", "icon": "link" },
+      { "id": "cancel", "title": "%command.cancel%", "icon": "x" }
+    ],
+    "settings": [
+      {
+        "key": "server",
+        "type": "url",
+        "title": "%setting.server%",
+        "description": "%setting.serverDesc%",
+        "default": "https://sonarcloud.io"
+      },
+      {
+        "key": "organization",
+        "type": "string",
+        "title": "%setting.organization%",
+        "description": "%setting.organizationDesc%"
+      },
+      {
+        "key": "token",
+        "type": "secret",
+        "title": "%setting.token%",
+        "description": "%setting.tokenDesc%"
+      },
+      {
+        "key": "auth",
+        "type": "enum",
+        "title": "%setting.auth%",
+        "default": "bearer",
+        "options": [
+          { "value": "bearer", "title": "%auth.bearer%" },
+          { "value": "basic", "title": "%auth.basic%" }
+        ]
+      },
+      {
+        "key": "projectKey",
+        "type": "string",
+        "title": "%setting.projectKey%",
+        "description": "%setting.projectKeyDesc%"
+      },
+      {
+        "key": "branch",
+        "type": "string",
+        "title": "%setting.branch%",
+        "description": "%setting.branchDesc%"
+      },
+      {
+        "key": "pullRequest",
+        "type": "string",
+        "title": "%setting.pullRequest%",
+        "description": "%setting.pullRequestDesc%"
+      },
+      {
+        "key": "scanner",
+        "type": "enum",
+        "title": "%setting.scanner%",
+        "default": "auto",
+        "options": [
+          { "value": "auto", "title": "%scanner.auto%" },
+          { "value": "dotnet", "title": "%scanner.dotnet%" },
+          { "value": "cli", "title": "%scanner.cli%" }
+        ]
+      },
+      {
+        "key": "properties",
+        "type": "string",
+        "title": "%setting.properties%",
+        "description": "%setting.propertiesDesc%"
+      },
+      {
+        "key": "assignee",
+        "type": "string",
+        "title": "%setting.assignee%",
+        "description": "%setting.assigneeDesc%"
+      },
+      {
+        "key": "refreshAfterBuild",
+        "type": "boolean",
+        "title": "%setting.refreshAfterBuild%",
+        "default": false
+      }
+    ],
+    "statusItems": [{ "id": "gate", "title": "%view.gate%" }],
+    "outputChannels": [{ "id": "main", "title": "%output%" }],
+    "views": [{ "id": "gate", "title": "%view.gate%", "kind": "markdown" }],
+    "findings": [
+      { "id": "issues", "title": "%collection.issues%" },
+      { "id": "hotspots", "title": "%collection.hotspots%" }
+    ],
+    "findingActions": [
+      { "id": "accept", "title": "%action.accept%", "collections": ["issues"] },
+      { "id": "falsePositive", "title": "%action.falsePositive%", "collections": ["issues"] },
+      { "id": "assign", "title": "%action.assign%", "collections": ["issues"] },
+      { "id": "hotspotSafe", "title": "%action.hotspotSafe%", "collections": ["hotspots"] },
+      { "id": "hotspotFixed", "title": "%action.hotspotFixed%", "collections": ["hotspots"] },
+      {
+        "id": "hotspotAcknowledged",
+        "title": "%action.hotspotAcknowledged%",
+        "collections": ["hotspots"]
+      }
+    ]
+  },
+  "permissions": {
+    "processes": ["dotnet", "sonar-scanner"],
+    "network": ["sonarcloud.io", "setting:server"],
+    "workspace": "read",
+    "secrets": ["token"],
+    "services": ["sonar"],
+    "findings": true
+  }
+}

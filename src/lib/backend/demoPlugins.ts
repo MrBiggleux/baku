@@ -1,6 +1,7 @@
 // Demo engine: plugins (issue #53). The sample "hello" plugin (examples/plugins/hello), installed
-// as a user plugin, and a built-in fake analysis plugin (demoAnalysis.plugin.js) that publishes
-// SARIF-shaped findings on Contoso.Shop, for the screenshots. Both disabled until enabled in
+// as a user plugin, a built-in fake analysis plugin (demoAnalysis.plugin.js) that publishes
+// SARIF-shaped findings on Contoso.Shop, and the real built-in CodeQL and SonarQube plugins
+// (issue #52) on simulated tools (demoAnalysis.ts), for the screenshots. Both disabled until enabled in
 // Settings › Plugins, as in the app; their workers are real Web Workers. The permission checks
 // of the engine (`baku_core::plugins::Permissions`) are mirrored here in a simple form.
 import type { FindingsBatch, Permissions, PluginManifest } from '@baku/plugin-api';
@@ -18,6 +19,7 @@ import helloEn from '../../../examples/plugins/hello/locales/en.json?raw';
 import helloFr from '../../../examples/plugins/hello/locales/fr.json?raw';
 import helloSr from '../../../examples/plugins/hello/locales/sr.json?raw';
 import analysisSource from './demoAnalysis.plugin.js?raw';
+import { ANALYSIS_PLUGINS, demoAnalysisService, demoCodeqlSarif } from './demoAnalysis';
 import { DEMO_FILES } from './demoData';
 import { demoContent } from './demoFs';
 import { addDemoSimulation, demoLine, demoProcess } from './demoProcess';
@@ -128,6 +130,7 @@ interface Installed {
 }
 
 const INSTALLED: Installed[] = [
+  ...ANALYSIS_PLUGINS.map((p) => ({ ...p, source: 'builtin' as const })),
   { manifest: ANALYSIS, source: 'builtin', code: analysisSource, locales: ANALYSIS_LOCALES },
   {
     manifest: JSON.parse(helloManifest) as PluginManifest,
@@ -529,12 +532,26 @@ export const demoPlugins: PluginBackend = {
   },
   nativeNotify: async () => {},
   cancel: async () => {},
-  serviceCall: async (call, service, method) => {
-    const { permissions } = active(call);
+  serviceCall: async (call, service, method, params) => {
+    const { plugin, permissions, settings } = active(call);
     if (!(permissions.services ?? []).includes(service)) throw denied(service, 'services');
-    if (service !== 'sarif' || method !== 'read')
-      throw { code: 'not-found', subject: `${service}.${method}` };
+    const p = (params ?? {}) as Record<string, unknown>;
+    if (service !== 'sarif') {
+      // Services of the kit: built-in plugins only (`PluginService::public`).
+      if (plugin.source !== 'builtin') throw denied(service, 'services');
+      const hasToken = [...secrets.keys()].some((k) => k.startsWith(`plugin:${call.id}:`));
+      const answer = await demoAnalysisService(service, method, p, {
+        root: call.root,
+        settings,
+        hasToken,
+      });
+      if (answer === undefined) throw { code: 'not-found', subject: `${service}.${method}` };
+      return answer;
+    }
+    if (method !== 'read') throw { code: 'not-found', subject: `${service}.${method}` };
     await sleep(120);
+    const codeql = demoCodeqlSarif(String(p.path ?? ''), p.onlyPaths as string[] | undefined);
+    if (codeql) return codeql;
     const batch: SarifBatch = { ...structuredClone(DEMO_FINDINGS), truncated: false };
     return batch;
   },

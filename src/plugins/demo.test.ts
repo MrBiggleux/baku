@@ -1,5 +1,6 @@
-// End to end in demo mode (issue #53): the sample "hello" plugin (examples/plugins/hello) and
-// the demo analysis plugin, through the demo engine, the manager and a worker run in process.
+// End to end in demo mode (issues #53, #52): the sample "hello" plugin (examples/plugins/hello),
+// the demo analysis plugin and the built-in CodeQL and SonarQube plugins on simulated tools,
+// through the demo engine, the manager and a worker run in process.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { backend } from '../lib/backend';
 import { useCommandRegistry } from '../lib/commands';
@@ -42,6 +43,8 @@ describe('plugins in demo mode', () => {
   it('lists the plugins disabled, and refuses them until approved', async () => {
     const ids = usePlugins.getState().list.plugins.map((p) => [p.manifest.id, p.active]);
     expect(ids).toEqual([
+      ['baku.codeql', false],
+      ['baku.sonarqube', false],
       ['baku.demo-analysis', false],
       ['example.hello', false],
     ]);
@@ -117,4 +120,83 @@ describe('plugins in demo mode', () => {
       useFindings.getState().roots[ROOT]?.collections['baku.demo-analysis/analysis'],
     ).toBeUndefined();
   });
+
+  it('runs the CodeQL plugin: CLI, databases, analysis, code flows, GitHub alerts', async () => {
+    await backend.plugins.setEnabled('baku.codeql', null, true, true);
+    await refresh();
+    await runPluginCommand('baku.codeql', 'analyze');
+    const local = () =>
+      useFindings.getState().roots[ROOT]?.collections['baku.codeql/local']?.findings ?? [];
+    await until(() => local().length === 5, 8000);
+    const sql = local().find((f) => f.ruleId === 'cs/sql-injection');
+    expect(sql?.codeFlows?.[0].steps).toHaveLength(3);
+    expect(sql?.id).toBe('csharp:0:0');
+    const output = lines('plugin:baku.codeql:main');
+    expect(output.some((l) => l.includes('CodeQL 2.19.3'))).toBe(true);
+    expect(output.some((l) => l.includes('Successfully created database'))).toBe(true);
+    expect(usePlugins.getState().status['baku.codeql\ncodeql']?.text).toBe('CodeQL 2.19.3 · 5');
+
+    await runPluginCommand('baku.codeql', 'analyzeChanged');
+    // The changed files of the simulated git: the two controllers.
+    await until(() => local().length === 4, 8000);
+
+    await runPluginCommand('baku.codeql', 'alerts');
+    await until(
+      () =>
+        (useFindings.getState().roots[ROOT]?.collections['baku.codeql/github']?.findings.length ??
+          0) === 3,
+    );
+    // A service of the kit is refused to a user plugin.
+    await backend.plugins.setEnabled('example.hello', null, true, true);
+    await expect(
+      backend.plugins.serviceCall(
+        { id: 'example.hello', workspace: SHOP, root: ROOT },
+        'codeql',
+        'locate',
+        {},
+        1,
+      ),
+    ).rejects.toMatchObject({ code: 'plugin-denied' });
+    await backend.plugins.setEnabled('example.hello', null, false, false);
+    await stopPlugin('baku.codeql');
+  }, 30000);
+
+  it('runs the SonarQube plugin: issues, hotspots, quality gate, analysis, actions', async () => {
+    await backend.plugins.setEnabled('baku.sonarqube', null, true, true);
+    await refresh();
+    await runPluginCommand('baku.sonarqube', 'refresh');
+    const issues = () =>
+      useFindings.getState().roots[ROOT]?.collections['baku.sonarqube/issues']?.findings ?? [];
+    await until(() => issues().length === 5, 5000);
+    expect(
+      useFindings.getState().roots[ROOT]?.collections['baku.sonarqube/hotspots']?.findings,
+    ).toHaveLength(1);
+    expect(usePlugins.getState().status['baku.sonarqube\ngate']).toMatchObject({
+      text: 'Quality gate: Failed',
+      tone: 'danger',
+    });
+    const gate = await pluginRequest('baku.sonarqube', 'onView:gate', (r) =>
+      r.request('view.data', { view: 'gate' }),
+    );
+    expect(JSON.stringify(gate)).toContain('Coverage on new code');
+
+    await runPluginCommand('baku.sonarqube', 'analyze');
+    await until(
+      () =>
+        lines('plugin:baku.sonarqube:main').some((l) => l.includes('Post-processing succeeded.')),
+      10000,
+    );
+    // Assign (no confirmation): the service is called, then the list refreshed.
+    await pluginRequest('baku.sonarqube', 'findings.action', (r) =>
+      r.request(
+        'findings.action',
+        { action: 'assign', collection: 'issues', finding: issues()[0] },
+        { timeoutMs: 0 },
+      ),
+    );
+    await until(() =>
+      lines('plugin:baku.sonarqube:main').some((l) => l.startsWith('contoso_shop · branch main')),
+    );
+    await stopPlugin('baku.sonarqube');
+  }, 20000);
 });
