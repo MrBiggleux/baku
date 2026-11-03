@@ -235,34 +235,55 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Baku")
         .run(|app, event| {
-            // The hosts also stop by themselves when their stdin closes; this lets them say
-            // goodbye properly.
+            // Every exit route (last window closed, Cmd+Q, menu or Dock Quit, updater restart)
+            // ends here. The managers stop together, so the wait is the longest graceful stop
+            // (about four seconds for a language server that does not answer), not their sum.
+            // An abrupt end is covered by `baku_core::process::lifetime` (job objects, watchdog,
+            // death signal).
             if let tauri::RunEvent::Exit = event {
-                app.state::<dotnet_host::DotnetHosts>().stop_all();
-                app.state::<watch::Watchers>().stop_all();
-                // Tasks (`ng serve`…) and builds never outlive Baku.
-                if let Some(processes) = app.try_state::<baku_core::process::Processes>() {
-                    processes.stop_all();
-                }
-                // Followed log files.
-                if let Some(logs) = app.try_state::<baku_core::logs::LogStore>() {
-                    logs.close_all();
-                }
-                // Log reception ports and .NET companions (issue #60).
-                if let Some(ingest) = app.try_state::<baku_core::logs_ingest::Ingest>() {
-                    ingest.stop();
-                }
-                if let Some(companions) = app.try_state::<baku_core::logs_dotnet::Companions>() {
-                    companions.stop_all();
-                }
-                app.state::<lsp::LanguageServers>().stop_all();
-                // A program under the debugger never outlives Baku either.
-                app.state::<debug::Debuggers>().stop_all();
-                // Native sides and processes of the plugins.
-                if let Some(plugins) = app.try_state::<plugins::Plugins>() {
-                    let processes = app.try_state::<baku_core::process::Processes>();
-                    plugins.stop_all(processes.as_deref());
-                }
+                std::thread::scope(|scope| {
+                    // The hosts also stop by themselves when their stdin closes; this lets them
+                    // say goodbye properly.
+                    scope.spawn(|| app.state::<dotnet_host::DotnetHosts>().stop_all());
+                    scope.spawn(|| app.state::<watch::Watchers>().stop_all());
+                    // Shells and what runs in them (`npm start`, `dotnet watch`…).
+                    scope.spawn(|| app.state::<terminal::Terminals>().kill_all());
+                    // Tasks (`ng serve`…) and builds never outlive Baku.
+                    scope.spawn(|| {
+                        if let Some(processes) = app.try_state::<baku_core::process::Processes>() {
+                            processes.stop_all();
+                        }
+                    });
+                    // Followed log files.
+                    scope.spawn(|| {
+                        if let Some(logs) = app.try_state::<baku_core::logs::LogStore>() {
+                            logs.close_all();
+                        }
+                    });
+                    // Log reception ports and .NET companions (issue #60).
+                    scope.spawn(|| {
+                        if let Some(ingest) = app.try_state::<baku_core::logs_ingest::Ingest>() {
+                            ingest.stop();
+                        }
+                    });
+                    scope.spawn(|| {
+                        if let Some(companions) =
+                            app.try_state::<baku_core::logs_dotnet::Companions>()
+                        {
+                            companions.stop_all();
+                        }
+                    });
+                    scope.spawn(|| app.state::<lsp::LanguageServers>().stop_all());
+                    // A program under the debugger never outlives Baku either.
+                    scope.spawn(|| app.state::<debug::Debuggers>().stop_all());
+                    // Native sides and processes of the plugins.
+                    scope.spawn(|| {
+                        if let Some(plugins) = app.try_state::<plugins::Plugins>() {
+                            let processes = app.try_state::<baku_core::process::Processes>();
+                            plugins.stop_all(processes.as_deref());
+                        }
+                    });
+                });
             }
         });
 }

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -17,6 +17,7 @@ use super::{
 use super::{ServerState, TextChange};
 use crate::dotnet::quiet;
 use crate::dotnet::rpc::{Handler, Incoming, RpcClient, RpcError, REQUEST_CANCELLED};
+use crate::process::lifetime::Supervised;
 use crate::{Error, ErrorCode};
 
 /// Lines of stderr kept for error reports.
@@ -27,6 +28,9 @@ const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(90);
 const PULL_DELAY: Duration = Duration::from_millis(300);
 /// LSP: the document changed while the request ran.
 const CONTENT_MODIFIED: i64 = -32801;
+/// `shutdown` answered, then the end of the process after `exit`: each waited this long at most
+/// before the process tree is killed.
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 /// LSP: the server is not ready for the request.
 const SERVER_CANCELLED: i64 = -32802;
 
@@ -81,7 +85,7 @@ enum Pull {
 pub struct LanguageServer {
     pub config: Arc<ServerConfig>,
     pub tab_id: String,
-    child: Mutex<Child>,
+    child: Mutex<Supervised>,
     client: Arc<RpcClient>,
     stderr: Arc<Mutex<VecDeque<String>>>,
     /// `capabilities` of the `initialize` answer.
@@ -274,11 +278,11 @@ impl LanguageServer {
         for (name, value) in &config.env {
             command.env(name, value);
         }
-        let mut child = command.spawn().map_err(|e| failed(&e))?;
+        let mut child = Supervised::spawn(command).map_err(|e| failed(&e))?;
+        let pipes = child.child();
         let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+            (pipes.stdin.take(), pipes.stdout.take(), pipes.stderr.take())
         else {
-            let _ = child.kill();
             return Err(failed(&"pipes unavailable"));
         };
         let tail: Arc<Mutex<VecDeque<String>>> = Arc::default();
@@ -604,7 +608,7 @@ impl LanguageServer {
             && self
                 .child
                 .lock()
-                .map(|mut c| matches!(c.try_wait(), Ok(None)))
+                .map(|mut c| c.is_running())
                 .unwrap_or(false)
     }
 
@@ -930,7 +934,8 @@ impl LanguageServer {
         }
     }
 
-    /// Asks the server to stop (`shutdown`, `exit`), then kills it after two seconds.
+    /// Asks the server to stop (`shutdown`, `exit`: [`SHUTDOWN_TIMEOUT`] each), then kills its
+    /// process tree: what it started (tsserver under typescript-language-server) ends with it.
     pub fn stop(&self) {
         self.stopping.store(true, Ordering::SeqCst);
         if let Some(pull) = self.pull.lock().unwrap_or_else(|e| e.into_inner()).take() {
@@ -939,40 +944,17 @@ impl LanguageServer {
         if !self.client.is_closed() {
             let _ = self
                 .client
-                .request("shutdown", Value::Null, Duration::from_secs(2));
+                .request("shutdown", Value::Null, SHUTDOWN_TIMEOUT);
             let _ = self.client.notify("exit", Value::Null);
         }
-        let Ok(mut child) = self.child.lock() else {
-            return;
-        };
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while Instant::now() < deadline {
-            if !matches!(child.try_wait(), Ok(None)) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        let _ = child.kill();
-        let _ = child.wait();
+        let mut child = self.child.lock().unwrap_or_else(|e| e.into_inner());
+        child.wait_exit(SHUTDOWN_TIMEOUT);
+        child.kill();
     }
 
     fn kill(&self) {
         self.stopping.store(true, Ordering::SeqCst);
-        if let Ok(mut child) = self.child.lock() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
-    }
-}
-
-impl Drop for LanguageServer {
-    fn drop(&mut self) {
-        if let Ok(mut child) = self.child.lock() {
-            if matches!(child.try_wait(), Ok(None)) {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-        }
+        self.child.lock().unwrap_or_else(|e| e.into_inner()).kill();
     }
 }
 
