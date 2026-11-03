@@ -3,6 +3,7 @@
 // zone, shortcut table built with `<Keys>` (names in `help.shortcutNames`), labelled table of
 // contents, pager with tooltips.
 import {
+  Bell,
   Shapes,
   Bug,
   FlaskConical,
@@ -81,6 +82,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   markdown: FileText,
   search: Search,
   panels: PanelsTopLeft,
+  notifications: Bell,
   terminal: SquareTerminal,
   tasks: ListTodo,
   logs: TableProperties,

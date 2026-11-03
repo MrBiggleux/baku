@@ -5,6 +5,7 @@ import { en as logs } from './logs';
 import { en as logSources } from './logSources';
 import { en as resources } from './resources';
 import { en as patterns } from './patterns';
+import { en as notifications } from './notifications';
 import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -627,7 +628,7 @@ export const en: HelpContent = {
       summary:
         'Explorer, Search, Output, Terminal…: dockable panels around the centre, arranged the way you like.',
       keywords:
-        'panel panels dock docking layout zone group drag guides resize collapse explorer search outline output errors error list terminal tasks reset',
+        'pin unpin auto hide panel panels dock docking layout zone group drag guides resize collapse explorer search outline output errors error list terminal tasks reset',
       blocks: [
         {
           type: 'p',
@@ -667,6 +668,16 @@ export const en: HelpContent = {
             '**Drag** the tab of the panel: **guides** appear on the edges of the window and in the middle of each group.',
             'Drop it on an edge guide to dock it in that zone, or on a group guide to **add it as a tab** or create a **new group** on the left, the right, above or below.',
             'Without dragging: **right click** on the tab (or **Shift+F10**) to dock it elsewhere, show it apart, close it or collapse its zone.',
+          ],
+        },
+        { type: 'h', text: 'Pin or auto hide' },
+        {
+          type: 'list',
+          items: [
+            'The **pin** in the header of a group **unpins** it, as in Visual Studio: its tabs go to a strip on the edge of the window (left, right or bottom) and the centre takes the room back.',
+            'Hover a tab of the strip: its panel slides over the editor, and hides when the pointer leaves. A **click** keeps it open until a click or the focus goes elsewhere.',
+            'Keyboard: **Tab** reaches the tabs of the strip, **Enter** opens the panel and puts the focus in it, **Escape** hides it and gives the focus back where it was. The shortcuts and the **Show panel** command open it the same way.',
+            'The lying pin of the open panel (or a **right click** on the tab of the strip) puts it back in its place. The pinned state is kept with the layout; with "reduce motion", the panel appears without sliding.',
           ],
         },
         { type: 'h', text: 'Resize' },
@@ -1015,6 +1026,7 @@ export const en: HelpContent = {
     integrations,
     patterns,
     whitespace,
+    notifications,
     logs,
     logSources,
     resources,

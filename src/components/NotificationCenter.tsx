@@ -1,11 +1,14 @@
 // From Gitsune ae9906a `src/components/NotificationCenter.tsx`; differences: English comments,
 // generic (no repository link, no logs folder: not in the backend contract yet), `source` shown
 // as text, relative times with `Intl.RelativeTimeFormat`, panel focused when opened and Escape
-// giving the focus back to the bell, panel placed below or above the bell.
+// giving the focus back to the bell, panel placed below or above the bell; filters by level
+// with counts, read marks per entry (information and successes read once seen, errors and
+// warnings until marked), action button of an entry, level said to screen readers (issue #68).
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Bell,
   BellOff,
+  Check,
   CheckCheck,
   ChevronRight,
   CircleAlert,
@@ -20,12 +23,16 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useT } from '../i18n';
 import {
+  countByKind,
+  filterNotifications,
   notificationText,
+  NOTIFICATION_KINDS,
   relativeTime,
   type AppNotification,
+  type NotificationFilter,
   type NotificationKind,
 } from '../lib/notifications';
-import { useNotifications } from '../store/notifications';
+import { runNotificationAction, useNotifications } from '../store/notifications';
 import { notify } from '../store/toasts';
 import { Segmented } from './ui';
 
@@ -38,8 +45,9 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
 
 /**
  * Bell (to place in a status bar or a title bar): badge with the number of unread notifications
- * (red when there are errors), and the history to read at one's own pace. Notifications are
- * marked as read when the panel closes: new ones stay visible while reading.
+ * (red when there are errors), and the history to read at one's own pace. When the panel closes,
+ * information and successes become read; errors and warnings stay unread until they are marked
+ * (or their action is run). New ones stay visible while reading.
  */
 export function NotificationCenter() {
   const t = useT();
@@ -65,7 +73,7 @@ export function NotificationCenter() {
   const close = useCallback(
     (restoreFocus: boolean) => {
       setOpen(false);
-      useNotifications.getState().markAllRead();
+      useNotifications.getState().markSeen();
       if (restoreFocus) button?.focus();
     },
     [button],
@@ -110,7 +118,7 @@ function NotificationPanel({
   const t = useT();
   const items = useNotifications((s) => s.items);
   const { clear, markAllRead } = useNotifications.getState();
-  const [filter, setFilter] = useState<'all' | 'errors'>('all');
+  const [filter, setFilter] = useState<NotificationFilter>('all');
   const ref = useRef<HTMLDivElement>(null);
   // Relative time computed again every 30 s while the panel is open.
   const [now, setNow] = useState(() => Date.now());
@@ -148,8 +156,8 @@ function NotificationPanel({
   const position = up
     ? { right, bottom: Math.max(8, window.innerHeight - rect.top + 6) }
     : { right, top: rect ? rect.bottom + 6 : 48 };
-  const shown =
-    filter === 'errors' ? items.filter((n) => n.kind === 'error' || n.kind === 'warning') : items;
+  const shown = filterNotifications(items, filter);
+  const counts = countByKind(items);
 
   return (
     <motion.div
@@ -166,14 +174,6 @@ function NotificationPanel({
     >
       <header>
         <h4>{t('ui.notifications.title')}</h4>
-        <Segmented
-          value={filter}
-          options={[
-            { value: 'all', label: t('ui.notifications.all') },
-            { value: 'errors', label: t('ui.notifications.errors') },
-          ]}
-          onChange={setFilter}
-        />
         <span className="grow" />
         <button
           type="button"
@@ -196,10 +196,35 @@ function NotificationPanel({
           <Trash2 size={14} />
         </button>
       </header>
+      <div className="notifications-filters">
+        <Segmented
+          value={filter}
+          aria-label={t('ui.notifications.filter')}
+          options={[
+            { value: 'all', label: t('ui.notifications.all') },
+            ...NOTIFICATION_KINDS.map((kind) => {
+              const Icon = ICONS[kind];
+              const name = t(`ui.notifications.kinds.${kind}`);
+              return {
+                value: kind,
+                title: name,
+                label: (
+                  <span className={`notification-filter ${kind}`}>
+                    <Icon size={13} aria-hidden />
+                    <span className="sr-only">{name}</span>
+                    {counts[kind]}
+                  </span>
+                ),
+              };
+            }),
+          ]}
+          onChange={setFilter}
+        />
+      </div>
       {shown.length === 0 ? (
         <p className="notifications-empty">
           <BellOff size={18} aria-hidden />
-          {filter === 'errors' ? t('ui.notifications.emptyErrors') : t('ui.notifications.empty')}
+          {filter === 'all' ? t('ui.notifications.empty') : t('ui.notifications.emptyKind')}
         </p>
       ) : (
         <ul>
@@ -226,6 +251,7 @@ const NotificationRow = memo(function NotificationRow({
   const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
   const Icon = ICONS[n.kind];
+  const action = n.action;
   const copy = () => {
     void navigator.clipboard.writeText(notificationText(n));
     notify.flash(t('ui.copied'));
@@ -237,7 +263,10 @@ const NotificationRow = memo(function NotificationRow({
     >
       <Icon size={15} className="kind" aria-hidden />
       <div className="body">
-        <p className="text">{n.title}</p>
+        <p className="text">
+          <span className="sr-only">{t(`ui.notifications.level.${n.kind}`)}: </span>
+          {n.title}
+        </p>
         {n.detail && (
           <button
             type="button"
@@ -250,6 +279,18 @@ const NotificationRow = memo(function NotificationRow({
           </button>
         )}
         {n.detail && expanded && <pre className="notification-detail">{n.detail}</pre>}
+        {action && (
+          <button
+            type="button"
+            className="notification-action"
+            onClick={() => {
+              useNotifications.getState().markRead(n.id);
+              runNotificationAction(action);
+            }}
+          >
+            {action.label}
+          </button>
+        )}
         <p className="meta">
           {n.source && <span className="notification-source">{n.source}</span>}
           {n.source && <span aria-hidden>·</span>}
@@ -266,6 +307,17 @@ const NotificationRow = memo(function NotificationRow({
         </p>
       </div>
       <div className="actions">
+        {!n.read && (
+          <button
+            type="button"
+            className="icon-btn small"
+            data-tip={t('ui.notifications.markOneRead')}
+            aria-label={t('ui.notifications.markOneRead')}
+            onClick={() => useNotifications.getState().markRead(n.id)}
+          >
+            <Check size={12} />
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn small"

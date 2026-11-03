@@ -2197,6 +2197,73 @@ scenarios['explorer-empty-menu'] = async () => {
   }
 };
 
+// Unpinned panels (issue #68): the Explorer group and the bottom group unpinned to the window
+// edges (tab strips), a file in the editor; the build fails and its Error List slides out over
+// the editor.
+scenarios['dock-autohide'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['tests', 'Contoso.Shop.Tests']) await item(name).click();
+  await item('OrderTests.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor({ timeout: 20000 });
+  const unpin = page.getByRole('button', { name: 'Masquer automatiquement (désépingler)' });
+  await unpin.last().click();
+  await unpin.first().click();
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.dock-flyout.open .error-row', { hasText: 'CS0246' }).waitFor({
+    timeout: 15000,
+  });
+  // The toast of the failed build leaves the corner free.
+  await page.evaluate(async () => {
+    const { useToasts } = await import('/src/store/toasts.ts');
+    useToasts.setState({ toasts: [] });
+  });
+  await page.mouse.move(870, 160);
+  await page.waitForTimeout(800);
+  await shot(page, 'dock-autohide-dark');
+  await page.close();
+};
+
+// Notification centre (issue #68): the bell of the status bar with its unread count, the key
+// events of a session (failed build, failed tests, debug session ended, new version) with their
+// level, source, time and action; the error filter.
+scenarios.notifications = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+B');
+  await page.locator('.error-row', { hasText: 'CS0246' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+  // Events of the engines the demo does not play by itself: through the app's own `notify`.
+  await page.evaluate(async () => {
+    const { t } = await import('/src/i18n/index.ts');
+    const { notify, useToasts } = await import('/src/store/toasts.ts');
+    notify.event('info', t('debug.console.exited', { name: 'Contoso.Shop.Api', code: 0 }), {
+      action: { label: t('ui.notifications.actions.debugConsole'), panel: 'debugConsole' },
+    });
+    notify.event('error', t('ui.notifications.events.testsFailed'), {
+      detail: Object.entries({ passed: 12, failed: 1, skipped: 2 })
+        .map(([k, count]) => t(`tests.summary.${k}`, { count }))
+        .join(' · '),
+      source: 'Contoso.Shop',
+      action: { label: t('ui.notifications.actions.tests'), panel: 'tests' },
+    });
+    notify.event('info', t('updates.available', { version: '0.4.0' }), {
+      action: { label: t('ui.notifications.actions.update'), command: 'updates.show' },
+    });
+    useToasts.setState({ toasts: [] });
+  });
+  await page.locator('.notification-bell').click();
+  await page.locator('.notifications .notification').first().waitFor();
+  await page.waitForTimeout(500);
+  await page.locator('.notification', { hasText: 'Échec de la génération' }).hover();
+  await page.waitForTimeout(400);
+  await shot(page, 'notifications-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

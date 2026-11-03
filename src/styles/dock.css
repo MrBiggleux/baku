@@ -28,11 +28,13 @@
   min-height: 0;
 }
 .dock-row {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: min(180px, 35vh);
 }
 .dock-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -510,12 +512,171 @@ body.dnd-active * {
   background: var(--border);
 }
 
+/* ── Unpinned panels: edge strips and flyouts (components/dock/AutoHide.tsx) ── */
+
+.dock-strip {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  background: var(--bg-elev);
+}
+.dock-strip-left,
+.dock-strip-right {
+  flex-direction: column;
+  width: 26px;
+  padding: 6px 2px;
+}
+.dock-strip-left {
+  border-right: 1px solid var(--border);
+}
+.dock-strip-right {
+  border-left: 1px solid var(--border);
+}
+.dock-strip-bottom,
+.dock-strip-footer {
+  height: 26px;
+  padding: 2px 6px;
+  border-top: 1px solid var(--border);
+}
+.dock-strip-group {
+  display: flex;
+  flex-direction: inherit;
+  gap: 2px;
+}
+.dock-strip-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  /* The bar on the side of the centre, as in Visual Studio. */
+  box-shadow: inset 0 2px 0 var(--border-strong);
+}
+.dock-strip-left .dock-strip-tab,
+.dock-strip-right .dock-strip-tab {
+  padding: 8px 0;
+  writing-mode: vertical-rl;
+}
+.dock-strip-left .dock-strip-tab {
+  box-shadow: inset -2px 0 0 var(--border-strong);
+}
+.dock-strip-right .dock-strip-tab {
+  box-shadow: inset 2px 0 0 var(--border-strong);
+}
+.dock-strip-tab:hover,
+.dock-strip-tab.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.dock-strip-left .dock-strip-tab.active {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+.dock-strip-right .dock-strip-tab.active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.dock-strip-bottom .dock-strip-tab.active,
+.dock-strip-footer .dock-strip-tab.active {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.dock-strip-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Flyout: over the centre, next to its strip. Closed: inert, invisible, out of the way. */
+.dock-flyout {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    transform 0.18s var(--ease),
+    opacity 0.18s var(--ease),
+    visibility 0s linear 0.18s;
+}
+.dock-flyout.open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.18s var(--ease),
+    opacity 0.18s var(--ease),
+    visibility 0s;
+}
+/* "Reduce motion" (or animations off): shown and hidden at once. */
+[data-motion='off'] .dock-flyout {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-flyout {
+    transition: none !important;
+  }
+}
+.dock-flyout-left {
+  top: 0;
+  bottom: 0;
+  left: 26px;
+  max-width: calc(100% - 26px - 120px);
+  transform: translateX(-32px);
+}
+.dock-flyout-right {
+  top: 0;
+  right: 26px;
+  bottom: 0;
+  max-width: calc(100% - 26px - 120px);
+  transform: translateX(32px);
+}
+.dock-flyout-bottom,
+.dock-flyout-footer {
+  right: 0;
+  bottom: 26px;
+  left: 0;
+  max-height: calc(100% - 26px - 60px);
+  transform: translateY(32px);
+}
+.dock-flyout-title {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The pin lies down while its group is unpinned. */
+.dock-pin.unpinned svg {
+  transform: rotate(90deg);
+}
+
 /* Windows contrast themes (forced colours): guides, previews and handles stay visible. */
 @media (forced-colors: active) {
   .dock-guide,
   .dock-menu,
-  .drag-ghost {
+  .drag-ghost,
+  .dock-flyout {
     border: 1px solid CanvasText;
+  }
+  .dock-strip-tab.active {
+    outline: 2px solid Highlight;
   }
   .dock-guide.active,
   .drag-ghost.can-drop {

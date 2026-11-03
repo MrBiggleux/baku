@@ -5,6 +5,7 @@ import { sr as logs } from './logs';
 import { sr as logSources } from './logSources';
 import { sr as resources } from './resources';
 import { sr as patterns } from './patterns';
+import { sr as notifications } from './notifications';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -626,7 +627,7 @@ export const sr: HelpContent = {
       summary:
         'Pregledač, Pretraga, Izlaz, Terminal…: paneli usidreni oko sredine, raspoređeni po vašoj želji.',
       keywords:
-        'panel paneli usidri sidrenje raspored oblast grupa prevlačenje vodiči veličina skupi pregledač pretraga struktura izlaz greške lista grešaka terminal zadaci početni',
+        'zakači otkači automatski sakrij panel paneli usidri sidrenje raspored oblast grupa prevlačenje vodiči veličina skupi pregledač pretraga struktura izlaz greške lista grešaka terminal zadaci početni',
       blocks: [
         {
           type: 'p',
@@ -666,6 +667,16 @@ export const sr: HelpContent = {
             '**Prevucite** karticu panela: **vodiči** se pojavljuju na ivicama prozora i u sredini svake grupe.',
             'Spustite je na vodič ivice da biste je usidrili u toj oblasti, ili na vodič grupe da biste je **dodali kao karticu** ili napravili **novu grupu** levo, desno, iznad ili ispod.',
             'Bez prevlačenja: **desni klik** na karticu (ili **Shift+F10**) da biste je usidrili drugde, prikazali zasebno, zatvorili ili skupili njenu oblast.',
+          ],
+        },
+        { type: 'h', text: 'Zakačiti ili automatski sakriti' },
+        {
+          type: 'list',
+          items: [
+            '**Čioda** u zaglavlju grupe je **otkačinje**, kao u Visual Studiju: njeni jezičci prelaze u traku na ivici prozora (levo, desno ili dole) i centar vraća prostor.',
+            'Pređite mišem preko jezička trake: njegov panel klizi preko uređivača i skriva se kada pokazivač ode. **Klik** ga drži otvorenim dok klik ili fokus ne odu drugde.',
+            'Tastatura: **Tab** stiže do jezičaka trake, **Enter** otvara panel i stavlja fokus u njega, **Escape** ga skriva i vraća fokus tamo gde je bio. Prečice i komanda **Prikaži panel** ga otvaraju na isti način.',
+            'Položena čioda otvorenog panela (ili **desni klik** na jezičak trake) vraća ga na mesto. Stanje zakačenosti se čuva sa rasporedom; uz „smanji animacije”, panel se pojavljuje bez klizanja.',
           ],
         },
         { type: 'h', text: 'Promena veličine' },
@@ -1018,6 +1029,7 @@ export const sr: HelpContent = {
     integrations,
     patterns,
     whitespace,
+    notifications,
     logs,
     logSources,
     resources,

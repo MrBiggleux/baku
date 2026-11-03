@@ -231,6 +231,15 @@
 .status-button:disabled {
   cursor: default;
 }
+/* Bell of the notification centre, at the end of the status bar (issue #68). */
+.statusbar .notification-bell {
+  width: 28px;
+  height: 22px;
+}
+.statusbar .notification-badge {
+  top: -2px;
+  right: -1px;
+}
 
 /* ── Start page (centre of the dock while no file is open) ───────────────── */
 
