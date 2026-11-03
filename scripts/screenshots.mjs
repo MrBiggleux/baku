@@ -1022,6 +1022,74 @@ scenarios['tests-debug-js'] = async () => {
   await page.close();
 };
 
+// Code actions (issue #50, simulated Roslyn): `Guid.NewGuid()` selected in Order.Create, then
+// Alt+Enter: quick fixes and refactorings, Roslyn's nested variants listed under their parent;
+// the variant that adds a parameter and updates the call sites opens the preview of its edits
+// in the three files.
+scenarios.codeactions = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Domain', 'Orders']) await item(name).click();
+  await item('Order.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+  await page.waitForTimeout(800);
+  // Find selects the text; Escape leaves the selection in the editor.
+  await page.locator('.monaco-editor .view-line', { hasText: 'Order Create(' }).click();
+  await page.keyboard.press('Control+F');
+  await page.keyboard.type('Guid.NewGuid()', { delay: 20 });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Alt+Enter');
+  await page.locator('.action-widget .monaco-list-row.action').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'codeactions-dark');
+  await page.locator('.action-widget .monaco-list-row.action', { hasText: 'call sites' }).click();
+  await page.locator('.rename-file').first().waitFor();
+  await page.waitForTimeout(600);
+  await shot(page, 'codeactions-preview-dark');
+  await page.close();
+};
+
+// Search everywhere (issue #50): Shift twice over a workspace whose C# server runs: types, files,
+// symbols and actions of the query in the All tab (recent items first); then the Text tab, in
+// the light theme. Prints the time of the file index's first answer.
+scenarios['search-everywhere'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+    await item('OrdersController.cs').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await page.locator('.statusbar .lsp-status[data-state="ready"]').waitFor();
+    await page.waitForTimeout(800);
+    await page.keyboard.press('Shift');
+    await page.keyboard.press('Shift');
+    await page.locator('.everywhere').waitFor();
+    if (scheme === 'dark') {
+      await page.keyboard.type('order', { delay: 60 });
+      await page.locator('.everywhere-item').first().waitFor();
+      await page.waitForSelector('.everywhere[data-files-ms]');
+      await page.waitForTimeout(700);
+      const ms = await page.locator('.everywhere').getAttribute('data-files-ms');
+      console.log(`search everywhere: first files ${ms} ms after the last key`);
+      await shot(page, 'search-everywhere-dark');
+    } else {
+      for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+      await page.keyboard.type('Cancel', { delay: 40 });
+      await page.locator('.everywhere-item').first().waitFor();
+      await page.waitForTimeout(800);
+      await shot(page, 'search-everywhere-text-light');
+    }
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

@@ -159,6 +159,16 @@ paths that lack a letter) on all the cores, and returns the 50 best. Engine benc
 A query costs less than a frame on the engine side; the UI asks once per key (no debounce),
 drops late answers, and keeps the previous rows until the new ones arrive.
 
+### Search everywhere (issue #50)
+
+The popup asks the same index at each key, so its first rows (files) come in the time of a query
+above plus a Tauri call; the language servers are asked 150 ms after the last key and each
+server's symbols are shown as it answers, the text search 250 ms after it. In the demo engine
+(`npm run screenshots -- search-everywhere` prints it), the files of `order` were shown 1–2 ms
+after the last key (`data-files-ms` of the popup). Real `workspace/symbol` (integration tests
+below): Roslyn 84–94 ms for its first query after the load, 3 ms then; typescript-language-server
+answers from its loaded project in a few ms.
+
 ## Engine benchmarks
 
 ```bash
@@ -351,6 +361,19 @@ here) and loads it again: `projectInitializationComplete` comes a second time, a
 the diagnostics of the open documents again. Installing the pinned package from its nupkg
 (66 MB, SHA-256, unpacking 125 files / 154 MB) takes about 5 s in a debug build.
 
+**Code actions and formatting** (issue #50, same test, same document): a missing `using`
+(CS0246) offers `using System.Text;` without its edit, `codeAction/resolve` gives it; the
+refactorings of `Answer()` include nested ones (`roslyn.client.nestedCodeAction`), a variant is
+resolved by itself; a `using` made unnecessary offers "Fix All" for the document, the project or
+the solution (`codeAction/resolveFixAll`). 2026-11-03, same VM, three runs:
+
+| Step                                                    | Time       |
+| ------------------------------------------------------- | ---------- |
+| `textDocument/codeAction` (quick fixes of a diagnostic) | 492–628 ms |
+| `codeAction/resolve` (the `using` edit)                 | 102–114 ms |
+| `textDocument/formatting` (one line out of shape)       | 10–11 ms   |
+| First `workspace/symbol` after the load                 | 84–94 ms   |
+
 ## TypeScript / JavaScript server (typescript-language-server, issue #27)
 
 ```bash
@@ -384,6 +407,13 @@ TypeScript 6.0.3 on Node.js 22.23.4, debug build; three runs:
 Ten times faster to start than Roslyn: nothing to evaluate, `tsserver` loads the project of the
 first file it is asked about. A definition asked before anything else on a new server answers
 `[]` (the project is not loaded yet); the editor asks for the symbols and the colours first.
+
+**Code actions and formatting** (issue #50, second test of `typescript.rs`): the import of a
+function of another file as a quick fix (its edit given with the action, plus a command), a
+constant extracted by `_typescript.applyRefactoring` (its edit comes back through
+`workspace/applyEdit` during the command, then `_typescript.rename`), the imports organised, the
+document formatted. 2026-11-03, same VM, two runs: quick fixes of a diagnostic 411–545 ms (the
+first request of the project), the extraction command with its edit 8–16 ms, formatting 26–47 ms.
 
 ## .NET debugger (netcoredbg over DAP, issue #42)
 

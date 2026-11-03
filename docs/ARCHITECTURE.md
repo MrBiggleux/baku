@@ -163,8 +163,9 @@ next to an API) joins the workspace of a tab.
   carries the version it was made on and the engine waits for it. Diagnostics are **pulled**
   (`textDocument/diagnostic`, 300 ms after the last change, all open documents when the server
   asks or has loaded the projects) or taken from `publishDiagnostics`.
-- **Contract**: requests go through as LSP JSON (`lsp_request`, `textDocument/…` and
-  `completionItem/resolve` only); the engine adds the document URI and a relative `path` next
+- **Contract**: requests go through as LSP JSON (`lsp_request`, `textDocument/…`,
+  `completionItem/resolve`, `workspace/symbol`, `codeAction/resolve`, Roslyn's
+  `codeAction/resolveFixAll` and `workspace/executeCommand` only); the engine adds the document URI and a relative `path` next
   to every URI of the answer, so the UI never parses URIs. Conversions to Monaco are pure
   (`lspConvert.ts`, tested); semantic tokens are mapped onto Baku's token types so that they take
   the `--syn-*` colours (`semantic.ts`); places in files that are not open are read into
@@ -185,6 +186,40 @@ next to an API) joins the workspace of a tab.
   Diagnostics are published. Its semantic tokens keep two modifiers, `declaration` (bold) and
   `readonly` (`--syn-readonly`), through Monaco theme rules `type.modifier…` (`semantic.ts`,
   `theme.ts`). Quirks: `crates/baku-core/src/lsp/typescript.rs`.
+
+### Code actions, formatting and search everywhere (issue #50)
+
+- **Code actions** (`src/editor/codeActions.ts`, pure part `src/lib/codeActions.ts`): Monaco's
+  light bulb and menu (`features/codeAction`), opened by Alt+Enter (`codeActions`, Baku's
+  `baku.codeActions`; Monaco's own Ctrl+. stays), "Refactor…" and "Source Action…". The diagnostics
+  of the range are sent as the server published them (`lspDiagnostics`). Monaco only gets titles
+  and Baku's command `baku.applyCodeAction`: choosing an action resolves it on the version it was
+  offered for (`codeAction/resolve`), applies its `WorkspaceEdit` (one file at once, an open
+  document as one undo step; several files through the rename preview, `RenameRequest.preview`),
+  then runs its command (`workspace/executeCommand`).
+- **Server shapes** (recorded from the real servers, `src/lib/fixtures/`, with
+  `BAKU_LSP_RECORD=<dir>` on the integration tests): Roslyn gives its actions without their edit
+  (`data`), groups variants under `roslyn.client.nestedCodeAction` (listed as "Action › Variant"),
+  and offers "fix all" through `roslyn.client.fixAllCodeAction`, one entry per scope resolved by
+  `codeAction/resolveFixAll` (`{ title, data, scope }`). typescript-language-server gives the edit
+  with a quick fix plus a command to run afterwards, and refactorings as commands only
+  (`_typescript.applyRefactoring`), organising imports only when asked for that kind.
+- **Commands**: while `workspace/executeCommand` runs, the engine accepts the server's
+  `workspace/applyEdit` and keeps the edits, and its `_typescript.rename` (the new name of an
+  extraction); the answer is `{ result, edits, rename }`: the UI applies the edits like an action's,
+  then opens the rename dialog on the new name. Outside a command, `applyEdit` is refused.
+- **Formatting** (`src/editor/formatting.ts`): `textDocument/formatting` and `rangeFormatting`
+  behind Monaco's "Format Document" / "Format Selection"; "Format on save" (setting
+  `formatOnSave`, off by default) formats before the write, never waiting more than 1.5 s.
+- **Search everywhere** (`src/components/search/SearchEverywhere.tsx`, lazy, opened by
+  `SearchEverywhereHost`): Shift twice (a `double` stroke, `doubleTapDetector` in
+  `lib/shortcuts.ts`, watched in the capture phase so that a capital typed in the editor breaks
+  it), Ctrl+T in the Visual Studio preset. Tabs All, Files, Types, Symbols, Actions, Text; rows from
+  `everywhereSources.tsx`: the file index at each key (`findFiles`, as Go to file), then
+  `workspace/symbol` of every server of the tab after 150 ms, each server's answer shown as it
+  comes (`workspaceSymbols(…, onServer)`), the registered commands, and the text search engine of
+  the Search panel after 250 ms (streamed batches). Ranking `lib/everywhere.ts` (recent items first,
+  per workspace root, `store/searchEverywhere.ts`); the list is virtualised.
 
 ## .NET workspace host (sidecar)
 
