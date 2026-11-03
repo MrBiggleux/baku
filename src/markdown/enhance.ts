@@ -5,6 +5,8 @@ import type { CodeToken } from '../editor';
 import { backend } from '../lib/backend';
 import { onDisk } from '../lib/locations';
 import type { DiagramTheme } from './mermaid';
+// The palette colours of the diagrams, also used by the pattern templates' diagrams (#55).
+export { diagramTheme } from './diagramTheme';
 import { imageSource } from './links';
 
 /** Lets the browser paint and handle input between two pieces of work. */
@@ -49,54 +51,6 @@ export async function highlightBlocks(root: Element, highlight: Highlighter, pas
     code.replaceChildren(fragment);
     await breathe();
   }
-}
-
-/** Colours of the diagrams from the palette applied on `<html>` (hooks/useTheme.ts). */
-export function diagramTheme(dark: boolean): DiagramTheme {
-  const style = getComputedStyle(document.documentElement);
-  const v = (name: string) => style.getPropertyValue(name).trim();
-  const text = v('--text');
-  return {
-    dark,
-    fontFamily: v('--font-ui') || 'sans-serif',
-    variables: {
-      background: v('--editor-bg'),
-      textColor: text,
-      titleColor: text,
-      lineColor: v('--text-muted'),
-      primaryColor: v('--bg-elev-2'),
-      primaryTextColor: text,
-      primaryBorderColor: v('--accent'),
-      secondaryColor: v('--bg-elev'),
-      secondaryTextColor: text,
-      secondaryBorderColor: v('--border-strong'),
-      tertiaryColor: v('--bg-hover'),
-      tertiaryTextColor: text,
-      tertiaryBorderColor: v('--border-strong'),
-      mainBkg: v('--bg-elev-2'),
-      nodeBorder: v('--accent'),
-      nodeTextColor: text,
-      clusterBkg: v('--bg-elev'),
-      clusterBorder: v('--border-strong'),
-      edgeLabelBackground: v('--editor-bg'),
-      noteBkgColor: v('--bg-elev'),
-      noteTextColor: text,
-      noteBorderColor: v('--border-strong'),
-      actorBkg: v('--bg-elev-2'),
-      actorBorder: v('--accent'),
-      actorTextColor: text,
-      actorLineColor: v('--text-muted'),
-      signalColor: text,
-      signalTextColor: text,
-      labelBoxBkgColor: v('--bg-elev'),
-      labelBoxBorderColor: v('--border-strong'),
-      labelTextColor: text,
-      loopTextColor: text,
-      activationBkgColor: v('--bg-hover'),
-      activationBorderColor: v('--border-strong'),
-      sequenceNumberColor: v('--on-accent'),
-    },
-  };
 }
 
 /** Drawn diagrams by theme and source: re-rendering a block never redraws its diagram. */

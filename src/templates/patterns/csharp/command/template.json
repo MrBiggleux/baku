@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "id": "csharp.command",
+  "language": "csharp",
+  "category": "behavioural",
+  "title": {
+    "en": "Command (with undo)",
+    "fr": "Commande (avec annulation)",
+    "sr": "Komanda (sa poništavanjem)"
+  },
+  "description": {
+    "en": "Actions as objects that can be run, undone and redone by an invoker.",
+    "fr": "Des actions en objets, exécutées, annulées et rétablies par un invocateur.",
+    "sr": "Radnje kao objekti koje pozivalac izvršava, poništava i ponavlja."
+  },
+  "keywords": "command undo redo history action invoker",
+  "diagram": "classDiagram\n  class I{{name}}Command {\n    <<interface>>\n    +Execute() void\n    +Undo() void\n  }\n  class {{name}}History {\n    +Run(I{{name}}Command command) void\n    +Undo() bool\n    +Redo() bool\n  }\n  {{name}}History o-- I{{name}}Command\n{{#each commands}}\n  I{{name}}Command <|.. {{this}}Command\n  {{this}}Command --> {{receiver}}\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Editor"
+    },
+    {
+      "id": "receiver",
+      "type": "identifier",
+      "title": {
+        "en": "Receiver",
+        "fr": "Récepteur",
+        "sr": "Primalac"
+      },
+      "default": "TextDocument"
+    },
+    {
+      "id": "commands",
+      "type": "list",
+      "title": {
+        "en": "Commands",
+        "fr": "Commandes",
+        "sr": "Komande"
+      },
+      "default": ["InsertText", "DeleteText"],
+      "min": 1
+    },
+    {
+      "id": "createReceiver",
+      "type": "boolean",
+      "title": {
+        "en": "Create the receiver",
+        "fr": "Créer le récepteur",
+        "sr": "Napravi primaoca"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{name}}Command.cs",
+      "template": "ICommand.cs.tpl"
+    },
+    {
+      "path": "{{name}}History.cs",
+      "template": "History.cs.tpl"
+    },
+    {
+      "path": "{{receiver}}.cs",
+      "template": "Receiver.cs.tpl",
+      "when": "createReceiver"
+    },
+    {
+      "path": "{{item}}Command.cs",
+      "template": "Command.cs.tpl",
+      "each": "commands"
+    }
+  ]
+}

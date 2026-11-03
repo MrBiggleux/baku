@@ -24,6 +24,7 @@ import {
   Scissors,
   Search,
   Settings2,
+  Shapes,
   SquareTerminal,
   Trash2,
   Unlink,
@@ -59,6 +60,7 @@ import { useEditors } from '../../store/editors';
 import { recordNavigation } from '../../store/navigationHistory';
 import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
+import { usePatterns } from '../../store/patterns';
 import { useProjectDialogs } from '../../store/projectDialogs';
 import { nugetMenuItems } from '../nuget/nugetMenu';
 import { retargetMenuItem } from '../retarget/retargetMenu';
@@ -154,6 +156,15 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
       onClick: () => {
         expand();
         useNewFile.getState().open({ tabId, dir });
+      },
+    },
+    // Design pattern templates (issue #55).
+    {
+      label: t('patterns.menu'),
+      icon: <Shapes size={ICON} />,
+      onClick: () => {
+        expand();
+        usePatterns.getState().open({ tabId, dir });
       },
     },
     {

@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "id": "csharp.repository-unit-of-work",
+  "language": "csharp",
+  "category": "architecture",
+  "title": {
+    "en": "Repository + Unit of Work (EF Core)",
+    "fr": "Dépôt + unité de travail (EF Core)",
+    "sr": "Repozitorijum + jedinica rada (EF Core)"
+  },
+  "description": {
+    "en": "Collection-like access to an entity over EF Core, with one SaveChanges for the whole operation.",
+    "fr": "Un accès à une entité comme à une collection, sur EF Core, avec un seul SaveChanges pour toute l’opération.",
+    "sr": "Pristup entitetu kao kolekciji, nad EF Core, sa jednim SaveChanges za celu operaciju."
+  },
+  "keywords": "repository unit of work entity framework ef core dbcontext persistence data",
+  "diagram": "classDiagram\n  class I{{entity}}Repository {\n    <<interface>>\n    +FindAsync(id) Task\n    +ListAsync() Task\n    +Add({{entity}} entity) void\n    +Remove({{entity}} entity) void\n  }\n  class IUnitOfWork {\n    <<interface>>\n    +SaveChangesAsync() Task~int~\n  }\n  I{{entity}}Repository <|.. {{entity}}Repository\n  IUnitOfWork <|.. UnitOfWork\n  {{entity}}Repository --> {{dbContext}}\n  UnitOfWork --> {{dbContext}}\n  {{dbContext}} o-- {{entity}}",
+  "parameters": [
+    {
+      "id": "entity",
+      "type": "identifier",
+      "title": {
+        "en": "Entity",
+        "fr": "Entité",
+        "sr": "Entitet"
+      },
+      "default": "Product"
+    },
+    {
+      "id": "key",
+      "type": "choice",
+      "title": {
+        "en": "Key type",
+        "fr": "Type de la clé",
+        "sr": "Tip ključa"
+      },
+      "options": [
+        {
+          "value": "Guid",
+          "title": {
+            "en": "Guid",
+            "fr": "Guid",
+            "sr": "Guid"
+          }
+        },
+        {
+          "value": "int",
+          "title": {
+            "en": "int",
+            "fr": "int",
+            "sr": "int"
+          }
+        },
+        {
+          "value": "long",
+          "title": {
+            "en": "long",
+            "fr": "long",
+            "sr": "long"
+          }
+        }
+      ],
+      "default": "Guid"
+    },
+    {
+      "id": "dbContext",
+      "type": "identifier",
+      "title": {
+        "en": "DbContext",
+        "fr": "DbContext",
+        "sr": "DbContext"
+      },
+      "default": "AppDbContext"
+    },
+    {
+      "id": "createEntity",
+      "type": "boolean",
+      "title": {
+        "en": "Create the entity",
+        "fr": "Créer l’entité",
+        "sr": "Napravi entitet"
+      },
+      "default": true
+    },
+    {
+      "id": "createDbContext",
+      "type": "boolean",
+      "title": {
+        "en": "Create the DbContext",
+        "fr": "Créer le DbContext",
+        "sr": "Napravi DbContext"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "{{entity}}.cs",
+      "template": "Entity.cs.tpl",
+      "when": "createEntity"
+    },
+    {
+      "path": "{{dbContext}}.cs",
+      "template": "DbContext.cs.tpl",
+      "when": "createDbContext"
+    },
+    {
+      "path": "I{{entity}}Repository.cs",
+      "template": "IRepository.cs.tpl"
+    },
+    {
+      "path": "{{entity}}Repository.cs",
+      "template": "Repository.cs.tpl"
+    },
+    {
+      "path": "IUnitOfWork.cs",
+      "template": "IUnitOfWork.cs.tpl"
+    },
+    {
+      "path": "UnitOfWork.cs",
+      "template": "UnitOfWork.cs.tpl"
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{#if createDbContext}}// {{services}}.AddDbContext<{{dbContext}}>(options => options.UseSqlServer(connectionString));{{/if}}",
+      "{{services}}.AddScoped<I{{entity}}Repository, {{entity}}Repository>();",
+      "{{services}}.AddScoped<IUnitOfWork, UnitOfWork>();"
+    ],
+    "usings": ["{{namespace}}"]
+  },
+  "packages": [
+    {
+      "id": "Microsoft.EntityFrameworkCore",
+      "version": "8.0.11"
+    }
+  ]
+}

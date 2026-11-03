@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "id": "csharp.observer",
+  "language": "csharp",
+  "category": "behavioural",
+  "title": {
+    "en": "Observer",
+    "fr": "Observateur",
+    "sr": "Posmatrač"
+  },
+  "description": {
+    "en": "Objects are told when another one changes: C# events, or IObservable<T> subscriptions.",
+    "fr": "Des objets sont prévenus quand un autre change : événements C#, ou abonnements IObservable<T>.",
+    "sr": "Objekti dobijaju obaveštenje kada se drugi promeni: C# događaji ili pretplate IObservable<T>."
+  },
+  "keywords": "observer event publish subscribe iobservable notification",
+  "diagram": "classDiagram\n{{#if flavour == \"events\"}}\n  class {{subject}} {\n    +event {{change}}\n    +Publish(string value) void\n  }\n  class {{change}}EventArgs\n  {{subject}} ..> {{change}}EventArgs : raises\n{{else}}\n  class IObservable {\n    <<interface>>\n  }\n  class IObserver {\n    <<interface>>\n  }\n  IObservable <|.. {{subject}} : of {{change}}\n  {{subject}} o-- IObserver : observers\n  IObserver <|.. {{change}}Observer\n{{/if}}",
+  "parameters": [
+    {
+      "id": "subject",
+      "type": "identifier",
+      "title": {
+        "en": "Subject",
+        "fr": "Sujet",
+        "sr": "Subjekat"
+      },
+      "default": "PriceTicker"
+    },
+    {
+      "id": "change",
+      "type": "identifier",
+      "title": {
+        "en": "Change",
+        "fr": "Changement",
+        "sr": "Promena"
+      },
+      "default": "PriceChanged"
+    },
+    {
+      "id": "flavour",
+      "type": "choice",
+      "title": {
+        "en": "Notifications",
+        "fr": "Notifications",
+        "sr": "Obaveštenja"
+      },
+      "options": [
+        {
+          "value": "events",
+          "title": {
+            "en": "C# events",
+            "fr": "Événements C#",
+            "sr": "C# događaji"
+          }
+        },
+        {
+          "value": "observable",
+          "title": {
+            "en": "IObservable<T>",
+            "fr": "IObservable<T>",
+            "sr": "IObservable<T>"
+          }
+        }
+      ],
+      "default": "events"
+    }
+  ],
+  "files": [
+    {
+      "path": "{{change}}EventArgs.cs",
+      "template": "EventArgs.cs.tpl",
+      "when": "flavour == \"events\""
+    },
+    {
+      "path": "{{subject}}.cs",
+      "template": "EventSubject.cs.tpl",
+      "when": "flavour == \"events\""
+    },
+    {
+      "path": "{{change}}.cs",
+      "template": "Change.cs.tpl",
+      "when": "flavour == \"observable\""
+    },
+    {
+      "path": "{{subject}}.cs",
+      "template": "ObservableSubject.cs.tpl",
+      "when": "flavour == \"observable\""
+    },
+    {
+      "path": "{{change}}Observer.cs",
+      "template": "Observer.cs.tpl",
+      "when": "flavour == \"observable\""
+    }
+  ]
+}

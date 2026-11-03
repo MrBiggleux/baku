@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "id": "csharp.adapter",
+  "language": "csharp",
+  "category": "structural",
+  "title": {
+    "en": "Adapter",
+    "fr": "Adaptateur",
+    "sr": "Adapter"
+  },
+  "description": {
+    "en": "Makes an existing class usable through the interface your code expects.",
+    "fr": "Rend une classe existante utilisable à travers l’interface qu’attend votre code.",
+    "sr": "Omogućava da se postojeća klasa koristi kroz interfejs koji vaš kod očekuje."
+  },
+  "keywords": "adapter wrapper legacy interface conversion",
+  "diagram": "classDiagram\n  class I{{target}} {\n    <<interface>>\n    +Pay(decimal amount) bool\n  }\n  class {{adaptee}} {\n    +MakePayment(long cents) int\n  }\n  class {{adaptee}}Adapter\n  I{{target}} <|.. {{adaptee}}Adapter\n  {{adaptee}}Adapter --> {{adaptee}} : calls",
+  "parameters": [
+    {
+      "id": "target",
+      "type": "identifier",
+      "title": {
+        "en": "Interface expected (without I)",
+        "fr": "Interface attendue (sans I)",
+        "sr": "Očekivani interfejs (bez I)"
+      },
+      "default": "PaymentGateway"
+    },
+    {
+      "id": "adaptee",
+      "type": "identifier",
+      "title": {
+        "en": "Existing class",
+        "fr": "Classe existante",
+        "sr": "Postojeća klasa"
+      },
+      "default": "LegacyPaymentClient"
+    },
+    {
+      "id": "createAdaptee",
+      "type": "boolean",
+      "title": {
+        "en": "Create a sample of the existing class",
+        "fr": "Créer un exemple de la classe existante",
+        "sr": "Napravi primer postojeće klase"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{target}}.cs",
+      "template": "ITarget.cs.tpl"
+    },
+    {
+      "path": "{{adaptee}}.cs",
+      "template": "Adaptee.cs.tpl",
+      "when": "createAdaptee"
+    },
+    {
+      "path": "{{adaptee}}Adapter.cs",
+      "template": "Adapter.cs.tpl"
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{services}}.AddSingleton<{{adaptee}}>();",
+      "{{services}}.AddScoped<I{{target}}, {{adaptee}}Adapter>();"
+    ],
+    "usings": ["{{namespace}}"]
+  }
+}

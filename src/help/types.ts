@@ -20,6 +20,8 @@ export const HELP_TOPICS = [
   'editor',
   'intelligence',
   'diagrams',
+  // Design pattern templates (issue #55, patterns.ts).
+  'patterns',
   'markdown',
   'search',
   'panels',
@@ -57,6 +59,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   editor: 'use',
   intelligence: 'use',
   diagrams: 'use',
+  patterns: 'use',
   markdown: 'use',
   search: 'use',
   panels: 'use',

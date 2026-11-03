@@ -3,6 +3,7 @@
 // zone, shortcut table built with `<Keys>` (names in `help.shortcutNames`), labelled table of
 // contents, pager with tooltips.
 import {
+  Shapes,
   Bug,
   FlaskConical,
   AppWindow,
@@ -69,6 +70,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   editor: FileCode2,
   intelligence: Sparkles,
   diagrams: Network,
+  patterns: Shapes,
   markdown: FileText,
   search: Search,
   panels: PanelsTopLeft,

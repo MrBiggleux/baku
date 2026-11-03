@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "id": "csharp.proxy",
+  "language": "csharp",
+  "category": "structural",
+  "title": {
+    "en": "Proxy",
+    "fr": "Procuration (proxy)",
+    "sr": "Zastupnik (proxy)"
+  },
+  "description": {
+    "en": "Stands in for a service: caches its answers, or creates it only when first needed.",
+    "fr": "Tient la place d’un service : garde ses réponses en cache, ou ne le crée qu’au premier besoin.",
+    "sr": "Zamenjuje servis: kešira njegove odgovore ili ga pravi tek kada je prvi put potreban."
+  },
+  "keywords": "proxy cache lazy virtual surrogate",
+  "diagram": "classDiagram\n  class I{{subject}} {\n    <<interface>>\n    +Get(int id) string\n  }\n  I{{subject}} <|.. {{subject}}\n  I{{subject}} <|.. {{kind|pascal}}{{subject}}Proxy\n  {{kind|pascal}}{{subject}}Proxy --> {{subject}}",
+  "parameters": [
+    {
+      "id": "subject",
+      "type": "identifier",
+      "title": {
+        "en": "Service",
+        "fr": "Service",
+        "sr": "Servis"
+      },
+      "default": "ReportService"
+    },
+    {
+      "id": "kind",
+      "type": "choice",
+      "title": {
+        "en": "Kind of proxy",
+        "fr": "Type de procuration",
+        "sr": "Vrsta zastupnika"
+      },
+      "options": [
+        {
+          "value": "caching",
+          "title": {
+            "en": "Caching",
+            "fr": "Cache",
+            "sr": "Keširanje"
+          }
+        },
+        {
+          "value": "lazy",
+          "title": {
+            "en": "Lazy creation",
+            "fr": "Création différée",
+            "sr": "Odloženo pravljenje"
+          }
+        }
+      ],
+      "default": "caching"
+    },
+    {
+      "id": "createService",
+      "type": "boolean",
+      "title": {
+        "en": "Create the interface and the service",
+        "fr": "Créer l’interface et le service",
+        "sr": "Napravi interfejs i servis"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{subject}}.cs",
+      "template": "ISubject.cs.tpl",
+      "when": "createService"
+    },
+    {
+      "path": "{{subject}}.cs",
+      "template": "Subject.cs.tpl",
+      "when": "createService"
+    },
+    {
+      "path": "{{kind|pascal}}{{subject}}Proxy.cs",
+      "template": "Proxy.cs.tpl"
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{services}}.AddSingleton<{{subject}}>();",
+      "{{#if kind == \"lazy\"}}{{services}}.AddSingleton<I{{subject}}>(provider => new {{kind|pascal}}{{subject}}Proxy(() => provider.GetRequiredService<{{subject}}>()));{{else}}{{services}}.AddSingleton<I{{subject}}>(provider => new {{kind|pascal}}{{subject}}Proxy(provider.GetRequiredService<{{subject}}>()));{{/if}}"
+    ],
+    "usings": ["{{namespace}}"]
+  }
+}

@@ -290,6 +290,8 @@ export const tauriBackend: Backend = {
     invoke<FrameworksFacts>('dotnet_retarget_frameworks', { tabId, solutionPath, projects }),
   retarget: (tabId, solutionPath, request) =>
     invoke<RetargetResult>('dotnet_retarget', { tabId, solutionPath, request }),
+  // Pattern templates (issue #55): the user's folder, read with files_list / files_read.
+  templatesUserDir: () => invoke<string>('templates_user_dir'),
   plugins: tauriPlugins(),
 };
 

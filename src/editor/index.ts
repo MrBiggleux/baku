@@ -33,6 +33,8 @@ import { installDebugGutter } from './debug';
 import { installTestLenses } from './tests';
 // Plugins: findings as markers, decorations, comment threads, editor patterns (issue #53).
 import './plugins';
+// Live templates of the design patterns: `singleton`, `strategy`… (issue #55).
+import './snippets';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';

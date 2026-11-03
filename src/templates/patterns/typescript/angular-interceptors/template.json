@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "typescript.angular-interceptors",
+  "language": "typescript",
+  "framework": "angular",
+  "category": "behavioural",
+  "title": {
+    "en": "HTTP interceptor chain",
+    "fr": "Chaîne d’intercepteurs HTTP",
+    "sr": "Lanac HTTP presretača"
+  },
+  "description": {
+    "en": "Interceptors in a fixed order (functional from Angular 15, classes before), with the providers to register them.",
+    "fr": "Des intercepteurs dans un ordre fixe (fonctions depuis Angular 15, classes avant), avec les fournisseurs pour les enregistrer.",
+    "sr": "Presretači u utvrđenom redosledu (funkcije od Angular 15, klase pre toga), sa dobavljačima za registraciju."
+  },
+  "keywords": "angular http interceptor chain provideHttpClient withInterceptors auth logging retry",
+  "diagram": "flowchart LR\n  request([HttpClient])\n{{#each interceptors}}\n{{#if @first}}\n  request --> {{this}}\n{{/if}}\n{{#if @next}}\n  {{this}} --> {{@next}}\n{{else}}\n  {{this}} --> backend([backend])\n{{/if}}\n{{/each}}",
+  "parameters": [
+    {
+      "id": "interceptors",
+      "type": "list",
+      "title": {
+        "en": "Interceptors, in order",
+        "fr": "Intercepteurs, dans l’ordre",
+        "sr": "Presretači, po redu"
+      },
+      "default": ["Auth", "Logging", "Retry"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{item|kebab}}{{interceptorSuffix}}.ts",
+      "template": "interceptor.ts.tpl",
+      "each": "interceptors"
+    },
+    {
+      "path": "http-interceptors.ts",
+      "template": "providers.ts.tpl"
+    }
+  ]
+}

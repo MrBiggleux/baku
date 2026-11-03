@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "typescript.decorator",
+  "language": "typescript",
+  "category": "structural",
+  "title": {
+    "en": "Decorator",
+    "fr": "Décorateur",
+    "sr": "Dekorater"
+  },
+  "description": {
+    "en": "Wraps an object to add behaviour, decorators stacking on each other.",
+    "fr": "Enveloppe un objet pour lui ajouter un comportement, les décorateurs s’empilant.",
+    "sr": "Obavija objekat da bi mu dodao ponašanje, dekorateri se slažu jedan na drugi."
+  },
+  "keywords": "decorator wrapper composition stack",
+  "diagram": "classDiagram\n  class {{name}} {\n    <<interface>>\n    +read() string\n    +write(data string) void\n  }\n  class {{name}}Decorator {\n    <<abstract>>\n  }\n  {{name}} <|.. {{name}}Decorator\n  {{name}}Decorator o-- {{name}} : inner\n{{#each decorators}}\n  {{name}}Decorator <|-- {{this}}{{name}}\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Component",
+        "fr": "Composant",
+        "sr": "Komponenta"
+      },
+      "default": "DataSource"
+    },
+    {
+      "id": "decorators",
+      "type": "list",
+      "title": {
+        "en": "Decorators",
+        "fr": "Décorateurs",
+        "sr": "Dekorateri"
+      },
+      "default": ["Compression", "Encryption"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name|kebab}}.ts",
+      "template": "component.ts.tpl"
+    },
+    {
+      "path": "{{name|kebab}}-decorator.ts",
+      "template": "decorator.ts.tpl"
+    },
+    {
+      "path": "{{item|kebab}}-{{name|kebab}}.ts",
+      "template": "concrete.ts.tpl",
+      "each": "decorators"
+    }
+  ]
+}

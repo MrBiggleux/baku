@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "csharp.composite",
+  "language": "csharp",
+  "category": "structural",
+  "title": {
+    "en": "Composite",
+    "fr": "Composite",
+    "sr": "Kompozit"
+  },
+  "description": {
+    "en": "Treats single items and groups of items the same way, as a tree.",
+    "fr": "Traite de la même façon les éléments seuls et les groupes d’éléments, en arbre.",
+    "sr": "Pojedinačne stavke i grupe stavki tretira na isti način, kao stablo."
+  },
+  "keywords": "composite tree hierarchy part whole",
+  "diagram": "classDiagram\n  class {{component}} {\n    <<abstract>>\n    +string Name\n    +Size() long\n  }\n  {{component}} <|-- {{leaf}}\n  {{component}} <|-- {{composite}}\n  {{composite}} o-- {{component}} : children",
+  "parameters": [
+    {
+      "id": "component",
+      "type": "identifier",
+      "title": {
+        "en": "Component",
+        "fr": "Composant",
+        "sr": "Komponenta"
+      },
+      "default": "FileSystemItem"
+    },
+    {
+      "id": "leaf",
+      "type": "identifier",
+      "title": {
+        "en": "Leaf",
+        "fr": "Feuille",
+        "sr": "List"
+      },
+      "default": "FileItem"
+    },
+    {
+      "id": "composite",
+      "type": "identifier",
+      "title": {
+        "en": "Group",
+        "fr": "Groupe",
+        "sr": "Grupa"
+      },
+      "default": "FolderItem"
+    }
+  ],
+  "files": [
+    {
+      "path": "{{component}}.cs",
+      "template": "Component.cs.tpl"
+    },
+    {
+      "path": "{{leaf}}.cs",
+      "template": "Leaf.cs.tpl"
+    },
+    {
+      "path": "{{composite}}.cs",
+      "template": "Composite.cs.tpl"
+    }
+  ]
+}

@@ -442,6 +442,10 @@ export interface Backend {
   /** New frameworks, package updates and `global.json` in one operation, all or nothing. */
   retarget(tabId: string, solutionPath: string, request: RetargetRequest): Promise<RetargetResult>;
 
+  /* Pattern templates (issue #55, lib/templates/). */
+  /** Folder of the user's own templates (`<app config>/templates`), created if missing. */
+  templatesUserDir(): Promise<string>;
+
   /* Plugins (ADR 0010, issue #53, `src-tauri/src/plugins.rs`), driven by src/plugins/. */
   plugins: PluginBackend;
 }

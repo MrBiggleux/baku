@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "csharp.options",
+  "language": "csharp",
+  "category": "architecture",
+  "title": {
+    "en": "Options pattern",
+    "fr": "Modèle d’options",
+    "sr": "Obrazac opcija"
+  },
+  "description": {
+    "en": "A settings class bound to a configuration section, validated at start-up, read through IOptions<T>.",
+    "fr": "Une classe de réglages liée à une section de configuration, validée au démarrage, lue par IOptions<T>.",
+    "sr": "Klasa podešavanja vezana za odeljak konfiguracije, proverena pri pokretanju, čita se kroz IOptions<T>."
+  },
+  "keywords": "options configuration settings ioptions validation appsettings",
+  "diagram": "classDiagram\n  class {{name}}Options {\n    +string SectionName$\n{{#each properties}}\n    +string {{this}}\n{{/each}}\n  }\n{{#if validation == \"validator\"}}\n  class {{name}}OptionsValidator\n  {{name}}OptionsValidator ..> {{name}}Options : validates\n{{/if}}\n  class IOptions {\n    <<interface>>\n  }\n  IOptions --> {{name}}Options : Value",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Smtp"
+    },
+    {
+      "id": "section",
+      "type": "text",
+      "title": {
+        "en": "Configuration section",
+        "fr": "Section de configuration",
+        "sr": "Odeljak konfiguracije"
+      },
+      "default": "Smtp"
+    },
+    {
+      "id": "properties",
+      "type": "list",
+      "title": {
+        "en": "Required settings",
+        "fr": "Réglages obligatoires",
+        "sr": "Obavezna podešavanja"
+      },
+      "default": ["Host", "UserName"],
+      "min": 1
+    },
+    {
+      "id": "validation",
+      "type": "choice",
+      "title": {
+        "en": "Validation",
+        "fr": "Validation",
+        "sr": "Provera"
+      },
+      "options": [
+        {
+          "value": "dataAnnotations",
+          "title": {
+            "en": "Data annotations",
+            "fr": "Annotations de données",
+            "sr": "Anotacije podataka"
+          }
+        },
+        {
+          "value": "validator",
+          "title": {
+            "en": "IValidateOptions<T> class",
+            "fr": "Classe IValidateOptions<T>",
+            "sr": "Klasa IValidateOptions<T>"
+          }
+        }
+      ],
+      "default": "dataAnnotations"
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name}}Options.cs",
+      "template": "Options.cs.tpl"
+    },
+    {
+      "path": "{{name}}OptionsValidator.cs",
+      "template": "Validator.cs.tpl",
+      "when": "validation == \"validator\""
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{services}}.AddOptions<{{name}}Options>().BindConfiguration({{name}}Options.SectionName){{#if validation == \"dataAnnotations\"}}.ValidateDataAnnotations(){{/if}}.ValidateOnStart();",
+      "{{#if validation == \"validator\"}}{{services}}.AddSingleton<IValidateOptions<{{name}}Options>, {{name}}OptionsValidator>();{{/if}}"
+    ],
+    "usings": [
+      "{{namespace}}",
+      "{{#if validation == \"validator\"}}Microsoft.Extensions.Options{{/if}}"
+    ]
+  },
+  "packages": [
+    {
+      "id": "Microsoft.Extensions.Options.ConfigurationExtensions",
+      "version": "8.0.0"
+    },
+    {
+      "id": "Microsoft.Extensions.Options.DataAnnotations",
+      "version": "8.0.0",
+      "when": "validation == \"dataAnnotations\""
+    }
+  ]
+}

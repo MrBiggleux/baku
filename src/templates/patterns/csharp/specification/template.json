@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "id": "csharp.specification",
+  "language": "csharp",
+  "category": "architecture",
+  "title": {
+    "en": "Specification",
+    "fr": "Spécification",
+    "sr": "Specifikacija"
+  },
+  "description": {
+    "en": "Business rules as combinable objects (And, Or, Not), usable in memory and in LINQ queries.",
+    "fr": "Des règles métier en objets combinables (And, Or, Not), utilisables en mémoire et dans les requêtes LINQ.",
+    "sr": "Poslovna pravila kao objekti koji se kombinuju (And, Or, Not), upotrebljivi u memoriji i u LINQ upitima."
+  },
+  "keywords": "specification rule predicate expression linq query criteria",
+  "diagram": "classDiagram\n  class Specification~T~ {\n    <<abstract>>\n    +ToExpression() Expression\n    +IsSatisfiedBy(T candidate) bool\n    +And(other) Specification\n    +Or(other) Specification\n    +Not() Specification\n  }\n{{#each rules}}\n  Specification~T~ <|-- {{this}}{{entity}}Specification\n{{/each}}",
+  "parameters": [
+    {
+      "id": "entity",
+      "type": "identifier",
+      "title": {
+        "en": "Entity",
+        "fr": "Entité",
+        "sr": "Entitet"
+      },
+      "default": "Order"
+    },
+    {
+      "id": "rules",
+      "type": "list",
+      "title": {
+        "en": "Rules",
+        "fr": "Règles",
+        "sr": "Pravila"
+      },
+      "default": ["Paid", "Shipped"],
+      "min": 1
+    },
+    {
+      "id": "createEntity",
+      "type": "boolean",
+      "title": {
+        "en": "Create the entity",
+        "fr": "Créer l’entité",
+        "sr": "Napravi entitet"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "{{entity}}.cs",
+      "template": "Entity.cs.tpl",
+      "when": "createEntity"
+    },
+    {
+      "path": "Specification.cs",
+      "template": "Specification.cs.tpl"
+    },
+    {
+      "path": "{{item}}{{entity}}Specification.cs",
+      "template": "Rule.cs.tpl",
+      "each": "rules"
+    }
+  ]
+}

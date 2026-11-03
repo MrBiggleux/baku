@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "id": "csharp.template-method",
+  "language": "csharp",
+  "category": "behavioural",
+  "title": {
+    "en": "Template Method",
+    "fr": "Patron de méthode",
+    "sr": "Šablonska metoda"
+  },
+  "description": {
+    "en": "A base class fixes the steps of an algorithm; subclasses fill them in.",
+    "fr": "Une classe de base fixe les étapes d’un algorithme ; les sous-classes les remplissent.",
+    "sr": "Osnovna klasa određuje korake algoritma; podklase ih popunjavaju."
+  },
+  "keywords": "template method hook abstract steps algorithm",
+  "diagram": "classDiagram\n  class {{name}} {\n    <<abstract>>\n    +Run() void\n{{#each steps}}\n    #{{this}}()* void\n{{/each}}\n  }\n{{#each variants}}\n  {{name}} <|-- {{this}}{{name}}\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Base class",
+        "fr": "Classe de base",
+        "sr": "Osnovna klasa"
+      },
+      "default": "DataExporter"
+    },
+    {
+      "id": "steps",
+      "type": "list",
+      "title": {
+        "en": "Steps, in order",
+        "fr": "Étapes, dans l’ordre",
+        "sr": "Koraci, po redu"
+      },
+      "default": ["Read", "Transform", "Write"],
+      "min": 1
+    },
+    {
+      "id": "variants",
+      "type": "list",
+      "title": {
+        "en": "Variants",
+        "fr": "Variantes",
+        "sr": "Varijante"
+      },
+      "default": ["Csv", "Json"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name}}.cs",
+      "template": "Base.cs.tpl"
+    },
+    {
+      "path": "{{item}}{{name}}.cs",
+      "template": "Variant.cs.tpl",
+      "each": "variants"
+    }
+  ]
+}

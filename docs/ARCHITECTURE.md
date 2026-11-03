@@ -106,6 +106,12 @@ src/lib/diagrams/    graph model, cycles, builders (projects, classes, usages ov
                      declarations read from the text, dagre layout (layout.worker.ts), exports;
                      src/store/diagrams.ts; src/components/diagrams/ (lazy window, view, list);
                      src/editor/diagrams.ts (editor menu), `diagramPort` in src/editor/lsp.ts
+src/templates/       design pattern templates (#55): built-ins (patterns/<language>/<id>/:
+                     template.json + .tpl files), editor snippets (snippets.ts)
+src/lib/templates/   pure engine: placeholders and conditions (engine.ts), manifests, project facts
+                     (context.ts), .editorconfig, generation, DI registration sites and edits,
+                     registry of the sources; workspace.ts reads them through the engine;
+                     src/store/patterns.ts; src/components/templates/ (lazy dialog, diagram)
 ```
 
 ## Attached folders (issue #38)
@@ -948,6 +954,33 @@ Three diagrams in one window (`components/diagrams/DiagramWindow.tsx`, loaded on
   shapes: Roslyn needs a .NET 10 runtime) and answers recorded from typescript-language-server
   (`fixtures/typescript.json`, written by `crates/baku-core/tests/diagrams_typescript.rs` with
   `BAKU_RECORD_DIAGRAMS`); timings in docs/performance.md.
+
+## Design pattern templates (issue #55)
+
+Format, sources and tests: [templates.md](templates.md).
+
+- **Data**: a template is a folder (`template.json` + files with `{{placeholders}}`). Built-ins
+  in `src/templates/patterns/` are bundled with the dialog's chunk (`import.meta.glob` with
+  `?raw`); the user's (`<app config>/templates`, `templates_user_dir`), the workspace's
+  (`.baku/templates/`) and the plugins' (`contributes.templates`, folders of active plugins) are
+  read with `files_list` / `files_read`, merged by id (`lib/templates/registry.ts`).
+- **Engine** (`lib/templates/`, pure TypeScript, no `eval`): `engine.ts` renders placeholders,
+  filters, `#if` / `#each` and the nullable marks; `generate.ts` checks the parameters, renders
+  the files, wraps C# in its namespace and writes the `.editorconfig` style; `context.ts` turns
+  the MSBuild evaluation (`store/dotnet.ts`) and `angular.json` / `package.json` into the values
+  of a template; `registration.ts` finds `IServiceCollection` extension methods and `Program.cs`
+  statements (the engine's search) and builds the edit, as LSP text edits applied with
+  `applyEdits` of the rename (#41).
+- **UI**: `store/patterns.ts` (start-up path: explorer menu "New from pattern…", palette command
+  `patterns.new`); `components/templates/PatternHost.tsx` loads `PatternDialog` on first use:
+  catalogue by category, Mermaid diagram of the structure (`PatternDiagram`, the Markdown
+  preview's lazy Mermaid chunk and palette, `markdown/diagramTheme.ts`), parameters, then the
+  preview of the files (the rename preview's look) and of the registration, applied only when
+  ticked; files created with `createFiles` of the explorer.
+- **Snippets**: `src/editor/snippets.ts` registers the live templates of `src/templates/
+snippets.ts` for C#, TypeScript and Angular TypeScript (first word of a line only).
+- **Demo**: `lib/backend/demoTemplates.ts` (a user template and a workspace template of
+  Contoso.Shop); Contoso.Shop's Program.cs is the registration site of the screenshots.
 
 ## Provenance
 
