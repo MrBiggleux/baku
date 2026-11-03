@@ -677,7 +677,7 @@ mod tests {
     }
 
     /// Excerpt of the website's real manifest (unknown fields ignored, `historique` included).
-    /// The website does not list `.sig` files (bestiaire `scripts/lib/fichiers.mjs`).
+    /// Manifest of the website: each installer with its `.sig` next to it (bestiaire#8).
     #[test]
     fn website_manifest() {
         let manifest: Manifest = serde_json::from_str(
@@ -693,6 +693,11 @@ mod tests {
                       "os": "windows", "arch": "x64", "format": "exe", "nature": "installateur",
                       "taille": 42553042, "modifie": 1793124941919,
                       "sha256": "7724a0cc51298470adfa444a5459f4d72db4c5f231a95d87b003cdc3cbd37875"
+                    }, {
+                      "nom": "Baku_0.4.0_x64-setup.exe.sig",
+                      "chemin": "baku/0.4.0/Baku_0.4.0_x64-setup.exe.sig",
+                      "os": "windows", "arch": "x64", "format": "sig", "nature": "signature",
+                      "taille": 420, "modifie": 1793124941919
                     }]
                   }],
                   "historique": [{ "version": "0.4.0", "prerelease": false }]
@@ -707,7 +712,9 @@ mod tests {
         assert_eq!(version.to_string(), "0.4.0");
         let (exe, sig) = pick_file(&found.fichiers, "windows", "x64").unwrap();
         assert_eq!(exe.taille, Some(42553042));
-        assert!(sig.is_none());
+        // The website lists each signature next to its installer (bestiaire#8).
+        let sig = sig.expect("signature of the installer");
+        assert_eq!(sig.chemin, "baku/0.4.0/Baku_0.4.0_x64-setup.exe.sig");
         assert!(safe_path(&exe.chemin));
     }
 }
