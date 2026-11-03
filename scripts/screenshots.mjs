@@ -579,6 +579,55 @@ scenarios.typescript = async () => {
   }
 };
 
+// Angular (issue #51, simulated @angular/language-server): a template of the attached
+// front-end, with the completion of a `@for` variable (the fields of a `Product`); then an
+// unknown property underlined, with its message (light theme).
+scenarios.angular = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    await item('contoso-ui').click();
+    await item('src').last().click();
+    await item('app').last().click();
+    await item('products').click();
+    await page.waitForTimeout(200);
+    await item('product-list.component.html').dblclick();
+    await page.locator('.monaco-editor .view-lines').first().waitFor();
+    await tallBottom(page, 860);
+    await page
+      .locator('.statusbar .lsp-status[data-state="ready"]', { hasText: 'Angular' })
+      .waitFor();
+    await page.waitForTimeout(800);
+    const line = page.locator('.monaco-editor .view-line', { hasText: 'product.stock' });
+    await line.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    if (scheme === 'dark') {
+      await page.keyboard.insertText('<td>{{ product.');
+      await page.keyboard.press('Control+Space');
+      await page.locator('.monaco-editor .suggest-widget.visible').waitFor();
+      await page.waitForTimeout(500);
+      await page.keyboard.press('ArrowDown');
+      await page.waitForTimeout(500);
+      await shot(page, 'angular-completion-dark');
+    } else {
+      await page.keyboard.insertText('<td>{{ product.price * discount | percent }}</td>');
+      await page.locator('.monaco-editor .squiggly-error').first().waitFor();
+      await page.waitForTimeout(400);
+      const word = page
+        .locator('.monaco-editor .view-line span span', { hasText: /^discount$/ })
+        .first();
+      await word.hover();
+      await page.locator('.monaco-editor .monaco-hover:not(.hidden)').first().waitFor();
+      await page.waitForTimeout(900);
+      await shot(page, 'angular-diagnostic-light');
+    }
+    await page.close();
+  }
+};
+
 // Go to file (issue #41): the palette on the files of the workspace and of its attached folder,
 // matched letters highlighted; then `@`, the symbols of the open C# file (light theme).
 scenarios.gotofile = async () => {

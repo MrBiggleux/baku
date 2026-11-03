@@ -9,12 +9,15 @@
 //! - `roslyn`: the C# server (Roslyn LS) and its non-standard handshake (`solution/open`,
 //!   `project/open`, `workspace/projectInitializationComplete`);
 //! - `typescript`: the TypeScript / JavaScript server (`typescript-language-server` on the
-//!   system Node.js), one per TypeScript root of a tab (server keys `typescript@<folder>`).
+//!   system Node.js), one per TypeScript root of a tab (server keys `typescript@<folder>`);
+//! - `angular`: the Angular server (`@angular/language-server`) for templates and components,
+//!   next to the TypeScript server (server keys `angular`, `angular@<folder>`).
 //!
 //! The UI (src/editor/lsp.ts) converts between LSP and Monaco; this module forwards the
 //! requests as they are, adding the document URI and a relative `path` next to every URI of
 //! the results.
 
+pub mod angular;
 mod manager;
 pub mod roslyn;
 mod server;

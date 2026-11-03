@@ -17,6 +17,7 @@ import {
   attachDocument,
   detachDocument,
   documentSaved,
+  isServed,
   LSP_LANGUAGES,
   releasePeekModel,
 } from './lsp';
@@ -110,7 +111,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         useEditors.getState().setDirty(tabId, path, dirty);
       });
       entries.set(key, entry);
-      // Language servers (lsp.ts: C#, TypeScript / JavaScript): started with the first
+      // Language servers (lsp.ts: C#, TypeScript / JavaScript, Angular): started with the first
       // document of their tab.
       if (!tooLarge) void attachDocument(tabId, root, path, model);
       return entry;
@@ -422,7 +423,9 @@ export function createView(container: HTMLElement, options: ViewOptions): Editor
       current = entry;
       // Another document: its first cursor position is not a jump (opening records it).
       last = null;
-      const lsp = !entry.info.tooLarge && LSP_LANGUAGES.has(entry.info.language.id);
+      const lsp =
+        !entry.info.tooLarge &&
+        (LSP_LANGUAGES.has(entry.info.language.id) || isServed(entry.model));
       editor.updateOptions({
         readOnly: entry.info.tooLarge,
         ariaLabel: path.split('/').pop() ?? path,

@@ -21,9 +21,12 @@ function withFolder(name: string, key: string) {
   return folder ? `${name} (${folder})` : name;
 }
 
+/** Servers that are not a language of the editor (proper names, not translated). */
+const SERVER_NAMES: Record<string, string> = { angular: 'Angular' };
+
 const languageName = (key: string) => {
   const id = key.split('@')[0];
-  return withFolder(LANGUAGES.find((l) => l.id === id)?.name ?? id, key);
+  return withFolder(LANGUAGES.find((l) => l.id === id)?.name ?? SERVER_NAMES[id] ?? id, key);
 };
 const percent = (part: number, total: number) =>
   total > 0 ? Math.min(100, Math.round((part * 100) / total)) : 0;

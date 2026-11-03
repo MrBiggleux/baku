@@ -412,11 +412,11 @@ export const en: HelpContent = {
       ],
     },
     intelligence: {
-      title: 'Code assistance (C#, TypeScript)',
+      title: 'Code assistance (C#, TypeScript, Angular)',
       summary:
-        'Completion, hovers, signatures, navigation, diagnostics and colours of the C# and TypeScript / JavaScript language servers.',
+        'Completion, hovers, signatures, navigation, diagnostics and colours of the C#, TypeScript / JavaScript and Angular language servers.',
       keywords:
-        'intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline',
+        'intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver ngserver template component semantic colours readonly const language server lsp download offline',
       blocks: [
         {
           type: 'p',
@@ -454,12 +454,24 @@ export const en: HelpContent = {
           items: [
             'An **attached folder** with its own `tsconfig.json`, `jsconfig.json` or `package.json` gets its own server, named after it in the status bar: its files are checked with its settings and its TypeScript.',
             'Completion offers the exports of the other files and packages: choosing one adds its `import`.',
-            'Angular templates (`.html`, inline `template`) keep their highlighting; their own language server will come later.',
           ],
         },
         {
           type: 'tip',
           text: 'The server needs **Node.js 22.22.2** or newer (an LTS version from nodejs.org): without it, the status bar says so; once Node.js is installed, click the item to start the server again.',
+        },
+        { type: 'h', text: 'Angular' },
+        {
+          type: 'p',
+          text: 'In an **Angular project** (a folder with an `angular.json`, or an Nx `project.json` that builds with Angular, in the workspace or in an [attached folder](#explorer) such as a `UI` front-end), the first template or component starts **@angular/language-server** (MIT licence) on the same Node.js, next to the TypeScript server. It uses the workspace’s `@angular/language-service` and TypeScript when it has them, else the pair Baku downloads (about 5 MB from the npm registry, checked the same way, with TypeScript if it is not there yet).',
+        },
+        {
+          type: 'list',
+          items: [
+            'In the **templates** (`.html` files and inline `template`): completion of the component’s members, of the `@for` variables, pipes, blocks and elements; hovers; go to the definition of a property in its component; references; rename; the template’s errors underlined (an unknown property, a missing pipe).',
+            'In a **component**’s `.ts` file, TypeScript keeps everything outside Angular; inside the `@Component` decorator (inline template, `templateUrl`, `styleUrl`), both servers answer and Baku joins their results without duplicates. References and rename of a property include its uses in the templates.',
+            'Templates keep their highlighting: the Angular server does not colour them.',
+          ],
         },
         { type: 'h', text: 'Without internet access' },
         {

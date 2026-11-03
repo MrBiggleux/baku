@@ -411,11 +411,11 @@ export const sr: HelpContent = {
       ],
     },
     intelligence: {
-      title: 'Pomoć pri kucanju (C#, TypeScript)',
+      title: 'Pomoć pri kucanju (C#, TypeScript, Angular)',
       summary:
-        'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C# i TypeScript / JavaScript jezičkih servera.',
+        'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C#, TypeScript / JavaScript i Angular jezičkih servera.',
       keywords:
-        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže',
+        'intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver ngserver šablon komponenta semantičke boje readonly const jezički server lsp preuzimanje van mreže',
       blocks: [
         {
           type: 'p',
@@ -453,12 +453,24 @@ export const sr: HelpContent = {
           items: [
             '**Priključena fascikla** sa sopstvenim `tsconfig.json`, `jsconfig.json` ili `package.json` dobija svoj server, nazvan po njoj u statusnoj traci: njeni fajlovi se proveravaju njenim podešavanjima i njenim TypeScript-om.',
             'Dovršavanje nudi izvoze drugih fajlova i paketa: izbor jednog dodaje njegov `import`.',
-            'Angular šabloni (`.html`, `template` u kodu) zadržavaju bojenje; njihov jezički server dolazi kasnije.',
           ],
         },
         {
           type: 'tip',
           text: 'Server traži **Node.js 22.22.2** ili noviji (LTS verziju sa nodejs.org): bez njega statusna traka to javlja; kad se Node.js instalira, klik na stavku ponovo pokreće server.',
+        },
+        { type: 'h', text: 'Angular' },
+        {
+          type: 'p',
+          text: 'U **Angular projektu** (fascikla sa `angular.json`, ili Nx `project.json` koji se kompajlira Angularom, u radnom prostoru ili u [priključenoj fascikli](#explorer) kao što je front-end `UI`), prvi šablon ili komponenta pokreće **@angular/language-server** (MIT licenca) na istom Node.js-u, pored TypeScript servera. Koristi `@angular/language-service` i TypeScript radnog prostora kad ih ima, a inače par koji Baku preuzme (oko 5 MB iz npm registra, provereno na isti način, uz TypeScript ako ga još nema).',
+        },
+        {
+          type: 'list',
+          items: [
+            'U **šablonima** (`.html` fajlovi i `template` u kodu): dovršavanje članova komponente, `@for` promenljivih, pipe-ova, blokova i elemenata; opisi; idi na definiciju svojstva u njegovoj komponenti; reference; preimenovanje; greške šablona podvučene (nepoznato svojstvo, nepostojeći pipe).',
+            'U `.ts` fajlu **komponente** TypeScript zadržava sve što nije Angular; u dekoratoru `@Component` (šablon u kodu, `templateUrl`, `styleUrl`) odgovaraju oba servera, a Baku spaja njihove rezultate bez duplikata. Reference i preimenovanje svojstva obuhvataju i njegove upotrebe u šablonima.',
+            'Šabloni zadržavaju bojenje: Angular server ih ne boji.',
+          ],
         },
         { type: 'h', text: 'Bez pristupa internetu' },
         {

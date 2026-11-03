@@ -415,11 +415,11 @@ export const fr: HelpContent = {
       ],
     },
     intelligence: {
-      title: 'Aide à la saisie (C#, TypeScript)',
+      title: 'Aide à la saisie (C#, TypeScript, Angular)',
       summary:
-        'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C# et TypeScript / JavaScript.',
+        'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C#, TypeScript / JavaScript et Angular.',
       keywords:
-        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne',
+        'intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver ngserver template composant couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne',
       blocks: [
         {
           type: 'p',
@@ -457,12 +457,24 @@ export const fr: HelpContent = {
           items: [
             'Un **dossier rattaché** qui a son propre `tsconfig.json`, `jsconfig.json` ou `package.json` a son propre serveur, nommé d’après lui dans la barre d’état : ses fichiers sont vérifiés avec ses réglages et son TypeScript.',
             'La complétion propose les exports des autres fichiers et paquets : en choisir un ajoute son `import`.',
-            'Les templates Angular (`.html`, `template` en ligne) gardent leur coloration ; leur propre serveur de langage viendra plus tard.',
           ],
         },
         {
           type: 'tip',
           text: 'Le serveur demande **Node.js 22.22.2** ou plus récent (une version LTS de nodejs.org) : sans lui, la barre d’état le signale ; une fois Node.js installé, cliquer sur l’élément redémarre le serveur.',
+        },
+        { type: 'h', text: 'Angular' },
+        {
+          type: 'p',
+          text: 'Dans un **projet Angular** (un dossier avec un `angular.json`, ou un `project.json` Nx qui compile avec Angular, dans l’espace de travail ou dans un [dossier attaché](#explorer) comme un front-end `UI`), le premier template ou composant démarre **@angular/language-server** (licence MIT) sur le même Node.js, à côté du serveur TypeScript. Il utilise le `@angular/language-service` et le TypeScript de l’espace de travail s’il les a, sinon la paire que Baku télécharge (environ 5 Mo depuis le registre npm, vérifiés de la même façon, avec TypeScript s’il n’est pas encore là).',
+        },
+        {
+          type: 'list',
+          items: [
+            'Dans les **templates** (fichiers `.html` et `template` en ligne) : complétion des membres du composant, des variables de `@for`, des pipes, des blocs et des éléments ; infobulles ; aller à la définition d’une propriété dans son composant ; références ; renommage ; les erreurs du template soulignées (une propriété inconnue, un pipe absent).',
+            'Dans le fichier `.ts` d’un **composant**, TypeScript garde tout ce qui n’est pas Angular ; dans le décorateur `@Component` (template en ligne, `templateUrl`, `styleUrl`), les deux serveurs répondent et Baku réunit leurs résultats sans doublons. Les références et le renommage d’une propriété incluent ses usages dans les templates.',
+            'Les templates gardent leur coloration : le serveur Angular ne les colore pas.',
+          ],
         },
         { type: 'h', text: 'Sans accès à internet' },
         {
