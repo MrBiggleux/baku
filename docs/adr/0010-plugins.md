@@ -41,6 +41,9 @@ Baku has **its own plugin API**, part of v1. VS Code compatibility is not planne
   (ADR 0008), and a crashed or hung worker is stopped without affecting the app.
 - **Built-in plugins** use exactly the same API: CodeQL and SonarQube (#52) are the first ones,
   bundled with Baku but disabled until the user turns them on. They shape the API and prove it.
+  Jira, Confluence, GitHub and webhooks (#49, first built as core connectors) become built-in
+  plugins too (decided 2026-11-03): they reach the kit's Rust connectors through core
+  **services**, a permission like the others, rather than re-implementing the HTTP clients.
 - **Distribution**: from a local folder or file in v1; a catalogue on the Bestiaire website
   (signed, like the app updates) later.
 - **Licences**: a plugin states its licence in its manifest; a built-in plugin follows
