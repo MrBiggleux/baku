@@ -1,6 +1,8 @@
 import type { Messages } from '../../index';
 
 export const plugins: Messages['plugins'] = {
+  /** A text of a plugin, after its name (messages, commands of the palette). */
+  prefixed: '{name}: {text}',
   group: 'Plugins',
   intro:
     'Plugins add commands, panels and analyses to Baku. Each one runs on its own, only does what you approved, and stays disabled until you enable it.',

@@ -953,6 +953,41 @@ export const sr: HelpContent = {
       ],
     },
     integrations,
+    plugins: {
+      title: 'Dodaci',
+      summary:
+        'Dodaci donose Baku-u komande, panele, analize i pomoć u editoru; svaki radi zasebno i radi samo ono što ste odobrili.',
+      keywords:
+        'dodatak dodaci plugin plugins ekstenzija bakuplugin dozvole nalazi analiza sarif codeql sonarqube bezbednost instalacija',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Dodaci se instaliraju u **Podešavanja › Dodaci**. Ugrađeni dodaci dolaze uz Baku; ostali se instaliraju iz fascikle ili `.bakuplugin` datoteke. Svaki dodatak je **isključen** dok ga ne uključite, za sebe ili samo za radni prostor aktivne kartice, i pokreće se tek kad zatreba (komanda iz palete, jezik, datoteka radnog prostora, prikazan panel).',
+        },
+        { type: 'h', text: 'Dozvole' },
+        {
+          type: 'p',
+          text: 'Uključivanje dodatka prikazuje šta traži: programe koje sme da pokrene, servere s kojima sme da se poveže, čitanje ili pisanje radnog prostora, tajne u sistemskom privesku pod sopstvenim imenom, nalaze analize i ukrase editora. Baku odbija sve ostalo. Ažuriranje koje traži više ponovo se odobrava.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Tajno podešavanje (token) ide pravo u privezak: dodatak može da ga koristi u zahtevima, nikad da ga pročita.',
+            'Server unet u podešavanju dodatka (SonarQube, Jira Data Center) može biti u lokalnoj mreži; ostali serveri samo na internetu.',
+            'Dodatak koji se sruši ili prestane da odgovara zaustavlja se bez uticaja na Baku; **Pokreni ponovo** ga ponovo pokreće.',
+          ],
+        },
+        { type: 'h', text: 'Nalazi' },
+        {
+          type: 'p',
+          text: 'Dodaci za analizu (CodeQL, SonarQube) objavljuju rezultate u panelu **Nalazi**: po ozbiljnosti, pravilu ili datoteci, sa filterima, pomoći za pravilo i koracima od izvora do osetljive tačke. Editor ih podvlači. **Odbacite** nalaz uz razlog: upisuje se u `.baku/analysis.json` u radnom prostoru, da biste ga delili sa timom.',
+        },
+        {
+          type: 'tip',
+          text: 'Pisanje dodatka: pogledajte `docs/plugins.md` i primer `examples/plugins/hello`.',
+        },
+      ],
+    },
     commands: {
       title: 'Paleta komandi',
       summary: 'Sve radnje Bakua, na dohvat tastature: {key:commandPalette}.',

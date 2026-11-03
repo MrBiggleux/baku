@@ -6,6 +6,7 @@ import {
   findingRows,
   fingerprintOf,
   itemsOf,
+  plainMessage,
   severityOf,
   SEVERITIES,
   type Collection,
@@ -62,6 +63,12 @@ describe('findings', () => {
     expect(editorLevel('critical')).toBe('error');
     expect(editorLevel('medium')).toBe('warning');
     expect(editorLevel('note')).toBe('info');
+  });
+
+  it('removes the links of SARIF messages to related locations', () => {
+    expect(plainMessage('Depends on a [user-provided value](1) and [x](https://a.b).')).toBe(
+      'Depends on a user-provided value and [x](https://a.b).',
+    );
   });
 
   it('fingerprints a finding so that a dismissal survives moved code', () => {

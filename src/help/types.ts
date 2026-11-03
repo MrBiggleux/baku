@@ -30,6 +30,7 @@ export const HELP_TOPICS = [
   'tests',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
+  'plugins',
   'commands',
   'appearance',
   'shortcuts',
@@ -62,6 +63,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   debug: 'use',
   tests: 'use',
   integrations: 'use',
+  plugins: 'use',
   commands: 'use',
   appearance: 'configure',
   shortcuts: 'reference',

@@ -831,6 +831,19 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_sample_plugin_is_valid() {
+        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins/hello");
+        let f = fixture();
+        let manifest = f.registry.read_manifest(&sample).unwrap();
+        assert_eq!(manifest.id, "example.hello");
+        assert_eq!(manifest.permissions, Permissions::default());
+        // Installed from its folder like any plugin, with its texts.
+        let info = f.registry.install(&sample).unwrap();
+        assert_eq!(info.locales["fr"]["name"], "Bonjour");
+        assert!(info.needs_approval && !info.active);
+    }
+
+    #[test]
     fn the_entry_module_only_for_an_active_plugin() {
         let f = fixture();
         assert!(f.registry.entry_source("baku.sample", None).is_err());

@@ -1,5 +1,7 @@
 /** Plugins (ADR 0010, issue #53): Settings › Plugins, Findings panel, views, host dialogs. */
 export const plugins = {
+  /** A text of a plugin, after its name (messages, commands of the palette). */
+  prefixed: '{name} : {text}',
   group: 'Plugins',
   intro:
     'Les plugins ajoutent des commandes, des panneaux et des analyses à Baku. Chacun s’exécute à part, ne fait que ce que vous avez approuvé, et reste désactivé tant que vous ne l’activez pas.',

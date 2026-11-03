@@ -1,6 +1,8 @@
 import type { Messages } from '../../index';
 
 export const plugins: Messages['plugins'] = {
+  /** A text of a plugin, after its name (messages, commands of the palette). */
+  prefixed: '{name}: {text}',
   group: 'Dodaci',
   intro:
     'Dodaci donose Baku-u komande, panele i analize. Svaki radi zasebno, radi samo ono što ste odobrili i ostaje isključen dok ga ne uključite.',

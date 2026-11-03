@@ -28,6 +28,7 @@ import {
   countBySeverity,
   findingRows,
   itemsOf,
+  plainMessage,
   GROUP_BY,
   SEVERITIES,
   type Filters,
@@ -351,7 +352,7 @@ const FindingRow = memo(function FindingRow({
         aria-label={t(`plugins.findings.severities.${item.severity}`)}
       />
       <span className="finding-rule">{item.finding.ruleId}</span>
-      <span className="finding-text">{item.finding.message}</span>
+      <span className="finding-text">{plainMessage(item.finding.message)}</span>
       <span className="finding-file">
         {item.path.split('/').pop()}
         {item.line ? `:${item.line}` : ''}
@@ -402,7 +403,7 @@ function FindingDetail({ tabId, root, item }: { tabId: string; root: string; ite
         <span className="faint">{item.provider}</span>
         {finding.status && <span className="finding-badge">{finding.status}</span>}
       </p>
-      <PluginMarkdown text={finding.message} tabId={tabId} />
+      <PluginMarkdown text={plainMessage(finding.message)} tabId={tabId} />
       {item.path && (
         <button
           type="button"

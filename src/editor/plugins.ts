@@ -6,7 +6,7 @@
 // loaded when a pattern needs its plugin.
 import type { CommentThread } from '@baku/plugin-api';
 import { t } from '../i18n';
-import { editorLevel, itemsOf, type Item } from '../plugins/findings/model';
+import { editorLevel, itemsOf, plainMessage, type Item } from '../plugins/findings/model';
 import { useFindings } from '../plugins/findings/store';
 import {
   activePlugins,
@@ -74,7 +74,7 @@ function renderFindings(model: Model) {
       const endLine = Math.min(Math.max(startLine, at.endLine ?? startLine), lines);
       return {
         severity: SEVERITY[editorLevel(item.severity)],
-        message: item.finding.message,
+        message: plainMessage(item.finding.message),
         code: item.finding.ruleId,
         source: item.provider,
         startLineNumber: startLine,

@@ -56,6 +56,9 @@ export function fingerprintOf(finding: Finding): string {
   return `${finding.ruleId}|${finding.locations[0]?.path ?? ''}|${finding.message}`;
 }
 
+/** A SARIF message without its links to related locations (`[value](1)` → `value`). */
+export const plainMessage = (message: string) => message.replace(/\[([^\]]+)\]\(\d+\)/g, '$1');
+
 /** A collection of findings published by a plugin, in a workspace. */
 export interface Collection {
   /** `<plugin id>/<collection>`. */

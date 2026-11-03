@@ -290,7 +290,7 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
   const name = pluginName(info, language());
   switch (method) {
     case 'window.showMessage': {
-      const text = `${name}: ${String(p.text ?? '')}`;
+      const text = t('plugins.prefixed', { name, text: String(p.text ?? '') });
       const detail = p.detail as string | undefined;
       if (p.level === 'error') notify.error(text, detail);
       else if (p.level === 'warning') notify.warning(text, detail);
@@ -313,7 +313,7 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
     }
     case 'window.confirm':
       return askConfirm({
-        title: `${name}: ${String(p.title ?? '')}`,
+        title: t('plugins.prefixed', { name, text: String(p.title ?? '') }),
         message: p.message as string | undefined,
         confirmLabel: String(p.confirmLabel ?? t('common.confirm')),
       });
@@ -377,6 +377,8 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
         rules: batch.rules ?? [],
         findings: batch.findings ?? [],
       });
+      // New findings show the panel (as the Error List after a build with errors).
+      if (batch.findings?.length) useLayout.getState().show('findings');
       return null;
     }
     case 'findings.clear':
@@ -501,7 +503,11 @@ function syncCommands() {
   const commands: Command[] = plugins.flatMap((info) =>
     (info.manifest.contributes?.commands ?? []).map((c) => ({
       id: commandId(info.manifest.id, c.id),
-      label: () => `${pluginName(info, language())}: ${manifestText(info, c.title, language())}`,
+      label: (tr) =>
+        tr('plugins.prefixed', {
+          name: pluginName(info, language()),
+          text: manifestText(info, c.title, language()),
+        }),
       group: (tr) => tr('plugins.group'),
       run: () => runPluginCommand(info.manifest.id, c.id),
     })),
