@@ -5,6 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
+use baku_core::dotnet::netfx;
 use baku_core::process::{ProcessSpec, Processes};
 use baku_core::tasks::{self, BuildAction, CustomTask, PackageTasks};
 use baku_core::{Error, ErrorCode};
@@ -99,7 +100,9 @@ pub async fn tasks_custom_write(root: String, tasks: Vec<CustomTask>) -> Result<
 }
 
 /// `dotnet build | rebuild | clean` of a solution or a project (absolute path) for a tab, in
-/// the folder of the target; `dotnet-sdk-missing` without a .NET SDK.
+/// the folder of the target; `dotnet-sdk-missing` without a .NET SDK. Outside Windows, a target
+/// with .NET Framework projects goes through the compile check (issue #37) unless
+/// `compile_check` is false.
 #[tauri::command]
 pub async fn dotnet_build(
     app: tauri::AppHandle,
@@ -107,20 +110,52 @@ pub async fn dotnet_build(
     target: String,
     action: BuildAction,
     configuration: Option<String>,
+    compile_check: Option<bool>,
 ) -> Result<String, Error> {
     blocking(move || {
         let hosts = app.state::<DotnetHosts>();
-        let dotnet = hosts
+        let install = hosts
             .install()
             .filter(|i| !i.sdks.is_empty())
-            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?
-            .executable
-            .clone();
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let dotnet = install.executable.clone();
         let target = PathBuf::from(target);
-        let cwd = target.parent().map(Path::to_owned).unwrap_or_default();
-        let spec =
-            tasks::dotnet_build_spec(&dotnet, action, &target, configuration.as_deref(), &cwd);
+        let check = if compile_check == Some(false) {
+            None
+        } else {
+            let options = netfx::CheckOptions {
+                cache: &netfx_cache(&app)?,
+                configuration: configuration.as_deref(),
+                host: netfx::Host::detect(Some(install)),
+                env: netfx::ChainedEnvironment::current(),
+            };
+            netfx::prepare(&dotnet, &target, action, &options)?
+        };
+        let spec = check.unwrap_or_else(|| {
+            let cwd = target.parent().map(Path::to_owned).unwrap_or_default();
+            tasks::dotnet_build_spec(&dotnet, action, &target, configuration.as_deref(), &cwd)
+        });
         app.state::<Processes>().start(&tab_id, spec)
+    })
+    .await
+}
+
+/// Folder of the compile checks in Baku's cache (generated MSBuild files, outputs, reference
+/// assemblies).
+fn netfx_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
+    Ok(app.path().app_cache_dir().map_err(internal)?.join("netfx"))
+}
+
+/// What a build of `target` would compile-check (issue #37); `None` on Windows or without a
+/// .NET Framework project. Reads project files only (milliseconds).
+#[tauri::command]
+pub async fn dotnet_compile_check(
+    app: tauri::AppHandle,
+    target: String,
+) -> Result<Option<netfx::CompileCheck>, Error> {
+    blocking(move || {
+        let install = app.state::<DotnetHosts>().install().cloned();
+        netfx::plan(Path::new(&target), &netfx::Host::detect(install.as_ref()))
     })
     .await
 }
