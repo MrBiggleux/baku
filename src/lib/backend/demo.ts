@@ -9,6 +9,7 @@ import type { AppInfo, AttachedFolder, TextEncoding } from '../types';
 import { DEMO_ATTACHED, DEMO_FILES, DEMO_WORKSPACES } from './demoData';
 import { generatedSolution } from './demoGenerated';
 import { demoTerminal } from './demoTerminal';
+import { demoApplied, demoApplyEdits, demoDigest, demoOccurrences } from './demoReplace';
 import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import {
@@ -198,6 +199,28 @@ export const demoBackend: Backend = {
   onTerminalEvent: (listener) => demoTerminal.listen(listener),
   // Find in files over the demo files (demoSearch.ts).
   startSearch: async (root, options, onUpdate) => demoSearch(root, options, onUpdate),
+  // Replace in files (demoReplace.ts, issue #71).
+  previewReplace: async (root, options, replacement, files) => {
+    // An invalid pattern fails at once, as in the engine.
+    demoOccurrences('', options, replacement);
+    const out = [];
+    for (const file of files) {
+      const text = file.text ?? (isFile(root, file.path) ? await demoContent(root, file.path) : '');
+      const occurrences = text ? demoOccurrences(text, options, replacement) : [];
+      if (occurrences.length) out.push({ path: file.path, digest: demoDigest(text!), occurrences });
+    }
+    return out;
+  },
+  applyReplace: async (root, path, digest, edits) => {
+    checkInside(path);
+    const text = await demoContent(root, path);
+    if (text === undefined) throw { code: 'not-found', subject: path };
+    if (demoDigest(text) !== digest) throw { code: 'changed-on-disk', subject: path };
+    const result = demoApplyEdits(text, edits);
+    setContent(root, path, result.text);
+    demoFilesChanged(root, [path]);
+    return demoApplied(result.text, result.undo);
+  },
   readFile: async (root, path) => {
     checkInside(path);
     if (path.endsWith('.dll')) throw { code: 'invalid-data', subject: path, detail: 'binary file' };

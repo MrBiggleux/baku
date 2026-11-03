@@ -169,6 +169,38 @@ after the last key (`data-files-ms` of the popup). Real `workspace/symbol` (inte
 below): Roslyn 84–94 ms for its first query after the load, 3 ms then; typescript-language-server
 answers from its loaded project in a few ms.
 
+## Git state (issue #75)
+
+```bash
+cargo run --release -p baku-core --example vcs -- path/to/repo [path/of/a/file]
+```
+
+Nothing runs at start-up: the Git state of a tab starts on idle once its workspace is loaded,
+and a folder outside a repository costs one walk up its parents (`info`, 0.0 ms) and nothing
+more (no watcher, no status). In a repository, the whole status is read once, then only the
+paths of each batch of the file watcher (150 ms of gathering, the whole status beyond 400
+paths); a commit or a checkout made elsewhere (Git directory watcher) reads it whole again. The
+repositories stay open in the engine (`git::with_repo`), so libgit2 reads a large index only
+when it changed. dotnet/runtime (shallow clone, 58 724 tracked files), Linux cloud VM, 4 vCPU,
+2026-11-03:
+
+| Case                                          | Best of runs |
+| --------------------------------------------- | ------------ |
+| `info` (branch, ahead / behind)               | 0.3 ms       |
+| Whole status, first run (parallel, 4 threads) | 582 ms       |
+| Whole status                                  | 489 ms       |
+| Status of a batch of 50 paths                 | 13.7 ms      |
+| Status of one path (a save)                   | 2.0 ms       |
+| Lines of a file against HEAD (gutter)         | 0.6 ms       |
+| Blame of a file (one commit of history)       | 0.8 ms       |
+| `info` outside a repository                   | 0.0 ms       |
+
+Before the repositories were kept open, every batch, gutter and blame call paid about 65 ms to
+read the 58 724-entry index. The blame of a file with a long history costs more (libgit2 walks
+it): it runs only for the blame view, or per version of a document when the current-line
+annotation is on (off by default). The gutter asks once the typing pauses for 400 ms; the
+explorer decorations are rebuilt once per batch and read in O(depth) by each visible row.
+
 ## Engine benchmarks
 
 ```bash

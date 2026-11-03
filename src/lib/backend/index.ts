@@ -2,6 +2,7 @@ import type {
   AppInfo,
   AttachedFolder,
   BuildAction,
+  BuildOptions,
   CompileCheck,
   NetfxBuild,
   CustomTask,
@@ -48,6 +49,10 @@ import type {
   ProcessInfo,
   ProcessSpec,
   SearchOptions,
+  FileReplacements,
+  ReplaceApplied,
+  ReplaceEdit,
+  ReplaceInput,
   SearchUpdate,
   Shell,
   SourceBreakpointSpec,
@@ -153,6 +158,27 @@ export interface Backend {
     options: SearchOptions,
     onUpdate: (update: SearchUpdate) => void,
   ): Promise<() => void>;
+  /**
+   * Replace in files (issue #71): the occurrences of the search `options` in `files` under
+   * `root`, with their replacements (regex groups expanded). Files without any are left out.
+   */
+  previewReplace(
+    root: string,
+    options: SearchOptions,
+    replacement: string,
+    files: ReplaceInput[],
+  ): Promise<FileReplacements[]>;
+  /**
+   * Applies edits to a file that is not open in the editor, if its text still has `digest`
+   * (`changed-on-disk` otherwise); its encoding and line ends are kept. Returns the edits that
+   * undo it.
+   */
+  applyReplace(
+    root: string,
+    path: string,
+    digest: string,
+    edits: ReplaceEdit[],
+  ): Promise<ReplaceApplied>;
   /**
    * Reads a text file of the workspace (`path` relative to `root`, `/` separators) for the
    * editor. Paths leaving the root are refused (`outside-workspace`); binary or undecodable
@@ -348,6 +374,9 @@ export interface Backend {
     action: BuildAction,
     configuration?: string,
     netfx?: NetfxBuild,
+    /** Target framework (issue #73). A solution with projects unloaded in the explorer is built
+     * through a solution filter without them (`.baku/projects.json`, read by the engine). */
+    options?: BuildOptions,
   ): Promise<string>;
   /** How a build of `target` builds its .NET Framework projects; `null`: the usual build. */
   dotnetCompileCheck(target: string, netfx?: NetfxBuild): Promise<CompileCheck | null>;

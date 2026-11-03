@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { en as ai } from './ai';
+import { en as groups } from './editorGroups';
 import { en as integrations } from './integrations';
 import { en as git } from './gitsune';
 import { en as logs } from './logs';
@@ -248,9 +249,19 @@ export const en: HelpContent = {
             '**Right arrow** expands a file, **left arrow** collapses it or goes back to the file; **Enter** opens the result.',
           ],
         },
+        { type: 'h', text: 'Replace in files' },
+        {
+          type: 'list',
+          items: [
+            '{key:replaceInFiles}, or the arrow left of the field, shows the **Replace** field; **Enter** or the **Replace all…** button opens the preview.',
+            'With a regular expression, `$1`, `$2`… take the groups back, `$0` the whole match, `\\n` makes a line break (the file’s own).',
+            'The preview shows each replacement, file by file: untick a file or a single occurrence to leave it.',
+            'Open files are changed in the editor (undoable, to be saved); the others are written to the disk in their own encoding and line ends, unless they changed since the preview.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'Until the editor comes, opening a result selects its file in the [Explorer](#explorer). Replace in files comes next.',
+          text: '**Undo** in the notification, or **Undo the last replace in files** in the palette, takes the whole replace back, as long as the files did not change since.',
         },
       ],
     },
@@ -421,7 +432,7 @@ export const en: HelpContent = {
             '**Save**: {key:save}; a dot on the tab shows a modified file.',
             '**Close** the tab: {key:closeTab}, its cross or a middle click; Baku asks for confirmation for a modified file.',
             '**Right click** on a tab: close, close others, close all, copy path.',
-            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, JSON, XML (projects), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, .http files.',
+            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, JSON, XML (projects), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http and .env files; the language of a file is changed from the status bar ([editor groups](#groups)).',
             'A very large file opens read-only, without highlighting, to stay fluid.',
           ],
         },
@@ -437,7 +448,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Search everywhere' },
         {
           type: 'p',
-          text: '**Search everywhere** ({key:searchEverywhere}) finds anything of the workspace from one field, as in Rider, in its tabs **All**, **Files**, **Types**, **Symbols**, **Actions** and **Text**; **Tab** goes to the next tab.',
+          text: '**Search everywhere** ({key:searchEverywhere}) finds anything of the workspace from one field, as in Rider, in its tabs **All**, **Files**, **Types**, **Symbols**, **Actions**, **Text** and **Settings**; **Tab** goes to the next tab.',
         },
         {
           type: 'list',
@@ -705,7 +716,7 @@ export const en: HelpContent = {
       summary:
         'Terminals in the bottom panel, with the shell of your choice: PowerShell, cmd, Git Bash, WSL, bash, zsh, fish.',
       keywords:
-        'terminal console shell command prompt powershell pwsh cmd git bash wsl ubuntu zsh fish copy paste link',
+        'terminal console shell command prompt powershell pwsh cmd git bash wsl ubuntu zsh fish copy paste link split find search file link path line shell workspace',
       blocks: [
         {
           type: 'p',
@@ -729,12 +740,21 @@ export const en: HelpContent = {
             'The terminal follows the theme (its 16 colours included) and the code font chosen in the [appearance](#appearance).',
           ],
         },
+        { type: 'h', text: 'Split and find' },
+        {
+          type: 'list',
+          items: [
+            '**Split** ({key:terminalSplit}, or the button next to **+**): a second terminal beside the active one, same shell and folder, in the same sub-tab; a click in a pane makes it active.',
+            '**Find** ({key:terminalFind} in a terminal, or the magnifier): searches the active terminal’s output; **Enter** and **Shift+Enter** go to the next and previous match, with case or a regular expression; **Escape** goes back to the terminal.',
+            '**Shell of this workspace**: in the menu of the arrow, a default shell for the workspace alone, over the one of the settings.',
+          ],
+        },
         { type: 'h', text: 'Copy, paste, links' },
         {
           type: 'list',
           items: [
             'Selecting text copies it. {key:terminalCopy} also copies the selection, {key:terminalPaste} pastes; Ctrl and the letter stay with the shell (interrupt, etc.).',
-            'Web addresses are clickable and open in the browser.',
+            'Web addresses are clickable and open in the browser. File paths too (`src/app.ts:12:5`, `Program.cs(12,5)`, `in /w/Api/OrdersController.cs:line 42`): a click opens the file at that line, relative to the terminal’s folder.',
             'Right click, or Shift+F10: copy, paste, select all, clear the screen, close.',
           ],
         },
@@ -796,7 +816,7 @@ export const en: HelpContent = {
       summary:
         'Build, rebuild or clean the solution or a project with the .NET SDK, and find the errors in the Error List.',
       keywords:
-        'build building rebuild clean dotnet msbuild configuration debug release error errors warning error list project solution sdk sort group column width',
+        'build building rebuild clean dotnet msbuild configuration debug release error errors warning error list project solution sdk sort group column width unload reload project button title bar',
       blocks: [
         {
           type: 'p',
@@ -807,7 +827,8 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Build the solution**: {key:build}, or the [command palette](#commands), which also offers **Rebuild**, **Clean** and **Cancel the build**.',
-            '**One project**: right click on the project in the [Explorer](#explorer) (or on the solution), then Build, Rebuild or Clean.',
+            '**One project**: right click on the project in the [Explorer](#explorer) (or on the solution), then Build, Rebuild or Clean. The **Build** button of the title bar builds the [startup project](#debug), its arrow the solution.',
+            '**Unload project** (right click on a project): it is greyed in the Explorer, left out of the solution’s builds and of the C# language server, and is no startup project; **Reload project** brings it back. Kept in `.baku/projects.json`, never in the `.sln`.',
             '**Configuration**: the list of the status bar (`Debug|Any CPU`, `Release|Any CPU`…), kept for each tab.',
             'While building, the status bar shows the progress; at the end, the result (errors, warnings, duration). A click opens the Error List.',
           ],
@@ -873,7 +894,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Running, tests and debugging** of .NET Framework programs still need Windows, as do IIS Express and publishing.',
+            '**Running and tests** of .NET Framework programs still need Windows, as do IIS Express and publishing. **Debugging** them is not possible in Baku: netcoredbg only debugs .NET (CoreCLR).',
             'Razor views are not compiled (as in a default Visual Studio build); T4 templates and EDMX code are not regenerated (the files checked in are compiled). A project that transforms its templates on build (`TransformOnBuild`) gets a note in the Error List (`BAKU006`).',
             'Skipped, with a note in the Error List: SQL Server database projects (SSDT, `.sqlproj`) and C++ projects, which need Visual Studio.',
             'WPF and Windows Forms need Microsoft’s .NET SDK: the SDK of some Linux distributions (built from source) has no Windows desktop support, and those projects are skipped with a warning that says so. On macOS, it is always Microsoft’s SDK (installer, `dotnet-install`, Homebrew).',
@@ -900,7 +921,7 @@ export const en: HelpContent = {
       summary:
         'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg (.NET) and vscode-js-debug (Node.js, Chrome, Edge); compound sessions.',
       keywords:
-        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings iis express web asp.net blazor worker user session startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect',
+        'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings iis express web asp.net blazor worker user session startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect run without debugging ctrl+f5 framework multi-targeting exception settings just my code run to cursor set next statement net framework',
       blocks: [
         {
           type: 'p',
@@ -911,10 +932,19 @@ export const en: HelpContent = {
           type: 'steps',
           items: [
             'Choose the **startup project** in the title bar (the first application by default, remembered per workspace): console and desktop executables, **web** projects (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), **worker** services, test projects. When it has several, choose its **launch profile** (`Properties/launchSettings.json`: URLs, environment variables, arguments). **IIS Express** profiles are listed but not launched: Baku runs the project itself (`Project` profiles); a profile with `launchBrowser` opens its `launchUrl` in your browser once the server answers.',
-            'A legacy **ASP.NET** application (.NET Framework, web application project type) is listed too, marked: it runs in IIS Express, which needs Windows and which Baku does not launch yet. Debug it by attaching to its process.',
+            'A legacy **ASP.NET** application (.NET Framework, web application project type) is listed too, marked: it runs in IIS Express, which needs Windows and which Baku does not launch yet. It cannot be debugged by attaching either: **netcoredbg only debugs .NET (CoreCLR)**, not the .NET Framework; debug it with Visual Studio, or move it to .NET 8 or newer.',
             '**Start debugging**: {key:debugStart} or the ▶ button. Baku builds the project first ([build](#build)); when the build fails, it offers to launch the last build.',
             'The program starts as with `dotnet run`: `applicationUrl` becomes `ASPNETCORE_URLS`, the project’s folder is the working directory. Its output shows in the **Debug** channel of the Output panel.',
-            '**Attach to a process** (button of the title bar, or the palette): a table of the running processes (name, PID, window title or command line, user, kind, session) that grows with the window. **My processes** by default, or **All processes**; the .NET and Node.js ones only, or every one; type to filter, click a header to sort, drag a separator to resize. **Enter** or a double click attaches netcoredbg (.NET) or js-debug (Node.js); stopping the debugger detaches it without ending the process.',
+            '**Attach to a process** (button of the title bar, or the palette): a table of the running processes (name, PID, window title or command line, user, kind, session) that grows with the window. **My processes** by default, or **All processes**; the .NET and Node.js ones only, or every one; type to filter, click a header to sort, drag a separator to resize. **Enter** or a double click attaches netcoredbg (.NET) or js-debug (Node.js); stopping the debugger detaches it without ending the process. A **.NET Framework** process (Windows) is listed as such but cannot be attached: netcoredbg only debugs the CoreCLR.',
+          ],
+        },
+        { type: 'h', text: 'Build and run' },
+        {
+          type: 'list',
+          items: [
+            '**Build** (hammer next to the startup project): builds the startup project; its arrow builds, rebuilds or cleans the project or the whole solution ({key:build}).',
+            '**Run without debugging** ({key:runWithoutDebugging}, or ▷): builds, then starts what {key:debugStart} would debug, without the debugger: the startup project with its launch profile (URLs, variables, `launchBrowser`), or every member of a compound configuration (a browser configuration opens its page in your browser). Each program has its channel in the Output panel; the ■ button next to it stops them all, with every process they started.',
+            '**Target framework**: when the startup project targets several (`<TargetFrameworks>net9.0;net8.0</TargetFrameworks>`), a list next to the profile chooses the one built (`dotnet build -f`), run and debugged.',
           ],
         },
         { type: 'h', text: 'Node.js, the browser and compound sessions' },
@@ -934,7 +964,7 @@ export const en: HelpContent = {
         { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
         {
           type: 'tip',
-          text: 'The file `.baku/launch.json` is meant to be committed: everyone on the team gets the same configurations. Exceptions: **thrown** stops on every exception, **unhandled** on those your code does not catch (uncaught in JavaScript).',
+          text: 'The file `.baku/launch.json` is meant to be committed: everyone on the team gets the same configurations. Exceptions: see **Exception settings** below.',
         },
         { type: 'h', text: 'Breakpoints' },
         {
@@ -942,7 +972,7 @@ export const en: HelpContent = {
           items: [
             '**Click** in the margin left of the line numbers, or {key:toggleBreakpoint} in the editor: adds or removes a breakpoint. A right click in the margin opens its menu; **Shift + click** opens its settings.',
             '**Conditional**: a C# expression (`order.Total > 100`); **hit count**: equal to, at least, multiple of; **logpoint**: a message written to the debug console without stopping, `{expression}` replaced by its value.',
-            'The **Breakpoints** panel lists them, with the **function breakpoints** (`Namespace.Class.Method`) and the **exceptions**: thrown, or not handled by your code. **Space** enables or disables, **Enter** edits, **Delete** removes.',
+            'The **Breakpoints** panel lists them, with the **function breakpoints** (`Namespace.Class.Method`) and the button **Exception settings…**. **Space** enables or disables, **Enter** edits, **Delete** removes.',
             'A hollow breakpoint is not bound yet (no code on that line, or its module is not loaded). Breakpoints follow the edits of their file and are kept by Baku for each workspace.',
           ],
         },
@@ -955,6 +985,8 @@ export const en: HelpContent = {
             ['Step over', '{key:stepOver}'],
             ['Step into', '{key:stepInto}'],
             ['Step out', '{key:stepOut}'],
+            ['Run to cursor', '{key:runToCursor}'],
+            ['Set next statement', '{key:setNextStatement}'],
             ['Break a running program', '{key:debugPause}'],
             ['Restart', '{key:debugRestart}'],
             ['Stop debugging', '{key:debugStop}'],
@@ -967,6 +999,17 @@ export const en: HelpContent = {
             '**Call Stack**: the stopped thread (the list changes it), its frames; the framework’s code is grouped as **[External code]**. A click on a frame opens its line; the variables follow.',
             '**Variables**: the locals of the frame, expanded on demand; a value changed since the previous stop is in red. Right click: copy, or add to the watch.',
             '**Watch**: expressions evaluated again at each stop. **Debug Console**: evaluate an expression in the selected frame (**↑** / **↓** recall the previous ones).',
+          ],
+        },
+        { type: 'h', text: 'Exceptions, Just My Code, run to cursor' },
+        {
+          type: 'list',
+          items: [
+            '**Exception settings** (Breakpoints panel, or the palette): the common .NET exception types by namespace, checked to **break when thrown** (a namespace or the whole list at once), a search, and your own types (`Contoso.Shop.OrderRejectedException`). **Unhandled by my code** breaks where your code does not catch an exception. For JavaScript: **caught** and **uncaught** exceptions, with an optional condition (`error.name == "HttpError"`). Saved per workspace, applied at once to running sessions.',
+            'A type is matched by its exact name: checking `System.Exception` does not break on the exceptions derived from it.',
+            '**Just My Code** (the person button of the title bar, or Settings › General): stepping skips the code of the framework and of `node_modules`. Neither debugger can change it while running: a launched session restarts.',
+            '**Run to cursor** ({key:runToCursor}, or the editor’s right click): continues to the cursor’s line (debugging starts first when nothing runs), through a temporary breakpoint; another breakpoint met before stops there.',
+            '**Set next statement** ({key:setNextStatement}) needs a debugger that supports it: neither netcoredbg nor js-debug does today, so Baku says why instead of moving it.',
           ],
         },
         {
@@ -1062,6 +1105,7 @@ export const en: HelpContent = {
     },
     integrations,
     git,
+    groups,
     patterns,
     whitespace,
     notifications,

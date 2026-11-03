@@ -54,6 +54,7 @@ const RenameDialog = lazy(() => import('./components/editor/RenameDialog'));
 // Debugging (issue #42): the breakpoint editor and the process picker, on first use.
 const BreakpointDialog = lazy(() => import('./components/debug/BreakpointDialog'));
 const AttachDialog = lazy(() => import('./components/debug/AttachDialog'));
+const ExceptionSettingsDialog = lazy(() => import('./components/debug/ExceptionSettingsDialog'));
 const LaunchConfigDialog = lazy(() => import('./components/debug/LaunchConfigDialog'));
 const HelpDialog = lazy(() =>
   import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
@@ -75,6 +76,7 @@ export function App() {
   const projectDialogsLoaded = useProjectDialogs((s) => s.loaded);
   const editingBreakpoint = useBreakpoints((s) => s.editing !== null);
   const attaching = useDebug((s) => s.attachTab !== null);
+  const editingExceptions = useBreakpoints((s) => s.exceptionsOf !== null);
   const editingLaunch = useLaunchConfigs((s) => s.editing !== null);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
@@ -149,6 +151,11 @@ export function App() {
       {attaching && (
         <Suspense fallback={null}>
           <AttachDialog />
+        </Suspense>
+      )}
+      {editingExceptions && (
+        <Suspense fallback={null}>
+          <ExceptionSettingsDialog />
         </Suspense>
       )}
       {editingLaunch && (

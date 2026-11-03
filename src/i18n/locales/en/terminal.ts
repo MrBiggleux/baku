@@ -22,4 +22,16 @@ export const terminal: Messages['terminal'] = {
   failed: 'The terminal could not start',
   settingDesc:
     'Shell of the new terminals. Automatic: PowerShell 7 if installed, otherwise Windows PowerShell (Windows); the login shell ($SHELL) on macOS and Linux.',
+  split: 'Split terminal',
+  find: 'Find in terminal',
+  findPlaceholder: 'Find',
+  findNext: 'Next match',
+  findPrevious: 'Previous match',
+  findClose: 'Close find',
+  findNone: 'No results',
+  matchCase: 'Match case',
+  regex: 'Regular expression',
+  workspaceShell: 'Shell of this workspace',
+  sameAsSetting: 'The settings’ one',
+  linkOutside: '{path} is outside the workspace.',
 };

@@ -16,6 +16,9 @@ import { monaco } from './monaco';
 
 /** Id of the "toggle breakpoint" action (keymaps: `EDITOR_COMMANDS.toggleBreakpoint`). */
 export const TOGGLE_BREAKPOINT_ACTION = 'baku.toggleBreakpoint';
+/** Run to cursor and set next statement (issue #73, `EDITOR_COMMANDS`). */
+export const RUN_TO_CURSOR_ACTION = 'baku.runToCursor';
+export const SET_NEXT_STATEMENT_ACTION = 'baku.setNextStatement';
 
 type Model = monaco.editor.ITextModel;
 
@@ -302,6 +305,37 @@ monaco.editor.addEditorAction({
     if (model && position) toggle(model, position.lineNumber);
   },
 });
+
+// Issue #73: run to the cursor's line (debugging starts first when nothing runs), and move the
+// next statement there (only when the adapter supports `gotoTargets`: the store says why not).
+for (const [id, label, order, run] of [
+  [
+    RUN_TO_CURSOR_ACTION,
+    t('debug.runToCursor'),
+    2,
+    (tabId: string, path: string, line: number) =>
+      useDebug.getState().runToCursor(tabId, path, line),
+  ],
+  [
+    SET_NEXT_STATEMENT_ACTION,
+    t('debug.setNext.title'),
+    3,
+    (tabId: string, path: string, line: number) =>
+      useDebug.getState().setNextStatement(tabId, path, line),
+  ],
+] as const)
+  monaco.editor.addEditorAction({
+    id,
+    label,
+    contextMenuGroupId: '2_debug',
+    contextMenuOrder: order,
+    run: (editor) => {
+      const model = editor.getModel();
+      const doc = model && docOf(model);
+      const position = editor.getPosition();
+      if (doc && position) void run(doc.tabId, doc.path, position.lineNumber);
+    },
+  });
 
 /** Mouse in the glyph margin of an editor: click toggles, right click opens the menu. */
 export function installDebugGutter(editor: monaco.editor.IStandaloneCodeEditor) {

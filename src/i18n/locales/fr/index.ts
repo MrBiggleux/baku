@@ -9,6 +9,7 @@ import { editor } from './editor';
 import { errors } from './errors';
 import { explorer } from './explorer';
 import { git } from './git';
+import { groups } from './groups';
 import { help } from './help';
 import { logs } from './logs';
 import { nuget } from './nuget';
@@ -42,6 +43,7 @@ export const fr = {
   errors,
   explorer,
   git,
+  groups,
   help,
   logs,
   nuget,

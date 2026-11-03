@@ -30,6 +30,7 @@ export const errors: Messages['errors'] = {
   'already-exists': '“{subject}” already exists.',
   'invalid-name': 'Name refused by the system: “{subject}”.',
   'into-itself': 'A folder cannot go into itself: {subject}.',
+  'changed-on-disk': 'The file changed since the preview: {subject}.',
   'trash-failed': 'System trash unavailable ({subject}).',
   'dotnet-sdk-missing': '.NET SDK not found ({subject}).',
   'dotnet-host-missing': 'Baku’s .NET host was not found: {subject}.',
@@ -46,6 +47,8 @@ export const errors: Messages['errors'] = {
   'dotnet-command-failed': 'The command {subject} failed.',
   'browser-missing':
     '{subject} was not found on this machine: install it, or give its executable (CHROME_PATH or EDGE_PATH variable, or the configuration’s “Browser”).',
+  'netfx-not-debuggable':
+    '{subject} is a .NET Framework process: netcoredbg only debugs .NET (CoreCLR). Debug it with Visual Studio, or target .NET 8 or newer.',
   // Log sources (issue #60).
   'companion-missing':
     'Loginu’s .NET companion was not found ({subject}): install Loginu, or set its path in Settings › Logs.',
@@ -77,6 +80,7 @@ export const errors: Messages['errors'] = {
     'already-exists': 'A file or folder of that name already exists.',
     'invalid-name': 'Name refused by the system.',
     'into-itself': 'A folder cannot go into itself.',
+    'changed-on-disk': 'The file changed since the preview.',
     'trash-failed': 'System trash unavailable.',
     'dotnet-sdk-missing':
       '.NET SDK not found: install the .NET 8 SDK or newer for MSBuild evaluation.',
@@ -92,6 +96,7 @@ export const errors: Messages['errors'] = {
     'debug-failed': 'The debugger failed.',
     'dotnet-command-failed': 'A dotnet command failed.',
     'browser-missing': 'Browser not found: install Chrome or Edge.',
+    'netfx-not-debuggable': '.NET Framework processes cannot be debugged by netcoredbg.',
     // Log sources (issue #60).
     'companion-missing': 'Loginu’s .NET companion was not found.',
     'companion-failed': 'The .NET companion failed.',

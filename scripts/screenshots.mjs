@@ -2369,7 +2369,13 @@ scenarios['git-status'] = async () => {
   for (const scheme of ['dark', 'light']) {
     const page = await gitSession(scheme);
     const item = (name) => page.getByRole('treeitem', { name, exact: true });
-    for (const name of ['src', 'Contoso.Shop.Api', 'Controllers', 'Contoso.Shop.Infrastructure'])
+    for (const name of [
+      'src',
+      'Contoso.Shop.Api',
+      'Controllers',
+      'Contoso.Shop.Infrastructure',
+      'Migrations',
+    ])
       await item(name).click();
     await page.locator('.tree-row .git-badge').first().waitFor();
     await page.waitForTimeout(400);
@@ -2401,14 +2407,212 @@ scenarios['git-blame'] = async () => {
   const page = await gitSession('dark');
   await openOrders(page);
   await runCommand(page, 'blame de la ligne courante', 'Annotation de blame');
-  await page.locator('.monaco-editor .view-line', { hasText: 'return CreatedAtAction' }).click();
-  await page.locator('.monaco-editor .git-blame-inline').waitFor();
+  await page.locator('.monaco-editor .view-line', { hasText: 'public sealed class' }).click();
+  await page.locator('.monaco-editor .git-blame-inline').first().waitFor();
   await page.waitForTimeout(400);
   await shot(page, 'git-blame-line');
   await runCommand(page, 'Blame du fichier', 'Blame du fichier');
   await page.locator('.git-blame-row .git-blame-sha').first().waitFor();
   await page.waitForTimeout(500);
   await shot(page, 'git-blame');
+  await page.close();
+};
+
+// Issue #73: next to the startup project, the framework of the multi-targeted Contoso.Shop.Api,
+// the split "Build" button with its menu, "Run without debugging" (the API runs in its Output
+// channel, its stop button shown) and "Just My Code".
+scenarios['run-build-buttons'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.locator('.debug-framework').waitFor({ timeout: 10000 });
+  await tallBottom(page, 560);
+  await page.getByRole('button', { name: 'Exécuter sans débogage' }).click();
+  await page.getByRole('button', { name: 'Lancer quand même' }).click({ timeout: 20000 });
+  await page.getByText('Now listening on').first().waitFor({ timeout: 20000 });
+  // The page the launch profile opens is not part of the screenshot.
+  for (const other of page.context().pages()) if (other !== page) await other.close();
+  await page.getByRole('button', { name: 'Autres générations' }).click();
+  await page.getByRole('menuitem').first().waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'run-build-buttons-dark');
+  await page.close();
+};
+
+// Issue #73: Exception Settings, with a type of System.IO and one of the user's checked, and
+// JavaScript's uncaught exceptions with a condition.
+scenarios['exception-settings'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('Paramètres des exceptions', { delay: 15 });
+  await page.locator('.palette-item').first().waitFor();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await dialog
+    .getByRole('textbox', { name: 'Ajouter le type' })
+    .fill('Contoso.Shop.Domain.OrderRejectedException');
+  await dialog.getByRole('button', { name: 'Ajouter le type' }).click();
+  await dialog.getByRole('checkbox', { name: 'InvalidOperationException' }).check();
+  await dialog.getByRole('checkbox', { name: 'FileNotFoundException' }).check();
+  // `System` folded (its check box mixed): the user's type and System.IO in view.
+  for (const name of [
+    'System',
+    'System.Collections.Generic',
+    'System.ComponentModel.DataAnnotations',
+  ])
+    await dialog.getByRole('button', { name, exact: true }).click();
+  await dialog.getByRole('textbox', { name: 'Condition' }).fill('error.name == "HttpError"');
+  await dialog.locator('.exception-tree').evaluate((tree) => (tree.scrollTop = 0));
+  await dialog.locator('.modal-body').evaluate((body) => (body.scrollTop = 0));
+  await page.waitForTimeout(500);
+  await shot(page, 'exception-settings-dark');
+  await page.close();
+};
+
+// Issue #73: two terminals side by side, a search in the left one, and a compiler's file path
+// shown as a link.
+scenarios['terminal-split'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+Shift+Backquote');
+  await page.locator('.terminal-view .xterm').waitFor();
+  await tallBottom(page, 430);
+  await page.waitForTimeout(300);
+  for (const command of ['dotnet --version', 'ls']) {
+    await page.keyboard.type(command, { delay: 15 });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+  }
+  await page.getByRole('button', { name: /Diviser le terminal/ }).click();
+  await page.locator('.terminal-pane').nth(1).locator('.xterm').waitFor();
+  await page.waitForTimeout(300);
+  await page.keyboard.type('dotnet build', { delay: 15 });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1500);
+  await page.locator('.terminal-pane').first().locator('.xterm').click();
+  await page.getByRole('button', { name: /Rechercher dans le terminal/ }).click();
+  await page.locator('.terminal-find input').waitFor();
+  await page.keyboard.type('src', { delay: 30 });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  // A path of the build's output under the mouse: underlined as a link.
+  const path = await page
+    .locator('.terminal-pane')
+    .nth(1)
+    .getByText('OrdersController.cs')
+    .first()
+    .boundingBox();
+  if (path) await page.mouse.move(path.x + 120, path.y + path.height / 2);
+  await page.waitForTimeout(400);
+  await shot(page, 'terminal-split-dark');
+  await page.close();
+};
+
+// Replace in files (issue #71): the replace field of the Search panel, then the preview of the
+// replacements with a regex group, one checkbox per file and per occurrence.
+scenarios.replace = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+Shift+F');
+  await page.waitForTimeout(200);
+  await page.keyboard.type('Order(\\w*)');
+  await page.getByRole('button', { name: 'Expression régulière' }).click();
+  await page.getByRole('button', { name: 'Respecter la casse' }).click();
+  await page.getByText(/résultats dans/).waitFor();
+  await page.getByRole('button', { name: 'Afficher le remplacement' }).click();
+  await page.getByRole('textbox', { name: 'Remplacer par' }).fill('Purchase$1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').waitFor();
+  await page.waitForTimeout(400);
+  // One occurrence left out, as when reviewing them one by one.
+  await page
+    .getByRole('checkbox', { name: /Garder l’occurrence/ })
+    .nth(1)
+    .click();
+  await page.waitForTimeout(300);
+  await shot(page, 'replace-dark');
+  await page.close();
+};
+
+/** Opens a file of Contoso.Shop by "Go to file" and waits for its editor. */
+async function goToFile(page, name) {
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type(name, { delay: 20 });
+  await page.locator('.palette-item').first().waitFor();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page
+    .locator('.editor-group.active-group .editor-tab.active, .editor-tab.active', {
+      hasText: name,
+    })
+    .first()
+    .waitFor();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(300);
+}
+
+// Split editor (issue #71): two groups side by side, a tab dragged from one to the other with
+// the pointer, the drop guide shown on the way.
+scenarios['split-editor'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await goToFile(page, 'OrdersController.cs');
+    await goToFile(page, 'Order.cs');
+    await goToFile(page, 'orders.component.ts');
+    await page.keyboard.press('Control+\\');
+    await page.waitForTimeout(400);
+    await goToFile(page, 'OrderLine.cs');
+    await page.waitForTimeout(1200);
+    if (scheme === 'dark') {
+      // A tab of the first group dragged over the second one.
+      const tab = page.getByRole('tab', { name: 'Order.cs', exact: true }).first();
+      const box = await tab.boundingBox();
+      const target = await page
+        .locator('.editor-group')
+        .nth(1)
+        .locator('.editor-body')
+        .boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 40, box.y + 30, { steps: 4 });
+      await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, {
+        steps: 8,
+      });
+      await page.waitForTimeout(400);
+      await shot(page, 'split-editor-dark');
+      await page.mouse.up();
+    } else {
+      await page.waitForTimeout(400);
+      await shot(page, 'split-editor-light');
+    }
+    await page.close();
+  }
+};
+
+// Pinned tabs (issue #71): two pinned tabs first, with their pin, and the tab menu (pin, split,
+// move to another group).
+scenarios['pinned-tabs'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  for (const name of ['Program.cs', 'OrdersController.cs', 'Order.cs', 'OrderLine.cs'])
+    await goToFile(page, name);
+  for (const name of ['Order.cs', 'Program.cs']) {
+    await page.getByRole('tab', { name, exact: true }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Épingler l’onglet' }).click();
+    await page.waitForTimeout(200);
+  }
+  await page.getByRole('tab', { name: 'OrderLine.cs', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Diviser à droite' }).hover();
+  await page.waitForTimeout(600);
+  await shot(page, 'pinned-tabs-dark');
   await page.close();
 };
 

@@ -79,6 +79,8 @@ const KIND_RANK: Record<StartupKind, number> = {
 export function startupProjects(
   workspace: Workspace | null | undefined,
   evaluations: Readonly<Record<string, EvaluatedProject>> = {},
+  /** Projects unloaded in the explorer (issue #73), left out. */
+  unloaded: readonly string[] = [],
 ): StartupProject[] {
   if (!workspace) return [];
   const projects: { path: string; name: string }[] = [];
@@ -95,7 +97,9 @@ export function startupProjects(
     projects.push({ path: file, name: projectName(file) });
   }
   const found: StartupProject[] = [];
+  const skipped = new Set(unloaded.map((p) => p.toLowerCase()));
   for (const project of projects) {
+    if (skipped.has(project.path.toLowerCase())) continue;
     const kind = startupKind(evaluations[project.path]);
     if (kind) found.push({ ...project, kind });
   }
@@ -141,18 +145,42 @@ export const onWindows = () =>
 export const buildConfiguration = (solutionConfiguration: string) =>
   solutionConfiguration.split('|')[0] || 'Debug';
 
+/** Target frameworks of a multi-targeted project (issue #73); empty for a single one. */
+export function frameworksOf(evaluation: EvaluatedProject | undefined): string[] {
+  const list = evaluation?.targetFrameworks ?? [];
+  return list.length > 1 ? list : [];
+}
+
+/** Framework a multi-targeted project is built and run for: the chosen one, else the first. */
+export function frameworkOf(
+  evaluation: EvaluatedProject | undefined,
+  chosen: string | null | undefined,
+): string | null {
+  const list = frameworksOf(evaluation);
+  return list.find((f) => f === chosen) ?? list[0] ?? null;
+}
+
 /**
  * Program of a project (absolute path of its project file): the `TargetPath` of its
  * evaluation, else `bin/<configuration>/<framework>/<AssemblyName>.dll` next to it; `null` when
- * the framework is unknown.
+ * the framework is unknown. `framework`: the one chosen for a multi-targeted project (its
+ * folder replaces the evaluated one in `TargetPath`).
  */
 export function programOf(
   projectFile: string,
   configuration: string,
   evaluation?: EvaluatedProject,
+  framework?: string | null,
 ): string | null {
-  if (evaluation?.targetPath) return evaluation.targetPath;
-  const framework = evaluation?.targetFramework ?? evaluation?.targetFrameworks[0];
+  const evaluated = evaluation?.targetFramework;
+  if (evaluation?.targetPath && (!framework || framework === evaluated))
+    return evaluation.targetPath;
+  if (evaluation?.targetPath && framework && evaluated) {
+    const parts = evaluation.targetPath.split(/([\\/])/);
+    const at = parts.lastIndexOf(evaluated);
+    if (at >= 0) return [...parts.slice(0, at), framework, ...parts.slice(at + 1)].join('');
+  }
+  framework ||= evaluated ?? evaluation?.targetFrameworks[0];
   if (!framework) return null;
   const assembly = evaluation?.assemblyName ?? projectName(projectFile.replace(/\\/g, '/'));
   return joinPath(folderOf(projectFile), `bin/${configuration}/${framework}/${assembly}.dll`);

@@ -20,6 +20,8 @@ import {
   FolderSymlink,
   Hammer,
   Link,
+  PackageMinus,
+  PackageCheck,
   Pencil,
   RotateCw,
   Scissors,
@@ -69,6 +71,18 @@ import { retargetMenuItem } from '../retarget/retargetMenu';
 import { diagramMenuItems } from '../diagrams/diagramMenu';
 import { gitMenuItems } from '../git/gitMenu';
 import { useWorkspace } from '../../store/workspace';
+import { isUnloaded, unloadedOf, useProjectLoad } from '../../store/projectLoad';
+
+/** "Unload project" / "Reload project" (issue #73): kept in `.baku/projects.json`. */
+function loadEntry(tabId: string, t: Translate, path: string): MenuItem {
+  const root = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace?.root;
+  const unloaded = isUnloaded(unloadedOf(root), path);
+  return {
+    label: t(unloaded ? 'explorer.projectLoad.reload' : 'explorer.projectLoad.unload'),
+    icon: unloaded ? <PackageCheck size={ICON} /> : <PackageMinus size={ICON} />,
+    onClick: () => void useProjectLoad.getState().setUnloaded(tabId, path, !unloaded),
+  };
+}
 
 const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
   build: Hammer,
@@ -371,7 +385,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
       const dir = dirOf(path);
       return [
         ...(row.projectKind && isEvaluable(row.projectKind)
-          ? [...buildEntries(tabId, t, 'project', path), '-' as const]
+          ? [...buildEntries(tabId, t, 'project', path), loadEntry(tabId, t, path), '-' as const]
           : []),
         ...newEntries(dir),
         pasteEntry(dir),

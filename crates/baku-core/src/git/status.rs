@@ -14,7 +14,7 @@ use std::path::Path;
 use git2::{Repository, Status, StatusOptions};
 use serde::Serialize;
 
-use super::{git_error, open, Repo};
+use super::{git_error, with_repo, Repo};
 use crate::Error;
 
 /// Beyond this many tracked files, the whole status is read in parallel, by groups of
@@ -195,11 +195,12 @@ fn collect_all(repo: &Repo) -> Result<Vec<(String, Status)>, Error> {
 /// Status of the workspace at `root` (`paths`: only these paths relative to the root, each a
 /// file or a folder, as a batch of the watcher names them). Empty outside a repository.
 pub fn status(root: &Path, paths: Option<&[String]>) -> Result<GitStatus, Error> {
-    let Some(repo) = open(root)? else {
-        return Ok(GitStatus::default());
-    };
+    Ok(with_repo(root, |repo| status_of(repo, paths))?.unwrap_or_default())
+}
+
+fn status_of(repo: &Repo, paths: Option<&[String]>) -> Result<GitStatus, Error> {
     let raw = match paths {
-        None => collect_all(&repo)?,
+        None => collect_all(repo)?,
         Some([]) => Vec::new(),
         Some(paths) => {
             let mut opts = options();

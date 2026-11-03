@@ -19,6 +19,7 @@ import {
 } from '../../lib/textRules';
 import { useSettings } from '../../store/settings';
 import { Select, type SelectOption } from '../Select';
+import { MinimapSettings } from './MinimapSettings';
 import { Segmented, Setting, Switch } from '../ui';
 import { GitSettings } from '../git/GitSettings';
 
@@ -213,6 +214,7 @@ export function EditorSettings() {
       <Setting title={t('editor.settings.rulers')} desc={t('editor.settings.rulersDesc')}>
         <RulersInput />
       </Setting>
+      <MinimapSettings />
 
       <h3>{t('editor.settings.indentation')}</h3>
       <Setting

@@ -7,7 +7,7 @@ import type { Translate } from '../../i18n';
 import { registerCommands } from '../../lib/commands';
 import { handOff } from '../../lib/git/handoff';
 import { useCursorStatus } from '../../store/editors';
-import { gitTab, openBlameView, startGit, useGit } from '../../store/git';
+import { documentTextOf, gitTab, openBlameView, startGit, useGit } from '../../store/git';
 import { useSettings } from '../../store/settings';
 import { useWorkspace } from '../../store/workspace';
 
@@ -73,8 +73,8 @@ function registerGitCommands() {
       run: async () => {
         const place = activePlace();
         if (!place) return;
-        // The editor facade is loaded: a document is open.
-        const text = (await import('../../editor')).documentText(place.tabId, place.path);
+        // The editor is loaded (a document is open): its text, through the port of editor/git.ts.
+        const text = documentTextOf(place.tabId, place.path);
         if (text !== undefined) void openBlameView(place.tabId, place.path, place.line, text);
       },
     },

@@ -5,7 +5,7 @@
 import { EDITOR_COMMANDS, editorRules, type MonacoStroke } from '../lib/keymaps';
 import { isMac, useShortcutBindings } from '../lib/shortcuts';
 import { monaco } from './monaco';
-import { TOGGLE_BREAKPOINT_ACTION } from './debug';
+import { RUN_TO_CURSOR_ACTION, SET_NEXT_STATEMENT_ACTION, TOGGLE_BREAKPOINT_ACTION } from './debug';
 import { RENAME_ACTION } from './rename';
 import { CODE_ACTIONS_ACTION } from './codeActions';
 import { TOGGLE_WHITESPACE_ACTION } from './whitespace';
@@ -22,6 +22,8 @@ const GOTO_COMMANDS = [
   'editor.action.goToReferences',
   RENAME_ACTION,
   TOGGLE_BREAKPOINT_ACTION,
+  RUN_TO_CURSOR_ACTION,
+  SET_NEXT_STATEMENT_ACTION,
   CODE_ACTIONS_ACTION,
   TOGGLE_WHITESPACE_ACTION,
 ];

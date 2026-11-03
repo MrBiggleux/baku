@@ -32,6 +32,9 @@ pub enum ErrorCode {
     /// The system trash is unavailable (network drive, no trash on this volume…); `detail` says
     /// why. The UI then offers to delete permanently.
     TrashFailed,
+    /// The file changed since an operation on it was prepared (the preview of a replace in
+    /// files, issue #71); `subject` is its path.
+    ChangedOnDisk,
     /// Any other input / output failure.
     Io,
     /// Unexpected failure; `detail` says more.
@@ -75,6 +78,9 @@ pub enum ErrorCode {
     /// The browser of a debug session (Chrome, Edge) is not installed; `subject` is its name,
     /// `detail` where Baku looked.
     BrowserMissing,
+    /// A .NET Framework process cannot be debugged: netcoredbg only supports the CoreCLR
+    /// (issue #73); `subject` is the process.
+    NetfxNotDebuggable,
     // Log sources (issue #60).
     /// Loginu's .NET companion (`loginu-dotnet`) was not found; `subject` is the program.
     CompanionMissing,

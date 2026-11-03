@@ -18,6 +18,7 @@ pub mod status;
 pub mod watch;
 
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use git2::Repository;
 use serde::Serialize;
@@ -92,6 +93,52 @@ pub fn open(root: &Path) -> Result<Option<Repo>, Error> {
         workdir,
         prefix,
     }))
+}
+
+/// Repositories kept open, most recent last: libgit2 keeps the index in memory and reads it
+/// again only when it changed on disk, so the status of a batch or the gutter of a save does
+/// not pay for reading a large index each time (65 ms for 58 000 entries).
+type Cached = (PathBuf, Arc<Mutex<Repo>>);
+static OPEN: Mutex<Vec<Cached>> = Mutex::new(Vec::new());
+/// Repositories kept open at most (one per main tab, usually).
+const KEPT: usize = 8;
+
+/// Runs `work` on the repository of `root`, kept open between calls; `None` outside a
+/// repository. A failure drops the repository from the cache (deleted, moved).
+pub fn with_repo<T>(
+    root: &Path,
+    work: impl FnOnce(&Repo) -> Result<T, Error>,
+) -> Result<Option<T>, Error> {
+    let lock = |m: &Mutex<Vec<Cached>>| {
+        m.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|(path, _)| path == root)
+            .map(|(_, repo)| repo.clone())
+    };
+    let repo = match lock(&OPEN) {
+        Some(repo) => repo,
+        None => {
+            let Some(opened) = open(root)? else {
+                return Ok(None);
+            };
+            let repo = Arc::new(Mutex::new(opened));
+            let mut all = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+            all.retain(|(path, _)| path != root);
+            if all.len() >= KEPT {
+                all.remove(0);
+            }
+            all.push((root.to_path_buf(), repo.clone()));
+            repo
+        }
+    };
+    let result = work(&repo.lock().unwrap_or_else(|e| e.into_inner()));
+    if result.is_err() || !has_repository(root) {
+        OPEN.lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|(path, _)| path != root);
+    }
+    result.map(Some)
 }
 
 /// `root` relative to `workdir` with `/` separators (both canonicalised: symbolic links and

@@ -10,7 +10,7 @@ import { askConfirm } from '../lib/confirm';
 import { handOff } from '../lib/git/handoff';
 import type { FileBlame, LineChange } from '../lib/git/types';
 import { relativeTime } from '../lib/notifications';
-import { gitTab, openBlameView, useGit } from '../store/git';
+import { gitTab, openBlameView, setDocumentTextPort, useGit } from '../store/git';
 import { useSettings } from '../store/settings';
 import { notify } from '../store/toasts';
 import { monaco } from './monaco';
@@ -153,7 +153,8 @@ export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
     const end = model.getLineMaxColumn(line);
     annotation.set([
       {
-        range: new monaco.Range(line, end, line, end),
+        // The whole line: injected text is not drawn after an empty range.
+        range: new monaco.Range(line, 1, line, end),
         options: {
           after: { content: `${EM_SPACE}${text}`, inlineClassName: 'git-blame-inline' },
           hoverMessage: commit
@@ -378,6 +379,14 @@ function placeOf(editor: Editor) {
   const repo = model && repositoryOf(model);
   return repo && position ? { ...repo, model, line: position.lineNumber } : null;
 }
+
+// The text of an open document for the palette's blame view (store/git.ts).
+setDocumentTextPort(
+  (tabId, path) =>
+    monaco.editor
+      .getModel(monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` }))
+      ?.getValue() ?? undefined,
+);
 
 monaco.editor.addEditorAction({
   id: 'baku.git.showChange',

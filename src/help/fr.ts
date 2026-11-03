@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { fr as ai } from './ai';
+import { fr as groups } from './editorGroups';
 import { fr as integrations } from './integrations';
 import { fr as git } from './gitsune';
 import { fr as logs } from './logs';
@@ -250,9 +251,19 @@ export const fr: HelpContent = {
             '**Flèche droite** déplie un fichier, **flèche gauche** le replie ou remonte au fichier ; **Entrée** ouvre le résultat.',
           ],
         },
+        { type: 'h', text: 'Remplacer dans les fichiers' },
+        {
+          type: 'list',
+          items: [
+            '{key:replaceInFiles}, ou la flèche à gauche du champ, affiche le champ **Remplacer** ; **Entrée** ou le bouton **Remplacer tout…** ouvre l’aperçu.',
+            'Avec une expression régulière, `$1`, `$2`… reprennent les groupes, `$0` tout le texte trouvé, `\\n` fait un saut de ligne (celui du fichier).',
+            'L’aperçu montre chaque remplacement, fichier par fichier : décochez un fichier ou une seule occurrence pour la laisser.',
+            'Les fichiers ouverts sont modifiés dans l’éditeur (annulables, à enregistrer) ; les autres sont écrits sur le disque dans leur encodage et leurs fins de ligne, sauf s’ils ont changé depuis l’aperçu.',
+          ],
+        },
         {
           type: 'tip',
-          text: 'En attendant l’éditeur, ouvrir un résultat sélectionne son fichier dans l’[Explorateur](#explorer). Le remplacement dans les fichiers viendra ensuite.',
+          text: '**Annuler** dans la notification, ou **Annuler le dernier remplacement dans les fichiers** dans la palette, défait tout le remplacement, tant que les fichiers n’ont pas changé depuis.',
         },
       ],
     },
@@ -424,7 +435,7 @@ export const fr: HelpContent = {
             '**Enregistrer** : {key:save} ; un point sur l’onglet signale un fichier modifié.',
             '**Fermer** l’onglet : {key:closeTab}, la croix ou un clic du milieu ; Baku demande confirmation pour un fichier modifié.',
             '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer, copier le chemin.',
-            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, JSON, XML (projets), YAML, Markdown, SQL, PowerShell, shell, Dockerfile, fichiers .http.',
+            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
             'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
           ],
         },
@@ -440,7 +451,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Rechercher partout' },
         {
           type: 'p',
-          text: '**Rechercher partout** ({key:searchEverywhere}) trouve n’importe quoi dans l’espace de travail depuis un seul champ, comme dans Rider, dans ses onglets **Tout**, **Fichiers**, **Types**, **Symboles**, **Actions** et **Texte** ; **Tab** passe à l’onglet suivant.',
+          text: '**Rechercher partout** ({key:searchEverywhere}) trouve n’importe quoi dans l’espace de travail depuis un seul champ, comme dans Rider, dans ses onglets **Tout**, **Fichiers**, **Types**, **Symboles**, **Actions**, **Texte** et **Réglages** ; **Tab** passe à l’onglet suivant.',
         },
         {
           type: 'list',
@@ -712,7 +723,7 @@ export const fr: HelpContent = {
       summary:
         'Des terminaux dans le panneau du bas, avec le shell de votre choix : PowerShell, cmd, Git Bash, WSL, bash, zsh, fish.',
       keywords:
-        'terminal console shell invite de commandes powershell pwsh cmd git bash wsl ubuntu zsh fish copier coller lien',
+        'terminal console shell invite de commandes powershell pwsh cmd git bash wsl ubuntu zsh fish copier coller lien diviser rechercher lien fichier chemin ligne shell espace de travail',
       blocks: [
         {
           type: 'p',
@@ -736,12 +747,21 @@ export const fr: HelpContent = {
             'Le terminal reprend les couleurs de la palette choisie (ses 16 couleurs comprises) et la police du code de l’[apparence](#appearance).',
           ],
         },
+        { type: 'h', text: 'Diviser et rechercher' },
+        {
+          type: 'list',
+          items: [
+            '**Diviser** ({key:terminalSplit}, ou le bouton à côté du **+**) : un second terminal à côté de l’actif, même shell et même dossier, dans le même sous-onglet ; un clic dans un volet le rend actif.',
+            '**Rechercher** ({key:terminalFind} dans un terminal, ou la loupe) : cherche dans la sortie du terminal actif ; **Entrée** et **Maj+Entrée** passent à l’occurrence suivante et précédente, avec la casse ou une expression régulière ; **Échap** revient au terminal.',
+            '**Shell de cet espace de travail** : dans le menu de la flèche, un shell par défaut propre à l’espace de travail, prioritaire sur celui des réglages.',
+          ],
+        },
         { type: 'h', text: 'Copier, coller, liens' },
         {
           type: 'list',
           items: [
             'Sélectionner du texte le copie. {key:terminalCopy} copie aussi la sélection, {key:terminalPaste} colle ; Ctrl et la lettre restent au shell (interrompre, etc.).',
-            'Les adresses web sont cliquables et s’ouvrent dans le navigateur.',
+            'Les adresses web sont cliquables et s’ouvrent dans le navigateur. Les chemins de fichiers aussi (`src/app.ts:12:5`, `Program.cs(12,5)`, `in /w/Api/OrdersController.cs:line 42`) : un clic ouvre le fichier à cette ligne, relativement au dossier du terminal.',
             'Clic droit, ou Maj+F10 : copier, coller, tout sélectionner, effacer l’écran, fermer.',
           ],
         },
@@ -803,7 +823,7 @@ export const fr: HelpContent = {
       summary:
         'Générer, regénérer ou nettoyer la solution ou un projet avec le SDK .NET, et retrouver les erreurs dans la liste d’erreurs.',
       keywords:
-        'générer génération build rebuild regénérer clean nettoyer dotnet msbuild configuration debug release erreur erreurs avertissement liste d’erreurs projet solution sdk trier tri regrouper groupe colonne largeur',
+        'générer génération build rebuild regénérer clean nettoyer dotnet msbuild configuration debug release erreur erreurs avertissement liste d’erreurs projet solution sdk trier tri regrouper groupe colonne largeur décharger recharger projet bouton barre de titre',
       blocks: [
         {
           type: 'p',
@@ -814,7 +834,8 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Générer la solution** : {key:build}, ou la [palette de commandes](#commands), qui propose aussi **Regénérer**, **Nettoyer** et **Annuler la génération**.',
-            '**Un projet seul** : clic droit sur le projet dans l’[explorateur](#explorer) (ou sur la solution), puis Générer, Regénérer ou Nettoyer.',
+            '**Un projet seul** : clic droit sur le projet dans l’[explorateur](#explorer) (ou sur la solution), puis Générer, Regénérer ou Nettoyer. Le bouton **Générer** de la barre de titre génère le [projet de démarrage](#debug), sa flèche la solution.',
+            '**Décharger le projet** (clic droit sur un projet) : il est grisé dans l’explorateur, exclu des générations de la solution et du serveur de langage C#, et n’est plus un projet de démarrage ; **Recharger le projet** le rétablit. Gardé dans `.baku/projects.json`, jamais dans le `.sln`.',
             '**Configuration** : la liste de la barre d’état (`Debug|Any CPU`, `Release|Any CPU`…), propre à chaque onglet.',
             'Pendant la génération, la barre d’état montre sa progression ; à la fin, son résultat (erreurs, avertissements, durée). Un clic ouvre la liste d’erreurs.',
           ],
@@ -880,7 +901,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**L’exécution, les tests et le débogage** des programmes .NET Framework demandent toujours Windows, comme IIS Express et la publication.',
+            '**L’exécution et les tests** des programmes .NET Framework demandent toujours Windows, comme IIS Express et la publication. Leur **débogage** est impossible dans Baku : netcoredbg ne débogue que .NET (CoreCLR).',
             'Les vues Razor ne sont pas compilées (comme dans une génération Visual Studio par défaut) ; les modèles T4 et le code EDMX ne sont pas régénérés (les fichiers enregistrés dans le dépôt sont compilés). Un projet qui transforme ses modèles à la génération (`TransformOnBuild`) reçoit une note dans la liste d’erreurs (`BAKU006`).',
             'Ignorés, avec une note dans la liste d’erreurs : les projets de base de données SQL Server (SSDT, `.sqlproj`) et les projets C++, qui demandent Visual Studio.',
             'WPF et Windows Forms demandent le SDK .NET de Microsoft : celui de certaines distributions Linux (recompilé depuis les sources) n’a pas la prise en charge du bureau Windows, et ces projets sont ignorés avec un avertissement qui le dit. Sous macOS, c’est toujours le SDK de Microsoft (installateur, `dotnet-install`, Homebrew).',
@@ -907,7 +928,7 @@ export const fr: HelpContent = {
       summary:
         'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg (.NET) et vscode-js-debug (Node.js, Chrome, Edge) ; sessions composées.',
       keywords:
-        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings iis express web asp.net blazor worker utilisateur session démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect',
+        'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings iis express web asp.net blazor worker utilisateur session démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect exécuter sans débogage ctrl+f5 framework multi-ciblage paramètres des exceptions uniquement mon code jusqu’au curseur instruction suivante net framework',
       blocks: [
         {
           type: 'p',
@@ -918,10 +939,19 @@ export const fr: HelpContent = {
           type: 'steps',
           items: [
             'Choisissez le **projet de démarrage** dans la barre de titre (la première application par défaut, mémorisé par espace de travail) : exécutables console et bureau, projets **web** (ASP.NET Core MVC, Razor Pages, Blazor Server, Web API), services **worker**, projets de tests. S’il en a plusieurs, choisissez son **profil de lancement** (`Properties/launchSettings.json` : URL, variables d’environnement, arguments). Les profils **IIS Express** sont listés mais pas lancés : Baku exécute le projet lui-même (profils `Project`) ; un profil avec `launchBrowser` ouvre son `launchUrl` dans votre navigateur dès que le serveur répond.',
-            'Une application **ASP.NET** historique (.NET Framework, type de projet application web) est listée aussi, signalée : elle s’exécute dans IIS Express, qui exige Windows et que Baku ne lance pas encore. Déboguez-la en vous attachant à son processus.',
+            'Une application **ASP.NET** historique (.NET Framework, type de projet application web) est listée aussi, signalée : elle s’exécute dans IIS Express, qui exige Windows et que Baku ne lance pas encore. Elle ne peut pas non plus être déboguée en s’attachant : **netcoredbg ne débogue que .NET (CoreCLR)**, pas le .NET Framework ; déboguez-la avec Visual Studio, ou passez-la à .NET 8 ou plus récent.',
             '**Démarrer le débogage** : {key:debugStart} ou le bouton ▶. Baku génère d’abord le projet ([génération](#build)) ; si elle échoue, il propose de lancer la dernière version générée.',
             'Le programme démarre comme avec `dotnet run` : `applicationUrl` devient `ASPNETCORE_URLS`, le dossier du projet est le dossier de travail. Sa sortie s’affiche dans le canal **Débogage** du panneau Sortie.',
-            '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : un tableau des processus lancés (nom, PID, titre de la fenêtre ou ligne de commande, utilisateur, type, session) qui s’agrandit avec la fenêtre. **Mes processus** par défaut, ou **Tous les processus** ; les processus .NET et Node.js seulement, ou tous ; tapez pour filtrer, cliquez sur un en-tête pour trier, faites glisser un séparateur pour redimensionner. **Entrée** ou un double clic attache netcoredbg (.NET) ou js-debug (Node.js) ; l’arrêt du débogage le détache sans terminer le processus.',
+            '**Attacher à un processus** (bouton de la barre de titre, ou la palette) : un tableau des processus lancés (nom, PID, titre de la fenêtre ou ligne de commande, utilisateur, type, session) qui s’agrandit avec la fenêtre. **Mes processus** par défaut, ou **Tous les processus** ; les processus .NET et Node.js seulement, ou tous ; tapez pour filtrer, cliquez sur un en-tête pour trier, faites glisser un séparateur pour redimensionner. **Entrée** ou un double clic attache netcoredbg (.NET) ou js-debug (Node.js) ; l’arrêt du débogage le détache sans terminer le processus. Un processus **.NET Framework** (Windows) est signalé comme tel mais ne peut pas être attaché : netcoredbg ne débogue que le CoreCLR.',
+          ],
+        },
+        { type: 'h', text: 'Générer et exécuter' },
+        {
+          type: 'list',
+          items: [
+            '**Générer** (marteau à côté du projet de démarrage) : génère le projet de démarrage ; sa flèche génère, regénère ou nettoie le projet ou toute la solution ({key:build}).',
+            '**Exécuter sans débogage** ({key:runWithoutDebugging}, ou ▷) : génère, puis démarre ce que {key:debugStart} déboguerait, sans le débogueur : le projet de démarrage avec son profil de lancement (URL, variables, `launchBrowser`), ou chaque membre d’une configuration composée (une configuration de navigateur ouvre sa page dans votre navigateur). Chaque programme a son canal dans le panneau Sortie ; le bouton ■ à côté les arrête tous, avec tous les processus qu’ils ont lancés.',
+            '**Framework cible** : quand le projet de démarrage en cible plusieurs (`<TargetFrameworks>net9.0;net8.0</TargetFrameworks>`), une liste à côté du profil choisit celui qui est généré (`dotnet build -f`), exécuté et débogué.',
           ],
         },
         { type: 'h', text: 'Node.js, le navigateur et les sessions composées' },
@@ -941,7 +971,7 @@ export const fr: HelpContent = {
         { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
         {
           type: 'tip',
-          text: 'Le fichier `.baku/launch.json` est fait pour être validé : toute l’équipe a les mêmes configurations. Exceptions : **levées** arrête sur chaque exception, **non gérées** sur celles que votre code n’intercepte pas (non interceptées en JavaScript).',
+          text: 'Le fichier `.baku/launch.json` est fait pour être validé : toute l’équipe a les mêmes configurations. Exceptions : voir **Paramètres des exceptions** plus bas.',
         },
         { type: 'h', text: 'Points d’arrêt' },
         {
@@ -949,7 +979,7 @@ export const fr: HelpContent = {
           items: [
             '**Clic** dans la marge à gauche des numéros de ligne, ou {key:toggleBreakpoint} dans l’éditeur : ajoute ou retire un point d’arrêt. Un clic droit dans la marge ouvre son menu ; **Maj + clic** ouvre ses réglages.',
             '**Conditionnel** : une expression C# (`order.Total > 100`) ; **nombre de passages** : égal à, au moins, multiple de ; **point de journalisation** : un message écrit dans la console de débogage sans arrêter, `{expression}` remplacée par sa valeur.',
-            'Le panneau **Points d’arrêt** les liste, avec les **points d’arrêt de fonction** (`Espace.Classe.Méthode`) et les **exceptions** : levées, ou non gérées par votre code. **Espace** active ou désactive, **Entrée** modifie, **Suppr** supprime.',
+            'Le panneau **Points d’arrêt** les liste, avec les **points d’arrêt de fonction** (`Espace.Classe.Méthode`) et le bouton **Paramètres des exceptions…**. **Espace** active ou désactive, **Entrée** modifie, **Suppr** supprime.',
             'Un point d’arrêt creux n’est pas encore lié (pas de code à cette ligne, ou module non chargé). Les points d’arrêt suivent les modifications du fichier et sont gardés par Baku pour chaque espace de travail.',
           ],
         },
@@ -962,6 +992,8 @@ export const fr: HelpContent = {
             ['Pas à pas principal', '{key:stepOver}'],
             ['Pas à pas détaillé', '{key:stepInto}'],
             ['Pas à pas sortant', '{key:stepOut}'],
+            ['Exécuter jusqu’au curseur', '{key:runToCursor}'],
+            ['Définir l’instruction suivante', '{key:setNextStatement}'],
             ['Interrompre un programme en cours', '{key:debugPause}'],
             ['Redémarrer', '{key:debugRestart}'],
             ['Arrêter le débogage', '{key:debugStop}'],
@@ -974,6 +1006,17 @@ export const fr: HelpContent = {
             '**Pile des appels** : le thread arrêté (la liste en change), ses cadres ; le code du framework est regroupé en **[Code externe]**. Un clic sur un cadre ouvre sa ligne ; les variables suivent.',
             '**Variables** : les variables locales du cadre, développées à la demande ; une valeur changée depuis l’arrêt précédent est en rouge. Clic droit : copier, ou ajouter aux espions.',
             '**Espion** : des expressions réévaluées à chaque arrêt. **Console de débogage** : évaluez une expression dans le cadre sélectionné (**↑** / **↓** rappellent les précédentes).',
+          ],
+        },
+        { type: 'h', text: 'Exceptions, Uniquement mon code, jusqu’au curseur' },
+        {
+          type: 'list',
+          items: [
+            '**Paramètres des exceptions** (panneau Points d’arrêt, ou la palette) : les types d’exception .NET courants par espace de noms, cochés pour **arrêter à la levée** (un espace de noms ou toute la liste d’un coup), une recherche, et vos propres types (`Contoso.Shop.OrderRejectedException`). **Non gérées par mon code** arrête là où votre code n’intercepte pas une exception. Pour JavaScript : exceptions **interceptées** et **non interceptées**, avec une condition facultative (`error.name == "HttpError"`). Gardés par espace de travail, appliqués aussitôt aux sessions en cours.',
+            'Un type est comparé par son nom exact : cocher `System.Exception` n’arrête pas sur les exceptions qui en dérivent.',
+            '**Uniquement mon code** (le bouton en forme de personne de la barre de titre, ou Réglages › Général) : le pas à pas ignore le code du framework et de `node_modules`. Aucun des deux débogueurs ne le change en cours de route : une session lancée redémarre.',
+            '**Exécuter jusqu’au curseur** ({key:runToCursor}, ou le clic droit de l’éditeur) : continue jusqu’à la ligne du curseur (le débogage démarre d’abord si rien ne tourne), par un point d’arrêt temporaire ; un autre point d’arrêt rencontré avant arrête là.',
+            '**Définir l’instruction suivante** ({key:setNextStatement}) demande un débogueur qui le permet : ni netcoredbg ni js-debug ne le font aujourd’hui, Baku dit donc pourquoi au lieu de la déplacer.',
           ],
         },
         {
@@ -1069,6 +1112,7 @@ export const fr: HelpContent = {
     },
     integrations,
     git,
+    groups,
     patterns,
     whitespace,
     notifications,

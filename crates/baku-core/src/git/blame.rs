@@ -12,7 +12,7 @@ use std::path::Path;
 use git2::{BlameOptions, Oid};
 use serde::Serialize;
 
-use super::{git_error, open};
+use super::{git_error, with_repo, Repo};
 use crate::Error;
 
 /// Beyond, no blame (a generated or data file): too long to compute and to show.
@@ -70,21 +70,25 @@ pub fn blame(root: &Path, path: &str, content: &str) -> Result<FileBlame, Error>
     if line_count > MAX_LINES {
         return Ok(unavailable);
     }
-    let Some(repo) = open(root)? else {
-        return Ok(unavailable);
-    };
+    Ok(with_repo(root, |repo| blame_of(repo, path, content, line_count))?.unwrap_or(unavailable))
+}
+
+fn blame_of(repo: &Repo, path: &str, content: &str, line_count: usize) -> Result<FileBlame, Error> {
     let r = &repo.repo;
     let repo_path = repo.repo_path(path);
-    if r.status_should_ignore(Path::new(&repo_path))
-        .unwrap_or(false)
-    {
-        return Ok(unavailable);
-    }
     let mut out = FileBlame::default();
     let mut options = BlameOptions::new();
-    // A file never committed (new, or a repository without commits): everything is to come.
+    // A file never committed (new, or a repository without commits): everything is to come,
+    // unless it is ignored (asked only then: it reads the index).
     let file_blame = match r.blame_file(Path::new(&repo_path), Some(&mut options)) {
         Ok(blame) => blame,
+        Err(_)
+            if r.status_should_ignore(Path::new(&repo_path))
+                .unwrap_or(false) =>
+        {
+            out.unavailable = true;
+            return Ok(out);
+        }
         Err(_) => {
             if line_count > 0 {
                 out.hunks.push(BlameHunk {

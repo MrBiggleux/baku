@@ -44,6 +44,24 @@ export const NETFX_BUILDS: readonly NetfxBuild[] = [
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
+/** Minimap of the editor (issue #71): shown, its side, its size (Monaco's `minimap.size`). */
+export interface MinimapSettings {
+  enabled: boolean;
+  side: 'right' | 'left';
+  size: 'proportional' | 'fill' | 'fit';
+}
+export const MINIMAP_SIZES: readonly MinimapSettings['size'][] = ['proportional', 'fill', 'fit'];
+const DEFAULT_MINIMAP: MinimapSettings = { enabled: true, side: 'right', size: 'proportional' };
+
+/** A saved minimap setting repaired (hand-edited, older version). */
+const validMinimap = (value: Partial<MinimapSettings> | undefined): MinimapSettings => ({
+  enabled: typeof value?.enabled === 'boolean' ? value.enabled : DEFAULT_MINIMAP.enabled,
+  side: value?.side === 'left' ? 'left' : 'right',
+  size: MINIMAP_SIZES.includes(value?.size as MinimapSettings['size'])
+    ? (value!.size as MinimapSettings['size'])
+    : 'proportional',
+});
+
 /** Fonts of the code (editor, terminal, diffs). */
 export const CODE_FONTS = {
   system: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
@@ -97,6 +115,11 @@ export interface SettingsState {
    * (`auto`), the compile check (.NET SDK alone, outputs in Baku's cache), or `dotnet build`.
    */
   netfxBuild: NetfxBuild;
+  /**
+   * Debugging (issue #73): only the user's code is stepped into, and exceptions break where it
+   * does not handle them (netcoredbg `justMyCode`, js-debug's `skipFiles` of `node_modules`).
+   */
+  justMyCode: boolean;
   /** Error List (issue #40): column sorted and its direction. */
   errorListSort: ErrorListSort;
   /** Error List: grouping of the diagnostics. */
@@ -130,6 +153,10 @@ export interface SettingsState {
   /** Git (issue #75): lines changed against HEAD in the gutter; blame of the cursor's line. */
   gitGutter: boolean;
   gitBlameLine: boolean;
+  /** Minimap of the editor (issue #71). */
+  minimap: MinimapSettings;
+  /** Open editors of each workspace reopened with it (issue #71). */
+  restoreEditors: boolean;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -155,6 +182,7 @@ export const useSettings = create<SettingsState>()(
       fileNesting: true,
       defaultShell: '',
       netfxBuild: 'auto',
+      justMyCode: true,
       errorListSort: DEFAULT_SORT,
       errorListGroup: 'none',
       errorListColumns: DEFAULT_COLUMNS,
@@ -172,6 +200,8 @@ export const useSettings = create<SettingsState>()(
       outlineSort: 'position',
       gitGutter: true,
       gitBlameLine: false,
+      minimap: DEFAULT_MINIMAP,
+      restoreEditors: true,
       set: (patch) => set(patch),
     }),
     {
@@ -201,6 +231,7 @@ export const useSettings = create<SettingsState>()(
           indentation: validIndent(state.indentation),
           indentOverrides: validIndentOverrides(state.indentOverrides),
           outlineSort: OUTLINE_SORTS.includes(state.outlineSort) ? state.outlineSort : 'position',
+          minimap: validMinimap(state.minimap),
         };
       },
     },

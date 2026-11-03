@@ -7,7 +7,7 @@ import { isEngineError, t } from '../i18n';
 import { backend } from '../lib/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
 import { joinPath } from '../lib/tasks';
-import type { BuildAction, ExitInfo, Workspace } from '../lib/types';
+import type { BuildAction, BuildOptions, ExitInfo, Workspace } from '../lib/types';
 import { compileCheckFor, localizeNote } from './compileCheck';
 import { useDotnet } from './dotnet';
 import { useLayout } from './layout';
@@ -60,9 +60,16 @@ interface BuildState {
   setConfiguration(tabId: string, configuration: string): void;
   /**
    * Builds the workspace of a tab (its solution or project), or one of its projects (`project`:
-   * path relative to the root). One build at a time per tab.
+   * path relative to the root; `options.framework`: one framework of a multi-targeted project,
+   * issue #73). One build at a time per tab. Projects unloaded in the explorer are left out of
+   * a solution's build by the engine.
    */
-  build(tabId: string, action: BuildAction, project?: string): Promise<void>;
+  build(
+    tabId: string,
+    action: BuildAction,
+    project?: string,
+    options?: BuildOptions,
+  ): Promise<void>;
   cancel(tabId: string): void;
 }
 
@@ -78,7 +85,7 @@ export const useBuild = create<BuildState>()((set, get) => {
   return {
     tabs: {},
     setConfiguration: (tabId, configuration) => update(tabId, () => ({ configuration })),
-    async build(tabId, action, project) {
+    async build(tabId, action, project, options) {
       const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
       if (!workspace || !isBuildable(workspace)) {
         notify.info(t('build.noTarget'));
@@ -161,6 +168,7 @@ export const useBuild = create<BuildState>()((set, get) => {
             action,
             configuration,
             useSettings.getState().netfxBuild,
+            options,
           ),
         onEntries(entries) {
           const found: Diagnostic[] = [];

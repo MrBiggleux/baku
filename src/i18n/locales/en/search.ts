@@ -26,6 +26,27 @@ export const search: Messages['search'] = {
   expandAll: 'Expand all',
   resultsLabel: 'Search results',
   location: 'Line {line}, column {column}',
+  /** Replace in files (issue #71). */
+  replace: {
+    field: 'Replace with',
+    placeholder: 'Replace',
+    toggle: 'Show the replacement',
+    regexHint: 'Groups: $1, $2…, $0 for the whole match; \\n for a line break',
+    preview: 'Replace all…',
+    previewTip: 'See the replacements, file by file, before applying them',
+    title: 'Replace “{query}” with “{replace}”',
+    nothing: 'Nothing to replace: run the search again.',
+    failed: 'Cannot prepare the replacements',
+    undo: 'Undo',
+    undone: 'Replace undone',
+    undoFailed: {
+      one: '{count} file changed since was not restored',
+      other: '{count} files changed since were not restored',
+    },
+    undoCommand: 'Undo the last replace in files',
+    command: 'Replace in files',
+    group: 'Search',
+  },
   everywhere: {
     title: 'Search everywhere',
     tabs: {
@@ -35,6 +56,7 @@ export const search: Messages['search'] = {
       symbols: 'Symbols',
       actions: 'Actions',
       text: 'Text',
+      settings: 'Settings',
     },
     placeholders: {
       all: 'Files, types, symbols and actions…',
@@ -43,6 +65,7 @@ export const search: Messages['search'] = {
       symbols: 'Search for a symbol…',
       actions: 'Search for an action…',
       text: 'Search for text in the files…',
+      settings: 'Search for a setting…',
     },
     recent: 'Recent',
     type: 'Type to search.',

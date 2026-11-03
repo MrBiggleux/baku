@@ -26,6 +26,27 @@ export const search = {
   expandAll: 'Tout déplier',
   resultsLabel: 'Résultats de la recherche',
   location: 'Ligne {line}, colonne {column}',
+  /** Replace in files (issue #71). */
+  replace: {
+    field: 'Remplacer par',
+    placeholder: 'Remplacer',
+    toggle: 'Afficher le remplacement',
+    regexHint: 'Groupes : $1, $2…, $0 pour tout le texte trouvé ; \\n pour un saut de ligne',
+    preview: 'Remplacer tout…',
+    previewTip: 'Voir les remplacements, fichier par fichier, avant de les appliquer',
+    title: 'Remplacer « {query} » par « {replace} »',
+    nothing: 'Rien à remplacer : relancez la recherche.',
+    failed: 'Impossible de préparer les remplacements',
+    undo: 'Annuler',
+    undone: 'Remplacement annulé',
+    undoFailed: {
+      one: '{count} fichier modifié depuis n’a pas été restauré',
+      other: '{count} fichiers modifiés depuis n’ont pas été restaurés',
+    },
+    undoCommand: 'Annuler le dernier remplacement dans les fichiers',
+    command: 'Remplacer dans les fichiers',
+    group: 'Recherche',
+  },
   /** Search everywhere (issue #50). */
   everywhere: {
     title: 'Rechercher partout',
@@ -36,6 +57,7 @@ export const search = {
       symbols: 'Symboles',
       actions: 'Actions',
       text: 'Texte',
+      settings: 'Réglages',
     },
     placeholders: {
       all: 'Fichiers, types, symboles et actions…',
@@ -44,6 +66,7 @@ export const search = {
       symbols: 'Rechercher un symbole…',
       actions: 'Rechercher une action…',
       text: 'Rechercher du texte dans les fichiers…',
+      settings: 'Rechercher un réglage…',
     },
     recent: 'Récents',
     type: 'Tapez pour rechercher.',

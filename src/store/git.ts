@@ -71,6 +71,16 @@ export async function openBlameView(tabId: string, path: string, line: number, t
 
 export const closeBlameView = () => useGit.setState({ blameView: null });
 
+/**
+ * Text of an open document, given by the editor once loaded (src/editor/git.ts): the palette
+ * reaches it without importing the editor, which would pull Monaco into the start-up chunk.
+ */
+let textPort: ((tabId: string, path: string) => string | undefined) | null = null;
+export const setDocumentTextPort = (port: typeof textPort) => {
+  textPort = port;
+};
+export const documentTextOf = (tabId: string, path: string) => textPort?.(tabId, path);
+
 /** Status entries of each tab, kept out of the store (only the decorations are rendered). */
 const entries = new Map<string, Map<string, GitStatusEntry>>();
 /** Paths waiting for the next batch, by tab (`null`: the whole status). */

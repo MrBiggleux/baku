@@ -5,6 +5,8 @@ import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import type {
   AppInfo,
+  FileReplacements,
+  ReplaceApplied,
   CompileCheck,
   CustomTask,
   DapBreakpoint,
@@ -113,6 +115,11 @@ export const tauriBackend: Backend = {
   // Permission `opener:allow-open-url` (http, https, mailto: capabilities/default.json).
   openUrl: (url) => openUrl(url),
   startSearch,
+  // Replace in files (`search.rs`, issue #71).
+  previewReplace: (root, options, replacement, files) =>
+    invoke<FileReplacements[]>('search_replace_preview', { root, options, replacement, files }),
+  applyReplace: (root, path, digest, edits) =>
+    invoke<ReplaceApplied>('search_replace_apply', { root, path, digest, edits }),
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
   writeFile: (root, path, text, encoding) =>
     invoke<void>('files_write', { root, path, text, encoding: encoding ?? null }),
@@ -242,13 +249,14 @@ export const tauriBackend: Backend = {
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
-  dotnetBuild: (tabId, target, action, configuration, netfx) =>
+  dotnetBuild: (tabId, target, action, configuration, netfx, options) =>
     invoke<string>('dotnet_build', {
       tabId,
       target,
       action,
       configuration: configuration ?? null,
       netfx: netfx ?? null,
+      options: options ?? null,
     }),
   dotnetCompileCheck: (target, netfx) =>
     invoke<CompileCheck | null>('dotnet_compile_check', { target, netfx: netfx ?? null }),

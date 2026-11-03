@@ -18,7 +18,83 @@ pub enum ProcessKind {
     Dotnet,
     /// Node.js: js-debug.
     Node,
+    /// A .NET Framework process (Windows: `clr.dll` loaded, no `coreclr.dll`, issue #73):
+    /// netcoredbg only debugs the CoreCLR, so it is listed but cannot be attached.
+    Netfx,
     Other,
+}
+
+/// Runtime a process loaded, read from its modules (`coreclr.dll`, `clr.dll`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Runtime {
+    CoreClr,
+    /// .NET Framework 4.x (`clr.dll`) or 2.0 to 3.5 (`mscorwks.dll`).
+    Framework,
+}
+
+/// The .NET runtime of a process from the names of its modules; the CoreCLR wins when both
+/// are loaded (a host may load the two).
+pub fn runtime_of_modules<'a>(modules: impl IntoIterator<Item = &'a str>) -> Option<Runtime> {
+    let mut framework = false;
+    for module in modules {
+        let name = module.rsplit(['/', '\\']).next().unwrap_or(module);
+        if name.eq_ignore_ascii_case("coreclr.dll")
+            || name == "libcoreclr.so"
+            || name == "libcoreclr.dylib"
+        {
+            return Some(Runtime::CoreClr);
+        }
+        if name.eq_ignore_ascii_case("clr.dll") || name.eq_ignore_ascii_case("mscorwks.dll") {
+            framework = true;
+        }
+    }
+    framework.then_some(Runtime::Framework)
+}
+
+/// The .NET runtime a process loaded (Windows: a snapshot of its modules); `None` when it has
+/// none, or when it cannot be read (another user's process, another system).
+pub fn runtime_of(pid: u32) -> Option<Runtime> {
+    #[cfg(windows)]
+    {
+        runtime_of_modules(modules::names(pid)?.iter().map(String::as_str))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
+/// Module names of a process (Windows, Tool Help snapshot); `None` when it cannot be opened.
+#[cfg(windows)]
+mod modules {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Module32FirstW, Module32NextW, MODULEENTRY32W, TH32CS_SNAPMODULE,
+        TH32CS_SNAPMODULE32,
+    };
+
+    pub fn names(pid: u32) -> Option<Vec<String>> {
+        // SAFETY: a snapshot handle closed below; `entry` is sized as the API asks.
+        unsafe {
+            let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
+            if snapshot == INVALID_HANDLE_VALUE {
+                return None;
+            }
+            let mut entry: MODULEENTRY32W = std::mem::zeroed();
+            entry.dwSize = std::mem::size_of::<MODULEENTRY32W>() as u32;
+            let mut names = Vec::new();
+            let mut more = Module32FirstW(snapshot, &mut entry) != 0;
+            while more {
+                let module = &entry.szModule;
+                let len = module.iter().position(|&c| c == 0).unwrap_or(module.len());
+                names.push(String::from_utf16_lossy(&module[..len]));
+                more = Module32NextW(snapshot, &mut entry) != 0;
+            }
+            CloseHandle(snapshot);
+            Some(names)
+        }
+    }
 }
 
 /// A process the debugger can attach to.
@@ -305,6 +381,15 @@ fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
             info.mine = own.as_deref() == Some(user.as_str());
             info.user = user;
         }
+        // The user's own executables: their modules tell a .NET one (an apphost) from a .NET
+        // Framework one (issue #73). Another user's process cannot be read without elevation.
+        if info.mine && info.kind == ProcessKind::Other {
+            info.kind = match runtime_of(info.pid) {
+                Some(Runtime::CoreClr) => ProcessKind::Dotnet,
+                Some(Runtime::Framework) => ProcessKind::Netfx,
+                None => ProcessKind::Other,
+            };
+        }
     }
     Ok(list)
 }
@@ -440,6 +525,27 @@ fn platform_list() -> Result<Vec<ProcessInfo>, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tells_the_core_clr_from_the_framework() {
+        assert_eq!(
+            runtime_of_modules(["App.exe", "ntdll.dll", "clr.dll", "mscoree.dll"]),
+            Some(Runtime::Framework)
+        );
+        assert_eq!(
+            runtime_of_modules(["w3wp.exe", "MSCORWKS.DLL"]),
+            Some(Runtime::Framework)
+        );
+        assert_eq!(
+            runtime_of_modules(["Api.exe", "hostfxr.dll", "clr.dll", "coreclr.dll"]),
+            Some(Runtime::CoreClr)
+        );
+        assert_eq!(
+            runtime_of_modules(["/usr/share/dotnet/shared/x/8.0.0/libcoreclr.so"]),
+            Some(Runtime::CoreClr)
+        );
+        assert_eq!(runtime_of_modules(["notepad.exe", "kernel32.dll"]), None);
+    }
 
     #[test]
     fn recognises_dotnet_and_node_processes() {

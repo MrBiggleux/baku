@@ -3,7 +3,7 @@
 // breakpoints, and where the program stops on exceptions (thrown, not handled by the user's
 // code). A click opens the line; Enter or a double click edits; Space enables / disables;
 // Delete removes.
-import { CircleDot, Diamond, SquareFunction, Pencil, Plus, X } from 'lucide-react';
+import { CircleDot, Diamond, SquareFunction, Pencil, Plus, ShieldAlert, X } from 'lucide-react';
 import { memo, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import { shortcutText } from '../../lib/shortcuts';
@@ -142,14 +142,15 @@ export function BreakpointsPanel() {
   return (
     <div className="debug-panel">
       <div className="debug-panel-toolbar">
-        <label className="debug-check">
-          <input
-            type="checkbox"
-            checked={exceptions.thrown}
-            onChange={(e) => store.setExceptions(workspace, { thrown: e.target.checked })}
-          />
-          {t('debug.exceptions.thrown')}
-        </label>
+        {/* Per type, and JavaScript's (issue #73): the "Exception Settings" window. */}
+        <button
+          type="button"
+          className="btn small ghost"
+          onClick={() => store.editExceptions(workspace)}
+        >
+          <ShieldAlert size={13} />
+          {t('debug.exceptions.open')}
+        </button>
         <label className="debug-check">
           <input
             type="checkbox"

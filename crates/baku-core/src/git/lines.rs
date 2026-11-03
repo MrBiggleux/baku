@@ -7,7 +7,7 @@ use std::path::Path;
 use git2::{DiffOptions, Patch};
 use serde::Serialize;
 
-use super::{git_error, open};
+use super::{git_error, with_repo, Repo};
 use crate::Error;
 
 /// Beyond this size (the document or its HEAD version), no gutter: a generated or data file.
@@ -43,16 +43,12 @@ pub fn line_changes(root: &Path, path: &str, content: &str) -> Result<Vec<LineCh
     if content.len() > MAX_BYTES {
         return Ok(Vec::new());
     }
-    let Some(repo) = open(root)? else {
-        return Ok(Vec::new());
-    };
+    Ok(with_repo(root, |repo| changes_of(repo, path, content))?.unwrap_or_default())
+}
+
+fn changes_of(repo: &Repo, path: &str, content: &str) -> Result<Vec<LineChange>, Error> {
     let r = &repo.repo;
     let repo_path = repo.repo_path(path);
-    if r.status_should_ignore(Path::new(&repo_path))
-        .unwrap_or(false)
-    {
-        return Ok(Vec::new());
-    }
     let blob = r
         .head()
         .ok()
@@ -60,6 +56,12 @@ pub fn line_changes(root: &Path, path: &str, content: &str) -> Result<Vec<LineCh
         .and_then(|tree| tree.get_path(Path::new(&repo_path)).ok())
         .and_then(|entry| r.find_blob(entry.id()).ok());
     let Some(blob) = blob else {
+        // Not in HEAD: new, unless ignored (asked only then: it reads the index).
+        if r.status_should_ignore(Path::new(&repo_path))
+            .unwrap_or(false)
+        {
+            return Ok(Vec::new());
+        }
         let lines = content.lines().count();
         return Ok(if lines == 0 {
             Vec::new()
