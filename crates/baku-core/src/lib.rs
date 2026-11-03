@@ -15,6 +15,8 @@ pub mod process;
 pub mod search;
 pub mod shells;
 pub mod tasks;
+// Unit tests of the workspace: discovery, run commands, reports (issue #45).
+pub mod testing;
 pub mod tools;
 pub mod watch;
 pub mod workspace;

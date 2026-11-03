@@ -8,6 +8,7 @@ mod lsp;
 mod process;
 mod search;
 mod terminal;
+mod testing;
 mod updater;
 mod watch;
 
@@ -50,6 +51,8 @@ pub fn run() {
         .manage(lsp::LanguageServers::default())
         // Debug sessions, one per run and main tab (debug.rs).
         .manage(debug::Debuggers::default())
+        // Unit tests: caches of the scanned sources and listings (testing.rs, issue #45).
+        .manage(testing::Tests::default())
         .setup(|app| {
             log::info!("Baku {} started", app.package_info().version);
             // Tasks and builds: running processes, by id (process.rs).
@@ -131,7 +134,12 @@ pub fn run() {
             debug::debug_cancel,
             debug::debug_set_breakpoints,
             debug::debug_launch_profiles,
-            debug::debug_processes
+            debug::debug_processes,
+            // Unit tests (testing.rs, issue #45).
+            testing::tests_discover,
+            testing::tests_list,
+            testing::tests_command,
+            testing::tests_results
         ])
         .build(tauri::generate_context!())
         .expect("error while building Baku")
