@@ -3,6 +3,7 @@
 // (Dependencies node of the projects). Pure functions, tested; the panel
 // (components/explorer/) renders the rows in a virtualised list.
 import { attachedRoot } from './locations';
+import type { NestFolder } from './nesting';
 import type { EvaluatedProject, FileEntry, ProjectKind, SolutionNode, Workspace } from './types';
 
 export type ExplorerView = 'solution' | 'files';
@@ -58,6 +59,8 @@ export interface ExplorerRow {
   group?: DependencyGroup;
   /** Absolute path of a `root` or `attached` row (its tooltip). */
   absolute?: string;
+  /** File nested under another one (issue #61): the path of its parent file. */
+  nestedIn?: string;
   /**
    * Solution view (issue #34): the solution folder path of a `solution-folder` row
    * (`/src/Shared/`), or the folder holding a project or a solution item ('' = the root).
@@ -212,13 +215,18 @@ function dependencyRows(
   }
 }
 
-/** Rows of the files of a directory (and of its expanded sub-directories), depth first. */
+/**
+ * Rows of the files of a directory (and of its expanded sub-directories), depth first. With
+ * `nest` (issue #61), a file with nested files is expandable (`f:<path>`), its children follow
+ * it one level deeper, in the order of the listing, and are not listed at their own place.
+ */
 function fileRows(
   dir: string,
   depth: number,
   dirs: DirListings,
   expanded: ReadonlySet<string>,
   out: ExplorerRow[],
+  nest?: NestFolder | null,
 ) {
   const listing = dirs[dir];
   if (listing === undefined) return;
@@ -233,21 +241,33 @@ function fileRows(
     });
     return;
   }
-  for (const entry of listing) {
+  const nesting = nest?.(dir, listing) ?? null;
+  const byPath = nesting ? new Map(listing.map((e) => [e.path, e])) : null;
+  const push = (entry: FileEntry, level: number, parent?: string) => {
     const key = `${entry.isDir ? 'd' : 'f'}:${entry.path}`;
-    const open = entry.isDir && expanded.has(key);
+    const children = nesting?.children.get(entry.path);
+    const expandable = entry.isDir || !!children;
+    const open = expandable && expanded.has(key);
     out.push({
       key,
       kind: entry.isDir ? 'folder' : 'file',
       label: entry.name,
-      depth,
-      expandable: entry.isDir,
+      depth: level,
+      expandable,
       expanded: open,
       path: entry.path,
       ignored: entry.ignored,
+      nestedIn: parent,
     });
-    if (open) fileRows(entry.path, depth + 1, dirs, expanded, out);
-  }
+    if (!open) return;
+    if (entry.isDir) fileRows(entry.path, level + 1, dirs, expanded, out, nest);
+    else
+      for (const child of children ?? []) {
+        const childEntry = byPath?.get(child);
+        if (childEntry) push(childEntry, level + 1, entry.path);
+      }
+  };
+  for (const entry of listing) if (!nesting?.parents.has(entry.path)) push(entry, depth);
 }
 
 function solutionRows(
@@ -258,6 +278,7 @@ function solutionRows(
   expanded: ReadonlySet<string>,
   out: ExplorerRow[],
   deps: DependencyInfo | undefined,
+  nest: NestFolder | null | undefined,
 ) {
   for (const node of nodes) {
     if (node.type === 'folder') {
@@ -273,7 +294,16 @@ function solutionRows(
         solutionFolder: `${parent}/${node.name}/`,
       });
       if (open)
-        solutionRows(node.children, depth + 1, `${parent}/${node.name}`, dirs, expanded, out, deps);
+        solutionRows(
+          node.children,
+          depth + 1,
+          `${parent}/${node.name}`,
+          dirs,
+          expanded,
+          out,
+          deps,
+          nest,
+        );
     } else if (node.type === 'project') {
       const key = `p:${node.path}`;
       const open = expanded.has(key);
@@ -295,7 +325,7 @@ function solutionRows(
         if (deps && isEvaluable(node.kind))
           dependencyRows(node.path, depth + 1, deps, expanded, out);
         const before = out.length;
-        fileRows(dirOf(node.path), depth + 1, dirs, expanded, out);
+        fileRows(dirOf(node.path), depth + 1, dirs, expanded, out, nest);
         const own = out.findIndex((r, i) => i >= before && r.path === node.path);
         if (own >= 0) out.splice(own, 1);
       }
@@ -357,12 +387,13 @@ export function explorerRows(
   expanded: ReadonlySet<string>,
   deps?: DependencyInfo,
   sort: SolutionSort = 'name',
+  nest?: NestFolder | null,
 ): ExplorerRow[] {
   const out: ExplorerRow[] = [];
   const attached = workspace.attached ?? [];
   if (view === 'files' || workspace.kind === 'folder') {
     if (!attached.length) {
-      fileRows('', 0, dirs, expanded, out);
+      fileRows('', 0, dirs, expanded, out, nest);
       return out;
     }
     // One root per folder, the workspace folder first (as VS Code's multi-root workspaces).
@@ -377,8 +408,8 @@ export function explorerRows(
       path: '',
       absolute: workspace.root,
     });
-    if (open) fileRows('', 1, dirs, expanded, out);
-    attachedRows(workspace, 0, dirs, expanded, out);
+    if (open) fileRows('', 1, dirs, expanded, out, nest);
+    attachedRows(workspace, 0, dirs, expanded, out, nest);
     return out;
   }
   const open = expanded.has('sln:');
@@ -394,9 +425,9 @@ export function explorerRows(
   if (open) {
     const nodes =
       sort === 'name' ? sortSolutionNodes(workspace.solution.nodes) : workspace.solution.nodes;
-    solutionRows(nodes, 1, '', dirs, expanded, out, deps);
+    solutionRows(nodes, 1, '', dirs, expanded, out, deps, nest);
     // Attached folders come after what the solution file holds, as in Rider.
-    attachedRows(workspace, 1, dirs, expanded, out);
+    attachedRows(workspace, 1, dirs, expanded, out, nest);
   }
   return out;
 }
@@ -408,6 +439,7 @@ function attachedRows(
   dirs: DirListings,
   expanded: ReadonlySet<string>,
   out: ExplorerRow[],
+  nest: NestFolder | null | undefined,
 ) {
   for (const folder of workspace.attached ?? []) {
     const path = attachedRoot(folder.id);
@@ -423,7 +455,7 @@ function attachedRows(
       path,
       absolute: folder.path,
     });
-    if (open) fileRows(path, depth + 1, dirs, expanded, out);
+    if (open) fileRows(path, depth + 1, dirs, expanded, out, nest);
   }
 }
 

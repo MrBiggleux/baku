@@ -108,7 +108,7 @@ internal static class MsBuildEvaluator
                 LoadSettings = LoadSettings,
                 EvaluationContext = context,
             });
-            return Describe(item.Path, project, watch);
+            return Describe(item.Path, project, root, watch);
         }
         catch (InvalidProjectFileException e)
         {
@@ -120,7 +120,7 @@ internal static class MsBuildEvaluator
         }
     }
 
-    private static EvaluatedProject Describe(string requested, Project project, Stopwatch watch)
+    private static EvaluatedProject Describe(string requested, Project project, string root, Stopwatch watch)
     {
         string? Property(string name)
         {
@@ -185,7 +185,31 @@ internal static class MsBuildEvaluator
             ProjectReferences: references,
             Items: items,
             Imports: UserImports(project),
+            DependentUpon: outer ? null : DependentFiles(project, root),
             DurationMs: watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// Items with a <c>DependentUpon</c> parent (file nesting of the explorer, issue #61), paths
+    /// relative to <paramref name="root"/> (the solution directory), <c>/</c> separators. The
+    /// parent is relative to the item's folder, as Visual Studio reads it.
+    /// </summary>
+    private static List<DependentFile>? DependentFiles(Project project, string root)
+    {
+        var directory = project.DirectoryPath;
+        List<DependentFile>? files = null;
+        foreach (var item in project.Items)
+        {
+            var parent = item.GetMetadataValue("DependentUpon");
+            if (string.IsNullOrWhiteSpace(parent) || item.EvaluatedInclude.Contains('*', StringComparison.Ordinal))
+                continue;
+            var file = Path.GetFullPath(Path.Combine(directory, item.EvaluatedInclude.Replace('\\', Path.DirectorySeparatorChar)));
+            var parentPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file) ?? directory, parent.Trim().Replace('\\', Path.DirectorySeparatorChar)));
+            (files ??= []).Add(new DependentFile(
+                SolutionLoader.Normalize(Path.GetRelativePath(root, file)),
+                SolutionLoader.Normalize(Path.GetRelativePath(root, parentPath))));
+        }
+        return files;
     }
 
     /// <summary>

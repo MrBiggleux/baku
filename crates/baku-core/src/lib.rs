@@ -17,6 +17,8 @@ pub mod logs;
 // Loginu, the log viewer of the suite, when installed ("Open in Loginu", issue #57).
 pub mod loginu;
 pub mod lsp;
+// File nesting of the explorer: `DependentUpon` and `.filenesting.json` (issue #61).
+pub mod nesting;
 pub mod node;
 // Plugins: manifests, permissions, registry, native sides, services (ADR 0010, issue #53).
 pub mod plugins;
