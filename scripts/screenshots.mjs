@@ -1968,6 +1968,34 @@ scenarios['plugins-views-entry'] = async () => {
   await page.close();
 };
 
+// A plugin view split (issue #53): the Jira issues with the detail widened by its handle, then
+// the list hidden (the detail takes the panel, previous / next above it).
+scenarios['plugins-view-split'] = async () => {
+  const page = await integrationsSession('dark');
+  await showView(page, 'Jira · Tickets');
+  await wideRight(page, 520);
+  await selectItem(page, 'Paginate the orders API', 'Acceptance criteria');
+  const handle = await page.locator('.plugin-view-body > .splitter').boundingBox();
+  if (handle) {
+    const y = handle.y + handle.height / 2;
+    await page.mouse.move(handle.x + handle.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x - 140, y, { steps: 8 });
+    await page.mouse.up();
+  }
+  await page.locator('.plugin-view-body > .splitter').focus();
+  await page.waitForTimeout(400);
+  await shot(page, 'plugins-view-split');
+  await page.getByRole('button', { name: 'Masquer la liste' }).click();
+  await page.locator('.plugin-view-nav').waitFor();
+  await page.getByRole('button', { name: 'Élément suivant (Alt+↓)' }).click();
+  await page.locator('.plugin-view-detail').waitFor();
+  await page.waitForTimeout(800);
+  await page.mouse.move(700, 880);
+  await shot(page, 'plugins-view-split-hidden');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

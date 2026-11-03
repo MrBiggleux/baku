@@ -113,6 +113,13 @@ export const plugins: Messages['plugins'] = {
     detail: 'Detail',
     show: 'View: {name}',
     menu: 'Plugin views',
+    hideList: 'Hide the list',
+    showList: 'Show the list',
+    navigation: 'Items of the view',
+    previous: 'Previous item (Alt+↑)',
+    next: 'Next item (Alt+↓)',
+    position: '{at} of {total}',
+    noItem: 'No item',
     open: 'Open {view}',
     ready: '{name} is enabled',
     readyDetail:

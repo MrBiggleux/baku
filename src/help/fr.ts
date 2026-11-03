@@ -1037,6 +1037,7 @@ export const fr: HelpContent = {
           items: [
             'Les vues d’un plugin (Tickets de Jira, Pages de Confluence, GitHub, quality gate de SonarQube) s’affichent dans le panneau **Vues des plugins**, à droite. À l’activation d’un plugin, sa première vue s’ouvre une fois, avec une notification pour y revenir.',
             'Pour les rouvrir : le bouton **Vues des plugins** (pièce de puzzle) de la barre de titre, qui les liste toutes ; la palette ({key:commandPalette}, **Vue : Jira · Tickets**…) ; ou les boutons **Ouvrir …** du plugin dans **Réglages › Plugins**.',
+            'Une barre sépare la liste et le détail d’un élément : faites-la glisser, ou donnez-lui le focus et utilisez les flèches (Maj : plus vite ; Entrée : taille par défaut). **Masquer la liste** (barre de la vue) donne tout le panneau au détail ; ses boutons ↑ ↓ (ou **Alt+↑** / **Alt+↓**) passent à l’élément précédent ou suivant. La taille et ce choix sont gardés pour chaque vue.',
           ],
         },
         { type: 'h', text: 'Résultats d’analyse' },

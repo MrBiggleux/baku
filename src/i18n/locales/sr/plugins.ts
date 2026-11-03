@@ -113,6 +113,13 @@ export const plugins: Messages['plugins'] = {
     detail: 'Detalji',
     show: 'Prikaz: {name}',
     menu: 'Prikazi dodataka',
+    hideList: 'Sakrij listu',
+    showList: 'Prikaži listu',
+    navigation: 'Stavke prikaza',
+    previous: 'Prethodna stavka (Alt+↑)',
+    next: 'Sledeća stavka (Alt+↓)',
+    position: '{at} od {total}',
+    noItem: 'Nema stavke',
     open: 'Otvori {view}',
     ready: '{name} je uključen',
     readyDetail:

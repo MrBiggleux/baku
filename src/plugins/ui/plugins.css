@@ -319,6 +319,7 @@
 }
 .plugin-view-detail {
   flex: 0 0 min(380px, 45%);
+  min-width: 0;
   overflow: auto;
   padding: 10px 14px;
   border-left: 1px solid var(--border);
@@ -440,21 +441,36 @@
   gap: 6px;
   margin-bottom: 10px;
 }
-/* A narrow panel (the right zone): the detail under the list, as a reading pane. */
-@container (max-width: 720px) {
-  .plugin-view-body {
-    flex-direction: column;
-  }
-  .plugin-view-items {
-    flex: 0 1 auto;
-    max-height: 42%;
-  }
-  .plugin-view-detail {
-    flex: 1 1 auto;
-    min-height: 0;
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
+/* A narrow panel (the right zone, `stacked` below 720 px): the detail under the list, as a
+   reading pane. Its size (width beside, height under) comes from the splitter, per view. */
+.plugin-view-body.stacked {
+  flex-direction: column;
+}
+.plugin-view-body.stacked .plugin-view-items {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.plugin-view-body.stacked .plugin-view-detail {
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  border-left: 0;
+}
+/* The list hidden: the detail takes the whole panel, under a previous / next bar. */
+.plugin-view-body.list-hidden {
+  flex-direction: column;
+}
+.plugin-view-body.list-hidden .plugin-view-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+}
+.plugin-view-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
 }
 
 /* `window.pick` and `window.input` of a plugin (API 1.1). */

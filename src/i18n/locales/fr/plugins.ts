@@ -114,6 +114,13 @@ export const plugins = {
     detail: 'Détail',
     show: 'Vue : {name}',
     menu: 'Vues des plugins',
+    hideList: 'Masquer la liste',
+    showList: 'Afficher la liste',
+    navigation: 'Éléments de la vue',
+    previous: 'Élément précédent (Alt+↑)',
+    next: 'Élément suivant (Alt+↓)',
+    position: '{at} sur {total}',
+    noItem: 'Aucun élément',
     open: 'Ouvrir {view}',
     ready: '{name} est activé',
     readyDetail:

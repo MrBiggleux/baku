@@ -1034,6 +1034,7 @@ export const en: HelpContent = {
           items: [
             'A plugin’s views (Jira’s Issues, Confluence’s Pages, GitHub, SonarQube’s quality gate) show in the **Plugin views** panel, on the right. When a plugin is enabled, its first view opens once, with a notification to come back to it.',
             'To open them again: the **Plugin views** button (a puzzle piece) of the title bar, which lists them all; the palette ({key:commandPalette}, **View: Jira · Issues**…); or the plugin’s **Open …** buttons in **Settings › Plugins**.',
+            'A bar splits the list and the detail of an item: drag it, or focus it and use the arrow keys (Shift: faster; Enter: default size). **Hide the list** (bar of the view) gives the whole panel to the detail; its ↑ ↓ buttons (or **Alt+↑** / **Alt+↓**) move to the previous or next item. The size and this choice are kept for each view.',
           ],
         },
         { type: 'h', text: 'Findings' },

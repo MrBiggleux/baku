@@ -3,8 +3,19 @@
 // the keyboard and the translations; the bar of a view (its choices and search, API 1.1); the
 // selected item's Markdown detail with its buttons (issues, pull requests and pages of the
 // built-in Jira, GitHub and Confluence plugins, rules of an analyzer); `views.reveal` selects a
-// view and an item. Loaded on first display.
-import { ChevronRight, LayoutList, RefreshCw, Search } from 'lucide-react';
+// view and an item. The list and the detail are split by a handle (pointer or arrow keys), and the
+// list can be hidden to give the detail the whole panel (previous / next item from the detail),
+// both remembered per view (`viewLayout.ts`). Loaded on first display.
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  LayoutList,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type {
   ItemAction,
@@ -23,11 +34,13 @@ import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../../components/Select';
+import { Splitter } from '../../components/Splitter';
 import { Empty } from '../../components/ui';
 import { usePlugins } from '../store';
 import { activeViews, type PluginViewRef } from '../views';
 import { PluginIcon } from './icons';
 import { PluginMarkdown } from './Markdown';
+import { detailSize, neighbour, STACKED_BELOW, useViewLayout } from './viewLayout';
 import './plugins.css';
 
 type ViewRef = PluginViewRef;
@@ -57,6 +70,8 @@ export default function PluginViewsPanel() {
     setChosen(revealKey);
   }
   const current = views.find((v) => v.key === chosen) ?? views[0];
+  const kind = useViewLayout((s) => (current ? s.kinds[current.key] : undefined));
+  const listHidden = useViewLayout((s) => !!(current && s.views[current.key]?.listHidden));
   if (!current) return <Empty icon={<LayoutList size={28} />} title={t('plugins.views.empty')} />;
   return (
     <div className="plugin-views">
@@ -68,6 +83,18 @@ export default function PluginViewsPanel() {
           onChange={setChosen}
         />
         <span className="grow" />
+        {(kind === 'tree' || kind === 'table') && (
+          <button
+            type="button"
+            className="icon-btn small"
+            aria-pressed={listHidden}
+            aria-label={t('plugins.views.hideList')}
+            data-tip={t(listHidden ? 'plugins.views.showList' : 'plugins.views.hideList')}
+            onClick={() => useViewLayout.getState().set(current.key, { listHidden: !listHidden })}
+          >
+            {listHidden ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn small"
@@ -140,6 +167,7 @@ function ViewContent({
         if (!live) return;
         setData(d);
         setFailed(null);
+        if (d) useViewLayout.getState().setKind(view.key, d.kind);
         if (d && d.kind !== 'markdown') {
           setToolbar(d.toolbar);
           // Another kind of search (a text, then a JQL query): the field starts again from
@@ -158,17 +186,52 @@ function ViewContent({
     };
   }, [view, version, query]);
 
+  // The list hidden: the detail takes the panel, and an item is always shown (the first one with a
+  // detail until the user moves); previous / next from the detail.
+  const layout = useViewLayout((s) => s.views[view.key]);
+  const listHidden = !!layout?.listHidden && !!data && data.kind !== 'markdown';
+  const withDetail = useMemo(
+    () =>
+      !data || data.kind === 'markdown'
+        ? []
+        : data.kind === 'table'
+          ? data.rows.filter((r) => r.detail).map((r) => r.id)
+          : data.items.filter((i) => i.detail).map((i) => i.id),
+    [data],
+  );
+  const shown =
+    selected ?? (listHidden && withDetail.length ? { id: withDetail[0], detail: true } : null);
+  // The body's size: the detail beside the list, or under it in a narrow panel.
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const observer = useRef<ResizeObserver | null>(null);
+  const measure = useCallback((element: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    // React tip: a callback ref follows the element as it mounts and unmounts.
+    observer.current = new ResizeObserver(([entry]) =>
+      setBox({ width: entry.contentRect.width, height: entry.contentRect.height }),
+    );
+    observer.current.observe(element);
+  }, []);
+  const stacked = box.width > 0 && box.width < STACKED_BELOW;
+  const split = detailSize(
+    stacked ? box.height : box.width,
+    stacked,
+    stacked ? layout?.height : layout?.width,
+  );
+
   useEffect(() => {
     let live = true;
-    if (!selected?.detail) return;
-    const id = selected.id;
+    if (!shown?.detail) return;
+    const id = shown.id;
     ask(view.pluginId, view.view, (r) => r.request('view.detail', { view: view.view, item: id }))
       .then((d) => live && setDetail({ id, ...detailOf(d) }))
       .catch(() => live && setDetail({ id, text: null, actions: [] }));
     return () => {
       live = false;
     };
-  }, [view, selected, version]);
+  }, [view, shown?.id, shown?.detail, version]);
 
   const choose = (choice: string, value: string) =>
     setQuery((q) => ({ ...q, choices: { ...q.choices, [choice]: value } }));
@@ -306,13 +369,80 @@ function ViewContent({
         ))}
       </ul>
     );
+  const hasDetail =
+    !!detail && detail.id === shown?.id && (!!detail.text || detail.actions.length > 0);
+  const step = (direction: 1 | -1) => {
+    const next = neighbour(withDetail, shown?.id ?? null, direction);
+    if (next) setSelected({ id: next, detail: true });
+  };
+  const at = shown ? withDetail.indexOf(shown.id) : -1;
   return (
     <>
       {bar}
-      <div className="plugin-view-body">
-        {content}
-        {detail && detail.id === selected?.id && (detail.text || detail.actions.length > 0) && (
-          <aside className="plugin-view-detail" aria-label={t('plugins.views.detail')}>
+      <div
+        ref={measure}
+        className={`plugin-view-body${stacked ? ' stacked' : ''}${listHidden ? ' list-hidden' : ''}`}
+      >
+        {!listHidden && content}
+        {hasDetail && !listHidden && (
+          <Splitter
+            size={split.size}
+            min={split.min}
+            max={split.max}
+            edge="start"
+            orientation={stacked ? 'horizontal' : 'vertical'}
+            label={t('plugins.views.detail')}
+            onResize={(size) =>
+              useViewLayout.getState().set(view.key, stacked ? { height: size } : { width: size })
+            }
+            onReset={() =>
+              useViewLayout
+                .getState()
+                .set(view.key, stacked ? { height: undefined } : { width: undefined })
+            }
+          />
+        )}
+        {listHidden && (
+          <div className="plugin-view-nav" role="group" aria-label={t('plugins.views.navigation')}>
+            <button
+              type="button"
+              className="icon-btn small"
+              aria-label={t('plugins.views.previous')}
+              data-tip={t('plugins.views.previous')}
+              disabled={at <= 0}
+              onClick={() => step(-1)}
+            >
+              <ChevronUp size={14} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn small"
+              aria-label={t('plugins.views.next')}
+              data-tip={t('plugins.views.next')}
+              disabled={at >= withDetail.length - 1}
+              onClick={() => step(1)}
+            >
+              <ChevronDown size={14} />
+            </button>
+            <span className="faint">
+              {at >= 0
+                ? t('plugins.views.position', { at: at + 1, total: withDetail.length })
+                : t('plugins.views.noItem')}
+            </span>
+          </div>
+        )}
+        {hasDetail && detail && (
+          <aside
+            className="plugin-view-detail"
+            aria-label={t('plugins.views.detail')}
+            style={listHidden ? undefined : { flexBasis: split.size }}
+            onKeyDown={(e) => {
+              // Alt+↑ / Alt+↓: the previous or next item, the list shown or not.
+              if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+              e.preventDefault();
+              step(e.key === 'ArrowDown' ? 1 : -1);
+            }}
+          >
             {detail.actions.length > 0 && (
               <div className="plugin-detail-actions">
                 {detail.actions.map((a) => (
