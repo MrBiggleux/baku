@@ -17,6 +17,7 @@ import { useAnimations, useTheme } from './hooks/useTheme';
 import { registerShellCommands } from './lib/appCommands';
 import { registerDebugCommands } from './lib/debugCommands';
 import { registerProjectCommands } from './lib/projectCommands';
+import { registerTestCommands } from './lib/tests/commands';
 import { useBreakpoints } from './store/breakpoints';
 import { useDebug } from './store/debug';
 import { useLaunchConfigs } from './store/launchConfigs';
@@ -71,6 +72,8 @@ export function App() {
   useEffect(registerDebugCommands, []);
   // .NET projects and solutions: properties, new / existing project, folders, .slnx.
   useEffect(registerProjectCommands, []);
+  // Unit tests: run all, failed, current file (issue #45).
+  useEffect(registerTestCommands, []);
   // Help commands (F1), and the release notes after an update.
   useEffect(startHelp, []);
 

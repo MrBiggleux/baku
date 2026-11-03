@@ -33,6 +33,12 @@ import type {
   Shell,
   SourceBreakpointSpec,
   TerminalEvent,
+  TestDiscoverRequest,
+  TestProject,
+  TestCase,
+  TestCommand,
+  TestRunReport,
+  TestRunRequest,
   TextFile,
   ToolStatus,
   UpdateInfo,
@@ -261,6 +267,29 @@ export interface Backend {
   ): Promise<string>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
   saveText(defaultName: string, text: string): Promise<boolean>;
+  /* Unit tests (issue #45, `src-tauri/src/testing.rs`), driven by store/tests.ts. */
+  /**
+   * Test projects of a root (workspace or attached folder) with their tests from the sources
+   * (cached per file: cheap to call again after a change or a build).
+   */
+  testsDiscover(root: string, request: TestDiscoverRequest): Promise<TestProject[]>;
+  /**
+   * Tests that `--list-tests` finds in a built .NET project besides those of `project.tests`
+   * (names cached per build); slow (it starts the test host).
+   */
+  testsList(root: string, project: TestProject, configuration?: string): Promise<TestCase[]>;
+  /**
+   * Command of a run and the folder of its report: started with `startProcess` (or handed to
+   * a debugger), then read with `testsResults` once it has ended.
+   */
+  testsCommand(root: string, request: TestRunRequest): Promise<TestCommand>;
+  /** Report of an ended run (`output`: its text, read for Karma). */
+  testsResults(
+    root: string,
+    project: TestProject,
+    resultsDir: string,
+    output: string | null,
+  ): Promise<TestRunReport>;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
   /**
    * Opens a document in the server of its language for a main tab; the server is started on

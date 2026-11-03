@@ -142,6 +142,7 @@ The sidecar's JSON-RPC layer is hand-written (no StreamJsonRpc, Newtonsoft.Json 
 | Node.js, npm, pnpm, yarn                                       | Tasks, language servers, js-debug | ✅     |                                                                                                                                 |
 | Google Chrome / Chromium, Microsoft Edge                       | Browser debugging (#43)           | ✅     | Found on the machine (`CHROME_PATH`, `EDGE_PATH`, usual folders), launched by js-debug with a profile of its own; never bundled |
 | Visual Studio Build Tools (MSBuild for .NET Framework)         | Legacy builds                     | ⚠️     | Launched, never bundled; the user's own Visual Studio licence applies                                                           |
+| Test runners of the workspace (dotnet test, npm packages)      | Unit tests (#45)                  | ✅     | The workspace's own (xUnit, NUnit, MSTest, Vitest, Jest, Karma…)                                                                |
 | Shells (cmd, PowerShell, pwsh, Git Bash, WSL, bash, zsh, fish) | Terminal                          | ✅     |                                                                                                                                 |
 
 ## Excluded

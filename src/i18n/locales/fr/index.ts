@@ -14,6 +14,7 @@ import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
 import { terminal } from './terminal';
+import { tests } from './tests';
 import { ui } from './ui';
 import { updates } from './updates';
 
@@ -35,6 +36,7 @@ export const fr = {
   shell,
   tasks,
   terminal,
+  tests,
   ui,
   updates,
 };

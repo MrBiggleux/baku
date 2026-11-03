@@ -481,6 +481,9 @@ export type ProcessEvent = { id: string; entries: OutputEntry[] } | { id: string
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn';
 
+/* Unit tests (issue #45): their own file, next to their logic. */
+export type * from './tests/types';
+
 /** The scripts of one `package.json` (`tasks_discover`). */
 export interface PackageTasks {
   /** The `package.json`, relative to the root, `/` separators. */

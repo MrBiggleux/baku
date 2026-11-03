@@ -764,6 +764,72 @@ export const en: HelpContent = {
         },
       ],
     },
+    tests: {
+      title: 'Unit tests',
+      summary:
+        'The Tests panel finds, runs and debugs the xUnit, NUnit and MSTest tests, and the Vitest, Jest, Karma and Playwright ones.',
+      keywords:
+        'test tests unit explorer xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright run debug failed stack codelens',
+      blocks: [
+        {
+          type: 'p',
+          text: 'The **Tests** panel shows the tests of the workspace as a tree: project, then namespace or file, then class or `describe` suite, then test, and the cases of a parameterised test (a theory, a `TestCase`, a `DataRow`). Each one has its status and its duration.',
+        },
+        { type: 'h', text: 'Frameworks' },
+        {
+          type: 'table',
+          head: ['Kind', 'Found from', 'Run with'],
+          rows: [
+            [
+              '.NET: xUnit (v2, v3), NUnit, MSTest',
+              '`IsTestProject`, `Microsoft.NET.Test.Sdk`, `xunit*`, `NUnit*`, `MSTest*` packages',
+              '`dotnet test` and a TRX report (VSTest), or the test application and its TRX report (Microsoft.Testing.Platform)',
+            ],
+            [
+              'Vitest, Jest',
+              'the `package.json` dependencies and the config files',
+              'the package’s own runner, JSON reporter',
+            ],
+            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`'],
+            [
+              'Playwright Test',
+              '`@playwright/test`, `playwright.config.*`',
+              'JSON reporter; listed, not debugged',
+            ],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'The tests come from the sources at once (test attributes in C# and F#, `describe` / `it` / `test` in JavaScript and TypeScript), in the workspace and its attached folders. After a build, `--list-tests` adds the .NET tests the sources do not show (inherited, generated).',
+            'The list updates itself when a test file changes and after each build; the refresh button reads it again.',
+          ],
+        },
+        { type: 'h', text: 'Run and debug' },
+        {
+          type: 'list',
+          items: [
+            '**Run all**, **Run the failed tests again**, **Run** the selected project, group or test, from the toolbar, the row’s button or the right click (**Shift+F10**). The palette ({key:commandPalette}) also runs the tests of the current file.',
+            '.NET projects are built first ([build](#build)); a build that fails stops the run, its errors in the Error List.',
+            'Each project writes its output to its own channel of the [Output panel](#tasks). **Cancel** stops the run and every process it started.',
+            '**Debug** a .NET test: Baku builds the project, starts the test host waiting for a debugger and attaches netcoredbg to it, so your [breakpoints](#debug) stop in the test. JavaScript tests will be debugged with the JavaScript debugger.',
+          ],
+        },
+        { type: 'h', text: 'Results' },
+        {
+          type: 'list',
+          items: [
+            'The **filter** keeps the tests whose name, class or file contains the text; **Failures only** keeps the failed ones.',
+            'The selected test shows its message, its stack trace and what it wrote; a location of the stack (`OrderTests.cs:line 15`) opens the file at that line. **Enter** or a double click opens the test itself.',
+            'In the editor, **Run** and **Debug** appear above each test method and each `it` / `test`, with the last result next to them.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'A test that waits for a debugger shows **Waiting for debugger attach** in its output: stopping the debug session, or cancelling the run, ends it.',
+        },
+      ],
+    },
     commands: {
       title: 'Command palette',
       summary: 'Every action of Baku, at your fingertips: {key:commandPalette}.',

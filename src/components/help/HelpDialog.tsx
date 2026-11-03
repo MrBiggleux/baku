@@ -4,6 +4,7 @@
 // contents, pager with tooltips.
 import {
   Bug,
+  FlaskConical,
   AppWindow,
   ArrowLeft,
   ArrowRight,
@@ -67,6 +68,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   tasks: ListTodo,
   build: Hammer,
   debug: Bug,
+  tests: FlaskConical,
   commands: Command,
   appearance: Palette,
   shortcuts: Keyboard,

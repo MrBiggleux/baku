@@ -767,6 +767,72 @@ export const fr: HelpContent = {
         },
       ],
     },
+    tests: {
+      title: 'Tests unitaires',
+      summary:
+        'Le panneau Tests trouve, lance et débogue les tests xUnit, NUnit et MSTest, et ceux de Vitest, Jest, Karma et Playwright.',
+      keywords:
+        'test tests unitaires explorateur xunit nunit mstest vstest testing platform mtp trx vitest jest karma jasmine angular ng test playwright lancer déboguer échec pile codelens',
+      blocks: [
+        {
+          type: 'p',
+          text: 'Le panneau **Tests** montre les tests de l’espace de travail en arbre : projet, puis espace de noms ou fichier, puis classe ou suite `describe`, puis test, et les cas d’un test paramétré (une théorie, un `TestCase`, un `DataRow`). Chacun a son état et sa durée.',
+        },
+        { type: 'h', text: 'Frameworks' },
+        {
+          type: 'table',
+          head: ['Type', 'Trouvé par', 'Lancé avec'],
+          rows: [
+            [
+              '.NET : xUnit (v2, v3), NUnit, MSTest',
+              '`IsTestProject`, les paquets `Microsoft.NET.Test.Sdk`, `xunit*`, `NUnit*`, `MSTest*`',
+              '`dotnet test` et un rapport TRX (VSTest), ou l’application de test et son rapport TRX (Microsoft.Testing.Platform)',
+            ],
+            [
+              'Vitest, Jest',
+              'les dépendances du `package.json` et les fichiers de configuration',
+              'l’exécuteur du paquet, rapport JSON',
+            ],
+            ['Karma (Angular)', '`karma`, `angular.json`', '`ng test --watch=false`'],
+            [
+              'Playwright Test',
+              '`@playwright/test`, `playwright.config.*`',
+              'rapport JSON ; listé, pas débogué',
+            ],
+          ],
+        },
+        {
+          type: 'list',
+          items: [
+            'Les tests viennent tout de suite des sources (attributs de test en C# et F#, `describe` / `it` / `test` en JavaScript et TypeScript), dans l’espace de travail et ses dossiers attachés. Après une génération, `--list-tests` ajoute les tests .NET que les sources ne montrent pas (hérités, générés).',
+            'La liste se met à jour quand un fichier de test change et après chaque génération ; le bouton d’actualisation la relit.',
+          ],
+        },
+        { type: 'h', text: 'Lancer et déboguer' },
+        {
+          type: 'list',
+          items: [
+            '**Lancer tous les tests**, **Relancer les échecs**, **Lancer** le projet, le groupe ou le test sélectionné : depuis la barre d’outils, le bouton de la ligne ou le clic droit (**Maj+F10**). La palette ({key:commandPalette}) lance aussi les tests du fichier courant.',
+            'Les projets .NET sont d’abord générés ([génération](#build)) ; une génération en échec arrête l’exécution, ses erreurs dans la liste d’erreurs.',
+            'Chaque projet écrit sa sortie dans son propre canal du [panneau Sortie](#tasks). **Annuler** arrête l’exécution et tous les processus qu’elle a lancés.',
+            '**Déboguer** un test .NET : Baku génère le projet, lance l’hôte de test en attente d’un débogueur et y attache netcoredbg, pour que vos [points d’arrêt](#debug) s’arrêtent dans le test. Les tests JavaScript seront débogués avec le débogueur JavaScript.',
+          ],
+        },
+        { type: 'h', text: 'Résultats' },
+        {
+          type: 'list',
+          items: [
+            'Le **filtre** garde les tests dont le nom, la classe ou le fichier contient le texte ; **Échecs seulement** garde ceux en échec.',
+            'Le test sélectionné montre son message, sa pile d’appels et ce qu’il a écrit ; un emplacement de la pile (`OrderTests.cs:line 15`) ouvre le fichier à cette ligne. **Entrée** ou un double clic ouvre le test lui-même.',
+            'Dans l’éditeur, **Lancer** et **Déboguer** apparaissent au-dessus de chaque méthode de test et de chaque `it` / `test`, avec le dernier résultat à côté.',
+          ],
+        },
+        {
+          type: 'tip',
+          text: 'Un test qui attend un débogueur affiche **Waiting for debugger attach** dans sa sortie : arrêter la session de débogage, ou annuler l’exécution, le termine.',
+        },
+      ],
+    },
     commands: {
       title: 'Palette de commandes',
       summary: 'Toutes les actions de Baku, à portée de clavier : {key:commandPalette}.',

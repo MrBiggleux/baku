@@ -416,7 +416,8 @@ const BUILD_ORDER: Record<string, string[]> = {
   [DOMAIN]: [DOMAIN],
   [INFRASTRUCTURE]: [DOMAIN, INFRASTRUCTURE],
   [API]: [DOMAIN, INFRASTRUCTURE, API],
-  [TESTS]: [DOMAIN, INFRASTRUCTURE, API, TESTS],
+  // As its project file: the tests reference the domain only.
+  [TESTS]: [DOMAIN, TESTS],
 };
 
 const projectName = (path: string) =>
@@ -585,8 +586,19 @@ function launch(tabId: string, spec: ProcessSpec, simulate: () => Simulation): s
   return id;
 }
 
+/** Simulations of the other demo engines (test runs, demoTests.ts), tried first. */
+const otherSimulations: ((spec: ProcessSpec) => (() => Simulation) | null)[] = [];
+export function addDemoSimulation(find: (spec: ProcessSpec) => (() => Simulation) | null) {
+  otherSimulations.push(find);
+}
+export type { Simulation as DemoSimulation, Step as DemoStep };
+
 /** Simulation of a command: npm scripts, known custom tasks, anything else echoed. */
 function simulationOf(spec: ProcessSpec): () => Simulation {
+  for (const find of otherSimulations) {
+    const found = find(spec);
+    if (found) return found;
+  }
   const [first, script] = spec.args;
   if (['npm', 'pnpm', 'yarn'].includes(spec.program) && first === 'run') {
     const known: Record<string, () => Simulation> = {

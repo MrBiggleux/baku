@@ -13,6 +13,8 @@ export const PANEL_IDS = [
   'errors',
   'terminal',
   'tasks',
+  // Unit tests (issue #45).
+  'tests',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -30,7 +32,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     left: [dockGroup('left', ['explorer', 'search'])],
     right: [dockGroup('right', ['outline'])],
     bottom: [
-      dockGroup('bottom', ['output', 'errors', 'terminal', 'tasks', 'debugConsole']),
+      dockGroup('bottom', ['output', 'errors', 'terminal', 'tasks', 'tests', 'debugConsole']),
       // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
       // right, next to the output (closed until a session needs them).
       dockGroup('debug-values', ['variables', 'watch']),
