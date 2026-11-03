@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "id": "typescript.angular-store",
+  "language": "typescript",
+  "framework": "angular",
+  "category": "architecture",
+  "title": {
+    "en": "Store service with signals",
+    "fr": "Service de magasin avec signaux",
+    "sr": "Servis skladišta sa signalima"
+  },
+  "description": {
+    "en": "The state of a feature in one service: signals and computed values (RxJS before Angular 16), changed by methods only.",
+    "fr": "L’état d’une fonctionnalité dans un service : signaux et valeurs calculées (RxJS avant Angular 16), changés par des méthodes seulement.",
+    "sr": "Stanje jedne funkcionalnosti u jednom servisu: signali i izračunate vrednosti (RxJS pre Angular 16), menjaju se samo metodama."
+  },
+  "keywords": "angular store state signals computed service rxjs behaviorsubject",
+  "diagram": "classDiagram\n  class {{name}}Store{{serviceType}} {\n    +items {{#if signals}}Signal{{else}}Observable{{/if}}\n    +count {{#if signals}}Signal{{else}}Observable{{/if}}\n    +add(item) void\n    +remove(id) void\n    +setLoading(loading) void\n  }\n  class {{name}} {\n    +string id\n    +string label\n  }\n  {{name}}Store{{serviceType}} o-- {{name}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Item",
+        "fr": "Élément",
+        "sr": "Stavka"
+      },
+      "default": "Todo"
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name|kebab}}-store{{serviceSuffix}}.ts",
+      "template": "store.ts.tpl"
+    }
+  ]
+}

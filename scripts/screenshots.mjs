@@ -1461,6 +1461,42 @@ scenarios.sonarqube = async () => {
   }
 };
 
+// Design patterns (issue #55): "New from pattern…" on the Domain project, the Strategy pattern
+// in a Payments sub-folder (diagram, conventions of the project), then its preview with the
+// registration in Program.cs ticked.
+async function openStrategy(page) {
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Domain').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Nouveau à partir d’un patron…' }).click();
+  await page.locator('.pattern-option').first().waitFor({ timeout: 15000 });
+  await page.locator('.pattern-option', { hasText: 'Stratégie (avec un résolveur)' }).click();
+  await page.getByRole('textbox', { name: 'Sous-dossier' }).fill('Payments');
+  await page.locator('.pattern-diagram[data-state="drawn"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(500);
+}
+
+scenarios.patterns = async () => {
+  const page = await session('dark');
+  await openStrategy(page);
+  await shot(page, 'patterns');
+  await page.close();
+};
+
+scenarios['patterns-preview'] = async () => {
+  const page = await session('dark');
+  await openStrategy(page);
+  await page.getByRole('button', { name: 'Aperçu' }).click();
+  await page.getByRole('checkbox', { name: 'Enregistrer les services dans' }).check();
+  await page.locator('.pattern-edit:not(.off)').waitFor();
+  await page.locator('.pattern-registration').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await shot(page, 'patterns-preview');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

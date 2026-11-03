@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "id": "typescript.observer",
+  "language": "typescript",
+  "category": "behavioural",
+  "title": {
+    "en": "Observer (RxJS)",
+    "fr": "Observateur (RxJS)",
+    "sr": "Posmatrač (RxJS)"
+  },
+  "description": {
+    "en": "Typed events published on an RxJS Subject; subscribers filter the kinds they want.",
+    "fr": "Des événements typés publiés sur un Subject RxJS ; les abonnés filtrent les sortes qui les intéressent.",
+    "sr": "Tipizovani događaji objavljeni na RxJS Subject; pretplatnici biraju vrste koje žele."
+  },
+  "keywords": "observer rxjs subject observable events publish subscribe",
+  "diagram": "classDiagram\n  class {{name}}Events {\n    +events$ Observable\n    +emit(event) void\n    +on(type) Observable\n  }\n  class {{name}}Event {\n    <<union>>\n{{#each events}}\n    {{this|kebab}}\n{{/each}}\n  }\n  {{name}}Events ..> {{name}}Event : emits",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Cart"
+    },
+    {
+      "id": "events",
+      "type": "list",
+      "title": {
+        "en": "Events",
+        "fr": "Événements",
+        "sr": "Događaji"
+      },
+      "default": ["ItemAdded", "ItemRemoved", "Cleared"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name|kebab}}-events.ts",
+      "template": "events.ts.tpl"
+    }
+  ],
+  "packages": [
+    {
+      "id": "rxjs"
+    }
+  ]
+}

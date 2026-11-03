@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "id": "csharp.decorator",
+  "language": "csharp",
+  "category": "structural",
+  "title": {
+    "en": "Decorator",
+    "fr": "Décorateur",
+    "sr": "Dekorater"
+  },
+  "description": {
+    "en": "Adds behaviour (here: logging and timing) around a service without changing it; registered in front of it.",
+    "fr": "Ajoute un comportement (ici : journal et durée) autour d’un service sans le modifier ; enregistré devant lui.",
+    "sr": "Dodaje ponašanje (ovde: dnevnik i trajanje) oko servisa bez njegove izmene; registruje se ispred njega."
+  },
+  "keywords": "decorator wrapper logging cross-cutting dependency injection",
+  "diagram": "classDiagram\n  class I{{service}} {\n    <<interface>>\n    +Handle(string request) string\n  }\n  I{{service}} <|.. {{service}}\n  I{{service}} <|.. {{decorator}}{{service}}\n  {{decorator}}{{service}} o-- I{{service}} : inner",
+  "parameters": [
+    {
+      "id": "service",
+      "type": "identifier",
+      "title": {
+        "en": "Service (without I)",
+        "fr": "Service (sans I)",
+        "sr": "Servis (bez I)"
+      },
+      "default": "OrderService"
+    },
+    {
+      "id": "decorator",
+      "type": "identifier",
+      "title": {
+        "en": "Decorator",
+        "fr": "Décorateur",
+        "sr": "Dekorater"
+      },
+      "default": "Logging"
+    },
+    {
+      "id": "createService",
+      "type": "boolean",
+      "title": {
+        "en": "Create the interface and the service",
+        "fr": "Créer l’interface et le service",
+        "sr": "Napravi interfejs i servis"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{service}}.cs",
+      "template": "IService.cs.tpl",
+      "when": "createService"
+    },
+    {
+      "path": "{{service}}.cs",
+      "template": "Service.cs.tpl",
+      "when": "createService"
+    },
+    {
+      "path": "{{decorator}}{{service}}.cs",
+      "template": "Decorator.cs.tpl"
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{services}}.AddScoped<{{service}}>();",
+      "{{services}}.AddScoped<I{{service}}>(provider => ActivatorUtilities.CreateInstance<{{decorator}}{{service}}>(provider, provider.GetRequiredService<{{service}}>()));"
+    ],
+    "usings": ["{{namespace}}"]
+  },
+  "packages": [
+    {
+      "id": "Microsoft.Extensions.Logging.Abstractions"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "id": "csharp.abstract-factory",
+  "language": "csharp",
+  "category": "creational",
+  "title": {
+    "en": "Abstract Factory",
+    "fr": "Fabrique abstraite",
+    "sr": "Apstraktna fabrika"
+  },
+  "description": {
+    "en": "Families of related products created together, one factory per variant.",
+    "fr": "Des familles de produits liés, créés ensemble, une fabrique par variante.",
+    "sr": "Porodice povezanih proizvoda koje se prave zajedno, po jedna fabrika za svaku varijantu."
+  },
+  "keywords": "factory family kit theme variant",
+  "diagram": "classDiagram\n  class I{{family}}Factory {\n    <<interface>>\n{{#each products}}\n    +Create{{this}}() I{{this}}\n{{/each}}\n  }\n{{#each variants}}\n  I{{family}}Factory <|.. {{this}}{{family}}Factory\n{{/each}}\n{{#each products}}\n  class I{{this}} {\n    <<interface>>\n  }\n  I{{family}}Factory ..> I{{this}}\n{{/each}}",
+  "parameters": [
+    {
+      "id": "family",
+      "type": "identifier",
+      "title": {
+        "en": "Family",
+        "fr": "Famille",
+        "sr": "Porodica"
+      },
+      "default": "Widget"
+    },
+    {
+      "id": "products",
+      "type": "list",
+      "title": {
+        "en": "Products",
+        "fr": "Produits",
+        "sr": "Proizvodi"
+      },
+      "default": ["Button", "Checkbox"],
+      "min": 1
+    },
+    {
+      "id": "variants",
+      "type": "list",
+      "title": {
+        "en": "Variants",
+        "fr": "Variantes",
+        "sr": "Varijante"
+      },
+      "default": ["Light", "Dark"],
+      "min": 1,
+      "description": {
+        "en": "One factory each, with its concrete products.",
+        "fr": "Une fabrique pour chacune, avec ses produits concrets.",
+        "sr": "Po jedna fabrika za svaku, sa njenim konkretnim proizvodima."
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{family}}Factory.cs",
+      "template": "IFactory.cs.tpl"
+    },
+    {
+      "path": "I{{item}}.cs",
+      "template": "IProduct.cs.tpl",
+      "each": "products"
+    },
+    {
+      "path": "{{item}}{{family}}Factory.cs",
+      "template": "Factory.cs.tpl",
+      "each": "variants"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "csharp.mediator",
+  "language": "csharp",
+  "category": "behavioural",
+  "title": {
+    "en": "Mediator",
+    "fr": "Médiateur",
+    "sr": "Posrednik"
+  },
+  "description": {
+    "en": "Components talk through a mediator instead of to each other.",
+    "fr": "Des composants communiquent par un médiateur au lieu de se parler directement.",
+    "sr": "Komponente komuniciraju preko posrednika umesto međusobno."
+  },
+  "keywords": "mediator colleague component coordination",
+  "diagram": "classDiagram\n  class I{{name}}Mediator {\n    <<interface>>\n    +Notify(object sender, string ev) void\n  }\n  I{{name}}Mediator <|.. {{name}}Mediator\n{{#each components}}\n  {{name}}Mediator --> {{this}}\n  {{this}} --> I{{name}}Mediator\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Checkout"
+    },
+    {
+      "id": "components",
+      "type": "list",
+      "title": {
+        "en": "Components",
+        "fr": "Composants",
+        "sr": "Komponente"
+      },
+      "default": ["CartPanel", "PaymentPanel"],
+      "min": 2
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{name}}Mediator.cs",
+      "template": "IMediator.cs.tpl"
+    },
+    {
+      "path": "{{name}}Mediator.cs",
+      "template": "Mediator.cs.tpl"
+    },
+    {
+      "path": "{{item}}.cs",
+      "template": "Component.cs.tpl",
+      "each": "components"
+    }
+  ]
+}

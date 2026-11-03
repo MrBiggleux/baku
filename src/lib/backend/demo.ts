@@ -34,6 +34,7 @@ import { demoTests } from './demoTests';
 import { demoPlugins } from './demoPlugins';
 import { demoConnectors } from './demoConnectors';
 import { demoProjectFacts } from './demoDiagrams';
+import { DEMO_USER_TEMPLATES } from './demoTemplates';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -333,6 +334,8 @@ export const demoBackend: Backend = {
   retargetFrameworks: (_tabId, solutionPath, projects) =>
     demoRetarget.frameworks(solutionPath, projects),
   retarget: (_tabId, solutionPath, request) => demoRetarget.apply(solutionPath, request),
+  // Pattern templates (issue #55): a user folder with one template (demoTemplates.ts).
+  templatesUserDir: async () => DEMO_USER_TEMPLATES,
   // Plugins: the sample "hello" plugin and a fake analyzer (demoPlugins.ts, issue #53).
   plugins: demoPlugins,
   // Simulated Jira, Confluence, GitHub and webhooks (demoConnectors.ts, issue #49).

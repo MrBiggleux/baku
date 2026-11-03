@@ -1,5 +1,6 @@
 import type { HelpContent } from './types';
 import { en as integrations } from './integrations';
+import { en as patterns } from './patterns';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -990,6 +991,7 @@ export const en: HelpContent = {
       ],
     },
     integrations,
+    patterns,
     plugins: {
       title: 'Plugins',
       summary:

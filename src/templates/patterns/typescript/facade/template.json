@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "id": "typescript.facade",
+  "language": "typescript",
+  "category": "structural",
+  "title": {
+    "en": "Facade service",
+    "fr": "Service façade",
+    "sr": "Servis fasada"
+  },
+  "description": {
+    "en": "One service in front of several others, with a simple method per use case (an Angular service in a workspace).",
+    "fr": "Un service devant plusieurs autres, avec une méthode simple par cas d’usage (un service Angular dans un espace Angular).",
+    "sr": "Jedan servis ispred više drugih, sa jednostavnom metodom po slučaju upotrebe (Angular servis u Angular prostoru)."
+  },
+  "keywords": "facade service subsystem angular injectable",
+  "diagram": "classDiagram\n  class {{name}}Facade{{serviceType}} {\n    +run() Promise\n  }\n{{#each subsystems}}\n  {{name}}Facade{{serviceType}} --> {{this}}{{#if angular}}{{serviceType}}{{else}}Service{{/if}}\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Facade",
+        "fr": "Façade",
+        "sr": "Fasada"
+      },
+      "default": "Checkout"
+    },
+    {
+      "id": "subsystems",
+      "type": "list",
+      "title": {
+        "en": "Services behind it",
+        "fr": "Services derrière elle",
+        "sr": "Servisi iza nje"
+      },
+      "default": ["Cart", "Payment", "Shipping"],
+      "min": 1
+    },
+    {
+      "id": "createServices",
+      "type": "boolean",
+      "title": {
+        "en": "Create the services behind it",
+        "fr": "Créer les services derrière elle",
+        "sr": "Napravi servise iza nje"
+      },
+      "default": true
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name|kebab}}-facade{{#if angular}}{{serviceSuffix}}{{/if}}.ts",
+      "template": "facade.ts.tpl"
+    },
+    {
+      "path": "{{item|kebab}}{{#if angular}}{{serviceSuffix}}{{else}}-service{{/if}}.ts",
+      "template": "service.ts.tpl",
+      "each": "subsystems",
+      "when": "createServices"
+    }
+  ]
+}

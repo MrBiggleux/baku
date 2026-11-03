@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "id": "csharp.singleton",
+  "language": "csharp",
+  "category": "creational",
+  "title": {
+    "en": "Singleton",
+    "fr": "Singleton",
+    "sr": "Singleton"
+  },
+  "description": {
+    "en": "One shared instance, created on first use and thread-safe through Lazy<T>.",
+    "fr": "Une seule instance partagée, créée au premier usage, sûre entre threads grâce à Lazy<T>.",
+    "sr": "Jedna deljena instanca, napravljena pri prvoj upotrebi, bezbedna između niti zahvaljujući Lazy<T>."
+  },
+  "keywords": "lazy instance static thread-safe",
+  "diagram": "classDiagram\n  class {{name}} {\n    -Lazy~{{name}}~ LazyInstance$\n    -{{name}}()\n    +{{name}} Instance$\n  }",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Class",
+        "fr": "Classe",
+        "sr": "Klasa"
+      },
+      "default": "SettingsCache"
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name}}.cs",
+      "template": "Singleton.cs.tpl"
+    }
+  ]
+}

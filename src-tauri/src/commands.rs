@@ -219,3 +219,19 @@ pub async fn files_reveal(root: String, path: String) -> Result<(), baku_core::E
     })
     .await
 }
+
+/// Folder of the user's pattern templates (issue #55): `templates/` in the configuration folder
+/// of Baku, created on first use. The dialog reads it with `files_list` / `files_read`.
+#[tauri::command]
+pub async fn templates_user_dir(app: tauri::AppHandle) -> Result<String, baku_core::Error> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
+        .join("templates");
+    blocking(move || {
+        std::fs::create_dir_all(&dir)?;
+        Ok(dir.to_string_lossy().into_owned())
+    })
+    .await
+}
