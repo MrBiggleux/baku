@@ -92,6 +92,7 @@ export const explorer: Messages['explorer'] = {
     root: 'the workspace root',
     namespace: 'Namespace: {namespace}',
     angularFolder: 'Creates the folder {folder} with the .ts, .html and .scss files.',
+    sketchFolder: 'Creates the folder {folder} with {folder}.ino and sketch.yaml.',
     create: 'Create',
     templates: {
       class: 'C# class',
@@ -104,6 +105,7 @@ export const explorer: Messages['explorer'] = {
       angular: 'Angular component',
       json: 'JSON file',
       markdown: 'Markdown document',
+      sketch: 'Arduino sketch',
       empty: 'Empty file',
     },
   },

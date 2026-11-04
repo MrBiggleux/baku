@@ -37,6 +37,7 @@ const SAMPLE: Record<TemplateId, string> = {
   angular: 'a.component.ts',
   json: 'a.json',
   markdown: 'a.md',
+  sketch: 'a.ino',
   empty: 'a.txt',
 };
 
@@ -145,6 +146,8 @@ function NewFileForm({ target }: { target: NewFileTarget }) {
             </span>
           ) : template === 'angular' && name.trim() ? (
             t('explorer.newFile.angularFolder', { folder: created })
+          ) : template === 'sketch' && name.trim() ? (
+            t('explorer.newFile.sketchFolder', { folder: files[0].path.split('/')[0] })
           ) : isCSharp && csharp.namespace ? (
             t('explorer.newFile.namespace', { namespace: csharp.namespace })
           ) : undefined

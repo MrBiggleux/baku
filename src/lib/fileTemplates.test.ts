@@ -117,4 +117,14 @@ describe('file templates', () => {
     expect(projectOf(nodes, 'src/ApiX')).toBeUndefined();
     expect(projectOf(nodes, 'docs')).toBeUndefined();
   });
+
+  it('plans a sketch folder with its .ino and sketch.yaml', () => {
+    const files = planFiles('sketch', 'Weather station.ino', fileScoped);
+    expect(files.map((f) => f.path)).toEqual([
+      'Weather_station/Weather_station.ino',
+      'Weather_station/sketch.yaml',
+    ]);
+    expect(files[0].text).toContain('void setup()');
+    expect(planFiles('sketch', '', fileScoped)[0].path).toBe('Sketch/Sketch.ino');
+  });
 });

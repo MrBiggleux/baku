@@ -9,6 +9,7 @@
  */
 import type {
   ArduinoCompileOptions,
+  ArduinoCore,
   ArduinoRunResult,
   ArduinoStatus,
   ArduinoUploadOptions,
@@ -92,6 +93,75 @@ const BOARDS: Board[] = [
     fqbn: 'esp32:esp32:esp32c3',
     platform: 'esp32:esp32',
     platformName: 'esp32',
+  },
+];
+
+/** Cores of the simulated package indexes (`core search`); the installed ones come first. */
+const CORES: ArduinoCore[] = [
+  {
+    id: 'arduino:avr',
+    name: 'Arduino AVR Boards',
+    maintainer: 'Arduino',
+    boards: [
+      'Arduino Uno',
+      'Arduino Nano',
+      'Arduino Mega or Mega 2560',
+      'Arduino Leonardo',
+      'Arduino Micro',
+    ],
+    deprecated: false,
+    installedVersion: '1.8.6',
+    latestVersion: '1.8.6',
+  },
+  {
+    id: 'arduino:renesas_uno',
+    name: 'Arduino UNO R4 Boards',
+    maintainer: 'Arduino',
+    boards: ['Arduino UNO R4 Minima', 'Arduino UNO R4 WiFi'],
+    deprecated: false,
+    installedVersion: '1.4.1',
+    latestVersion: '1.5.0',
+  },
+  {
+    id: 'esp32:esp32',
+    name: 'esp32',
+    maintainer: 'Espressif Systems',
+    boards: ['ESP32 Dev Module', 'ESP32C3 Dev Module', 'ESP32S3 Dev Module'],
+    deprecated: false,
+    installedVersion: '3.3.2',
+    latestVersion: '3.3.2',
+  },
+  {
+    id: 'arduino:mbed_nano',
+    name: 'Arduino Mbed OS Nano Boards',
+    maintainer: 'Arduino',
+    boards: ['Arduino Nano 33 BLE', 'Arduino Nano RP2040 Connect'],
+    deprecated: false,
+    latestVersion: '4.4.1',
+  },
+  {
+    id: 'rp2040:rp2040',
+    name: 'Raspberry Pi Pico/RP2040/RP2350',
+    maintainer: 'Earle F. Philhower, III',
+    boards: ['Raspberry Pi Pico', 'Raspberry Pi Pico W', 'Raspberry Pi Pico 2'],
+    deprecated: false,
+    latestVersion: '4.6.1',
+  },
+  {
+    id: 'STMicroelectronics:stm32',
+    name: 'STM32 MCU based boards',
+    maintainer: 'STMicroelectronics',
+    boards: ['Nucleo-64', 'Nucleo-144', 'Generic STM32F1 series'],
+    deprecated: false,
+    latestVersion: '2.10.1',
+  },
+  {
+    id: 'arduino:sam',
+    name: 'Arduino SAM Boards (32-bits ARM Cortex-M3)',
+    maintainer: 'Arduino',
+    boards: ['Arduino Due (Programming Port)', 'Arduino Due (Native USB Port)'],
+    deprecated: true,
+    latestVersion: '1.6.12',
   },
 ];
 
@@ -325,37 +395,56 @@ export const demoBoards: BoardsBackend = {
     return structuredClone(BOARDS);
   },
   async cores() {
-    return [
-      {
-        id: 'arduino:avr',
-        name: 'Arduino AVR Boards',
-        installedVersion: '1.8.6',
-        latestVersion: '1.8.6',
-      },
-      {
-        id: 'arduino:renesas_uno',
-        name: 'Arduino UNO R4 Boards',
-        installedVersion: '1.4.1',
-        latestVersion: '1.4.1',
-      },
-      { id: 'esp32:esp32', name: 'esp32', installedVersion: '3.3.2', latestVersion: '3.3.2' },
-    ];
+    return structuredClone(CORES.filter((c) => c.installedVersion));
+  },
+  async coreSearch() {
+    await sleep(150);
+    return structuredClone(CORES);
   },
   async ports() {
     await sleep(80);
     return structuredClone(PORTS);
   },
-  async installCore(tabId, core, cwd) {
-    return demoSimulatedRun(
+  async coreRun(tabId, action, core, cwd) {
+    const found = CORES.find((c) => c.id === core);
+    const verb = action === 'remove' ? 'uninstall' : action;
+    const steps =
+      action === 'remove'
+        ? [
+            {
+              lines: [plain(`Uninstalling ${core}@${found?.installedVersion ?? ''}...`)],
+              wait: 500,
+            },
+            { lines: [plain(`Platform ${core} uninstalled`)], wait: 50 },
+          ]
+        : [
+            { lines: [plain('Downloading packages...')], wait: 600 },
+            {
+              lines: [
+                plain(`${core}@${found?.latestVersion ?? ''} downloaded`),
+                plain('Installing platform...'),
+              ],
+              wait: 900,
+            },
+            {
+              lines: [plain(`Platform ${core}@${found?.latestVersion ?? ''} installed`)],
+              wait: 50,
+            },
+          ];
+    const id = demoSimulatedRun(
       tabId,
-      { program: 'arduino-cli', args: ['core', 'install', core], cwd },
-      [
-        { lines: [plain(`Downloading packages...`)], wait: 600 },
-        { lines: [plain(`${core} downloaded`), plain('Installing platform...')], wait: 800 },
-        { lines: [plain(`Platform ${core} installed`)], wait: 50 },
-      ],
+      { program: 'arduino-cli', args: ['core', verb, core], cwd },
+      steps,
       0,
     );
+    // The simulated catalogue follows the run.
+    const stop = demoProcess.listen((event) => {
+      if (event.id !== id || !('exit' in event)) return;
+      stop();
+      if (found && !event.exit.killed)
+        found.installedVersion = action === 'remove' ? undefined : found.latestVersion;
+    });
+    return id;
   },
   async watch() {},
   async unwatch() {},

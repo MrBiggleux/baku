@@ -452,7 +452,8 @@ export const tauriBackend: Backend = {
 /** Boards of the Arduino ecosystem (`src-tauri/src/arduino.rs`, ADR 0019). */
 function tauriBoards(): BoardsBackend {
   return {
-    configure: (privateData) => invoke<void>('arduino_configure', { privateData }),
+    configure: (privateData, additionalUrls) =>
+      invoke<void>('arduino_configure', { privateData, additionalUrls }),
     status: () => invoke<ArduinoStatus>('arduino_status'),
     install: (tabId) => invoke<ArduinoStatus>('arduino_install', { tabId }),
     cancelInstall: (tabId) => invoke<void>('arduino_cancel_install', { tabId }),
@@ -462,8 +463,10 @@ function tauriBoards(): BoardsBackend {
       invoke<void>('arduino_set_defaults', { sketchDir, defaults }),
     boards: () => invoke<Board[]>('arduino_boards'),
     cores: () => invoke<ArduinoCore[]>('arduino_cores'),
+    coreSearch: () => invoke<ArduinoCore[]>('arduino_core_search'),
     ports: () => invoke<BoardPort[]>('arduino_ports'),
-    installCore: (tabId, core, cwd) => invoke<string>('arduino_core_install', { tabId, core, cwd }),
+    coreRun: (tabId, action, core, cwd) =>
+      invoke<string>('arduino_core_run', { tabId, action, core, cwd }),
     watch: (tabId) => invoke<void>('arduino_watch', { tabId }),
     unwatch: (tabId) => invoke<void>('arduino_unwatch', { tabId }),
     compile: (tabId, sketchDir, options, firstLine) =>

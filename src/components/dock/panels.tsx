@@ -1,6 +1,7 @@
 // From Loginu d1cbe0a `src/components/dock/panels.tsx` (registry pattern); differences: English
 // comments, Baku panels.
 import {
+  Cpu,
   CircleDot,
   CircleX,
   Eye,
@@ -66,6 +67,8 @@ const DebugConsolePanel = lazyPanel(() =>
 
 // Entity Framework panel (ADR 0018), loaded when first shown.
 const EfPanel = lazyPanel(() => import('../ef/EfPanel'));
+// Boards manager (ADR 0019), loaded when first shown.
+const BoardsPanel = lazyPanel(() => import('../boards/BoardsPanel'));
 // Coverage panel (issue #77), loaded when first shown.
 const CoveragePanel = lazyPanel(() => import('../coverage/CoveragePanel'));
 // Tests panel (issue #45), loaded when first shown.
@@ -118,6 +121,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   tests: { titleKey: 'dock.panels.tests', icon: FlaskConical, component: TestsPanel },
   coverage: { titleKey: 'dock.panels.coverage', icon: ChartPie, component: CoveragePanel },
   ef: { titleKey: 'dock.panels.ef', icon: Database, component: EfPanel },
+  boards: { titleKey: 'dock.panels.boards', icon: Cpu, component: BoardsPanel },
   variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
   watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },
   callStack: { titleKey: 'dock.panels.callStack', icon: Layers, component: CallStackPanel },

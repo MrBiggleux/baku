@@ -1234,6 +1234,23 @@ scenarios['boards-upload'] = async () => {
   await page.close();
 };
 
+// Boards manager (ADR 0019): the cores of the package indexes, installed ones first, with
+// their boards; install, update and remove.
+scenarios['boards-manager'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('gérer les cœurs');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(900);
+  await wideLeft(page, 420);
+  await page.waitForTimeout(300);
+  await shot(page, 'boards-manager-dark');
+  await page.close();
+};
+
 // Entity Framework manager (ADR 0018): the EF panel (project, context, entities) and the model
 // of `ShopDbContext` as a document: tables, properties and columns, keys, relations, indexes.
 scenarios['ef-model'] = async () => {

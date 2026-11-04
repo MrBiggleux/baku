@@ -18,6 +18,8 @@ use crate::{Error, ErrorCode};
 pub struct Cli {
     pub program: PathBuf,
     pub config_file: Option<PathBuf>,
+    /// Additional board manager URLs (third-party cores: ESP32, RP2040…), from the settings.
+    pub additional_urls: Vec<String>,
 }
 
 impl Cli {
@@ -25,15 +27,21 @@ impl Cli {
         Self {
             program: program.into(),
             config_file: None,
+            additional_urls: Vec::new(),
         }
     }
 
-    /// The common arguments: JSON output, no colours, the configuration file if any.
+    /// The common arguments: JSON output, no colours, the configuration file and the
+    /// additional URLs if any.
     fn common_args(&self) -> Vec<String> {
         let mut args = vec!["--json".to_owned(), "--no-color".to_owned()];
         if let Some(config) = &self.config_file {
             args.push("--config-file".to_owned());
             args.push(config.to_string_lossy().into_owned());
+        }
+        if !self.additional_urls.is_empty() {
+            args.push("--additional-urls".to_owned());
+            args.push(self.additional_urls.join(","));
         }
         args
     }
@@ -77,11 +85,11 @@ impl Cli {
     /// A command run as a task of a main tab (`core install`: its progress lines in the
     /// Output panel), text output.
     pub fn spec(&self, cwd: &Path, args: &[&str]) -> ProcessSpec {
-        let mut all = vec!["--no-color".to_owned()];
-        if let Some(config) = &self.config_file {
-            all.push("--config-file".to_owned());
-            all.push(config.to_string_lossy().into_owned());
-        }
+        let mut all: Vec<String> = self
+            .common_args()
+            .into_iter()
+            .filter(|a| a != "--json")
+            .collect();
         all.extend(args.iter().map(|a| (*a).to_owned()));
         ProcessSpec {
             program: self.program.to_string_lossy().into_owned(),
@@ -181,21 +189,30 @@ impl Cli {
 
     /// Installed cores (`core list`).
     pub fn cores(&self) -> Result<Vec<Core>, Error> {
-        let value = self.run_json(&["core", "list"])?;
+        self.core_summaries(&["core", "list"])
+    }
+
+    /// Every core of the package indexes (`core search`), installed or not.
+    pub fn cores_available(&self) -> Result<Vec<Core>, Error> {
+        self.core_summaries(&["core", "search"])
+    }
+
+    fn core_summaries(&self, args: &[&str]) -> Result<Vec<Core>, Error> {
+        let value = self.run_json(args)?;
         let answer: CoreList = serde_json::from_value(value).map_err(invalid)?;
-        Ok(answer
-            .platforms
-            .into_iter()
-            .map(|p| {
-                let release = p.installed_version.as_ref().and_then(|v| p.releases.get(v));
-                Core {
-                    name: release.map(|r| r.name.clone()).unwrap_or_default(),
-                    id: p.id,
-                    installed_version: p.installed_version,
-                    latest_version: p.latest_version,
-                }
-            })
-            .collect())
+        let mut cores: Vec<Core> = answer.platforms.into_iter().map(core_of).collect();
+        cores.sort_by(|a, b| {
+            b.installed_version
+                .is_some()
+                .cmp(&a.installed_version.is_some())
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+        Ok(cores)
+    }
+
+    /// `core install | upgrade | uninstall <id>` as a task of the tab (text output).
+    pub fn core_command_spec(&self, cwd: &Path, action: CoreAction, core: &str) -> ProcessSpec {
+        self.spec(cwd, &["core", action.verb(), core])
     }
 
     /// `board list --watch`: one JSON object per event, until stopped.
@@ -245,10 +262,46 @@ impl Cli {
         command.current_dir(sketch_dir);
         command
     }
+}
 
-    /// `core install <id>` as a task of the tab (text output, progress lines).
-    pub fn core_install_spec(&self, cwd: &Path, core: &str) -> ProcessSpec {
-        self.spec(cwd, &["core", "install", core])
+/// What the Boards manager does to a core.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CoreAction {
+    Install,
+    Upgrade,
+    Remove,
+}
+
+impl CoreAction {
+    fn verb(self) -> &'static str {
+        match self {
+            Self::Install => "install",
+            Self::Upgrade => "upgrade",
+            Self::Remove => "uninstall",
+        }
+    }
+}
+
+/// A core of `core list` / `core search`: the name and boards of its installed release,
+/// else of its latest one.
+fn core_of(p: PlatformSummary) -> Core {
+    let release = p
+        .installed_version
+        .as_ref()
+        .and_then(|v| p.releases.get(v))
+        .or_else(|| p.latest_version.as_ref().and_then(|v| p.releases.get(v)))
+        .or_else(|| p.releases.values().last());
+    Core {
+        name: release.map(|r| r.name.clone()).unwrap_or_default(),
+        boards: release
+            .map(|r| r.boards.iter().map(|b| b.name.clone()).collect())
+            .unwrap_or_default(),
+        deprecated: release.is_some_and(|r| r.deprecated),
+        id: p.id,
+        maintainer: p.maintainer,
+        installed_version: p.installed_version,
+        latest_version: p.latest_version,
     }
 }
 
@@ -321,6 +374,10 @@ pub struct Board {
 pub struct Core {
     pub id: String,
     pub name: String,
+    pub maintainer: String,
+    /// Names of its boards.
+    pub boards: Vec<String>,
+    pub deprecated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub installed_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -436,6 +493,10 @@ struct PlatformMetadata {
 struct PlatformRelease {
     #[serde(default)]
     name: String,
+    #[serde(default)]
+    boards: Vec<BoardMatch>,
+    #[serde(default)]
+    deprecated: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -448,6 +509,8 @@ struct CoreList {
 struct PlatformSummary {
     #[serde(default)]
     id: String,
+    #[serde(default)]
+    maintainer: String,
     #[serde(default, rename = "installed_version", alias = "installedVersion")]
     installed_version: Option<String>,
     #[serde(default, rename = "latest_version", alias = "latestVersion")]
@@ -633,6 +696,24 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_cores_of_core_search() {
+        let json = r#"{"platforms":[{"id":"esp32:esp32","maintainer":"Espressif Systems","latest_version":"3.3.2","releases":{"3.3.2":{"name":"esp32","version":"3.3.2","boards":[{"name":"ESP32 Dev Module","fqbn":"esp32:esp32:esp32"}],"compatible":true}}},{"id":"arduino:avr","maintainer":"Arduino","installed_version":"1.8.6","latest_version":"1.8.6","releases":{"1.8.6":{"name":"Arduino AVR Boards","version":"1.8.6","installed":true,"boards":[{"name":"Arduino Uno"}],"compatible":true}}},{"id":"arduino:sam","maintainer":"Arduino","latest_version":"1.6.12","releases":{"1.6.12":{"name":"Arduino SAM Boards","deprecated":true,"compatible":true}}}]}"#;
+        let answer: CoreList = serde_json::from_str(json).unwrap();
+        let mut cores: Vec<Core> = answer.platforms.into_iter().map(core_of).collect();
+        cores.sort_by(|a, b| {
+            b.installed_version
+                .is_some()
+                .cmp(&a.installed_version.is_some())
+        });
+        assert_eq!(cores[0].id, "arduino:avr");
+        assert_eq!(cores[0].boards, ["Arduino Uno"]);
+        assert_eq!(cores[1].name, "esp32");
+        assert_eq!(cores[1].maintainer, "Espressif Systems");
+        assert_eq!(cores[1].installed_version, None);
+        assert!(cores[2].deprecated);
+    }
+
+    #[test]
     fn reads_watch_events_from_a_stream() {
         let mut buffer = String::from(
             "{\n  \"eventType\": \"add\",\n  \"matching_boards\": [{\"name\": \"Arduino Uno\", \"fqbn\": \"arduino:avr:uno\"}],\n  \"port\": {\"address\": \"/dev/ttyACM0\", \"label\": \"a } b\"}\n}\n{\n  \"eventType\": \"remo",
@@ -657,6 +738,7 @@ mod tests {
         let cli = Cli {
             program: PathBuf::from("/tools/arduino-cli"),
             config_file: Some(PathBuf::from("/data/arduino-cli.yaml")),
+            additional_urls: Vec::new(),
         };
         let args = |command: &Command| -> Vec<String> {
             command
@@ -712,12 +794,23 @@ mod tests {
                 "/src/Blink"
             ]
         );
+        let mut plain = Cli::new("/tools/arduino-cli");
+        plain.additional_urls = vec!["https://example.test/package_x_index.json".into()];
         let install =
-            Cli::new("/tools/arduino-cli").core_install_spec(Path::new("/src"), "arduino:avr");
+            plain.core_command_spec(Path::new("/src"), CoreAction::Install, "arduino:avr");
         assert_eq!(
             install.args,
-            ["--no-color", "core", "install", "arduino:avr"]
+            [
+                "--no-color",
+                "--additional-urls",
+                "https://example.test/package_x_index.json",
+                "core",
+                "install",
+                "arduino:avr"
+            ]
         );
         assert_eq!(install.cwd, "/src");
+        let remove = plain.core_command_spec(Path::new("/src"), CoreAction::Remove, "esp32:esp32");
+        assert_eq!(&remove.args[3..], ["core", "uninstall", "esp32:esp32"]);
     }
 }

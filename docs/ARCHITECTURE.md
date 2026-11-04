@@ -1973,8 +1973,16 @@ message [-Wflag]`, tool errors, `Compilation error: …`, `Error during Upload: 
 - **Tests**: `arduino::*` unit tests (sketch discovery and `sketch.yaml` round trips,
   arduino-cli JSON fixtures, watch stream splitting, command lines, port merging, a simulated
   run), `store/boards.test.ts`.
-- **Later** (E-M1 issues #82, #83): a Boards manager panel, the `sketch.yaml` JSON schema,
-  "New sketch", keymap entries; E-M2 the serial monitor.
+- **Boards manager** (#83, `components/boards/BoardsPanel.tsx`, panel `boards`, hidden until
+  "Boards: manage the cores"): the cores of `core search` (`cli::cores_available`: name,
+  maintainer, boards, installed and latest versions, deprecated; installed ones first), filtered
+  by name, id, maintainer or board, virtualised rows; install, upgrade and uninstall as tasks
+  of the tab (`arduino_core_run`, `CoreAction`), the indexes downloaded again by the toolbar;
+  the additional board manager URLs of the settings (`arduinoAdditionalUrls`, `--additional-urls`
+  on every command through `arduino_configure`). **New file › Arduino sketch**
+  (`fileTemplates.ts`): `<Name>/<Name>.ino` (letters, digits and `_`) and `sketch.yaml`.
+- **Not done**: a `sketch.yaml` schema (Baku has no YAML language server to read one) and
+  keymap entries for Verify / Upload (the palette commands stand in); E-M2 the serial monitor.
 
 ## Design pattern templates (issue #55)
 

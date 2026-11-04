@@ -288,6 +288,16 @@ export function registerShellCommands(): () => void {
       run: () => void useBoards.getState().install(useWorkspace.getState().activeId),
     },
     {
+      id: 'boards.manager',
+      label: (t) => t('boards.commands.manager'),
+      group: (t) => t('boards.group'),
+      icon: icon(Cpu),
+      run: () => {
+        useLayout.getState().show('boards');
+        void useBoards.getState().loadCores(useWorkspace.getState().activeId);
+      },
+    },
+    {
       id: 'boards.updateIndex',
       label: (t) => t('boards.commands.updateIndex'),
       group: (t) => t('boards.group'),

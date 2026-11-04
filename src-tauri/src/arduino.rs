@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use baku_core::arduino::cli::{
-    self, Board, Cli, CompileOptions, Core, DetectedPort, UploadOptions,
+    self, Board, Cli, CompileOptions, Core, CoreAction, DetectedPort, UploadOptions,
 };
 use baku_core::arduino::ports::{self, BoardPort};
 use baku_core::arduino::runs::{RunKind, RunResult, Runs};
@@ -79,6 +79,8 @@ pub struct Boards {
     watch: Mutex<Option<Watch>>,
     /// Setting "private data folder" (decision E3), given by the UI.
     private_data: Mutex<bool>,
+    /// Setting "additional board manager URLs", given by the UI.
+    additional_urls: Mutex<Vec<String>>,
     /// Cancellation flags of the installations, by tab.
     installs: Mutex<std::collections::HashMap<String, Arc<AtomicBool>>>,
 }
@@ -168,6 +170,11 @@ fn cli_of(app: &AppHandle, boards: &Boards) -> Result<Cli, Error> {
         .installed(&spec)
         .ok_or_else(|| Error::new(ErrorCode::ArduinoCliMissing))?;
     let mut cli = Cli::new(program);
+    cli.additional_urls = boards
+        .additional_urls
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
     if *boards
         .private_data
         .lock()
@@ -215,13 +222,26 @@ fn status_of(app: &AppHandle, boards: &Boards) -> ArduinoStatus {
 
 /* ── Commands (mirrored in `src/lib/backend/{index,tauri,demo}.ts`) ──────── */
 
-/// The setting "private data folder" (decision E3), at start-up and when it changes.
+/// The settings "private data folder" (decision E3) and "additional board manager URLs", at
+/// start-up and when they change.
 #[tauri::command]
-pub fn arduino_configure(boards: State<'_, Boards>, private_data: bool) {
+pub fn arduino_configure(
+    boards: State<'_, Boards>,
+    private_data: bool,
+    additional_urls: Vec<String>,
+) {
     *boards
         .private_data
         .lock()
         .unwrap_or_else(|e| e.into_inner()) = private_data;
+    *boards
+        .additional_urls
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = additional_urls
+        .into_iter()
+        .map(|u| u.trim().to_owned())
+        .filter(|u| !u.is_empty())
+        .collect();
 }
 
 /// Whether arduino-cli is installed, its version, the data folder.
@@ -371,18 +391,25 @@ pub async fn arduino_ports(app: AppHandle) -> Result<Vec<BoardPort>, Error> {
     .await
 }
 
-/// Installs a core (`arduino:avr`) as a task of the tab (output in the Output panel); returns
-/// the process id.
+/// Every core of the package indexes (`core search`), installed ones first.
 #[tauri::command]
-pub async fn arduino_core_install(
+pub async fn arduino_core_search(app: AppHandle) -> Result<Vec<Core>, Error> {
+    blocking(move || cli_of(&app, &app.state::<Boards>())?.cores_available()).await
+}
+
+/// Installs, upgrades or removes a core (`arduino:avr`) as a task of the tab (output in the
+/// Output panel); returns the process id.
+#[tauri::command]
+pub async fn arduino_core_run(
     app: AppHandle,
     tab_id: String,
+    action: CoreAction,
     core: String,
     cwd: String,
 ) -> Result<String, Error> {
     blocking(move || {
         let cli = cli_of(&app, &app.state::<Boards>())?;
-        let spec = cli.core_install_spec(Path::new(&cwd), &core);
+        let spec = cli.core_command_spec(Path::new(&cwd), action, &core);
         app.state::<Processes>().start(&tab_id, spec)
     })
     .await

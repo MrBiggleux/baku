@@ -36,6 +36,15 @@ export const fr: HelpTopicContent = {
         'Le bouton **Arrêter** interrompt la compilation ou le téléversement en cours.',
       ],
     },
+    { type: 'h', text: 'Gestionnaire de cartes' },
+    {
+      type: 'list',
+      items: [
+        'Le panneau **Cartes** (palette {key:commandPalette} : *Cartes : gérer les cœurs*) liste les cœurs des index de paquets, les installés d’abord, avec leurs cartes, leur version installée et la dernière disponible : **Installer**, **Mettre à jour**, **Supprimer** tournent dans le panneau Sortie.',
+        'Les cœurs tiers (ESP32, Raspberry Pi Pico, STM32…) viennent des **URL supplémentaires** de Réglages › Général › Cartes Arduino, une adresse par ligne, comme dans l’IDE Arduino ; le bouton d’actualisation du panneau retélécharge les index.',
+        '**Nouveau fichier › Sketch Arduino** crée le dossier du sketch avec son `.ino` (le nom du dossier, lettres, chiffres et `_`) et un `sketch.yaml` ; l’ouvrir comme espace de travail fait apparaître la barre d’outils.',
+      ],
+    },
     {
       type: 'tip',
       text: 'Sous Linux, le port série demande d’appartenir au groupe `dialout` (Debian, Ubuntu) ou `uucp` (Arch) ; sous Windows, les clones à puce CH340 ou CP210x ont besoin du pilote de leur fabricant.',
@@ -77,6 +86,15 @@ export const en: HelpTopicContent = {
         'The **Stop** button interrupts the running compile or upload.',
       ],
     },
+    { type: 'h', text: 'Boards manager' },
+    {
+      type: 'list',
+      items: [
+        'The **Boards** panel (palette {key:commandPalette}: *Boards: manage the cores*) lists the cores of the package indexes, installed ones first, with their boards, their installed version and the latest available: **Install**, **Update** and **Remove** run in the Output panel.',
+        'Third-party cores (ESP32, Raspberry Pi Pico, STM32…) come from the **additional URLs** of Settings › General › Arduino boards, one address per line, as in the Arduino IDE; the panel’s refresh button downloads the indexes again.',
+        '**New file › Arduino sketch** creates the sketch folder with its `.ino` (the folder’s name: letters, digits and `_`) and a `sketch.yaml`; opening it as a workspace shows the toolbar.',
+      ],
+    },
     {
       type: 'tip',
       text: 'On Linux, the serial port needs the user in the `dialout` group (Debian, Ubuntu) or `uucp` (Arch); on Windows, clones with a CH340 or CP210x chip need their maker’s driver.',
@@ -116,6 +134,15 @@ export const sr: HelpTopicContent = {
         '**Proveri** kompajlira skeč za izabranu ploču: izlaz kompajlera ide u panel Izlaz, njegove greške i upozorenja u **Listu grešaka** (klik otvara liniju), iskorišćena memorija (program, promenljive) na kraju.',
         '**Otpremi** kompajlira, pa šalje skeč na izabrani port. Ploča sa nativnim USB-om (UNO R4, Leonardo, Pico) ponekad promeni port posle resetovanja: Baku prati novi port.',
         'Dugme **Zaustavi** prekida kompajliranje ili otpremanje u toku.',
+      ],
+    },
+    { type: 'h', text: 'Upravljač pločama' },
+    {
+      type: 'list',
+      items: [
+        'Panel **Ploče** (paleta {key:commandPalette}: *Ploče: upravljaj jezgrima*) navodi jezgra iz indeksa paketa, prvo instalirana, sa njihovim pločama, instaliranom verzijom i najnovijom dostupnom: **Instaliraj**, **Ažuriraj** i **Ukloni** se izvršavaju u panelu Izlaz.',
+        'Jezgra trećih strana (ESP32, Raspberry Pi Pico, STM32…) dolaze sa **dodatnih URL-ova** iz Podešavanja › Opšte › Arduino ploče, jedna adresa po redu, kao u Arduino IDE-u; dugme za osvežavanje u panelu ponovo preuzima indekse.',
+        '**Novi fajl › Arduino skeč** pravi fasciklu skeča sa njenim `.ino` (ime fascikle: slova, cifre i `_`) i `sketch.yaml`; otvaranje kao radnog prostora prikazuje traku sa alatkama.',
       ],
     },
     {

@@ -10,10 +10,12 @@ import { persist } from 'zustand/middleware';
 import { isEngineError, t } from '../i18n';
 import { backend } from '../lib/backend';
 import type {
+  ArduinoCore,
   ArduinoRunResult,
   ArduinoStatus,
   Board,
   BoardPort,
+  CoreAction,
   Sketch,
 } from '../lib/boards/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
@@ -51,6 +53,11 @@ export interface TabBoards {
   result: ArduinoRunResult | null;
   /** Ports no longer followed by the engine (its watch stopped): refresh by hand. */
   watchStopped: boolean;
+  /** Cores of the package indexes (the Boards manager), installed ones first. */
+  cores: readonly ArduinoCore[];
+  coresLoading: boolean;
+  /** Core being installed, upgraded or removed. */
+  coreBusy: string | null;
 }
 
 const NO_CHOICE: BoardsChoice = { sketch: null, fqbn: {}, port: {} };
@@ -64,6 +71,9 @@ const EMPTY: TabBoards = {
   running: null,
   result: null,
   watchStopped: false,
+  cores: [],
+  coresLoading: false,
+  coreBusy: null,
 };
 
 interface BoardsState {
@@ -81,6 +91,12 @@ interface BoardsState {
   chooseExtra(tabId: string, port: string): Promise<void>;
   /** Installs the core of a board (`arduino:avr`) as a task of the tab. */
   installCore(tabId: string, core: string): Promise<void>;
+  /** Lists the cores of the package indexes (the Boards manager); again with `force`. */
+  loadCores(tabId: string, force?: boolean): Promise<void>;
+  /** Installs, upgrades or removes a core as a task of the tab, then lists again. */
+  coreAction(tabId: string, action: CoreAction, core: string): Promise<void>;
+  /** Downloads the package indexes again, then lists the cores again. */
+  updateIndex(tabId: string): Promise<void>;
   verify(tabId: string): Promise<void>;
   upload(tabId: string): Promise<void>;
   stop(tabId: string): void;
@@ -350,8 +366,9 @@ export const useBoards = create<BoardsState>()(
           listen();
           if (!configured) {
             configured = true;
+            const { arduinoPrivateData, arduinoAdditionalUrls } = useSettings.getState();
             await backend.boards
-              .configure(useSettings.getState().arduinoPrivateData)
+              .configure(arduinoPrivateData, arduinoAdditionalUrls)
               .catch(() => {});
           }
           let sketches: Sketch[];
@@ -446,25 +463,57 @@ export const useBoards = create<BoardsState>()(
             notify.error(t('boards.saveFailed'), error);
           }
         },
-        async installCore(tabId, core) {
+        installCore: (tabId, core) => get().coreAction(tabId, 'install', core),
+        async loadCores(tabId, force) {
+          const state = get().tabs[tabId];
+          if (!state || (state.cores.length && !force) || state.coresLoading) return;
+          update(tabId, () => ({ coresLoading: true }));
+          try {
+            const cores = await backend.boards.coreSearch();
+            update(tabId, () => ({ cores, coresLoading: false }));
+          } catch (error) {
+            update(tabId, () => ({ coresLoading: false }));
+            if (!(isEngineError(error) && error.code === 'arduino-cli-missing'))
+              notify.error(t('boards.loadFailed'), error);
+          }
+        },
+        async coreAction(tabId, action, core) {
           const workspace = workspaceOf(tabId);
-          if (!workspace) return;
+          if (!workspace || get().tabs[tabId]?.coreBusy) return;
+          update(tabId, () => ({ coreBusy: core }));
           const error = await useOutput.getState().run({
             tabId,
             key: `boards:core:${core}`,
             kind: 'task',
-            label: t('boards.channel.core', { core }),
+            label: t(`boards.channel.${action}`, { core }),
             cwd: workspace.root,
-            start: () => backend.boards.installCore(tabId, core, workspace.root),
+            start: () => backend.boards.coreRun(tabId, action, core, workspace.root),
             onExit: (exit) => {
+              update(tabId, () => ({ coreBusy: null }));
               if (!exit) return;
-              if (exit.code === 0) {
-                notify.success(t('boards.coreInstalled', { core }));
-                void loadBoards(tabId);
-              } else if (!exit.killed) notify.error(t('boards.coreInstallFailed', { core }));
+              if (exit.code === 0) notify.success(t(`boards.core.${action}Done`, { core }));
+              else if (!exit.killed) notify.error(t(`boards.core.${action}Failed`, { core }));
+              // The cores and the boards changed either way (a partial install counts).
+              void loadBoards(tabId);
+              void get().loadCores(tabId, true);
             },
           });
-          if (error) notify.error(t('boards.coreInstallFailed', { core }), error);
+          if (error) {
+            update(tabId, () => ({ coreBusy: null }));
+            notify.error(t(`boards.core.${action}Failed`, { core }), error);
+          }
+        },
+        async updateIndex(tabId) {
+          update(tabId, () => ({ coresLoading: true }));
+          try {
+            await backend.boards.updateIndex();
+            update(tabId, () => ({ coresLoading: false }));
+            await get().loadCores(tabId, true);
+            await loadBoards(tabId);
+          } catch (error) {
+            update(tabId, () => ({ coresLoading: false }));
+            notify.error(t('boards.loadFailed'), error);
+          }
         },
         async verify(tabId) {
           const found = target(tabId);
