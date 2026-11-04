@@ -1200,7 +1200,7 @@ impl DebugSession {
                 "continued" => {
                     let silent = self
                         .silent_resumes
-                        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                        .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
                         .is_ok();
                     if !silent {
                         self.emit(DebugEvent::Continued {
