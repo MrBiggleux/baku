@@ -804,11 +804,13 @@ commit. Fix it there, never in the submodule of Baku, then bump the submodule he
 - **After a clone**: `git submodule update --init` (or `git clone --recurse-submodules`).
 - **Bump**: `git -C vendor/bestiaire fetch && git -C vendor/bestiaire checkout <commit or kit-vX.Y.Z>`,
   then commit `vendor/bestiaire` (`build(kit): …`).
-- **CI**: the repositories are private. Every job that builds the kit checks out the submodule
-  with the **`BESTIAIRE_TOKEN`** secret: a fine-grained personal access token limited to the
+- **CI**: the repositories are private. Every job that builds the kit checks out Baku with the
+  workflow's `GITHUB_TOKEN`, then the submodule (`git submodule update --init`, step "Bestiaire
+  kit") with the **`BESTIAIRE_TOKEN`** secret: a fine-grained personal access token limited to the
   `bestiaire` repository, permission _Contents: read-only_, saved in Baku's _Settings › Secrets
-  and variables › Actions_. `.gitmodules` and `vendor/**` are in the path filters of the UI and
-  Rust jobs, so that a bump runs the checks.
+  and variables › Actions_. That token cannot read Baku, so it is never given to
+  `actions/checkout`. `.gitmodules` and `vendor/**` are in the path filters of the UI and Rust
+  jobs, so that a bump runs the checks.
 
 Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `build_profiles`:
 `dotnet-build`, `tsc`, `npm`) in `baku-core::process`, and `<LogLines>` / `findLocations` of

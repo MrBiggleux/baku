@@ -20,8 +20,8 @@ counted. npm cannot install a sub-folder of a git repository.
   Cargo `path` dependencies and a Vite / TypeScript alias `@bestiaire/*`. One mechanism for
   Rust and TypeScript, editable in place, exact pin per app.
 - Releases of the packages are tagged `kit-vX.Y.Z` (never `v*`, which publishes the site).
-- CI of each app checks out submodules with a read-only fine-grained token
-  (`BESTIAIRE_TOKEN`, contents: read on `bestiaire`).
+- CI of each app checks out the app with `GITHUB_TOKEN`, then the submodule with a read-only
+  fine-grained token (`BESTIAIRE_TOKEN`, contents: read on `bestiaire` only).
 - Each package has its own tests, run by a `kit` job in `bestiaire` CI, filtered by paths.
 
 ## Consequences
