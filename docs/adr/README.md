@@ -20,7 +20,7 @@
 | [0016](0016-telemetry-of-runs.md)            | Telemetry of runs                                                 | Accepted (2026-11-03; part 2)        |
 | [0017](0017-endpoint-tester.md)              | Endpoint tester: Kodama's engine in the kit                       | Accepted (2026-11-03; part 2)        |
 | [0018](0018-ef-manager.md)                   | Entity Framework manager                                          | Accepted (2026-11-03; part 2)        |
-| [0019](0019-embedded-boards.md)              | Boards of the Arduino ecosystem: sketches, serial, USB, debugging | **Proposed** (2026-11-04)            |
+| [0019](0019-embedded-boards.md)              | Boards of the Arduino ecosystem: sketches, serial, USB, debugging | Accepted (2026-11-04; part 3)        |
 
 A proposed decision is not implemented before it is accepted.
 
@@ -30,4 +30,4 @@ recorded in the specification's roadmap (§12); decision 24 amends specification
 part of ADR 0012.
 
 ADR 0019 records the nine decisions of the [embedded boards plan](../embedded-plan.md)
-(section 9), **proposed on 2026-11-04 and not accepted yet**.
+(section 9, part 3), accepted by the author on 2026-11-04.

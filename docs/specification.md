@@ -15,7 +15,10 @@ accounts or telemetry.
 JetBrains-class profilers are not cloned: Baku offers the profiling, counters and
 memory tools built on the MIT-licensed `dotnet/diagnostics` libraries and on
 js-debug (§6c; amended 2026-11-03, [part 2 plan](part2-plan.md) decision 24,
-[ADR 0012](adr/0012-diagnostics-host.md)). Success means: *Sylvain opens Baku
+[ADR 0012](adr/0012-diagnostics-host.md)). From part 3, Baku also develops for the
+boards of the Arduino ecosystem (sketches, serial and USB, debugging where the board allows it;
+[ADR 0019](adr/0019-embedded-boards.md)), without becoming an embedded IDE for every tool
+chain. Success means: *Sylvain opens Baku
 every morning instead of Rider.*
 
 ### Guiding principles
@@ -366,11 +369,15 @@ decisions recorded in ADRs 0011 to 0018)
 8. **P2-M8**: decompilation, full: assembly explorer, decompiled debugger frames; spike on
    breakpoints in decompiled code.
 
-**Part 3, proposed (2026-11-04, not accepted)**: boards of the Arduino ecosystem
-([embedded boards plan](embedded-plan.md), [ADR 0019](adr/0019-embedded-boards.md)):
-E-M1 sketches and boards (arduino-cli, Verify, Upload), E-M2 serial monitor, plotter and USB
-devices, E-M3 language intelligence (arduino-language-server, clangd), E-M4 debugging
-(probe-rs). Accepting it amends §1.
+**Part 3** (accepted 2026-11-04: [embedded boards plan](embedded-plan.md), section 7;
+decisions recorded in [ADR 0019](adr/0019-embedded-boards.md))
+
+1. **E-M1**: sketches and boards: arduino-cli, board and port detection, Verify, Upload,
+   compiler errors in the Error List, cores on demand, C / C++ grammars.
+2. **E-M2**: serial monitor and plotter, serial output as a log source, USB devices and hotplug.
+3. **E-M3**: language intelligence for `.ino` / `.cpp` (arduino-language-server, clangd),
+   library manager, examples, formatting.
+4. **E-M4**: debugging through probe-rs's DAP server, `arduino-cli debug` fallback.
 
 **v2**
 Hot Reload, inline AI completions, multi-window, refactorings beyond LSP, additional

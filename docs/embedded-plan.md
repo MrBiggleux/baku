@@ -1,7 +1,8 @@
 # Baku and embedded boards: plan
 
-- Status: **proposed** (2026-11-04), not accepted. Nothing is built before the author accepts
-  the decisions of section 9 ([ADR 0019](adr/0019-embedded-boards.md)).
+- Status: **accepted** (2026-11-04, author): the nine decisions of section 9 are recorded in
+  [ADR 0019](adr/0019-embedded-boards.md); the milestones are part 3 of the roadmap
+  (specification §12).
 - Request of the author: develop for **Arduino and similar boards** in Baku, with **serial and
   USB communication**.
 - Scope: sketches of the Arduino ecosystem (every board with an Arduino core: AVR, SAMD, Mbed,
@@ -25,7 +26,7 @@ Size scale (as the [part 2 plan](part2-plan.md)): **S** = one issue; **M** = two
 | Language intelligence | Completion, diagnostics, definition and hover in `.ino` and `.cpp` through arduino-language-server + clangd, C / C++ grammars                                                                 | Rename, formatting (`clang-format`), include quick fixes, library documentation                          | M     | LSP manager (`crates/baku-core/src/lsp/`), downloaded tools                                               |
 | Debugging             | Debug a Cortex-M / RISC-V board with a probe through probe-rs's DAP server (breakpoints, stepping, variables, memory)                                                                         | Peripheral registers (SVD), RTT console, `arduino-cli debug` fallback (GDB in a terminal)                | L     | DAP sessions with `Transport::Server` (as js-debug), launch configurations                                |
 
-Proposed order (section 7): **E-M1** sketches and boards, **E-M2** serial and USB, **E-M3**
+Accepted order (section 7): **E-M1** sketches and boards, **E-M2** serial and USB, **E-M3**
 language intelligence, **E-M4** debugging.
 
 ## 2. What exists today
@@ -389,15 +390,15 @@ flashing, RTT, help and screenshots). No kit change.
 
 | #   | Decision                           | Options                                                              | Recommendation                                                                       | Status                                            |
 | --- | ---------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| E1  | Engine                             | arduino-cli as a process; arduino-cli daemon (gRPC); PlatformIO; own | arduino-cli as a process, `--format json`; gRPC reconsidered with part 2 decision 14 | Proposed: [ADR 0019](adr/0019-embedded-boards.md) |
-| E2  | Copyleft tools (GPL-3.0, AGPL-3.0) | Drive as processes, never link or copy; refuse                       | Drive as processes (the rule `licenses.md` already applies to dnSpy's code)          | Proposed: ADR 0019                                |
-| E3  | arduino-cli data folder            | The standard Arduino15 folder; a Baku-private folder                 | Standard folder by default (shared cores and libraries), a setting for a private one | Proposed: ADR 0019                                |
-| E4  | Serial monitor                     | Baku's own (serialport crate); arduino-cli pluggable monitor         | Baku's own; the pluggable monitor only for non-serial protocols, later               | Proposed: ADR 0019                                |
-| E5  | USB                                | Enumerate and watch (nusb); raw transfers too                        | Enumerate and watch in v1                                                            | Proposed: ADR 0019                                |
-| E6  | Language intelligence              | arduino-language-server + clangd; clangd alone; none                 | arduino-language-server + clangd, after a compatibility spike                        | Proposed: ADR 0019                                |
-| E7  | Debugging                          | probe-rs DAP; GDB/MI bridge; `arduino-cli debug` in a terminal only  | probe-rs DAP, terminal fallback; no GDB/MI bridge                                    | Proposed: ADR 0019                                |
-| E8  | Built-in or plugin                 | Built-in; plugin                                                     | Built-in (core services), plugins for board-family extras later                      | Proposed: ADR 0019                                |
-| E9  | Specification §1 and §12           | Amend (part 3: Arduino ecosystem boards); keep                       | Amend                                                                                | Proposed: ADR 0019                                |
+| E1  | Engine                             | arduino-cli as a process; arduino-cli daemon (gRPC); PlatformIO; own | arduino-cli as a process, `--format json`; gRPC reconsidered with part 2 decision 14 | Accepted: [ADR 0019](adr/0019-embedded-boards.md) |
+| E2  | Copyleft tools (GPL-3.0, AGPL-3.0) | Drive as processes, never link or copy; refuse                       | Drive as processes (the rule `licenses.md` already applies to dnSpy's code)          | Accepted: ADR 0019                                |
+| E3  | arduino-cli data folder            | The standard Arduino15 folder; a Baku-private folder                 | Standard folder by default (shared cores and libraries), a setting for a private one | Accepted: ADR 0019                                |
+| E4  | Serial monitor                     | Baku's own (serialport crate); arduino-cli pluggable monitor         | Baku's own; the pluggable monitor only for non-serial protocols, later               | Accepted: ADR 0019                                |
+| E5  | USB                                | Enumerate and watch (nusb); raw transfers too                        | Enumerate and watch in v1                                                            | Accepted: ADR 0019                                |
+| E6  | Language intelligence              | arduino-language-server + clangd; clangd alone; none                 | arduino-language-server + clangd, after a compatibility spike                        | Accepted: ADR 0019                                |
+| E7  | Debugging                          | probe-rs DAP; GDB/MI bridge; `arduino-cli debug` in a terminal only  | probe-rs DAP, terminal fallback; no GDB/MI bridge                                    | Accepted: ADR 0019                                |
+| E8  | Built-in or plugin                 | Built-in; plugin                                                     | Built-in (core services), plugins for board-family extras later                      | Accepted: ADR 0019                                |
+| E9  | Specification §1 and §12           | Amend (part 3: Arduino ecosystem boards); keep                       | Amend                                                                                | Accepted: ADR 0019                                |
 
 ## 10. Risks
 

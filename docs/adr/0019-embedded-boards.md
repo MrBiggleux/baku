@@ -1,8 +1,7 @@
 # 0019. Boards of the Arduino ecosystem: sketches, serial, USB, debugging
 
-- Status: **proposed** (2026-11-04), not accepted: nothing is built before the author accepts
-  it (ADR [README](README.md))
-- Specification: §1 (to amend), §7, §9, §12 (part 3, to add)
+- Status: **accepted** (2026-11-04, author)
+- Specification: §1 (amended), §7, §9, §12 (part 3)
 - Plan: [embedded-plan.md](../embedded-plan.md); covers decisions **E1 to E9** of its
   section 9
 - Milestones: E-M1 to E-M4 (plan, section 7)
