@@ -366,6 +366,12 @@ decisions recorded in ADRs 0011 to 0018)
 8. **P2-M8**: decompilation, full: assembly explorer, decompiled debugger frames; spike on
    breakpoints in decompiled code.
 
+**Part 3, proposed (2026-11-04, not accepted)**: boards of the Arduino ecosystem
+([embedded boards plan](embedded-plan.md), [ADR 0019](adr/0019-embedded-boards.md)):
+E-M1 sketches and boards (arduino-cli, Verify, Upload), E-M2 serial monitor, plotter and USB
+devices, E-M3 language intelligence (arduino-language-server, clangd), E-M4 debugging
+(probe-rs). Accepting it amends §1.
+
 **v2**
 Hot Reload, inline AI completions, multi-window, refactorings beyond LSP, additional
 connectors. (Full profiling and decompilation moved to part 2.)
