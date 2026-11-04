@@ -339,7 +339,7 @@ mod tests {
         assert_eq!(&args[..3], ["codeql", "database", "create"]);
         assert_eq!(
             args[3],
-            cache.join("databases/csharp").display().to_string()
+            cache.join("databases").join("csharp").display().to_string()
         );
         assert!(args.contains(&"--language=csharp".to_owned()));
         assert!(args.contains(&"--build-mode=none".to_owned()));

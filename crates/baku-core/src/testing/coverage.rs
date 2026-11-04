@@ -712,20 +712,21 @@ mod tests {
             &spec.args[..4],
             &["exec", "--roll-forward", "Major", &*tool.to_string_lossy()]
         );
-        assert_eq!(spec.args[4], bin.join("Calc.Tests.dll").to_string_lossy());
+        // Compared as paths: the separators differ under Windows.
+        assert_eq!(Path::new(&spec.args[4]), bin.join("Calc.Tests.dll"));
         let target = spec.args.iter().position(|a| a == "--targetargs").unwrap();
         let inner = &spec.args[target + 1];
         assert!(inner.starts_with("test "), "{inner}");
         assert!(inner.contains(" --no-build "), "{inner}");
-        assert!(spec.args.ends_with(&[
-            "--format".into(),
-            "cobertura".into(),
-            "--output".into(),
-            results
-                .join("coverage/coverage.cobertura.xml")
-                .to_string_lossy()
-                .into_owned()
-        ]));
+        let n = spec.args.len();
+        assert_eq!(
+            &spec.args[n - 4..n - 1],
+            ["--format", "cobertura", "--output"]
+        );
+        assert_eq!(
+            Path::new(&spec.args[n - 1]),
+            results.join("coverage").join("coverage.cobertura.xml")
+        );
     }
 
     #[test]

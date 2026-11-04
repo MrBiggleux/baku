@@ -276,11 +276,21 @@ public static class Console
 
     #[test]
     fn recognises_roslyn_paths() {
-        assert!(is_metadata_path(Path::new(
-            "/tmp/MetadataAsSource/1a/DecompilationMetadataAsSourceFileProvider/2b/Console.cs"
-        )));
+        // Absolute paths of the system: `/tmp` is relative under Windows.
+        let (roslyn, other) = if cfg!(windows) {
+            (
+                r"C:\Temp\MetadataAsSource\1a\DecompilationMetadataAsSourceFileProvider\2b\Console.cs",
+                r"C:\w\src\A.cs",
+            )
+        } else {
+            (
+                "/tmp/MetadataAsSource/1a/DecompilationMetadataAsSourceFileProvider/2b/Console.cs",
+                "/w/src/A.cs",
+            )
+        };
+        assert!(is_metadata_path(Path::new(roslyn)));
         assert!(!is_metadata_path(Path::new("src/MetadataAsSource/A.cs")));
-        assert!(!is_metadata_path(Path::new("/w/src/A.cs")));
+        assert!(!is_metadata_path(Path::new(other)));
     }
 
     #[test]

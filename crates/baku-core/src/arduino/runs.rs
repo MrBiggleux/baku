@@ -447,17 +447,20 @@ mod tests {
             libraries: vec![],
             error: "exit status 1".into(),
         };
-        let entries = compile_entries(&result, "", Path::new("/src/Blink"));
+        let sketch = Path::new("/src/Blink");
+        let entries = compile_entries(&result, "", sketch);
+        // Joined by the system: `\` under Windows.
+        let ino = sketch.join("Blink.ino").to_string_lossy().into_owned();
         assert_eq!(entries.len(), 4);
         assert_eq!(entries[1].level.as_deref(), Some("ERROR"));
-        assert_eq!(entries[1].file.as_deref(), Some("/src/Blink/Blink.ino"));
+        assert_eq!(entries[1].file.as_deref(), Some(ino.as_str()));
         assert_eq!(entries[1].line, Some(7));
         assert_eq!(
             entries[1].message.as_deref(),
             Some("'foo' was not declared in this scope")
         );
         assert_eq!(entries[1].code.as_deref(), Some("error"));
-        assert_eq!(entries[2].file.as_deref(), Some("/src/Blink/Blink.ino"));
+        assert_eq!(entries[2].file.as_deref(), Some(ino.as_str()));
         assert_eq!(entries[2].level.as_deref(), Some("WARN"));
         assert_eq!(entries[3].text, "program storage: 924 / 32256 bytes (2%)");
         let summary = compile_result("a1", &result, false);
@@ -479,14 +482,19 @@ mod tests {
             )
         };
         // A stand-in for arduino-cli: prints a compile result.
+        let json = r#"{"success":true,"compiler_out":"ok\n","builder_result":{"executable_sections_size":[{"name":"text","size":10,"max_size":100}]}}"#;
         let mut command = if cfg!(windows) {
+            // `type` of a file: `cmd /C echo` would get the quotes of the JSON escaped by the
+            // standard library's argument quoting.
+            let file = dir.path().join("result.json");
+            std::fs::write(&file, json).unwrap();
             let mut c = Command::new("cmd");
-            c.args(["/C", r#"echo {"success":true,"compiler_out":"ok\n","builder_result":{"executable_sections_size":[{"name":"text","size":10,"max_size":100}]}}"#]);
+            c.args(["/C", "type"]).arg(&file);
             c
         } else {
             let mut c = Command::new("sh");
             // `printf`, not `echo`: dash's `echo` turns the `\n` of the JSON into a newline.
-            c.args(["-c", r#"printf '%s' '{"success":true,"compiler_out":"ok\n","builder_result":{"executable_sections_size":[{"name":"text","size":10,"max_size":100}]}}'"#]);
+            c.arg("-c").arg(format!("printf '%s' '{json}'"));
             c
         };
         command

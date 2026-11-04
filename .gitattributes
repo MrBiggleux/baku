@@ -1,0 +1,6 @@
+# Checked out with LF on every system, Windows included: the templates and fixtures read with
+# `include_str!` (netfx.props and its markers, for one) are matched byte for byte, and the
+# formatters (Prettier, rustfmt, .editorconfig) want LF. Visual Studio keeps its solution files
+# in CRLF: left as they are.
+* text=auto eol=lf
+*.sln -text

@@ -894,7 +894,7 @@ mod tests {
                 "--reporter=json",
                 &format!(
                     "--outputFile.json={}",
-                    Path::new("/r/vitest.json").display()
+                    Path::new("/r").join("vitest.json").display()
                 ),
             ]
         );

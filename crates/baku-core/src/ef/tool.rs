@@ -714,7 +714,13 @@ mod tests {
         let spec =
             command_spec(Path::new("dotnet"), None, &t, &EfOperation::MigrationsList).unwrap();
         let line = spec.args.join(" ");
-        assert!(line.starts_with("exec --depsfile /w/Api/bin/Debug/net8.0/Api.deps.json --runtimeconfig /w/Api/bin/Debug/net8.0/Api.runtimeconfig.json /n/entityframework/6.5.1/tools/net6.0/any/ef6.dll migrations list --assembly /w/Data/bin/Debug/net8.0/Data.dll --project-dir /w/Data"), "{line}");
+        // Joined by the system: `\` under Windows.
+        let ef6 = Path::new("/n/entityframework/6.5.1")
+            .join("tools")
+            .join("net6.0")
+            .join("any")
+            .join("ef6.dll");
+        assert!(line.starts_with(&format!("exec --depsfile /w/Api/bin/Debug/net8.0/Api.deps.json --runtimeconfig /w/Api/bin/Debug/net8.0/Api.runtimeconfig.json {} migrations list --assembly /w/Data/bin/Debug/net8.0/Data.dll --project-dir /w/Data", ef6.display())), "{line}");
         let remove = command_spec(
             Path::new("dotnet"),
             None,
