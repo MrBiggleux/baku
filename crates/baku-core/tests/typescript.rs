@@ -268,7 +268,7 @@ fn typescript_completes_and_navigates_across_files() {
         1,
     );
     let data = tokens["data"].as_array().cloned().unwrap_or_default();
-    assert!(data.len() >= 5 && data.len() % 5 == 0, "{tokens}");
+    assert!(data.len() >= 5 && data.len().is_multiple_of(5), "{tokens}");
     let legend = &manager.capabilities("tab", "typescript")["semanticTokensProvider"]["legend"];
     assert!(legend["tokenModifiers"]
         .as_array()

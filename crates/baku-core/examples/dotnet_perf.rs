@@ -52,7 +52,7 @@ fn generate(dir: &Path, count: usize) -> (PathBuf, Vec<String>) {
         } else {
             String::new()
         };
-        let frameworks = if i % 4 == 0 {
+        let frameworks = if i.is_multiple_of(4) {
             "<TargetFrameworks>net8.0;netstandard2.0</TargetFrameworks>"
         } else {
             "<TargetFramework>net8.0</TargetFramework>"

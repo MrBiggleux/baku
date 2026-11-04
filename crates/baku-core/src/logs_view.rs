@@ -679,7 +679,7 @@ impl LogView {
     pub fn poll(&mut self) -> Option<(u32, bool)> {
         self.polls = self.polls.wrapping_add(1);
         let mut added = false;
-        if self.polls % FOLDER_EVERY == 0 {
+        if self.polls.is_multiple_of(FOLDER_EVERY) {
             for folder in 0..self.folders.len() {
                 added |= self.scan_folder(folder);
             }

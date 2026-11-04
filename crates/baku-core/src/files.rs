@@ -165,11 +165,11 @@ pub fn resolve_inside(root: &Path, relative: &str) -> Result<PathBuf, Error> {
 /// content (NUL bytes without a UTF-16 mark) and invalid UTF-8 are refused (`InvalidData`).
 fn decode(bytes: &[u8]) -> Result<(String, Encoding), &'static str> {
     let utf16 = |body: &[u8], le: bool| {
-        let units = body.chunks_exact(2).map(|pair| {
+        let units = body.as_chunks::<2>().0.iter().map(|pair| {
             if le {
-                u16::from_le_bytes([pair[0], pair[1]])
+                u16::from_le_bytes(*pair)
             } else {
-                u16::from_be_bytes([pair[0], pair[1]])
+                u16::from_be_bytes(*pair)
             }
         });
         char::decode_utf16(units)

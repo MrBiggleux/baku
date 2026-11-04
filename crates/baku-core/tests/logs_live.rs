@@ -28,7 +28,7 @@ fn line(source: &str, i: usize) -> String {
         (i / 60_000) % 60,
         (i / 1_000) % 60,
         i % 1_000,
-        if i % 97 == 0 { "Error" } else { "Information" },
+        if i.is_multiple_of(97) { "Error" } else { "Information" },
         i / 10
     )
 }

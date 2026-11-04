@@ -164,7 +164,7 @@ pub fn hit_condition_met(condition: &str, hits: u64) -> bool {
         ">" => hits > count,
         "<=" => hits <= count,
         "<" => hits < count,
-        "%" => count > 0 && hits % count == 0,
+        "%" => count > 0 && hits.is_multiple_of(count),
         _ => hits == count,
     }
 }
