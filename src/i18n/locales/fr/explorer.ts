@@ -98,6 +98,7 @@ export const explorer = {
     root: 'la racine de l’espace de travail',
     namespace: 'Espace de noms : {namespace}',
     angularFolder: 'Crée le dossier {folder} avec les fichiers .ts, .html et .scss.',
+    sketchFolder: 'Crée le dossier {folder} avec {folder}.ino et sketch.yaml.',
     create: 'Créer',
     templates: {
       class: 'Classe C#',
@@ -110,6 +111,7 @@ export const explorer = {
       angular: 'Composant Angular',
       json: 'Fichier JSON',
       markdown: 'Document Markdown',
+      sketch: 'Sketch Arduino',
       empty: 'Fichier vide',
     },
   },

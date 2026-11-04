@@ -18,6 +18,8 @@ export const PANEL_IDS = [
   'coverage',
   // Entity Framework manager (ADR 0018).
   'ef',
+  // Boards manager of the Arduino ecosystem (ADR 0019): the cores.
+  'boards',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -39,7 +41,7 @@ export const isPanelId = (value: unknown): value is PanelId =>
 
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
-    left: [dockGroup('left', ['explorer', 'search', 'ef'])],
+    left: [dockGroup('left', ['explorer', 'search', 'ef', 'boards'])],
     right: [dockGroup('right', ['outline', 'pluginViews', 'ai'])],
     bottom: [
       dockGroup('bottom', [
@@ -68,6 +70,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'coverage',
     // Shown from the palette ("Entity Framework: show the panel").
     'ef',
+    // Shown from the palette ("Boards: manage the cores").
+    'boards',
     'variables',
     'watch',
     'callStack',

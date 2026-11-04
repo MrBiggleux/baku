@@ -28,6 +28,9 @@ const state = (sketches: Sketch[]) => ({
   running: null,
   result: null,
   watchStopped: false,
+  cores: [],
+  coresLoading: false,
+  coreBusy: null,
 });
 
 const choice = (partial: Partial<BoardsChoice> = {}): BoardsChoice => ({

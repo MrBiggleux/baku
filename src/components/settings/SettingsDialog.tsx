@@ -44,6 +44,7 @@ import {
   type CodeFont,
   type Density,
   type ThemeMode,
+  validUrls,
 } from '../../store/settings';
 import { useSettingsDialog, type SettingsSection } from '../../store/settingsDialog';
 import { useTerminals } from '../../store/terminal';
@@ -217,6 +218,7 @@ function BoardsSettings() {
   const t = useT();
   const privateData = useSettings((s) => s.arduinoPrivateData);
   const warnings = useSettings((s) => s.arduinoWarnings);
+  const urls = useSettings((s) => s.arduinoAdditionalUrls);
   return (
     <>
       <Setting title={t('boards.settings.privateData')} desc={t('boards.settings.privateDataDesc')}>
@@ -225,7 +227,22 @@ function BoardsSettings() {
           on={privateData}
           onChange={(on) => {
             useSettings.getState().set({ arduinoPrivateData: on });
-            void backend.boards.configure(on).catch(() => {});
+            void backend.boards.configure(on, urls).catch(() => {});
+          }}
+        />
+      </Setting>
+      <Setting title={t('boards.settings.urls')} desc={t('boards.settings.urlsDesc')}>
+        <textarea
+          className="input boards-urls"
+          aria-label={t('boards.settings.urls')}
+          rows={3}
+          spellCheck={false}
+          defaultValue={urls.join('\n')}
+          onBlur={(e) => {
+            const next = validUrls(e.target.value.split(/\s+/));
+            if (next.join('\n') === urls.join('\n')) return;
+            useSettings.getState().set({ arduinoAdditionalUrls: next });
+            void backend.boards.configure(privateData, next).catch(() => {});
           }}
         />
       </Setting>

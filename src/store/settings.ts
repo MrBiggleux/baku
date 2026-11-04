@@ -48,6 +48,14 @@ export type Density = 'compact' | 'normal' | 'comfortable';
 export const ARDUINO_WARNINGS = ['none', 'default', 'more', 'all'] as const;
 export type ArduinoWarnings = (typeof ARDUINO_WARNINGS)[number];
 
+/** Saved board manager URLs repaired: `http(s)` addresses only, once each. */
+export const validUrls = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? [
+        ...new Set(value.filter((u): u is string => typeof u === 'string').map((u) => u.trim())),
+      ].filter((u) => /^https?:\/\/\S+$/i.test(u))
+    : [];
+
 /** Minimap of the editor (issue #71): shown, its side, its size (Monaco's `minimap.size`). */
 export interface MinimapSettings {
   enabled: boolean;
@@ -168,6 +176,8 @@ export interface SettingsState {
   arduinoPrivateData: boolean;
   /** gcc warning level of a Verify (`--warnings`). */
   arduinoWarnings: ArduinoWarnings;
+  /** Additional board manager URLs (third-party cores), passed to arduino-cli. */
+  arduinoAdditionalUrls: string[];
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -215,6 +225,7 @@ export const useSettings = create<SettingsState>()(
       restoreEditors: true,
       arduinoPrivateData: false,
       arduinoWarnings: 'default',
+      arduinoAdditionalUrls: [],
       set: (patch) => set(patch),
     }),
     {
@@ -248,6 +259,7 @@ export const useSettings = create<SettingsState>()(
           arduinoWarnings: ARDUINO_WARNINGS.includes(state.arduinoWarnings)
             ? state.arduinoWarnings
             : 'default',
+          arduinoAdditionalUrls: validUrls(state.arduinoAdditionalUrls),
         };
       },
     },

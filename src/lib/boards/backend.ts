@@ -38,9 +38,16 @@ export interface Board {
 export interface ArduinoCore {
   id: string;
   name: string;
+  maintainer: string;
+  /** Names of its boards. */
+  boards: string[];
+  deprecated: boolean;
   installedVersion?: string;
   latestVersion?: string;
 }
+
+/** What the Boards manager does to a core. */
+export type CoreAction = 'install' | 'upgrade' | 'remove';
 
 /** A board identified on a port. */
 export interface BoardMatch {
@@ -124,8 +131,11 @@ export type BoardsEvent =
   | { kind: 'run-result'; result: ArduinoRunResult };
 
 export interface BoardsBackend {
-  /** The setting "private data folder" (decision E3), at start-up and when it changes. */
-  configure(privateData: boolean): Promise<void>;
+  /**
+   * The settings "private data folder" (decision E3) and "additional board manager URLs", at
+   * start-up and when they change.
+   */
+  configure(privateData: boolean, additionalUrls: string[]): Promise<void>;
   /** Whether arduino-cli is installed, its version, the data folder. */
   status(): Promise<ArduinoStatus>;
   /** Downloads arduino-cli (progress to `tabId` through `onEvent`) and the package indexes. */
@@ -139,11 +149,14 @@ export interface BoardsBackend {
   setDefaults(sketchDir: string, defaults: SketchDefaults): Promise<void>;
   /** Boards of the installed cores; `arduino-cli-missing` before the installation. */
   boards(): Promise<Board[]>;
+  /** Installed cores. */
   cores(): Promise<ArduinoCore[]>;
+  /** Every core of the package indexes (installed ones first). */
+  coreSearch(): Promise<ArduinoCore[]>;
   /** Ports of the machine with the boards detected on them (serial ports alone without the CLI). */
   ports(): Promise<BoardPort[]>;
-  /** Installs a core (`arduino:avr`) as a task of the tab; returns the process id. */
-  installCore(tabId: string, core: string, cwd: string): Promise<string>;
+  /** Installs, upgrades or removes a core (`arduino:avr`) as a task of the tab; returns the process id. */
+  coreRun(tabId: string, action: CoreAction, core: string, cwd: string): Promise<string>;
   /** Follows the ports for a tab (`ports` events); the watch ends with the last tab. */
   watch(tabId: string): Promise<void>;
   unwatch(tabId: string): Promise<void>;

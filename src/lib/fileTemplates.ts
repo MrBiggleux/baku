@@ -15,6 +15,7 @@ export type TemplateId =
   | 'angular'
   | 'json'
   | 'markdown'
+  | 'sketch'
   | 'empty';
 
 export interface FileTemplate {
@@ -37,6 +38,8 @@ export const FILE_TEMPLATES: readonly FileTemplate[] = [
   { id: 'angular', extension: '.component.ts' },
   { id: 'json', extension: '.json' },
   { id: 'markdown', extension: '.md' },
+  // A sketch of the Arduino ecosystem (ADR 0019): its folder, `.ino` and `sketch.yaml`.
+  { id: 'sketch', extension: '.ino' },
   { id: 'empty', extension: '' },
 ];
 
@@ -169,6 +172,19 @@ export function planFiles(id: TemplateId, typed: string, csharp: CSharpContext):
       return [{ path: file, text: '{}\n' }];
     case 'markdown':
       return [{ path: file, text: `# ${base}\n` }];
+    case 'sketch': {
+      // arduino-cli wants the folder named after the `.ino`: letters, digits and `_` only.
+      const name = base.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1') || 'Sketch';
+      return [
+        {
+          path: `${name}/${name}.ino`,
+          text:
+            `// ${name}\n\nvoid setup() {\n  Serial.begin(115200);\n}\n\n` +
+            `void loop() {\n  delay(1000);\n}\n`,
+        },
+        { path: `${name}/sketch.yaml`, text: 'default_protocol: serial\n' },
+      ];
+    }
     default:
       return [{ path: file, text: '' }];
   }

@@ -96,6 +96,7 @@ export const explorer: Messages['explorer'] = {
     root: 'korenu radnog prostora',
     namespace: 'Imenski prostor: {namespace}',
     angularFolder: 'Pravi fasciklu {folder} sa fajlovima .ts, .html i .scss.',
+    sketchFolder: 'Pravi fasciklu {folder} sa {folder}.ino i sketch.yaml.',
     create: 'Napravi',
     templates: {
       class: 'C# klasa',
@@ -108,6 +109,7 @@ export const explorer: Messages['explorer'] = {
       angular: 'Angular komponenta',
       json: 'JSON fajl',
       markdown: 'Markdown dokument',
+      sketch: 'Arduino skeč',
       empty: 'Prazan fajl',
     },
   },
