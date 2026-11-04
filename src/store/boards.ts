@@ -1,0 +1,628 @@
+// Boards of the Arduino ecosystem (ADR 0019, E-M1), per main tab: the sketches of the
+// workspace, arduino-cli (downloaded on first use, progress in the toolbar), the boards of the
+// installed cores, the ports (followed by the engine while a tab shows the toolbar), the
+// choices (sketch, board, port: remembered per workspace and written to the sketch's
+// `sketch.yaml`, the file Arduino IDE 2 reads too), and the Verify / Upload runs: an Output
+// channel like a build's, the compiler's diagnostics in the Error List (store/build.ts), the
+// memory use and the result in the notification centre.
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { isEngineError, t } from '../i18n';
+import { backend } from '../lib/backend';
+import type {
+  ArduinoRunResult,
+  ArduinoStatus,
+  Board,
+  BoardPort,
+  Sketch,
+} from '../lib/boards/backend';
+import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
+import { joinPath } from '../lib/tasks';
+import type { ExitInfo, InstallProgress } from '../lib/types';
+import { reportBuild } from './build';
+import { onFilesChanged } from './fsWatch';
+import { useLayout } from './layout';
+import { useOutput } from './output';
+import { useSettings } from './settings';
+import { notify } from './toasts';
+import { useWorkspace } from './workspace';
+
+/** Output channel of the Verify / Upload runs (one per tab, like the builds). */
+export const BOARDS_CHANNEL = 'boards';
+
+/** What a workspace remembers (persisted): the sketch, and per sketch the board and port. */
+export interface BoardsChoice {
+  sketch: string | null;
+  /** By sketch folder (relative): the last choices, when the `sketch.yaml` has none. */
+  fqbn: Record<string, string>;
+  port: Record<string, string>;
+}
+
+export interface TabBoards {
+  sketches: readonly Sketch[];
+  /** The sketches were listed (none: the toolbar stays hidden). */
+  listed: boolean;
+  status: ArduinoStatus | null;
+  /** arduino-cli being downloaded (`progress` null at the start). */
+  installing: { progress: InstallProgress | null } | null;
+  boards: readonly Board[];
+  ports: readonly BoardPort[];
+  running: 'compile' | 'upload' | null;
+  result: ArduinoRunResult | null;
+  /** Ports no longer followed by the engine (its watch stopped): refresh by hand. */
+  watchStopped: boolean;
+}
+
+const NO_CHOICE: BoardsChoice = { sketch: null, fqbn: {}, port: {} };
+const EMPTY: TabBoards = {
+  sketches: [],
+  listed: false,
+  status: null,
+  installing: null,
+  boards: [],
+  ports: [],
+  running: null,
+  result: null,
+  watchStopped: false,
+};
+
+interface BoardsState {
+  tabs: Record<string, TabBoards>;
+  choices: Record<string, BoardsChoice>;
+  /** Lists the sketches of a tab's workspace, then the boards and ports when there are some. */
+  load(tabId: string, force?: boolean): Promise<void>;
+  /** Downloads arduino-cli (and the package indexes), then lists the boards. */
+  install(tabId: string): Promise<void>;
+  cancelInstall(tabId: string): void;
+  refreshPorts(tabId: string): Promise<void>;
+  chooseSketch(tabId: string, dir: string): void;
+  /** The board of the active sketch, written to its `sketch.yaml`. */
+  chooseBoard(tabId: string, fqbn: string): Promise<void>;
+  chooseExtra(tabId: string, port: string): Promise<void>;
+  /** Installs the core of a board (`arduino:avr`) as a task of the tab. */
+  installCore(tabId: string, core: string): Promise<void>;
+  verify(tabId: string): Promise<void>;
+  upload(tabId: string): Promise<void>;
+  stop(tabId: string): void;
+  /** A tab was closed: its runs are stopped, its share of the watch released. */
+  forget(tabId: string): void;
+}
+
+const tabOf = (tabId: string) => useWorkspace.getState().tabs.find((tab) => tab.id === tabId);
+const workspaceOf = (tabId: string) => tabOf(tabId)?.workspace ?? null;
+
+/** Core of a board (`arduino:avr:uno` → `arduino:avr`). */
+export const platformOf = (fqbn: string) => fqbn.split(':').slice(0, 2).join(':');
+
+/** The active sketch of a tab: the chosen one while it exists, else the first. */
+export function activeSketch(state: TabBoards, choice: BoardsChoice): Sketch | null {
+  return (
+    state.sketches.find((s) => s.dir === choice.sketch) ??
+    state.sketches.find((s) => s.dir === '') ??
+    state.sketches[0] ??
+    null
+  );
+}
+
+/** Board of a sketch: its `sketch.yaml`, else the last choice for it. */
+export const fqbnOf = (sketch: Sketch | null, choice: BoardsChoice) =>
+  sketch ? (sketch.defaults.fqbn ?? choice.fqbn[sketch.dir] ?? null) : null;
+
+/**
+ * Port of a sketch: its `sketch.yaml` or the last choice while that port is plugged, else the
+ * first port where a board of the chosen kind is detected, else the first port with a board.
+ */
+export function portOf(
+  sketch: Sketch | null,
+  choice: BoardsChoice,
+  ports: readonly BoardPort[],
+  fqbn: string | null,
+): BoardPort | null {
+  if (!sketch) return null;
+  const wanted = sketch.defaults.port ?? choice.port[sketch.dir] ?? null;
+  const chosen = wanted ? ports.find((p) => p.address === wanted) : undefined;
+  if (chosen) return chosen;
+  return (
+    (fqbn ? ports.find((p) => p.boards.some((b) => b.fqbn === fqbn)) : undefined) ??
+    ports.find((p) => p.boards.length) ??
+    null
+  );
+}
+
+let listening = false;
+/** The private data folder setting given to the engine once (and again when it changes). */
+let configured = false;
+/** Tabs that follow the ports (the engine's watch runs while there is one). */
+const watching = new Set<string>();
+
+export const useBoards = create<BoardsState>()(
+  persist(
+    (set, get) => {
+      const update = (tabId: string, change: (b: TabBoards) => Partial<TabBoards>) =>
+        set((s) => {
+          // A closed tab is not brought back by a late event.
+          if (!useWorkspace.getState().tabs.some((tab) => tab.id === tabId)) return s;
+          const current = s.tabs[tabId] ?? EMPTY;
+          return { tabs: { ...s.tabs, [tabId]: { ...current, ...change(current) } } };
+        });
+      const choiceOf = (tabId: string) =>
+        get().choices[workspaceOf(tabId)?.path ?? ''] ?? NO_CHOICE;
+      const setChoice = (tabId: string, change: (c: BoardsChoice) => Partial<BoardsChoice>) => {
+        const path = workspaceOf(tabId)?.path;
+        if (!path) return;
+        set((s) => {
+          const current = s.choices[path] ?? NO_CHOICE;
+          return { choices: { ...s.choices, [path]: { ...current, ...change(current) } } };
+        });
+      };
+
+      function listen() {
+        if (listening) return;
+        listening = true;
+        backend.boards.onEvent((event) => {
+          switch (event.kind) {
+            case 'download':
+              update(event.tabId, (b) =>
+                b.installing ? { installing: { progress: event.progress } } : {},
+              );
+              break;
+            case 'ports':
+              for (const tabId of watching)
+                update(tabId, () => ({ ports: event.ports, watchStopped: false }));
+              break;
+            case 'watch-stopped':
+              for (const tabId of watching) update(tabId, () => ({ watchStopped: true }));
+              watching.clear();
+              break;
+            case 'run-result':
+              for (const [tabId, tab] of Object.entries(get().tabs))
+                if (tab.running) update(tabId, () => ({ result: event.result }));
+              break;
+          }
+        });
+      }
+
+      /** Boards of the installed cores, when arduino-cli is there. */
+      async function loadBoards(tabId: string) {
+        try {
+          const boards = await backend.boards.boards();
+          update(tabId, () => ({ boards }));
+        } catch (error) {
+          if (!(isEngineError(error) && error.code === 'arduino-cli-missing'))
+            notify.error(t('boards.loadFailed'), error);
+        }
+      }
+
+      async function watch(tabId: string) {
+        if (watching.has(tabId)) return;
+        watching.add(tabId);
+        try {
+          await backend.boards.watch(tabId);
+        } catch {
+          // No arduino-cli yet: the ports listed on demand stay.
+          watching.delete(tabId);
+        }
+      }
+
+      /** Runs Verify or Upload in the tab's channel; `null` when nothing could start. */
+      async function run(
+        tabId: string,
+        kind: 'compile' | 'upload',
+        start: () => Promise<string>,
+        sketch: Sketch,
+        onDone: (exit: ExitInfo | null, result: ArduinoRunResult | null) => void,
+      ) {
+        const workspace = workspaceOf(tabId);
+        if (!workspace) return;
+        const cwd = joinPath(workspace.root, sketch.dir);
+        const seen = new Set<string>();
+        const diagnostics: Diagnostic[] = [];
+        update(tabId, () => ({ running: kind, result: null }));
+        const error = await useOutput.getState().run({
+          tabId,
+          key: BOARDS_CHANNEL,
+          kind: 'build',
+          label: t(kind === 'compile' ? 'boards.channel.verify' : 'boards.channel.upload', {
+            sketch: sketch.name,
+          }),
+          cwd,
+          start,
+          stop: () => {
+            const id = useOutput
+              .getState()
+              .tabs[tabId]?.channels.find((c) => c.key === BOARDS_CHANNEL)?.engineId;
+            if (id) void backend.boards.stopRun(id).catch(() => {});
+          },
+          onEntries(entries) {
+            for (const entry of entries) {
+              const diagnostic = toDiagnostic(entry, workspace.root, cwd, workspace.attached);
+              if (diagnostic && !seen.has(diagnostic.key)) {
+                seen.add(diagnostic.key);
+                diagnostics.push(diagnostic);
+              }
+            }
+            if (kind === 'compile') reportBuild(tabId, { diagnostics: [...diagnostics] });
+          },
+          onExit(exit) {
+            // The structured result comes with the exit event (just before it from the engine,
+            // just after it from the demo): a short wait when it is not there yet.
+            void resultOf(tabId).then((result) => {
+              update(tabId, () => ({ running: null }));
+              onDone(exit, result);
+            });
+          },
+        });
+        if (error) {
+          update(tabId, () => ({ running: null }));
+          notify.error(
+            t(kind === 'compile' ? 'boards.verifyFailed' : 'boards.uploadFailed'),
+            error,
+          );
+          if (isEngineError(error) && error.code === 'arduino-cli-missing')
+            void get().install(tabId);
+        }
+      }
+
+      /** What a compile needs: the sketch and its board, said when missing. */
+      function target(tabId: string) {
+        const state = get().tabs[tabId] ?? EMPTY;
+        const choice = choiceOf(tabId);
+        const sketch = activeSketch(state, choice);
+        const fqbn = fqbnOf(sketch, choice);
+        if (!sketch) {
+          notify.info(t('boards.noSketch'));
+          return null;
+        }
+        if (!fqbn) {
+          notify.info(t('boards.noBoard'));
+          return null;
+        }
+        if (state.running) {
+          notify.info(t('boards.busy'));
+          return null;
+        }
+        return { state, choice, sketch, fqbn };
+      }
+
+      const verified =
+        (tabId: string, sketch: Sketch) =>
+        (exit: ExitInfo | null, result: ArduinoRunResult | null) => {
+          if (!exit) return;
+          const errors = result?.errors ?? (exit.code === 0 ? 0 : 1);
+          const warnings = result?.warnings ?? 0;
+          const success = result ? result.success : exit.code === 0;
+          const status = exit.killed ? 'cancelled' : success ? 'succeeded' : 'failed';
+          reportBuild(tabId, {
+            result: {
+              action: 'build',
+              target: sketch.name,
+              status,
+              errors,
+              warnings,
+              durationMs: exit.durationMs,
+            },
+          });
+          if (status === 'failed' && errors) useLayout.getState().show('errors');
+          const flash = result?.sections.find((s) => s.name === 'text');
+          notify.event(
+            status === 'cancelled' ? 'info' : status === 'failed' ? 'error' : 'success',
+            t(
+              status === 'cancelled'
+                ? 'boards.verifyCancelled'
+                : status === 'failed'
+                  ? 'boards.verifyFailed'
+                  : 'boards.verified',
+            ),
+            {
+              detail:
+                status === 'cancelled'
+                  ? undefined
+                  : flash && flash.maxSize
+                    ? t('boards.summaryMemory', {
+                        errors,
+                        warnings,
+                        percent: Math.round((flash.size * 100) / flash.maxSize),
+                      })
+                    : t('boards.summary', { errors, warnings }),
+              source: sketch.name,
+              toast: status === 'failed',
+              action:
+                status === 'failed'
+                  ? { label: t('ui.notifications.actions.errors'), panel: 'errors' }
+                  : { label: t('ui.notifications.actions.output'), panel: 'output' },
+            },
+          );
+        };
+
+      return {
+        tabs: {},
+        choices: {},
+        async load(tabId, force) {
+          const workspace = workspaceOf(tabId);
+          if (!workspace) return;
+          const current = get().tabs[tabId];
+          if (current?.listed && !force) return;
+          listen();
+          if (!configured) {
+            configured = true;
+            await backend.boards
+              .configure(useSettings.getState().arduinoPrivateData)
+              .catch(() => {});
+          }
+          let sketches: Sketch[];
+          try {
+            sketches = await backend.boards.sketches(workspace.root);
+          } catch {
+            sketches = [];
+          }
+          update(tabId, () => ({ sketches, listed: true }));
+          if (!sketches.length) return;
+          const status = await backend.boards.status().catch(() => null);
+          update(tabId, () => ({ status }));
+          const [ports] = await Promise.all([
+            backend.boards.ports().catch(() => [] as BoardPort[]),
+            status?.installed ? loadBoards(tabId) : Promise.resolve(),
+          ]);
+          update(tabId, (b) => (b.ports.length && !force ? {} : { ports }));
+          if (status?.installed) void watch(tabId);
+        },
+        async install(tabId) {
+          if (get().tabs[tabId]?.installing) return;
+          update(tabId, () => ({ installing: { progress: null } }));
+          try {
+            const status = await backend.boards.install(tabId);
+            update(tabId, () => ({ status, installing: null }));
+            notify.success(t('boards.cliInstalled', { version: status.version ?? '' }));
+            await loadBoards(tabId);
+            await get().refreshPorts(tabId);
+            void watch(tabId);
+          } catch (error) {
+            update(tabId, () => ({ installing: null }));
+            if (!(isEngineError(error) && error.code === 'cancelled'))
+              notify.error(t('boards.installFailed'), error);
+          }
+        },
+        cancelInstall(tabId) {
+          void backend.boards.cancelInstall(tabId).catch(() => {});
+        },
+        async refreshPorts(tabId) {
+          try {
+            const ports = await backend.boards.ports();
+            update(tabId, () => ({ ports, watchStopped: false }));
+            if (get().tabs[tabId]?.status?.installed) void watch(tabId);
+          } catch (error) {
+            notify.error(t('boards.loadFailed'), error);
+          }
+        },
+        chooseSketch: (tabId, dir) => setChoice(tabId, () => ({ sketch: dir })),
+        async chooseBoard(tabId, fqbn) {
+          const workspace = workspaceOf(tabId);
+          const state = get().tabs[tabId] ?? EMPTY;
+          const sketch = activeSketch(state, choiceOf(tabId));
+          if (!workspace || !sketch) return;
+          setChoice(tabId, (c) => ({ fqbn: { ...c.fqbn, [sketch.dir]: fqbn } }));
+          update(tabId, (b) => ({
+            sketches: b.sketches.map((s) =>
+              s.dir === sketch.dir ? { ...s, defaults: { ...s.defaults, fqbn } } : s,
+            ),
+          }));
+          try {
+            await backend.boards.setDefaults(joinPath(workspace.root, sketch.dir), { fqbn });
+          } catch (error) {
+            notify.error(t('boards.saveFailed'), error);
+          }
+          // A board whose core is missing: offered at once.
+          const platform = platformOf(fqbn);
+          if (state.boards.length && !state.boards.some((b) => b.platform === platform))
+            notify.action(t('boards.coreMissing', { core: platform }), undefined, {
+              label: t('boards.installCore', { core: platform }),
+              run: () => void get().installCore(tabId, platform),
+            });
+        },
+        async chooseExtra(tabId, port) {
+          const workspace = workspaceOf(tabId);
+          const state = get().tabs[tabId] ?? EMPTY;
+          const sketch = activeSketch(state, choiceOf(tabId));
+          if (!workspace || !sketch) return;
+          const found = state.ports.find((p) => p.address === port);
+          const protocol = found?.protocol ?? 'serial';
+          setChoice(tabId, (c) => ({ port: { ...c.port, [sketch.dir]: port } }));
+          update(tabId, (b) => ({
+            sketches: b.sketches.map((s) =>
+              s.dir === sketch.dir ? { ...s, defaults: { ...s.defaults, port, protocol } } : s,
+            ),
+          }));
+          try {
+            await backend.boards.setDefaults(joinPath(workspace.root, sketch.dir), {
+              port,
+              protocol,
+            });
+          } catch (error) {
+            notify.error(t('boards.saveFailed'), error);
+          }
+        },
+        async installCore(tabId, core) {
+          const workspace = workspaceOf(tabId);
+          if (!workspace) return;
+          const error = await useOutput.getState().run({
+            tabId,
+            key: `boards:core:${core}`,
+            kind: 'task',
+            label: t('boards.channel.core', { core }),
+            cwd: workspace.root,
+            start: () => backend.boards.installCore(tabId, core, workspace.root),
+            onExit: (exit) => {
+              if (!exit) return;
+              if (exit.code === 0) {
+                notify.success(t('boards.coreInstalled', { core }));
+                void loadBoards(tabId);
+              } else if (!exit.killed) notify.error(t('boards.coreInstallFailed', { core }));
+            },
+          });
+          if (error) notify.error(t('boards.coreInstallFailed', { core }), error);
+        },
+        async verify(tabId) {
+          const found = target(tabId);
+          const workspace = workspaceOf(tabId);
+          if (!found || !workspace) return;
+          const { sketch, fqbn } = found;
+          const dir = joinPath(workspace.root, sketch.dir);
+          reportBuild(tabId, { diagnostics: [], result: null });
+          await run(
+            tabId,
+            'compile',
+            () =>
+              backend.boards.compile(
+                tabId,
+                dir,
+                { fqbn, warnings: useSettings.getState().arduinoWarnings },
+                t('boards.compiling', { sketch: sketch.name, board: fqbn }),
+              ),
+            sketch,
+            verified(tabId, sketch),
+          );
+        },
+        async upload(tabId) {
+          const found = target(tabId);
+          const workspace = workspaceOf(tabId);
+          if (!found || !workspace) return;
+          const { state, choice, sketch, fqbn } = found;
+          const port = portOf(sketch, choice, state.ports, fqbn);
+          if (!port) {
+            notify.info(t('boards.noPort'));
+            return;
+          }
+          const dir = joinPath(workspace.root, sketch.dir);
+          reportBuild(tabId, { diagnostics: [], result: null });
+          // Compile first, in the same channel; the upload follows a success.
+          let compiled: ArduinoRunResult | null = null;
+          await run(
+            tabId,
+            'compile',
+            () =>
+              backend.boards.compile(
+                tabId,
+                dir,
+                { fqbn, warnings: useSettings.getState().arduinoWarnings },
+                t('boards.compiling', { sketch: sketch.name, board: fqbn }),
+              ),
+            sketch,
+            (exit, result) => {
+              compiled = result;
+              verified(tabId, sketch)(exit, result);
+            },
+          );
+          // `run` resolves once started: the end comes through the channel's exit.
+          const done = await waitRun(tabId);
+          if (!done || !(compiled as ArduinoRunResult | null)?.success) return;
+          await run(
+            tabId,
+            'upload',
+            () =>
+              backend.boards.upload(
+                tabId,
+                dir,
+                { fqbn, port: port.address, protocol: port.protocol },
+                t('boards.uploading', { sketch: sketch.name, port: port.address }),
+              ),
+            sketch,
+            (exit, result) => {
+              if (!exit) return;
+              const ok = (result ? result.success : exit.code === 0) && !exit.killed;
+              notify.event(
+                exit.killed ? 'info' : ok ? 'success' : 'error',
+                t(
+                  exit.killed
+                    ? 'boards.uploadCancelled'
+                    : ok
+                      ? 'boards.uploaded'
+                      : 'boards.uploadFailed',
+                ),
+                {
+                  detail: ok ? t('boards.uploadedTo', { port: port.address }) : result?.error,
+                  source: sketch.name,
+                  toast: !ok && !exit.killed,
+                  action: { label: t('ui.notifications.actions.output'), panel: 'output' },
+                },
+              );
+              // A native USB board comes back on another port after its reset.
+              const moved = result?.updatedPort?.address;
+              if (ok && moved && moved !== port.address) {
+                void get().chooseExtra(tabId, moved);
+                notify.info(t('boards.portChanged', { port: moved }));
+              }
+            },
+          );
+        },
+        stop(tabId) {
+          if (get().tabs[tabId]?.running) useOutput.getState().stop(tabId, BOARDS_CHANNEL);
+        },
+        forget(tabId) {
+          watching.delete(tabId);
+          void backend.boards.stopTab(tabId).catch(() => {});
+          set((s) => {
+            const { [tabId]: _gone, ...tabs } = s.tabs;
+            return { tabs };
+          });
+        },
+      };
+    },
+    {
+      name: 'baku.boards',
+      version: 1,
+      // Only the choices are saved; the tabs' state is rebuilt at start-up.
+      partialize: (state) => ({ choices: state.choices }),
+    },
+  ),
+);
+
+/** The result of the tab's run, waited for up to 500 ms after its exit. */
+function resultOf(tabId: string): Promise<ArduinoRunResult | null> {
+  return new Promise((resolve) => {
+    const deadline = Date.now() + 500;
+    const check = () => {
+      const result = useBoards.getState().tabs[tabId]?.result ?? null;
+      if (result || Date.now() > deadline) {
+        unsubscribe();
+        clearTimeout(timer);
+        resolve(result);
+      }
+    };
+    const unsubscribe = useBoards.subscribe(check);
+    const timer = setTimeout(check, 500);
+    check();
+  });
+}
+
+/** Resolves when the tab's channel has no running process any more. */
+function waitRun(tabId: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const check = () => {
+      const running = useBoards.getState().tabs[tabId]?.running;
+      if (running) return;
+      unsubscribe();
+      resolve(true);
+    };
+    const unsubscribe = useBoards.subscribe(check);
+    check();
+  });
+}
+
+export const useTabBoards = (tabId: string) => useBoards((s) => s.tabs[tabId] ?? EMPTY);
+export const useBoardsChoice = (workspace: string | null | undefined) =>
+  useBoards((s) => (workspace && s.choices[workspace]) || NO_CHOICE);
+
+// A closed tab forgets its boards (its runs are stopped, the watch released).
+useWorkspace.subscribe((state, previous) => {
+  if (state.tabs === previous.tabs) return;
+  const open = new Set(state.tabs.map((tab) => tab.id));
+  for (const id of Object.keys(useBoards.getState().tabs))
+    if (!open.has(id)) useBoards.getState().forget(id);
+});
+
+// A `sketch.yaml` or `.ino` added, removed or changed on disk: the sketches are listed again.
+onFilesChanged((tabId, _root, files) => {
+  if (!useBoards.getState().tabs[tabId]?.listed) return;
+  if (files === null || files.some((p) => /(^|\/)sketch\.ya?ml$|\.(ino|pde)$/i.test(p)))
+    void useBoards.getState().load(tabId, true);
+});

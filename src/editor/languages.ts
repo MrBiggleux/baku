@@ -185,6 +185,16 @@ export const LANGUAGES: readonly LanguageDef[] = [
   },
   { id: 'toml', name: 'TOML', scope: 'source.toml', family: 'hash', extensions: ['toml'] },
   { id: 'http', name: 'HTTP', scope: 'source.http', family: 'hash', extensions: ['http', 'rest'] },
+  // Boards of the Arduino ecosystem (ADR 0019): sketches are C++ with the Arduino preprocessing.
+  {
+    id: 'cpp',
+    name: 'C++',
+    scope: 'source.cpp',
+    family: 'c',
+    extensions: ['cpp', 'cc', 'cxx', 'hpp', 'hh', 'hxx', 'h', 'ipp', 'tpp'],
+  },
+  { id: 'c', name: 'C', scope: 'source.c', family: 'c', extensions: ['c'] },
+  { id: 'arduino', name: 'Arduino', scope: 'source.cpp', family: 'c', extensions: ['ino', 'pde'] },
 ];
 
 const BY_NAME = new Map<string, LanguageDef>();

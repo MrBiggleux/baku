@@ -104,7 +104,23 @@ const NOTES: Workspace = {
   solution: { configurations: [], nodes: [] },
 };
 
-export const DEMO_WORKSPACES: readonly Workspace[] = [SHOP, LIBRARY, NOTES, NETFX_WORKSPACE];
+/** A sketch folder (ADR 0019): an Arduino weather station, its `sketch.yaml` and a library. */
+const WEATHER: Workspace = {
+  kind: 'folder',
+  name: 'WeatherStation',
+  path: '/demo/WeatherStation',
+  root: '/demo/WeatherStation',
+  attached: [],
+  solution: { configurations: [], nodes: [] },
+};
+
+export const DEMO_WORKSPACES: readonly Workspace[] = [
+  SHOP,
+  LIBRARY,
+  NOTES,
+  NETFX_WORKSPACE,
+  WEATHER,
+];
 
 /** Angular back-office attached to Contoso.Shop by default (issue #38), outside its folder. */
 export const DEMO_UI_FOLDER: AttachedFolder = {
@@ -226,6 +242,15 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
   '/demo/team-notes': ['README.md', 'meetings/2026-10-28.md', 'diagrams/flow.md'].map((path) => ({
     path,
   })),
+  '/demo/WeatherStation': [
+    'WeatherStation.ino',
+    'sketch.yaml',
+    'README.md',
+    'src/Sensors.h',
+    'src/Sensors.cpp',
+    'data/config.json',
+    { path: 'build/arduino.avr.uno/WeatherStation.ino.hex', ignored: true },
+  ].map((entry) => (typeof entry === 'string' ? { path: entry } : entry)),
   // Legacy .NET Framework solution, compile-checked (issue #37).
   [NETFX_ROOT]: [...NETFX_FILES, ...DEMO_RESOURCE_FILES[NETFX_ROOT].map((path) => ({ path }))],
 };

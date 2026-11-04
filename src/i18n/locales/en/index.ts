@@ -1,5 +1,6 @@
 import type { Messages } from '../../index';
 import { ai } from './ai';
+import { boards } from './boards';
 import { build } from './build';
 import { common } from './common';
 import { coverage } from './coverage';
@@ -37,6 +38,7 @@ import { updates } from './updates';
 
 export const en: Messages = {
   ai,
+  boards,
   build,
   common,
   coverage,

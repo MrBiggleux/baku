@@ -3,6 +3,8 @@
 
 // AI chat panel (issue #58), on the kit's bestiaire-ai.
 mod ai;
+// Boards of the Arduino ecosystem (ADR 0019): arduino-cli, sketches, ports, Verify / Upload.
+mod arduino;
 // GitHub code scanning alerts for the built-in CodeQL plugin (issue #52).
 mod code_scanning;
 mod commands;
@@ -83,6 +85,8 @@ pub fn run() {
         .manage(testing::Tests::default())
         // AI chat panel: the kit's AI service, built on first use (ai.rs, issue #58).
         .manage(ai::AiState::default())
+        // Boards (ADR 0019): the ports watch, the Verify / Upload runs (arduino.rs).
+        .manage(arduino::Boards::default())
         .setup(move |app| {
             log::info!("Baku {} started", app.package_info().version);
             log::info!("{shell_env}");
@@ -211,6 +215,24 @@ pub fn run() {
             lsp::lsp_stop,
             lsp::tools_status,
             lsp::tools_import,
+            // Boards of the Arduino ecosystem (arduino.rs, ADR 0019).
+            arduino::arduino_configure,
+            arduino::arduino_status,
+            arduino::arduino_install,
+            arduino::arduino_cancel_install,
+            arduino::arduino_update_index,
+            arduino::arduino_sketches,
+            arduino::arduino_set_defaults,
+            arduino::arduino_boards,
+            arduino::arduino_cores,
+            arduino::arduino_ports,
+            arduino::arduino_core_install,
+            arduino::arduino_watch,
+            arduino::arduino_unwatch,
+            arduino::arduino_compile,
+            arduino::arduino_upload,
+            arduino::arduino_run_stop,
+            arduino::arduino_stop_tab,
             lsp::lsp_schema_downloads,
             lsp::lsp_decompiled_sources,
             // Documents of assemblies, SourceLink (decompiled.rs, issue #78).
@@ -347,6 +369,8 @@ pub fn run() {
                     scope.spawn(|| app.state::<debug::Debuggers>().stop_all());
                     // AI requests (a Copilot CLI run, a sign-in) end with Baku too.
                     scope.spawn(|| app.state::<ai::AiState>().stop_all());
+                    // Verify / Upload runs and the ports watch (ADR 0019).
+                    scope.spawn(|| app.state::<arduino::Boards>().stop_all());
                     // Native sides and processes of the plugins.
                     scope.spawn(|| {
                         if let Some(plugins) = app.try_state::<plugins::Plugins>() {

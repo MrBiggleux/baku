@@ -75,6 +75,15 @@ import type { AiBackend } from '../ai/backend';
 import type { LanguagesBackend } from '../languages/backend';
 import type { ExternalDocument, SourceDocuments } from '../decompiled';
 import type { Backend } from './index';
+import type {
+  ArduinoCore,
+  ArduinoStatus,
+  Board,
+  BoardPort,
+  BoardsBackend,
+  BoardsEvent,
+  Sketch,
+} from '../boards/backend';
 
 /**
  * Rust engine through the Tauri commands (`src-tauri/src/commands.rs`). Tauri converts
@@ -422,6 +431,7 @@ export const tauriBackend: Backend = {
     openGitsune: (url) => invoke<void>('gitsune_open', { url }),
   },
   languages: tauriLanguages(),
+  boards: tauriBoards(),
   decompiled: {
     read: (path) => invoke<ExternalDocument>('decompiled_read', { path }),
     sourceLinkDocuments: (tabId, root, origin) =>
@@ -439,6 +449,36 @@ export const tauriBackend: Backend = {
 };
 
 /** Formatters, JSON schemas and exclusions (issue #72, src-tauri/src/languages.rs, lsp.rs). */
+/** Boards of the Arduino ecosystem (`src-tauri/src/arduino.rs`, ADR 0019). */
+function tauriBoards(): BoardsBackend {
+  return {
+    configure: (privateData) => invoke<void>('arduino_configure', { privateData }),
+    status: () => invoke<ArduinoStatus>('arduino_status'),
+    install: (tabId) => invoke<ArduinoStatus>('arduino_install', { tabId }),
+    cancelInstall: (tabId) => invoke<void>('arduino_cancel_install', { tabId }),
+    updateIndex: () => invoke<void>('arduino_update_index'),
+    sketches: (root) => invoke<Sketch[]>('arduino_sketches', { root }),
+    setDefaults: (sketchDir, defaults) =>
+      invoke<void>('arduino_set_defaults', { sketchDir, defaults }),
+    boards: () => invoke<Board[]>('arduino_boards'),
+    cores: () => invoke<ArduinoCore[]>('arduino_cores'),
+    ports: () => invoke<BoardPort[]>('arduino_ports'),
+    installCore: (tabId, core, cwd) => invoke<string>('arduino_core_install', { tabId, core, cwd }),
+    watch: (tabId) => invoke<void>('arduino_watch', { tabId }),
+    unwatch: (tabId) => invoke<void>('arduino_unwatch', { tabId }),
+    compile: (tabId, sketchDir, options, firstLine) =>
+      invoke<string>('arduino_compile', { tabId, sketchDir, options, firstLine }),
+    upload: (tabId, sketchDir, options, firstLine) =>
+      invoke<string>('arduino_upload', { tabId, sketchDir, options, firstLine }),
+    stopRun: (id) => invoke<void>('arduino_run_stop', { id }),
+    stopTab: (tabId) => invoke<void>('arduino_stop_tab', { tabId }),
+    onEvent: (listener) => {
+      const stop = listen<BoardsEvent>('baku://boards', (event) => listener(event.payload));
+      return () => void stop.then((unlisten) => unlisten());
+    },
+  };
+}
+
 function tauriLanguages(): LanguagesBackend {
   return {
     schemaDownloads: (on) => invoke<void>('lsp_schema_downloads', { on }),

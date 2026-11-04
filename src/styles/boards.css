@@ -1,0 +1,51 @@
+/*
+ * Boards of the Arduino ecosystem (ADR 0019): the toolbar of the title bar
+ * (components/boards/BoardsToolbar.tsx). Theme variables only.
+ */
+
+.boards-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 46%;
+  padding: 0 4px;
+  border-left: 1px solid var(--border);
+}
+.boards-toolbar .select.boards-sketch,
+.boards-toolbar .select.boards-board,
+.boards-toolbar .select.boards-port {
+  width: auto;
+  min-width: 0;
+  max-width: 200px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.boards-toolbar .select.boards-port {
+  max-width: 160px;
+}
+.boards-toolbar .boards-verify:not(:disabled),
+.boards-toolbar .boards-upload:not(:disabled) {
+  color: var(--ok);
+}
+.boards-toolbar .boards-stop:not(:disabled) {
+  color: var(--error);
+}
+.boards-toolbar .boards-core {
+  color: var(--warn);
+}
+.boards-toolbar .boards-install,
+.boards-toolbar .boards-core {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.boards-toolbar .boards-install-label {
+  white-space: nowrap;
+}
+.boards-toolbar .boards-stale {
+  color: var(--warn);
+}

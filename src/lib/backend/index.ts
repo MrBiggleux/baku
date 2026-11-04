@@ -89,6 +89,7 @@ import type { AiBackend } from '../ai/backend';
 import type { GitBackend } from '../git/backend';
 import type { LanguagesBackend } from '../languages/backend';
 import type { DecompiledBackend } from '../decompiled';
+import type { BoardsBackend } from '../boards/backend';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -623,6 +624,8 @@ export interface Backend {
   /* Documents of assemblies and their SourceLink sources (issue #78, `src-tauri/src/
      decompiled.rs`, lib/decompiled.ts). */
   decompiled: DecompiledBackend;
+  /* Boards of the Arduino ecosystem (ADR 0019, `src-tauri/src/arduino.rs`, lib/boards/backend.ts). */
+  boards: BoardsBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

@@ -565,7 +565,7 @@ fn spawn_thread(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), Err
 
 /// The child leads a new process group (Unix) or console process group (Windows), so that its
 /// whole tree can be stopped, and no console window flashes on Windows.
-pub(crate) fn new_process_group(command: &mut Command) {
+pub fn new_process_group(command: &mut Command) {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

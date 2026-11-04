@@ -54,6 +54,8 @@ export const HELP_TOPICS = [
   'coverage',
   // Entity Framework manager (ADR 0018, ef.ts).
   'ef',
+  // Boards of the Arduino ecosystem (ADR 0019, boards.ts).
+  'boards',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
   // Git state and the Gitsune hand-off (issue #75, gitsune.ts).
@@ -107,6 +109,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   tests: 'use',
   coverage: 'use',
   ef: 'use',
+  boards: 'use',
   integrations: 'use',
   git: 'use',
   plugins: 'use',

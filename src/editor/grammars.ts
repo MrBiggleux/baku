@@ -46,6 +46,9 @@ export const GRAMMARS: Record<string, Loader> = {
   'source.ini': () => import('tm-grammars/grammars/ini.json'),
   'source.toml': () => import('tm-grammars/grammars/toml.json'),
   'source.http': () => import('tm-grammars/grammars/http.json'),
+  // C and C++ (sketches, libraries and cores of the Arduino ecosystem, ADR 0019).
+  'source.cpp': () => import('tm-grammars/grammars/cpp.json'),
+  'source.c': () => import('tm-grammars/grammars/c.json'),
 };
 
 /** Grammars injected into others (Angular control flow and bindings in templates). */

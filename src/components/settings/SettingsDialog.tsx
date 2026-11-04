@@ -37,6 +37,7 @@ import {
   useThemePalette,
 } from '../../hooks/useTheme';
 import {
+  ARDUINO_WARNINGS,
   CODE_FONTS,
   TEXT_SCALES,
   useSettings,
@@ -205,7 +206,41 @@ function General() {
           onChange={(on) => useSettings.getState().set({ justMyCode: on })}
         />
       </Setting>
+      <h3>{t('boards.settings.title')}</h3>
+      <BoardsSettings />
     </div>
+  );
+}
+
+/** Boards of the Arduino ecosystem (ADR 0019): the data folder and the warning level. */
+function BoardsSettings() {
+  const t = useT();
+  const privateData = useSettings((s) => s.arduinoPrivateData);
+  const warnings = useSettings((s) => s.arduinoWarnings);
+  return (
+    <>
+      <Setting title={t('boards.settings.privateData')} desc={t('boards.settings.privateDataDesc')}>
+        <Switch
+          label={t('boards.settings.privateData')}
+          on={privateData}
+          onChange={(on) => {
+            useSettings.getState().set({ arduinoPrivateData: on });
+            void backend.boards.configure(on).catch(() => {});
+          }}
+        />
+      </Setting>
+      <Setting title={t('boards.settings.warnings')} desc={t('boards.settings.warningsDesc')}>
+        <Select
+          aria-label={t('boards.settings.warnings')}
+          value={warnings}
+          options={ARDUINO_WARNINGS.map((level) => ({
+            value: level,
+            label: t(`boards.settings.warningLevels.${level}`),
+          }))}
+          onChange={(level) => useSettings.getState().set({ arduinoWarnings: level })}
+        />
+      </Setting>
+    </>
   );
 }
 

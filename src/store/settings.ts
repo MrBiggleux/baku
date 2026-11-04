@@ -44,6 +44,10 @@ export const NETFX_BUILDS: readonly NetfxBuild[] = [
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
+/** Warning levels of arduino-cli's `compile --warnings`, in the order of the list. */
+export const ARDUINO_WARNINGS = ['none', 'default', 'more', 'all'] as const;
+export type ArduinoWarnings = (typeof ARDUINO_WARNINGS)[number];
+
 /** Minimap of the editor (issue #71): shown, its side, its size (Monaco's `minimap.size`). */
 export interface MinimapSettings {
   enabled: boolean;
@@ -157,6 +161,13 @@ export interface SettingsState {
   minimap: MinimapSettings;
   /** Open editors of each workspace reopened with it (issue #71). */
   restoreEditors: boolean;
+  /**
+   * Boards (ADR 0019, decision E3): arduino-cli keeps its cores and libraries in a folder of
+   * Baku's own instead of the standard Arduino15 folder shared with Arduino IDE 2.
+   */
+  arduinoPrivateData: boolean;
+  /** gcc warning level of a Verify (`--warnings`). */
+  arduinoWarnings: ArduinoWarnings;
   set: (patch: Partial<Omit<SettingsState, 'set'>>) => void;
 }
 
@@ -202,6 +213,8 @@ export const useSettings = create<SettingsState>()(
       gitBlameLine: false,
       minimap: DEFAULT_MINIMAP,
       restoreEditors: true,
+      arduinoPrivateData: false,
+      arduinoWarnings: 'default',
       set: (patch) => set(patch),
     }),
     {
@@ -232,6 +245,9 @@ export const useSettings = create<SettingsState>()(
           indentOverrides: validIndentOverrides(state.indentOverrides),
           outlineSort: OUTLINE_SORTS.includes(state.outlineSort) ? state.outlineSort : 'position',
           minimap: validMinimap(state.minimap),
+          arduinoWarnings: ARDUINO_WARNINGS.includes(state.arduinoWarnings)
+            ? state.arduinoWarnings
+            : 'default',
         };
       },
     },

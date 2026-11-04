@@ -5,6 +5,7 @@
 import {
   Bell,
   Binary,
+  Cpu,
   Shapes,
   Bug,
   FlaskConical,
@@ -104,6 +105,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   tests: FlaskConical,
   coverage: ChartPie,
   ef: Database,
+  boards: Cpu,
   integrations: Plug,
   git: GitBranch,
   plugins: Puzzle,

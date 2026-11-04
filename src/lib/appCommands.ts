@@ -4,7 +4,9 @@ import {
   ArrowLeft,
   ArrowRight,
   Brush,
+  CircleCheck,
   CircleX,
+  Cpu,
   Download,
   FolderOpen,
   FolderSymlink,
@@ -19,6 +21,7 @@ import {
   Settings,
   Square,
   SquareTerminal,
+  Upload,
   X,
 } from 'lucide-react';
 import { createElement } from 'react';
@@ -26,6 +29,7 @@ import { t, type Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { attachFolder } from './attachActions';
 import { useAiSettings } from '../store/aiSettings';
+import { activeSketch, useBoards } from '../store/boards';
 import { buildActive, isBuildable, useBuild } from '../store/build';
 import { useLayout } from '../store/layout';
 import { useLsp } from '../store/lsp';
@@ -250,5 +254,57 @@ export function registerShellCommands(): () => void {
         if (names) notify.success(t('editor.lsp.imported', { names: names.join(', ') }));
       },
     },
+    // Boards of the Arduino ecosystem (ADR 0019): the sketch of the active tab.
+    {
+      id: 'boards.verify',
+      label: (t) => t('boards.commands.verify'),
+      group: (t) => t('boards.group'),
+      icon: icon(CircleCheck),
+      enabled: hasSketch,
+      run: () => void useBoards.getState().verify(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.upload',
+      label: (t) => t('boards.commands.upload'),
+      group: (t) => t('boards.group'),
+      icon: icon(Upload),
+      enabled: hasSketch,
+      run: () => void useBoards.getState().upload(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.refreshPorts',
+      label: (t) => t('boards.commands.refreshPorts'),
+      group: (t) => t('boards.group'),
+      icon: icon(RotateCw),
+      enabled: hasSketch,
+      run: () => void useBoards.getState().refreshPorts(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.installCli',
+      label: (t) => t('boards.commands.installCli'),
+      group: (t) => t('boards.group'),
+      icon: icon(Cpu),
+      enabled: () => hasSketch() && !boardsOf().status?.installed,
+      run: () => void useBoards.getState().install(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.updateIndex',
+      label: (t) => t('boards.commands.updateIndex'),
+      group: (t) => t('boards.group'),
+      icon: icon(Cpu),
+      enabled: () => hasSketch() && !!boardsOf().status?.installed,
+      run: () => attempt(t('boards.loadFailed'), () => backend.boards.updateIndex()),
+    },
   );
 }
+
+/** Boards state of the active tab. */
+const boardsOf = () => useBoards.getState().tabs[useWorkspace.getState().activeId];
+/** The active tab's workspace has a sketch (ADR 0019). */
+const hasSketch = () => {
+  const state = boardsOf();
+  const path = useWorkspace.getState().tabs.find((t) => t.id === useWorkspace.getState().activeId)
+    ?.workspace?.path;
+  return !!state && !!activeSketch(state, useBoards.getState().choices[path ?? ''] ?? NO_CHOICE);
+};
+const NO_CHOICE = { sketch: null, fqbn: {}, port: {} };

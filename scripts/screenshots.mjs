@@ -1202,6 +1202,21 @@ async function efModel() {
   return page;
 }
 
+// Boards of the Arduino ecosystem (ADR 0019): the WeatherStation sketch, the board and port in
+// the title bar, a Verify with its warning in the Error List and the memory use in the Output.
+scenarios['boards-upload'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('WeatherStation.ino').first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await page.waitForTimeout(2600);
+  await page.mouse.move(700, 60);
+  await shot(page, 'boards-upload-dark');
+  await page.close();
+};
+
 // Entity Framework manager (ADR 0018): the EF panel (project, context, entities) and the model
 // of `ShopDbContext` as a document: tables, properties and columns, keys, relations, indexes.
 scenarios['ef-model'] = async () => {

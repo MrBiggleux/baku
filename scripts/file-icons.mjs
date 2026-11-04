@@ -20,7 +20,7 @@ const EXTENSIONS = `cs csx csproj sln slnx fs fsx fsproj vb vbproj props targets
 cshtml razor xaml axaml nupkg dll exe pdb ts tsx mts cts js jsx mjs cjs json jsonc json5 map html
 htm css scss sass less svg png jpg jpeg gif webp ico bmp md mdx txt log yml yaml toml ini env xml
 xsd xsl http rest sql psql ps1 psm1 psd1 sh bash zsh fish bat cmd py rs go java kt c h cpp hpp
-dockerfile lock pem crt cer pfx key zip gz tar 7z pdf csv graphql gql proto vue svelte`.split(
+dockerfile lock pem crt cer pfx key zip gz tar 7z pdf csv graphql gql proto vue svelte ino pde`.split(
   /\s+/,
 );
 

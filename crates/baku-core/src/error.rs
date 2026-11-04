@@ -81,6 +81,10 @@ pub enum ErrorCode {
     /// A .NET Framework process cannot be debugged: netcoredbg only supports the CoreCLR
     /// (issue #73); `subject` is the process.
     NetfxNotDebuggable,
+    /// arduino-cli is not installed yet (ADR 0019): the UI offers to download it.
+    ArduinoCliMissing,
+    /// arduino-cli failed (ADR 0019); `subject` is the command, `detail` its error.
+    ArduinoCliFailed,
     // Log sources (issue #60).
     /// Loginu's .NET companion (`loginu-dotnet`) was not found; `subject` is the program.
     CompanionMissing,

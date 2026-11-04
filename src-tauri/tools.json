@@ -319,6 +319,41 @@
           "root": "tools/net8.0/any"
         }
       }
+    },
+    {
+      "name": "arduino-cli",
+      "displayName": "Arduino CLI",
+      "version": "1.5.1",
+      "license": "GPL-3.0-only",
+      "source": "github.com: arduino/arduino-cli releases",
+      "entry": "arduino-cli",
+      "platforms": {
+        "linux-x64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.5.1/arduino-cli_1.5.1_Linux_64bit.tar.gz",
+          "sha256": "28a8e119c498a25607821c36cb2dc49e8463941b261a0d99091baa7bc692dd2b",
+          "size": 17630765,
+          "archive": "tar-gz"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.5.1/arduino-cli_1.5.1_Linux_ARM64.tar.gz",
+          "sha256": "1e69e077479f300614d4551334e0a33f08ee40b04315d83b8e7e0e94f0d0ee62",
+          "size": 16155457,
+          "archive": "tar-gz"
+        },
+        "osx-arm64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.5.1/arduino-cli_1.5.1_macOS_ARM64.tar.gz",
+          "sha256": "cb952e8c1621c95ef5f1d17831c945e3d0ec5973f89c557a7ec8feb9c4f7d4c9",
+          "size": 17370016,
+          "archive": "tar-gz"
+        },
+        "win-x64": {
+          "url": "https://github.com/arduino/arduino-cli/releases/download/v1.5.1/arduino-cli_1.5.1_Windows_64bit.zip",
+          "sha256": "fabe42e0eb04d00e776a66178299ff95a46c623dbc260f997e58fd514853dd40",
+          "size": 17965819,
+          "archive": "zip",
+          "entry": "arduino-cli.exe"
+        }
+      }
     }
   ]
 }

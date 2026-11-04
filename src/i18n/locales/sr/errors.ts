@@ -50,6 +50,9 @@ export const errors: Messages['errors'] = {
     '{subject} nije pronađen na ovom računaru: instalirajte ga ili navedite njegov izvršni fajl (promenljiva CHROME_PATH ili EDGE_PATH, ili „Pregledač” u konfiguraciji).',
   'netfx-not-debuggable':
     '{subject} je .NET Framework proces: netcoredbg debaguje samo .NET (CoreCLR). Debagujte ga u Visual Studiju ili ciljajte .NET 8 ili noviji.',
+  // Boards of the Arduino ecosystem (ADR 0019).
+  'arduino-cli-missing': 'Arduino CLI još nije instaliran: instalirajte ga iz naslovne trake.',
+  'arduino-cli-failed': 'Arduino CLI komanda „{subject}“ nije uspela.',
   // Log sources (issue #60).
   'companion-missing':
     'Loginuov .NET pratilac nije pronađen ({subject}): instalirajte Loginu ili podesite njegovu putanju u Podešavanja › Logovi.',
@@ -117,6 +120,9 @@ export const errors: Messages['errors'] = {
     'dotnet-command-failed': 'Komanda dotnet nije uspela.',
     'browser-missing': 'Pregledač nije pronađen: instalirajte Chrome ili Edge.',
     'netfx-not-debuggable': '.NET Framework procese netcoredbg ne može da debaguje.',
+    // Boards of the Arduino ecosystem (ADR 0019).
+    'arduino-cli-missing': 'Arduino CLI još nije instaliran.',
+    'arduino-cli-failed': 'Arduino CLI komanda nije uspela.',
     // Log sources (issue #60).
     'companion-missing': 'Loginuov .NET pratilac nije pronađen.',
     'companion-failed': '.NET pratilac nije uspeo.',

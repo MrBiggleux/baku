@@ -5,6 +5,7 @@ import { withShortcut } from '../../lib/shortcuts';
 import { useHelp } from '../../store/help';
 import { PanelsMenu } from '../dock/PanelsMenu';
 import { PluginViewsMenu } from '../../plugins/ui/PluginViewsMenu';
+import { BoardsToolbar } from '../boards/BoardsToolbar';
 import { DebugToolbar } from '../debug/DebugToolbar';
 import { UpdateBadge } from '../updates/UpdateBadge';
 import { openWorkspaceWithDialog } from './openWorkspace';
@@ -17,6 +18,8 @@ export function TitleBar() {
     <header className="titlebar">
       <img className="titlebar-logo" src="/baku.svg" alt="Baku" width={20} height={20} />
       <WorkspaceTabs />
+      {/* Sketch, board and port, Verify and Upload of a workspace with sketches (ADR 0019). */}
+      <BoardsToolbar />
       {/* Startup project and "start debugging", or the controls of the running session. */}
       <DebugToolbar />
       <button

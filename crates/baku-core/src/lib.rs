@@ -3,6 +3,8 @@
 //! Language-agnostic and performance-sensitive work lives here (workspace, solution parsing,
 //! search, tasks, shell detection); the Tauri layer (`src-tauri`) only exposes it as commands.
 
+// Boards of the Arduino ecosystem: sketches, arduino-cli, serial ports, Verify / Upload (ADR 0019).
+pub mod arduino;
 pub mod browsers;
 pub mod dap;
 // Project dependency diagram: project files read without MSBuild (issue #54).

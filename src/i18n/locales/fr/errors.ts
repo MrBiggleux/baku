@@ -52,6 +52,10 @@ export const errors = {
     '{subject} est introuvable sur cette machine : installez-le, ou indiquez son exécutable (variable CHROME_PATH ou EDGE_PATH, ou « Navigateur » de la configuration).',
   'netfx-not-debuggable':
     '{subject} est un processus .NET Framework : netcoredbg ne débogue que .NET (CoreCLR). Déboguez-le avec Visual Studio, ou ciblez .NET 8 ou plus récent.',
+  // Boards of the Arduino ecosystem (ADR 0019).
+  'arduino-cli-missing':
+    'Arduino CLI n’est pas encore installé : installez-le depuis la barre de titre.',
+  'arduino-cli-failed': 'La commande Arduino CLI « {subject} » a échoué.',
   // Log sources (issue #60).
   'companion-missing':
     'Compagnon .NET de Loginu introuvable ({subject}) : installez Loginu, ou réglez son chemin dans Réglages › Logs.',
@@ -127,6 +131,9 @@ export const errors = {
     'browser-missing': 'Navigateur introuvable : installez Chrome ou Edge.',
     'netfx-not-debuggable':
       'Les processus .NET Framework ne peuvent pas être débogués par netcoredbg.',
+    // Boards of the Arduino ecosystem (ADR 0019).
+    'arduino-cli-missing': 'Arduino CLI n’est pas encore installé.',
+    'arduino-cli-failed': 'Une commande Arduino CLI a échoué.',
     // Log sources (issue #60).
     'companion-missing': 'Compagnon .NET de Loginu introuvable.',
     'companion-failed': 'Le compagnon .NET a échoué.',

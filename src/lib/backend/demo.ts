@@ -43,6 +43,7 @@ import { demoAi } from './demoAi';
 import { demoGit } from './demoGit';
 import { demoExcluded, demoLanguages } from './demoLanguages';
 import { demoWeb } from './demoWeb';
+import { demoBoards } from './demoBoards';
 import { demoProjectFacts } from './demoDiagrams';
 import { DEMO_USER_TEMPLATES } from './demoTemplates';
 import type { Backend } from './index';
@@ -458,4 +459,6 @@ export const demoBackend: Backend = {
   languages: demoLanguages,
   // Decompiled `ILogger` and its SourceLink original (demoDecompiled.ts, issue #78).
   decompiled: demoDecompiled,
+  // Boards of the Arduino ecosystem: an UNO and an ESP32 plugged in, simulated runs (demoBoards.ts).
+  boards: demoBoards,
 };

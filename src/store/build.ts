@@ -201,6 +201,22 @@ export const useBuild = create<BuildState>()((set, get) => {
 /** Build state of a tab (React tip: a narrow selector, a stable empty value). */
 export const useTabBuild = (tabId: string) => useBuild((s) => s.tabs[tabId] ?? EMPTY);
 
+/**
+ * Diagnostics and result of a build Baku did not run through `dotnet build` (the Verify of a
+ * sketch, store/boards.ts): the Error List, the status bar and the explorer badges show them
+ * like a .NET build's.
+ */
+export function reportBuild(
+  tabId: string,
+  report: { diagnostics?: readonly Diagnostic[]; result?: BuildResult | null },
+) {
+  useBuild.setState((s) => {
+    if (!useWorkspace.getState().tabs.some((tab) => tab.id === tabId)) return s;
+    const current = s.tabs[tabId] ?? EMPTY;
+    return { tabs: { ...s.tabs, [tabId]: { ...current, ...report } } };
+  });
+}
+
 /** Builds the workspace of the active main tab (palette, shortcut, status bar). */
 export function buildActive(action: BuildAction) {
   return useBuild.getState().build(useWorkspace.getState().activeId, action);

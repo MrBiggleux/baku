@@ -1149,7 +1149,122 @@ const PRICING_EDMX = `<?xml version="1.0" encoding="utf-8"?>
 </edmx:Edmx>
 `;
 
+const WEATHER_INO = `// Weather station: a BME280 over I2C, readings printed every 10 s and shown on an LCD.
+#include <Wire.h>
+#include <LiquidCrystal.h>
+#include "src/Sensors.h"
+
+const int LCD_RS = 12, LCD_EN = 11, LCD_D4 = 5, LCD_D5 = 4, LCD_D6 = 3, LCD_D7 = 2;
+const unsigned long INTERVAL_MS = 10000;
+
+LiquidCrystal lcd(LCD_RS, LCD_EN, LCD_D4, LCD_D5, LCD_D6, LCD_D7);
+Sensors sensors;
+unsigned long lastReading = 0;
+
+void setup() {
+  Serial.begin(115200);
+  lcd.begin(16, 2);
+  if (!sensors.begin()) {
+    lcd.print("Sensor missing");
+    Serial.println("BME280 not found: check the wiring (SDA A4, SCL A5)");
+    while (true) {
+      delay(1000);
+    }
+  }
+  lcd.print("Weather station");
+}
+
+void loop() {
+  unsigned long now = millis();
+  if (now - lastReading < INTERVAL_MS) {
+    return;
+  }
+  lastReading = now;
+  Reading reading = sensors.read();
+  float pressure = reading.pressureHpa;
+  Serial.print("temperature:");
+  Serial.print(reading.temperatureC, 1);
+  Serial.print(",humidity:");
+  Serial.println(reading.humidityPercent, 0);
+  lcd.setCursor(0, 1);
+  lcd.print(reading.temperatureC, 1);
+  lcd.print("C ");
+  lcd.print(reading.humidityPercent, 0);
+  lcd.print("%");
+}
+`;
+
+const SENSORS_H = `#pragma once
+#include <Arduino.h>
+
+struct Reading {
+  float temperatureC;
+  float humidityPercent;
+  float pressureHpa;
+};
+
+// The BME280 behind a small interface, so the sketch stays readable and testable.
+class Sensors {
+ public:
+  bool begin();
+  Reading read();
+
+ private:
+  bool ready_ = false;
+  uint8_t address_ = 0x76;
+};
+`;
+
+const SENSORS_CPP = `#include "Sensors.h"
+#include <Wire.h>
+
+bool Sensors::begin() {
+  Wire.begin();
+  Wire.beginTransmission(address_);
+  ready_ = Wire.endTransmission() == 0;
+  return ready_;
+}
+
+Reading Sensors::read() {
+  if (!ready_) {
+    return {NAN, NAN, NAN};
+  }
+  // Simplified: the real driver applies the calibration of the chip.
+  return {21.5f, 48.0f, 1013.2f};
+}
+`;
+
+const SKETCH_YAML = `default_fqbn: arduino:avr:uno
+default_port: /dev/ttyACM0
+default_protocol: serial
+profiles:
+  uno:
+    fqbn: arduino:avr:uno
+    platforms:
+      - platform: arduino:avr (1.8.6)
+    libraries:
+      - LiquidCrystal (1.0.7)
+  esp32:
+    fqbn: esp32:esp32:esp32
+    platforms:
+      - platform: esp32:esp32 (3.3.2)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+    libraries:
+      - LiquidCrystal (1.0.7)
+`;
+
 export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
+  '/demo/WeatherStation': {
+    'WeatherStation.ino': WEATHER_INO,
+    'sketch.yaml': SKETCH_YAML,
+    'README.md':
+      '# Weather station\n\nAn Arduino UNO, a BME280 and a 16×2 LCD. Open the folder in Baku, pick the board and the port in the title bar, then Verify and Upload.\n',
+    'src/Sensors.h': SENSORS_H,
+    'src/Sensors.cpp': SENSORS_CPP,
+    'data/config.json': '{\n  "interval": 10000,\n  "units": "metric"\n}\n',
+    'build/arduino.avr.uno/WeatherStation.ino.hex':
+      ':100000000C9434000C945E000C945E000C945E0082\n:00000001FF\n',
+  },
   '/demo/contoso-shop': {
     'src/Contoso.Shop.Infrastructure/Legacy/Pricing.edmx': PRICING_EDMX,
     '.editorconfig': EDITORCONFIG,

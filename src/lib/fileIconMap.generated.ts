@@ -101,6 +101,8 @@ export const FILE_ICON_EXTENSIONS: Record<string, string> = {
   proto: 'proto',
   vue: 'vue',
   svelte: 'svelte',
+  ino: 'arduino',
+  pde: 'processing',
   esproj: 'project-generic',
   sqlproj: 'project-generic',
   njsproj: 'project-generic',

@@ -1914,6 +1914,68 @@ start-up path; the **EF** dock panel (`components/ef/EfPanel.tsx`), the document
   many-to-many, the writer, the discovery and an end-to-end run); `lib/ef/ef.test.ts`. The spike
   on EF Core 6, 8 and 10 and EF6: `docs/spikes/ef-probe.md`.
 
+## Boards of the Arduino ecosystem (issues #81–#83, ADR 0019)
+
+Milestone E-M1 of the [embedded boards plan](embedded-plan.md): a sketch opened as a folder
+workspace, the board and port chosen in the title bar, Verify and Upload. arduino-cli (GPL-3.0)
+is **driven as a separate process only** (decisions E1, E2): never linked, no code copied.
+
+- **Tool** (`tools.json`, ADR 0003): arduino-cli 1.5.1 for `linux-x64`, `linux-arm64`,
+  `osx-arm64` and `win-x64`, downloaded on first use from its GitHub release (SHA-256 checked),
+  progress on `baku://boards` (`download`); then `core update-index` once (a marker in the
+  tool folder). Without a configuration file arduino-cli uses the user's own
+  `arduino-cli.yaml` and the standard **Arduino15** folder, shared with Arduino IDE 2
+  (decision E3); the setting `arduinoPrivateData` makes Baku write `<app data>/arduino/
+arduino-cli.yaml` with `directories` of its own (`arduino_configure`).
+- **Core** (`crates/baku-core/src/arduino/`): `sketch` finds the sketches of a root (a folder
+  whose `.ino` or `.pde` has its name, 6 levels deep, `.gitignore`d folders skipped) and reads
+  and writes the `default_*` keys of `sketch.yaml` line by line (the profiles and comments are
+  kept; no YAML library for four scalar keys); `cli` builds the command lines (`--json
+--no-color`, `--config-file` when private) and reads arduino-cli 1.5's JSON (`board listall`,
+  `board list`, `board list --watch` events split from the stream by brace depth, `compile`
+  with its `builder_result.diagnostics` and `executable_sections_size`, `upload` with its
+  `updated_upload_port`, `core list`); `ports` lists the serial ports of the machine
+  (`serialport`, MPL-2.0, no `libudev`: VID / PID, serial number, manufacturer, product;
+  macOS `/dev/tty.*` twins dropped) and merges them with the detected ports, so a device no
+  core knows still shows; `runs` starts a Verify or Upload as a supervised process tree
+  (`process::lifetime`, killed with the tab and with Baku), reads its JSON at the end and
+  sends `ProcessEvent`s on the run's id like a task's (the compiler's text, one located entry
+  per diagnostic with its severity as the Error List code, the memory use), then a `RunResult`
+  (sizes, counts, the port after an upload) on `baku://boards`. In `--json` mode arduino-cli
+  prints nothing before the end: the channel shows a first line meanwhile; the live compiler
+  output comes later with a text-mode run and a gcc profile of the kit.
+- **Tauri** (`src-tauri/src/arduino.rs`): `arduino_status` / `arduino_install` /
+  `arduino_cancel_install`, `arduino_sketches`, `arduino_set_defaults`, `arduino_boards`,
+  `arduino_cores`, `arduino_ports`, `arduino_core_install` (a task of the tab, text output),
+  `arduino_watch` / `arduino_unwatch` (one `board list --watch` process for the whole app,
+  started by the first tab, stopped by the last, its events merged with the serial ports and
+  sent as the whole list), `arduino_compile` / `arduino_upload` / `arduino_run_stop`,
+  `arduino_stop_tab`; everything stopped when Baku exits. `arduino-cli-missing` is the error
+  before the installation (the UI offers it), `arduino-cli-failed` carries the command and its
+  `error` field.
+- **UI**: `store/boards.ts` (per tab: sketches, status, boards, ports, the run; per workspace,
+  persisted: the chosen sketch, and per sketch the last board and port when the `sketch.yaml`
+  has none; the choices written to `sketch.yaml` so Arduino IDE 2 and the team share them),
+  `components/boards/BoardsToolbar.tsx` in the title bar (sketch when several, board by core
+  with the sketch's own first when no core has it, port with the detected board or the USB
+  product as a hint, refresh, Verify, Upload, stop, "Install Arduino CLI" with its progress, the
+  missing core of the chosen board with its install). A Verify runs in the `boards` Output
+  channel (kind `build`); its diagnostics go to the Error List through `reportBuild`
+  (store/build.ts), the result to the notification centre with the program storage used. An
+  Upload is a Verify then the upload; a board back on another port (`updatedPort`) is chosen.
+  Palette: `boards.verify`, `boards.upload`, `boards.refreshPorts`, `boards.installCli`,
+  `boards.updateIndex`. Settings › General: the private data folder, the gcc warning level.
+- **Editor**: `cpp` and `c` grammars of `tm-grammars` (MIT, lazy chunks), languages `cpp`,
+  `c` and `arduino` (`.ino`, `.pde` on the C++ grammar), the Arduino file icon.
+- **Demo** (`demoBoards.ts`, `demoData.ts`): the `WeatherStation` sketch workspace (an UNO on
+  `/dev/ttyACM0`, an ESP32 bridge on `/dev/ttyUSB0`), the AVR, UNO R4 and ESP32 cores, a
+  Verify with a located warning and the memory use, an Upload with avrdude's lines.
+- **Tests**: `arduino::*` unit tests (sketch discovery and `sketch.yaml` round trips,
+  arduino-cli JSON fixtures, watch stream splitting, command lines, port merging, a simulated
+  run), `store/boards.test.ts`.
+- **Later** (E-M1 issues #82, #83): a Boards manager panel, the `sketch.yaml` JSON schema,
+  "New sketch", keymap entries; E-M2 the serial monitor.
+
 ## Design pattern templates (issue #55)
 
 Format, sources and tests: [templates.md](templates.md).

@@ -55,6 +55,9 @@ bestiaire-net.workspace = true
 # Coverage reports of the test runs (issue #77, ADR 0014): readers, merge, diff coverage, export.
 bestiaire-coverage.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+# Serial ports of the machine (ADR 0019, E-M1: the port selector; E-M2: the serial monitor).
+# MPL-2.0, used unmodified; no `libudev` on Linux (sysfs enumeration, no system dependency).
+serialport = { version = "4.10", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # Signals to the process groups, death signal of the children (process/lifetime.rs).
