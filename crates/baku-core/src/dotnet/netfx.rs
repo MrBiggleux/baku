@@ -681,7 +681,9 @@ fn chain(default_file: &str, values: &[Chained], env: Option<&str>) -> String {
         if chained.value.contains('\'') {
             continue;
         }
-        let value = xml(&chained.value);
+        // `/` separators like every other path of the generated files (MSBuild accepts them on
+        // every system, and the tests compare the files that way).
+        let value = xml(&slashes(Path::new(&chained.value)));
         let only = chained
             .project
             .as_deref()

@@ -449,11 +449,12 @@ mod tests {
         };
         let sketch = Path::new("/src/Blink");
         let entries = compile_entries(&result, "", sketch);
-        // Joined by the system: `\` under Windows.
+        // The relative file, joined by the system: `\` under Windows. The absolute one is kept
+        // as given (under Windows `/src/...` is rooted, so the join keeps it too).
         let ino = sketch.join("Blink.ino").to_string_lossy().into_owned();
         assert_eq!(entries.len(), 4);
         assert_eq!(entries[1].level.as_deref(), Some("ERROR"));
-        assert_eq!(entries[1].file.as_deref(), Some(ino.as_str()));
+        assert_eq!(entries[1].file.as_deref(), Some("/src/Blink/Blink.ino"));
         assert_eq!(entries[1].line, Some(7));
         assert_eq!(
             entries[1].message.as_deref(),
