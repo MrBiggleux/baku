@@ -1,30 +1,33 @@
 //! Verify and Upload runs: arduino-cli started as a supervised process tree (killed with the
-//! tab and with Baku), its JSON read at the end, then sent to the UI the way a task's output
-//! is (`ProcessEvent`s on the run's id: the compiler's text, one entry per diagnostic with
-//! its location for the Error List, the memory use, the exit), plus a structured result for
-//! the boards store (sizes, the port after an upload).
-//!
-//! In `--json` mode arduino-cli prints nothing before the end (its output streams are
-//! buffered into the JSON), so the channel shows a first line while it works; the live
-//! compiler output comes later with a text-mode run and a gcc profile of the kit.
+//! tab and with Baku), its text output decoded live by the kit's `gcc` profile (diagnostics
+//! with their file, line, column and level for the Error List; the lines of context, the
+//! memory use and the new port as text) and sent to the UI the way a task's output is
+//! (`ProcessEvent`s on the run's id, one batch every [`FLUSH_EVERY`] at most), then a
+//! structured result for the boards store: the memory use read from the summary lines, the
+//! counts of errors and warnings, the port of the board after an upload.
 
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
-use super::cli::{self, CompileResult, Port, SectionSize, UploadResult};
+use super::cli::{self, Port, SectionSize};
 use crate::process::lifetime::Supervised;
-use crate::process::{ExitInfo, OutputEntry, ProcessEvent};
+use crate::process::{ExitInfo, OutputDecoder, OutputEntry, ProcessEvent};
 use crate::{Error, ErrorCode};
 
-/// Between two checks of a run's end.
-const POLL: Duration = Duration::from_millis(50);
+/// Longest wait before decoded output is sent to the UI.
+pub const FLUSH_EVERY: Duration = Duration::from_millis(50);
+/// Profile of the kit that decodes gcc's diagnostics and arduino-cli's messages.
+pub const PROFILE: &str = "gcc";
+/// After the process ends, output still arriving during this delay comes before the exit.
+const DRAIN_AFTER_EXIT: Duration = Duration::from_millis(300);
 
 /// What a run did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,13 +48,13 @@ pub struct RunResult {
     pub killed: bool,
     /// Memory use of a compile (`text`: program storage, `data`: dynamic memory).
     pub sections: Vec<SectionSize>,
-    /// Errors and warnings of a compile.
+    /// Located errors and warnings of a compile.
     pub errors: u32,
     pub warnings: u32,
     /// Port of the board after an upload, when it changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_port: Option<Port>,
-    /// arduino-cli's own error (no board, no core, no port…).
+    /// arduino-cli's own last error line (`Compilation error: …`, `Error during Upload: …`).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub error: String,
 }
@@ -75,6 +78,39 @@ pub struct Runs {
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
+enum Chunk {
+    Data(bool, Vec<u8>),
+    Eof,
+}
+
+/// What the result is built from, as the entries go by.
+#[derive(Default)]
+struct Summary {
+    sections: Vec<SectionSize>,
+    errors: u32,
+    warnings: u32,
+    updated_port: Option<Port>,
+    error: String,
+}
+
+impl Summary {
+    fn note(&mut self, entry: &OutputEntry) {
+        if let Some(section) = cli::parse_section_size(&entry.text) {
+            self.sections.retain(|s| s.name != section.name);
+            self.sections.push(section);
+        } else if let Some(port) = cli::parse_new_port(&entry.text) {
+            self.updated_port = Some(port);
+        }
+        match entry.level.as_deref() {
+            Some("ERROR") if entry.file.is_some() => self.errors += 1,
+            Some("WARN") if entry.file.is_some() => self.warnings += 1,
+            // arduino-cli's own last word (`Compilation error: …`, `Error during Upload: …`).
+            Some("ERROR") if entry.file.is_none() => self.error = entry.text.clone(),
+            _ => {}
+        }
+    }
+}
+
 impl Runs {
     pub fn new(
         output: impl Fn(ProcessEvent) + Send + Sync + 'static,
@@ -91,8 +127,8 @@ impl Runs {
         self.running.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Starts a run for a main tab; returns its id. `first_line` is shown at once (the
-    /// compiler prints nothing before the end in JSON mode).
+    /// Starts a run for a main tab; returns its id. `first_line` is shown at once (arduino-cli
+    /// says nothing while it detects the libraries).
     pub fn start(
         &self,
         owner: &str,
@@ -104,6 +140,7 @@ impl Runs {
         if !sketch_dir.is_dir() {
             return Err(Error::new(ErrorCode::NotFound).subject(sketch_dir.to_string_lossy()));
         }
+        let mut decoder = OutputDecoder::new(Some(PROFILE))?;
         crate::process::new_process_group(&mut command);
         let started = Instant::now();
         let mut process = Supervised::spawn(command).map_err(|e| {
@@ -114,8 +151,6 @@ impl Runs {
             };
             Error::new(code).subject("arduino-cli").detail(e)
         })?;
-        // The tree is released when the root ends by itself: arduino-cli leaves nothing
-        // useful behind, but the discovery tools it starts end with it anyway.
         let stdout = process.child().stdout.take();
         let stderr = process.child().stderr.take();
         let id = format!("a{}", NEXT_ID.fetch_add(1, Ordering::Relaxed));
@@ -136,70 +171,113 @@ impl Runs {
                 ..Default::default()
             }],
         });
-        let runs = self.clone();
-        let sketch_dir = sketch_dir.to_path_buf();
-        let worker_id = id.clone();
-        std::thread::Builder::new()
-            .name("arduino-run".into())
-            .spawn(move || {
-                // Both pipes read on their own threads: a full pipe would block arduino-cli.
-                let out = read_pipe(stdout);
-                let err = read_pipe(stderr);
-                loop {
-                    let running = process
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .is_running();
-                    if !running {
-                        break;
-                    }
-                    std::thread::sleep(POLL);
+        // Both pipes read on their own threads: a full pipe would block arduino-cli.
+        let (tx, rx) = mpsc::channel::<Chunk>();
+        let pipes: [(bool, Option<Box<dyn Read + Send>>); 2] = [
+            (false, stdout.map(|p| Box::new(p) as Box<dyn Read + Send>)),
+            (true, stderr.map(|p| Box::new(p) as Box<dyn Read + Send>)),
+        ];
+        for (stderr_stream, pipe) in pipes {
+            let tx = tx.clone();
+            match pipe {
+                Some(pipe) => spawn_thread("arduino-reader", move || {
+                    read_loop(stderr_stream, pipe, &tx)
+                })?,
+                None => {
+                    let _ = tx.send(Chunk::Eof);
                 }
-                let code = process
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .child()
-                    .wait()
-                    .ok()
-                    .and_then(|s| s.code());
-                let stdout = out.join().unwrap_or_default();
-                let stderr = err.join().unwrap_or_default();
-                let killed = stopping.load(Ordering::Relaxed);
-                runs.running().remove(&worker_id);
-                let success = code == Some(0);
-                let (entries, result) = match kind {
-                    RunKind::Compile => {
-                        let result = cli::parse_compile(&stdout, success);
-                        (
-                            compile_entries(&result, &stderr, &sketch_dir),
-                            compile_result(&worker_id, &result, killed),
-                        )
-                    }
-                    RunKind::Upload => {
-                        let result = cli::parse_upload(&stdout, success);
-                        (
-                            upload_entries(&result, &stderr),
-                            upload_result(&worker_id, &result, killed),
-                        )
-                    }
-                };
-                if !entries.is_empty() {
+            }
+        }
+        drop(tx);
+        let runs = self.clone();
+        let worker_id = id.clone();
+        spawn_thread("arduino-run", move || {
+            let mut summary = Summary::default();
+            let mut pending: Vec<OutputEntry> = Vec::new();
+            let mut last_flush = Instant::now();
+            let mut open_streams = 2;
+            let mut exited_at: Option<Instant> = None;
+            let flush = |pending: &mut Vec<OutputEntry>| {
+                if !pending.is_empty() {
                     (runs.output)(ProcessEvent::Output {
                         id: worker_id.clone(),
-                        entries,
+                        entries: std::mem::take(pending),
                     });
                 }
-                (runs.results)(result);
-                (runs.output)(ProcessEvent::Exit {
-                    id: worker_id,
-                    exit: ExitInfo {
-                        code: if killed { None } else { code },
-                        killed,
-                        duration_ms: started.elapsed().as_millis() as u64,
-                    },
-                });
-            })
-            .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?;
+            };
+            loop {
+                match rx.recv_timeout(Duration::from_millis(20)) {
+                    Ok(Chunk::Data(stderr, bytes)) => {
+                        let text = String::from_utf8_lossy(&bytes);
+                        for entry in decoder.push(&text, stderr) {
+                            summary.note(&entry);
+                            pending.push(entry);
+                        }
+                    }
+                    Ok(Chunk::Eof) => open_streams -= 1,
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => open_streams = 0,
+                }
+                if last_flush.elapsed() >= FLUSH_EVERY {
+                    flush(&mut pending);
+                    last_flush = Instant::now();
+                }
+                let running = process
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .is_running();
+                if !running && exited_at.is_none() {
+                    exited_at = Some(Instant::now());
+                }
+                // Done once both pipes closed, or shortly after the exit when a grandchild
+                // keeps them open.
+                if open_streams == 0 || exited_at.is_some_and(|t| t.elapsed() >= DRAIN_AFTER_EXIT) {
+                    break;
+                }
+            }
+            for entry in decoder.flush() {
+                summary.note(&entry);
+                pending.push(entry);
+            }
+            flush(&mut pending);
+            let code = process
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .child()
+                .wait()
+                .ok()
+                .and_then(|s| s.code());
+            let killed = stopping.load(Ordering::Relaxed);
+            runs.running().remove(&worker_id);
+            let success = code == Some(0) && !killed;
+            (runs.results)(RunResult {
+                id: worker_id.clone(),
+                kind,
+                success,
+                killed,
+                sections: summary.sections,
+                errors: summary.errors,
+                warnings: summary.warnings,
+                updated_port: if kind == RunKind::Upload {
+                    summary.updated_port
+                } else {
+                    None
+                },
+                error: if success {
+                    String::new()
+                } else {
+                    summary.error
+                },
+            });
+            (runs.output)(ProcessEvent::Exit {
+                id: worker_id,
+                exit: ExitInfo {
+                    code: if killed { None } else { code },
+                    killed,
+                    duration_ms: started.elapsed().as_millis() as u64,
+                },
+            });
+        })?;
         Ok(id)
     }
 
@@ -241,232 +319,54 @@ impl Runs {
     }
 }
 
-/// Reads a pipe to its end on its own thread.
-fn read_pipe<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<String> {
-    std::thread::spawn(move || {
-        let mut text = String::new();
-        if let Some(mut pipe) = pipe {
-            let mut bytes = Vec::new();
-            let _ = pipe.read_to_end(&mut bytes);
-            text = String::from_utf8_lossy(&bytes).into_owned();
-        }
-        text
-    })
+fn spawn_thread(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), Error> {
+    std::thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(f)
+        .map(|_| ())
+        .map_err(|e| Error::new(ErrorCode::Internal).detail(e))
 }
 
-fn plain(text: impl Into<String>, stderr: bool) -> OutputEntry {
-    OutputEntry {
-        text: text.into(),
-        stderr,
-        ..Default::default()
-    }
-}
-
-/// The compiler's text, then one entry per diagnostic (located, for the Error List), then
-/// the memory use, then arduino-cli's own error if any.
-fn compile_entries(result: &CompileResult, stderr: &str, sketch_dir: &Path) -> Vec<OutputEntry> {
-    let mut entries: Vec<OutputEntry> = result
-        .output
-        .iter()
-        .map(|(line, err)| plain(line.clone(), *err))
-        .collect();
-    entries.extend(
-        stderr
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .map(|l| plain(l.trim_end(), true)),
-    );
-    for diagnostic in &result.diagnostics {
-        let level = match diagnostic.severity.to_ascii_uppercase().as_str() {
-            "ERROR" | "FATAL" => "ERROR",
-            "WARNING" => "WARN",
-            _ => "INFO",
-        };
-        // A relative file is relative to the sketch (arduino-cli gives absolute ones).
-        let file = if diagnostic.file.is_empty() {
-            None
-        } else if Path::new(&diagnostic.file).is_absolute() {
-            Some(diagnostic.file.clone())
-        } else {
-            Some(
-                sketch_dir
-                    .join(&diagnostic.file)
-                    .to_string_lossy()
-                    .into_owned(),
-            )
-        };
-        let first = diagnostic.message.lines().next().unwrap_or_default();
-        let text = match &file {
-            Some(file) => format!(
-                "{file}:{}:{}: {}: {first}",
-                diagnostic.line,
-                diagnostic.column,
-                diagnostic.severity.to_ascii_lowercase()
-            ),
-            None => format!("{}: {first}", diagnostic.severity.to_ascii_lowercase()),
-        };
-        entries.push(OutputEntry {
-            text,
-            stderr: true,
-            level: Some(level.to_owned()),
-            file,
-            line: (diagnostic.line > 0).then_some(diagnostic.line),
-            column: (diagnostic.column > 0).then_some(diagnostic.column),
-            // The Error List keys its rows on a code; gcc has none: the severity stands in.
-            code: Some(diagnostic.severity.to_ascii_lowercase()),
-            project: None,
-            message: Some(first.to_owned()),
-            ..Default::default()
-        });
-    }
-    for section in &result.sections {
-        if section.max_size > 0 {
-            entries.push(plain(
-                format!(
-                    "{}: {} / {} bytes ({}%)",
-                    section_label(&section.name),
-                    section.size,
-                    section.max_size,
-                    section.size * 100 / section.max_size
-                ),
-                false,
-            ));
+fn read_loop(stderr: bool, mut pipe: impl Read, tx: &mpsc::Sender<Chunk>) {
+    let mut buffer = vec![0u8; 16 * 1024];
+    loop {
+        match pipe.read(&mut buffer) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => {
+                if tx.send(Chunk::Data(stderr, buffer[..n].to_vec())).is_err() {
+                    return;
+                }
+            }
         }
     }
-    if !result.error.is_empty() && !result.success && result.diagnostics.is_empty() {
-        entries.push(OutputEntry {
-            text: result.error.clone(),
-            stderr: true,
-            level: Some("ERROR".to_owned()),
-            ..Default::default()
-        });
-    }
-    entries
-}
-
-/// `text` is the program (flash), `data` the dynamic memory (RAM); other names as they are.
-fn section_label(name: &str) -> &str {
-    match name {
-        "text" => "program storage",
-        "data" => "dynamic memory",
-        other => other,
-    }
-}
-
-fn compile_result(id: &str, result: &CompileResult, killed: bool) -> RunResult {
-    let count = |severity: &str| {
-        result
-            .diagnostics
-            .iter()
-            .filter(|d| d.severity.eq_ignore_ascii_case(severity))
-            .count() as u32
-    };
-    RunResult {
-        id: id.to_owned(),
-        kind: RunKind::Compile,
-        success: result.success && !killed,
-        killed,
-        sections: result.sections.clone(),
-        errors: count("ERROR") + count("FATAL"),
-        warnings: count("WARNING"),
-        updated_port: None,
-        error: result.error.clone(),
-    }
-}
-
-fn upload_entries(result: &UploadResult, stderr: &str) -> Vec<OutputEntry> {
-    let mut entries: Vec<OutputEntry> = result
-        .output
-        .iter()
-        .filter(|(line, _)| !line.trim().is_empty())
-        .map(|(line, err)| plain(line.clone(), *err))
-        .collect();
-    entries.extend(
-        stderr
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .map(|l| plain(l.trim_end(), true)),
-    );
-    if !result.error.is_empty() && !result.success {
-        entries.push(OutputEntry {
-            text: result.error.clone(),
-            stderr: true,
-            level: Some("ERROR".to_owned()),
-            ..Default::default()
-        });
-    }
-    entries
-}
-
-fn upload_result(id: &str, result: &UploadResult, killed: bool) -> RunResult {
-    RunResult {
-        id: id.to_owned(),
-        kind: RunKind::Upload,
-        success: result.success && !killed,
-        killed,
-        sections: Vec::new(),
-        errors: 0,
-        warnings: 0,
-        updated_port: result.updated_port.clone(),
-        error: result.error.clone(),
-    }
+    let _ = tx.send(Chunk::Eof);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::arduino::cli::Diagnostic;
 
     #[test]
-    fn turns_a_compile_result_into_output_entries() {
-        let result = CompileResult {
-            success: false,
-            output: vec![("Compiling sketch...".into(), false)],
-            diagnostics: vec![
-                Diagnostic {
-                    severity: "ERROR".into(),
-                    message: "'foo' was not declared in this scope\n    7 |   foo();".into(),
-                    file: "/src/Blink/Blink.ino".into(),
-                    line: 7,
-                    column: 3,
-                },
-                Diagnostic {
-                    severity: "WARNING".into(),
-                    message: "unused variable 'x'".into(),
-                    file: "Blink.ino".into(),
-                    line: 3,
-                    column: 7,
-                },
-            ],
-            sections: vec![SectionSize {
-                name: "text".into(),
-                size: 924,
-                max_size: 32256,
-            }],
-            build_path: String::new(),
-            libraries: vec![],
-            error: "exit status 1".into(),
-        };
-        let sketch = Path::new("/src/Blink");
-        let entries = compile_entries(&result, "", sketch);
-        // The relative file, joined by the system: `\` under Windows. The absolute one is kept
-        // as given (under Windows `/src/...` is rooted, so the join keeps it too).
-        let ino = sketch.join("Blink.ino").to_string_lossy().into_owned();
-        assert_eq!(entries.len(), 4);
-        assert_eq!(entries[1].level.as_deref(), Some("ERROR"));
-        assert_eq!(entries[1].file.as_deref(), Some("/src/Blink/Blink.ino"));
-        assert_eq!(entries[1].line, Some(7));
-        assert_eq!(
-            entries[1].message.as_deref(),
-            Some("'foo' was not declared in this scope")
-        );
-        assert_eq!(entries[1].code.as_deref(), Some("error"));
-        assert_eq!(entries[2].file.as_deref(), Some(ino.as_str()));
-        assert_eq!(entries[2].level.as_deref(), Some("WARN"));
-        assert_eq!(entries[3].text, "program storage: 924 / 32256 bytes (2%)");
-        let summary = compile_result("a1", &result, false);
+    fn sums_up_the_decoded_entries() {
+        let mut decoder = OutputDecoder::new(Some(PROFILE)).unwrap();
+        let mut summary = Summary::default();
+        let text = "/src/Blink/Blink.ino:7:3: error: 'foo' was not declared in this scope\n\
+                    /src/Blink/Blink.ino:5:7: warning: unused variable 'x' [-Wunused-variable]\n\
+                    Sketch uses 924 bytes (2%) of program storage space. Maximum is 32256 bytes.\n\
+                    New upload port: /dev/ttyACM1 (serial)\n\
+                    Compilation error: 'foo' was not declared in this scope\n";
+        let entries = decoder.push(text, true);
+        for entry in &entries {
+            summary.note(entry);
+        }
+        assert_eq!(entries[0].file.as_deref(), Some("/src/Blink/Blink.ino"));
+        assert_eq!(entries[0].line, Some(7));
+        assert_eq!(entries[0].level.as_deref(), Some("ERROR"));
+        assert_eq!(entries[1].code.as_deref(), Some("-Wunused-variable"));
         assert_eq!((summary.errors, summary.warnings), (1, 1));
-        assert!(!summary.success);
+        assert_eq!(summary.sections[0].size, 924);
+        assert_eq!(summary.updated_port.unwrap().address, "/dev/ttyACM1");
+        assert!(summary.error.starts_with("Compilation error"));
     }
 
     #[test]
@@ -482,20 +382,24 @@ mod tests {
                 move |r| results.lock().unwrap().push(r),
             )
         };
-        // A stand-in for arduino-cli: prints a compile result.
-        let json = r#"{"success":true,"compiler_out":"ok\n","builder_result":{"executable_sections_size":[{"name":"text","size":10,"max_size":100}]}}"#;
+        // A stand-in for arduino-cli: a diagnostic on stderr, the memory use on stdout.
+        let script = "echo \"/src/Blink/Blink.ino:5:7: warning: unused variable 'x' [-Wunused-variable]\" >&2; \
+                      echo 'Sketch uses 924 bytes (2%) of program storage space. Maximum is 32256 bytes.'";
+        // Under Windows `cmd /C echo` gets its quotes escaped by the standard library: the
+        // line is `type`d from a file instead.
         let mut command = if cfg!(windows) {
-            // `type` of a file: `cmd /C echo` would get the quotes of the JSON escaped by the
-            // standard library's argument quoting.
-            let file = dir.path().join("result.json");
-            std::fs::write(&file, json).unwrap();
+            let file = dir.path().join("output.txt");
+            std::fs::write(
+                &file,
+                "Sketch uses 924 bytes (2%) of program storage space. Maximum is 32256 bytes.\r\n",
+            )
+            .unwrap();
             let mut c = Command::new("cmd");
-            c.args(["/C", "type"]).arg(&file);
+            c.args(["/C", "type", &file.to_string_lossy()]);
             c
         } else {
             let mut c = Command::new("sh");
-            // `printf`, not `echo`: dash's `echo` turns the `\n` of the JSON into a newline.
-            c.arg("-c").arg(format!("printf '%s' '{json}'"));
+            c.args(["-c", script]);
             c
         };
         command
@@ -512,7 +416,7 @@ mod tests {
             .unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
         while runs.is_running(&id) && Instant::now() < deadline {
-            std::thread::sleep(POLL);
+            std::thread::sleep(Duration::from_millis(20));
         }
         std::thread::sleep(Duration::from_millis(100));
         let events = events.lock().unwrap();
@@ -520,11 +424,15 @@ mod tests {
             matches!(&events[0], ProcessEvent::Output { entries, .. } if entries[0].text == "Compiling…")
         );
         assert!(
-            matches!(events.last(), Some(ProcessEvent::Exit { exit, .. }) if exit.code == Some(0))
+            matches!(events.last(), Some(ProcessEvent::Exit { exit, .. }) if exit.code == Some(0)),
+            "{events:?}"
         );
         let results = results.lock().unwrap();
         assert_eq!(results.len(), 1);
-        assert!(results[0].success, "{results:?} {events:?}");
-        assert_eq!(results[0].sections[0].size, 10);
+        assert!(results[0].success, "{results:?}");
+        assert_eq!(results[0].sections[0].size, 924);
+        if !cfg!(windows) {
+            assert_eq!(results[0].warnings, 1);
+        }
     }
 }

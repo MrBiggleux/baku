@@ -235,7 +235,12 @@ export const useBoards = create<BoardsState>()(
           },
           onEntries(entries) {
             for (const entry of entries) {
-              const diagnostic = toDiagnostic(entry, workspace.root, cwd, workspace.attached);
+              // gcc gives errors no code (warnings have their `-W` flag): the Error List
+              // keys its rows on one, so the severity stands in.
+              const coded = entry.file
+                ? { ...entry, code: entry.code ?? entry.level?.toLowerCase() }
+                : entry;
+              const diagnostic = toDiagnostic(coded, workspace.root, cwd, workspace.attached);
               if (diagnostic && !seen.has(diagnostic.key)) {
                 seen.add(diagnostic.key);
                 diagnostics.push(diagnostic);

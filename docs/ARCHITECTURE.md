@@ -1931,19 +1931,19 @@ arduino-cli.yaml` with `directories` of its own (`arduino_configure`).
   whose `.ino` or `.pde` has its name, 6 levels deep, `.gitignore`d folders skipped) and reads
   and writes the `default_*` keys of `sketch.yaml` line by line (the profiles and comments are
   kept; no YAML library for four scalar keys); `cli` builds the command lines (`--json
---no-color`, `--config-file` when private) and reads arduino-cli 1.5's JSON (`board listall`,
-  `board list`, `board list --watch` events split from the stream by brace depth, `compile`
-  with its `builder_result.diagnostics` and `executable_sections_size`, `upload` with its
-  `updated_upload_port`, `core list`); `ports` lists the serial ports of the machine
-  (`serialport`, MPL-2.0, no `libudev`: VID / PID, serial number, manufacturer, product;
-  macOS `/dev/tty.*` twins dropped) and merges them with the detected ports, so a device no
-  core knows still shows; `runs` starts a Verify or Upload as a supervised process tree
-  (`process::lifetime`, killed with the tab and with Baku), reads its JSON at the end and
-  sends `ProcessEvent`s on the run's id like a task's (the compiler's text, one located entry
-  per diagnostic with its severity as the Error List code, the memory use), then a `RunResult`
-  (sizes, counts, the port after an upload) on `baku://boards`. In `--json` mode arduino-cli
-  prints nothing before the end: the channel shows a first line meanwhile; the live compiler
-  output comes later with a text-mode run and a gcc profile of the kit.
+--no-color`, `--config-file` when private; `compile` and `upload` in text mode) and reads
+  arduino-cli 1.5's JSON (`board listall`, `board list`, `board list --watch` events split from
+  the stream by brace depth, `core list`) and the summary lines of a run (`Sketch uses … bytes`,
+  `Global variables use … bytes`, `New upload port: …`); `ports` lists the serial ports of the
+  machine (`serialport`, MPL-2.0, no `libudev`: VID / PID, serial number, manufacturer,
+  product; macOS `/dev/tty.*` twins dropped) and merges them with the detected ports, so a
+  device no core knows still shows; `runs` starts a Verify or Upload as a supervised process
+  tree (`process::lifetime`, killed with the tab and with Baku), decodes its output live with
+  the kit's **`gcc` profile** (`bestiaire-logparse`, d3558e3: `file:line:column: level:
+message [-Wflag]`, tool errors, `Compilation error: …`, `Error during Upload: …`) and sends
+  it as `ProcessEvent`s on the run's id like a task's (one batch every 50 ms), then a
+  `RunResult` (the memory use, the counts of located errors and warnings, the port after an
+  upload, arduino-cli's last error line) on `baku://boards`.
 - **Tauri** (`src-tauri/src/arduino.rs`): `arduino_status` / `arduino_install` /
   `arduino_cancel_install`, `arduino_sketches`, `arduino_set_defaults`, `arduino_boards`,
   `arduino_cores`, `arduino_ports`, `arduino_core_install` (a task of the tab, text output),

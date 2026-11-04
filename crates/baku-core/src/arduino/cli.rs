@@ -56,6 +56,24 @@ impl Cli {
         command
     }
 
+    /// A command with text output (`compile`, `upload`: their lines are decoded live by the
+    /// kit's `gcc` profile), `--no-color` and the configuration file if any.
+    pub fn text_command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(&self.program);
+        command
+            .args(self.common_args().into_iter().filter(|a| a != "--json"))
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
+        command
+    }
+
     /// A command run as a task of a main tab (`core install`: its progress lines in the
     /// Output panel), text output.
     pub fn spec(&self, cwd: &Path, args: &[&str]) -> ProcessSpec {
@@ -185,7 +203,7 @@ impl Cli {
         self.command(&["board", "list", "--watch", "--discovery-timeout", "2s"])
     }
 
-    /// `compile` of a sketch folder, with its JSON result.
+    /// `compile` of a sketch folder, text output (the compiler's lines as they come).
     pub fn compile_command(&self, sketch_dir: &Path, options: &CompileOptions) -> Command {
         let mut args: Vec<String> = vec!["compile".into()];
         args.extend(target_args(options));
@@ -199,12 +217,12 @@ impl Cli {
         }
         args.push(sketch_dir.to_string_lossy().into_owned());
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        let mut command = self.command(&refs);
+        let mut command = self.text_command(&refs);
         command.current_dir(sketch_dir);
         command
     }
 
-    /// `upload` of the binaries compiled in the sketch folder's build, with its JSON result.
+    /// `upload` of the binaries compiled in the sketch folder's build, text output.
     pub fn upload_command(&self, sketch_dir: &Path, options: &UploadOptions) -> Command {
         let mut args: Vec<String> = vec!["upload".into()];
         args.extend(target_args(&options.target));
@@ -223,7 +241,7 @@ impl Cli {
         }
         args.push(sketch_dir.to_string_lossy().into_owned());
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        let mut command = self.command(&refs);
+        let mut command = self.text_command(&refs);
         command.current_dir(sketch_dir);
         command
     }
@@ -438,153 +456,69 @@ struct PlatformSummary {
     releases: BTreeMap<String, PlatformRelease>,
 }
 
-/// A compiler diagnostic of `compile` (`builder_result.diagnostics`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Diagnostic {
-    /// `ERROR`, `WARNING`, `FATAL`…
-    #[serde(default)]
-    pub severity: String,
-    #[serde(default)]
-    pub message: String,
-    #[serde(default)]
-    pub file: String,
-    #[serde(default)]
-    pub line: u32,
-    #[serde(default)]
-    pub column: u32,
-}
-
-/// Size of a section of the executable (`text`: flash, `data`: RAM).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// Size of a section of the executable (`text`: program storage, `data`: dynamic memory),
+/// read from the summary lines of a compile.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SectionSize {
-    #[serde(default)]
     pub name: String,
-    #[serde(default)]
     pub size: u64,
-    #[serde(default, rename(deserialize = "max_size"), alias = "maxSize")]
     pub max_size: u64,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
-struct BuilderResult {
-    #[serde(default, rename = "build_path", alias = "buildPath")]
-    build_path: String,
-    #[serde(
-        default,
-        rename = "executable_sections_size",
-        alias = "executableSectionsSize"
-    )]
-    sections: Vec<SectionSize>,
-    #[serde(default)]
-    diagnostics: Vec<Diagnostic>,
-    #[serde(default, rename = "used_libraries", alias = "usedLibraries")]
-    used_libraries: Vec<UsedLibrary>,
+/// A number followed by `suffix` in `text` (`924 bytes` → 924).
+fn number_before(text: &str, suffix: &str) -> Option<u64> {
+    let end = text.find(suffix)?;
+    text[..end]
+        .trim()
+        .chars()
+        .filter(char::is_ascii_digit)
+        .collect::<String>()
+        .parse()
+        .ok()
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
-struct UsedLibrary {
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    version: String,
+/// The memory use of a compile, from its summary lines: `Sketch uses 924 bytes (2%) of
+/// program storage space. Maximum is 32256 bytes.` (`text`) and `Global variables use 9 bytes
+/// (0%) of dynamic memory, leaving 2039 bytes for local variables. Maximum is 2048 bytes.`
+/// (`data`); `None` for any other line.
+pub fn parse_section_size(line: &str) -> Option<SectionSize> {
+    let line = line.trim();
+    let (name, rest) = line
+        .strip_prefix("Sketch uses ")
+        .map(|rest| ("text", rest))
+        .or_else(|| {
+            line.strip_prefix("Global variables use ")
+                .map(|rest| ("data", rest))
+        })?;
+    let size = number_before(rest, " bytes")?;
+    let max_size = rest
+        .rsplit_once("Maximum is ")
+        .and_then(|(_, max)| number_before(max, " bytes"))?;
+    Some(SectionSize {
+        name: name.to_owned(),
+        size,
+        max_size,
+    })
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
-struct CompileJson {
-    #[serde(default, rename = "compiler_out", alias = "compilerOut")]
-    compiler_out: String,
-    #[serde(default, rename = "compiler_err", alias = "compilerErr")]
-    compiler_err: String,
-    #[serde(default, rename = "builder_result", alias = "builderResult")]
-    builder_result: Option<BuilderResult>,
-    #[serde(default)]
-    success: bool,
-    #[serde(default)]
-    error: String,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-struct UploadJson {
-    #[serde(default)]
-    stdout: String,
-    #[serde(default)]
-    stderr: String,
-    #[serde(default, rename = "updated_upload_port", alias = "updatedUploadPort")]
-    updated_upload_port: Option<Port>,
-    #[serde(default)]
-    error: String,
-}
-
-/// Result of a compile, read from its JSON.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CompileResult {
-    pub success: bool,
-    /// Text the compiler printed (stdout, then stderr).
-    #[serde(skip)]
-    pub output: Vec<(String, bool)>,
-    pub diagnostics: Vec<Diagnostic>,
-    pub sections: Vec<SectionSize>,
-    pub build_path: String,
-    /// `Name version` of the libraries used.
-    pub libraries: Vec<String>,
-    /// arduino-cli's own error (no board, no core…), empty when the compiler failed instead.
-    pub error: String,
-}
-
-/// Result of an upload, read from its JSON.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UploadResult {
-    pub success: bool,
-    #[serde(skip)]
-    pub output: Vec<(String, bool)>,
-    /// Port of the board after the upload, when it changed (native USB boards).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub updated_port: Option<Port>,
-    pub error: String,
-}
-
-fn lines_of(text: &str, stderr: bool) -> Vec<(String, bool)> {
-    text.lines()
-        .map(|line| (line.trim_end().to_owned(), stderr))
-        .collect()
-}
-
-/// The result of a `compile --json` (its stdout), whatever its exit code.
-pub fn parse_compile(stdout: &str, success: bool) -> CompileResult {
-    let json: CompileJson = serde_json::from_str(stdout.trim()).unwrap_or_default();
-    let builder = json.builder_result.unwrap_or_default();
-    let mut output = lines_of(&json.compiler_out, false);
-    output.extend(lines_of(&json.compiler_err, true));
-    CompileResult {
-        success: success && json.success,
-        output,
-        diagnostics: builder.diagnostics,
-        sections: builder.sections,
-        build_path: builder.build_path,
-        libraries: builder
-            .used_libraries
-            .iter()
-            .map(|l| format!("{} {}", l.name, l.version).trim().to_owned())
-            .collect(),
-        error: json.error,
+/// The port of the board after an upload, from `New upload port: /dev/ttyACM1 (serial)`;
+/// `None` for any other line.
+pub fn parse_new_port(line: &str) -> Option<Port> {
+    let rest = line.trim().strip_prefix("New upload port: ")?;
+    let (address, protocol) = match rest.rsplit_once(" (") {
+        Some((address, protocol)) => (address.trim(), protocol.trim_end_matches(')').trim()),
+        None => (rest.trim(), "serial"),
+    };
+    if address.is_empty() {
+        return None;
     }
-}
-
-/// The result of an `upload --json` (its stdout), whatever its exit code.
-pub fn parse_upload(stdout: &str, success: bool) -> UploadResult {
-    let json: UploadJson = serde_json::from_str(stdout.trim()).unwrap_or_default();
-    let mut output = lines_of(&json.stdout, false);
-    output.extend(lines_of(&json.stderr, true));
-    UploadResult {
-        success,
-        output,
-        updated_port: json.updated_upload_port.filter(|p| !p.address.is_empty()),
-        error: json.error,
-    }
+    Some(Port {
+        address: address.to_owned(),
+        label: address.to_owned(),
+        protocol: protocol.to_owned(),
+        ..Default::default()
+    })
 }
 
 /// Splits a stream of JSON objects (`board list --watch` prints one per event, pretty-printed
@@ -637,47 +571,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_result_of_a_compile() {
-        let json = r#"{
-  "compiler_out": "Sketch uses 924 bytes (2%) of program storage space.\n",
-  "compiler_err": "/tmp/Blink/Blink.ino: In function 'void loop()':\n/tmp/Blink/Blink.ino:7:3: error: 'foo' was not declared in this scope\n",
-  "builder_result": {
-    "build_path": "/home/me/.cache/arduino/sketches/ABC",
-    "used_libraries": [{ "name": "Servo", "version": "1.2.2" }],
-    "executable_sections_size": [
-      { "name": "text", "size": 924, "max_size": 32256 },
-      { "name": "data", "size": 9, "max_size": 2048 }
-    ],
-    "diagnostics": [
-      { "severity": "ERROR", "message": "'foo' was not declared in this scope", "file": "/tmp/Blink/Blink.ino", "line": 7, "column": 3 }
-    ]
-  },
-  "success": false,
-  "error": "exit status 1"
-}"#;
-        let result = parse_compile(json, false);
-        assert!(!result.success);
-        assert_eq!(result.diagnostics.len(), 1);
-        assert_eq!(result.diagnostics[0].line, 7);
-        assert_eq!(result.sections[1].max_size, 2048);
-        assert_eq!(result.libraries, ["Servo 1.2.2"]);
-        assert_eq!(result.output.len(), 3);
-        assert!(result.output[1].1);
-        assert_eq!(result.build_path, "/home/me/.cache/arduino/sketches/ABC");
-        // Nothing readable: an empty result, failed.
-        assert!(!parse_compile("garbage", true).success);
-    }
+    fn reads_the_memory_use_and_the_new_port() {
+        let text = parse_section_size(
+            "Sketch uses 924 bytes (2%) of program storage space. Maximum is 32256 bytes.",
+        )
+        .unwrap();
+        assert_eq!(
+            (text.name.as_str(), text.size, text.max_size),
+            ("text", 924, 32256)
+        );
+        let data = parse_section_size(
+            "Global variables use 9 bytes (0%) of dynamic memory, leaving 2039 bytes for local variables. Maximum is 2048 bytes.",
+        )
+        .unwrap();
+        assert_eq!(
+            (data.name.as_str(), data.size, data.max_size),
+            ("data", 9, 2048)
+        );
+        assert!(parse_section_size("Compiling sketch...").is_none());
+        assert!(parse_section_size("Sketch uses 924 bytes of program storage space.").is_none());
 
-    #[test]
-    fn reads_the_result_of_an_upload() {
-        let json = r#"{"stdout":"Writing | ################ | 100%\n","stderr":"","updated_upload_port":{"address":"/dev/ttyACM1","label":"/dev/ttyACM1","protocol":"serial","protocol_label":"Serial Port (USB)","properties":{"pid":"0x8037","vid":"0x2341"},"hardware_id":"ABC"}}"#;
-        let result = parse_upload(json, true);
-        assert!(result.success);
-        assert_eq!(result.updated_port.unwrap().address, "/dev/ttyACM1");
-        assert_eq!(result.output.len(), 1);
-        assert!(parse_upload(r#"{"stdout":"","stderr":""}"#, true)
-            .updated_port
-            .is_none());
+        let port = parse_new_port("New upload port: /dev/ttyACM1 (serial)").unwrap();
+        assert_eq!(
+            (port.address.as_str(), port.protocol.as_str()),
+            ("/dev/ttyACM1", "serial")
+        );
+        assert_eq!(
+            parse_new_port("New upload port: COM4").unwrap().address,
+            "COM4"
+        );
+        assert!(parse_new_port("Waiting for upload port...").is_none());
     }
 
     #[test]
@@ -751,7 +674,6 @@ mod tests {
         assert_eq!(
             args(&compile),
             [
-                "--json",
                 "--no-color",
                 "--config-file",
                 "/data/arduino-cli.yaml",
@@ -777,7 +699,7 @@ mod tests {
             },
         );
         assert_eq!(
-            args(&upload)[4..],
+            args(&upload)[3..],
             [
                 "upload",
                 "--profile",
