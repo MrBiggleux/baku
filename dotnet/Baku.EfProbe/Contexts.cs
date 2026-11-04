@@ -124,7 +124,7 @@ internal sealed class Contexts
             $"{context.Type.Name} has no design-time factory nor parameterless constructor, and the startup project does not reference Microsoft.EntityFrameworkCore.Design (needed to create it from the application's host).");
     }
 
-    private object CreateEf6(ContextType context)
+    private static object CreateEf6(ContextType context)
     {
         if (context.Factory is not null)
         {

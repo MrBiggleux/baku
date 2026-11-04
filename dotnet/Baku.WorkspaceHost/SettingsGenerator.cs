@@ -371,7 +371,7 @@ internal static class SettingsGenerator
     }
 
     /// <summary>The <c>&lt;setting&gt;</c> elements of a section, in the order of the settings.</summary>
-    private static void Values(XmlElement configuration, string group, string section, IReadOnlyList<Setting> settings, string unit, string newline)
+    private static void Values(XmlElement configuration, string group, string section, List<Setting> settings, string unit, string newline)
     {
         var groupElement = Child(configuration, group, unit, newline, create: settings.Count > 0);
         if (groupElement is null)
