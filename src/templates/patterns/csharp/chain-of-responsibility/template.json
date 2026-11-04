@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "id": "csharp.chain-of-responsibility",
+  "language": "csharp",
+  "category": "behavioural",
+  "title": {
+    "en": "Chain of Responsibility",
+    "fr": "Chaîne de responsabilité",
+    "sr": "Lanac odgovornosti"
+  },
+  "description": {
+    "en": "A request goes along a chain of handlers until one of them handles it.",
+    "fr": "Une requête passe le long d’une chaîne de gestionnaires jusqu’à ce que l’un d’eux la traite.",
+    "sr": "Zahtev prolazi kroz lanac rukovalaca dok ga jedan od njih ne obradi."
+  },
+  "keywords": "chain responsibility handler pipeline middleware",
+  "diagram": "classDiagram\n  class {{name}}Handler {\n    <<abstract>>\n    +SetNext({{name}}Handler next) {{name}}Handler\n    +Handle({{name}}Request request) bool\n  }\n  {{name}}Handler o-- {{name}}Handler : next\n{{#each handlers}}\n  {{name}}Handler <|-- {{this}}{{name}}Handler\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Approval"
+    },
+    {
+      "id": "handlers",
+      "type": "list",
+      "title": {
+        "en": "Handlers, in order",
+        "fr": "Gestionnaires, dans l’ordre",
+        "sr": "Rukovaoci, po redu"
+      },
+      "default": ["Manager", "Director", "Board"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name}}Request.cs",
+      "template": "Request.cs.tpl"
+    },
+    {
+      "path": "{{name}}Handler.cs",
+      "template": "Handler.cs.tpl"
+    },
+    {
+      "path": "{{item}}{{name}}Handler.cs",
+      "template": "ConcreteHandler.cs.tpl",
+      "each": "handlers"
+    },
+    {
+      "path": "{{name}}Chain.cs",
+      "template": "Chain.cs.tpl"
+    }
+  ]
+}

@@ -1,0 +1,362 @@
+/*
+ * Editor area (components/editor/EditorArea.tsx): tab strip of the open documents, Monaco
+ * host, large-file banner. Loaded with the editor chunk. Colours: only theme variables
+ * (styles/themes.css); Monaco's own colours come from the theme built by src/editor/theme.ts.
+ */
+
+.editor-area {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--editor-bg);
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+
+/* Tab strip and, on the right, the tools of the active document (Markdown view modes). */
+.editor-tabbar {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.editor-tabs {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  min-width: 0;
+  height: 34px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.editor-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 6px;
+  border-left: 1px solid var(--border);
+}
+.editor-tools .segmented button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.editor-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 0 6px 0 10px;
+  border-right: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: default;
+  user-select: none;
+}
+.editor-tab:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.editor-tab.active {
+  color: var(--text);
+  background: var(--editor-bg);
+}
+/* Accent line on the active tab, as the main tabs. */
+.editor-tab.active::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--accent);
+}
+.editor-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.editor-tab.preview .editor-tab-name {
+  font-style: italic;
+}
+.editor-tab-icon {
+  flex: none;
+}
+.editor-tab-name {
+  min-width: 0;
+}
+.editor-tab-hint {
+  min-width: 0;
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+/* Badge of a document of an assembly: "decompiled", "metadata", "source" (issue #78). */
+.editor-tab-badge {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-faint);
+  font-size: 10.5px;
+  line-height: 15px;
+}
+.editor-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.editor-tab-close:hover {
+  background: var(--bg-hover);
+}
+/* Close button: visible on the active or hovered tab; a dot instead while modified. */
+.editor-tab-x {
+  opacity: 0;
+}
+.editor-tab:hover .editor-tab-x,
+.editor-tab.active .editor-tab-x {
+  opacity: 1;
+}
+.editor-tab-dot {
+  position: absolute;
+  color: var(--text-muted);
+}
+.editor-tab.dirty .editor-tab-x {
+  opacity: 0;
+}
+.editor-tab.dirty .editor-tab-close:hover .editor-tab-x {
+  opacity: 1;
+}
+.editor-tab.dirty .editor-tab-close:hover .editor-tab-dot {
+  opacity: 0;
+}
+
+/* ── Body ─────────────────────────────────────────────────────────────────── */
+
+.editor-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/* Editor and, for a Markdown document, its preview: side by side, or one of them only. */
+.editor-panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.editor-host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.editor-panes.preview > .editor-host {
+  display: none;
+}
+/* Log file in the log viewer (issue #57): Monaco stays mounted, hidden. */
+.editor-panes.hidden {
+  display: none;
+}
+.editor-log-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+/*
+ * Monaco draws its context menu in a shadow root hosted next to the editor, outside
+ * `.monaco-editor` where its theme variables are defined: without these, the menu had no
+ * background and black text. Shadow roots inherit custom properties from their host, so the
+ * menu colours are given here, from the palette.
+ */
+.editor-host {
+  --vscode-menu-background: var(--bg-elev);
+  --vscode-menu-foreground: var(--text);
+  --vscode-menu-border: var(--border-strong);
+  --vscode-menu-separatorBackground: var(--border);
+  --vscode-menu-selectionBorder: transparent;
+  --vscode-list-hoverBackground: var(--bg-hover);
+  --vscode-list-hoverForeground: var(--text);
+  --vscode-widget-shadow: var(--scrim);
+  --vscode-scrollbar-shadow: transparent;
+  --vscode-scrollbarSlider-background: var(--border);
+  --vscode-scrollbarSlider-hoverBackground: var(--border-strong);
+  --vscode-scrollbarSlider-activeBackground: var(--border-strong);
+  --vscode-keybindingLabel-foreground: var(--text-muted);
+}
+.editor-banner {
+  flex: none;
+  margin: 0;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  background: var(--bg-elev-2);
+  font-size: 12px;
+}
+.editor-banner::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.editor-decompiled {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+.editor-decompiled::before {
+  flex: none;
+  background: var(--info);
+}
+.editor-decompiled .btn svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.editor-disk-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+.editor-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  background: var(--editor-bg);
+}
+.editor-overlay p {
+  margin: 0;
+}
+.editor-overlay .strong {
+  font-weight: 600;
+}
+
+/* Monaco's focus outline follows Baku's (strong focus, high contrast). */
+.editor-host .monaco-editor .focused {
+  outline: none;
+}
+[data-focus='strong'] .editor-host:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .editor-tab.active::before {
+    background: Highlight;
+  }
+}
+
+/* ── Rename symbol (components/editor/RenameDialog.tsx, issue #41) ─────────── */
+
+.rename-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  height: 100%;
+}
+.rename-error {
+  margin: 0;
+  color: var(--error);
+}
+.rename-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.rename-files {
+  flex: 1;
+  min-height: 120px;
+  max-height: 52vh;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.rename-file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+}
+.rename-file-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.rename-file-label input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.rename-file-count {
+  flex: none;
+  font-size: 11.5px;
+}
+.rename-lines {
+  margin: 0 0 6px 28px;
+  padding: 0;
+  list-style: none;
+}
+.rename-line {
+  display: flex;
+  gap: 10px;
+  min-height: 22px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.rename-line-number {
+  flex: none;
+  width: 4ch;
+  text-align: right;
+  color: var(--text-faint);
+  font-family: var(--font-code);
+}
+.rename-line-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  font-family: var(--font-code);
+}
+.rename-line-text del {
+  color: var(--error);
+  text-decoration: line-through;
+}
+.rename-line-text ins {
+  color: var(--ok);
+  text-decoration: none;
+  font-weight: 700;
+}
+.rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

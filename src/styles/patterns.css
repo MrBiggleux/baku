@@ -1,0 +1,286 @@
+/* ── New from pattern (components/templates/, issue #55) ───────────────────── */
+
+.pattern-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pattern-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  height: min(var(--modal-h, 720px), 78vh);
+}
+.pattern-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 24px auto;
+}
+.pattern-columns {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) 1fr;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+.pattern-catalogue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.pattern-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.pattern-list:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pattern-group + .pattern-group {
+  margin-top: 6px;
+}
+.pattern-group-title {
+  padding: 6px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+.pattern-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.pattern-option:hover {
+  background: var(--bg-hover);
+}
+.pattern-option.selected {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.pattern-list:focus-visible .pattern-option.selected {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.pattern-option.off .pattern-option-title {
+  color: var(--text-faint);
+}
+.pattern-option-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pattern-badge {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.pattern-badge.source {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pattern-badge.warn {
+  border-color: var(--error);
+  color: var(--error);
+}
+.pattern-empty {
+  margin: 8px;
+}
+.pattern-broken {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.pattern-broken ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.pattern-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.pattern-title {
+  margin: 0;
+  font-size: 16px;
+}
+.pattern-description,
+.pattern-where,
+.pattern-packages {
+  margin: 0;
+}
+.pattern-warning,
+.pattern-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--error);
+}
+.pattern-diagram {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  min-height: 140px;
+  max-height: 380px;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--editor-bg);
+}
+.pattern-diagram-svg svg {
+  max-width: 100%;
+  max-height: 360px;
+  height: auto;
+}
+.pattern-diagram-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pattern-diagram[data-state='drawing'] .pattern-diagram-svg {
+  opacity: 0.4;
+}
+.pattern-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pattern-facts li {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-elev-2);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+.pattern-parameters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pattern-parameters legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.pattern-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.pattern-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.pattern-files {
+  flex: none;
+  max-height: none;
+}
+.pattern-code {
+  margin: 2px 0 8px 28px;
+  padding: 8px 10px;
+  max-height: 340px;
+  overflow: auto;
+  border-radius: var(--radius);
+  background: var(--editor-bg);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 12px;
+  line-height: 1.45;
+  tab-size: 4;
+  white-space: pre;
+}
+.pattern-registration {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pattern-registration h4 {
+  margin: 0;
+}
+.pattern-registration p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.pattern-registration-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pattern-tick {
+  flex: none;
+}
+.pattern-registration-row .select {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.pattern-edit {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--editor-bg);
+}
+.pattern-edit.off {
+  opacity: 0.55;
+}
+.pattern-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pattern-diagram[data-state='drawing'] .pattern-diagram-svg {
+    opacity: 1;
+  }
+}
+@media (forced-colors: active) {
+  .pattern-option.selected {
+    outline: 2px solid Highlight;
+  }
+  .pattern-badge {
+    border-color: CanvasText;
+  }
+}

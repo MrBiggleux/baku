@@ -1,0 +1,29 @@
+<Project>
+  <!-- Central package management: every version in one place, each one listed in
+       docs/licenses.md before use. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Host (MIT). MSBuild is referenced for compilation only (ExcludeAssets=runtime): it is
+         loaded from the installed .NET SDK by Microsoft.Build.Locator, never redistributed.
+         17.8 is the MSBuild of the oldest supported SDK (.NET 8.0.1xx); newer SDKs keep its API. -->
+    <PackageVersion Include="Microsoft.Build" Version="17.8.43" />
+    <PackageVersion Include="Microsoft.Build.Framework" Version="17.8.43" />
+    <PackageVersion Include="Microsoft.Build.Locator" Version="1.11.2" />
+    <PackageVersion Include="Microsoft.VisualStudio.SolutionPersistence" Version="1.0.52" />
+    <!-- NuGet client libraries (Apache-2.0, issue #35): feeds, nuget.config, packages.config.
+         NuGet.Protocol brings NuGet.Packaging, NuGet.Configuration, NuGet.Versioning,
+         NuGet.Frameworks and NuGet.Common (same version), Newtonsoft.Json and two
+         System.Security.Cryptography packages (MIT). -->
+    <PackageVersion Include="NuGet.Protocol" Version="7.9.0" />
+    <PackageVersion Include="NuGet.Credentials" Version="7.9.0" />
+    <!-- Tests only, never shipped (MIT, Apache-2.0). -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <!-- Tests of the EF probe only (ADR 0018): a model built in memory, never shipped (MIT). The
+         probe itself references no EF package. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.32" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,671 @@
+/*
+ * Dock panels (components/dock/). From Loginu d1cbe0a `src/styles/app.css` (docking part) and
+ * Makeneko 08ae795 `src/styles/workspace.css`; differences: English comments, `.dock-root` /
+ * `.dock-center` layout around a slot, mounted panes (`.dock-pane`), local menu (`.dock-menu`),
+ * `--accent-soft` for the previews, forced colours block. Colours: only theme variables
+ * (styles/themes.css). Animations are switched off by `[data-motion='off']` (app.css).
+ */
+
+@keyframes dock-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dock-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* ── Layout: zones around the centre ─────────────────────────────────────── */
+
+.dock-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.dock-row {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: min(180px, 35vh);
+}
+.dock-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.dock-center {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  /* The centre keeps some room when the window shrinks: the zones shrink first. */
+  min-width: min(280px, 40vw);
+  min-height: min(120px, 20vh);
+  overflow: auto;
+}
+
+.dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  /* Window reduced afterwards: the zones shrink before the centre. */
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-elev);
+  animation: dock-fade-in 0.2s;
+}
+.dock-left {
+  border-right: 1px solid var(--border);
+}
+.dock-right {
+  border-left: 1px solid var(--border);
+}
+.dock-bottom,
+.dock-footer {
+  flex-direction: row;
+  border-top: 1px solid var(--border);
+}
+
+/* Group of panels: stacked (side zones) or side by side (bottom zones). */
+.dock-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  animation: dock-fade-in 0.2s;
+}
+.dock-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.dock-pane {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.dock-pane[hidden] {
+  display: none;
+}
+.dock-pane:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────── */
+
+.dock-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  flex: none;
+  padding: 0 6px 0 4px;
+  border-bottom: 1px solid var(--border);
+  /* Narrow group: only the displayed tab keeps its name. */
+  container-type: inline-size;
+}
+.dock-tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  transition: box-shadow 0.12s ease;
+}
+.dock-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+}
+.dock-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.dock-tab.active {
+  background: var(--bg-elev-2);
+  color: var(--text);
+}
+.dock-tab:focus-visible {
+  outline-offset: -2px;
+}
+@container (max-width: 220px) {
+  .dock-tab:not(.active) .dock-tab-label {
+    display: none;
+  }
+}
+.dock-tabs.drop {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.dock-tab.drop-before {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.dock-tab-marker {
+  align-self: stretch;
+  width: 2px;
+  margin: 3px 0;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+/* ── Handles ──────────────────────────────────────────────────────────────── */
+
+.dock-split {
+  position: relative;
+  z-index: 7;
+  flex: none;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.dock-split.stacked {
+  height: 1px;
+  cursor: row-resize;
+}
+.dock-split.beside {
+  width: 1px;
+  cursor: col-resize;
+}
+/* Grip wider than the line. */
+.dock-split::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+.dock-split.beside::before {
+  inset: 0 -3px;
+}
+.dock-resizer {
+  position: absolute;
+  z-index: 8;
+  transition: background 0.15s;
+}
+.dock-split:hover,
+.dock-split.dragging,
+.dock-split:focus-visible,
+.dock-resizer:hover,
+.dock-resizer.dragging,
+.dock-resizer:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+.dock-resizer-left {
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 5px;
+  cursor: col-resize;
+}
+.dock-resizer-right {
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 5px;
+  cursor: col-resize;
+}
+.dock-resizer-bottom,
+.dock-resizer-footer {
+  top: -3px;
+  right: 0;
+  left: 0;
+  height: 5px;
+  cursor: row-resize;
+}
+body.resizing-col,
+body.resizing-col * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+body.resizing-row,
+body.resizing-row * {
+  cursor: row-resize !important;
+  user-select: none;
+}
+body.dnd-active,
+body.dnd-active * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* ── Drop guides (dragging a tab), like Visual Studio ─────────────────────── */
+
+.dock-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  animation: dock-fade-in 0.12s;
+}
+.dock-preview,
+.group-preview {
+  position: absolute;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.dock-preview {
+  animation: dock-pop-in 0.12s var(--ease);
+}
+.dock-preview.left {
+  top: 4px;
+  left: 4px;
+}
+.dock-preview.right {
+  top: 4px;
+  right: 4px;
+}
+.dock-preview.bottom {
+  right: 4px;
+  left: 4px;
+}
+.dock-preview.footer {
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+}
+/* Guides of a group: add to its tabs, or open a group next to it. */
+.group-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.group-compass {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  translate: -50% -50%;
+}
+.group-guides.column .group-compass {
+  flex-direction: column;
+}
+.group-preview {
+  inset: 3px;
+}
+.group-guides.row .group-preview.before {
+  right: 50%;
+}
+.group-guides.row .group-preview.after {
+  left: 50%;
+}
+.group-guides.column .group-preview.before {
+  bottom: 50%;
+}
+.group-guides.column .group-preview.after {
+  top: 50%;
+}
+.dock-guide {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow);
+  color: var(--text-muted);
+  pointer-events: auto;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    transform 0.12s;
+}
+.dock-guide.small {
+  position: static;
+  width: 32px;
+  height: 32px;
+}
+.dock-guide.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  transform: scale(1.08);
+}
+.dock-guide.edge.left {
+  top: 50%;
+  left: 10px;
+  translate: 0 -50%;
+}
+.dock-guide.edge.right {
+  top: 50%;
+  right: 10px;
+  translate: 0 -50%;
+}
+.dock-guide.edge.footer {
+  bottom: 10px;
+  left: 50%;
+  translate: -50% 0;
+}
+.dock-compass {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 148px;
+  height: 100px;
+  translate: -50% -50%;
+}
+.dock-compass .dock-guide.left {
+  top: 0;
+  left: 0;
+}
+.dock-compass .dock-guide.right {
+  top: 0;
+  right: 0;
+}
+.dock-compass .dock-guide.bottom {
+  bottom: 0;
+  left: 52px;
+}
+
+/* Preview under the pointer (components/DragGhost.tsx). */
+.drag-ghost {
+  position: fixed;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  animation: dock-pop-in 0.12s var(--ease);
+}
+.drag-ghost.can-drop {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.drag-ghost-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+}
+
+/* ── Menu of the dock (components/dock/DockMenu.tsx) ─────────────────────── */
+
+.dock-menu {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 220px;
+  max-width: 360px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  animation: dock-pop-in 0.1s var(--ease);
+}
+.dock-menu-title {
+  padding: 4px 8px 6px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.dock-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.dock-menu-item:hover:not(:disabled),
+.dock-menu-item:focus-visible {
+  background: var(--bg-hover);
+}
+.dock-menu-item:focus-visible {
+  outline-offset: -2px;
+}
+.dock-menu-item:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.dock-menu-icon {
+  display: inline-flex;
+  width: 14px;
+  flex: none;
+  color: var(--text-muted);
+}
+.dock-menu-item[aria-checked='true'] .dock-menu-icon {
+  color: var(--accent);
+}
+.dock-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dock-menu-hint {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+.dock-menu-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--border);
+}
+
+/* ── Unpinned panels: edge strips and flyouts (components/dock/AutoHide.tsx) ── */
+
+.dock-strip {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  background: var(--bg-elev);
+}
+.dock-strip-left,
+.dock-strip-right {
+  flex-direction: column;
+  width: 26px;
+  padding: 6px 2px;
+}
+.dock-strip-left {
+  border-right: 1px solid var(--border);
+}
+.dock-strip-right {
+  border-left: 1px solid var(--border);
+}
+.dock-strip-bottom,
+.dock-strip-footer {
+  height: 26px;
+  padding: 2px 6px;
+  border-top: 1px solid var(--border);
+}
+.dock-strip-group {
+  display: flex;
+  flex-direction: inherit;
+  gap: 2px;
+}
+.dock-strip-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  /* The bar on the side of the centre, as in Visual Studio. */
+  box-shadow: inset 0 2px 0 var(--border-strong);
+}
+.dock-strip-left .dock-strip-tab,
+.dock-strip-right .dock-strip-tab {
+  padding: 8px 0;
+  writing-mode: vertical-rl;
+}
+.dock-strip-left .dock-strip-tab {
+  box-shadow: inset -2px 0 0 var(--border-strong);
+}
+.dock-strip-right .dock-strip-tab {
+  box-shadow: inset 2px 0 0 var(--border-strong);
+}
+.dock-strip-tab:hover,
+.dock-strip-tab.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.dock-strip-left .dock-strip-tab.active {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+.dock-strip-right .dock-strip-tab.active {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.dock-strip-bottom .dock-strip-tab.active,
+.dock-strip-footer .dock-strip-tab.active {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.dock-strip-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Flyout: over the centre, next to its strip. Closed: inert, invisible, out of the way. */
+.dock-flyout {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  box-shadow: var(--shadow);
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    transform 0.18s var(--ease),
+    opacity 0.18s var(--ease),
+    visibility 0s linear 0.18s;
+}
+.dock-flyout.open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.18s var(--ease),
+    opacity 0.18s var(--ease),
+    visibility 0s;
+}
+/* "Reduce motion" (or animations off): shown and hidden at once. */
+[data-motion='off'] .dock-flyout {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-flyout {
+    transition: none !important;
+  }
+}
+.dock-flyout-left {
+  top: 0;
+  bottom: 0;
+  left: 26px;
+  max-width: calc(100% - 26px - 120px);
+  transform: translateX(-32px);
+}
+.dock-flyout-right {
+  top: 0;
+  right: 26px;
+  bottom: 0;
+  max-width: calc(100% - 26px - 120px);
+  transform: translateX(32px);
+}
+.dock-flyout-bottom,
+.dock-flyout-footer {
+  right: 0;
+  bottom: 26px;
+  left: 0;
+  max-height: calc(100% - 26px - 60px);
+  transform: translateY(32px);
+}
+.dock-flyout-title {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The pin lies down while its group is unpinned. */
+.dock-pin.unpinned svg {
+  transform: rotate(90deg);
+}
+
+/* Windows contrast themes (forced colours): guides, previews and handles stay visible. */
+@media (forced-colors: active) {
+  .dock-guide,
+  .dock-menu,
+  .drag-ghost,
+  .dock-flyout {
+    border: 1px solid CanvasText;
+  }
+  .dock-strip-tab.active {
+    outline: 2px solid Highlight;
+  }
+  .dock-guide.active,
+  .drag-ghost.can-drop {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .dock-preview,
+  .group-preview {
+    border-color: Highlight;
+  }
+  .dock-split,
+  .dock-resizer:focus-visible {
+    background: CanvasText;
+  }
+}

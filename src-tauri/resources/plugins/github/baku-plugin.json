@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../../packages/plugin-api/baku-plugin.schema.json",
+  "id": "baku.github",
+  "name": "%name%",
+  "version": "1.0.0",
+  "publisher": "Baku",
+  "description": "%description%",
+  "license": "MIT",
+  "engines": { "baku": ">=0.1.0", "api": "^1.1.0" },
+  "main": "main.js",
+  "activationEvents": ["onView:github", "onCommand:test", "onCommand:newIssue"],
+  "contributes": {
+    "commands": [
+      { "id": "newIssue", "title": "%command.newIssue%", "icon": "issue" },
+      { "id": "hideThreads", "title": "%command.hideThreads%", "icon": "comment" },
+      { "id": "test", "title": "%command.test%", "icon": "check" }
+    ],
+    "settings": [
+      {
+        "key": "accounts",
+        "type": "list",
+        "title": "%setting.accounts%",
+        "description": "%setting.accountsDesc%",
+        "fields": [
+          { "key": "name", "type": "string", "title": "%account.name%" },
+          {
+            "key": "server",
+            "type": "url",
+            "title": "%account.server%",
+            "description": "%account.serverDesc%"
+          },
+          {
+            "key": "token",
+            "type": "secret",
+            "title": "%account.token%",
+            "description": "%account.tokenDesc%"
+          },
+          {
+            "key": "localNetwork",
+            "type": "boolean",
+            "title": "%account.localNetwork%",
+            "default": false
+          }
+        ]
+      },
+      {
+        "key": "repository",
+        "type": "string",
+        "title": "%setting.repository%",
+        "description": "%setting.repositoryDesc%"
+      }
+    ],
+    "outputChannels": [{ "id": "actions", "title": "%output.actions%" }],
+    "views": [{ "id": "github", "title": "%view.github%", "kind": "tree" }],
+    "editorPatterns": [
+      {
+        "id": "issueRef",
+        "regex": "(?<![\\w/&.-])(?:[\\w.-]+/[\\w.-]+)?#\\d+(?![\\w-])",
+        "languages": [
+          "markdown",
+          "plaintext",
+          "csharp",
+          "typescript",
+          "typescriptreact",
+          "javascript",
+          "javascriptreact",
+          "angular-ts",
+          "yaml",
+          "shellscript",
+          "powershell",
+          "razor"
+        ],
+        "hover": true,
+        "link": true,
+        "verify": true
+      }
+    ]
+  },
+  "permissions": {
+    "network": ["api.github.com", "setting:accounts.server"],
+    "workspace": "read",
+    "secrets": ["accounts.*.token"],
+    "services": ["github"],
+    "decorations": true
+  }
+}

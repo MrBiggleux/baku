@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- NuGet package manager of the workspace host (issue #35), loaded by the host into its own
+       AssemblyLoadContext (Baku.WorkspaceHost/NuGetPlugin.cs). MSBuild loads the SDK's own
+       NuGet.Frameworks into the default context; keeping the NuGet client libraries out of the
+       host's dependencies (and of its TPA list) means neither ever sees the other's version.
+       Copied into the `nuget/` folder of the host (../NuGetPlugin.targets). -->
+  <PropertyGroup>
+    <AssemblyName>Baku.WorkspaceHost.NuGet</AssemblyName>
+    <RootNamespace>Baku.WorkspaceHost.NuGet</RootNamespace>
+    <!-- A plugin: its dependencies copied next to it, with a deps.json for AssemblyDependencyResolver. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Baku.WorkspaceHost.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NuGet.Protocol" />
+    <PackageReference Include="NuGet.Credentials" />
+    <!-- Compile-time only: the SDK's MSBuild, located by the host, is shared with the plugin. -->
+    <PackageReference Include="Microsoft.Build" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,475 @@
+// Context menu of the explorer rows (issue #31), by kind of node: solution, solution folder,
+// project, folder, file, dependency, attached folder (issue #38), and of the root of the Files
+// view; references of a project (issue #65) in referenceMenu.tsx, the empty area of the
+// explorer (issue #66) in emptyMenu.tsx.
+import {
+  Brush,
+  ClipboardPaste,
+  FileInput,
+  FileMinus,
+  FolderInput,
+  FolderMinus,
+  PackagePlus,
+  Repeat,
+  Copy,
+  ExternalLink,
+  FilePlus,
+  FileText,
+  FolderOpen,
+  FolderPlus,
+  FolderSymlink,
+  Hammer,
+  Link,
+  PackageMinus,
+  PackageCheck,
+  Pencil,
+  RotateCw,
+  Scissors,
+  Search,
+  Settings2,
+  Shapes,
+  SquareTerminal,
+  Trash2,
+  Unlink,
+} from 'lucide-react';
+import type { Translate } from '../../i18n';
+import { attachFolder, detachFolder } from '../../lib/attachActions';
+import type { MenuItem } from '../../lib/contextMenu';
+import {
+  canPaste,
+  copyPath,
+  copyText,
+  deleteEntry,
+  findInFolder,
+  newFolder,
+  openTerminal,
+  paste,
+  putInClipboard,
+  revealEntry,
+  revealLabel,
+} from '../../lib/fileActions';
+import { dirOf, isEvaluable, type ExplorerRow } from '../../lib/explorerTree';
+import { markedId } from '../../lib/locations';
+import {
+  migrateSolution,
+  removeFolder,
+  removeItem,
+  removeProject,
+} from '../../lib/solutionActions';
+import { hasSolutionFile } from '../../lib/solutionEdit';
+import type { BuildAction } from '../../lib/types';
+import { useBuild } from '../../store/build';
+import { useEditors } from '../../store/editors';
+import { recordNavigation } from '../../store/navigationHistory';
+import { useExplorer } from '../../store/explorer';
+import { useNewFile } from '../../store/newFile';
+import { usePatterns } from '../../store/patterns';
+import { useProjectDialogs } from '../../store/projectDialogs';
+import { nugetMenuItems } from '../nuget/nugetMenu';
+import { referenceMenuItems } from './referenceMenu';
+import { retargetMenuItem } from '../retarget/retargetMenu';
+import { diagramMenuItems } from '../diagrams/diagramMenu';
+import { gitMenuItems } from '../git/gitMenu';
+import { useWorkspace } from '../../store/workspace';
+import { isUnloaded, unloadedOf, useProjectLoad } from '../../store/projectLoad';
+
+/** "Unload project" / "Reload project" (issue #73): kept in `.baku/projects.json`. */
+function loadEntry(tabId: string, t: Translate, path: string): MenuItem {
+  const root = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace?.root;
+  const unloaded = isUnloaded(unloadedOf(root), path);
+  return {
+    label: t(unloaded ? 'explorer.projectLoad.reload' : 'explorer.projectLoad.unload'),
+    icon: unloaded ? <PackageCheck size={ICON} /> : <PackageMinus size={ICON} />,
+    onClick: () => void useProjectLoad.getState().setUnloaded(tabId, path, !unloaded),
+  };
+}
+
+const BUILD_ICONS: Record<BuildAction, typeof Hammer> = {
+  build: Hammer,
+  rebuild: RotateCw,
+  clean: Brush,
+};
+
+const ICON = 14;
+
+/** Build, rebuild and clean the solution or a .NET project (issue #23). */
+function buildEntries(
+  tabId: string,
+  t: Translate,
+  scope: 'solution' | 'project',
+  path?: string,
+): MenuItem[] {
+  return (['build', 'rebuild', 'clean'] as const).map((action) => {
+    const Icon = BUILD_ICONS[action];
+    return {
+      label: t(`build.${scope}.${action}`),
+      icon: <Icon size={ICON} />,
+      shortcut: action === 'build' && scope === 'solution' ? 'build' : undefined,
+      onClick: () => void useBuild.getState().build(tabId, action, path),
+    };
+  });
+}
+
+/** "Add" submenu of the solution and of its folders (issue #34): projects, folders, items. */
+export function addEntries(tabId: string, t: Translate, folder: string): MenuItem {
+  const open = useProjectDialogs.getState().openSolution;
+  return {
+    label: t('dotnet.solution.menu.add'),
+    icon: <PackagePlus size={ICON} />,
+    children: [
+      {
+        label: t('dotnet.solution.menu.newProject'),
+        icon: <PackagePlus size={ICON} />,
+        onClick: () => open({ kind: 'newProject', tabId, folder }),
+      },
+      {
+        label: t('dotnet.solution.menu.existingProject'),
+        icon: <FileInput size={ICON} />,
+        onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'project' }),
+      },
+      '-',
+      {
+        label: t('dotnet.solution.menu.newFolder'),
+        icon: <FolderPlus size={ICON} />,
+        onClick: () => open({ kind: 'newFolder', tabId, folder }),
+      },
+      // Solution items live in solution folders (the .sln format has no other place for them).
+      !!folder && {
+        label: t('dotnet.solution.menu.existingItem'),
+        icon: <FolderInput size={ICON} />,
+        onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'file' }),
+      },
+    ],
+  };
+}
+
+/** The tab shows a `.sln` / `.slnx` that can be edited. */
+const editable = (tabId: string) =>
+  hasSolutionFile(useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace);
+
+/** Rows that can be renamed, deleted, cut and copied: real files and folders. */
+export const isEditable = (row: ExplorerRow) =>
+  (row.kind === 'file' || row.kind === 'folder') && !!row.path;
+
+/** Folder a row creates into and pastes into: itself, its project's folder, or its parent. */
+export function targetDir(row: ExplorerRow): string | null {
+  if (row.kind === 'root') return '';
+  if (!row.path) return null;
+  if (row.kind === 'folder' || row.kind === 'attached') return row.path;
+  if (row.kind === 'project' || row.kind === 'file') return dirOf(row.path);
+  return null;
+}
+
+/** Entries of the menu of a row. `null` row: the empty area of the Files view (the root). */
+export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): MenuItem[] {
+  // Creating or pasting into a project expands it, so that the new entry shows.
+  const expand = () => {
+    if (row?.kind === 'project') useExplorer.getState().toggle(tabId, row.key, true);
+  };
+  const newEntries = (dir: string): MenuItem[] => [
+    {
+      label: t('explorer.menu.newFile'),
+      icon: <FilePlus size={ICON} />,
+      onClick: () => {
+        expand();
+        useNewFile.getState().open({ tabId, dir });
+      },
+    },
+    // Design pattern templates (issue #55).
+    {
+      label: t('patterns.menu'),
+      icon: <Shapes size={ICON} />,
+      onClick: () => {
+        expand();
+        usePatterns.getState().open({ tabId, dir });
+      },
+    },
+    {
+      label: t('explorer.menu.newFolder'),
+      icon: <FolderPlus size={ICON} />,
+      onClick: () => {
+        expand();
+        void newFolder(tabId, dir);
+      },
+    },
+  ];
+  const pasteEntry = (dir: string): MenuItem => ({
+    label: t('explorer.menu.paste'),
+    icon: <ClipboardPaste size={ICON} />,
+    shortcut: 'pasteFile',
+    disabled: !canPaste(tabId),
+    onClick: () => {
+      expand();
+      void paste(tabId, dir);
+    },
+  });
+  const placeEntries = (dir: string): MenuItem[] => [
+    {
+      label: t('explorer.menu.openInTerminal'),
+      icon: <SquareTerminal size={ICON} />,
+      onClick: () => openTerminal(tabId, dir),
+    },
+    {
+      label: t('explorer.menu.findInFolder'),
+      icon: <Search size={ICON} />,
+      onClick: () => findInFolder(tabId, dir),
+    },
+  ];
+  const reveal = (path: string): MenuItem => ({
+    label: revealLabel(),
+    icon: <ExternalLink size={ICON} />,
+    onClick: () => revealEntry(tabId, path),
+  });
+  const paths = (path: string): MenuItem[] => [
+    {
+      label: t('explorer.menu.copyPath'),
+      icon: <Copy size={ICON} />,
+      onClick: () => copyPath(tabId, path, false),
+    },
+    {
+      label: t('explorer.menu.copyRelativePath'),
+      icon: <Link size={ICON} />,
+      onClick: () => copyPath(tabId, path, true),
+    },
+  ];
+  const copyName = (name: string): MenuItem[] => [
+    {
+      label: t('explorer.menu.copyName'),
+      icon: <Copy size={ICON} />,
+      onClick: () => copyText(name, t('explorer.nameCopied')),
+    },
+  ];
+  const editing = (row: ExplorerRow, path: string): MenuItem[] => [
+    {
+      label: t('explorer.menu.cut'),
+      icon: <Scissors size={ICON} />,
+      shortcut: 'cutFile',
+      onClick: () => putInClipboard(tabId, path, true),
+    },
+    {
+      label: t('explorer.menu.copy'),
+      icon: <Copy size={ICON} />,
+      shortcut: 'copyFile',
+      onClick: () => putInClipboard(tabId, path, false),
+    },
+    pasteEntry(row.kind === 'folder' ? path : dirOf(path)),
+    '-',
+    {
+      label: t('explorer.menu.rename'),
+      icon: <Pencil size={ICON} />,
+      shortcut: 'renameFile',
+      onClick: () => useExplorer.getState().setRenaming(tabId, row.key),
+    },
+    {
+      label: t('explorer.menu.delete'),
+      icon: <Trash2 size={ICON} />,
+      shortcut: 'deleteFile',
+      danger: true,
+      onClick: () => void deleteEntry(tabId, path, row.kind === 'folder'),
+    },
+  ];
+
+  const attach: MenuItem = {
+    label: t('explorer.attached.attach'),
+    icon: <FolderSymlink size={ICON} />,
+    onClick: () => void attachFolder(tabId),
+  };
+
+  if (!row || row.kind === 'root')
+    return [
+      ...newEntries(''),
+      pasteEntry(''),
+      '-',
+      ...placeEntries(''),
+      reveal(''),
+      '-',
+      ...paths(''),
+      '-',
+      attach,
+      ...gitMenuItems(tabId, { kind: 'root' }, t),
+    ];
+  const path = row.path ?? '';
+  switch (row.kind) {
+    case 'solution': {
+      const kind = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace?.kind;
+      return [
+        ...buildEntries(tabId, t, 'solution'),
+        '-',
+        editable(tabId) && addEntries(tabId, t, ''),
+        ...nugetMenuItems(tabId, row, t),
+        ...retargetMenuItem(tabId, t),
+        // Diagrams (issue #54).
+        ...diagramMenuItems(tabId, row, t),
+        kind === 'sln' && {
+          label: t('dotnet.solution.menu.migrate'),
+          icon: <Repeat size={ICON} />,
+          onClick: () => void migrateSolution(tabId),
+        },
+        editable(tabId) && '-',
+        {
+          label: t('explorer.menu.openInTerminal'),
+          icon: <SquareTerminal size={ICON} />,
+          onClick: () => openTerminal(tabId, ''),
+        },
+        reveal(path),
+        '-',
+        ...paths(path),
+        '-',
+        attach,
+        ...gitMenuItems(tabId, { kind: 'root' }, t),
+      ];
+    }
+    case 'attached': {
+      const id = markedId(path) ?? '';
+      return [
+        ...newEntries(path),
+        pasteEntry(path),
+        '-',
+        ...placeEntries(path),
+        ...diagramMenuItems(tabId, row, t),
+        reveal(path),
+        '-',
+        ...paths(path),
+        '-',
+        {
+          label: t('explorer.attached.rename'),
+          icon: <Pencil size={ICON} />,
+          shortcut: 'renameFile',
+          onClick: () => useExplorer.getState().setRenaming(tabId, row.key),
+        },
+        {
+          label: t('explorer.attached.detach'),
+          icon: <Unlink size={ICON} />,
+          onClick: () => void detachFolder(tabId, id),
+        },
+      ];
+    }
+    case 'solution-folder': {
+      const folder = row.solutionFolder ?? '';
+      if (!editable(tabId) || !folder) return copyName(row.label);
+      return [
+        addEntries(tabId, t, folder),
+        '-',
+        {
+          label: t('dotnet.solution.menu.renameFolder'),
+          icon: <Pencil size={ICON} />,
+          onClick: () =>
+            useProjectDialogs.getState().openSolution({ kind: 'renameFolder', tabId, folder }),
+        },
+        {
+          label: t('dotnet.solution.menu.remove'),
+          icon: <FolderMinus size={ICON} />,
+          danger: true,
+          onClick: () => void removeFolder(tabId, folder, row.label),
+        },
+        '-',
+        ...copyName(row.label),
+      ];
+    }
+    case 'dependencies':
+      return referenceMenuItems(tabId, row, t);
+    case 'dep-package':
+    case 'dep-group':
+    case 'dep-project':
+    case 'dep-assembly':
+      // NuGet package manager (issue #35), references (issue #65).
+      return [
+        ...nugetMenuItems(tabId, row, t),
+        ...referenceMenuItems(tabId, row, t),
+        '-',
+        ...copyName(row.label),
+      ];
+    case 'dep-framework':
+      return copyName(row.label);
+    case 'project': {
+      const dir = dirOf(path);
+      return [
+        ...(row.projectKind && isEvaluable(row.projectKind)
+          ? [...buildEntries(tabId, t, 'project', path), loadEntry(tabId, t, path), '-' as const]
+          : []),
+        ...newEntries(dir),
+        pasteEntry(dir),
+        '-',
+        ...placeEntries(dir),
+        reveal(path),
+        '-',
+        ...paths(path),
+        '-',
+        ...(editable(tabId) && row.solutionFolder !== undefined
+          ? [
+              {
+                label: t('dotnet.solution.menu.remove'),
+                icon: <FileMinus size={ICON} />,
+                danger: true,
+                onClick: () => void removeProject(tabId, path, row.label),
+              },
+              '-' as const,
+            ]
+          : []),
+        ...(row.projectKind && isEvaluable(row.projectKind)
+          ? [
+              ...nugetMenuItems(tabId, row, t),
+              ...referenceMenuItems(tabId, row, t),
+              ...retargetMenuItem(tabId, t, path),
+            ]
+          : []),
+        ...diagramMenuItems(tabId, row, t),
+        row.projectKind &&
+          isEvaluable(row.projectKind) && {
+            label: t('explorer.menu.properties'),
+            icon: <Settings2 size={ICON} />,
+            onClick: () => useProjectDialogs.getState().openProperties({ tabId, project: path }),
+          },
+      ];
+    }
+    case 'folder':
+      return [
+        ...newEntries(path),
+        '-',
+        ...editing(row, path),
+        '-',
+        ...placeEntries(path),
+        ...diagramMenuItems(tabId, row, t),
+        reveal(path),
+        '-',
+        ...paths(path),
+      ];
+    case 'file':
+      return [
+        {
+          label: t('explorer.menu.open'),
+          icon: <FileText size={ICON} />,
+          onClick: () => {
+            recordNavigation(tabId);
+            useEditors.getState().open(tabId, path, { pin: true, focus: true });
+          },
+        },
+        ...diagramMenuItems(tabId, row, t),
+        '-',
+        ...editing(row, path),
+        '-',
+        reveal(path),
+        {
+          label: t('explorer.menu.openInTerminal'),
+          icon: <FolderOpen size={ICON} />,
+          onClick: () => openTerminal(tabId, dirOf(path)),
+        },
+        '-',
+        ...paths(path),
+        ...gitMenuItems(tabId, { kind: 'file', path }, t),
+        // A solution item (Solution view, in a solution folder).
+        ...(row.solutionFolder && editable(tabId)
+          ? [
+              '-' as const,
+              {
+                label: t('dotnet.solution.menu.removeItem'),
+                icon: <FileMinus size={ICON} />,
+                onClick: () => void removeItem(tabId, row.solutionFolder!, path),
+              },
+            ]
+          : []),
+      ];
+    default:
+      return [];
+  }
+}

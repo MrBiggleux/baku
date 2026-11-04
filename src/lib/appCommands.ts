@@ -1,0 +1,310 @@
+// Commands of the shell (workspace, panels), offered by the command palette and run by their
+// shortcuts. Features register their own commands where they are mounted.
+import {
+  ArrowLeft,
+  ArrowRight,
+  Brush,
+  CircleCheck,
+  CircleX,
+  Cpu,
+  Download,
+  FolderOpen,
+  FolderSymlink,
+  Hammer,
+  Pilcrow,
+  RotateCw,
+  FileCode2,
+  LayoutTemplate,
+  PackageOpen,
+  Plus,
+  RotateCcw,
+  Settings,
+  Square,
+  SquareTerminal,
+  Upload,
+  X,
+} from 'lucide-react';
+import { createElement } from 'react';
+import { t, type Translate } from '../i18n';
+import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
+import { attachFolder } from './attachActions';
+import { useAiSettings } from '../store/aiSettings';
+import { activeSketch, useBoards } from '../store/boards';
+import { buildActive, isBuildable, useBuild } from '../store/build';
+import { useLayout } from '../store/layout';
+import { useLsp } from '../store/lsp';
+import { canStep, stepHistory } from '../store/navigationHistory';
+import { focusSearch } from '../store/search';
+import { toggleWhitespace, useSettings } from '../store/settings';
+import { useSettingsDialog } from '../store/settingsDialog';
+import { useUpdates } from '../store/updates';
+import { attempt, notify } from '../store/toasts';
+import { newTerminal } from '../store/terminal';
+import { useWorkspace } from '../store/workspace';
+import type { BuildAction } from './types';
+import { backend } from './backend';
+import { registerCommands, type Command } from './commands';
+import { PANEL_IDS, type PanelId } from './panels';
+import { shortcutText, type ShortcutId } from './shortcuts';
+
+const icon = (component: typeof X) => createElement(component, { size: 15 });
+
+/** Shortcut of the panels that have one (VS Code / Rider habits). */
+/** The active tab shows a solution or a project (`dotnet build` has a target). */
+const canBuild = () => {
+  const { tabs, activeId } = useWorkspace.getState();
+  return isBuildable(tabs.find((tab) => tab.id === activeId)?.workspace);
+};
+const building = () => !!useBuild.getState().tabs[useWorkspace.getState().activeId]?.running;
+
+const BUILD_ICONS: Record<BuildAction, typeof X> = {
+  build: Hammer,
+  rebuild: RotateCw,
+  clean: Brush,
+};
+
+const PANEL_SHORTCUTS: Partial<Record<PanelId, ShortcutId>> = {
+  explorer: 'toggleSidebar',
+  output: 'togglePanel',
+  search: 'findInFiles',
+};
+
+/** Registers the shell commands; returns the function that unregisters them. */
+export function registerShellCommands(): () => void {
+  const workspace = (t: Translate) => t('shell.groups.workspace');
+  const view = (t: Translate) => t('shell.groups.view');
+  return registerCommands(
+    {
+      id: 'workspace.openFolder',
+      label: (t) => t('shell.title.openFolder'),
+      group: workspace,
+      icon: icon(FolderOpen),
+      run: () => openWorkspaceWithDialog('folder'),
+    },
+    {
+      id: 'workspace.openSolution',
+      label: (t) => t('shell.title.openSolution'),
+      group: workspace,
+      icon: icon(FileCode2),
+      run: () => openWorkspaceWithDialog('solution'),
+    },
+    {
+      id: 'workspace.attachFolder',
+      label: (t) => t('explorer.attached.attach'),
+      group: workspace,
+      icon: icon(FolderSymlink),
+      enabled: () => {
+        const { tabs, activeId } = useWorkspace.getState();
+        return !!tabs.find((tab) => tab.id === activeId)?.workspace;
+      },
+      run: () => attachFolder(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'workspace.newTab',
+      label: (t) => t('shell.tabs.newTab'),
+      group: workspace,
+      icon: icon(Plus),
+      shortcut: 'newWorkspaceTab',
+      enabled: () => useSettings.getState().workspaceTabs,
+      run: () => useWorkspace.getState().newTab(),
+    },
+    {
+      id: 'workspace.closeTab',
+      label: (t) => t('shell.tabs.close'),
+      group: workspace,
+      icon: icon(X),
+      shortcut: 'closeWorkspaceTab',
+      run: () => {
+        const { activeId, close } = useWorkspace.getState();
+        close(activeId);
+      },
+    },
+    {
+      id: 'workspace.nextTab',
+      label: (t) => t('shell.tabs.next'),
+      group: workspace,
+      shortcut: 'nextWorkspaceTab',
+      enabled: () => useWorkspace.getState().tabs.length > 1,
+      run: () => useWorkspace.getState().cycle(1),
+    },
+    {
+      id: 'workspace.previousTab',
+      label: (t) => t('shell.tabs.previous'),
+      group: workspace,
+      shortcut: 'previousWorkspaceTab',
+      enabled: () => useWorkspace.getState().tabs.length > 1,
+      run: () => useWorkspace.getState().cycle(-1),
+    },
+    ...PANEL_IDS.map((panel): Command => ({
+      id: `view.${panel}`,
+      label: (t) => t('shell.showPanel', { panel: t(`dock.panels.${panel}`) }),
+      group: view,
+      shortcut: PANEL_SHORTCUTS[panel],
+      // The AI chat only once AI is turned on (issue #58).
+      enabled: panel === 'ai' ? () => useAiSettings.getState().enabled : undefined,
+      // A shortcut toggles its panel (shown, or closed when on screen); the palette shows it.
+      // Find in files always shows its panel and focuses its query field (as in VS Code).
+      run: panel === 'search' ? focusSearch : () => useLayout.getState().toggle(panel),
+    })),
+    // Navigation history across files (issue #41): Alt+← / Alt+→ (Visual Studio: Ctrl+- /
+    // Ctrl+Shift+-), from the editor or anywhere else in the window.
+    ...([-1, 1] as const).map((direction): Command => ({
+      id: direction < 0 ? 'navigation.back' : 'navigation.forward',
+      label: (t) => t(direction < 0 ? 'shell.navigation.back' : 'shell.navigation.forward'),
+      group: (t) => t('shell.groups.go'),
+      icon: icon(direction < 0 ? ArrowLeft : ArrowRight),
+      shortcut: direction < 0 ? 'navigateBack' : 'navigateForward',
+      enabled: () => canStep(useWorkspace.getState().activeId, direction),
+      run: () => stepHistory(useWorkspace.getState().activeId, direction),
+    })),
+    {
+      // Integrated terminal: a new one in the active tab, panel shown (store/terminal.ts).
+      id: 'terminal.new',
+      label: (t) => t('terminal.new'),
+      group: view,
+      icon: icon(SquareTerminal),
+      shortcut: 'newTerminal',
+      run: () => void newTerminal(),
+    },
+    // .NET build of the active tab (issue #23, store/build.ts).
+    ...(['build', 'rebuild', 'clean'] as const).map((action): Command => ({
+      id: `build.${action}`,
+      label: (t) => t(`build.solution.${action}`),
+      group: (t) => t('build.group'),
+      icon: icon(BUILD_ICONS[action]),
+      shortcut: action === 'build' ? 'build' : undefined,
+      enabled: canBuild,
+      run: () => void buildActive(action),
+    })),
+    {
+      id: 'build.cancel',
+      label: (t) => t('build.cancel'),
+      group: (t) => t('build.group'),
+      icon: icon(Square),
+      enabled: building,
+      run: () => useBuild.getState().cancel(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'build.errors',
+      label: (t) => t('build.showErrors'),
+      group: (t) => t('build.group'),
+      icon: icon(CircleX),
+      run: () => useLayout.getState().show('errors'),
+    },
+    {
+      id: 'app.settings',
+      label: (t) => t('shell.title.settings'),
+      icon: icon(Settings),
+      shortcut: 'settings',
+      run: () => useSettingsDialog.getState().show(),
+    },
+    // Hidden symbols of the editor (issue #63); the editor's own shortcut toggles whitespace.
+    {
+      id: 'view.toggleWhitespace',
+      label: (t) => t('editor.whitespace.toggle'),
+      group: view,
+      icon: icon(Pilcrow),
+      hint: (t) => shortcutText('toggleWhitespace', t),
+      run: toggleWhitespace,
+    },
+    {
+      id: 'view.toggleInvisibleCharacters',
+      label: (t) => t('editor.whitespace.toggleInvisible'),
+      group: view,
+      run: () =>
+        useSettings
+          .getState()
+          .set({ invisibleCharacters: !useSettings.getState().invisibleCharacters }),
+    },
+    {
+      // Action of the "new version" notification (issue #68): the update window.
+      id: 'updates.show',
+      label: (t) => t('updates.title'),
+      icon: icon(Download),
+      enabled: () => !!useUpdates.getState().info,
+      run: () => useUpdates.getState().set({ dialog: true }),
+    },
+    {
+      id: 'view.resetLayout',
+      label: (t) => t('dock.reset'),
+      group: view,
+      icon: icon(LayoutTemplate),
+      run: () => useLayout.getState().resetLayout(),
+    },
+    {
+      // Language servers (issues #24–#26): the C# server of the active tab, started again.
+      id: 'lsp.restart',
+      label: (t) => t('editor.lsp.restart'),
+      icon: icon(RotateCcw),
+      run: () => {
+        const { activeId } = useWorkspace.getState();
+        for (const language of Object.keys(useLsp.getState().tabs[activeId] ?? { csharp: 0 }))
+          void backend.lspRestart(activeId, language);
+      },
+    },
+    {
+      // Offline bundle of the language servers (`npm run tools:bundle`, ADR 0003).
+      id: 'tools.import',
+      label: (t) => t('editor.lsp.importBundle'),
+      icon: icon(PackageOpen),
+      run: async () => {
+        const path = await backend.pickToolsBundle();
+        if (!path) return;
+        const names = await attempt(t('editor.lsp.importFailed'), () => backend.importTools(path));
+        if (names) notify.success(t('editor.lsp.imported', { names: names.join(', ') }));
+      },
+    },
+    // Boards of the Arduino ecosystem (ADR 0019): the sketch of the active tab.
+    {
+      id: 'boards.verify',
+      label: (t) => t('boards.commands.verify'),
+      group: (t) => t('boards.group'),
+      icon: icon(CircleCheck),
+      enabled: hasSketch,
+      run: () => void useBoards.getState().verify(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.upload',
+      label: (t) => t('boards.commands.upload'),
+      group: (t) => t('boards.group'),
+      icon: icon(Upload),
+      enabled: hasSketch,
+      run: () => void useBoards.getState().upload(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.refreshPorts',
+      label: (t) => t('boards.commands.refreshPorts'),
+      group: (t) => t('boards.group'),
+      icon: icon(RotateCw),
+      enabled: hasSketch,
+      run: () => void useBoards.getState().refreshPorts(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.installCli',
+      label: (t) => t('boards.commands.installCli'),
+      group: (t) => t('boards.group'),
+      icon: icon(Cpu),
+      enabled: () => hasSketch() && !boardsOf().status?.installed,
+      run: () => void useBoards.getState().install(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.updateIndex',
+      label: (t) => t('boards.commands.updateIndex'),
+      group: (t) => t('boards.group'),
+      icon: icon(Cpu),
+      enabled: () => hasSketch() && !!boardsOf().status?.installed,
+      run: () => attempt(t('boards.loadFailed'), () => backend.boards.updateIndex()),
+    },
+  );
+}
+
+/** Boards state of the active tab. */
+const boardsOf = () => useBoards.getState().tabs[useWorkspace.getState().activeId];
+/** The active tab's workspace has a sketch (ADR 0019). */
+const hasSketch = () => {
+  const state = boardsOf();
+  const path = useWorkspace.getState().tabs.find((t) => t.id === useWorkspace.getState().activeId)
+    ?.workspace?.path;
+  return !!state && !!activeSketch(state, useBoards.getState().choices[path ?? ''] ?? NO_CHOICE);
+};
+const NO_CHOICE = { sketch: null, fqbn: {}, port: {} };

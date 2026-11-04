@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Baku (獏), the yokai that eats nightmares: a round, sleepy dream-eater with a short
+       trunk, on the lavender background of Baku (one background colour per app of the
+       Bestiaire suite). The crescent moon is its bright accessory. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a98bf0"/>
+      <stop offset="1" stop-color="#4f34a6"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e2dcf0"/>
+    </linearGradient>
+    <linearGradient id="trunk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eee9f8"/>
+      <stop offset="1" stop-color="#d3c9ea"/>
+    </linearGradient>
+    <mask id="crescent">
+      <circle cx="414" cy="98" r="44" fill="#fff"/>
+      <circle cx="436" cy="80" r="38" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Ears -->
+  <circle cx="150" cy="178" r="54" fill="url(#fur)"/>
+  <circle cx="362" cy="178" r="54" fill="url(#fur)"/>
+  <circle cx="150" cy="178" r="28" fill="#f2b3c8"/>
+  <circle cx="362" cy="178" r="28" fill="#f2b3c8"/>
+  <!-- Round head -->
+  <ellipse cx="256" cy="268" rx="156" ry="138" fill="url(#fur)"/>
+  <!-- Crescent moon -->
+  <circle cx="414" cy="98" r="44" fill="#f5b700" mask="url(#crescent)"/>
+  <!-- Sleepy eyes -->
+  <path fill="none" stroke="#2a2238" stroke-width="13" stroke-linecap="round" d="M178 246 Q204 268 230 246 M282 246 Q308 268 334 246"/>
+  <!-- Cheeks -->
+  <ellipse cx="170" cy="300" rx="24" ry="15" fill="#f7b4c8"/>
+  <ellipse cx="342" cy="300" rx="24" ry="15" fill="#f7b4c8"/>
+  <!-- Short curled trunk -->
+  <path fill="url(#trunk)" stroke="#2a2238" stroke-width="9" stroke-linejoin="round" d="M226 286 C224 328 230 362 248 386 C264 406 296 406 308 388 C318 372 308 352 290 356 C278 358 272 352 274 338 C278 318 284 302 286 286 C266 276 246 276 226 286 Z"/>
+  <path fill="none" stroke="#2a2238" stroke-width="7" stroke-linecap="round" d="M234 318 Q256 326 278 316 M238 346 Q256 352 272 344"/>
+</svg>

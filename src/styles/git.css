@@ -1,0 +1,218 @@
+/*
+ * Git integration (issue #75): explorer decorations, editor gutter and inline change, blame of
+ * the line and blame view, status bar item. Colours of the palette only: added and untracked
+ * `--ok`, modified `--modified`, deleted and conflicted `--error`, renamed `--info`; a letter or a
+ * mark always says the same without the colour.
+ */
+
+/* ── Explorer ──────────────────────────────────────────────────────────── */
+.tree-row.git-modified .tree-label,
+.git-badge.git-modified {
+  color: var(--modified);
+}
+.tree-row.git-added .tree-label,
+.tree-row.git-untracked .tree-label,
+.git-badge.git-added,
+.git-badge.git-untracked {
+  color: var(--ok);
+}
+.tree-row.git-renamed .tree-label,
+.git-badge.git-renamed {
+  color: var(--info);
+}
+.tree-row.git-deleted .tree-label,
+.tree-row.git-conflicted .tree-label,
+.git-badge.git-deleted,
+.git-badge.git-conflicted {
+  color: var(--error);
+}
+.tree-row.selected .tree-label {
+  color: inherit;
+}
+.git-badge {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px 0 8px;
+  font: 600 11px var(--font-code);
+}
+.tree-detail + .git-badge {
+  margin-left: 6px;
+}
+
+/* ── Editor: gutter (Monaco's line decorations column) ─────────────────── */
+.monaco-editor .git-gutter {
+  margin-left: 3px;
+  width: 3px !important;
+  cursor: pointer;
+}
+.monaco-editor .git-gutter.added {
+  background: var(--ok);
+}
+.monaco-editor .git-gutter.modified {
+  background: var(--modified);
+}
+.monaco-editor .git-gutter.deleted {
+  width: 0 !important;
+}
+/* A deletion: a small triangle on the line after the removed ones (or before, at the end). */
+.monaco-editor .git-gutter.deleted::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 0;
+  border: 4px solid transparent;
+  border-left: 6px solid var(--error);
+}
+.monaco-editor .git-gutter.deleted.below::after {
+  top: auto;
+  bottom: -4px;
+}
+.monaco-editor .git-gutter:hover {
+  width: 5px !important;
+}
+
+/* Inline change: an overlay over a view zone of the same height. */
+.monaco-editor .git-hunk {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--modified);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+  font-family: var(--font-ui);
+}
+.monaco-editor .git-hunk.added {
+  border-left-color: var(--ok);
+}
+.monaco-editor .git-hunk.deleted {
+  border-left-color: var(--error);
+}
+.git-hunk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+}
+.git-hunk-title {
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.git-hunk-old {
+  margin: 0 8px 6px;
+  padding: 4px 8px;
+  overflow: auto;
+  background: var(--diff-del);
+  border-radius: 3px;
+  font-size: 12px;
+  white-space: pre;
+}
+.git-hunk-old:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* Blame of the cursor's line. */
+.monaco-editor .git-blame-inline {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+/* ── Status bar ────────────────────────────────────────────────────────── */
+.git-status-branch {
+  max-width: 240px;
+}
+.git-status-count {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Blame view ────────────────────────────────────────────────────────── */
+.git-blame-summary {
+  margin: 0 0 8px;
+}
+.git-blame-list {
+  position: relative;
+  height: min(62vh, 640px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--editor-bg);
+  font-size: 12px;
+}
+.git-blame-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: minmax(360px, 44%) 56px 1fr;
+  align-items: center;
+}
+.git-blame-row.first {
+  box-shadow: inset 0 1px 0 var(--border);
+}
+.git-blame-row.current {
+  background: var(--accent-soft);
+}
+.git-blame-meta {
+  display: grid;
+  grid-template-columns: 72px 120px 96px 1fr;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  background: var(--bg-elev);
+  height: 100%;
+}
+.git-blame-row.uncommitted .git-blame-meta {
+  background: var(--diff-add);
+}
+.git-blame-row.uncommitted .git-blame-message {
+  grid-column: 1 / -1;
+}
+.git-blame-sha {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  text-align: left;
+}
+.git-blame-sha:hover {
+  text-decoration: underline;
+}
+.git-blame-sha:focus-visible,
+.git-blame-line:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.git-blame-author,
+.git-blame-message {
+  min-width: 0;
+}
+.git-blame-line {
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--editor-line-number);
+  text-align: right;
+  cursor: pointer;
+}
+.git-blame-line:hover {
+  color: var(--text);
+}
+.git-blame-code {
+  overflow: hidden;
+  padding-left: 8px;
+  white-space: pre;
+  text-overflow: ellipsis;
+  color: var(--text);
+}

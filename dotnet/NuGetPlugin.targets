@@ -1,0 +1,41 @@
+<Project>
+  <!-- Copies the NuGet plugin (Baku.WorkspaceHost.NuGet and its dependencies) into the `nuget/`
+       folder of the output and of the published host. The plugin is referenced for the build
+       order only, so that none of its assemblies reach the host's own dependencies. -->
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Baku.WorkspaceHost.NuGet/Baku.WorkspaceHost.NuGet.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <Target Name="BakuNuGetPluginFiles">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Baku.WorkspaceHost.NuGet/Baku.WorkspaceHost.NuGet.csproj"
+             Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="_BakuNuGetPlugin" />
+    </MSBuild>
+    <PropertyGroup>
+      <_BakuNuGetPluginDir>@(_BakuNuGetPlugin->'%(RootDir)%(Directory)')</_BakuNuGetPluginDir>
+    </PropertyGroup>
+    <!-- Named files, not the whole folder: with `dotnet build -o <dir>` the plugin and the host
+         share their output folder (which then also holds `nuget/` itself). -->
+    <ItemGroup>
+      <_BakuNuGetPluginFile Include="$(_BakuNuGetPluginDir)Baku.WorkspaceHost.NuGet.dll;$(_BakuNuGetPluginDir)Baku.WorkspaceHost.NuGet.deps.json" />
+      <_BakuNuGetPluginFile Include="$(_BakuNuGetPluginDir)NuGet.*.dll;$(_BakuNuGetPluginDir)Newtonsoft.Json.dll;$(_BakuNuGetPluginDir)System.Security.Cryptography.*.dll" />
+      <_BakuNuGetPluginRuntime Include="$(_BakuNuGetPluginDir)runtimes/**/System.Security.Cryptography.*.dll" />
+    </ItemGroup>
+  </Target>
+  <!-- Root certificates of the .NET SDK used to verify signed packages on Linux and macOS
+       (NuGet looks for them in `trustedroots/` of the application directory; Windows uses its
+       own store). Copied from the SDK that builds Baku. -->
+  <ItemGroup>
+    <_BakuTrustedRoots Include="$(NetCoreRoot)sdk/$(NETCoreSdkVersion)/trustedroots/*.pem" />
+  </ItemGroup>
+  <Target Name="BakuCopyNuGetPlugin" AfterTargets="Build" DependsOnTargets="BakuNuGetPluginFiles">
+    <Copy SourceFiles="@(_BakuNuGetPluginFile)" DestinationFolder="$(OutDir)nuget" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_BakuNuGetPluginRuntime)" DestinationFiles="@(_BakuNuGetPluginRuntime->'$(OutDir)nuget/runtimes/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_BakuTrustedRoots)" DestinationFolder="$(OutDir)trustedroots" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="BakuPublishNuGetPlugin" AfterTargets="Publish" DependsOnTargets="BakuNuGetPluginFiles">
+    <Copy SourceFiles="@(_BakuNuGetPluginFile)" DestinationFolder="$(PublishDir)nuget" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_BakuNuGetPluginRuntime)" DestinationFiles="@(_BakuNuGetPluginRuntime->'$(PublishDir)nuget/runtimes/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_BakuTrustedRoots)" DestinationFolder="$(PublishDir)trustedroots" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

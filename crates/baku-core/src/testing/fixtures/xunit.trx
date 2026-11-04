@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="1fde6a71-a29b-4e37-9470-6d92b50b8837" name="@host 2026-11-02 23:52:36" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-02T23:52:36.4708339+00:00" queuing="2026-11-02T23:52:36.4708339+00:00" start="2026-11-02T23:52:35.3565634+00:00" finish="2026-11-02T23:52:36.4850507+00:00" />
+  <TestSettings name="default" id="4403a9d8-9a5f-45c7-bd31-ea5b0789b21d">
+    <Deployment runDeploymentRoot="_host_2026-11-02_23_52_36" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="69c98856-ee02-4965-adcf-cc53eb98ce0c" testId="e066fde9-9c1c-d91f-b170-0eb97559a54b" testName="XTests.UnitTest1.Passes" computerName="host" duration="00:00:00.0000719" startTime="2026-11-02T23:52:36.3155836+00:00" endTime="2026-11-02T23:52:36.3155837+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="69c98856-ee02-4965-adcf-cc53eb98ce0c" />
+    <UnitTestResult executionId="ad686994-bdff-40db-a53e-2767dee1f63f" testId="44af5c92-34e5-2d60-9c25-f049a3cbcec2" testName="XTests.UnitTest1.Even(x: 1)" computerName="host" duration="00:00:00.0034611" startTime="2026-11-02T23:52:36.3142416+00:00" endTime="2026-11-02T23:52:36.3142418+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ad686994-bdff-40db-a53e-2767dee1f63f">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.True() Failure
+Expected: True
+Actual:   False</Message>
+          <StackTrace>   at XTests.UnitTest1.Even(Int32 x) in /work/XTests/UnitTest1.cs:line 20
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="b6fddb29-49f7-4198-9566-a793ab18cff2" testId="9903fd1a-b2b0-927a-d236-7ee436f43c2c" testName="XTests.UnitTest1.Even(x: 2)" computerName="host" duration="00:00:00.0003175" startTime="2026-11-02T23:52:36.3151196+00:00" endTime="2026-11-02T23:52:36.3151199+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b6fddb29-49f7-4198-9566-a793ab18cff2" />
+    <UnitTestResult executionId="5899cdd4-3ad1-4b0e-af8b-e3a0802b920c" testId="557fdb72-2a0c-4bf7-8fe0-b10e8ca617ed" testName="XTests.UnitTest1.Fails" computerName="host" duration="00:00:00.0029627" startTime="2026-11-02T23:52:36.3161945+00:00" endTime="2026-11-02T23:52:36.3161946+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5899cdd4-3ad1-4b0e-af8b-e3a0802b920c">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure
+Expected: 2
+Actual:   3</Message>
+          <StackTrace>   at XTests.UnitTest1.Fails() in /work/XTests/UnitTest1.cs:line 11
+   at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="ea38ca9d-0b58-41b3-ab00-b19f145af2ec" testId="d305ac52-56bc-a2bf-e1c2-5cfe691d70e8" testName="XTests.UnitTest1+Nested.Inner" computerName="host" duration="00:00:00.0036015" startTime="2026-11-02T23:52:36.2988122+00:00" endTime="2026-11-02T23:52:36.2988529+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ea38ca9d-0b58-41b3-ab00-b19f145af2ec" />
+    <UnitTestResult executionId="d75b0872-c726-4fdd-b4b8-480d2ff417e6" testId="082b2772-7aec-41a3-8aeb-bdbd7040c788" testName="XTests.UnitTest1.Skipped" computerName="host" duration="00:00:00.0010000" startTime="2026-11-02T23:52:36.3174687+00:00" endTime="2026-11-02T23:52:36.3174688+00:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="NotExecuted" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d75b0872-c726-4fdd-b4b8-480d2ff417e6">
+      <Output>
+        <StdOut>not now</StdOut>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="XTests.UnitTest1+Nested.Inner" storage="/work/xtests/bin/debug/net8.0/xtests.dll" id="d305ac52-56bc-a2bf-e1c2-5cfe691d70e8">
+      <Execution id="ea38ca9d-0b58-41b3-ab00-b19f145af2ec" />
+      <TestMethod codeBase="/work/XTests/bin/Debug/net8.0/XTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="XTests.UnitTest1+Nested" name="Inner" />
+    </UnitTest>
+    <UnitTest name="XTests.UnitTest1.Fails" storage="/work/xtests/bin/debug/net8.0/xtests.dll" id="557fdb72-2a0c-4bf7-8fe0-b10e8ca617ed">
+      <Execution id="5899cdd4-3ad1-4b0e-af8b-e3a0802b920c" />
+      <TestMethod codeBase="/work/XTests/bin/Debug/net8.0/XTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="XTests.UnitTest1" name="Fails" />
+    </UnitTest>
+    <UnitTest name="XTests.UnitTest1.Skipped" storage="/work/xtests/bin/debug/net8.0/xtests.dll" id="082b2772-7aec-41a3-8aeb-bdbd7040c788">
+      <Execution id="d75b0872-c726-4fdd-b4b8-480d2ff417e6" />
+      <TestMethod codeBase="/work/XTests/bin/Debug/net8.0/XTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="XTests.UnitTest1" name="Skipped" />
+    </UnitTest>
+    <UnitTest name="XTests.UnitTest1.Passes" storage="/work/xtests/bin/debug/net8.0/xtests.dll" id="e066fde9-9c1c-d91f-b170-0eb97559a54b">
+      <Execution id="69c98856-ee02-4965-adcf-cc53eb98ce0c" />
+      <TestMethod codeBase="/work/XTests/bin/Debug/net8.0/XTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="XTests.UnitTest1" name="Passes" />
+    </UnitTest>
+    <UnitTest name="XTests.UnitTest1.Even(x: 2)" storage="/work/xtests/bin/debug/net8.0/xtests.dll" id="9903fd1a-b2b0-927a-d236-7ee436f43c2c">
+      <Execution id="b6fddb29-49f7-4198-9566-a793ab18cff2" />
+      <TestMethod codeBase="/work/XTests/bin/Debug/net8.0/XTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="XTests.UnitTest1" name="Even" />
+    </UnitTest>
+    <UnitTest name="XTests.UnitTest1.Even(x: 1)" storage="/work/xtests/bin/debug/net8.0/xtests.dll" id="44af5c92-34e5-2d60-9c25-f049a3cbcec2">
+      <Execution id="ad686994-bdff-40db-a53e-2767dee1f63f" />
+      <TestMethod codeBase="/work/XTests/bin/Debug/net8.0/XTests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="XTests.UnitTest1" name="Even" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="e066fde9-9c1c-d91f-b170-0eb97559a54b" executionId="69c98856-ee02-4965-adcf-cc53eb98ce0c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="44af5c92-34e5-2d60-9c25-f049a3cbcec2" executionId="ad686994-bdff-40db-a53e-2767dee1f63f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9903fd1a-b2b0-927a-d236-7ee436f43c2c" executionId="b6fddb29-49f7-4198-9566-a793ab18cff2" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="557fdb72-2a0c-4bf7-8fe0-b10e8ca617ed" executionId="5899cdd4-3ad1-4b0e-af8b-e3a0802b920c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d305ac52-56bc-a2bf-e1c2-5cfe691d70e8" executionId="ea38ca9d-0b58-41b3-ab00-b19f145af2ec" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="082b2772-7aec-41a3-8aeb-bdbd7040c788" executionId="d75b0872-c726-4fdd-b4b8-480d2ff417e6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="6" executed="5" passed="3" failed="2" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.4.5+1caef2f33e (64-bit .NET 8.0.33)
+[xUnit.net 00:00:00.35]   Discovering: XTests
+[xUnit.net 00:00:00.40]   Discovered:  XTests
+[xUnit.net 00:00:00.40]   Starting:    XTests
+[xUnit.net 00:00:00.48]       Assert.True() Failure
+[xUnit.net 00:00:00.48]       Expected: True
+[xUnit.net 00:00:00.48]       Actual:   False
+[xUnit.net 00:00:00.48]       Stack Trace:
+[xUnit.net 00:00:00.48]         /work/XTests/UnitTest1.cs(20,0): at XTests.UnitTest1.Even(Int32 x)
+[xUnit.net 00:00:00.48]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+[xUnit.net 00:00:00.48]            at System.Reflection.MethodBaseInvoker.InvokeDirectByRefWithFewArgs(Object obj, Span`1 copyOfArgs, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.48]       Assert.Equal() Failure
+[xUnit.net 00:00:00.48]       Expected: 2
+[xUnit.net 00:00:00.48]       Actual:   3
+[xUnit.net 00:00:00.48]       Stack Trace:
+[xUnit.net 00:00:00.48]         /work/XTests/UnitTest1.cs(11,0): at XTests.UnitTest1.Fails()
+[xUnit.net 00:00:00.48]            at System.RuntimeMethodHandle.InvokeMethod(Object target, Void** arguments, Signature sig, Boolean isConstructor)
+[xUnit.net 00:00:00.48]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.49]       not now
+[xUnit.net 00:00:00.49]   Finished:    XTests
+Test 'XTests.UnitTest1.Skipped' was skipped in the test run.
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="host" outcome="Error" timestamp="2026-11-02T23:52:36.3115137+00:00">
+        <Text>[xUnit.net 00:00:00.48]     XTests.UnitTest1.Even(x: 1) [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="host" outcome="Error" timestamp="2026-11-02T23:52:36.3162983+00:00">
+        <Text>[xUnit.net 00:00:00.48]     XTests.UnitTest1.Fails [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="host" outcome="Warning" timestamp="2026-11-02T23:52:36.3172544+00:00">
+        <Text>[xUnit.net 00:00:00.48]     XTests.UnitTest1.Skipped [SKIP]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

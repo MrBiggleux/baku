@@ -1,0 +1,464 @@
+/*
+ * Demo engine: simulated workspaces in memory. It shows the whole UI in a browser
+ * (`npm run dev`), without Tauri, for development and screenshots.
+ *
+ * Internal state is never exposed: every method returns a copy (structuredClone), so that
+ * React sees new objects and the UI cannot modify the state by mistake.
+ */
+import type { AppInfo, AttachedFolder, TextEncoding } from '../types';
+import { DEMO_ATTACHED, DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { generatedSolution } from './demoGenerated';
+import { demoTerminal } from './demoTerminal';
+import { demoApplied, demoApplyEdits, demoDigest, demoOccurrences } from './demoReplace';
+import { demoSearch } from './demoSearch';
+import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
+import {
+  demoEditSolution,
+  demoMigrateSolution,
+  demoNewProject,
+  demoProjectProperties,
+  demoProjectTemplates,
+  demoSetProjectProperties,
+} from './demoProjects';
+import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
+import { demoProcess } from './demoProcess';
+import { demoLogs } from './demoLogs';
+import { demoLogSources } from './demoLogSources';
+import { demoNetfx } from './demoNetfx';
+import { NETFX_ROOT } from './demoNetfxData';
+import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
+import { bestPaths } from './demoFuzzy';
+import { demoAngular } from './demoAngular';
+import { demoLsp } from './demoLsp';
+import { demoDecompiled } from './demoDecompiled';
+import { demoDebug } from './demoDebug';
+import { demoNuget } from './demoNuget';
+import { demoRetarget } from './demoRetarget';
+import { demoResourceEngine } from './demoResourceEngine';
+import type { FrameworkCheckParams } from '../retarget/types';
+import { demoTests } from './demoTests';
+import { demoEf } from './demoEf';
+import { demoPlugins } from './demoPlugins';
+import { demoAi } from './demoAi';
+import { demoGit } from './demoGit';
+import { demoExcluded, demoLanguages } from './demoLanguages';
+import { demoWeb } from './demoWeb';
+import { demoBoards } from './demoBoards';
+import { demoProjectFacts } from './demoDiagrams';
+import { DEMO_USER_TEMPLATES } from './demoTemplates';
+import type { Backend } from './index';
+
+const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Simulated server of a server key (`angular@ui` → Angular). */
+const lspOf = (key: string) => {
+  const server = key.split('@')[0];
+  // HTML, CSS and JSON (issue #72): demoWeb.ts.
+  if (server === 'html' || server === 'css' || server === 'json') return demoWeb;
+  return server === 'angular' ? demoAngular : demoLsp;
+};
+
+/** Demo: size and notes of the version "published" on the downloads website. */
+const DEMO_UPDATE_SIZE = 38_412_288;
+const DEMO_UPDATE_NOTES = `### Features
+
+* **explorer:** solution explorer with the projects of a .sln or .slnx
+* **app:** automatic updates from the Bestiaire website
+
+### Bug fixes
+
+* **shell:** the window opens at its last size and position`;
+/**
+ * Another program writes a file of a demo workspace: kept in memory, then reported by the
+ * simulated watcher (an open document reloads, or shows the "changed on disk" notice).
+ */
+export function demoExternalWrite(root: string, path: string, text: string) {
+  checkInside(path);
+  setContent(root, path, text);
+  demoFilesChanged(root, [path]);
+}
+
+// Test hook for the browser console and screenshot scripts (Playwright): simulated changes on
+// disk, e.g. `bakuDemo.writeFile('/demo/contoso-shop', 'README.md', '# Changed')`.
+if (typeof window !== 'undefined')
+  Object.assign(window, {
+    bakuDemo: { emitFsEvent: emitDemoFsEvent, writeFile: demoExternalWrite },
+  });
+
+/** Where the demo keeps the attached folders (the engine: `workspaces.json`). */
+const ATTACHED_KEY = 'baku.demo.attached';
+
+/**
+ * Attached folders of the demo workspaces, by path; Contoso.Shop has its Angular front-end
+ * attached until the user detaches it, so that screenshots show the feature (issue #38).
+ */
+function demoAttached(): Record<string, AttachedFolder[]> {
+  let saved: Record<string, AttachedFolder[]> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(ATTACHED_KEY) ?? '{}') as typeof saved;
+  } catch {
+    // Storage unavailable (tests, private mode): the defaults.
+  }
+  return { ...DEMO_ATTACHED, ...saved };
+}
+
+/** Encodings chosen by "Save with encoding" (issue #63), by root and path. */
+const encodings = new Map<string, TextEncoding>();
+
+/**
+ * Encoding of a demo file: the one it was saved with, else UTF-8, except the C# sources of the
+ * legacy .NET Framework solution, written by an older Visual Studio (UTF-8 with a BOM).
+ */
+function demoEncoding(root: string, path: string): TextEncoding {
+  return (
+    encodings.get(`${root}\n${path}`) ??
+    (root === NETFX_ROOT && path.endsWith('.cs') ? 'utf8-bom' : 'utf8')
+  );
+}
+
+export const demoBackend: Backend = {
+  appInfo: async () => structuredClone(info),
+  // No-op in the browser: the browser's own zoom (Ctrl +) plays that role.
+  setZoom: async () => {},
+  openWorkspace: async (path) => {
+    let workspace = DEMO_WORKSPACES.find((w) => w.path === path);
+    const generated = workspace ? null : generatedSolution(path);
+    if (generated) {
+      DEMO_FILES[generated.workspace.root] = generated.files;
+      workspace = generated.workspace;
+    }
+    if (!workspace) throw { code: 'not-found', subject: path };
+    return structuredClone({ ...workspace, attached: demoAttached()[path] ?? [] });
+  },
+  saveAttachedFolders: async (path, attached) => {
+    const saved = { ...demoAttached(), [path]: attached };
+    try {
+      localStorage.setItem(ATTACHED_KEY, JSON.stringify(saved));
+    } catch {
+      // Kept for this page only.
+    }
+    DEMO_ATTACHED[path] = structuredClone(attached);
+  },
+  // No system dialog in the browser: the start page lists the demo workspaces instead.
+  pickWorkspace: async () => null,
+  listFiles: async (root, relative, exclusions, showIgnored) => {
+    const prefix = relative ? `${relative}/` : '';
+    const files = DEMO_FILES[root] ?? [];
+    const names = new Map<string, { isDir: boolean; ignored: boolean }>();
+    for (const file of files) {
+      if (!file.path.startsWith(prefix)) continue;
+      const [name, ...rest] = file.path.slice(prefix.length).split('/');
+      if (!name || exclusions.includes(name) || demoExcluded(root, prefix + name, rest.length > 0))
+        continue;
+      const ignored = !!file.ignored;
+      if (ignored && !showIgnored) continue;
+      // A folder is ignored only if everything in it is (`bin/`, `node_modules/`).
+      const known = names.get(name);
+      names.set(name, {
+        isDir: rest.length > 0 || known?.isDir === true,
+        ignored: known ? known.ignored && ignored : ignored,
+      });
+    }
+    // Folders created empty in this session (explorer, issue #31).
+    for (const name of emptyDirsIn(root, relative))
+      if (!names.has(name) && !exclusions.includes(name))
+        names.set(name, { isDir: true, ignored: false });
+    return [...names]
+      .map(([name, entry]) => ({ name, path: prefix + name, ...entry }))
+      .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name));
+  },
+  // Demo (as Gitsune's): a newer version is always published (a prerelease if asked), so that
+  // the badge, the dialog and the download progress can be seen and captured.
+  checkUpdate: async (prerelease) => {
+    await sleep(700);
+    const version = prerelease ? '0.2.0-beta.1' : '0.2.0';
+    return {
+      current: __APP_VERSION__,
+      version,
+      date: '2026-11-16',
+      notes: DEMO_UPDATE_NOTES,
+      prerelease,
+      file: { name: `Baku_${version}_x64-setup.exe`, size: DEMO_UPDATE_SIZE },
+      signed: true,
+      installs: true,
+      pageUrl: 'https://bestiaire-apps.runasp.net/#/',
+    };
+  },
+  downloadUpdate: async (_version, onProgress) => {
+    for (let i = 1; i <= 20; i++) {
+      await sleep(120);
+      onProgress({ received: Math.round((DEMO_UPDATE_SIZE * i) / 20), total: DEMO_UPDATE_SIZE });
+    }
+  },
+  // Demo: nothing is installed; a real installation would close Baku.
+  installUpdate: async () => {
+    await sleep(400);
+    return 'opened';
+  },
+  openUrl: async (url) => {
+    window.open(url, '_blank', 'noopener');
+  },
+  // Integrated terminal: a fake shell (demoTerminal.ts).
+  listShells: demoTerminal.listShells,
+  spawnTerminal: (tabId, shellId, cwd) => demoTerminal.spawn(tabId, shellId, cwd),
+  writeTerminal: demoTerminal.write,
+  resizeTerminal: async () => {},
+  killTerminal: demoTerminal.kill,
+  killTabTerminals: demoTerminal.killTab,
+  onTerminalEvent: (listener) => demoTerminal.listen(listener),
+  // Find in files over the demo files (demoSearch.ts).
+  startSearch: async (root, options, onUpdate) => demoSearch(root, options, onUpdate),
+  // Replace in files (demoReplace.ts, issue #71).
+  previewReplace: async (root, options, replacement, files) => {
+    // An invalid pattern fails at once, as in the engine.
+    demoOccurrences('', options, replacement);
+    const out = [];
+    for (const file of files) {
+      const text = file.text ?? (isFile(root, file.path) ? await demoContent(root, file.path) : '');
+      const occurrences = text ? demoOccurrences(text, options, replacement) : [];
+      if (occurrences.length) out.push({ path: file.path, digest: demoDigest(text!), occurrences });
+    }
+    return out;
+  },
+  applyReplace: async (root, path, digest, edits) => {
+    checkInside(path);
+    const text = await demoContent(root, path);
+    if (text === undefined) throw { code: 'not-found', subject: path };
+    if (demoDigest(text) !== digest) throw { code: 'changed-on-disk', subject: path };
+    const result = demoApplyEdits(text, edits);
+    setContent(root, path, result.text);
+    demoFilesChanged(root, [path]);
+    return demoApplied(result.text, result.undo);
+  },
+  readFile: async (root, path) => {
+    checkInside(path);
+    if (path.endsWith('.dll')) throw { code: 'invalid-data', subject: path, detail: 'binary file' };
+    const text = await demoContent(root, path);
+    if (text === undefined) throw { code: 'not-found', subject: path };
+    return { text, encoding: demoEncoding(root, path) };
+  },
+  writeFile: async (root, path, text, encoding) => {
+    checkInside(path);
+    if (!isFile(root, path)) throw { code: 'not-found', subject: path };
+    setContent(root, path, text);
+    if (encoding) encodings.set(`${root}\n${path}`, encoding);
+    // As on a real disk, the watcher reports the save too.
+    demoFilesChanged(root, [path]);
+  },
+  // File operations of the explorer on the simulated disk (demoFs.ts, issue #31).
+  createFile: demoFs.createFile,
+  createFolder: demoFs.createFolder,
+  renameFile: demoFs.rename,
+  transferFiles: demoFs.transfer,
+  trashFiles: demoFs.delete,
+  deleteFiles: demoFs.delete,
+  // No file manager in the browser.
+  revealFile: async (_root, path) => {
+    if (path) checkInside(path);
+  },
+  // Simulated .NET workspace host (demoDotnet.ts).
+  dotnetStatus: demoDotnetStatus,
+  evaluateProjects: (tabId, solutionPath, projectPaths) =>
+    demoEvaluateProjects(tabId, solutionPath, projectPaths),
+  dotnetStop: demoDotnetStop,
+  // Properties window and solution editing (demoProjects.ts).
+  projectProperties: (_tabId, solutionPath, projectPath) =>
+    demoProjectProperties(solutionPath, projectPath),
+  setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
+    demoSetProjectProperties(solutionPath, projectPath, edit),
+  editSolution: (_tabId, solutionPath, operations) => demoEditSolution(solutionPath, operations),
+  projectTemplates: () => demoProjectTemplates(),
+  newProject: (_tabId, solutionPath, spec) => demoNewProject(solutionPath, spec),
+  migrateSolution: (_tabId, solutionPath) => demoMigrateSolution(solutionPath),
+  // No system dialog in the browser: the dialogs offer the workspace's files instead.
+  pickFiles: async () => null,
+  // Simulated file watcher (demoWatch.ts).
+  watchWorkspace: demoWatch.watch,
+  unwatchWorkspace: demoWatch.unwatch,
+  onFsEvent: (listener) => demoWatch.listen(listener),
+  // "Go to file": the demo files not ignored, scored as the engine does (demoFuzzy.ts).
+  findFiles: async (roots, query, limit) => {
+    const matches = roots
+      .flatMap((root) =>
+        bestPaths(
+          (DEMO_FILES[root] ?? [])
+            .filter((f) => !f.ignored && !demoExcluded(root, f.path))
+            .map((f) => f.path),
+          query,
+          limit,
+        ).map((m) => ({ root, ...m })),
+      )
+      .sort((a, b) => b.score - a.score || a.path.length - b.path.length)
+      .slice(0, limit);
+    return { matches, indexing: false };
+  },
+  // Simulated tasks and builds (demoProcess.ts).
+  startProcess: demoProcess.start,
+  stopProcess: demoProcess.stop,
+  restartProcess: demoProcess.restart,
+  stopTabProcesses: demoProcess.stopTab,
+  onProcessEvent: (listener) => demoProcess.listen(listener),
+  // Structured logs (demoLogs.ts, issue #57).
+  openLogFile: demoLogs.openFile,
+  createLog: demoLogs.create,
+  appendLog: demoLogs.append,
+  queryLog: demoLogs.query,
+  logRows: demoLogs.rows,
+  logFacets: demoLogs.facets,
+  closeLog: demoLogs.close,
+  closeTabLogs: demoLogs.closeTab,
+  onLogEvent: (listener) => demoLogs.listen(listener),
+  // Log sources, reception, traces and the .NET companion (demoLogSources.ts, issue #60).
+  openLogs: demoLogs.open,
+  addLogSource: demoLogs.addSource,
+  removeLogSource: demoLogs.removeSource,
+  setLogOffset: demoLogs.setOffset,
+  logSources: demoLogs.sources,
+  locateLog: demoLogs.locate,
+  logTrace: demoLogs.trace,
+  configureIngest: demoLogSources.configure,
+  ingestStatus: demoLogSources.status,
+  logStreams: demoLogSources.streams,
+  removeLogStream: demoLogSources.removeStream,
+  dotnetProcesses: demoLogSources.processes,
+  profileDotnet: demoLogSources.profile,
+  launchWithSql: demoLogSources.launch,
+  stopCompanion: demoLogSources.stop,
+  companionSessions: demoLogSources.sessions,
+  // Loginu is never installed in the demo.
+  locateLoginu: async () => null,
+  openInLoginu: async () => {},
+  discoverTasks: demoProcess.discover,
+  readCustomTasks: demoProcess.readCustom,
+  writeCustomTasks: demoProcess.writeCustom,
+  // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).
+  dotnetBuild: demoNetfx.build,
+  dotnetCompileCheck: demoNetfx.check,
+  // A download of the browser instead of the save dialog.
+  saveText: async (defaultName, text) => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    const link = Object.assign(document.createElement('a'), { href: url, download: defaultName });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  },
+  // Diagrams (demoDiagrams.ts, issue #54): the demo project files, a download for the PNG.
+  diagramProjects: async (root, projects) =>
+    structuredClone(await demoProjectFacts(root, projects)),
+  saveBase64: async (defaultName, data) => {
+    const link = Object.assign(document.createElement('a'), {
+      href: `data:application/octet-stream;base64,${data}`,
+      download: defaultName,
+    });
+    link.click();
+    return true;
+  },
+  // Simulated test projects and runs (demoTests.ts, issue #45).
+  testsDiscover: (root, request) => demoTests.discover(root, request),
+  testsList: () => demoTests.list(),
+  testsCommand: (root, request) => demoTests.command(root, request),
+  testsResults: (_root, _project, resultsDir) => demoTests.results(resultsDir),
+  coverageBranchChanges: (root) => demoTests.branchChanges(root),
+  // Entity Framework manager (demoEf.ts, ADR 0018).
+  efDiscover: (root) => demoEf.discover(root),
+  efProbe: (request) => demoEf.probe(request),
+  efEdmxRead: (root, path) => demoEf.edmx(root, path),
+  efMigrations: () => demoEf.migrations(),
+  efContextInfo: () => demoEf.contextInfo(),
+  efRun: (tabId, target, operation) => demoEf.run(tabId, target, operation),
+  efDiagramRead: (root, context) => demoEf.diagramRead(root, context),
+  efDiagramWrite: (root, positions) => demoEf.diagramWrite(root, positions),
+  // coverlet.console is never needed in demo mode: the demo projects have their collector.
+  onTestsEvent: () => () => {},
+  // Simulated C#, TypeScript and Angular language servers (demoLsp.ts, demoTypescript.ts,
+  // demoAngular.ts: server keys `angular`, `angular@<id>`).
+  lspOpen: (tabId, language, root, _workspace, path, _version, text) =>
+    lspOf(language).open(tabId, language, root, path, text),
+  lspChange: (tabId, language, path, _version, changes) =>
+    lspOf(language).change(tabId, language, path, changes),
+  lspSaved: async () => {},
+  lspClose: (tabId, language, path) => lspOf(language).close(tabId, language, path),
+  lspRequest: async (tabId, language, path, _version, method, params) =>
+    structuredClone(await lspOf(language).request(tabId, language, path, method, params)),
+  lspCancel: async () => {},
+  lspCapabilities: async (tabId, language) => lspOf(language).capabilities(tabId, language),
+  lspRestart: (tabId, language) => lspOf(language).restart(tabId, language),
+  lspCancelStart: async () => {},
+  lspStop: async (tabId) => {
+    await Promise.all([demoLsp.stop(tabId), demoAngular.stop(tabId), demoWeb.stop(tabId)]);
+  },
+  onLspEvent: (listener) => {
+    const stops = [
+      demoLsp.listen(listener),
+      demoAngular.listen(listener),
+      demoWeb.listen(listener),
+    ];
+    return () => stops.forEach((stop) => stop());
+  },
+  toolsStatus: async () => [
+    ...(await demoLsp.toolsStatus()),
+    ...demoAngular.toolsStatus(),
+    ...demoWeb.toolsStatus(),
+  ],
+  pickToolsBundle: async () => null,
+  importTools: async () => [],
+  // Simulated debug sessions on Contoso.Shop: .NET (demoDebug.ts), Node.js and browsers
+  // (demoJsDebug.ts).
+  debugStart: demoDebug.start,
+  debugCancelStart: async () => {},
+  debugStop: demoDebug.stop,
+  debugStopTab: demoDebug.stopTab,
+  debugRequest: async (sessionId, command, args) =>
+    structuredClone(
+      await demoDebug.request(sessionId, command, (args ?? {}) as Record<string, unknown>),
+    ),
+  debugCancel: async () => {},
+  debugSetBreakpoints: async (sessionId, path, breakpoints) =>
+    structuredClone(await demoDebug.setBreakpoints(sessionId, path, breakpoints)),
+  launchProfiles: demoDebug.launchProfiles,
+  listProcesses: demoDebug.processes,
+  // The simulated servers listen nowhere: a profile's page is never opened in the demo.
+  debugWaitServer: async (url) => {
+    await sleep(1500);
+    throw { code: 'timeout', subject: url };
+  },
+  readLaunchConfigurations: demoDebug.readLaunch,
+  writeLaunchConfigurations: demoDebug.writeLaunch,
+  listBrowsers: async () => [
+    { type: 'chrome', path: '/usr/bin/google-chrome' },
+    { type: 'msedge' },
+  ],
+  onDebugEvent: (listener) => demoDebug.listen(listener),
+  // Simulated NuGet feeds and projects (demoNuget.ts, issue #35).
+  nugetCall: async (_tabId, solutionPath, method, params) =>
+    structuredClone(
+      method === 'nuget/frameworkCheck'
+        ? ((await demoRetarget.check(solutionPath, params as FrameworkCheckParams)) as never)
+        : await demoNuget.call(solutionPath, method, params),
+    ),
+  nugetCancel: async (requestId) => demoNuget.cancel(requestId),
+  nugetRestore: (tabId, solutionPath, kind, projects) =>
+    demoNuget.restore(tabId, solutionPath, kind, projects),
+  // Simulated retargeting of a solution (demoRetarget.ts, issue #36).
+  retargetFrameworks: (_tabId, solutionPath, projects) =>
+    demoRetarget.frameworks(solutionPath, projects),
+  retarget: (_tabId, solutionPath, request) => demoRetarget.apply(solutionPath, request),
+  // File nesting and the .resx / .settings editors (issues #61, #62, demoResourceEngine.ts).
+  ...demoResourceEngine,
+  // Pattern templates (issue #55): a user folder with one template (demoTemplates.ts).
+  templatesUserDir: async () => DEMO_USER_TEMPLATES,
+  // Plugins: the sample "hello" plugin and a fake analyzer (demoPlugins.ts, issue #53).
+  plugins: demoPlugins,
+  // A simulated AI provider: a reply with a tool call and a multi-file edit (demoAi.ts, #58).
+  ai: demoAi,
+  // A simulated repository: Contoso.Shop on a feature branch (demoGit.ts, issue #75).
+  git: demoGit,
+  // Formatters, JSON schemas and exclusions (demoLanguages.ts, issue #72).
+  languages: demoLanguages,
+  // Decompiled `ILogger` and its SourceLink original (demoDecompiled.ts, issue #78).
+  decompiled: demoDecompiled,
+  // Boards of the Arduino ecosystem: an UNO and an ESP32 plugged in, simulated runs (demoBoards.ts).
+  boards: demoBoards,
+};

@@ -1,0 +1,142 @@
+{
+  "$schema": "../../../../packages/plugin-api/baku-plugin.schema.json",
+  "id": "baku.codeql",
+  "name": "%name%",
+  "version": "1.0.0",
+  "publisher": "Baku",
+  "description": "%description%",
+  "license": "MIT",
+  "homepage": "https://codeql.github.com/",
+  "engines": { "baku": ">=0.1.0", "api": "^1.0.0" },
+  "main": "main.js",
+  "activationEvents": [
+    "onCommand:createDatabase",
+    "onCommand:analyze",
+    "onCommand:analyzeChanged",
+    "onCommand:alerts",
+    "onCommand:cancel",
+    "onCommand:showCli",
+    "onSetting:analyzeAfterBuild"
+  ],
+  "contributes": {
+    "commands": [
+      { "id": "createDatabase", "title": "%command.createDatabase%", "icon": "refresh" },
+      { "id": "analyze", "title": "%command.analyze%", "icon": "shield" },
+      { "id": "analyzeChanged", "title": "%command.analyzeChanged%", "icon": "git-branch" },
+      { "id": "alerts", "title": "%command.alerts%", "icon": "alert" },
+      { "id": "cancel", "title": "%command.cancel%", "icon": "x" },
+      { "id": "showCli", "title": "%command.showCli%", "icon": "info" }
+    ],
+    "settings": [
+      {
+        "key": "cliPath",
+        "type": "string",
+        "title": "%setting.cliPath%",
+        "description": "%setting.cliPathDesc%"
+      },
+      {
+        "key": "languages",
+        "type": "enum",
+        "title": "%setting.languages%",
+        "default": "auto",
+        "options": [
+          { "value": "auto", "title": "%language.auto%" },
+          { "value": "csharp", "title": "%language.csharp%" },
+          { "value": "javascript-typescript", "title": "%language.javascript-typescript%" },
+          { "value": "both", "title": "%language.both%" }
+        ]
+      },
+      {
+        "key": "csharpBuildMode",
+        "type": "enum",
+        "title": "%setting.buildMode%",
+        "description": "%setting.buildModeDesc%",
+        "default": "none",
+        "options": [
+          { "value": "none", "title": "%buildMode.none%" },
+          { "value": "traced", "title": "%buildMode.traced%" },
+          { "value": "autobuild", "title": "%buildMode.autobuild%" }
+        ]
+      },
+      {
+        "key": "buildCommand",
+        "type": "string",
+        "title": "%setting.buildCommand%",
+        "description": "%setting.buildCommandDesc%"
+      },
+      {
+        "key": "suite",
+        "type": "enum",
+        "title": "%setting.suite%",
+        "default": "code-scanning",
+        "options": [
+          { "value": "code-scanning", "title": "%suite.code-scanning%" },
+          { "value": "security-extended", "title": "%suite.security-extended%" },
+          { "value": "security-and-quality", "title": "%suite.security-and-quality%" }
+        ]
+      },
+      {
+        "key": "packs",
+        "type": "string",
+        "title": "%setting.packs%",
+        "description": "%setting.packsDesc%"
+      },
+      {
+        "key": "threads",
+        "type": "number",
+        "title": "%setting.threads%",
+        "description": "%setting.threadsDesc%",
+        "default": 0
+      },
+      {
+        "key": "baseRef",
+        "type": "string",
+        "title": "%setting.baseRef%",
+        "description": "%setting.baseRefDesc%"
+      },
+      {
+        "key": "analyzeAfterBuild",
+        "type": "boolean",
+        "title": "%setting.analyzeAfterBuild%",
+        "description": "%setting.analyzeAfterBuildDesc%",
+        "default": false
+      },
+      {
+        "key": "githubServer",
+        "type": "url",
+        "title": "%setting.githubServer%",
+        "description": "%setting.githubServerDesc%"
+      },
+      {
+        "key": "github-token",
+        "type": "secret",
+        "title": "%setting.githubToken%",
+        "description": "%setting.githubTokenDesc%"
+      }
+    ],
+    "statusItems": [{ "id": "codeql", "title": "%name%" }],
+    "outputChannels": [{ "id": "main", "title": "%output%" }],
+    "findings": [
+      { "id": "local", "title": "%collection.local%" },
+      { "id": "github", "title": "%collection.github%" }
+    ],
+    "findingActions": [
+      {
+        "id": "dismissFalsePositive",
+        "title": "%action.falsePositive%",
+        "collections": ["github"]
+      },
+      { "id": "dismissWontFix", "title": "%action.wontFix%", "collections": ["github"] },
+      { "id": "dismissUsedInTests", "title": "%action.usedInTests%", "collections": ["github"] },
+      { "id": "reopen", "title": "%action.reopen%", "collections": ["github"] }
+    ]
+  },
+  "permissions": {
+    "processes": ["codeql", "gh", "git", "setting:cliPath"],
+    "network": ["api.github.com", "setting:githubServer"],
+    "workspace": "read",
+    "secrets": ["github-token"],
+    "services": ["sarif", "codeql", "github"],
+    "findings": true
+  }
+}

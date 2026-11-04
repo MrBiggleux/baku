@@ -1,0 +1,75 @@
+{
+  "$schema": "../../../../packages/plugin-api/baku-plugin.schema.json",
+  "id": "baku.webhooks",
+  "name": "%name%",
+  "version": "1.0.0",
+  "publisher": "Baku",
+  "description": "%description%",
+  "license": "MIT",
+  "engines": { "baku": ">=0.1.0", "api": "^1.1.0" },
+  "main": "main.js",
+  "activationEvents": [
+    "onEvent:build.finished",
+    "onEvent:tests.finished",
+    "onEvent:debug.finished",
+    "onEvent:task.finished",
+    "onCommand:test"
+  ],
+  "contributes": {
+    "commands": [{ "id": "test", "title": "%command.test%", "icon": "play" }],
+    "settings": [
+      {
+        "key": "hooks",
+        "type": "list",
+        "title": "%setting.hooks%",
+        "description": "%setting.hooksDesc%",
+        "fields": [
+          { "key": "name", "type": "string", "title": "%hook.name%" },
+          {
+            "key": "service",
+            "type": "enum",
+            "title": "%hook.service%",
+            "default": "teams",
+            "options": [
+              { "value": "teams", "title": "%service.teams%" },
+              { "value": "slack", "title": "%service.slack%" },
+              { "value": "discord", "title": "%service.discord%" },
+              { "value": "google-chat", "title": "%service.google-chat%" },
+              { "value": "mattermost", "title": "%service.mattermost%" },
+              { "value": "generic", "title": "%service.generic%" }
+            ]
+          },
+          {
+            "key": "url",
+            "type": "secret",
+            "title": "%hook.url%",
+            "description": "%hook.urlDesc%"
+          },
+          { "key": "build", "type": "boolean", "title": "%hook.build%", "default": true },
+          { "key": "tests", "type": "boolean", "title": "%hook.tests%", "default": false },
+          { "key": "debug", "type": "boolean", "title": "%hook.debug%", "default": false },
+          { "key": "tasks", "type": "boolean", "title": "%hook.tasks%", "default": false },
+          {
+            "key": "failuresOnly",
+            "type": "boolean",
+            "title": "%hook.failuresOnly%",
+            "default": false
+          },
+          { "key": "enabled", "type": "boolean", "title": "%hook.enabled%", "default": true },
+          {
+            "key": "workspace",
+            "type": "string",
+            "title": "%hook.workspace%",
+            "description": "%hook.workspaceDesc%"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": ["setting:hooks.url"],
+    "workspace": "read",
+    "secrets": ["hooks.*.url"],
+    "services": ["webhooks"]
+  }
+}

@@ -1,0 +1,384 @@
+//! Tauri layer of Baku: commands exposing `baku-core` to the UI. The contract with the UI is
+//! `src/lib/backend/index.ts`; keep `tauri.ts`, `demo.ts` and these commands aligned.
+
+// AI chat panel (issue #58), on the kit's bestiaire-ai.
+mod ai;
+// Boards of the Arduino ecosystem (ADR 0019): arduino-cli, sketches, ports, Verify / Upload.
+mod arduino;
+// GitHub code scanning alerts for the built-in CodeQL plugin (issue #52).
+mod code_scanning;
+mod commands;
+mod connectors;
+mod debug;
+// Decompiled documents and their SourceLink sources (issue #78).
+mod decompiled;
+mod diagrams;
+mod dotnet_host;
+mod git;
+// Project formatters and exclusions (issue #72).
+mod languages;
+// Structured logs and log files (issue #57).
+mod logs;
+mod lsp;
+mod nuget;
+// Plugin host (ADR 0010, issue #53).
+mod plugins;
+mod process;
+// File nesting and the .resx / .settings editors (issues #61, #62).
+mod resources;
+mod retarget;
+mod search;
+mod terminal;
+mod testing;
+// Entity Framework manager (ADR 0018).
+mod ef;
+mod updater;
+mod watch;
+
+use tauri::Manager;
+use tauri_plugin_window_state::StateFlags;
+
+/// Shows the main window, created hidden (tauri.conf.json) so that it appears directly at the
+/// size and position restored by window-state.
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub fn run() {
+    // First, while this is the only thread: started from the Finder or the Dock, Baku has the
+    // minimal launchd PATH; builds and tasks need the user's (npm, sass, dotnet tools…).
+    let shell_env = baku_core::shell_env::load_into_process();
+    tauri::Builder::default()
+        // First: a second launch is sent to this instance.
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            show_main(app);
+        }))
+        // Visibility is not restored: a saved "hidden" state must never keep the window invisible.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        // Integrated terminal: running shells, by id (terminal.rs).
+        .manage(terminal::Terminals::default())
+        // Find in files: cancellation flags of the running searches.
+        .manage(search::Searches::default())
+        // .NET workspace hosts, one per main tab (dotnet_host.rs).
+        .manage(dotnet_host::DotnetHosts::default())
+        // NuGet manager (issue #35): cancellation flags of its requests (nuget.rs).
+        .manage(nuget::NugetRequests::default())
+        // File watchers, one per main tab (watch.rs).
+        .manage(watch::Watchers::default())
+        // Watchers of the Git directories, one per main tab in a repository (git.rs, #75).
+        .manage(git::GitWatchers::default())
+        // Language servers and the tools they are downloaded with (lsp.rs).
+        .manage(lsp::LanguageServers::default())
+        // Debug sessions, one per run and main tab (debug.rs).
+        .manage(debug::Debuggers::default())
+        // Unit tests: caches of the scanned sources and listings (testing.rs, issue #45).
+        .manage(testing::Tests::default())
+        // AI chat panel: the kit's AI service, built on first use (ai.rs, issue #58).
+        .manage(ai::AiState::default())
+        // Boards (ADR 0019): the ports watch, the Verify / Upload runs (arduino.rs).
+        .manage(arduino::Boards::default())
+        .setup(move |app| {
+            log::info!("Baku {} started", app.package_info().version);
+            log::info!("{shell_env}");
+            // Tasks and builds: running processes, by id (process.rs).
+            app.manage(process::state(app.handle()));
+            // Structured logs: documents of the Output channels and log files (logs.rs).
+            app.manage(logs::state(app.handle()));
+            // Network reception and .NET companion (issue #60): nothing listens until the
+            // settings say so.
+            app.manage(baku_core::logs_ingest::Ingest::default());
+            app.manage(baku_core::logs_dotnet::Companions::default());
+            // Folders attached to the workspaces (issue #38), in the application data.
+            app.manage(commands::attached_store(app.handle()));
+            // Plugins: registry, native sides, keychain namespaces (plugins.rs, issue #53).
+            app.manage(plugins::state(app.handle()));
+            show_main(app.handle());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::workspace_open,
+            commands::workspace_save_attached,
+            commands::files_list,
+            commands::update_check,
+            commands::update_download,
+            commands::update_install,
+            // Integrated terminal (terminal.rs).
+            terminal::terminal_shells,
+            terminal::terminal_spawn,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_kill,
+            terminal::terminal_kill_tab,
+            search::search_start,
+            search::search_cancel,
+            search::search_replace_preview,
+            search::search_replace_apply,
+            commands::files_read,
+            commands::files_write,
+            // File operations of the explorer (issue #31).
+            commands::files_create,
+            commands::files_create_dir,
+            commands::files_rename,
+            commands::files_transfer,
+            commands::files_trash,
+            commands::files_delete,
+            commands::files_reveal,
+            // Pattern templates: the user's folder (issue #55).
+            commands::templates_user_dir,
+            dotnet_host::dotnet_status,
+            dotnet_host::dotnet_evaluate_projects,
+            dotnet_host::dotnet_stop,
+            // Properties window (issue #33) and solution editing (issue #34).
+            dotnet_host::dotnet_project_properties,
+            dotnet_host::dotnet_set_project_properties,
+            dotnet_host::dotnet_solution_edit,
+            dotnet_host::dotnet_project_templates,
+            dotnet_host::dotnet_new_project,
+            dotnet_host::dotnet_solution_migrate,
+            // NuGet package manager (issue #35, nuget.rs).
+            nuget::nuget_call,
+            nuget::nuget_cancel,
+            nuget::nuget_restore,
+            // Retargeting of the solution (issue #36, retarget.rs).
+            retarget::dotnet_retarget_frameworks,
+            retarget::dotnet_retarget,
+            // File nesting and the .resx / .settings editors (issues #61, #62, resources.rs).
+            resources::nesting_read,
+            resources::files_read_base64,
+            resources::files_create_base64,
+            resources::dotnet_resx_generate,
+            resources::dotnet_settings_generate,
+            watch::watch_start,
+            watch::watch_stop,
+            watch::files_find,
+            // Tasks, builds and output channels (process.rs).
+            process::process_start,
+            process::process_stop,
+            process::process_restart,
+            process::process_stop_tab,
+            process::tasks_discover,
+            process::tasks_custom_read,
+            process::tasks_custom_write,
+            process::dotnet_build,
+            process::dotnet_compile_check,
+            process::files_save_as,
+            logs::logs_open_file,
+            logs::logs_create,
+            logs::logs_append,
+            logs::logs_query,
+            logs::logs_rows,
+            logs::logs_facets,
+            logs::logs_close,
+            logs::logs_close_tab,
+            logs::logs_open,
+            logs::logs_add_source,
+            logs::logs_remove_source,
+            logs::logs_set_offset,
+            logs::logs_sources,
+            logs::logs_locate,
+            logs::logs_trace,
+            logs::logs_ingest_configure,
+            logs::logs_ingest_status,
+            logs::logs_streams,
+            logs::logs_remove_stream,
+            logs::logs_dotnet_processes,
+            logs::logs_dotnet_profile,
+            logs::logs_dotnet_launch,
+            logs::logs_dotnet_stop,
+            logs::logs_dotnet_sessions,
+            logs::loginu_locate,
+            logs::loginu_open,
+            // Diagrams (diagrams.rs, issue #54).
+            diagrams::diagram_projects,
+            diagrams::files_save_base64,
+            // Language servers and downloaded tools (lsp.rs).
+            lsp::lsp_open,
+            lsp::lsp_change,
+            lsp::lsp_saved,
+            lsp::lsp_close,
+            lsp::lsp_request,
+            lsp::lsp_cancel,
+            lsp::lsp_capabilities,
+            lsp::lsp_restart,
+            lsp::lsp_cancel_start,
+            lsp::lsp_stop,
+            lsp::tools_status,
+            lsp::tools_import,
+            // Boards of the Arduino ecosystem (arduino.rs, ADR 0019).
+            arduino::arduino_configure,
+            arduino::arduino_status,
+            arduino::arduino_install,
+            arduino::arduino_cancel_install,
+            arduino::arduino_update_index,
+            arduino::arduino_sketches,
+            arduino::arduino_set_defaults,
+            arduino::arduino_boards,
+            arduino::arduino_cores,
+            arduino::arduino_ports,
+            arduino::arduino_core_install,
+            arduino::arduino_watch,
+            arduino::arduino_unwatch,
+            arduino::arduino_compile,
+            arduino::arduino_upload,
+            arduino::arduino_run_stop,
+            arduino::arduino_stop_tab,
+            lsp::lsp_schema_downloads,
+            lsp::lsp_decompiled_sources,
+            // Documents of assemblies, SourceLink (decompiled.rs, issue #78).
+            decompiled::decompiled_read,
+            decompiled::source_link_documents,
+            decompiled::source_link_fetch,
+            languages::format_detect,
+            languages::format_prettier,
+            languages::format_dotnet,
+            languages::files_set_exclusions,
+            // Debugging (debug.rs, issue #42).
+            debug::debug_start,
+            debug::debug_cancel_start,
+            debug::debug_stop,
+            debug::debug_stop_tab,
+            debug::debug_request,
+            debug::debug_cancel,
+            debug::debug_set_breakpoints,
+            debug::debug_launch_profiles,
+            debug::debug_processes,
+            debug::debug_wait_server,
+            debug::debug_launch_read,
+            debug::debug_launch_write,
+            debug::debug_browsers,
+            // Unit tests (testing.rs, issue #45).
+            testing::tests_discover,
+            testing::tests_list,
+            testing::tests_command,
+            testing::tests_results,
+            testing::coverage_branch_changes,
+            // Entity Framework manager (ef.rs, ADR 0018).
+            ef::ef_discover,
+            ef::ef_probe,
+            ef::ef_edmx_read,
+            ef::ef_migrations,
+            ef::ef_context_info,
+            ef::ef_run,
+            ef::ef_diagram_read,
+            ef::ef_diagram_write,
+            // Plugins (plugins.rs, ADR 0010, issue #53).
+            plugins::plugins_list,
+            plugins::plugins_install,
+            plugins::plugins_uninstall,
+            plugins::plugins_set_enabled,
+            plugins::plugins_set_settings,
+            plugins::plugins_secret_set,
+            plugins::plugins_secret_has,
+            plugins::plugins_secret_delete,
+            plugins::plugins_workspace_contains,
+            plugins::plugins_entry,
+            plugins::plugins_stop,
+            plugins::plugins_cache_dir,
+            plugins::plugins_fetch,
+            plugins::plugins_device_start,
+            plugins::plugins_device_poll,
+            plugins::plugins_device_cancel,
+            plugins::plugins_process_start,
+            plugins::plugins_native_request,
+            plugins::plugins_native_notify,
+            plugins::plugins_cancel,
+            plugins::plugins_service_call,
+            plugins::plugins_read_file,
+            plugins::plugins_write_file,
+            plugins::plugins_list_files,
+            plugins::findings_dismissals_read,
+            plugins::findings_dismissals_write,
+            // Branch and remotes of a workspace's repository (plugins' `workspace.current`).
+            connectors::repo::git_repo_info,
+            // Git state and the Gitsune hand-off (git.rs, issue #75).
+            git::git_info,
+            git::git_status,
+            git::git_line_changes,
+            git::git_blame,
+            git::git_watch_start,
+            git::git_watch_stop,
+            git::gitsune_installed,
+            git::gitsune_open,
+            // AI chat panel (ai.rs, issue #58).
+            ai::ai_policy,
+            ai::ai_key_status,
+            ai::ai_set_key,
+            ai::ai_check,
+            ai::ai_models,
+            ai::ai_stream,
+            ai::ai_cancel,
+            ai::copilot_status,
+            ai::copilot_login,
+            ai::copilot_login_cancel
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building Baku")
+        .run(|app, event| {
+            // Every exit route (last window closed, Cmd+Q, menu or Dock Quit, updater restart)
+            // ends here. The managers stop together, so the wait is the longest graceful stop
+            // (about four seconds for a language server that does not answer), not their sum.
+            // An abrupt end is covered by `baku_core::process::lifetime` (job objects, watchdog,
+            // death signal).
+            if let tauri::RunEvent::Exit = event {
+                std::thread::scope(|scope| {
+                    // The hosts also stop by themselves when their stdin closes; this lets them
+                    // say goodbye properly.
+                    scope.spawn(|| app.state::<dotnet_host::DotnetHosts>().stop_all());
+                    scope.spawn(|| app.state::<watch::Watchers>().stop_all());
+                    scope.spawn(|| app.state::<git::GitWatchers>().stop_all());
+                    // Shells and what runs in them (`npm start`, `dotnet watch`…).
+                    scope.spawn(|| app.state::<terminal::Terminals>().kill_all());
+                    // Tasks (`ng serve`…) and builds never outlive Baku.
+                    scope.spawn(|| {
+                        if let Some(processes) = app.try_state::<baku_core::process::Processes>() {
+                            processes.stop_all();
+                        }
+                    });
+                    // Followed log files.
+                    scope.spawn(|| {
+                        if let Some(logs) = app.try_state::<baku_core::logs::LogStore>() {
+                            logs.close_all();
+                        }
+                    });
+                    // Log reception ports and .NET companions (issue #60).
+                    scope.spawn(|| {
+                        if let Some(ingest) = app.try_state::<baku_core::logs_ingest::Ingest>() {
+                            ingest.stop();
+                        }
+                    });
+                    scope.spawn(|| {
+                        if let Some(companions) =
+                            app.try_state::<baku_core::logs_dotnet::Companions>()
+                        {
+                            companions.stop_all();
+                        }
+                    });
+                    scope.spawn(|| app.state::<lsp::LanguageServers>().stop_all());
+                    // A program under the debugger never outlives Baku either.
+                    scope.spawn(|| app.state::<debug::Debuggers>().stop_all());
+                    // AI requests (a Copilot CLI run, a sign-in) end with Baku too.
+                    scope.spawn(|| app.state::<ai::AiState>().stop_all());
+                    // Verify / Upload runs and the ports watch (ADR 0019).
+                    scope.spawn(|| app.state::<arduino::Boards>().stop_all());
+                    // Native sides and processes of the plugins.
+                    scope.spawn(|| {
+                        if let Some(plugins) = app.try_state::<plugins::Plugins>() {
+                            let processes = app.try_state::<baku_core::process::Processes>();
+                            plugins.stop_all(processes.as_deref());
+                        }
+                    });
+                });
+            }
+        });
+}

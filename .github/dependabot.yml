@@ -1,0 +1,13 @@
+# Actions pinned by SHA (workflows): Dependabot proposes new versions once a month, in a
+# single PR, so as not to multiply CI runs.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci

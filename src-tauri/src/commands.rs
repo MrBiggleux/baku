@@ -1,0 +1,243 @@
+//! Tauri commands. Each one is mirrored in `src/lib/backend/{index,tauri,demo}.ts`.
+
+use baku_core::workspace::AttachedStore;
+use serde::Serialize;
+use tauri::Manager;
+
+/// Information shown in "About" and used to adapt the UI to the platform.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    /// `windows`, `macos` or `linux`.
+    pub platform: &'static str,
+}
+
+#[tauri::command]
+pub fn app_info() -> AppInfo {
+    AppInfo {
+        version: baku_core::VERSION.to_owned(),
+        platform: std::env::consts::OS,
+    }
+}
+
+/// Opens a folder, a `.sln`, a `.slnx` or a project file (fast Rust stage of the explorer),
+/// with the folders attached to it (issue #38). File reads run on the blocking pool, never on
+/// the UI or async threads.
+#[tauri::command]
+pub async fn workspace_open(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<baku_core::workspace::Workspace, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut workspace = baku_core::workspace::open(std::path::Path::new(&path))?;
+        workspace.attached = app.state::<AttachedStore>().load(&path);
+        Ok(workspace)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Store of the attached folders: `workspaces.json` in the configuration folder of Baku
+/// (never in the user's solution).
+pub fn attached_store(app: &tauri::AppHandle) -> AttachedStore {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("baku"));
+    AttachedStore::new(dir.join("workspaces.json"))
+}
+
+/// Saves the folders attached to a workspace (`path`: what was opened), replacing the list.
+#[tauri::command]
+pub async fn workspace_save_attached(
+    app: tauri::AppHandle,
+    path: String,
+    attached: Vec<baku_core::workspace::AttachedFolder>,
+) -> Result<(), baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<AttachedStore>().save(&path, &attached)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// One directory level of the Files view (`.gitignore`-aware, expanded on demand).
+#[tauri::command]
+pub async fn files_list(
+    root: String,
+    relative: String,
+    exclusions: Vec<String>,
+    show_ignored: bool,
+) -> Result<Vec<baku_core::files::FileEntry>, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::files::list_dir(
+            std::path::Path::new(&root),
+            &relative,
+            &exclusions,
+            show_ignored,
+        )
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Newer Baku version on the downloads website (`None`: up to date); prereleases if asked.
+#[tauri::command]
+pub async fn update_check(
+    prerelease: bool,
+) -> Result<Option<crate::updater::UpdateInfo>, baku_core::Error> {
+    crate::updater::check(prerelease).await
+}
+
+/// Downloads and checks (digest, signature) the installer of `version`; progress is sent on
+/// the `on_progress` channel.
+#[tauri::command]
+pub async fn update_download(
+    version: String,
+    on_progress: tauri::ipc::Channel<crate::updater::DownloadProgress>,
+) -> Result<(), baku_core::Error> {
+    // At most one message every 100 ms (a chunk is a few kilobytes), and always the last one.
+    // (A mutex rather than a `Cell`: the command's future must be `Send`.)
+    let last = std::sync::Mutex::new(None::<std::time::Instant>);
+    crate::updater::download(&version, |received, total| {
+        let now = std::time::Instant::now();
+        let Ok(mut last) = last.lock() else { return };
+        let due = last.is_none_or(|t| now.duration_since(t).as_millis() >= 100);
+        if due || received >= total {
+            *last = Some(now);
+            let _ = on_progress.send(crate::updater::DownloadProgress { received, total });
+        }
+    })
+    .await
+}
+
+/// Launches the downloaded installer (Baku closes then restarts), or opens it.
+#[tauri::command]
+pub fn update_install(
+    app: tauri::AppHandle,
+) -> Result<crate::updater::InstallOutcome, baku_core::Error> {
+    crate::updater::install(&app)
+}
+
+/// Reads a text file of the workspace for the editor (`relative` to `root`).
+#[tauri::command]
+pub async fn files_read(
+    root: String,
+    path: String,
+) -> Result<baku_core::files::TextFile, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::files::read_text(std::path::Path::new(&root), &path)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Saves a text file of the workspace (atomic write; encoding of the existing file kept, or the
+/// one given: "Save with encoding" and `.editorconfig` `charset`, issue #63).
+#[tauri::command]
+pub async fn files_write(
+    root: String,
+    path: String,
+    text: String,
+    encoding: Option<baku_core::files::Encoding>,
+) -> Result<(), baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::files::write_text_as(std::path::Path::new(&root), &path, &text, encoding)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Runs a file operation of the core on the blocking pool (never on the UI or async threads).
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, baku_core::Error> + Send + 'static,
+) -> Result<T, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+// File operations of the explorer (issue #31). Paths are relative to `root` and checked by the
+// core: nothing is created, moved or deleted outside the workspace. The file watcher reports
+// the changes to the views.
+
+/// Creates a file with its content (template of the "New file" dialog); never replaces one.
+#[tauri::command]
+pub async fn files_create(
+    root: String,
+    path: String,
+    text: String,
+) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::create_file(std::path::Path::new(&root), &path, &text)).await
+}
+
+/// Creates a folder.
+#[tauri::command]
+pub async fn files_create_dir(root: String, path: String) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::create_dir(std::path::Path::new(&root), &path)).await
+}
+
+/// Renames or moves a file or folder to an exact path (inline rename).
+#[tauri::command]
+pub async fn files_rename(root: String, from: String, to: String) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::rename(std::path::Path::new(&root), &from, &to)).await
+}
+
+/// Moves or copies entries into a folder (paste, drop), with free names on conflicts.
+#[tauri::command]
+pub async fn files_transfer(
+    root: String,
+    sources: Vec<String>,
+    dir: String,
+    copy: bool,
+) -> Result<Vec<String>, baku_core::Error> {
+    blocking(move || baku_core::files::transfer(std::path::Path::new(&root), &sources, &dir, copy))
+        .await
+}
+
+/// Moves entries to the system trash (`trash-failed` when there is none for them).
+#[tauri::command]
+pub async fn files_trash(root: String, paths: Vec<String>) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::trash(std::path::Path::new(&root), &paths)).await
+}
+
+/// Deletes entries permanently (asked by the user after a `trash-failed`).
+#[tauri::command]
+pub async fn files_delete(root: String, paths: Vec<String>) -> Result<(), baku_core::Error> {
+    blocking(move || baku_core::files::delete(std::path::Path::new(&root), &paths)).await
+}
+
+/// Shows a file or folder of the workspace (`''`: the root) in the file manager of the system,
+/// selected (Explorer, Finder, the default file manager on Linux).
+#[tauri::command]
+pub async fn files_reveal(root: String, path: String) -> Result<(), baku_core::Error> {
+    blocking(move || {
+        let target = baku_core::files::plain_path(baku_core::files::existing(
+            std::path::Path::new(&root),
+            &path,
+        )?);
+        tauri_plugin_opener::reveal_item_in_dir(&target).map_err(|e| {
+            baku_core::Error::new(baku_core::ErrorCode::Io)
+                .subject(path)
+                .detail(e)
+        })
+    })
+    .await
+}
+
+/// Folder of the user's pattern templates (issue #55): `templates/` in the configuration folder
+/// of Baku, created on first use. The dialog reads it with `files_list` / `files_read`.
+#[tauri::command]
+pub async fn templates_user_dir(app: tauri::AppHandle) -> Result<String, baku_core::Error> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
+        .join("templates");
+    blocking(move || {
+        std::fs::create_dir_all(&dir)?;
+        Ok(dir.to_string_lossy().into_owned())
+    })
+    .await
+}

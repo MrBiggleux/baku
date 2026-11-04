@@ -1,0 +1,16 @@
+name: ✨ Feature
+description: Propose a new feature or an improvement
+labels: ['type: feature']
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Need
+      description: What you want to do, and why (Rider, Visual Studio or VS Code behaviour welcome as a reference).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How Baku could do it.

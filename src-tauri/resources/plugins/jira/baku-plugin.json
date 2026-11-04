@@ -1,0 +1,109 @@
+{
+  "$schema": "../../../../packages/plugin-api/baku-plugin.schema.json",
+  "id": "baku.jira",
+  "name": "%name%",
+  "version": "1.0.0",
+  "publisher": "Baku",
+  "description": "%description%",
+  "license": "MIT",
+  "engines": { "baku": ">=0.1.0", "api": "^1.3.0" },
+  "main": "main.js",
+  "activationEvents": [
+    "onView:issues",
+    "onCommand:test",
+    "onCommand:openIssue",
+    "onCommand:createIssue",
+    "onCommand:logWork",
+    "onCommand:branchIssue",
+    "onSetting:sites"
+  ],
+  "contributes": {
+    "commands": [
+      { "id": "openIssue", "title": "%command.openIssue%", "icon": "issue" },
+      { "id": "createIssue", "title": "%command.createIssue%", "icon": "issue" },
+      { "id": "logWork", "title": "%command.logWork%", "icon": "clock" },
+      { "id": "branchIssue", "title": "%command.branchIssue%", "icon": "git-branch" },
+      { "id": "test", "title": "%command.test%", "icon": "check" }
+    ],
+    "settings": [
+      {
+        "key": "sites",
+        "type": "list",
+        "title": "%setting.sites%",
+        "description": "%setting.sitesDesc%",
+        "fields": [
+          { "key": "name", "type": "string", "title": "%site.name%" },
+          {
+            "key": "baseUrl",
+            "type": "url",
+            "title": "%site.baseUrl%",
+            "description": "%site.baseUrlDesc%"
+          },
+          {
+            "key": "deployment",
+            "type": "enum",
+            "title": "%site.deployment%",
+            "description": "%site.deploymentDesc%",
+            "default": "cloud",
+            "options": [
+              { "value": "cloud", "title": "%site.cloud%" },
+              { "value": "server", "title": "%site.server%" }
+            ]
+          },
+          {
+            "key": "auth",
+            "type": "enum",
+            "title": "%site.auth%",
+            "default": "basic",
+            "options": [
+              { "value": "basic", "title": "%site.basic%" },
+              { "value": "bearer", "title": "%site.bearer%" },
+              { "value": "none", "title": "%site.none%" }
+            ]
+          },
+          { "key": "username", "type": "string", "title": "%site.username%" },
+          { "key": "token", "type": "secret", "title": "%site.token%" },
+          {
+            "key": "defaultProject",
+            "type": "string",
+            "title": "%site.defaultProject%"
+          },
+          {
+            "key": "localNetwork",
+            "type": "boolean",
+            "title": "%site.localNetwork%",
+            "description": "%site.localNetworkDesc%",
+            "default": false
+          }
+        ]
+      }
+    ],
+    "views": [{ "id": "issues", "title": "%view.issues%", "kind": "tree" }],
+    "statusItems": [{ "id": "issue", "title": "%status.issue%" }],
+    "aiContext": [
+      {
+        "id": "issues",
+        "title": "%aiContext.issues%",
+        "icon": "issue",
+        "placeholder": "%aiContext.issuesHint%",
+        "comment": true
+      }
+    ],
+    "editorPatterns": [
+      {
+        "id": "issueKey",
+        "regex": "(?<![\\w-])[A-Z][A-Z0-9_]*-\\d+(?![\\w-]|\\.\\w)",
+        "hover": true,
+        "link": true,
+        "verify": true
+      }
+    ]
+  },
+  "permissions": {
+    "network": ["setting:sites.baseUrl"],
+    "workspace": "read",
+    "secrets": ["sites.*.token"],
+    "services": ["jira"],
+    "decorations": true
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "id": "typescript.angular-component-service",
+  "language": "typescript",
+  "framework": "angular",
+  "category": "architecture",
+  "title": {
+    "en": "Component + service",
+    "fr": "Composant + service",
+    "sr": "Komponenta + servis"
+  },
+  "description": {
+    "en": "A component and the service it reads its data from, with the workspace’s conventions (standalone, file names, signals).",
+    "fr": "Un composant et le service qui lui donne ses données, selon les conventions de l’espace (standalone, noms de fichiers, signaux).",
+    "sr": "Komponenta i servis iz kog čita podatke, po pravilima prostora (standalone, imena fajlova, signali)."
+  },
+  "keywords": "angular component service standalone signals template",
+  "diagram": "classDiagram\n  class {{name}}{{componentType}} {\n    <<component>>\n    {{prefix}}-{{name|kebab}}\n  }\n  class {{name}}Data{{serviceType}} {\n    <<injectable>>\n    +load() void\n  }\n  {{name}}{{componentType}} --> {{name}}Data{{serviceType}} : inject",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "OrderList"
+    }
+  ],
+  "folder": "{{name|kebab}}",
+  "files": [
+    {
+      "path": "{{name|kebab}}{{componentSuffix}}.ts",
+      "template": "component.ts.tpl"
+    },
+    {
+      "path": "{{name|kebab}}{{componentSuffix}}.html",
+      "template": "component.html.tpl"
+    },
+    {
+      "path": "{{name|kebab}}{{componentSuffix}}.{{style}}",
+      "template": "component.style.tpl"
+    },
+    {
+      "path": "{{name|kebab}}-data{{serviceSuffix}}.ts",
+      "template": "service.ts.tpl"
+    }
+  ]
+}

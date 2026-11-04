@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "id": "csharp.facade",
+  "language": "csharp",
+  "category": "structural",
+  "title": {
+    "en": "Facade",
+    "fr": "Façade",
+    "sr": "Fasada"
+  },
+  "description": {
+    "en": "One simple entry point over several services that work together.",
+    "fr": "Un point d’entrée simple au-dessus de plusieurs services qui travaillent ensemble.",
+    "sr": "Jedna jednostavna ulazna tačka iznad više servisa koji rade zajedno."
+  },
+  "keywords": "facade subsystem service orchestration",
+  "diagram": "classDiagram\n  class {{facade}}Facade {\n    +Run() void\n  }\n{{#each subsystems}}\n  class I{{this}}Service {\n    <<interface>>\n  }\n  {{facade}}Facade --> I{{this}}Service\n  I{{this}}Service <|.. {{this}}Service\n{{/each}}",
+  "parameters": [
+    {
+      "id": "facade",
+      "type": "identifier",
+      "title": {
+        "en": "Facade",
+        "fr": "Façade",
+        "sr": "Fasada"
+      },
+      "default": "Checkout"
+    },
+    {
+      "id": "subsystems",
+      "type": "list",
+      "title": {
+        "en": "Services behind it",
+        "fr": "Services derrière elle",
+        "sr": "Servisi iza nje"
+      },
+      "default": ["Inventory", "Payment", "Shipping"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{facade}}Facade.cs",
+      "template": "Facade.cs.tpl"
+    },
+    {
+      "path": "I{{item}}Service.cs",
+      "template": "ISubsystem.cs.tpl",
+      "each": "subsystems"
+    },
+    {
+      "path": "{{item}}Service.cs",
+      "template": "Subsystem.cs.tpl",
+      "each": "subsystems"
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{#each subsystems}}{{services}}.AddScoped<I{{this}}Service, {{this}}Service>();\n{{/each}}",
+      "{{services}}.AddScoped<{{facade}}Facade>();"
+    ],
+    "usings": ["{{namespace}}"]
+  }
+}

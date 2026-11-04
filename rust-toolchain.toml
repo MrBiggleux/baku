@@ -1,0 +1,6 @@
+# Rust toolchain of the project. rustup installs it on the first `cargo` or `npm run app`,
+# even on a machine without a default toolchain.
+[toolchain]
+channel = "stable"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

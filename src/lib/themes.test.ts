@@ -1,0 +1,212 @@
+// From Gitsune ae9906a `src/lib/themes.test.ts`; differences: English, every palette must define
+// every variable (syntax and editor colours included), contrasts of the editor in the high
+// contrast palettes, contrasts of the Baku palettes.
+import { describe, expect, it } from 'vitest';
+import css from '../styles/themes.css?raw';
+import { DEFAULT_THEMES, HIGH_CONTRAST_THEMES, isHighContrast, THEMES, themeFor } from './themes';
+
+/** `#rrggbb` variables of a palette of themes.css. */
+function palette(id: string): Record<string, string> {
+  const block = new RegExp(`\\[data-palette='${id}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  return Object.fromEntries(
+    [...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
+  );
+}
+
+/** WCAG contrast ratio between two colours. */
+function contrast(a: string, b: string) {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Variables every palette defines (the family ones, `--lane-*`, `--ft-*`… are inherited). */
+const REQUIRED = [
+  ...['bg', 'bg-elev', 'bg-elev-2', 'bg-hover', 'border', 'border-strong'],
+  ...['text', 'text-muted', 'text-faint', 'highlight', 'highlight-text', 'accent'],
+  ...['error', 'warn', 'info', 'ok'],
+  ...[
+    'keyword',
+    'control',
+    'string',
+    'number',
+    'comment',
+    'type',
+    'interface',
+    'struct',
+    'enum',
+    'function',
+    'method',
+    'variable',
+    'parameter',
+    'property',
+    'namespace',
+    'operator',
+    'punctuation',
+    'tag',
+    'attribute',
+    'constant',
+    'regexp',
+    'escape',
+    'deprecated',
+    'key',
+    'path',
+    'readonly',
+  ].map((name) => `syn-${name}`),
+  ...[
+    'bg',
+    'line-highlight',
+    'selection',
+    'gutter',
+    'line-number',
+    'cursor',
+    'whitespace',
+    'indent-guide',
+    'indent-guide-active',
+    'bracket-match',
+    'invisible',
+  ].map((name) => `editor-${name}`),
+  // The 16 colours of the terminal (xterm.js theme, components/terminal/xtermTheme.ts).
+  ...['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'].flatMap((name) => [
+    `ansi-${name}`,
+    `ansi-bright-${name}`,
+  ]),
+];
+
+describe('themes', () => {
+  it('every theme has its palette in themes.css, with every variable', () => {
+    for (const theme of THEMES) {
+      expect(css).toContain(`[data-palette='${theme.id}']`);
+      const v = palette(theme.id);
+      for (const name of REQUIRED) expect(v[name], `${theme.id}: --${name}`).toBeDefined();
+    }
+  });
+
+  it('no palette in themes.css outside the list', () => {
+    const ids = [...css.matchAll(/\[data-palette='([\w-]+)'\]/g)].map((m) => m[1]);
+    for (const id of ids) expect(THEMES.map((t) => t.id)).toContain(id);
+  });
+
+  it('forced colours (Windows): system colours, without letting the browser impose them', () => {
+    const forced = /:root\[data-forced='on'\] \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(forced).toContain('forced-color-adjust: none');
+    for (const name of [
+      '--bg: Canvas',
+      '--text: CanvasText',
+      '--accent: Highlight',
+      '--editor-bg: Canvas',
+      '--editor-selection: Highlight',
+    ])
+      expect(forced).toContain(name);
+  });
+
+  // Semantic colours (issue #27): variables, parameters, properties and read-only symbols differ
+  // from plain text (the editor's default colour) in these palettes, as in the themes they
+  // follow; the Baku palettes also keep them apart from each other and from functions and types.
+  it.each(['baku-dark', 'baku-light', 'one-dark', 'darcula', 'vs-dark', 'vs-light'])(
+    '%s: semantic colours distinct from plain text',
+    (id) => {
+      const v = palette(id);
+      for (const name of ['variable', 'parameter', 'property', 'readonly'])
+        expect(v[`syn-${name}`], `${id}: --syn-${name}`).not.toBe(v['text']);
+      if (id.startsWith('baku-')) {
+        const names = ['variable', 'parameter', 'property', 'readonly', 'function', 'type'];
+        const colours = names.map((name) => v[`syn-${name}`]);
+        expect(new Set(colours).size, colours.join(' ')).toBe(names.length);
+      }
+    },
+  );
+
+  it('one high contrast theme per family, default themes of the right family', () => {
+    expect(isHighContrast(HIGH_CONTRAST_THEMES.dark)).toBe(true);
+    expect(isHighContrast(HIGH_CONTRAST_THEMES.light)).toBe(true);
+    expect(themeFor('light', HIGH_CONTRAST_THEMES.dark)).toBe('baku-light');
+    expect(themeFor('dark', 'nope')).toBe('baku-dark');
+    expect(themeFor('dark', 'vs-dark')).toBe('vs-dark');
+    for (const kind of ['dark', 'light'] as const)
+      expect(THEMES.find((t) => t.id === DEFAULT_THEMES[kind])?.kind).toBe(kind);
+  });
+
+  it.each(Object.values(HIGH_CONTRAST_THEMES))('%s: WCAG contrasts', (id) => {
+    const v = palette(id);
+    const surfaces = [
+      'bg',
+      'bg-elev',
+      'bg-elev-2',
+      'bg-hover',
+      'editor-bg',
+      'editor-line-highlight',
+    ];
+    for (const bg of surfaces) {
+      for (const text of ['text', 'text-muted', 'text-faint'])
+        expect(contrast(v[text], v[bg]), `${text} / ${bg}`).toBeGreaterThanOrEqual(7);
+      for (const [name, color] of Object.entries(v)) {
+        if (/^(syn-|error$|warn$|info$|ok$|accent$|editor-line-number$)/.test(name))
+          expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
+        if (/^(lane-|border)/.test(name))
+          expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+    // Selected code stays readable.
+    for (const [name, color] of Object.entries(v))
+      if (name.startsWith('syn-'))
+        expect(
+          contrast(color, v['editor-selection']),
+          `${name} / selection`,
+        ).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(7);
+    // Hidden symbols (issue #63): whitespace and guides at 3:1 (non-text contrast).
+    for (const name of ['editor-whitespace', 'editor-indent-guide-active'])
+      expect(contrast(v[name], v['editor-bg']), name).toBeGreaterThanOrEqual(3);
+    expect(contrast(v['accent'], v['on-accent'])).toBeGreaterThanOrEqual(7);
+    expect(contrast(v['error'], v['on-error'])).toBeGreaterThanOrEqual(7);
+  });
+
+  // Hidden symbols (issue #63): whitespace dots and arrows discreet but visible, the guide of the
+  // cursor's block above the others, invisible characters framed at 3:1 at least (WCAG 1.4.11)
+  // on the editor and on the current line.
+  it.each(THEMES.map((theme) => theme.id))(
+    '%s: whitespace, guides and invisible characters',
+    (id) => {
+      const v = palette(id);
+      const bg = v['editor-bg'];
+      expect(contrast(v['editor-whitespace'], bg), 'whitespace').toBeGreaterThanOrEqual(1.5);
+      expect(contrast(v['editor-whitespace'], bg), 'whitespace / text').toBeLessThan(
+        contrast(v['text'], bg),
+      );
+      expect(contrast(v['editor-indent-guide-active'], bg), 'active guide').toBeGreaterThan(
+        contrast(v['editor-indent-guide'], bg),
+      );
+      for (const surface of ['editor-bg', 'editor-line-highlight'])
+        expect(
+          contrast(v['editor-invisible'], v[surface]),
+          `invisible / ${surface}`,
+        ).toBeGreaterThanOrEqual(3);
+    },
+  );
+
+  it.each(Object.values(DEFAULT_THEMES))('%s: accent and editor contrasts (WCAG AA)', (id) => {
+    const v = palette(id);
+    // Text on the accent (buttons), the accent as text or focus ring on the surfaces.
+    const onAccent = v['on-accent'] ?? '#ffffff';
+    expect(contrast(v['accent'], onAccent), 'on-accent').toBeGreaterThanOrEqual(4.5);
+    for (const bg of ['bg', 'bg-elev', 'bg-elev-2', 'editor-bg'])
+      expect(contrast(v['accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(4.5);
+    for (const bg of ['bg', 'bg-elev', 'bg-elev-2']) {
+      expect(contrast(v['text'], v[bg]), `text / ${bg}`).toBeGreaterThanOrEqual(7);
+      expect(contrast(v['text-muted'], v[bg]), `text-muted / ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // Every syntax colour readable on the editor, and on the current line.
+    for (const bg of ['editor-bg', 'editor-line-highlight'])
+      for (const [name, color] of Object.entries(v))
+        if (name.startsWith('syn-'))
+          expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(3);
+  });
+});

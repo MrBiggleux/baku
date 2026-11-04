@@ -1,0 +1,603 @@
+/*
+ * Plugins (ADR 0010): Findings panel, plugin views, Settings › Plugins, the host's dialogs and
+ * the plugins' Markdown. Theme variables only (styles/themes.css); the toolbar reuses the Error
+ * List's (styles/output.css).
+ */
+
+.findings-panel,
+.plugin-views {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.findings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.findings-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.findings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  font-size: 12.5px;
+}
+.findings-scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.finding-row {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  cursor: default;
+  white-space: nowrap;
+}
+.finding-row.grouped {
+  padding-left: 30px;
+}
+.finding-row:hover {
+  background: var(--bg-hover);
+}
+.finding-row.selected {
+  background: var(--bg-elev-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.finding-row.dismissed {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.finding-group {
+  font-weight: 600;
+}
+.finding-group .chevron {
+  flex: none;
+  transition: transform 0.12s;
+}
+.finding-group .chevron.open {
+  transform: rotate(90deg);
+}
+.finding-rule {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+}
+.finding-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.finding-file,
+.finding-count {
+  flex: none;
+  color: var(--text-muted);
+}
+.finding-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sev-critical,
+.sev-high {
+  color: var(--error);
+}
+.sev-medium {
+  color: var(--warn);
+}
+.sev-low,
+.sev-note {
+  color: var(--info);
+}
+.finding-detail {
+  flex: 0 0 min(420px, 45%);
+  min-width: 260px;
+  overflow: auto;
+  padding: 10px 14px;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 12.5px;
+}
+.finding-detail h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13.5px;
+}
+.finding-detail h4 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.finding-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.finding-badge {
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+}
+.finding-flow ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.finding-actions,
+.finding-dismissal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.finding-dismissal p {
+  margin: 0;
+  flex-basis: 100%;
+  color: var(--text-muted);
+}
+.finding-dismissal .input {
+  flex: 1 1 140px;
+  height: 26px;
+}
+.plugin-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.plugin-link:hover {
+  text-decoration: underline;
+}
+.plugin-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Markdown of the plugins (no raw HTML, no images). */
+.plugin-markdown {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.plugin-markdown > :first-child {
+  margin-top: 0;
+}
+.plugin-markdown h1,
+.plugin-markdown h2,
+.plugin-markdown h3 {
+  font-size: 13px;
+  margin: 10px 0 4px;
+}
+.plugin-markdown code {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev-2);
+}
+.plugin-markdown pre {
+  overflow: auto;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--editor-bg);
+}
+.plugin-markdown pre code {
+  padding: 0;
+  background: none;
+}
+.plugin-markdown a {
+  color: var(--accent);
+}
+
+/* Views of the plugins. */
+.plugin-views-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.plugin-view-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.plugin-view-items {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+.plugin-view-items ul {
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+}
+.plugin-view-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 8px;
+}
+.plugin-view-item:hover {
+  background: var(--bg-hover);
+}
+.plugin-view-item:focus-visible,
+.plugin-view-item.selected {
+  outline: none;
+  background: var(--bg-elev-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.plugin-view-item .faint {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugin-view-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plugin-view-item > svg,
+.plugin-view-item > button {
+  flex: none;
+}
+.plugin-badge {
+  flex: none;
+  white-space: nowrap;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  background: var(--bg-elev-2);
+}
+.plugin-badge.tone-success {
+  color: var(--ok);
+}
+.plugin-badge.tone-warning {
+  color: var(--warn);
+}
+.plugin-badge.tone-danger {
+  color: var(--error);
+}
+.plugin-badge.tone-info {
+  color: var(--info);
+}
+.plugin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.plugin-table th,
+.plugin-table td {
+  padding: 3px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plugin-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.plugin-table tr:focus-visible,
+.plugin-table tr.selected {
+  outline: none;
+  background: var(--bg-elev-2);
+}
+.plugin-view-detail {
+  flex: 0 0 min(380px, 45%);
+  min-width: 0;
+  overflow: auto;
+  padding: 10px 14px;
+  border-left: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 12.5px;
+}
+.plugin-view-message {
+  padding: 10px;
+  color: var(--text-muted);
+}
+
+/* Settings › Plugins. */
+.plugin-card {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.plugin-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.plugin-card-head h4 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.plugin-card-head .grow {
+  flex: 1;
+  min-width: 0;
+}
+.plugin-card .desc {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.plugin-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.plugin-tag {
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.plugin-tag.warn {
+  color: var(--warn);
+  border-color: currentColor;
+}
+.plugin-tag.error {
+  color: var(--error);
+  border-color: currentColor;
+}
+.plugin-card-body {
+  margin-top: 8px;
+}
+.plugin-permissions {
+  margin: 6px 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+.plugin-permissions li.added {
+  color: var(--warn);
+  font-weight: 600;
+}
+.plugins-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+/* Device code dialog. */
+.device-code {
+  margin: 12px 0;
+  font-family: var(--font-code);
+  font-size: 24px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  user-select: all;
+}
+.plugin-reply textarea {
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+}
+
+/* Bar of a view (API 1.1): its choices and search. */
+.plugin-views {
+  container-type: inline-size;
+}
+.plugin-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.plugin-view-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 160px;
+  color: var(--text-muted);
+}
+.plugin-view-search .input {
+  flex: 1;
+  min-width: 0;
+}
+.plugin-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+/* A narrow panel (the right zone, `stacked` below 720 px): the detail under the list, as a
+   reading pane. Its size (width beside, height under) comes from the splitter, per view. */
+.plugin-view-body.stacked {
+  flex-direction: column;
+}
+.plugin-view-body.stacked .plugin-view-items {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.plugin-view-body.stacked .plugin-view-detail {
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  border-left: 0;
+}
+/* The list hidden: the detail takes the whole panel, under a previous / next bar. */
+.plugin-view-body.list-hidden {
+  flex-direction: column;
+}
+.plugin-view-body.list-hidden .plugin-view-detail {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+}
+.plugin-view-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+/* `window.pick` and `window.input` of a plugin (API 1.1). */
+.plugin-pick-list {
+  max-height: 320px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.plugin-pick-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.plugin-pick-list li.active {
+  background: var(--bg-elev-2);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.plugin-input textarea,
+.plugin-input .input {
+  width: 100%;
+}
+.plugin-input textarea {
+  height: auto;
+  min-height: 140px;
+  resize: vertical;
+}
+.plugin-input .field span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+
+/* A `list` setting (API 1.1): one group of fields per item. */
+.plugin-list-setting {
+  margin: 8px 0;
+}
+.plugin-list-head {
+  margin-bottom: 6px;
+}
+.plugin-list-item {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0 12px;
+  margin: 0 0 10px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.plugin-list-item legend {
+  padding: 0 4px;
+  color: var(--text-muted);
+}
+.plugin-list-item .field > span {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+.plugin-list-item .setting,
+.plugin-list-item .plugins-toolbar {
+  grid-column: 1 / -1;
+}
+
+/* Plugin Markdown (issue #56): quotes, GitHub alerts, task lists, tables, as in the preview. */
+.plugin-markdown blockquote {
+  margin: 0 0 10px;
+  padding: 0 1em;
+  border-left: 4px solid var(--border-strong);
+  color: var(--text-muted);
+}
+.plugin-markdown .markdown-alert {
+  --alert: var(--info);
+  padding: 6px 12px;
+  border-left: 4px solid var(--alert);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text);
+  background: color-mix(in srgb, var(--alert) 8%, transparent);
+}
+.plugin-markdown .markdown-alert-tip {
+  --alert: var(--ok);
+}
+.plugin-markdown .markdown-alert-important {
+  --alert: var(--accent);
+}
+.plugin-markdown .markdown-alert-warning {
+  --alert: var(--warn);
+}
+.plugin-markdown .markdown-alert-caution {
+  --alert: var(--error);
+}
+.plugin-markdown .markdown-alert-title {
+  margin: 0 0 4px;
+  color: var(--alert);
+  font-weight: 600;
+}
+.plugin-markdown .contains-task-list {
+  padding-left: 1.4em;
+}
+.plugin-markdown .task-list-item {
+  list-style: none;
+}
+.plugin-markdown .task-list-item-checkbox {
+  margin: 0 0.4em 0.2em -1.4em;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+.plugin-markdown table {
+  margin: 0 0 10px;
+  border-collapse: collapse;
+}
+.plugin-markdown th,
+.plugin-markdown td {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+.plugin-markdown th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.plugin-markdown hr {
+  height: 1px;
+  margin: 12px 0;
+  border: 0;
+  background: var(--border);
+}

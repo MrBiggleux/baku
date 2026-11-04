@@ -1,0 +1,140 @@
+// Language server items of the status bar (issues #24–#27): download of a server on first use
+// (cancellable), start, project loading and the server's own work (restore…), ready, or why it
+// is not available (a click starts it again).
+import { CircleAlert, Download, Loader2, Sparkles, X } from 'lucide-react';
+import { memo } from 'react';
+import { describeError, useT } from '../../i18n';
+import { backend } from '../../lib/backend';
+import { LANGUAGES } from '../../editor/languages';
+import { attachedFolderOf } from '../../lib/locations';
+import { useLsp, type ServerStatus } from '../../store/lsp';
+
+/** Name of the attached folder of a server key (`typescript@<id>`), if any. */
+function folderOf(key: string) {
+  const id = key.split('@')[1];
+  return id ? attachedFolderOf(`@${id}`)?.name : undefined;
+}
+
+/** `TypeScript`; `TypeScript (UI)` for the server of an attached folder. */
+function withFolder(name: string, key: string) {
+  const folder = folderOf(key);
+  return folder ? `${name} (${folder})` : name;
+}
+
+/** Servers that are not a language of the editor (proper names, not translated). */
+const SERVER_NAMES: Record<string, string> = { angular: 'Angular' };
+
+const languageName = (key: string) => {
+  const id = key.split('@')[0];
+  return withFolder(LANGUAGES.find((l) => l.id === id)?.name ?? SERVER_NAMES[id] ?? id, key);
+};
+const percent = (part: number, total: number) =>
+  total > 0 ? Math.min(100, Math.round((part * 100) / total)) : 0;
+
+export function LanguageServerStatus({ tabId }: { tabId: string }) {
+  // React tip: a narrow selector; the record of a tab is replaced only when one of its
+  // servers changes, so other tabs' events do not re-render this one.
+  const servers = useLsp((s) => s.tabs[tabId]);
+  if (!servers) return null;
+  return (
+    <>
+      {Object.entries(servers).map(([language, status]) => (
+        <ServerItem key={language} tabId={tabId} language={language} status={status} />
+      ))}
+    </>
+  );
+}
+
+const ServerItem = memo(function ServerItem({
+  tabId,
+  language,
+  status,
+}: {
+  tabId: string;
+  language: string;
+  status: ServerStatus;
+}) {
+  const t = useT();
+  const name = languageName(language);
+  switch (status.state) {
+    case 'stopped':
+      return null;
+    case 'downloading': {
+      const download = status.download;
+      const value = download ? percent(download.received, download.total) : 0;
+      return (
+        <span
+          className="status-item"
+          data-tip={t('editor.lsp.downloadingTip', { server: status.server })}
+        >
+          <Download size={13} />
+          {download?.phase === 'unpack'
+            ? t('editor.lsp.unpacking', { language: name })
+            : t('editor.lsp.downloading', { language: name, percent: value })}
+          <button
+            type="button"
+            className="status-button"
+            aria-label={t('editor.lsp.cancelDownload')}
+            data-tip={t('editor.lsp.cancelDownload')}
+            onClick={() => void backend.lspCancelStart(tabId, language)}
+          >
+            <X size={12} />
+          </button>
+        </span>
+      );
+    }
+    case 'failed':
+    case 'restarting': {
+      const failed = status.state === 'failed';
+      const reason = status.error ? `\n${describeError(status.error, t)}` : '';
+      return (
+        <button
+          type="button"
+          className="status-item status-button warn"
+          data-tip={
+            (failed
+              ? t('editor.lsp.failedTip', { language: name })
+              : t('editor.lsp.restartingTip')) + reason
+          }
+          onClick={() => void backend.lspRestart(tabId, language)}
+          disabled={!failed}
+        >
+          <CircleAlert size={13} />
+          {failed
+            ? t('editor.lsp.failed', { language: name })
+            : t('editor.lsp.restarting', { language: name })}
+        </button>
+      );
+    }
+    default: {
+      const progress = status.progress;
+      const busy = status.state !== 'ready' || !!progress;
+      const label =
+        status.state === 'starting'
+          ? t('editor.lsp.starting', { language: name })
+          : progress
+            ? `${name} · ${progress.message || progress.title}${
+                progress.percentage !== undefined ? ` ${progress.percentage} %` : ''
+              }`
+            : status.state === 'loading'
+              ? t('editor.lsp.loading', { language: name })
+              : status.server
+                ? withFolder(status.server, language)
+                : name;
+      return (
+        <span
+          className="status-item lsp-status"
+          data-state={busy ? 'busy' : 'ready'}
+          data-tip={
+            status.state === 'ready'
+              ? t('editor.lsp.readyTip', { server: status.server })
+              : t('editor.lsp.loadingTip', { server: status.server })
+          }
+        >
+          {busy ? <Loader2 size={13} className="spin" /> : <Sparkles size={13} />}
+          {label}
+        </span>
+      );
+    }
+  }
+});

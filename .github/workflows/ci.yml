@@ -1,0 +1,181 @@
+# Saving Actions minutes (private repository: macOS counts ×10, Windows ×2):
+# - no CI on `main` after a merge: the PR already checked everything (release-please runs);
+# - draft PRs are ignored (CI starts when the PR becomes "Ready for review");
+# - each job runs only if the files it concerns changed (`changes` job);
+# - core under Windows only if `crates/baku-core` (or the dependencies) changed; the .NET
+#   workspace host only if `dotnet/` changed; macOS in a
+#   separate workflow (`ci-macos.yml`, label `ci:macos` or on demand);
+# - a time limit per job, so that a stuck job does not burn hours.
+# From Gitsune ae9906a `.github/workflows/ci.yml`.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    name: Changed files
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
+      rust: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.rust == 'true' }}
+      core: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.core == 'true' }}
+      dotnet: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.dotnet == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            frontend:
+              - 'src/**'
+              - 'public/**'
+              - 'scripts/**'
+              - 'index.html'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'vite.config.ts'
+              - 'tsconfig*.json'
+              - 'eslint.config.js'
+              - '.prettier*'
+              - 'CHANGELOG.md'
+              # Bump of the Bestiaire kit (@bestiaire/log-render).
+              - '.gitmodules'
+              - 'vendor/**'
+              - '.github/workflows/ci.yml'
+            rust:
+              - 'crates/**'
+              - 'src-tauri/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              # Bump of the Bestiaire kit (bestiaire-logparse).
+              - '.gitmodules'
+              - 'vendor/**'
+              - '.github/workflows/ci.yml'
+            core:
+              - 'crates/baku-core/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'rust-toolchain.toml'
+              - '.gitmodules'
+              - 'vendor/**'
+            dotnet:
+              - 'dotnet/**'
+              - '.github/workflows/ci.yml'
+
+  frontend:
+    name: UI (format, lint, types, tests, build)
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Bestiaire kit (private submodule `vendor/bestiaire`, ADR 0004): fine-grained token limited
+      # to the `bestiaire` repository, Contents read-only (secret BESTIAIRE_TOKEN). It cannot read
+      # this repository, so the checkout above keeps GITHUB_TOKEN and only the submodule uses it.
+      - name: Bestiaire kit
+        shell: bash
+        run: |
+          auth="$(printf 'x-access-token:%s' "$BESTIAIRE_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            submodule update --init --depth 1
+        env:
+          BESTIAIRE_TOKEN: ${{ secrets.BESTIAIRE_TOKEN }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  rust:
+    name: Rust core (fmt, clippy, tests)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Bestiaire kit (private submodule `vendor/bestiaire`, ADR 0004): fine-grained token limited
+      # to the `bestiaire` repository, Contents read-only (secret BESTIAIRE_TOKEN). It cannot read
+      # this repository, so the checkout above keeps GITHUB_TOKEN and only the submodule uses it.
+      - name: Bestiaire kit
+        shell: bash
+        run: |
+          auth="$(printf 'x-access-token:%s' "$BESTIAIRE_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            submodule update --init --depth 1
+        env:
+          BESTIAIRE_TOKEN: ${{ secrets.BESTIAIRE_TOKEN }}
+      - name: Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Tauri's `generate_context!` macro needs the UI folder to exist.
+      - run: mkdir -p dist && touch dist/index.html
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  core-windows:
+    name: Core under Windows
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Bestiaire kit (private submodule `vendor/bestiaire`, ADR 0004): fine-grained token limited
+      # to the `bestiaire` repository, Contents read-only (secret BESTIAIRE_TOKEN). It cannot read
+      # this repository, so the checkout above keeps GITHUB_TOKEN and only the submodule uses it.
+      - name: Bestiaire kit
+        shell: bash
+        run: |
+          auth="$(printf 'x-access-token:%s' "$BESTIAIRE_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            submodule update --init --depth 1
+        env:
+          BESTIAIRE_TOKEN: ${{ secrets.BESTIAIRE_TOKEN }}
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p baku-core
+
+  # .NET workspace host (sidecar): build with warnings as errors and xUnit tests, on the oldest
+  # supported SDK (MSBuild 17.8 is the API the host compiles against).
+  dotnet:
+    name: .NET workspace host (tests)
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test dotnet/Baku.sln --configuration Release

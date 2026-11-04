@@ -1,0 +1,536 @@
+/*
+ * Shell: title bar, status bar and start page (components/shell/, components/StartPage.tsx).
+ * Colours: only theme variables (styles/themes.css).
+ */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.shell-body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ── Title bar ───────────────────────────────────────────────────────────── */
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 8px 0 10px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}
+.titlebar-logo {
+  flex: none;
+}
+
+/* ── Main tabs: one per workspace (components/shell/WorkspaceTabs.tsx, ADR 0009) ── */
+
+.ws-tabs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+}
+.ws-tabs-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ws-tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 90px;
+  max-width: 240px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  color: var(--text-muted);
+  cursor: default;
+}
+.ws-tab:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.ws-tab.active {
+  color: var(--text);
+  background: var(--bg);
+  border-color: var(--border);
+}
+/* Accent line on the active tab, as Rider and Gitsune. */
+.ws-tab.active::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 2px;
+  border-radius: 7px 7px 0 0;
+  background: var(--accent);
+}
+.ws-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.ws-tab.dragging {
+  opacity: 0.55;
+}
+.ws-tab.drop-before::after,
+.ws-tab.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--accent);
+}
+.ws-tab.drop-before::after {
+  left: -2px;
+}
+.ws-tab.drop-after::after {
+  right: -2px;
+}
+.ws-tab-icon {
+  flex: none;
+  color: var(--accent);
+}
+.ws-tab-name {
+  flex: 1;
+  min-width: 0;
+}
+.ws-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.ws-tab:hover .ws-tab-close,
+.ws-tab.active .ws-tab-close {
+  opacity: 1;
+}
+.ws-tab-close:hover {
+  background: var(--bg-hover);
+}
+.ws-single {
+  padding: 0 6px;
+  font-weight: 550;
+}
+.ws-tabs-new {
+  flex: none;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-motion='off'] .spin {
+  animation: none;
+}
+
+/* ── Workspace tab without open file (components/shell/WorkspaceHome.tsx) ── */
+
+.ws-home {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 100%;
+  padding: 32px;
+  text-align: center;
+}
+.ws-home h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+.ws-home p {
+  margin: 0;
+}
+.ws-home-keys {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 10px 24px;
+  margin: 28px 0 0;
+  color: var(--text-muted);
+  text-align: right;
+}
+.ws-home-keys dd {
+  margin: 0;
+  text-align: left;
+}
+
+/* ── Status bar ──────────────────────────────────────────────────────────── */
+
+.statusbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--bg-elev);
+  border-top: 1px solid var(--border);
+}
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.status-item.warn {
+  color: var(--warn);
+}
+/* Clickable status items (language server: restart, cancel a download). */
+.status-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 6px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.status-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.status-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.status-button:disabled {
+  cursor: default;
+}
+/* Bell of the notification centre, at the end of the status bar (issue #68). */
+.statusbar .notification-bell {
+  width: 28px;
+  height: 22px;
+}
+.statusbar .notification-badge {
+  top: -2px;
+  right: -1px;
+}
+
+/* ── Start page (centre of the dock while no file is open) ───────────────── */
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  min-height: 100%;
+  padding: 10vh 32px 32px;
+  overflow: auto;
+}
+.start-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.start-hero h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 650;
+}
+.start-hero p {
+  margin: 2px 0 0;
+}
+.start-columns {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(280px, 460px);
+  gap: 48px;
+  width: min(100%, 820px);
+}
+@container (max-width: 640px) {
+  .start-columns {
+    grid-template-columns: 1fr;
+  }
+}
+.start-section h2 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+.start-section p {
+  margin: 8px 0 0;
+}
+.start-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--accent);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.start-action:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.start-action:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.start-action:focus-visible,
+.start-recent-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.start-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.start-recent-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+.start-recent-item:hover {
+  background: var(--bg-hover);
+}
+.start-recent-item .icon-btn {
+  opacity: 0;
+}
+.start-recent-item:hover .icon-btn,
+.start-recent-item .icon-btn:focus-visible {
+  opacity: 1;
+}
+.start-recent-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.start-recent-icon {
+  flex: none;
+  color: var(--accent);
+}
+.start-recent-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.start-recent-name {
+  font-weight: 550;
+}
+.start-recent-path {
+  font-size: 12px;
+}
+.start-recent-date {
+  flex: none;
+  font-size: 12px;
+}
+.start-error {
+  color: var(--error);
+}
+
+/* ── Explorer (components/explorer/ExplorerPanel.tsx) ────────────────────── */
+
+.explorer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.explorer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.explorer-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.explorer-tree:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+.tree-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 8px;
+  white-space: nowrap;
+  cursor: default;
+}
+.tree-row:hover {
+  background: var(--bg-hover);
+}
+.tree-row.selected {
+  background: var(--accent-soft);
+}
+.explorer-tree:focus-visible .tree-row.selected {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.tree-row.ignored .tree-label,
+.tree-row.ignored .tree-icon {
+  opacity: 0.55;
+}
+.tree-row.drop-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.explorer-tree.drop-root {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* Rename in place (components/explorer/RenameInput.tsx); above the next rows for its error. */
+.tree-row.renaming {
+  z-index: 1;
+}
+.tree-rename {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.tree-rename-input {
+  width: 100%;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.tree-rename-input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.tree-rename-error {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  padding: 3px 6px;
+  border: 1px solid var(--error);
+  border-radius: 3px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 12px;
+  white-space: normal;
+}
+.tree-twisty {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  color: var(--text-faint);
+  transition: transform 0.12s var(--ease);
+}
+.tree-twisty.open {
+  transform: rotate(90deg);
+}
+[data-motion='off'] .tree-twisty {
+  transition: none;
+}
+.tree-icon {
+  flex: none;
+}
+.tree-loading {
+  color: var(--text-faint);
+}
+.tree-label.strong {
+  font-weight: 600;
+}
+/* Discreet text after a label: target frameworks of a project, package version, count. */
+.tree-detail {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.explorer-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+/* First start: choice of the keymap (issue #28). */
+.start-keymap {
+  display: flex;
+  gap: 14px;
+  width: min(100%, 820px);
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.start-keymap-icon {
+  flex: none;
+  color: var(--accent);
+}
+.start-keymap h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.start-keymap p {
+  margin: 4px 0 10px;
+}
+.start-keymap-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

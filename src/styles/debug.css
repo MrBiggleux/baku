@@ -1,0 +1,766 @@
+/*
+ * Debugging (issue #42): toolbar of the title bar (components/debug/DebugToolbar.tsx), the
+ * debug panels, the breakpoint editor and the process picker, and the editor's glyph margin
+ * (src/editor/debug.ts: breakpoints, current statement). Theme variables only.
+ */
+
+/* ── Toolbar ──────────────────────────────────────────────────────────────── */
+
+.debug-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 46%;
+  padding: 0 4px;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+.debug-toolbar .select.debug-startup,
+.debug-toolbar .select.debug-profile {
+  width: auto;
+  min-width: 0;
+  max-width: 220px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.debug-toolbar .select.debug-profile {
+  max-width: 130px;
+}
+/* Issue #73: framework, split "Build" button, "Run without debugging". */
+.debug-toolbar .select.debug-framework {
+  width: auto;
+  min-width: 0;
+  max-width: 120px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.split-btn {
+  display: inline-flex;
+  align-items: center;
+}
+.split-btn .split-btn-arrow {
+  width: 18px;
+  margin-left: -4px;
+}
+.debug-toolbar .debug-run:not(:disabled) {
+  color: var(--ok);
+}
+.debug-toolbar .debug-start:not(:disabled) {
+  color: var(--ok);
+}
+.debug-toolbar .debug-stop:not(:disabled) {
+  color: var(--error);
+}
+.debug-toolbar.active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.debug-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  margin-right: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.debug-status-target {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: 600;
+}
+.debug-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.debug-status-stopped {
+  color: var(--warn);
+}
+
+/* ── Panels ───────────────────────────────────────────────────────────────── */
+
+.debug-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: 12.5px;
+}
+.debug-panel-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.debug-panel-toolbar .select.debug-thread {
+  width: auto;
+  min-width: 170px;
+  max-width: 280px;
+  height: 24px;
+  font-size: 12px;
+}
+.debug-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.debug-input {
+  flex: none;
+  height: 26px;
+  margin: 4px 6px;
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.debug-add {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  border-top: 1px solid var(--border);
+}
+.debug-add .debug-input {
+  flex: 1;
+  margin: 4px 0;
+}
+
+/* Trees of values (Variables, Watch). */
+.value-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.value-tree:focus-visible,
+.frame-list:focus-visible,
+.bp-list:focus-visible,
+.console-lines:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.value-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 8px;
+  white-space: nowrap;
+  cursor: default;
+}
+.value-row:hover,
+.frame-row:hover,
+.bp-row:hover {
+  background: var(--bg-hover);
+}
+.value-row.selected,
+.frame-row.selected,
+.bp-row.selected {
+  background: var(--editor-selection);
+}
+.value-chevron {
+  display: inline-flex;
+  flex: none;
+  width: 12px;
+  color: var(--text-faint);
+}
+.value-chevron svg {
+  transition: transform 0.12s;
+}
+.value-chevron svg.open {
+  transform: rotate(90deg);
+}
+.value-name {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--syn-variable);
+}
+.value-row:not(.root) .value-name::after {
+  content: ':';
+  color: var(--text-faint);
+}
+.value-row.root .value-name {
+  color: var(--text);
+  font-weight: 600;
+}
+/* A watch expression and its value. */
+.value-row.root:has(.value-value:not(:empty)) .value-name::after {
+  content: ' =';
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.value-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.value-value.changed {
+  color: var(--error);
+}
+.value-type {
+  flex: none;
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-faint);
+}
+.value-error {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--error);
+  font-family: var(--font-ui);
+}
+.value-remove {
+  flex: none;
+  visibility: hidden;
+}
+.value-row:hover .value-remove,
+.value-row.selected .value-remove {
+  visibility: visible;
+}
+
+/* Call stack. */
+.frame-list,
+.bp-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.frame-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.frame-row.external,
+.frame-row.external-group {
+  color: var(--text-faint);
+}
+.frame-row.external-group {
+  font-style: italic;
+}
+.frame-marker {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+.frame-marker.current {
+  background: var(--warn);
+  clip-path: polygon(0 15%, 55% 15%, 55% 0, 100% 50%, 55% 100%, 55% 85%, 0 85%);
+}
+.frame-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.frame-place {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+/* Breakpoints. */
+.bp-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bp-label {
+  flex: none;
+  font-weight: 500;
+}
+.bp-details {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--syn-string);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+}
+.bp-folder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  text-align: right;
+}
+.bp-function {
+  flex: none;
+  color: var(--error);
+}
+
+/* Debug console. */
+.console-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--editor-bg);
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.console-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 1px 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+.console-input {
+  color: var(--text-muted);
+}
+.console-line.console-input {
+  color: var(--accent);
+}
+.console-result {
+  color: var(--syn-string);
+}
+.console-error {
+  color: var(--error);
+}
+.console-logpoint {
+  color: var(--info);
+}
+.console-info {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ── Glyph margin of the editor, and the panel's own glyphs ───────────────── */
+
+.monaco-editor .bp-glyph,
+.bp-glyph.inline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.bp-glyph.inline {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.bp-glyph::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--error);
+}
+/* "=": a condition or a hit count. */
+.bp-conditional::before {
+  background:
+    linear-gradient(var(--on-error) 0 0) 50% 35% / 6px 1.5px no-repeat,
+    linear-gradient(var(--on-error) 0 0) 50% 65% / 6px 1.5px no-repeat,
+    var(--error);
+}
+.bp-logpoint::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.bp-disabled::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-faint);
+}
+.bp-unverified::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--error);
+}
+.bp-hint::before {
+  opacity: 0.35;
+}
+/* Current statement (top frame) and other frames: an arrow over the breakpoint. */
+.monaco-editor .debug-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.debug-arrow::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background: var(--ok);
+  clip-path: polygon(0 25%, 50% 25%, 50% 0, 100% 50%, 50% 100%, 50% 75%, 0 75%);
+}
+.debug-arrow-top::before {
+  background: var(--warn);
+}
+.monaco-editor .debug-current-line {
+  background: color-mix(in srgb, var(--warn) 20%, transparent);
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+.monaco-editor .debug-frame-line {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+
+/* ── Breakpoint editor ────────────────────────────────────────────────────── */
+
+.breakpoint-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.breakpoint-form .input.code {
+  font-family: var(--font-code);
+}
+.breakpoint-hits {
+  display: flex;
+  gap: 8px;
+}
+.breakpoint-hits .select {
+  flex: 1;
+}
+.breakpoint-hits .input {
+  width: 90px;
+}
+.breakpoint-enabled {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Process picker ───────────────────────────────────────────────────────── */
+
+/* "Attach to a process" (issues #42, #67): a table that fills the dialog, resized or
+   maximised (`--modal-h` of the Modal); the header, sorting and separators of the Error List
+   (output.css), widths in `--proc-*`. */
+.attach-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+}
+.attach-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: calc(var(--modal-h, 620px) - 150px);
+  min-height: 260px;
+}
+.attach-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.attach-filters .input {
+  flex: 1;
+  min-width: 200px;
+}
+.attach-debuggable {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+.attach-grid {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.proc-row {
+  display: grid;
+  grid-template-columns:
+    var(--proc-name, 190px) var(--proc-pid, 64px) minmax(140px, 1fr)
+    var(--proc-user, 110px) var(--proc-kind, 70px) var(--proc-session, 70px);
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+.proc-row > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.proc-scroll .proc-row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  cursor: default;
+}
+.proc-scroll .proc-row:hover {
+  background: var(--bg-hover);
+}
+.proc-scroll .proc-row.selected {
+  background: var(--accent-soft);
+}
+.proc-scroll .proc-row.proc-other {
+  color: var(--text-muted);
+}
+.proc-name {
+  font-weight: 600;
+}
+.proc-number {
+  font-variant-numeric: tabular-nums;
+}
+.proc-command {
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11.5px;
+}
+.attach-count,
+.attach-hint {
+  font-size: 12px;
+}
+
+/* Sessions of a tab in the call stack (compound, js-debug's child sessions; issue #43). */
+.session-row {
+  font-family: var(--font-ui);
+}
+.session-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+.session-row .session-name {
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+.session-row.session-stopped .frame-place {
+  color: var(--warn);
+}
+.session-stop {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+}
+.session-row:hover .session-stop,
+.session-row.selected .session-stop,
+.session-stop:focus-visible {
+  opacity: 1;
+}
+.debug-status-count {
+  color: var(--text-faint);
+}
+
+/* Launch configuration editor. */
+.launch-editor {
+  display: grid;
+  grid-template-columns: minmax(180px, 32%) 1fr;
+  gap: 16px;
+  min-height: 360px;
+}
+.launch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+.launch-list-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.launch-list-head .select.launch-add {
+  width: auto;
+  min-width: 44px;
+}
+.launch-items {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+}
+.launch-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.launch-item:hover {
+  background: var(--bg-hover);
+}
+.launch-item.selected {
+  background: var(--editor-selection);
+}
+.launch-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.launch-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.launch-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.launch-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.launch-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.launch-members {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.launch-members .debug-check {
+  gap: 6px;
+}
+.launch-env {
+  resize: vertical;
+  font-family: var(--font-code);
+}
+.launch-warning {
+  color: var(--warn);
+}
+.launch-detail-foot {
+  display: flex;
+  margin-top: auto;
+  padding-top: 16px;
+}
+.launch-footer-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Exception settings (issue #73) ───────────────────────────────────────── */
+
+.exception-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.exception-settings section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.exception-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.exception-tools .input {
+  width: 100%;
+}
+.exception-tree {
+  max-height: 300px;
+  min-height: 120px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.exception-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 4px;
+  border-radius: 3px;
+}
+.exception-row:hover {
+  background: var(--bg-hover);
+}
+.exception-all {
+  font-weight: 600;
+}
+.exception-type {
+  padding-left: 46px;
+}
+.exception-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+}
+.exception-twisty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.exception-twisty svg {
+  transition: transform 120ms ease;
+}
+.exception-twisty.open svg {
+  transform: rotate(90deg);
+}
+[data-motion='off'] .exception-twisty svg {
+  transition: none;
+}
+.exception-add {
+  display: flex;
+  gap: 6px;
+}
+.exception-add .input {
+  flex: 1;
+}

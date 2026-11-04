@@ -1,0 +1,37 @@
+import type { Messages } from '../../index';
+
+export const output: Messages['output'] = {
+  channel: 'Kanal izlaza',
+  empty: 'Nema izlaza u ovoj kartici.',
+  emptyHint: 'Pokrenite zadatak ili build: njegov izlaz se prikazuje ovde, u bojama.',
+  lines: 'Linije izlaza',
+  filter: 'Filtriraj izlaz',
+  levels: {
+    all: 'Svi nivoi',
+    warn: 'Upozorenja i greške',
+    error: 'Greške',
+  },
+  follow: 'Prati kraj izlaza',
+  paused: 'Pomeranje je pauzirano: ponovo prati',
+  clear: 'Obriši izlaz',
+  copy: 'Kopiraj izlaz',
+  copied: 'Izlaz je kopiran',
+  export: 'Sačuvaj izlaz…',
+  exported: 'Izlaz je sačuvan',
+  closeChannel: 'Zatvori ovaj kanal',
+  stop: 'Zaustavi',
+  runAgain: 'Pokreni ponovo',
+  restart: 'Ponovo pokreni',
+  dropped: 'Uklonjeno je prvih {count} linija (najviše {limit} linija).',
+  noMatch: 'Nijedna linija ne odgovara filteru.',
+  status: {
+    starting: 'pokretanje…',
+    running: 'u toku',
+    succeeded: 'završeno',
+    failed: 'neuspeh (kod {code})',
+    failedNoCode: 'neuspeh',
+    stopped: 'zaustavljeno',
+  },
+  startFailed: 'Nije moguće pokrenuti „{name}”',
+  outside: 'Ova datoteka je van radnog prostora: {path}',
+};

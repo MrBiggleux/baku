@@ -1,0 +1,14 @@
+{
+  "name": "Zdravo",
+  "description": "Primer dodatka: komanda, podešavanje, stavka statusa, izlazni kanal i prikaz.",
+  "command.greet": "Pozdravi",
+  "setting.greeting": "Pozdrav",
+  "setting.greetingDesc": "Reč koju koristi „Pozdravi”.",
+  "output.main": "Pozdravi",
+  "view.greetings": "Pozdravi",
+  "view.empty": "Još nema pozdrava: pokrenite „Zdravo: Pozdravi” iz palete komandi.",
+  "view.detail": "Izgovoreno u {time}.",
+  "status.text": "Zdravo · {count}",
+  "world": "svete",
+  "build": "Kompilacija {target}: {status}."
+}

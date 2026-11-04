@@ -1,0 +1,29 @@
+# Dependencies and builds
+node_modules/
+dist/
+target/
+src-tauri/gen/schemas/
+*.local
+
+# .NET workspace host: build output, and its copy in the app resources (npm run dotnet:build)
+dotnet/**/bin/
+dotnet/**/obj/
+src-tauri/resources/dotnet/*
+!src-tauri/resources/dotnet/README.md
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local logs
+*.log
+
+# Versions prepared for the Bestiaire website (npm run publication)
+publication/
+
+# Screenshot and benchmark scratch output
+test-results/
+bench-results.json

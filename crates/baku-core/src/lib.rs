@@ -1,0 +1,55 @@
+//! Baku engine, independent of Tauri so that it can be tested and benchmarked alone.
+//!
+//! Language-agnostic and performance-sensitive work lives here (workspace, solution parsing,
+//! search, tasks, shell detection); the Tauri layer (`src-tauri`) only exposes it as commands.
+
+// Boards of the Arduino ecosystem: sketches, arduino-cli, serial ports, Verify / Upload (ADR 0019).
+pub mod arduino;
+pub mod browsers;
+pub mod dap;
+// Project dependency diagram: project files read without MSBuild (issue #54).
+pub mod diagrams;
+pub mod dotnet;
+// Entity Framework manager: contexts, model probe, EDMX, migrations (ADR 0018).
+pub mod ef;
+pub mod error;
+// Exclusions and formatters chosen by the user (issue #72).
+pub mod exclusions;
+pub mod file_index;
+pub mod files;
+pub mod formatters;
+pub mod fuzzy;
+// Git state for the editor: status, gutter, blame, branch; Gitsune hand-off (issue #75).
+pub mod git;
+// Structured logs: Output channels and log files read by the kit (issue #57).
+pub mod logs;
+pub mod logs_dotnet;
+pub mod logs_ingest;
+pub mod logs_view;
+// Loginu, the log viewer of the suite, when installed ("Open in Loginu", issue #57).
+pub mod loginu;
+pub mod lsp;
+// File nesting of the explorer: `DependentUpon` and `.filenesting.json` (issue #61).
+pub mod nesting;
+pub mod node;
+// Plugins: manifests, permissions, registry, native sides, services (ADR 0010, issue #53).
+pub mod plugins;
+pub mod process;
+pub mod replace;
+pub mod search;
+// Environment of the login shell for an app started from the Finder / Dock (macOS, Linux).
+pub mod shell_env;
+pub mod shells;
+// Original sources of decompiled documents, downloaded by SourceLink (issue #78).
+pub mod sourcelink;
+pub mod tasks;
+// Unit tests of the workspace: discovery, run commands, reports (issue #45).
+pub mod testing;
+pub mod tools;
+pub mod watch;
+pub mod workspace;
+
+pub use error::{Error, ErrorCode};
+
+/// Version of the engine, the same as the application.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

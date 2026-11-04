@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Entity Framework probe of Baku (ADR 0018, decision 18): run as
+       `dotnet exec` with the application's deps file and runtime configuration (see
+       Program.cs), the way `dotnet ef` runs `ef.dll`, so the application's own EF
+       assemblies and runtime are used. It references no EF package: the model is read through
+       the public metadata interfaces by reflection, so one build serves EF Core 6 and later and
+       EF6 6.4 and later on .NET 6 and later. Targets the runtime of EF Core 6 (net6.0); the
+       application's runtime configuration decides the runtime it actually runs on. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Baku.EfProbe</AssemblyName>
+    <RootNamespace>Baku.EfProbe</RootNamespace>
+    <UseAppHost>false</UseAppHost>
+    <SelfContained>false</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- net6.0 is out of support: the probe targets it on purpose (EF Core 6 applications). -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Baku.EfProbe.Tests" />
+  </ItemGroup>
+</Project>

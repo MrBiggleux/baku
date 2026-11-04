@@ -1,0 +1,89 @@
+  <!-- D. Case-sensitive file systems (Linux): a Compile or EmbeddedResource item whose file
+       differs only by case (`HomeFilter.cs` for `HomeFIlter.cs` on disk) is harmless on Windows;
+       it is replaced here by the file found, with a warning. -->
+  <UsingTask TaskName="BakuFixCase" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+public class BakuFixCase : Task
+{
+    public ITaskItem[] Items { get; set; }
+    [Output] public ITaskItem[] Missing { get; set; }
+    [Output] public ITaskItem[] Found { get; set; }
+
+    // The path with each missing part replaced by the entry of its folder that differs only by case.
+    static string Find(string full)
+    {
+        var root = Path.GetPathRoot(full);
+        var current = root;
+        foreach (var part in full.Substring(root.Length).Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = Path.Combine(current, part);
+            if (!File.Exists(next) && !Directory.Exists(next))
+            {
+                if (!Directory.Exists(current)) return null;
+                next = Directory.EnumerateFileSystemEntries(current)
+                    .FirstOrDefault(e => string.Equals(Path.GetFileName(e), part, StringComparison.OrdinalIgnoreCase));
+                if (next == null) return null;
+            }
+            current = next;
+        }
+        return File.Exists(current) ? current : null;
+    }
+
+    public override bool Execute()
+    {
+        var missing = new List<ITaskItem>();
+        var found = new List<ITaskItem>();
+        foreach (var item in Items ?? new ITaskItem[0])
+        {
+            var full = item.GetMetadata("FullPath");
+            if (File.Exists(full)) continue;
+            var match = Find(full);
+            if (match == null) continue;
+            Log.LogWarning(null, "BAKU004", null, match, 0, 0, 0, 0,
+                "The project names '{0}' but the file on disk is '{1}': the case differs (harmless on Windows); the file found is compiled.",
+                item.ItemSpec, Path.GetFileName(match));
+            missing.Add(item);
+            var copy = new TaskItem(item);
+            copy.ItemSpec = match;
+            found.Add(copy);
+        }
+        Missing = missing.ToArray();
+        Found = found.ToArray();
+        return true;
+    }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="BakuFixCompileCase" BeforeTargets="CoreCompile" Condition="'$(UsingMicrosoftNETSdk)' != 'true'">
+    <BakuFixCase Items="@(Compile)">
+      <Output TaskParameter="Missing" ItemName="_BakuCaseMissing" />
+      <Output TaskParameter="Found" ItemName="_BakuCaseFound" />
+    </BakuFixCase>
+    <ItemGroup>
+      <Compile Remove="@(_BakuCaseMissing)" />
+      <Compile Include="@(_BakuCaseFound)" />
+      <_BakuCaseMissing Remove="@(_BakuCaseMissing)" />
+      <_BakuCaseFound Remove="@(_BakuCaseFound)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="BakuFixResourceCase" BeforeTargets="PrepareResourceNames" Condition="'$(UsingMicrosoftNETSdk)' != 'true'">
+    <BakuFixCase Items="@(EmbeddedResource)">
+      <Output TaskParameter="Missing" ItemName="_BakuCaseMissing" />
+      <Output TaskParameter="Found" ItemName="_BakuCaseFound" />
+    </BakuFixCase>
+    <ItemGroup>
+      <EmbeddedResource Remove="@(_BakuCaseMissing)" />
+      <EmbeddedResource Include="@(_BakuCaseFound)" />
+      <_BakuCaseMissing Remove="@(_BakuCaseMissing)" />
+      <_BakuCaseFound Remove="@(_BakuCaseFound)" />
+    </ItemGroup>
+  </Target>

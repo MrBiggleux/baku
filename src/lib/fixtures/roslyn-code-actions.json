@@ -1,0 +1,419 @@
+{
+  "quickFixes": [
+    {
+      "title": "using System.Text;",
+      "kind": "quickfix",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 10,
+              "character": 21
+            },
+            "end": {
+              "line": 10,
+              "character": 34
+            }
+          },
+          "severity": 1,
+          "code": "CS0246",
+          "codeDescription": {
+            "href": "https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&k=k(CS0246)"
+          },
+          "message": "The type or namespace name 'StringBuilder' could not be found (are you missing a using directive or an assembly reference?)",
+          "tags": [2147483642, 2147483645]
+        }
+      ],
+      "data": {
+        "UniqueIdentifier": "using System.Text;",
+        "CustomTags": ["a83ad5a7-887e-4edc-bb45-c6eecd43d503", "AddImport"],
+        "Range": {
+          "start": {
+            "line": 10,
+            "character": 25
+          },
+          "end": {
+            "line": 10,
+            "character": 25
+          }
+        },
+        "TextDocument": {
+          "uri": "file:///w/Hello/Program.cs",
+          "path": "Hello/Program.cs"
+        },
+        "CodeActionPath": ["using System.Text;"],
+        "NestedCodeActions": []
+      }
+    },
+    {
+      "title": "System.Text.StringBuilder",
+      "kind": "quickfix",
+      "diagnostics": [
+        {
+          "range": {
+            "start": {
+              "line": 10,
+              "character": 21
+            },
+            "end": {
+              "line": 10,
+              "character": 34
+            }
+          },
+          "severity": 1,
+          "code": "CS0246",
+          "codeDescription": {
+            "href": "https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&k=k(CS0246)"
+          },
+          "message": "The type or namespace name 'StringBuilder' could not be found (are you missing a using directive or an assembly reference?)",
+          "tags": [2147483642, 2147483645]
+        }
+      ],
+      "data": {
+        "UniqueIdentifier": "System.Text.StringBuilder",
+        "CustomTags": ["FullyQualify"],
+        "Range": {
+          "start": {
+            "line": 10,
+            "character": 25
+          },
+          "end": {
+            "line": 10,
+            "character": 25
+          }
+        },
+        "TextDocument": {
+          "uri": "file:///w/Hello/Program.cs",
+          "path": "Hello/Program.cs"
+        },
+        "CodeActionPath": ["System.Text.StringBuilder"],
+        "NestedCodeActions": []
+      }
+    }
+  ],
+  "resolved": {
+    "title": "using System.Text;",
+    "kind": "quickfix",
+    "diagnostics": [
+      {
+        "range": {
+          "start": {
+            "line": 10,
+            "character": 21
+          },
+          "end": {
+            "line": 10,
+            "character": 34
+          }
+        },
+        "severity": 1,
+        "code": "CS0246",
+        "codeDescription": {
+          "href": "https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&k=k(CS0246)"
+        },
+        "message": "The type or namespace name 'StringBuilder' could not be found (are you missing a using directive or an assembly reference?)",
+        "tags": [2147483642, 2147483645]
+      }
+    ],
+    "edit": {
+      "documentChanges": [
+        {
+          "textDocument": {
+            "version": null,
+            "uri": "file:///w/Hello/Program.cs",
+            "path": "Hello/Program.cs"
+          },
+          "edits": [
+            {
+              "range": {
+                "start": {
+                  "line": 2,
+                  "character": 0
+                },
+                "end": {
+                  "line": 2,
+                  "character": 0
+                }
+              },
+              "newText": "using System.Text;\n\n"
+            }
+          ]
+        }
+      ]
+    },
+    "data": {
+      "UniqueIdentifier": "using System.Text;",
+      "CustomTags": ["a83ad5a7-887e-4edc-bb45-c6eecd43d503", "AddImport"],
+      "Range": {
+        "start": {
+          "line": 10,
+          "character": 25
+        },
+        "end": {
+          "line": 10,
+          "character": 25
+        }
+      },
+      "TextDocument": {
+        "uri": "file:///w/Hello/Program.cs",
+        "path": "Hello/Program.cs"
+      },
+      "CodeActionPath": ["using System.Text;"],
+      "NestedCodeActions": []
+    }
+  },
+  "refactors": [
+    {
+      "title": "Introduce local",
+      "kind": "refactor",
+      "command": {
+        "title": "Introduce local",
+        "command": "roslyn.client.nestedCodeAction",
+        "arguments": [
+          {
+            "UniqueIdentifier": "Introduce local",
+            "CustomTags": ["Introduce Variable Code Action Provider"],
+            "Range": {
+              "start": {
+                "line": 8,
+                "character": 26
+              },
+              "end": {
+                "line": 8,
+                "character": 34
+              }
+            },
+            "TextDocument": {
+              "uri": "file:///w/Hello/Program.cs",
+              "path": "Hello/Program.cs"
+            },
+            "CodeActionPath": ["Introduce local"],
+            "NestedCodeActions": [
+              {
+                "title": "Introduce local for 'Answer()'",
+                "kind": "refactor",
+                "data": {
+                  "UniqueIdentifier": "Introduce local for 'Answer()'",
+                  "CustomTags": [],
+                  "Range": {
+                    "start": {
+                      "line": 8,
+                      "character": 26
+                    },
+                    "end": {
+                      "line": 8,
+                      "character": 34
+                    }
+                  },
+                  "TextDocument": {
+                    "uri": "file:///w/Hello/Program.cs",
+                    "path": "Hello/Program.cs"
+                  },
+                  "CodeActionPath": ["Introduce local", "Introduce local for 'Answer()'"]
+                }
+              },
+              {
+                "title": "Introduce local for all occurrences of 'Answer()'",
+                "kind": "refactor",
+                "data": {
+                  "UniqueIdentifier": "Introduce local for all occurrences of 'Answer()'",
+                  "CustomTags": [],
+                  "Range": {
+                    "start": {
+                      "line": 8,
+                      "character": 26
+                    },
+                    "end": {
+                      "line": 8,
+                      "character": 34
+                    }
+                  },
+                  "TextDocument": {
+                    "uri": "file:///w/Hello/Program.cs",
+                    "path": "Hello/Program.cs"
+                  },
+                  "CodeActionPath": [
+                    "Introduce local",
+                    "Introduce local for all occurrences of 'Answer()'"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "data": {
+        "UniqueIdentifier": "Introduce local",
+        "CustomTags": ["Introduce Variable Code Action Provider"],
+        "Range": {
+          "start": {
+            "line": 8,
+            "character": 26
+          },
+          "end": {
+            "line": 8,
+            "character": 34
+          }
+        },
+        "TextDocument": {
+          "uri": "file:///w/Hello/Program.cs",
+          "path": "Hello/Program.cs"
+        },
+        "CodeActionPath": ["Introduce local"],
+        "NestedCodeActions": [
+          {
+            "title": "Introduce local for 'Answer()'",
+            "kind": "refactor",
+            "data": {
+              "UniqueIdentifier": "Introduce local for 'Answer()'",
+              "CustomTags": [],
+              "Range": {
+                "start": {
+                  "line": 8,
+                  "character": 26
+                },
+                "end": {
+                  "line": 8,
+                  "character": 34
+                }
+              },
+              "TextDocument": {
+                "uri": "file:///w/Hello/Program.cs",
+                "path": "Hello/Program.cs"
+              },
+              "CodeActionPath": ["Introduce local", "Introduce local for 'Answer()'"]
+            }
+          },
+          {
+            "title": "Introduce local for all occurrences of 'Answer()'",
+            "kind": "refactor",
+            "data": {
+              "UniqueIdentifier": "Introduce local for all occurrences of 'Answer()'",
+              "CustomTags": [],
+              "Range": {
+                "start": {
+                  "line": 8,
+                  "character": 26
+                },
+                "end": {
+                  "line": 8,
+                  "character": 34
+                }
+              },
+              "TextDocument": {
+                "uri": "file:///w/Hello/Program.cs",
+                "path": "Hello/Program.cs"
+              },
+              "CodeActionPath": [
+                "Introduce local",
+                "Introduce local for all occurrences of 'Answer()'"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "title": "Extract method",
+      "kind": "refactor.extract",
+      "data": {
+        "UniqueIdentifier": "Extract method",
+        "CustomTags": ["Extract Method Code Action Provider"],
+        "Range": {
+          "start": {
+            "line": 8,
+            "character": 26
+          },
+          "end": {
+            "line": 8,
+            "character": 34
+          }
+        },
+        "TextDocument": {
+          "uri": "file:///w/Hello/Program.cs",
+          "path": "Hello/Program.cs"
+        },
+        "CodeActionPath": ["Extract method"],
+        "NestedCodeActions": []
+      }
+    }
+  ],
+  "fixAll": [
+    {
+      "title": "Remove unnecessary usings",
+      "kind": "quickfix",
+      "diagnostics": [],
+      "data": {
+        "UniqueIdentifier": "Remove unnecessary usings",
+        "CustomTags": ["RemoveUnnecessaryImports"],
+        "Range": {
+          "start": {
+            "line": 0,
+            "character": 6
+          },
+          "end": {
+            "line": 0,
+            "character": 6
+          }
+        },
+        "TextDocument": {
+          "uri": "file:///w/Hello/Program.cs",
+          "path": "Hello/Program.cs"
+        },
+        "CodeActionPath": ["Remove unnecessary usings"],
+        "NestedCodeActions": []
+      }
+    },
+    {
+      "title": "Fix All: Remove unnecessary usings",
+      "kind": "quickfix",
+      "diagnostics": [],
+      "command": {
+        "title": "Fix All: Remove unnecessary usings",
+        "command": "roslyn.client.fixAllCodeAction",
+        "arguments": [
+          {
+            "UniqueIdentifier": "Fix All: Remove unnecessary usings",
+            "CustomTags": ["RemoveUnnecessaryImports"],
+            "Range": {
+              "start": {
+                "line": 0,
+                "character": 6
+              },
+              "end": {
+                "line": 0,
+                "character": 6
+              }
+            },
+            "TextDocument": {
+              "uri": "file:///w/Hello/Program.cs",
+              "path": "Hello/Program.cs"
+            },
+            "CodeActionPath": ["Remove unnecessary usings"],
+            "FixAllFlavors": ["Document", "Project", "Solution"]
+          }
+        ]
+      },
+      "data": {
+        "UniqueIdentifier": "Fix All: Remove unnecessary usings",
+        "CustomTags": ["RemoveUnnecessaryImports"],
+        "Range": {
+          "start": {
+            "line": 0,
+            "character": 6
+          },
+          "end": {
+            "line": 0,
+            "character": 6
+          }
+        },
+        "TextDocument": {
+          "uri": "file:///w/Hello/Program.cs",
+          "path": "Hello/Program.cs"
+        },
+        "CodeActionPath": ["Remove unnecessary usings"],
+        "FixAllFlavors": ["Document", "Project", "Solution"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "format": 1,
+  "id": "csharp.strategy",
+  "language": "csharp",
+  "category": "behavioural",
+  "title": {
+    "en": "Strategy (with a resolver)",
+    "fr": "Stratégie (avec un résolveur)",
+    "sr": "Strategija (sa razrešivačem)"
+  },
+  "description": {
+    "en": "Interchangeable algorithms behind one interface, picked at run time by key through a resolver.",
+    "fr": "Des algorithmes interchangeables derrière une interface, choisis à l’exécution par clé grâce à un résolveur.",
+    "sr": "Zamenljivi algoritmi iza jednog interfejsa, birani u toku izvršavanja po ključu preko razrešivača."
+  },
+  "keywords": "strategy policy algorithm resolver dependency injection",
+  "diagram": "classDiagram\n  class I{{name}}Strategy {\n    <<interface>>\n    +string Key\n    +ExecuteAsync(CancellationToken token) Task\n  }\n  class {{name}}StrategyResolver {\n    +Resolve(string key) I{{name}}Strategy\n  }\n  {{name}}StrategyResolver o-- I{{name}}Strategy\n{{#each strategies}}\n  I{{name}}Strategy <|.. {{this}}{{name}}Strategy\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Name",
+        "fr": "Nom",
+        "sr": "Naziv"
+      },
+      "default": "Payment"
+    },
+    {
+      "id": "strategies",
+      "type": "list",
+      "title": {
+        "en": "Strategies",
+        "fr": "Stratégies",
+        "sr": "Strategije"
+      },
+      "default": ["Card", "PayPal", "BankTransfer"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{name}}Strategy.cs",
+      "template": "IStrategy.cs.tpl"
+    },
+    {
+      "path": "{{item}}{{name}}Strategy.cs",
+      "template": "Strategy.cs.tpl",
+      "each": "strategies"
+    },
+    {
+      "path": "{{name}}StrategyResolver.cs",
+      "template": "Resolver.cs.tpl"
+    }
+  ],
+  "registration": {
+    "lines": [
+      "{{#each strategies}}{{services}}.AddScoped<I{{name}}Strategy, {{this}}{{name}}Strategy>();\n{{/each}}",
+      "{{services}}.AddScoped<{{name}}StrategyResolver>();"
+    ],
+    "usings": ["{{namespace}}"]
+  }
+}

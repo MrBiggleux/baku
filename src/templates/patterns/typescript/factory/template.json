@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "typescript.factory",
+  "language": "typescript",
+  "category": "creational",
+  "title": {
+    "en": "Factory",
+    "fr": "Fabrique",
+    "sr": "Fabrika"
+  },
+  "description": {
+    "en": "Creates the right implementation of an interface from a kind, in one place.",
+    "fr": "Crée la bonne implémentation d’une interface selon une sorte, à un seul endroit.",
+    "sr": "Pravi pravu implementaciju interfejsa prema vrsti, na jednom mestu."
+  },
+  "keywords": "factory creation kind constructor map",
+  "diagram": "classDiagram\n  class {{name}} {\n    <<interface>>\n    +send(message string) void\n  }\n  class {{name}}Factory {\n    +create(kind) {{name}}\n  }\n{{#each kinds}}\n  {{name}} <|.. {{this}}{{name}}\n  {{name}}Factory ..> {{this}}{{name}} : creates\n{{/each}}",
+  "parameters": [
+    {
+      "id": "name",
+      "type": "identifier",
+      "title": {
+        "en": "Product",
+        "fr": "Produit",
+        "sr": "Proizvod"
+      },
+      "default": "Notifier"
+    },
+    {
+      "id": "kinds",
+      "type": "list",
+      "title": {
+        "en": "Kinds",
+        "fr": "Sortes",
+        "sr": "Vrste"
+      },
+      "default": ["Email", "Sms", "Push"],
+      "min": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "{{name|kebab}}.ts",
+      "template": "product.ts.tpl"
+    },
+    {
+      "path": "{{item|kebab}}-{{name|kebab}}.ts",
+      "template": "concrete.ts.tpl",
+      "each": "kinds"
+    },
+    {
+      "path": "{{name|kebab}}-factory.ts",
+      "template": "factory.ts.tpl"
+    }
+  ]
+}

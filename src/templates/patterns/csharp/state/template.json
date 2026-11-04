@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "csharp.state",
+  "language": "csharp",
+  "category": "behavioural",
+  "title": {
+    "en": "State",
+    "fr": "État",
+    "sr": "Stanje"
+  },
+  "description": {
+    "en": "An object changes its behaviour with its state; each state is a class that knows the next one.",
+    "fr": "Un objet change de comportement selon son état ; chaque état est une classe qui connaît le suivant.",
+    "sr": "Objekat menja ponašanje prema stanju; svako stanje je klasa koja zna sledeće."
+  },
+  "keywords": "state machine transition workflow status",
+  "diagram": "stateDiagram-v2\n  [*] --> {{states|first}}\n{{#each states}}\n{{#if @next}}\n  {{this}} --> {{@next}} : Next()\n{{else}}\n  {{this}} --> [*]\n{{/if}}\n{{/each}}",
+  "parameters": [
+    {
+      "id": "context",
+      "type": "identifier",
+      "title": {
+        "en": "Context",
+        "fr": "Contexte",
+        "sr": "Kontekst"
+      },
+      "default": "Order"
+    },
+    {
+      "id": "states",
+      "type": "list",
+      "title": {
+        "en": "States, in order",
+        "fr": "États, dans l’ordre",
+        "sr": "Stanja, po redu"
+      },
+      "default": ["Draft", "Submitted", "Shipped"],
+      "min": 2
+    }
+  ],
+  "files": [
+    {
+      "path": "I{{context}}State.cs",
+      "template": "IState.cs.tpl"
+    },
+    {
+      "path": "{{context}}.cs",
+      "template": "Context.cs.tpl"
+    },
+    {
+      "path": "{{item}}State.cs",
+      "template": "State.cs.tpl",
+      "each": "states"
+    }
+  ]
+}

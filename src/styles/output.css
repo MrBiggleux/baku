@@ -1,0 +1,526 @@
+/*
+ * Output panel (components/output/), Tasks panel (components/tasks/) and Error List
+ * (components/build/). The lines of the output are styled by `log-render.css` of the Bestiaire
+ * kit (theme variables only: `--text`, `--error`, `--warn`, `--ansi-*`…); here only the frame.
+ */
+
+.output-panel,
+.tasks-panel,
+.error-list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.output-toolbar,
+.tasks-toolbar,
+.error-list-toolbar {
+  display: flex;
+  /* A narrow panel (docked on a side) wraps its tools instead of hiding them. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.output-toolbar .select.output-channel {
+  width: auto;
+  min-width: 180px;
+  max-width: 320px;
+}
+.output-toolbar .select.output-level {
+  width: auto;
+  min-width: 150px;
+}
+.output-toolbar .output-filter,
+.error-list-toolbar .error-list-filter {
+  flex: 0 1 180px;
+  width: 180px;
+  min-width: 90px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.output-body {
+  flex: 1;
+  min-height: 0;
+  background: var(--editor-bg);
+  /* `--font-log` and `--log-size` of log-render.css: the code font of the appearance. */
+  --font-log: var(--font-code);
+  --log-size: 12px;
+}
+.output-notice {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+.output-notice.error {
+  color: var(--error);
+}
+.output-body > .output-notice {
+  border: 0;
+}
+
+.run-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.run-status.ok {
+  color: var(--ok);
+}
+.run-status.error {
+  color: var(--error);
+}
+
+.tasks-summary {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ── Tasks ───────────────────────────────────────────────────────────────── */
+
+.tasks-list {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0 8px;
+  overflow: auto;
+}
+.tasks-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.tasks-group-head .faint {
+  font-weight: 400;
+}
+.tasks-badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.task-row {
+  display: grid;
+  grid-template-columns: 16px minmax(120px, max-content) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px 0 24px;
+  font-size: 12.5px;
+}
+.task-row:hover,
+.task-row:focus-within {
+  background: var(--bg-hover);
+}
+.task-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.task-name {
+  font-weight: 500;
+}
+.task-command {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+.task-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.task-state.running {
+  color: var(--accent);
+}
+.task-state.succeeded {
+  color: var(--ok);
+}
+.task-state.failed {
+  color: var(--error);
+}
+.task-actions {
+  display: flex;
+  gap: 2px;
+}
+.task-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  opacity: 0.5;
+}
+.task-dot.running {
+  background: var(--accent);
+  opacity: 1;
+}
+.task-dot.succeeded {
+  background: var(--ok);
+  opacity: 1;
+}
+.task-dot.failed {
+  background: var(--error);
+  opacity: 1;
+}
+
+.task-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.task-editor .field {
+  gap: 4px;
+}
+.task-editor .row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.task-editor .textarea {
+  min-height: 72px;
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.task-editor-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 12px;
+}
+
+/* ── Error List ──────────────────────────────────────────────────────────── */
+
+.error-toggle {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.error-toggle:hover {
+  background: var(--bg-hover);
+}
+.error-toggle[aria-pressed='true'] {
+  border-color: var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+.error-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.sev-error {
+  color: var(--error);
+}
+.sev-warning {
+  color: var(--warn);
+}
+.sev-message {
+  color: var(--info);
+}
+
+.error-grid {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 12.5px;
+}
+.error-grid-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.error-grid-scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.error-row {
+  display: grid;
+  /* Widths of the sized columns from the settings (`--err-*` on `.error-grid`, issue #40). */
+  grid-template-columns:
+    32px var(--err-code, 78px) minmax(120px, 1fr) var(--err-project, 170px)
+    var(--err-file, 200px) var(--err-line, 52px);
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+.error-head {
+  height: 26px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.error-head-cell {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+.error-head-cell.error-line {
+  justify-content: flex-end;
+}
+/* Sort button: the whole header cell, as in Visual Studio. */
+.error-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.error-head-cell:not(.error-line) .error-sort {
+  flex: 1;
+}
+.error-sort:hover,
+.error-sort.active {
+  color: var(--text);
+}
+.error-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.error-sort-arrow {
+  flex: none;
+  color: var(--accent);
+}
+.error-list-toolbar .select.error-list-group {
+  width: auto;
+  min-width: 150px;
+  height: 24px;
+  font-size: 12px;
+}
+
+/* Column separators (components/ColumnResizer.tsx): in the 8 px gap between two headers. */
+.col-resizer {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  z-index: 2;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.col-resizer.right {
+  right: -8px;
+}
+.col-resizer.left {
+  left: -8px;
+}
+.col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.col-resizer:hover::after,
+.col-resizer.active::after,
+.col-resizer:focus-visible::after {
+  background: var(--accent);
+}
+.col-resizer:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+  border-radius: var(--radius-sm);
+}
+body.col-resizing,
+body.col-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+.error-grid-scroll .error-row {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  cursor: default;
+}
+.error-grid-scroll .error-row:hover {
+  background: var(--bg-hover);
+}
+.error-grid-scroll .error-row.selected {
+  background: var(--accent-soft);
+}
+.error-row > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.error-grid-scroll .error-group {
+  display: flex;
+  background: var(--bg-elev);
+  font-weight: 600;
+}
+.error-grid-scroll .error-group.selected {
+  background: var(--accent-soft);
+}
+.error-row > .error-group-cell {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.error-group-label {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.error-group-count,
+.error-group-hint {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.error-group-hint {
+  min-width: 0;
+  font-size: 11.5px;
+}
+.error-group-summary {
+  display: inline-flex;
+  gap: 8px;
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.error-group-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+/* Diagnostics of a group: a guide on the left, under the chevron. */
+.error-grid-scroll .error-row.grouped {
+  box-shadow: inset 16px 0 0 -14px var(--border-strong);
+}
+.error-code {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+}
+.error-file,
+.error-project,
+.error-line {
+  color: var(--text-muted);
+}
+.error-line {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.error-list-result {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ── Status bar: build configuration and state ───────────────────────────── */
+
+.status-config.select {
+  width: auto;
+  height: 20px;
+  min-width: 0;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 12px;
+}
+.status-config.select:hover {
+  background: var(--bg-hover);
+}
+button.status-item {
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.status-item:hover {
+  background: var(--bg-hover);
+}
+.status-item.ok {
+  color: var(--ok);
+}
+.status-item.error {
+  color: var(--error);
+}
+/* Compile check of .NET Framework projects (issue #37). */
+.status-item.compile-check {
+  color: var(--accent);
+}
+
+/* ── Explorer: errors and warnings of the last build on a project ────────── */
+
+.tree-badges {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 8px;
+}
+.tree-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.tree-badge.error {
+  color: var(--error);
+}
+.tree-badge.warn {
+  color: var(--warn);
+}
+
+/* Structured view of a channel (issue #57): the log view takes the whole body. */
+.output-body.structured {
+  display: flex;
+  flex-direction: column;
+}
+.output-toolbar .output-structured.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}

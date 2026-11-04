@@ -1,0 +1,54 @@
+[package]
+name = "baku"
+version.workspace = true
+description = "Fast, local-first IDE for .NET and web development"
+authors = ["MrBiggleux"]
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+# staticlib / cdylib are required by Tauri for mobile builds.
+name = "baku_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+baku-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+# Single instance: a second launch (file opened from the OS) goes to the running window.
+tauri-plugin-single-instance = "2"
+# Size, position and state of the window, restored at launch.
+tauri-plugin-window-state = "2"
+# Pseudo-terminals of the integrated terminal (ConPTY on Windows; wezterm, MIT).
+portable-pty = "0.9"
+log = "0.4"
+# Updates from the Bestiaire website (updater.rs): manifest and installer download, versions,
+# SHA-256 digest and minisign signature of the installers.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "http2"] }
+semver = "1"
+sha2 = "0.10"
+base64 = "0.22"
+minisign-verify = "0.2"
+# Jira, Confluence, GitHub and webhooks through the Bestiaire kit (issue #49, connectors/).
+bestiaire-connectors.workspace = true
+bestiaire-net.workspace = true
+bestiaire-secrets.workspace = true
+# Log reception (issue #60): status and stream types of the commands (logs.rs).
+bestiaire-logingest.workspace = true
+# AI chat panel (issue #58, ai.rs): the kit's AI layer.
+bestiaire-ai.workspace = true
+# Coverage of the test runs (issue #77, testing.rs): the report type of the results.
+bestiaire-coverage.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# Local mock HTTP server of the connector tests (connectors/tests.rs).
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }

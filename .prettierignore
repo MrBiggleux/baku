@@ -1,0 +1,12 @@
+dist
+target
+src-tauri/gen
+src-tauri/icons
+node_modules
+package-lock.json
+CHANGELOG.md
+docs/specification.md
+.claude
+vendor
+# Bundles of the built-in plugins (npm run plugins:build)
+src-tauri/resources/plugins/*/main.js

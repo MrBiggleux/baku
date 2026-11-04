@@ -1,0 +1,24 @@
+// From Gitsune ae9906a `src/i18n/languages.ts`; differences: English comments, `LanguageInfo`
+// and `systemLanguage` come from the suite engine (`engine.ts`, from Inkoi).
+import { FR, GB, RS } from 'country-flag-icons/react/3x2';
+import { systemLanguage as pickSystemLanguage, type LanguageInfo } from './engine';
+import type { Messages } from './index';
+import { en } from './locales/en';
+import { fr } from './locales/fr';
+import { sr } from './locales/sr';
+
+/** Languages of the UI (the same as the whole Bestiaire suite). French is the reference. */
+export const LANGUAGES = [
+  { code: 'fr', name: 'Français', locale: 'fr-FR', flag: FR, messages: fr },
+  { code: 'en', name: 'English', locale: 'en-GB', flag: GB, messages: en },
+  { code: 'sr', name: 'Srpski', locale: 'sr-Latn-RS', flag: RS, messages: sr },
+] as const satisfies readonly LanguageInfo<Messages>[];
+
+export type Language = (typeof LANGUAGES)[number]['code'];
+
+/** System language if it is available, otherwise English (Gitsune's rule). */
+export const systemLanguage = (): Language =>
+  pickSystemLanguage(
+    LANGUAGES.map((l) => l.code),
+    'en',
+  );

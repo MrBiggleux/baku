@@ -1,0 +1,143 @@
+/* "Change target framework" window (issue #36). */
+
+.retarget .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: min(520px, calc(var(--modal-h, 640px) - 120px));
+}
+.retarget-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.retarget-top .select {
+  width: 240px;
+  flex: none;
+}
+.retarget-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--warn);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  font-size: 13px;
+}
+.retarget-alert > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.retarget-alert.info {
+  border-left-color: var(--info);
+  background: color-mix(in srgb, var(--info) 10%, transparent);
+}
+.retarget-alert.info > svg {
+  color: var(--info);
+}
+.retarget-alert > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.retarget-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.retarget-check input,
+.retarget-line input {
+  accent-color: var(--accent);
+}
+.retarget-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.retarget-row {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.retarget-row:last-child {
+  border-bottom: none;
+}
+.retarget-row.idle .retarget-name,
+.retarget-row.idle .retarget-frameworks {
+  color: var(--text-muted);
+}
+.retarget-line {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.retarget-name {
+  font-weight: 550;
+}
+.retarget-frameworks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.retarget-frameworks strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+.retarget-file {
+  font-size: 12px;
+}
+.retarget-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 2px 28px;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+.retarget-details li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.retarget-details .warn,
+.retarget-package .warn {
+  color: var(--warn);
+}
+.retarget-details .note svg {
+  color: var(--info);
+}
+.retarget-package .retarget-check {
+  margin-left: auto;
+}
+.retarget-package svg {
+  color: var(--text-faint);
+}
+.retarget-package.problem svg {
+  color: var(--warn);
+}
+.retarget-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+@media (max-width: 760px) {
+  .retarget-line {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}

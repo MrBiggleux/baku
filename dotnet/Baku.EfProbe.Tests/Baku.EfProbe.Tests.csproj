@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the EF probe: models built in memory by EF Core 8 (SQLite provider, no database
+       opened), written by the probe's reflection-based writer. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RollForward>LatestMajor</RollForward>
+    <!-- Test names use underscores; xUnit test classes are public; inline arrays in assertions;
+         entity classes of the test model are public and instantiated by EF. -->
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA1812;CA1002;CA2227</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Baku.EfProbe\Baku.EfProbe.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

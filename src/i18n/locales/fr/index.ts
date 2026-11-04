@@ -1,0 +1,76 @@
+import { ai } from './ai';
+import { boards } from './boards';
+import { build } from './build';
+import { common } from './common';
+import { coverage } from './coverage';
+import { debug } from './debug';
+import { decompiled } from './decompiled';
+import { diagrams } from './diagrams';
+import { dock } from './dock';
+import { dotnet } from './dotnet';
+import { ef } from './ef';
+import { editor } from './editor';
+import { errors } from './errors';
+import { explorer } from './explorer';
+import { git } from './git';
+import { groups } from './groups';
+import { help } from './help';
+import { languages } from './languages';
+import { logs } from './logs';
+import { nuget } from './nuget';
+import { netfx } from './netfx';
+import { outline } from './outline';
+import { output } from './output';
+import { patterns } from './patterns';
+import { plugins } from './plugins';
+import { references } from './references';
+import { resx } from './resx';
+import { retarget } from './retarget';
+import { search } from './search';
+import { settings } from './settings';
+import { shell } from './shell';
+import { tasks } from './tasks';
+import { terminal } from './terminal';
+import { tests } from './tests';
+import { ui } from './ui';
+import { updates } from './updates';
+
+/** Reference of the translations: its type defines the keys (see i18n/index.ts). */
+export const fr = {
+  ai,
+  boards,
+  build,
+  common,
+  coverage,
+  debug,
+  decompiled,
+  diagrams,
+  dock,
+  dotnet,
+  ef,
+  editor,
+  errors,
+  explorer,
+  git,
+  groups,
+  help,
+  languages,
+  logs,
+  nuget,
+  netfx,
+  outline,
+  output,
+  patterns,
+  plugins,
+  references,
+  resx,
+  retarget,
+  search,
+  settings,
+  shell,
+  tasks,
+  terminal,
+  tests,
+  ui,
+  updates,
+};

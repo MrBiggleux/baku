@@ -1,0 +1,5 @@
+<Project>
+  <Target Name="FixtureChained" AfterTargets="Build" Condition="'$(FixtureProps)' == 'yes'">
+    <Message Importance="high" Text="fixture: chained targets of $(MSBuildProjectName)" />
+  </Target>
+</Project>

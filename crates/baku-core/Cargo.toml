@@ -1,0 +1,72 @@
+[package]
+name = "baku-core"
+description = "Baku engine: workspace, solution model, search, tasks (no Tauri, testable alone)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Read-only XML DOM for .slnx and MSBuild project files (MIT / Apache-2.0).
+roxmltree = "0.20"
+# .gitignore-aware directory listing (ripgrep crate, MIT / Unlicense).
+ignore = "0.4"
+# Find in files (ripgrep crates, MIT / Unlicense): regex matcher and line searcher.
+grep-matcher = "0.1.9"
+grep-regex = "0.1.14"
+grep-searcher = "0.1.17"
+log = "0.4"
+# Git state of the workspaces (issue #75): status, lines against HEAD, blame, branch; libgit2
+# built in, no network feature (MIT / Apache-2.0; libgit2: GPL-2.0 with linking exception).
+git2 = { version = "0.21", default-features = false }
+# File watcher of the workspaces (inotify, FSEvents, ReadDirectoryChangesW; CC0-1.0).
+notify = "8"
+# Output of tasks and builds: bytes to entries, ANSI colours, MSBuild / npm / tsc profiles.
+bestiaire-logparse.workspace = true
+# Log sources (issue #60): folders, network streams and listeners (HTTP compatible with Seq, UDP
+# log4j, syslog, OTLP), off by default, on the loopback unless asked.
+bestiaire-logingest.workspace = true
+# Structured logs (issue #57): filters evaluated in parallel, correlation ids in the text
+# (both already pulled by bestiaire-logparse).
+rayon = "1"
+regex = "1"
+# Delete to the system trash from the explorer (Recycle Bin, macOS Trash, freedesktop trash;
+# MIT).
+trash = "5.2"
+# Tools downloaded on first use (tools.rs, ADR 0003): HTTP download (rustls, as the updater),
+# SHA-256 check, zip / nupkg and tar.gz archives (MIT / Apache-2.0).
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots", "http2"] }
+sha2 = "0.10"
+zip = { version = "6", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"
+tar = "0.4"
+# Plugins (ADR 0010): versions and ranges of the manifests, globs of the activation events.
+semver = "1"
+globset = "0.4"
+# Built-in analysis plugins (issue #52): SARIF, CodeQL command lines, SonarQube scanners and Web
+# API from the Bestiaire kit; the HTTP client of the kit is async, run on a small runtime of the
+# plugin services (`plugins::kit`).
+bestiaire-analysis.workspace = true
+bestiaire-net.workspace = true
+# Coverage reports of the test runs (issue #77, ADR 0014): readers, merge, diff coverage, export.
+bestiaire-coverage.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+# Serial ports of the machine (ADR 0019, E-M1: the port selector; E-M2: the serial monitor).
+# MPL-2.0, used unmodified; no `libudev` on Linux (sysfs enumeration, no system dependency).
+serialport = { version = "4.10", default-features = false }
+
+[target.'cfg(unix)'.dependencies]
+# Signals to the process groups, death signal of the children (process/lifetime.rs).
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# Job objects: the process trees never outlive Baku (process/lifetime.rs, issue #59; MIT /
+# Apache-2.0, already pulled by Tauri).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile.workspace = true

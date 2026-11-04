@@ -1,0 +1,377 @@
+/* Properties window of a project (issue #33) and windows of the solution editing (issue #34). */
+
+.project-properties .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: min(560px, calc(var(--modal-h, 640px) - 120px));
+}
+.props-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.props-top .select {
+  min-width: 280px;
+}
+.props-sdk {
+  font-size: 12px;
+}
+.props-note {
+  margin: 0;
+}
+.props-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 4px;
+}
+.props-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 14px;
+}
+.props-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+.props-tab {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.props-tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.props-tab.selected {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.props-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.props-panel {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.props-scope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.props-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.props-label {
+  display: flex;
+  flex-direction: column;
+  padding-top: 5px;
+}
+.props-name {
+  font-size: 11px;
+}
+.props-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.props-control > .input,
+.props-control > .select {
+  width: 100%;
+}
+.props-control > .switch {
+  margin-top: 5px;
+}
+.props-hint {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.props-origin {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding-top: 4px;
+}
+.origin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 200px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.origin-badge {
+  cursor: pointer;
+}
+button.origin-badge:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.origin-badge.import {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.origin-badge.project {
+  color: var(--text);
+}
+.origin-badge.none,
+.origin-badge.sdk {
+  border-style: dashed;
+}
+.origin-badge:focus-visible,
+.props-target:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.props-target {
+  font-size: 11px;
+}
+.props-target.active {
+  color: var(--accent);
+}
+.frameworks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.frameworks-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.framework-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  font-size: 12px;
+}
+.frameworks-add,
+.props-add,
+.add-existing-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.frameworks-add > :first-child {
+  flex: 1;
+}
+.props-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+.props-heading:first-child {
+  margin-top: 0;
+}
+.props-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.props-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.props-list li.ignored {
+  opacity: 0.6;
+}
+.props-list .strong,
+.template-item .strong {
+  font-weight: 600;
+}
+.props-add {
+  margin-bottom: 8px;
+}
+.props-add .select {
+  min-width: 260px;
+}
+
+/* New project: templates on the left, the fields on the right. */
+.new-project {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.new-project-templates,
+.new-project-fields,
+.add-existing {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(440px, 55vh);
+  overflow: auto;
+}
+.template-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.template-group-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 2px 2px 4px;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.template-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.template-item:hover {
+  background: var(--bg-hover);
+}
+.template-item.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.template-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.template-tags {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Template icon (components/dotnet/TemplateIcon.tsx): a tile like the project tiles of
+   scripts/file-icons, coloured by group with the file icon colours, the language in a corner. */
+.template-icon {
+  --tile: var(--ft-grey);
+  position: relative;
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: 3px 4px 3px 0;
+  border-radius: 6px;
+  background: var(--tile);
+  color: var(--bg);
+}
+.template-icon[data-category='web'] {
+  --tile: var(--ft-blue);
+}
+.template-icon[data-category='desktop'] {
+  --tile: var(--ft-cyan);
+}
+.template-icon[data-category='tests'] {
+  --tile: var(--ft-green);
+}
+.template-icon[data-category='libraries'] {
+  --tile: var(--ft-orange);
+}
+.template-icon[data-template-kind='console'] {
+  --tile: var(--ft-yellow);
+}
+.template-icon[data-template-kind='aspire'] {
+  --tile: var(--ft-pink);
+}
+.template-icon[data-template-kind='worker'] {
+  --tile: var(--ft-purple);
+}
+.template-language {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--bg-elev);
+}
+.template-item.selected .template-language {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.link-btn {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link-btn:hover .strong {
+  color: var(--accent);
+}
+.link-btn:focus-visible {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 760px) {
+  .new-project {
+    grid-template-columns: 1fr;
+  }
+}
+/* Link to the solution's retargeting (issue #36). */
+.props-retarget {
+  float: right;
+}
