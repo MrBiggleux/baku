@@ -61,7 +61,16 @@ export interface NugetVersionState {
   vulnerabilities: NugetVulnerability[];
 }
 
-/** Versions of a package (listed, newest first) and the state of the asked versions. */
+/** Latest versions a project framework can use (their dependency groups fit it; a package
+ * without group fits every framework). Both absent when no version fits. */
+export interface NugetFrameworkLatest {
+  targetFramework: string;
+  latestStable?: string;
+  latest?: string;
+}
+
+/** Versions of a package (listed, newest first), the state of the asked versions and, per
+ * asked framework, the latest versions it can use. */
 export interface NugetPackageMetadata {
   id: string;
   versions: string[];
@@ -71,6 +80,8 @@ export interface NugetPackageMetadata {
   states: NugetVersionState[];
   /** `not-found`, or why the sources failed. */
   error?: string;
+  /** Only when the request gave `targetFrameworks`. */
+  frameworks?: NugetFrameworkLatest[];
 }
 
 export interface NugetCompatibility {
@@ -181,7 +192,11 @@ export interface NugetMethods {
     result: NugetSearchResult;
   };
   'nuget/metadata': {
-    params: Feed & { packages: { id: string; versions?: string[] }[] };
+    params: Feed & {
+      packages: { id: string; versions?: string[] }[];
+      /** Frameworks of the projects: the latest version each can use is answered. */
+      targetFrameworks?: string[];
+    };
     result: { packages: NugetPackageMetadata[] };
   };
   'nuget/details': {

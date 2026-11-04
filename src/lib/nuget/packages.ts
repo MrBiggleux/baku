@@ -63,6 +63,39 @@ export function latestOf(meta: NugetPackageMetadata | undefined, prerelease: boo
   return prerelease ? (meta.latest ?? meta.latestStable) : (meta.latestStable ?? meta.latest);
 }
 
+/**
+ * Latest version every given framework can use (the feed answered `frameworks`): the oldest of
+ * the per-framework latest versions, so that a multi-targeted project restores it everywhere.
+ * `latestOf` when the feed did not answer for these frameworks (older host, no framework).
+ */
+export function latestCompatibleOf(
+  meta: NugetPackageMetadata | undefined,
+  prerelease: boolean,
+  frameworks: readonly string[],
+): string | undefined {
+  if (!meta) return undefined;
+  const known = frameworks
+    .map((f) => meta.frameworks?.find((x) => x.targetFramework.toLowerCase() === f.toLowerCase()))
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  if (!known.length || known.length < frameworks.length) return latestOf(meta, prerelease);
+  const candidates = known.map((x) =>
+    prerelease ? (x.latest ?? x.latestStable) : (x.latestStable ?? x.latest),
+  );
+  // One framework without any usable version: nothing to offer.
+  if (candidates.some((v) => !v)) return undefined;
+  return (candidates as string[]).sort(compareVersions)[0];
+}
+
+/** `major`, `minor` or `patch` (SemVer), from an installed version to a newer one. */
+export type UpdateKind = 'major' | 'minor' | 'patch';
+export function updateKind(from: string, to: string): UpdateKind {
+  const a = parse(from).numbers;
+  const b = parse(to).numbers;
+  if ((a[0] ?? 0) !== (b[0] ?? 0)) return 'major';
+  if ((a[1] ?? 0) !== (b[1] ?? 0)) return 'minor';
+  return 'patch';
+}
+
 /** Versions of the picker: newest first, prereleases only when asked (the current one kept). */
 export function pickableVersions(
   meta: NugetPackageMetadata | undefined,
@@ -113,14 +146,23 @@ export function installedRows(
     .sort((a, b) => a.id.localeCompare(b.id, 'en', { sensitivity: 'base' }));
 }
 
-/** What the badges and the Updates tab need about a row. */
+/** What the badges, the Updates tab, the filters and the export need about a row. */
 export interface RowStatus {
+  /** Latest version the projects of the row can use (their frameworks), else the latest. */
   latest?: string;
+  /** Latest version at all, when the projects' frameworks cannot use it. */
+  latestIncompatible?: string;
   /** A use is older than `latest`. */
   outdated: boolean;
+  /** Widest kind of the updates (`major` over `minor` over `patch`), when outdated. */
+  updateKind?: UpdateKind;
   /** Highest severity of the installed versions' known vulnerabilities, -1 for none. */
   severity: number;
   deprecated: boolean;
+  /** An installed version is a prerelease. */
+  prerelease: boolean;
+  /** The feed answered (versions known). */
+  known: boolean;
 }
 
 /** State of an installed version (deprecation, vulnerabilities), when the feed told it. */
@@ -132,29 +174,105 @@ export function stateOf(meta: NugetPackageMetadata | undefined, version: string 
 const worst = (states: (NugetVersionState | undefined)[]) =>
   Math.max(-1, ...states.flatMap((s) => s?.vulnerabilities.map((v) => v.severity) ?? []));
 
+/** Frameworks of the projects using a row (the latest version must fit them all). */
+export function rowFrameworks(row: InstalledRow, projects: readonly NugetProject[]): string[] {
+  const paths = new Set(row.uses.map((u) => u.project));
+  return [...new Set(projects.filter((p) => paths.has(p.path)).flatMap((p) => p.targetFrameworks))];
+}
+
 export function rowStatus(
   row: InstalledRow,
   meta: NugetPackageMetadata | undefined,
   prerelease: boolean,
+  frameworks: readonly string[] = [],
 ): RowStatus {
   // A prerelease installed: its newer prereleases count as updates too.
   const anyPrerelease = row.versions.some(isPrerelease);
-  const latest = latestOf(meta, prerelease || anyPrerelease);
+  const withPrerelease = prerelease || anyPrerelease;
+  const latest = latestCompatibleOf(meta, withPrerelease, frameworks);
+  const overall = latestOf(meta, withPrerelease);
   const states = row.versions.map((v) => stateOf(meta, v));
+  const older = latest ? row.versions.filter((v) => compareVersions(v, latest) < 0) : [];
+  const outdated = !row.implicit && older.length > 0;
+  const kinds = outdated ? older.map((v) => updateKind(v, latest!)) : [];
   return {
     latest,
-    outdated: !row.implicit && !!latest && row.versions.some((v) => compareVersions(v, latest) < 0),
+    latestIncompatible:
+      overall && (!latest || compareVersions(overall, latest) > 0) ? overall : undefined,
+    outdated,
+    updateKind: kinds.includes('major')
+      ? 'major'
+      : kinds.includes('minor')
+        ? 'minor'
+        : kinds.length
+          ? 'patch'
+          : undefined,
     severity: worst(states),
     deprecated: states.some((s) => !!s?.deprecation),
+    prerelease: anyPrerelease,
+    known: !!meta && !meta.error,
   };
 }
 
-/** Rows with an update. */
+/* ── Filters of the installed lists ───────────────────────────────────────────────── */
+
+/** Filters of the Installed, Updates and Consolidate tabs (all off: every row). */
+export interface RowFilters {
+  outdated: boolean;
+  /** Kinds kept among the outdated rows (empty: every kind). */
+  updateKinds: UpdateKind[];
+  vulnerable: boolean;
+  /** Severities kept among the vulnerable rows (empty: every severity). */
+  severities: number[];
+  deprecated: boolean;
+  prerelease: boolean;
+  /** The latest version exists but the projects' frameworks cannot use it. */
+  latestIncompatible: boolean;
+}
+
+export const NO_FILTERS: RowFilters = {
+  outdated: false,
+  updateKinds: [],
+  vulnerable: false,
+  severities: [],
+  deprecated: false,
+  prerelease: false,
+  latestIncompatible: false,
+};
+
+export const activeFilters = (f: RowFilters) =>
+  [f.outdated, f.vulnerable, f.deprecated, f.prerelease, f.latestIncompatible].filter(Boolean)
+    .length;
+
+/** Whether a row's status passes the filters (every active filter must match). */
+export function matchesFilters(status: RowStatus, f: RowFilters): boolean {
+  if (f.outdated) {
+    if (!status.outdated) return false;
+    if (f.updateKinds.length && (!status.updateKind || !f.updateKinds.includes(status.updateKind)))
+      return false;
+  }
+  if (f.vulnerable) {
+    if (status.severity < 0) return false;
+    if (f.severities.length && !f.severities.includes(status.severity)) return false;
+  }
+  if (f.deprecated && !status.deprecated) return false;
+  if (f.prerelease && !status.prerelease) return false;
+  if (f.latestIncompatible && !status.latestIncompatible) return false;
+  return true;
+}
+
+/** Rows with an update their projects can use. */
 export const updatable = (
   rows: readonly InstalledRow[],
   metadata: Readonly<Record<string, NugetPackageMetadata>>,
   prerelease: boolean,
-) => rows.filter((row) => rowStatus(row, metadata[row.id.toLowerCase()], prerelease).outdated);
+  projects: readonly NugetProject[] = [],
+) =>
+  rows.filter(
+    (row) =>
+      rowStatus(row, metadata[row.id.toLowerCase()], prerelease, rowFrameworks(row, projects))
+        .outdated,
+  );
 
 /** Rows installed with different versions across the projects (Consolidate tab). */
 export const toConsolidate = (rows: readonly InstalledRow[]) =>
@@ -166,6 +284,11 @@ export function metadataRequests(projects: readonly NugetProject[]) {
     .filter((row) => !row.implicit)
     .map((row) => ({ id: row.id, versions: row.versions }));
 }
+
+/** Frameworks of every project (the latest usable version is asked for each of them). */
+export const projectFrameworks = (projects: readonly NugetProject[]) => [
+  ...new Set(projects.flatMap((p) => p.targetFrameworks)),
+];
 
 /* ── Operations ─────────────────────────────────────────────────────────────────────── */
 
@@ -209,8 +332,13 @@ export function updateAll(
   prerelease: boolean,
   projects: readonly NugetProject[],
 ): NugetOperation[] {
-  return updatable(rows, metadata, prerelease).flatMap((row) => {
-    const latest = rowStatus(row, metadata[row.id.toLowerCase()], prerelease).latest!;
+  return updatable(rows, metadata, prerelease, projects).flatMap((row) => {
+    const latest = rowStatus(
+      row,
+      metadata[row.id.toLowerCase()],
+      prerelease,
+      rowFrameworks(row, projects),
+    ).latest!;
     return operationsFor('update', row.id, latest, projects, [
       ...new Set(row.uses.map((u) => u.project)),
     ]);

@@ -342,3 +342,133 @@
     border-color: ButtonText;
   }
 }
+
+/* ── Filters of the installed lists ─────────────────────────────────────── */
+
+.nuget-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.nuget-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.nuget-filter:hover {
+  background: var(--bg-hover);
+}
+.nuget-filter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.nuget-filter.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.nuget-filter.sub {
+  padding: 0 8px;
+  font-size: 11px;
+}
+.nuget-filter.sub.active.low {
+  border-color: var(--info);
+}
+.nuget-filter.sub.active.moderate {
+  border-color: var(--warn);
+}
+.nuget-filter.sub.active.high,
+.nuget-filter.sub.active.critical {
+  border-color: var(--error);
+}
+.nuget-filter-count {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 15px;
+}
+.nuget-filter.active .nuget-filter-count {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--text);
+}
+.nuget-subfilters {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 4px;
+  padding-left: 6px;
+  border-left: 2px solid var(--border);
+}
+.nuget-row-incompatible {
+  color: var(--warn);
+}
+.nuget-row-incompatible svg {
+  vertical-align: -2px;
+}
+
+/* ── Export ─────────────────────────────────────────────────────────────── */
+
+.nuget-export .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nuget-export-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+}
+.nuget-export-options .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nuget-export-columns {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.nuget-export-columns legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 0;
+}
+.nuget-export-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 4px 12px;
+  font-size: 12px;
+}
+.nuget-export-column {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.nuget-export-preview {
+  max-height: 200px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 11px;
+  white-space: pre;
+  user-select: text;
+}

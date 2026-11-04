@@ -334,7 +334,7 @@ export const fr: HelpContent = {
       summary:
         'Chercher, installer, mettre à jour, consolider et désinstaller des paquets NuGet dans un ou plusieurs projets, .NET ou .NET Framework.',
       keywords:
-        'nuget paquet package packagereference packages.config directory.packages.props gestion centralisée versionoverride source flux nuget.config restaurer restore mise à jour consolider vulnérabilité obsolète préversion licence dépendances framework compatibilité azure artifacts github packages',
+        'nuget paquet package packagereference packages.config directory.packages.props gestion centralisée versionoverride source flux nuget.config restaurer restore mise à jour consolider vulnérabilité sévérité obsolète préversion licence dépendances framework compatibilité filtre exporter export csv json markdown azure artifacts github packages',
       blocks: [
         {
           type: 'p',
@@ -345,8 +345,10 @@ export const fr: HelpContent = {
           items: [
             '**Parcourir** : recherche sur les sources de `nuget.config` (toutes, ou une seule), préversions comprises si l’interrupteur est activé.',
             '**Installés** : les paquets des projets de la portée, avec leur version ; une pastille signale une mise à jour, une vulnérabilité connue ou un paquet obsolète.',
-            '**Mises à jour** : les paquets qui ont une version plus récente, et **Tout mettre à jour**.',
+            '**Mises à jour** : les paquets qui ont une version plus récente **utilisable par les frameworks de leurs projets** (une version plus récente incompatible est signalée, jamais proposée), et **Tout mettre à jour**.',
             '**Consolider** : un même paquet en plusieurs versions selon les projets ; choisir la version et consolider.',
+            '**Filtres** (Installés, Mises à jour, Consolider) : mise à jour disponible (majeure, mineure, correctif), vulnérables (par sévérité : faible, modérée, élevée, critique), obsolètes, préversions, dernière version incompatible avec les frameworks des projets ; les filtres se cumulent et se combinent au texte de recherche.',
+            '**Exporter…** : la liste affichée (ou tous les paquets installés) en CSV, JSON ou Markdown, une ligne par paquet ou par projet, avec les colonnes choisies : version installée, version disponible compatible avec les frameworks, dernière version, mise à jour, vulnérabilité et sévérité, avis de sécurité, obsolescence et remplacement, préversion, format de projet, fichier, source.',
           ],
         },
         {

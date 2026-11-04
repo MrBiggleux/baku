@@ -66,10 +66,13 @@ internal sealed record SearchResult(IReadOnlyList<SearchPackage> Packages, bool 
 
 internal sealed record MetadataRequest(string Id, IReadOnlyList<string>? Versions = null);
 
+/// <param name="TargetFrameworks">Frameworks of the projects (<c>net8.0</c>, <c>net472</c>…): the
+/// latest version each one can use is answered (<see cref="FrameworkLatest"/>).</param>
 internal sealed record MetadataParams(
     string Root,
     IReadOnlyList<MetadataRequest> Packages,
-    IReadOnlyList<string>? Sources = null) : FeedParams(Root, Sources);
+    IReadOnlyList<string>? Sources = null,
+    IReadOnlyList<string>? TargetFrameworks = null) : FeedParams(Root, Sources);
 
 internal sealed record Vulnerability(int Severity, string? AdvisoryUrl);
 
@@ -78,7 +81,12 @@ internal sealed record Deprecation(IReadOnlyList<string> Reasons, string? Messag
 /// <summary>Deprecation and vulnerabilities of one version.</summary>
 internal sealed record VersionState(string Version, Deprecation? Deprecation, IReadOnlyList<Vulnerability> Vulnerabilities);
 
-/// <summary>Versions of a package (newest first, listed only) and the state of the asked ones.</summary>
+/// <summary>Latest versions a project framework can use: those whose dependency groups fit it
+/// (a package without group fits every framework). Absent when none fits.</summary>
+internal sealed record FrameworkLatest(string TargetFramework, string? LatestStable, string? Latest);
+
+/// <summary>Versions of a package (newest first, listed only), the state of the asked ones and,
+/// per asked framework, the latest versions it can use.</summary>
 internal sealed record PackageMetadata(
     string Id,
     IReadOnlyList<string> Versions,
@@ -86,7 +94,8 @@ internal sealed record PackageMetadata(
     string? Latest,
     string? Source,
     IReadOnlyList<VersionState> States,
-    string? Error = null);
+    string? Error = null,
+    IReadOnlyList<FrameworkLatest>? Frameworks = null);
 
 internal sealed record MetadataResult(IReadOnlyList<PackageMetadata> Packages);
 

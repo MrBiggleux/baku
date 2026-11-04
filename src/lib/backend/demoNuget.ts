@@ -41,6 +41,9 @@ interface DemoPackage {
   source?: string;
   /** Dependencies by target framework: `[id, range]`. */
   dependencies?: Record<string, [string, string][]>;
+  /** Frameworks of some versions when they differ from `dependencies` (dropped or added
+   * frameworks): the manager's "latest version incompatible" and compatible updates. */
+  frameworksOf?: Record<string, string[]>;
   vulnerable?: Record<string, NugetVulnerability[]>;
   deprecated?: Record<string, NugetDeprecation>;
 }
@@ -357,6 +360,7 @@ const CATALOGUE: DemoPackage[] = [
     tags: 'contoso reporting pdf internal',
     source: INTERNAL,
     dependencies: { 'net8.0': [], net48: [] },
+    frameworksOf: { '3.1.0': ['net48'], '3.2.0': ['net48'] },
   },
 ];
 
@@ -597,7 +601,21 @@ function edit(root: string, operations: NugetOperation[]): NugetEditResult {
 
 /* ── Metadata and details ─────────────────────────────────────────────── */
 
-function metadata(pkg: DemoPackage, asked: string[] = []): NugetPackageMetadata {
+/** Dependency groups of a version (`frameworksOf` first, else the package's groups). */
+const groupsOf = (pkg: DemoPackage, version: string) =>
+  pkg.frameworksOf?.[version] ?? Object.keys(pkg.dependencies ?? {});
+
+/** A version fits a framework when one of its groups does (none declared: it may fit). */
+const fits = (pkg: DemoPackage, version: string, framework: string) => {
+  const groups = groupsOf(pkg, version);
+  return !groups.length || !!nearest(framework, groups);
+};
+
+function metadata(
+  pkg: DemoPackage,
+  asked: string[] = [],
+  frameworks: string[] = [],
+): NugetPackageMetadata {
   const versions = [...pkg.versions].sort(compare).reverse();
   return {
     id: pkg.id,
@@ -612,11 +630,21 @@ function metadata(pkg: DemoPackage, asked: string[] = []): NugetPackageMetadata 
         deprecation: pkg.deprecated?.[version] ?? pkg.deprecated?.['*'],
         vulnerabilities: pkg.vulnerable?.[version] ?? [],
       })),
+    frameworks: frameworks.length
+      ? frameworks.map((targetFramework) => {
+          const usable = versions.filter((v) => fits(pkg, v, targetFramework));
+          return {
+            targetFramework,
+            latestStable: usable.find((v) => !isPrerelease(v)),
+            latest: usable[0],
+          };
+        })
+      : undefined,
   };
 }
 
 function details(pkg: DemoPackage, version: string, frameworks: string[]): NugetDetails {
-  const groups = Object.keys(pkg.dependencies ?? {});
+  const groups = groupsOf(pkg, version);
   return {
     id: pkg.id,
     version,
@@ -633,9 +661,12 @@ function details(pkg: DemoPackage, version: string, frameworks: string[]): Nuget
     published: `2026-${String(1 + (pkg.versions.indexOf(version) % 10)).padStart(2, '0')}-14`,
     downloads: pkg.downloads,
     tags: pkg.tags,
-    dependencyGroups: Object.entries(pkg.dependencies ?? {}).map(([targetFramework, list]) => ({
+    dependencyGroups: groupsOf(pkg, version).map((targetFramework) => ({
       targetFramework,
-      dependencies: list.map(([id, range]) => ({ id, range })),
+      dependencies: (pkg.dependencies?.[targetFramework] ?? []).map(([id, range]) => ({
+        id,
+        range,
+      })),
     })),
     deprecation: pkg.deprecated?.[version] ?? pkg.deprecated?.['*'],
     vulnerabilities: pkg.vulnerable?.[version] ?? [],
@@ -717,7 +748,7 @@ async function call<M extends NugetMethod>(
         packages: params.packages.map(({ id, versions }) => {
           const pkg = byId.get(id.toLowerCase());
           return pkg
-            ? metadata(pkg, versions)
+            ? metadata(pkg, versions, params.targetFrameworks)
             : { id, versions: [], states: [], error: 'not-found' };
         }),
       } as Result<M>;

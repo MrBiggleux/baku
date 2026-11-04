@@ -342,8 +342,10 @@ export const sr: HelpContent = {
           items: [
             '**Pretraga**: pretraga po izvorima iz `nuget.config` (svim, ili jednom), sa pretpremijernim verzijama kada je prekidač uključen.',
             '**Instalirani**: paketi projekata u opsegu, sa verzijom; oznaka ukazuje na ažuriranje, poznatu ranjivost ili zastareo paket.',
-            '**Ažuriranja**: paketi koji imaju noviju verziju, i **Ažuriraj sve**.',
+            '**Ažuriranja**: paketi koji imaju noviju verziju **upotrebljivu za okvire njihovih projekata** (novija nekompatibilna verzija se označava, nikad ne nudi), i **Ažuriraj sve**.',
             '**Usklađivanje**: isti paket u više verzija po projektima; izaberite verziju i uskladite.',
+            '**Filteri** (Instalirani, Ažuriranja, Usklađivanje): dostupno ažuriranje (velika, manja, zakrpa), ranjivi (po ozbiljnosti: niska, umerena, visoka, kritična), zastareli, pred-izdanja, najnovija verzija nekompatibilna sa okvirima projekata; filteri se sabiraju i kombinuju sa tekstom pretrage.',
+            '**Izvezi…**: prikazanu listu (ili sve instalirane pakete) u CSV, JSON ili Markdown, jedan red po paketu ili po projektu, sa izabranim kolonama: instalirana verzija, dostupna verzija kompatibilna sa okvirima, najnovija verzija, ažuriranje, ranjivost i ozbiljnost, bezbednosna upozorenja, zastarelost i zamena, pred-izdanje, format projekta, datoteka, izvor.',
           ],
         },
         {

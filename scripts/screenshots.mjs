@@ -1021,6 +1021,23 @@ scenarios['nuget-updates'] = async () => {
   await page.close();
 };
 
+scenarios['nuget-filters'] = async () => {
+  // Installed packages filtered on the vulnerable ones (high severity), then the export dialog.
+  const page = await openNuget('light');
+  await page.getByRole('radio', { name: /Installés/ }).click();
+  await page.getByRole('option', { name: /Newtonsoft\.Json/ }).waitFor({ timeout: 10000 });
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: /^Vulnérables/ }).click();
+  await page.getByRole('button', { name: /^Élevée/ }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'nuget-filters-light');
+  await page.getByRole('button', { name: 'Exporter…' }).click();
+  await page.getByRole('dialog', { name: /Exporter les paquets/ }).waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'nuget-export-light');
+  await page.close();
+};
+
 // Retargeting (issue #36): Contoso.Shop from net9.0 to net10.0, an internal package with
 // .NET Framework files only (update offered), EF Core and ASP.NET Core aligned on .NET 10.
 scenarios.retarget = async () => {

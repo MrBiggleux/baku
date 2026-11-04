@@ -7,7 +7,12 @@ import { create } from 'zustand';
 import { t } from '../i18n';
 import { isEngineError } from '../i18n/errors';
 import { backend } from '../lib/backend';
-import { absoluteProject, metadataRequests, relativeProject } from '../lib/nuget/packages';
+import {
+  absoluteProject,
+  metadataRequests,
+  projectFrameworks,
+  relativeProject,
+} from '../lib/nuget/packages';
 import { newRequestId } from '../lib/nuget/search';
 import type {
   NugetMethod,
@@ -142,6 +147,7 @@ export const useNuget = create<NugetState>()((set, get) => {
       const result = await nugetCall(tabId, context.workspace, 'nuget/metadata', {
         root: context.root,
         packages: requests,
+        targetFrameworks: projectFrameworks(get().of(tabId).projects ?? []),
       });
       update(tabId, (s) => ({
         metadataLoading: false,
@@ -203,11 +209,16 @@ export const useNuget = create<NugetState>()((set, get) => {
         if (context)
           await nugetCall(tabId, context.workspace, 'nuget/clearCache', {}).catch(() => {});
       }
+      const frameworks = projectFrameworks(projects);
       const requests = metadataRequests(projects).filter((r) => {
         const known = metadata[r.id.toLowerCase()];
-        // Known, with the states of every installed version: nothing to ask.
+        // Known, with the states of every installed version and the latest version of every
+        // framework: nothing to ask.
         return (
-          force || !known || r.versions.some((v) => !known.states.some((s) => s.version === v))
+          force ||
+          !known ||
+          r.versions.some((v) => !known.states.some((s) => s.version === v)) ||
+          frameworks.some((f) => !known.frameworks?.some((x) => x.targetFramework === f))
         );
       });
       await fetchMetadata(tabId, requests);

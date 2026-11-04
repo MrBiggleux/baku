@@ -135,6 +135,21 @@ public class NuGetTests
 
         var modern = await CallAsync("nuget/details", new { root = workspace.Root, id = "Contoso.Modern", version = "1.0.0", targetFrameworks = new[] { "net472" } });
         Assert.False(modern.GetProperty("compatibility")[0].GetProperty("compatible").GetBoolean());
+
+        // Latest versions per project framework (the manager's "available version").
+        var perFramework = await CallAsync("nuget/metadata", new
+        {
+            root = workspace.Root,
+            packages = new[] { new { id = "Contoso.Log" }, new { id = "Contoso.Modern" } },
+            targetFrameworks = new[] { "net472", "net8.0" },
+        });
+        var log = perFramework.GetProperty("packages")[0].GetProperty("frameworks").EnumerateArray().ToList();
+        Assert.Equal("net472", log[0].GetProperty("targetFramework").GetString());
+        Assert.Equal("1.1.0", log[0].GetProperty("latestStable").GetString());
+        Assert.Equal("2.0.0-beta.1", log[0].GetProperty("latest").GetString());
+        var modernFrameworks = perFramework.GetProperty("packages")[1].GetProperty("frameworks").EnumerateArray().ToList();
+        Assert.False(modernFrameworks[0].TryGetProperty("latestStable", out _));
+        Assert.Equal("1.0.0", modernFrameworks[1].GetProperty("latestStable").GetString());
     }
 
     [Fact]

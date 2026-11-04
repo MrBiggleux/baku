@@ -198,7 +198,7 @@ internal static class Feeds
                 await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    return await OneAsync(repositories, cache, p, cancellationToken).ConfigureAwait(false);
+                    return await OneAsync(repositories, cache, p, request.TargetFrameworks ?? [], cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -241,7 +241,7 @@ internal static class Feeds
         return null;
     }
 
-    private static async Task<PackageMetadata> OneAsync(IReadOnlyList<SourceRepository> repositories, SourceCacheContext cache, MetadataRequest request, CancellationToken cancellationToken)
+    private static async Task<PackageMetadata> OneAsync(IReadOnlyList<SourceRepository> repositories, SourceCacheContext cache, MetadataRequest request, IReadOnlyList<string> targetFrameworks, CancellationToken cancellationToken)
     {
         Versions? versions;
         try
@@ -277,7 +277,33 @@ internal static class Feeds
             ordered.FirstOrDefault(m => !m.Identity.Version.IsPrerelease)?.Identity.Version.ToNormalizedString(),
             ordered[0].Identity.Version.ToNormalizedString(),
             versions.Source,
-            states);
+            states,
+            null,
+            targetFrameworks.Count > 0 ? targetFrameworks.Distinct(StringComparer.OrdinalIgnoreCase).Select(f => FrameworkLatestOf(f, ordered)).ToList() : null);
+    }
+
+    /// <summary>Latest versions (stable, any) whose dependency groups fit a project framework:
+    /// the "available version" of the manager's filters and export, which never offers a version
+    /// the project could not restore.</summary>
+    internal static FrameworkLatest FrameworkLatestOf(string framework, IReadOnlyList<IPackageSearchMetadata> newestFirst)
+    {
+        string? latest = null;
+        string? latestStable = null;
+        foreach (var package in newestFirst)
+        {
+            var groups = package.DependencySets.Select(g => g.TargetFramework).ToList();
+            // A package without any group may still fit: counted as compatible, as the details do.
+            if (Compatible(framework, groups).Compatible == false)
+                continue;
+            var version = package.Identity.Version;
+            latest ??= version.ToNormalizedString();
+            if (!version.IsPrerelease)
+            {
+                latestStable = version.ToNormalizedString();
+                break;
+            }
+        }
+        return new FrameworkLatest(framework, latestStable, latest);
     }
 
     // ── Details ─────────────────────────────────────────────────────────────────────────

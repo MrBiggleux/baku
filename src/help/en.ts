@@ -343,8 +343,10 @@ export const en: HelpContent = {
           items: [
             '**Browse**: search on the sources of `nuget.config` (all of them, or one), prereleases included when the switch is on.',
             '**Installed**: the packages of the projects in scope, with their version; a badge tells of an update, a known vulnerability or a deprecated package.',
-            '**Updates**: the packages with a newer version, and **Update all**.',
+            '**Updates**: the packages with a newer version **usable by the frameworks of their projects** (a newer incompatible version is pointed out, never offered), and **Update all**.',
             '**Consolidate**: one package in several versions across the projects; choose the version and consolidate.',
+            '**Filters** (Installed, Updates, Consolidate): update available (major, minor, patch), vulnerable (by severity: low, moderate, high, critical), deprecated, prereleases, latest version incompatible with the frameworks of the projects; the filters add up and combine with the search text.',
+            '**Export…**: the shown list (or every installed package) as CSV, JSON or Markdown, one row per package or per project, with the chosen columns: installed version, available version compatible with the frameworks, latest version, update, vulnerability and severity, security advisories, deprecation and replacement, prerelease, project format, file, source.',
           ],
         },
         {

@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeFilters,
   compareVersions,
   installedRows,
   isPrerelease,
   latestOf,
+  matchesFilters,
   metadataRequests,
+  NO_FILTERS,
   operationsFor,
   pickableVersions,
+  projectFrameworks,
   relativeProject,
   requestedVersion,
+  rowFrameworks,
   rowStatus,
   severityName,
   toConsolidate,
   updatable,
   updateAll,
+  updateKind,
+  type RowStatus,
 } from './packages';
 import type { NugetPackageMetadata, NugetProject } from './types';
 
@@ -106,9 +113,10 @@ describe('installed packages', () => {
 
   it('finds updates, vulnerabilities and what to consolidate', () => {
     const newtonsoft = rows.find((r) => r.id === 'Newtonsoft.Json')!;
-    expect(rowStatus(newtonsoft, metadata['newtonsoft.json'], false)).toEqual({
+    expect(rowStatus(newtonsoft, metadata['newtonsoft.json'], false)).toMatchObject({
       latest: '13.0.3',
       outdated: true,
+      updateKind: 'major',
       severity: 2,
       deprecated: false,
     });
@@ -156,5 +164,129 @@ describe('operations', () => {
     expect(severityName(0)).toBe('low');
     expect(relativeProject('/w/', '/w/src/Api/Api.csproj')).toBe('src/Api/Api.csproj');
     expect(relativeProject('C:\\w', 'C:\\w\\src\\Api.csproj')).toBe('src/Api.csproj');
+  });
+});
+
+describe('compatible updates and filters', () => {
+  const api: NugetProject = {
+    path: API,
+    style: 'packageReference',
+    targetFrameworks: ['net9.0', 'netstandard2.0'],
+    packages: [{ id: 'Lib', version: '1.0.0' }],
+  };
+  const lib = (frameworks: NugetPackageMetadata['frameworks']): NugetPackageMetadata => ({
+    ...meta('Lib', ['3.0.0-beta.1', '2.0.0', '1.5.0', '1.0.0']),
+    frameworks,
+  });
+  const row = installedRows([api], null)[0];
+
+  it('offers the latest version every framework of the projects can use', () => {
+    const status = rowStatus(
+      row,
+      lib([
+        { targetFramework: 'net9.0', latestStable: '2.0.0', latest: '3.0.0-beta.1' },
+        { targetFramework: 'netstandard2.0', latestStable: '1.5.0', latest: '1.5.0' },
+      ]),
+      false,
+      rowFrameworks(row, [api]),
+    );
+    expect(status.latest).toBe('1.5.0');
+    expect(status.latestIncompatible).toBe('2.0.0');
+    expect(status.outdated).toBe(true);
+    expect(status.updateKind).toBe('minor');
+    expect(status.prerelease).toBe(false);
+    expect(status.known).toBe(true);
+  });
+
+  it('falls back to the latest version when the feed gave no framework', () => {
+    const status = rowStatus(row, lib(undefined), false, rowFrameworks(row, [api]));
+    expect(status.latest).toBe('2.0.0');
+    expect(status.latestIncompatible).toBeUndefined();
+    expect(status.updateKind).toBe('major');
+    expect(rowStatus(row, lib(undefined), true, ['net9.0']).latest).toBe('3.0.0-beta.1');
+  });
+
+  it('offers nothing when a framework cannot use any version', () => {
+    const status = rowStatus(
+      row,
+      lib([
+        { targetFramework: 'net9.0', latestStable: '2.0.0', latest: '2.0.0' },
+        { targetFramework: 'netstandard2.0' },
+      ]),
+      false,
+      rowFrameworks(row, [api]),
+    );
+    expect(status.latest).toBeUndefined();
+    expect(status.outdated).toBe(false);
+    expect(status.latestIncompatible).toBe('2.0.0');
+    expect(
+      updatable(
+        [row],
+        {
+          lib: lib([
+            { targetFramework: 'netstandard2.0' },
+            { targetFramework: 'net9.0', latestStable: '2.0.0' },
+          ]),
+        },
+        false,
+        [api],
+      ),
+    ).toEqual([]);
+  });
+
+  it('classifies updates', () => {
+    expect(updateKind('1.0.0', '2.0.0')).toBe('major');
+    expect(updateKind('1.0.0', '1.1.0')).toBe('minor');
+    expect(updateKind('1.0.0', '1.0.1')).toBe('patch');
+    expect(updateKind('1.0', '1.0.0.1')).toBe('patch');
+  });
+
+  it('filters by update kind, severity, deprecation, prerelease and compatibility', () => {
+    const base = (over: Partial<RowStatus>): RowStatus => ({
+      outdated: false,
+      severity: -1,
+      deprecated: false,
+      prerelease: false,
+      known: true,
+      ...over,
+    });
+    const outdated = base({ outdated: true, updateKind: 'major', latest: '2.0.0' });
+    const vulnerable = base({ severity: 3 });
+    expect(matchesFilters(outdated, NO_FILTERS)).toBe(true);
+    expect(matchesFilters(outdated, { ...NO_FILTERS, outdated: true })).toBe(true);
+    expect(
+      matchesFilters(outdated, { ...NO_FILTERS, outdated: true, updateKinds: ['patch'] }),
+    ).toBe(false);
+    expect(matchesFilters(outdated, { ...NO_FILTERS, vulnerable: true })).toBe(false);
+    expect(matchesFilters(vulnerable, { ...NO_FILTERS, vulnerable: true })).toBe(true);
+    expect(matchesFilters(vulnerable, { ...NO_FILTERS, vulnerable: true, severities: [2] })).toBe(
+      false,
+    );
+    expect(
+      matchesFilters(vulnerable, { ...NO_FILTERS, vulnerable: true, severities: [2, 3] }),
+    ).toBe(true);
+    expect(matchesFilters(vulnerable, { ...NO_FILTERS, vulnerable: true, deprecated: true })).toBe(
+      false,
+    );
+    expect(
+      matchesFilters(base({ deprecated: true, prerelease: true }), {
+        ...NO_FILTERS,
+        deprecated: true,
+        prerelease: true,
+      }),
+    ).toBe(true);
+    expect(
+      matchesFilters(base({ latestIncompatible: '9.0.0' }), {
+        ...NO_FILTERS,
+        latestIncompatible: true,
+      }),
+    ).toBe(true);
+    expect(matchesFilters(base({}), { ...NO_FILTERS, latestIncompatible: true })).toBe(false);
+    expect(activeFilters({ ...NO_FILTERS, outdated: true, severities: [1] })).toBe(1);
+  });
+
+  it('lists the frameworks of every project', () => {
+    expect(projectFrameworks(projects)).toEqual(['net9.0']);
+    expect(rowFrameworks(installedRows(projects, null)[0], projects)).toEqual(['net9.0']);
   });
 });

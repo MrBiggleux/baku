@@ -11,6 +11,8 @@ import {
   BadgeCheck,
   Download,
   ExternalLink,
+  FileDown,
+  FilterX,
   Package,
   PackageSearch,
   RefreshCw,
@@ -22,21 +24,29 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardE
 import { useLocale, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { askConfirm } from '../../lib/confirm';
+import type { ExportRow } from '../../lib/nuget/export';
 import {
+  activeFilters,
   compareVersions,
   installedRows,
   latestOf,
+  matchesFilters,
+  NO_FILTERS,
   operationsFor,
   pickableVersions,
   relativeProject,
   requestedVersion,
+  rowFrameworks,
   rowStatus,
+  SEVERITIES,
   severityName,
   stateOf,
   toConsolidate,
   updatable,
   updateAll,
   type InstalledRow,
+  type RowFilters,
+  type UpdateKind,
 } from '../../lib/nuget/packages';
 import { debouncedSearch, newRequestId } from '../../lib/nuget/search';
 import type {
@@ -57,6 +67,7 @@ import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
 import { Select } from '../Select';
 import { Empty, Segmented, Spinner, Switch } from '../ui';
+import { NuGetExport } from './NuGetExport';
 
 /** Results per page of a search. */
 const PAGE = 30;
@@ -96,11 +107,19 @@ interface Item {
   downloads?: number;
   verified?: boolean;
   installed?: string;
+  /** Latest version the projects' frameworks can use. */
   latest?: string;
+  /** Latest version at all, when the frameworks cannot use it. */
+  latestIncompatible?: string;
+  frameworks?: string[];
   outdated?: boolean;
+  updateKind?: UpdateKind;
   severity: number;
   deprecated?: boolean;
+  prerelease?: boolean;
 }
+
+const UPDATE_KINDS: UpdateKind[] = ['major', 'minor', 'patch'];
 
 function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean }) {
   const t = useT();
@@ -114,30 +133,47 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
   const projects = useMemo(() => state.projects ?? [], [state.projects]);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(target.packageId ?? null);
+  // Filters of the installed lists (kept while the window stays open), and the export dialog.
+  const [filters, setFilters] = useState<RowFilters>(NO_FILTERS);
+  const [exporting, setExporting] = useState(false);
   const close = () => useNuget.getState().close();
 
-  // Installed packages of the scope, with what the feeds say about them.
+  // Installed packages of the scope, with what the feeds say about them: the latest version is
+  // the one the frameworks of the projects using the package can restore.
   const rows = useMemo(() => installedRows(projects, scope), [projects, scope]);
+  const statusOf = useCallback(
+    (row: InstalledRow) =>
+      rowStatus(
+        row,
+        state.metadata[row.id.toLowerCase()],
+        prerelease,
+        rowFrameworks(row, projects),
+      ),
+    [state.metadata, prerelease, projects],
+  );
   const updates = useMemo(
-    () => updatable(rows, state.metadata, prerelease),
-    [rows, state.metadata, prerelease],
+    () => updatable(rows, state.metadata, prerelease, projects),
+    [rows, state.metadata, prerelease, projects],
   );
   const consolidate = useMemo(() => (scope ? [] : toConsolidate(rows)), [rows, scope]);
   const installedItem = useCallback(
     (row: InstalledRow): Item => {
-      const meta = state.metadata[row.id.toLowerCase()];
-      const status = rowStatus(row, meta, prerelease);
+      const status = statusOf(row);
       return {
         id: row.id,
         version: row.versions.join(', '),
         installed: row.versions.join(', '),
         latest: status.latest,
+        latestIncompatible: status.latestIncompatible,
+        frameworks: rowFrameworks(row, projects),
         outdated: status.outdated,
+        updateKind: status.updateKind,
         severity: status.severity,
         deprecated: status.deprecated,
+        prerelease: status.prerelease,
       };
     },
-    [state.metadata, prerelease],
+    [statusOf, projects],
   );
 
   // Browse: debounced, cancellable, cached searches.
@@ -212,8 +248,37 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
         };
       });
     const list = view === 'installed' ? rows : view === 'updates' ? updates : consolidate;
-    return list.filter((r) => filter(r.id)).map(installedItem);
-  }, [view, results, rows, updates, consolidate, query, installedItem]);
+    return list
+      .filter((r) => filter(r.id) && matchesFilters(statusOf(r), filters))
+      .map(installedItem);
+  }, [view, results, rows, updates, consolidate, query, installedItem, statusOf, filters]);
+  // Counts of the filter chips (the list of the view, before the filters).
+  const counts = useMemo(() => {
+    const list = view === 'updates' ? updates : view === 'consolidate' ? consolidate : rows;
+    const c = { outdated: 0, vulnerable: 0, deprecated: 0, prerelease: 0, latestIncompatible: 0 };
+    const severities = [0, 0, 0, 0];
+    const kinds: Record<UpdateKind, number> = { major: 0, minor: 0, patch: 0 };
+    for (const row of list) {
+      const status = statusOf(row);
+      if (status.outdated) {
+        c.outdated++;
+        if (status.updateKind) kinds[status.updateKind]++;
+      }
+      if (status.severity >= 0) {
+        c.vulnerable++;
+        severities[Math.min(status.severity, 3)]++;
+      }
+      if (status.deprecated) c.deprecated++;
+      if (status.prerelease) c.prerelease++;
+      if (status.latestIncompatible) c.latestIncompatible++;
+    }
+    return { ...c, severities, kinds, total: list.length };
+  }, [view, rows, updates, consolidate, statusOf]);
+  const exportRows = useCallback(
+    (list: readonly InstalledRow[]): ExportRow[] =>
+      list.map((row) => ({ row, status: statusOf(row) })),
+    [statusOf],
+  );
 
   // Keep a selection inside the list.
   const selectedId = items.some((i) => i.id.toLowerCase() === selected?.toLowerCase())
@@ -346,6 +411,15 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
         )}
         <button
           type="button"
+          className="btn small"
+          disabled={!rows.length}
+          onClick={() => setExporting(true)}
+        >
+          <FileDown size={14} />
+          {t('nuget.export.action')}
+        </button>
+        <button
+          type="button"
           className="btn small ghost"
           data-tip={t('nuget.refresh')}
           aria-label={t('nuget.refresh')}
@@ -400,6 +474,9 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
           </div>
         ))}
 
+      {view !== 'browse' && (
+        <FilterChips filters={filters} counts={counts} shown={items.length} onChange={setFilters} />
+      )}
       <div className="nuget-body">
         <PackageList
           items={items}
@@ -409,11 +486,13 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
           empty={
             view === 'browse'
               ? t('nuget.empty.browse')
-              : view === 'updates'
-                ? t('nuget.empty.updates')
-                : view === 'consolidate'
-                  ? t('nuget.empty.consolidate')
-                  : t('nuget.empty.installed')
+              : activeFilters(filters) > 0
+                ? t('nuget.filters.none')
+                : view === 'updates'
+                  ? t('nuget.empty.updates')
+                  : view === 'consolidate'
+                    ? t('nuget.empty.consolidate')
+                    : t('nuget.empty.installed')
           }
           more={view === 'browse' && !!results?.hasMore ? () => setPages((p) => p + 1) : undefined}
         />
@@ -433,6 +512,20 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
           </div>
         )}
       </div>
+      <NuGetExport
+        open={exporting}
+        onClose={() => setExporting(false)}
+        shown={exportRows(
+          (view === 'updates' ? updates : view === 'consolidate' ? consolidate : rows).filter((r) =>
+            items.some((i) => i.id === r.id),
+          ),
+        )}
+        all={exportRows(rows)}
+        scopeName={scopeName}
+        root={root}
+        projects={projects}
+        metadata={state.metadata}
+      />
       {state.sources && (
         <p className="nuget-footer faint">
           {t('nuget.configFiles', {
@@ -441,6 +534,124 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
         </p>
       )}
     </Modal>
+  );
+}
+
+/* ── Filters ──────────────────────────────────────────────────────────── */
+
+interface FilterCounts {
+  outdated: number;
+  vulnerable: number;
+  deprecated: number;
+  prerelease: number;
+  latestIncompatible: number;
+  severities: number[];
+  kinds: Record<UpdateKind, number>;
+  total: number;
+}
+
+/** Chips of the installed lists: updates (by kind), vulnerabilities (by severity),
+ * deprecations, prereleases, latest version incompatible; combined with "and". */
+function FilterChips({
+  filters,
+  counts,
+  shown,
+  onChange,
+}: {
+  filters: RowFilters;
+  counts: FilterCounts;
+  shown: number;
+  onChange: (filters: RowFilters) => void;
+}) {
+  const t = useT();
+  const chip = (
+    key: 'outdated' | 'vulnerable' | 'deprecated' | 'prerelease' | 'latestIncompatible',
+    label: string,
+  ) => (
+    <button
+      type="button"
+      className={`nuget-filter${filters[key] ? ' active' : ''}`}
+      aria-pressed={filters[key]}
+      onClick={() => onChange({ ...filters, [key]: !filters[key] })}
+    >
+      {label}
+      <span className="nuget-filter-count">{counts[key]}</span>
+    </button>
+  );
+  const toggleSeverity = (severity: number) =>
+    onChange({
+      ...filters,
+      vulnerable: true,
+      severities: filters.severities.includes(severity)
+        ? filters.severities.filter((s) => s !== severity)
+        : [...filters.severities, severity],
+    });
+  const toggleKind = (kind: UpdateKind) =>
+    onChange({
+      ...filters,
+      outdated: true,
+      updateKinds: filters.updateKinds.includes(kind)
+        ? filters.updateKinds.filter((k) => k !== kind)
+        : [...filters.updateKinds, kind],
+    });
+  return (
+    <div className="nuget-filters" role="group" aria-label={t('nuget.filters.label')}>
+      {chip('outdated', t('nuget.filters.outdated'))}
+      {filters.outdated && (
+        <span className="nuget-subfilters">
+          <span className="faint">{t('nuget.filters.kindLabel')}</span>
+          {UPDATE_KINDS.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className={`nuget-filter sub${filters.updateKinds.includes(kind) ? ' active' : ''}`}
+              aria-pressed={filters.updateKinds.includes(kind)}
+              onClick={() => toggleKind(kind)}
+            >
+              {t(`nuget.updateKind.${kind}`)}
+              <span className="nuget-filter-count">{counts.kinds[kind]}</span>
+            </button>
+          ))}
+        </span>
+      )}
+      {chip('vulnerable', t('nuget.filters.vulnerable'))}
+      {filters.vulnerable && (
+        <span className="nuget-subfilters">
+          <span className="faint">{t('nuget.filters.severityLabel')}</span>
+          {SEVERITIES.map((name, severity) => (
+            <button
+              key={name}
+              type="button"
+              className={`nuget-filter sub ${name}${filters.severities.includes(severity) ? ' active' : ''}`}
+              aria-pressed={filters.severities.includes(severity)}
+              onClick={() => toggleSeverity(severity)}
+            >
+              <ShieldAlert size={11} aria-hidden />
+              {t(`nuget.severityShort.${name}`)}
+              <span className="nuget-filter-count">{counts.severities[severity]}</span>
+            </button>
+          ))}
+        </span>
+      )}
+      {chip('deprecated', t('nuget.filters.deprecated'))}
+      {chip('prerelease', t('nuget.filters.prerelease'))}
+      {chip('latestIncompatible', t('nuget.filters.latestIncompatible'))}
+      <span className="grow" />
+      <span className="faint">
+        {t('nuget.filters.shown', { shown: String(shown), total: String(counts.total) })}
+      </span>
+      {activeFilters(filters) > 0 && (
+        <button
+          type="button"
+          className="btn small ghost"
+          onClick={() => onChange(NO_FILTERS)}
+          data-tip={t('nuget.filters.clear')}
+          aria-label={t('nuget.filters.clear')}
+        >
+          <FilterX size={14} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -579,7 +790,22 @@ const ListRow = memo(function ListRow({
               ? t('nuget.updateTo', { version: item.latest })
               : item.latest
                 ? t('nuget.upToDate')
-                : '')}
+                : item.latestIncompatible
+                  ? t('nuget.noUsableVersion')
+                  : '')}
+          {!item.browse && item.latestIncompatible && (
+            <span
+              className="nuget-row-incompatible"
+              data-tip={t('nuget.latestIncompatible', {
+                version: item.latestIncompatible,
+                frameworks: (item.frameworks ?? []).join(', '),
+              })}
+            >
+              {' · '}
+              <TriangleAlert size={11} aria-hidden />
+              {t('nuget.filters.latestIncompatible')} ({item.latestIncompatible})
+            </span>
+          )}
         </div>
       </div>
       <div className="nuget-row-side">
@@ -595,7 +821,10 @@ const ListRow = memo(function ListRow({
             <span className="nuget-chip deprecated">{t('nuget.deprecated')}</span>
           )}
           {!item.browse && item.outdated && item.latest && (
-            <span className="nuget-chip update">
+            <span
+              className="nuget-chip update"
+              data-tip={item.updateKind ? t(`nuget.updateKind.${item.updateKind}`) : undefined}
+            >
               <ArrowUpCircle size={11} aria-hidden />
               {item.latest}
             </span>
