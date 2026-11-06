@@ -59,6 +59,17 @@ const FACTS: FrameworksFacts = {
       },
       packagesConfig: '/w/legacy/packages.config',
     }),
+    project('wf/Flows.csproj', {
+      sdkStyle: false,
+      property: 'TargetFrameworkVersion',
+      frameworks: ['net35'],
+      definition: {
+        property: 'TargetFrameworkVersion',
+        file: '/w/wf/Flows.csproj',
+        raw: 'v3.5',
+      },
+      workflow: true,
+    }),
     project('src/Gen/Gen.csproj', { problem: 'expression' }),
     project('broken/Broken.csproj', { error: 'not-found', frameworks: [] }),
   ],
@@ -151,6 +162,16 @@ describe('rows', () => {
       notes: [{ kind: 'packagesConfig' }],
     });
     expect(fx['src/Api/Api.csproj'].status).toBe('other-family');
+    // Windows Workflow Foundation 3 (ADR 0020): v3.5 → v4.8.1, System.Workflow.* obsolete there.
+    expect(fx['wf/Flows.csproj']).toMatchObject({
+      status: 'change',
+      next: ['net481'],
+      notes: [{ kind: 'wf3' }],
+    });
+    expect(planRows(FACTS, 'net48', 'upgrade').find((r) => r.name === 'Flows')?.notes).toEqual([
+      { kind: 'wf3' },
+    ]);
+    expect(by['wf/Flows.csproj'].status).toBe('legacy-conversion');
     expect(planRows(FACTS, 'net481', 'add').find((r) => !r.sdkStyle)?.status).toBe('legacy-multi');
 
     // Down to .NET Standard 2.0: C# 7.3 by default, and Nullable without the attributes.

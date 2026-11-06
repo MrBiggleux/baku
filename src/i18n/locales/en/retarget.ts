@@ -61,6 +61,7 @@ export const retarget: Messages['retarget'] = {
     nullable: 'Nullable is enabled: this framework lacks the nullable attributes (warnings likely)',
     packagesConfig:
       'packages.config follows the framework; packages whose files change are marked for reinstallation',
+    wf3: 'Windows Workflow Foundation 3: System.Workflow.* is obsolete on .NET Framework 4.x but still there (compiler warnings only)',
   },
   packages: {
     incompatible: 'No files for {frameworks}',

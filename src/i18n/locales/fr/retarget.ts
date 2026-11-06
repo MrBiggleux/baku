@@ -62,6 +62,7 @@ export const retarget = {
       'Nullable est activé : ce framework n’a pas les attributs de nullabilité (avertissements possibles)',
     packagesConfig:
       'packages.config suit le framework ; les paquets dont les fichiers changent sont marqués à réinstaller',
+    wf3: 'Windows Workflow Foundation 3 : System.Workflow.* est obsolète dans le .NET Framework 4.x mais toujours présent (avertissements du compilateur seulement)',
   },
   packages: {
     incompatible: 'Aucun fichier pour {frameworks}',
