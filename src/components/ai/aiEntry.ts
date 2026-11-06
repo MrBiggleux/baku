@@ -4,4 +4,4 @@
 // these modules, and the bundler would then move them into the start-up chunk.)
 export { default as AiPanel } from './AiPanel';
 export { default as AiSettings } from './AiSettings';
-export { runAction, useAiChat } from '../../store/aiChat';
+export { explainOutput, runAction, useAiChat } from '../../store/aiChat';

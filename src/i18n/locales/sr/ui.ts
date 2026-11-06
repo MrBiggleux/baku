@@ -75,6 +75,7 @@ export const ui: Messages['ui'] = {
       updateFailed: 'Ažuriranje nije uspelo',
     },
     actions: {
+      explain: 'Objasni pomoću AI',
       output: 'Prikaži izlaz',
       errors: 'Prikaži listu grešaka',
       tests: 'Prikaži testove',

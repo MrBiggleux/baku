@@ -73,6 +73,7 @@ export const ui: Messages['ui'] = {
       updateFailed: 'The update failed',
     },
     actions: {
+      explain: 'Explain with AI',
       output: 'Show the output',
       errors: 'Show the Error List',
       tests: 'Show the tests',

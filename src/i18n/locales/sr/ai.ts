@@ -178,6 +178,19 @@ export const ai: Messages['ai'] = {
       tip: 'Piše poruku komita iz git diff, za lepljenje u Gitsune',
       command: 'AI: napiši poruku komita',
     },
+    output: {
+      label: 'Objasni izlaz',
+      short: 'Izlaz',
+      tip: 'Objašnjava kanal prikazan u panelu Izlaz: zašto pokretanje nije uspelo i kako to ispraviti',
+      command: 'AI: objasni izlaz',
+    },
+  },
+  output: {
+    button: 'Objasni',
+    buttonFailed: 'Objasni neuspeh',
+    tip: 'Traži od asistenta da objasni ovaj izlaz: šalju se jedinstvene greške, grupisana upozorenja, neuspeli testovi i poslednji redovi',
+    shown: 'Objasni izlaz „{channel}”',
+    shownFailed: 'Zašto „{channel}” nije uspelo?',
   },
   context: {
     title: 'Kontekst poslat sa porukom',

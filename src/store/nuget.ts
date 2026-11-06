@@ -23,6 +23,7 @@ import type {
   NugetSources,
 } from '../lib/nuget/types';
 import type { Workspace } from '../lib/types';
+import { useAiSettings } from './aiSettings';
 import { evaluableProjects, useDotnet } from './dotnet';
 import { useOutput } from './output';
 import { errorText, notify } from './toasts';
@@ -324,7 +325,13 @@ export const useNuget = create<NugetState>()((set, get) => {
           cwd: context.root,
           start: () => backend.nugetRestore(tabId, context.workspace.path, run.kind, run.paths),
           onExit: (exit) => {
-            if (exit && exit.code !== 0 && !exit.killed) notify.error(t('nuget.restore.failed'));
+            if (exit && exit.code !== 0 && !exit.killed)
+              notify.event('error', t('nuget.restore.failed'), {
+                toast: true,
+                action: useAiSettings.getState().enabled
+                  ? { label: t('ui.notifications.actions.explain'), command: 'ai.output' }
+                  : { label: t('ui.notifications.actions.output'), panel: 'output' },
+              });
           },
         });
         if (failure) notify.error(t('nuget.restore.startFailed'), failure);

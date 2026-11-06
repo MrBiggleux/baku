@@ -175,6 +175,19 @@ export const ai: Messages['ai'] = {
       tip: 'Writes a commit message from git diff, to paste in Gitsune',
       command: 'AI: write the commit message',
     },
+    output: {
+      label: 'Explain the output',
+      short: 'Output',
+      tip: 'Explains the channel shown in the Output panel: why a run failed and how to fix it',
+      command: 'AI: explain the output',
+    },
+  },
+  output: {
+    button: 'Explain',
+    buttonFailed: 'Explain the failure',
+    tip: 'Asks the assistant to explain this output: the unique errors, grouped warnings, failing tests and last lines are sent',
+    shown: 'Explain the output of “{channel}”',
+    shownFailed: 'Why did “{channel}” fail?',
   },
   context: {
     title: 'Context sent with the message',

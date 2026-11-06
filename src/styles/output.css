@@ -524,3 +524,39 @@ button.status-item:hover {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
+
+/* "Explain with AI": appears with a short fade; after a failure it takes the error tone and a
+   gentle glow once, to be noticed without blinking. */
+.output-toolbar .output-explain {
+  animation: output-explain-in 220ms ease-out;
+}
+.output-toolbar .output-explain svg {
+  color: var(--accent);
+}
+.output-toolbar .output-explain.failed {
+  border-color: color-mix(in srgb, var(--error) 60%, var(--border));
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+  animation:
+    output-explain-in 220ms ease-out,
+    output-explain-glow 1.6s ease-out 220ms 1;
+}
+.output-toolbar .output-explain.failed svg {
+  color: var(--error);
+}
+@keyframes output-explain-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+@keyframes output-explain-glow {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--error) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+[data-motion='off'] .output-toolbar .output-explain {
+  animation: none;
+}

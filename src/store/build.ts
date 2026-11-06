@@ -10,6 +10,7 @@ import { joinPath } from '../lib/tasks';
 import type { BuildAction, BuildOptions, ExitInfo, Workspace } from '../lib/types';
 import { compileCheckFor, localizeNote } from './compileCheck';
 import { useDotnet } from './dotnet';
+import { useAiSettings } from './aiSettings';
 import { useLayout } from './layout';
 import { useOutput } from './output';
 import { useSettings } from './settings';
@@ -146,9 +147,14 @@ export const useBuild = create<BuildState>()((set, get) => {
               detail: exit.killed ? undefined : t('build.summary', { errors, warnings, duration }),
               source: targetName,
               toast: failed,
-              action: failed
-                ? { label: t('ui.notifications.actions.errors'), panel: 'errors' }
-                : { label: t('ui.notifications.actions.output'), panel: 'output' },
+              // A failure without a compiler error (a restore, an SDK, a tool): the AI explains
+              // the output when it is on.
+              action:
+                failed && errors
+                  ? { label: t('ui.notifications.actions.errors'), panel: 'errors' }
+                  : failed && useAiSettings.getState().enabled
+                    ? { label: t('ui.notifications.actions.explain'), command: 'ai.output' }
+                    : { label: t('ui.notifications.actions.output'), panel: 'output' },
             },
           );
         }
