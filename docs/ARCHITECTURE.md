@@ -1864,7 +1864,9 @@ start-up path; the **EF** dock panel (`components/ef/EfPanel.tsx`), the document
 - **Probe** (`dotnet/Baku.EfProbe`, decision 18; published by `scripts/dotnet-build.mjs` into
   `resources/dotnet/efprobe/`): net6.0, no EF reference. Baku builds the startup project
   through `useBuild` (the Error List and the Output panel as for any build), finds both
-  assemblies from the MSBuild evaluation (`TargetPath`, `programOf`), then runs
+  assemblies from the MSBuild evaluation (`TargetPath`, `programOf`; the assembly of the
+  contexts is taken first from the startup project's output folder, where the build copied
+  it, since an evaluated `TargetPath` can name an output the build does not produce), then runs
   `dotnet exec --depsfile <startup>.deps.json --runtimeconfig <startup>.runtimeconfig.json
 --additionalprobingpath <NuGet packages> Baku.EfProbe.dll --assembly … --startup-assembly …
 --output <file> --working-dir <startup project>` in the startup project's folder
@@ -2122,6 +2124,47 @@ Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit
   exports), `store/specReviewRun.ts` (the run on the kit's tool calling, budgets, cancellation),
   `aiChat.reviewSpec` (a `review` item of the conversation, `runGit`), `SpecReviewSetup`,
   `SpecReviewView`; demo `lib/backend/demoSpecReview.ts`.
+- **Explain the Output** (`ai.output`, the Output toolbar's "Explain" button, the notification of
+  a failed build without compiler error or of a failed restore): `lib/ai/outputDigest.ts` (pure,
+  tested) turns a channel into a digest within the context budget (status and exit code, unique
+  errors with their count, warnings grouped by code with their projects, failing tests with the
+  lines that follow them, the output around the first error without a location, the last lines
+  without the coded diagnostics already listed) and tells the kind of run (`build`, `restore`,
+  `tests`, `npm`, `generic`); `prompts.ts` `outputPrompt` asks for the root cause and the fix
+  (or, after a success, what is worth acting on) with hints per kind. No chip is sent: the
+  model reads the files at the locations through its tools.
+
+## .NET Aspire
+
+- **Model** (`lib/aspire/appModel.ts`, pure, tested): an AppHost is a project whose file names
+  `Aspire.AppHost.Sdk`, `IsAspireHost` or `Aspire.Hosting.AppHost`; its model is read from
+  `AppHost.cs`, else `Program.cs` (the file that calls `DistributedApplication.CreateBuilder`):
+  comments blanked, top-level statements, then each call chain (`var x = builder.AddY("n")
+.WithZ(…)`): `Add*` with a name is a resource (kind from the method: projects, Node.js,
+  Python, containers, executables, parameters, connection strings, databases, any other
+  integration as a service named after its method), called on a resource it is its child;
+  `WithReference`, `WaitFor*`, `WithParentRelationship`, `WithReplicas`, `WithLifetime`,
+  `With*Endpoint(port:)`, `WithExternalHttpEndpoints` are read, other `With*` listed. Project
+  resources are matched to the solution by the class Aspire generates (`Projects.A_B`) or their
+  path. `startOrder` puts each resource after its parent, what it waits for and references.
+  Not a compiler: resources added by helper methods or loops are not seen (said in the help).
+- **Run time** (`lib/aspire/runtime.ts`, pure, tested): from the first 400 lines of the run's
+  output, the version, the dashboard's login address (`Login to the dashboard at …`, token
+  included), started, a missing container runtime; from `listProcesses`, the processes of a
+  project resource (its assembly name as process name or as the first words of the command
+  line, the user's own).
+- **Store and UI**: `store/aspire.ts` (discovery, start as F5 / Ctrl+F5 after making the AppHost
+  the startup project, process polling every 4 s while the application runs and the panel is
+  shown, attach through `useDebug.attach`), `components/aspire/AspirePanel.tsx` (lazy dock panel
+  `aspire`, hidden until "Aspire: show the panel"), `store/aspireWatch.ts` (started by `App`:
+  the notification offering the dashboard once per run).
+- **Not done**: the resource states of the dashboard's gRPC resource service, the IDE execution
+  protocol (`DEBUG_SESSION_PORT`, where the IDE launches the project resources itself and debugs
+  them all at once) and sending the resources' telemetry to Baku's receiver instead of the
+  dashboard. Attaching needs the AppHost run without debugging (one session at a time).
+- **Demo**: `lib/backend/demoAspireFiles.ts` (an AppHost in Contoso.Shop: Redis, SQL Server and
+  its database, a parameter, a container, the API with two replicas, the Angular app),
+  `demoAspire.ts` (its run's output); the API's process is among the demo processes.
 
 ## File nesting and .NET resource editors (issues #61, #62)
 

@@ -24,6 +24,7 @@ import {
   SquareTerminal,
   Upload,
   X,
+  Boxes,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
@@ -307,6 +308,16 @@ export function registerShellCommands(): () => void {
       icon: icon(Cpu),
       enabled: () => hasSketch() && !boardsOf().status?.installed,
       run: () => void useBoards.getState().install(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'aspire.show',
+      label: (t) => t('aspire.commands.show'),
+      group: (t) => t('aspire.group'),
+      icon: icon(Boxes),
+      enabled: () =>
+        !!useWorkspace.getState().tabs.find((tab) => tab.id === useWorkspace.getState().activeId)
+          ?.workspace,
+      run: () => useLayout.getState().show('aspire'),
     },
     {
       id: 'boards.manager',

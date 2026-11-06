@@ -28,6 +28,7 @@ import { useRename } from './store/rename';
 import { useSettings } from './store/settings';
 import { useSettingsDialog } from './store/settingsDialog';
 import { useSettingsImport } from './store/settingsImport';
+import { startAspireWatch } from './store/aspireWatch';
 import { startLaunchPaths } from './store/launchPaths';
 import { useLocalHistory } from './store/localHistory';
 import { useActiveTab } from './store/workspace';
@@ -101,6 +102,7 @@ export function App() {
   useEffect(startHelp, []);
   // `baku .`, a solution opened from the file manager, a second launch (store/launchPaths.ts).
   useEffect(startLaunchPaths, []);
+  useEffect(startAspireWatch, []);
 
   // The document language follows the UI language (screen readers, hyphenation).
   useEffect(() => {

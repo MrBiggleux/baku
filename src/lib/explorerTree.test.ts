@@ -39,6 +39,7 @@ describe('explorer tree', () => {
       '  Solution Items',
       '  src',
       '    Contoso.Shop.Api',
+      '    Contoso.Shop.AppHost',
       '    Contoso.Shop.Domain',
       '      Orders',
       '    Contoso.Shop.Infrastructure',
@@ -95,7 +96,7 @@ describe('dependencies (MSBuild evaluation)', () => {
     expect(kinds.slice(3, 6)).toEqual([
       'project:Contoso.Shop.Api',
       'dependencies:Dependencies',
-      'project:Contoso.Shop.Domain',
+      'project:Contoso.Shop.AppHost',
     ]);
     // An Angular project (`.esproj`) has none.
     const web = rows.findIndex((r) => r.label === 'shop-web');
@@ -149,7 +150,7 @@ describe('dependencies (MSBuild evaluation)', () => {
       '      Serilog',
       '    Projects',
       '      Contoso.Shop.Domain',
-      'Contoso.Shop.Domain',
+      'Contoso.Shop.AppHost',
     ]);
     const serilog = rows.find((r) => r.label === 'Serilog');
     expect(serilog).toMatchObject({ kind: 'dep-package', detail: '4.3.0' });

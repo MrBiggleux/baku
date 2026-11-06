@@ -90,6 +90,18 @@ const EVALUATIONS: Record<string, Record<string, EvaluatedProject>> = {
         ),
         projectReferences: ['../Contoso.Shop.Domain/Contoso.Shop.Domain.csproj'],
       }),
+      project('src/Contoso.Shop.AppHost/Contoso.Shop.AppHost.csproj', {
+        sdk: 'Aspire.AppHost.Sdk/9.5.1',
+        targetFrameworks: ['net9.0'],
+        outputType: 'Exe',
+        packageReferences: packages(
+          ['Aspire.Hosting.NodeJs', '9.5.1'],
+          ['Aspire.Hosting.Redis', '9.5.1'],
+          ['Aspire.Hosting.SqlServer', '9.5.1'],
+        ),
+        projectReferences: ['../Contoso.Shop.Api/Contoso.Shop.Api.csproj'],
+        items: { compile: 1, none: 1, content: 2 },
+      }),
       project('tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj', {
         targetFrameworks: ['net9.0'],
         packageReferences: packages(

@@ -15,6 +15,7 @@ import { sr as coverage } from './coverage';
 import { sr as ef } from './ef';
 import { sr as boards } from './boards';
 import { sr as migrate } from './migrate';
+import { sr as aspire } from './aspire';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -1157,6 +1158,7 @@ export const sr: HelpContent = {
     coverage,
     ef,
     boards,
+    aspire,
     integrations,
     git,
     groups,

@@ -51,6 +51,7 @@ import {
   TableProperties,
   type LucideIcon,
   Radio,
+  Boxes,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
@@ -108,6 +109,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   coverage: ChartPie,
   ef: Database,
   boards: Cpu,
+  aspire: Boxes,
   integrations: Plug,
   git: GitBranch,
   plugins: Puzzle,

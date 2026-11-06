@@ -20,6 +20,8 @@ export const PANEL_IDS = [
   'ef',
   // Boards manager of the Arduino ecosystem (ADR 0019): the cores.
   'boards',
+  // .NET Aspire: the AppHost's resources, its dashboard, attach to a service.
+  'aspire',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -41,7 +43,7 @@ export const isPanelId = (value: unknown): value is PanelId =>
 
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
-    left: [dockGroup('left', ['explorer', 'search', 'ef', 'boards'])],
+    left: [dockGroup('left', ['explorer', 'search', 'ef', 'boards', 'aspire'])],
     right: [dockGroup('right', ['outline', 'pluginViews', 'ai'])],
     bottom: [
       dockGroup('bottom', [
@@ -72,6 +74,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'ef',
     // Shown from the palette ("Boards: manage the cores").
     'boards',
+    // Shown from the palette ("Aspire: show the panel").
+    'aspire',
     'variables',
     'watch',
     'callStack',

@@ -5,6 +5,7 @@
 import type { AttachedFolder, Workspace } from '../types';
 import { NETFX_FILES, NETFX_ROOT, NETFX_WORKSPACE } from './demoNetfxData';
 import { DEMO_VSCODE_FILES } from './demoImport';
+import { DEMO_ASPIRE_FILES } from './demoAspireFiles';
 import { DEMO_RESOURCE_FILES } from './demoResources';
 
 const SHOP: Workspace = {
@@ -52,6 +53,12 @@ const SHOP: Workspace = {
             name: 'shop-web',
             path: 'src/shop-web/shop-web.esproj',
             kind: 'other',
+          },
+          {
+            type: 'project',
+            name: 'Contoso.Shop.AppHost',
+            path: 'src/Contoso.Shop.AppHost/Contoso.Shop.AppHost.csproj',
+            kind: 'c-sharp',
           },
         ],
       },
@@ -196,6 +203,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'lib/Northwind.Barcodes.dll',
       // Resources, appsettings and nested files (issues #61, #62, demoResources.ts).
       ...DEMO_RESOURCE_FILES['/demo/contoso-shop'],
+      // .NET Aspire AppHost (the Aspire panel).
+      ...DEMO_ASPIRE_FILES,
     ].map((path) => ({ path })),
     { path: 'src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api.dll', ignored: true },
     { path: 'src/Contoso.Shop.Api/obj/project.assets.json', ignored: true },

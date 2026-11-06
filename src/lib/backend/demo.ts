@@ -42,6 +42,7 @@ import { demoTests } from './demoTests';
 import { demoEf } from './demoEf';
 import { demoPlugins } from './demoPlugins';
 import { demoAi } from './demoAi';
+import './demoAspire';
 import { demoGit } from './demoGit';
 import { demoExcluded, demoLanguages } from './demoLanguages';
 import { demoWeb } from './demoWeb';

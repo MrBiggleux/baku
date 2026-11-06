@@ -56,6 +56,8 @@ export const HELP_TOPICS = [
   'ef',
   // Boards of the Arduino ecosystem (ADR 0019, boards.ts).
   'boards',
+  // .NET Aspire: the AppHost's resources, its dashboard, attaching to a service (aspire.ts).
+  'aspire',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
   // Git state and the Gitsune hand-off (issue #75, gitsune.ts).
@@ -112,6 +114,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   coverage: 'use',
   ef: 'use',
   boards: 'use',
+  aspire: 'use',
   integrations: 'use',
   git: 'use',
   plugins: 'use',
