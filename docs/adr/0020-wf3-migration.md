@@ -1,6 +1,6 @@
 # 0020. Windows Workflow Foundation 3 migration assistant
 
-- Status: **proposed** (2026-11-06); decisions W1 to W9 below wait for the author's answer
+- Status: **accepted** (2026-11-06, author: decisions W1 to W9 as proposed)
 - Specification: §1 (.NET Framework legacy projects), §12 (roadmap: a new part after part 3)
 - Epic: #91 (milestones WF-M0 to WF-M4: #92 to #96)
 - Related: compile check of .NET Framework projects (#37, `crates/baku-core/src/dotnet/netfx.rs`),
@@ -43,18 +43,18 @@ Current targets for the converted code:
 | CoreWF (`UiPath.Workflow` 6.0.3, net6.0+) | WF4 on modern .NET: state machines, long-running workflows with bookmarks and persistence | MIT     |
 | Elsa Workflows 3.9.0                      | A full engine with a designer, a server and its own persistence                           | MIT     |
 
-## Decisions to take (with the proposal)
+## Decisions
 
 ### W1. Conversion targets
 
-**Proposal: plain C# first (WF-M2), CoreWF second (WF-M3); Elsa not offered.** The target is
+**Plain C# first (WF-M2), CoreWF second (WF-M3); Elsa not offered.** The target is
 chosen per workflow, with a recommendation computed from the analysis (a state machine, a
 `Delay` longer than a request or persistence suggest CoreWF; anything else, plain C#). Elsa
 brings a server, a designer and its own storage: a product choice, not a code conversion.
 
 ### W2. Where analysis and generation run
 
-**Proposal: a new .NET tool `Baku.Wf3` next to `Baku.EfProbe`, using Roslyn
+**A new .NET tool `Baku.Wf3` next to `Baku.EfProbe`, using Roslyn
 (`Microsoft.CodeAnalysis.CSharp`, MIT) and `System.Reflection.Metadata`**, called through the
 sidecar protocol. Roslyn parses the code-only workflows and the code-beside, binds them against
 the net35 reference assemblies and the project's sources (types of custom activities, handlers,
@@ -65,14 +65,14 @@ to `System.Workflow.*`. Rejected: parsing C# in Rust (no binder, wrong for custo
 
 ### W3. Static analysis only
 
-**Proposal: Baku never loads nor executes the user's assemblies for WF3.** Custom activities
+**Baku never loads nor executes the user's assemblies for WF3.** Custom activities
 without source (binary references) are read with `System.Reflection.Metadata` (base type,
 dependency properties, `Execute` signature) and, on request, decompiled (ADR 0015). It works on
 Windows, Linux and macOS alike, unlike the EF probe (ADR 0018), which runs the app.
 
 ### W4. A neutral workflow model
 
-**Proposal: one model `Wf3Model`** (activity tree, properties, bindings `ActivityBind`, handlers,
+**One model `Wf3Model`** (activity tree, properties, bindings `ActivityBind`, handlers,
 conditions, rules, state transitions, local services, findings) produced from XOML, code-only
 workflows and `.rules`, serialised in camelCase to the UI. Every view and generator reads only
 this model, so a new source or a new target does not touch the others. Each node keeps its
@@ -80,7 +80,7 @@ source span, for "go to definition" and for the report.
 
 ### W5. XOML projects in the compile check
 
-**Proposal: an empty stand-in for `Workflow.Targets` (like `VS_STUBS`), and a note `BAKU007`
+**An empty stand-in for `Workflow.Targets` (like `VS_STUBS`), and a note `BAKU007`
 "XOML workflows not compiled: they need the WF compiler of .NET Framework"** listing the
 skipped `.xoml` files; the rest of the project compiles. Later option, not in this ADR: generate
 the XOML's code-beside partial class in the cache, as `CompileWorkflowTask` does, to compile
@@ -88,7 +88,7 @@ them too.
 
 ### W6. Where converted code goes
 
-**Proposal: a new SDK-style project next to the old one** (`<Project>.Workflows`, `net8.0` by
+**A new SDK-style project next to the old one** (`<Project>.Workflows`, `net8.0` by
 default, or a project the user picks), never an in-place rewrite. Each converted workflow is
 **previewed in Monaco's diff editor**, written as one undoable change, and gets a header comment
 "Converted from `<file>` by Baku" plus `// TODO(wf3): …` for each manual step. The old files are
@@ -97,7 +97,7 @@ git, like `.baku/tasks.json`) records which workflow was converted, to which tar
 
 ### W7. Rules (`.rules`, `Policy`, declarative conditions)
 
-**Proposal: rules become C#.** A `RuleConditionReference` becomes a boolean method; a `Policy`
+**Rules become C#.** A `RuleConditionReference` becomes a boolean method; a `Policy`
 `RuleSet` becomes a method that evaluates the rules in priority order, with a
 `// TODO(wf3): forward chaining` when `ChainingBehavior` is `Full` and a rule writes a field read
 by another (shown in the report, since the order-based C# is then not equivalent). CodeDOM
@@ -106,7 +106,7 @@ available as a C# provider on .NET). Rejected: Microsoft RulesEngine (JSON rules
 
 ### W8. What stays manual (and is reported)
 
-**Proposal: the assistant converts the control flow and data; it reports, never guesses**:
+**The assistant converts the control flow and data; it reports, never guesses**:
 custom activity `Execute` bodies, `HandleExternalEvent` / `CallExternalMethod` (turned into
 bookmarks for CoreWF, or an `interface` + `TaskCompletionSource` for plain C#, with TODOs), the
 runtime services (`SqlWorkflowPersistenceService`, tracking, scheduler), dynamic update,
@@ -117,7 +117,7 @@ instances finish, new instances start on the new code.
 
 ### W9. Diagram
 
-**Proposal: the workflow view uses the kit's canvas (`@bestiaire/diagram`, ADR 0018, decision 19) with a flowchart layout**, and the accessible list view (tree of activities). Until the
+**The workflow view uses the kit's canvas (`@bestiaire/diagram`, ADR 0018, decision 19) with a flowchart layout**, and the accessible list view (tree of activities). Until the
 canvas is extracted (P2-M2), the view shows the tree and properties only; Mermaid is not used
 (no keyboard navigation between nodes).
 

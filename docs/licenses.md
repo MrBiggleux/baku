@@ -234,7 +234,7 @@ read from GitHub, crates.io, PyPI and the projects' licence files on 2026-11-04.
 
 ## Planned for the WF3 migration assistant (not yet used)
 
-Components of [ADR 0020](adr/0020-wf3-migration.md) (proposed 2026-11-06). None is used: each
+Components of [ADR 0020](adr/0020-wf3-migration.md) (accepted 2026-11-06). None is used: each
 row moves to its section above, with the exact pinned version re-checked, when the milestone
 that needs it starts. Versions and licences were read from nuget.org on 2026-11-06.
 
