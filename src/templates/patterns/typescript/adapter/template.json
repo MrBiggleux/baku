@@ -14,6 +14,60 @@
     "sr": "Omogućava da se postojeća klasa ili biblioteka koristi kroz interfejs koji vaš kod očekuje."
   },
   "keywords": "adapter wrapper legacy library interface",
+  "guide": {
+    "intent": {
+      "en": "Lets your code call an existing class or third-party library through your own interface, translating names, units and callbacks in one place.",
+      "fr": "Permet à votre code d’appeler une classe existante ou une bibliothèque tierce à travers votre propre interface, en traduisant noms, unités et callbacks à un seul endroit.",
+      "sr": "Omogućava vašem kodu da poziva postojeću klasu ili spoljnu biblioteku kroz sopstveni interfejs, prevodeći imena, jedinice i callback-ove na jednom mestu."
+    },
+    "useWhen": [
+      {
+        "en": "A legacy or third-party client has the right features but the wrong method names, units or callbacks",
+        "fr": "Un client legacy ou tiers fait ce qu’il faut, mais avec d’autres noms de méthodes, d’autres unités ou des callbacks",
+        "sr": "Stari ili spoljni klijent ima prave mogućnosti, ali pogrešna imena metoda, jedinice ili callback-ove"
+      },
+      {
+        "en": "Swap a vendor SDK (payment, maps, email) without touching the calling code",
+        "fr": "Changer de SDK fournisseur (paiement, cartes, e-mail) sans toucher au code appelant",
+        "sr": "Zameniti SDK dobavljača (plaćanje, mape, e-pošta) bez menjanja koda koji ga poziva"
+      },
+      {
+        "en": "Expose a callback-based API as Promises to the rest of the app",
+        "fr": "Exposer une API à base de callbacks sous forme de Promises au reste de l’application",
+        "sr": "Izložiti API zasnovan na callback-ovima ostatku aplikacije kao Promise"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "You own the existing class and can simply change its signature",
+        "fr": "La classe existante vous appartient et vous pouvez simplement changer sa signature",
+        "sr": "Postojeća klasa je vaša i možete jednostavno promeniti njen potpis"
+      },
+      {
+        "en": "You want to simplify several services at once: use a Facade",
+        "fr": "Vous voulez simplifier plusieurs services à la fois : utilisez une façade",
+        "sr": "Želite da pojednostavite više servisa odjednom: koristite fasadu"
+      }
+    ],
+    "example": {
+      "en": "The checkout expects a `PaymentGateway` with `pay(amount): Promise<boolean>`, but `LegacyPaymentClient` takes cents and a status callback; the generated adapter converts the amount to cents and the callback to a Promise.",
+      "fr": "Le paiement attend un `PaymentGateway` avec `pay(amount): Promise<boolean>`, mais `LegacyPaymentClient` prend des centimes et un callback de statut ; l’adaptateur généré convertit le montant en centimes et le callback en Promise.",
+      "sr": "Naplata očekuje `PaymentGateway` sa `pay(amount): Promise<boolean>`, ali `LegacyPaymentClient` prima cente i callback sa statusom; generisani adapter pretvara iznos u cente, a callback u Promise."
+    },
+    "pitfalls": [
+      {
+        "en": "Putting business rules in the adapter instead of pure translation",
+        "fr": "Mettre des règles métier dans l’adaptateur au lieu d’une simple traduction",
+        "sr": "Stavljanje poslovnih pravila u adapter umesto čistog prevođenja"
+      },
+      {
+        "en": "Letting vendor types (errors, DTOs) leak through your interface",
+        "fr": "Laisser fuiter les types du fournisseur (erreurs, DTO) à travers votre interface",
+        "sr": "Puštanje tipova dobavljača (greške, DTO) da procure kroz vaš interfejs"
+      }
+    ],
+    "related": ["typescript.facade", "typescript.decorator", "typescript.strategy"]
+  },
   "diagram": "classDiagram\n  class {{target}} {\n    <<interface>>\n    +pay(amount number) Promise\n  }\n  class {{adaptee}} {\n    +makePayment(cents, callback) void\n  }\n  {{target}} <|.. {{adaptee}}Adapter\n  {{adaptee}}Adapter --> {{adaptee}} : calls",
   "parameters": [
     {

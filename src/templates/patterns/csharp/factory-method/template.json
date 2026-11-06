@@ -14,6 +14,60 @@
     "sr": "Tvorac prepušta podklasama da odluče koji proizvod prave, iza jednog interfejsa."
   },
   "keywords": "factory creator product virtual constructor",
+  "guide": {
+    "intent": {
+      "en": "Lets a base class run shared logic while each subclass decides which concrete object to create, so the shared code never depends on the concrete types.",
+      "fr": "Laisse une classe de base exécuter la logique commune tandis que chaque sous-classe décide de l’objet concret à créer ; le code commun ne dépend jamais des types concrets.",
+      "sr": "Osnovna klasa izvršava zajedničku logiku, a svaka podklasa odlučuje koji konkretan objekat pravi, tako da zajednički kod nikada ne zavisi od konkretnih tipova."
+    },
+    "useWhen": [
+      {
+        "en": "One workflow is the same for every kind of document, export or message, except the object it creates",
+        "fr": "Un même traitement vaut pour chaque type de document, d’export ou de message, sauf l’objet qu’il crée",
+        "sr": "Isti postupak važi za svaku vrstu dokumenta, izvoza ili poruke, osim objekta koji pravi"
+      },
+      {
+        "en": "A framework or library must let callers plug in their own product type by subclassing",
+        "fr": "Un framework ou une bibliothèque doit permettre d’y brancher son propre type de produit par héritage",
+        "sr": "Framework ili biblioteka mora da omogući da se sopstveni tip proizvoda ubaci nasleđivanjem"
+      },
+      {
+        "en": "Replacing `new` scattered in shared code with one overridable creation point",
+        "fr": "Remplacer des `new` éparpillés dans le code commun par un point de création redéfinissable",
+        "sr": "Zamena `new` rasutih po zajedničkom kodu jednom tačkom pravljenja koja se može redefinisati"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "The type is chosen at runtime from a key or setting: a Strategy with a resolver, or a factory delegate in dependency injection, is simpler",
+        "fr": "Le type est choisi à l’exécution d’après une clé ou un réglage : une stratégie avec résolveur, ou un délégué de fabrique dans l’injection de dépendances, est plus simple",
+        "sr": "Tip se bira u toku izvršavanja po ključu ili podešavanju: strategija sa razrešavačem ili fabrički delegat u injekciji zavisnosti je jednostavnija"
+      },
+      {
+        "en": "Several related objects must be created together: use an Abstract Factory",
+        "fr": "Plusieurs objets liés doivent être créés ensemble : utilisez une fabrique abstraite",
+        "sr": "Više povezanih objekata mora da se pravi zajedno: koristite apstraktnu fabriku"
+      }
+    ],
+    "example": {
+      "en": "Rendering reports and invoices: `DocumentCreator.Render()` is written once and calls the abstract `Create()`; Baku generates one product and one creator subclass per document kind.",
+      "fr": "Rendu de rapports et de factures : `DocumentCreator.Render()` est écrit une fois et appelle `Create()`, abstraite ; Baku génère un produit et une sous-classe de créateur par type de document.",
+      "sr": "Prikaz izveštaja i faktura: `DocumentCreator.Render()` se piše jednom i poziva apstraktnu `Create()`; Baku generiše po jedan proizvod i podklasu tvorca za svaku vrstu dokumenta."
+    },
+    "pitfalls": [
+      {
+        "en": "A class hierarchy that grows with every new product when a simple switch or dictionary would do",
+        "fr": "Une hiérarchie de classes qui grossit à chaque nouveau produit alors qu’un simple switch ou dictionnaire suffirait",
+        "sr": "Hijerarhija klasa koja raste sa svakim novim proizvodom, iako bi običan switch ili rečnik bio dovoljan"
+      },
+      {
+        "en": "Putting business logic in the subclasses instead of the shared base method",
+        "fr": "Mettre la logique métier dans les sous-classes plutôt que dans la méthode commune de la base",
+        "sr": "Stavljanje poslovne logike u podklase umesto u zajedničku metodu osnovne klase"
+      }
+    ],
+    "related": ["csharp.abstract-factory", "csharp.template-method", "csharp.strategy"]
+  },
   "diagram": "classDiagram\n  class I{{product}} {\n    <<interface>>\n    +Describe() string\n  }\n  class {{product}}Creator {\n    <<abstract>>\n    #Create() I{{product}}\n    +Render() string\n  }\n{{#each creators}}\n  I{{product}} <|.. {{this}}{{product}}\n  {{product}}Creator <|-- {{this}}{{product}}Creator\n  {{this}}{{product}}Creator ..> {{this}}{{product}} : creates\n{{/each}}",
   "parameters": [
     {

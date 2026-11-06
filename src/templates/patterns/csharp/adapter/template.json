@@ -14,6 +14,60 @@
     "sr": "Omogućava da se postojeća klasa koristi kroz interfejs koji vaš kod očekuje."
   },
   "keywords": "adapter wrapper legacy interface conversion",
+  "guide": {
+    "intent": {
+      "en": "Makes an existing class (legacy code, a third-party SDK) usable through the interface your application expects, converting calls, units and results.",
+      "fr": "Rend une classe existante (code ancien, SDK tiers) utilisable à travers l’interface qu’attend votre application, en convertissant appels, unités et résultats.",
+      "sr": "Omogućava da se postojeća klasa (stari kod, SDK treće strane) koristi kroz interfejs koji aplikacija očekuje, uz pretvaranje poziva, jedinica i rezultata."
+    },
+    "useWhen": [
+      {
+        "en": "Integrating a third-party SDK or API client whose methods do not match your interface",
+        "fr": "Intégrer un SDK tiers ou un client d’API dont les méthodes ne correspondent pas à votre interface",
+        "sr": "Integracija SDK-a treće strane ili API klijenta čije metode ne odgovaraju vašem interfejsu"
+      },
+      {
+        "en": "Wrapping legacy code you cannot change behind a clean, testable interface",
+        "fr": "Envelopper du code ancien qu’on ne peut pas modifier derrière une interface propre et testable",
+        "sr": "Umotavanje starog koda koji ne možete menjati iza čistog interfejsa koji se može testirati"
+      },
+      {
+        "en": "Switching payment providers, mail senders or storage services without touching business code",
+        "fr": "Changer de fournisseur de paiement, d’envoi d’e-mails ou de stockage sans toucher au code métier",
+        "sr": "Promena dobavljača plaćanja, slanja imejlova ili skladišta bez diranja poslovnog koda"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "You own the class: change it to implement the interface directly",
+        "fr": "La classe vous appartient : modifiez-la pour qu’elle implémente directement l’interface",
+        "sr": "Klasa je vaša: izmenite je da direktno implementira interfejs"
+      },
+      {
+        "en": "You want to simplify several services at once: that is a Facade",
+        "fr": "Vous voulez simplifier plusieurs services à la fois : c’est une façade",
+        "sr": "Želite da pojednostavite više servisa odjednom: to je fasada"
+      }
+    ],
+    "example": {
+      "en": "Orders pay through `IPaymentGateway.Pay(decimal)`, but `LegacyPaymentClient.MakePayment` takes cents and returns a status code; Baku generates the adapter that converts both and registers it in dependency injection.",
+      "fr": "Les commandes paient via `IPaymentGateway.Pay(decimal)`, mais `LegacyPaymentClient.MakePayment` prend des centimes et renvoie un code d’état ; Baku génère l’adaptateur qui convertit les deux et l’enregistre dans l’injection de dépendances.",
+      "sr": "Porudžbine se plaćaju preko `IPaymentGateway.Pay(decimal)`, ali `LegacyPaymentClient.MakePayment` prima cente i vraća statusni kod; Baku generiše adapter koji pretvara oboje i registruje ga u injekciji zavisnosti."
+    },
+    "pitfalls": [
+      {
+        "en": "Leaking the adaptee’s types or exceptions through the target interface",
+        "fr": "Laisser fuiter les types ou les exceptions de la classe adaptée à travers l’interface cible",
+        "sr": "Propuštanje tipova ili izuzetaka prilagođene klase kroz ciljni interfejs"
+      },
+      {
+        "en": "Putting business rules in the adapter instead of plain conversions",
+        "fr": "Mettre des règles métier dans l’adaptateur au lieu de simples conversions",
+        "sr": "Stavljanje poslovnih pravila u adapter umesto samo konverzija"
+      }
+    ],
+    "related": ["csharp.facade", "csharp.decorator", "csharp.proxy", "csharp.strategy"]
+  },
   "diagram": "classDiagram\n  class I{{target}} {\n    <<interface>>\n    +Pay(decimal amount) bool\n  }\n  class {{adaptee}} {\n    +MakePayment(long cents) int\n  }\n  class {{adaptee}}Adapter\n  I{{target}} <|.. {{adaptee}}Adapter\n  {{adaptee}}Adapter --> {{adaptee}} : calls",
   "parameters": [
     {

@@ -14,6 +14,75 @@
     "sr": "Zahtev prolazi kroz lanac rukovalaca dok ga jedan od njih ne obradi."
   },
   "keywords": "chain responsibility handler pipeline middleware",
+  "guide": {
+    "intent": {
+      "en": "Gives several handlers, in turn, a chance to process a request, so the sender does not need to know which one will handle it or in which order they are tried.",
+      "fr": "Donne à plusieurs gestionnaires, chacun à son tour, la possibilité de traiter une requête, sans que l’émetteur sache lequel la traitera ni dans quel ordre ils sont essayés.",
+      "sr": "Daje većem broju rukovalaca, redom, priliku da obrade zahtev, a da pošiljalac ne zna koji će ga obraditi niti kojim redom se pokušavaju."
+    },
+    "useWhen": [
+      {
+        "en": "An approval or escalation goes up level by level until someone has the authority (amount limits, roles)",
+        "fr": "Une approbation ou une escalade monte de niveau en niveau jusqu’à quelqu’un qui a l’autorité (plafonds de montant, rôles)",
+        "sr": "Odobrenje ili eskalacija ide nivo po nivo dok ne stigne do nekoga ko ima ovlašćenje (limiti iznosa, uloge)"
+      },
+      {
+        "en": "Several validation or filtering rules run in sequence and any of them may stop the request",
+        "fr": "Plusieurs règles de validation ou de filtrage s’enchaînent et chacune peut arrêter la requête",
+        "sr": "Više pravila validacije ili filtriranja izvršava se redom i svako može da zaustavi zahtev"
+      },
+      {
+        "en": "Support tickets, discounts or fallbacks (cache, then database, then remote API) are tried one after the other",
+        "fr": "Des tickets de support, des remises ou des solutions de repli (cache, puis base, puis API distante) sont essayés l’un après l’autre",
+        "sr": "Tiketi podrške, popusti ili rezervne opcije (keš, pa baza, pa udaljeni API) pokušavaju se jedan za drugim"
+      },
+      {
+        "en": "The order or the set of handlers changes without touching the sender",
+        "fr": "L’ordre ou la liste des gestionnaires change sans toucher à l’émetteur",
+        "sr": "Redosled ili skup rukovalaca menja se bez izmene pošiljaoca"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "An ASP.NET Core HTTP pipeline: write middleware or MVC filters, which are already a chain",
+        "fr": "Un pipeline HTTP ASP.NET Core : écrivez un middleware ou des filtres MVC, qui forment déjà une chaîne",
+        "sr": "HTTP pipeline u ASP.NET Core-u: napišite middleware ili MVC filtere, oni su već lanac"
+      },
+      {
+        "en": "The handler is known from a key or a type: pick it directly with a Strategy resolver or a dictionary",
+        "fr": "Le gestionnaire se déduit d’une clé ou d’un type : choisissez-le directement avec le résolveur d’une Stratégie ou un dictionnaire",
+        "sr": "Rukovalac se zna po ključu ili tipu: izaberite ga direktno razrešivačem Strategije ili rečnikom"
+      },
+      {
+        "en": "Every step must always run in full: a plain loop over a list of steps or a Template Method is clearer",
+        "fr": "Chaque étape doit toujours s’exécuter entièrement : une simple boucle sur une liste d’étapes ou un Patron de méthode est plus clair",
+        "sr": "Svaki korak mora uvek da se izvrši do kraja: obična petlja kroz listu koraka ili Šablonska metoda je jasnija"
+      }
+    ],
+    "example": {
+      "en": "Expense approval: a request with an amount and a reason goes from Manager to Director to Board, each approving up to its limit. Baku generates the request, the abstract handler with `SetNext`, one class per level and `ApprovalChain.Create()`, which links them in order.",
+      "fr": "Une note de frais : la requête (montant, motif) passe du Manager au Director puis au Board, chacun approuvant jusqu’à son plafond. Baku génère la requête, le gestionnaire abstrait avec `SetNext`, une classe par niveau et `ApprovalChain.Create()`, qui les relie dans l’ordre.",
+      "sr": "Odobravanje troškova: zahtev (iznos, razlog) ide od Manager-a do Director-a pa do Board-a, a svaki odobrava do svog limita. Baku generiše zahtev, apstraktnog rukovaoca sa `SetNext`, klasu po nivou i `ApprovalChain.Create()`, koji ih povezuje redom."
+    },
+    "pitfalls": [
+      {
+        "en": "Forgetting to call `base.Handle` when a link cannot handle the request, which silently breaks the chain",
+        "fr": "Oublier d’appeler `base.Handle` quand un maillon ne peut pas traiter la requête, ce qui coupe la chaîne sans bruit",
+        "sr": "Zaboraviti poziv `base.Handle` kada karika ne može da obradi zahtev, pa se lanac tiho prekida"
+      },
+      {
+        "en": "Ignoring the `false` returned when no link handled the request: decide on a default (reject, log, throw)",
+        "fr": "Ignorer le `false` renvoyé quand aucun maillon n’a traité la requête : prévoyez un comportement par défaut (refus, log, exception)",
+        "sr": "Ignorisati `false` koji se vraća kada nijedna karika nije obradila zahtev: predvidite podrazumevano ponašanje (odbijanje, log, izuzetak)"
+      },
+      {
+        "en": "Spreading the order across handlers: keep it in one place, the generated Chain class",
+        "fr": "Éparpiller l’ordre dans les gestionnaires : gardez-le à un seul endroit, la classe Chain générée",
+        "sr": "Rasuti redosled po rukovaocima: držite ga na jednom mestu, u generisanoj klasi Chain"
+      }
+    ],
+    "related": ["csharp.decorator", "csharp.strategy", "csharp.specification", "csharp.command"]
+  },
   "diagram": "classDiagram\n  class {{name}}Handler {\n    <<abstract>>\n    +SetNext({{name}}Handler next) {{name}}Handler\n    +Handle({{name}}Request request) bool\n  }\n  {{name}}Handler o-- {{name}}Handler : next\n{{#each handlers}}\n  {{name}}Handler <|-- {{this}}{{name}}Handler\n{{/each}}",
   "parameters": [
     {

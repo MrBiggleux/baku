@@ -14,6 +14,60 @@
     "sr": "Porodice povezanih proizvoda koje se prave zajedno, po jedna fabrika za svaku varijantu."
   },
   "keywords": "factory family kit theme variant",
+  "guide": {
+    "intent": {
+      "en": "Creates whole families of related objects that must go together (a theme, a provider, a platform), so the code never mixes parts of two variants.",
+      "fr": "Crée des familles entières d’objets liés qui doivent aller ensemble (un thème, un fournisseur, une plateforme), pour que le code ne mélange jamais les pièces de deux variantes.",
+      "sr": "Pravi cele porodice povezanih objekata koji moraju ići zajedno (tema, dobavljač, platforma), tako da kod nikada ne meša delove dve varijante."
+    },
+    "useWhen": [
+      {
+        "en": "Several objects must match: light or dark theme controls, one cloud provider’s storage and queue clients",
+        "fr": "Plusieurs objets doivent être assortis : contrôles d’un thème clair ou sombre, clients de stockage et de file d’un même fournisseur cloud",
+        "sr": "Više objekata mora da se slaže: kontrole svetle ili tamne teme, klijenti za skladište i red istog cloud dobavljača"
+      },
+      {
+        "en": "The variant is chosen once, at startup or from configuration, and the rest of the code stays unaware of it",
+        "fr": "La variante est choisie une fois, au démarrage ou par la configuration, et le reste du code l’ignore",
+        "sr": "Varijanta se bira jednom, pri pokretanju ili iz konfiguracije, a ostatak koda ne zna za nju"
+      },
+      {
+        "en": "Supporting several databases, platforms or tenants, each with its own set of implementations",
+        "fr": "Prendre en charge plusieurs bases de données, plateformes ou clients (tenants), chacun avec son propre jeu d’implémentations",
+        "sr": "Podrška za više baza podataka, platformi ili zakupaca (tenants), svaki sa sopstvenim skupom implementacija"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Only one kind of object varies: a Factory Method or a Strategy is simpler",
+        "fr": "Un seul type d’objet varie : une méthode de fabrique ou une stratégie suffit",
+        "sr": "Menja se samo jedna vrsta objekta: fabrička metoda ili strategija je jednostavnija"
+      },
+      {
+        "en": "New products are added often: each one changes the factory interface and every variant",
+        "fr": "On ajoute souvent de nouveaux produits : chacun modifie l’interface de la fabrique et toutes les variantes",
+        "sr": "Novi proizvodi se često dodaju: svaki menja interfejs fabrike i sve varijante"
+      }
+    ],
+    "example": {
+      "en": "A UI with Light and Dark themes: Baku generates `IWidgetFactory` with `CreateButton()` and `CreateCheckbox()`, one factory per variant and its concrete products.",
+      "fr": "Une interface avec des thèmes Light et Dark : Baku génère `IWidgetFactory` avec `CreateButton()` et `CreateCheckbox()`, une fabrique par variante et ses produits concrets.",
+      "sr": "Korisnički interfejs sa temama Light i Dark: Baku generiše `IWidgetFactory` sa `CreateButton()` i `CreateCheckbox()`, po jednu fabriku za svaku varijantu i njene konkretne proizvode."
+    },
+    "pitfalls": [
+      {
+        "en": "Choosing the variant in many places instead of registering one factory in dependency injection",
+        "fr": "Choisir la variante à plusieurs endroits au lieu d’enregistrer une seule fabrique dans l’injection de dépendances",
+        "sr": "Biranje varijante na više mesta umesto da se jedna fabrika registruje u injekciji zavisnosti"
+      },
+      {
+        "en": "Building a family for a single product, which only adds indirection",
+        "fr": "Créer une famille pour un seul produit, ce qui n’ajoute qu’une indirection",
+        "sr": "Pravljenje porodice za samo jedan proizvod, što dodaje samo indirekciju"
+      }
+    ],
+    "related": ["csharp.factory-method", "csharp.strategy", "csharp.singleton"]
+  },
   "diagram": "classDiagram\n  class I{{family}}Factory {\n    <<interface>>\n{{#each products}}\n    +Create{{this}}() I{{this}}\n{{/each}}\n  }\n{{#each variants}}\n  I{{family}}Factory <|.. {{this}}{{family}}Factory\n{{/each}}\n{{#each products}}\n  class I{{this}} {\n    <<interface>>\n  }\n  I{{family}}Factory ..> I{{this}}\n{{/each}}",
   "parameters": [
     {

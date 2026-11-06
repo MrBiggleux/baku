@@ -14,6 +14,65 @@
     "sr": "Komanda ili upit sa svojim rukovaocem, samostalno ili preko MediatR."
   },
   "keywords": "cqrs command query handler mediatr request",
+  "guide": {
+    "intent": {
+      "en": "Gives each use case its own message and handler: commands change state, queries only read, so business operations stay small, testable and easy to find.",
+      "fr": "Donne à chaque cas d’utilisation son message et son gestionnaire : les commandes modifient l’état, les requêtes ne font que lire, et les opérations métier restent petites, testables et faciles à trouver.",
+      "sr": "Svakom slučaju upotrebe daje sopstvenu poruku i rukovaoca: komande menjaju stanje, upiti samo čitaju, pa poslovne operacije ostaju male, proverljive i lako se pronalaze."
+    },
+    "useWhen": [
+      {
+        "en": "Controllers or services grow into big classes mixing many use cases",
+        "fr": "Les contrôleurs ou services deviennent de grosses classes qui mélangent de nombreux cas d’utilisation",
+        "sr": "Kontroleri ili servisi prerastaju u velike klase koje mešaju mnogo slučajeva upotrebe"
+      },
+      {
+        "en": "Reads and writes have different needs (validation and transactions vs. fast projections)",
+        "fr": "Les lectures et les écritures ont des besoins différents (validation et transactions contre projections rapides)",
+        "sr": "Čitanja i upisi imaju različite potrebe (provera i transakcije naspram brzih projekcija)"
+      },
+      {
+        "en": "Cross-cutting behaviour (logging, validation, transactions) should wrap every use case in one place",
+        "fr": "Un comportement transverse (logs, validation, transactions) doit envelopper chaque cas d’utilisation en un seul endroit",
+        "sr": "Zajedničko ponašanje (logovanje, provera, transakcije) treba da obuhvati svaki slučaj upotrebe na jednom mestu"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "A small CRUD app where a service method per operation is enough",
+        "fr": "Une petite application CRUD où une méthode de service par opération suffit",
+        "sr": "Mala CRUD aplikacija u kojoj je dovoljna jedna metoda servisa po operaciji"
+      },
+      {
+        "en": "Adding MediatR only to call one class from another: inject the handler directly",
+        "fr": "Ajouter MediatR juste pour appeler une classe depuis une autre : injectez directement le gestionnaire",
+        "sr": "Dodavanje MediatR samo da bi jedna klasa pozvala drugu: direktno ubacite rukovaoca"
+      }
+    ],
+    "example": {
+      "en": "A CreateOrder command with CustomerId and ProductId, handled by CreateOrderHandler returning the new order's Guid, registered as ICommandHandler<CreateOrderCommand, Guid> or as a MediatR IRequestHandler.",
+      "fr": "Une commande CreateOrder avec CustomerId et ProductId, traitée par CreateOrderHandler qui renvoie le Guid de la nouvelle commande, enregistré comme ICommandHandler<CreateOrderCommand, Guid> ou comme IRequestHandler de MediatR.",
+      "sr": "Komanda CreateOrder sa CustomerId i ProductId, koju obrađuje CreateOrderHandler i vraća Guid nove porudžbine, registrovan kao ICommandHandler<CreateOrderCommand, Guid> ili kao MediatR IRequestHandler."
+    },
+    "pitfalls": [
+      {
+        "en": "A query that also changes data, or a command that returns whole read models",
+        "fr": "Une requête qui modifie aussi des données, ou une commande qui renvoie des modèles de lecture complets",
+        "sr": "Upit koji usput menja podatke ili komanda koja vraća cele modele za čitanje"
+      },
+      {
+        "en": "Handlers calling other handlers, which rebuilds the tangled service layer",
+        "fr": "Des gestionnaires qui appellent d’autres gestionnaires, ce qui recrée la couche service enchevêtrée",
+        "sr": "Rukovaoci koji pozivaju druge rukovaoce, čime se ponovo pravi zapetljan servisni sloj"
+      }
+    ],
+    "related": [
+      "csharp.mediator",
+      "csharp.result",
+      "csharp.repository-unit-of-work",
+      "csharp.command"
+    ]
+  },
   "diagram": "classDiagram\n  class {{name}}{{kind|pascal}} {\n{{#each fields}}\n    +string {{this}}\n{{/each}}\n  }\n  class {{name}}Handler {\n    +Handle({{name}}{{kind|pascal}} message) Task\n  }\n{{#if mediatr}}\n  class IRequestHandler {\n    <<interface>>\n  }\n  IRequestHandler <|.. {{name}}Handler\n{{else}}\n  class I{{kind|pascal}}Handler {\n    <<interface>>\n  }\n  I{{kind|pascal}}Handler <|.. {{name}}Handler\n{{/if}}\n  {{name}}Handler ..> {{name}}{{kind|pascal}} : handles",
   "parameters": [
     {

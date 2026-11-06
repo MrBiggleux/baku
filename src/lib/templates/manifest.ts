@@ -44,6 +44,25 @@ export interface TemplateFile {
   raw?: boolean;
 }
 
+/**
+ * What a pattern is for (issue #97): shown in the **Guide** tab of the dialog, searched, and
+ * given to the pattern advisor (the AI, or the local suggestions when AI is off).
+ */
+export interface TemplateGuide {
+  /** The problem the pattern solves, in one or two sentences. */
+  intent: ManifestText;
+  /** Situations it fits (two to four). */
+  useWhen: ManifestText[];
+  /** Situations where it is the wrong tool (one to three). */
+  avoidWhen: ManifestText[];
+  /** A concrete scenario, in the vocabulary of an application. */
+  example: ManifestText;
+  /** Mistakes people make with it. */
+  pitfalls?: ManifestText[];
+  /** Ids of templates often used with it, or instead of it. */
+  related?: string[];
+}
+
 export interface TemplateManifest {
   /** Format of the manifest (1). */
   format: 1;
@@ -57,6 +76,8 @@ export interface TemplateManifest {
   description: ManifestText;
   /** Extra words for the search of the dialog. */
   keywords?: string;
+  /** When to use the pattern, and when not (the Guide tab). */
+  guide?: TemplateGuide;
   /** Mermaid diagram of the structure (`classDiagram`…), placeholders allowed. */
   diagram?: string;
   /** Suggested sub-folder for the files ('' or absent: the folder of creation). */
@@ -139,6 +160,28 @@ function checkCondition(source: unknown, field: string, names: Record<string, un
   }
 }
 
+const isTexts = (value: unknown, min: number) =>
+  Array.isArray(value) && value.length >= min && value.every(isText);
+
+/** Checks the `guide` of a manifest (related ids are checked against the catalogue later). */
+function checkGuide(raw: unknown) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+    throw new ManifestError('guide', 'an object is expected');
+  const g = raw as Record<string, unknown>;
+  only(g, 'guide', ['intent', 'useWhen', 'avoidWhen', 'example', 'pitfalls', 'related']);
+  for (const key of ['intent', 'example'])
+    if (!isText(g[key])) throw new ManifestError(`guide.${key}`, 'a text is expected');
+  for (const key of ['useWhen', 'avoidWhen'])
+    if (!isTexts(g[key], 1)) throw new ManifestError(`guide.${key}`, 'a list of texts is expected');
+  if (g.pitfalls !== undefined && !isTexts(g.pitfalls, 0))
+    throw new ManifestError('guide.pitfalls', 'a list of texts is expected');
+  if (
+    g.related !== undefined &&
+    !(Array.isArray(g.related) && g.related.every((id) => typeof id === 'string' && ID.test(id)))
+  )
+    throw new ManifestError('guide.related', 'a list of template ids is expected');
+}
+
 /** A safe relative path: no `..`, no absolute path, `/` separators. */
 const safePath = (path: string) =>
   !!path && !path.startsWith('/') && !/^[a-z]:/i.test(path) && !path.split(/[\\/]/).includes('..');
@@ -161,6 +204,7 @@ export function validateManifest(json: unknown, files: readonly string[]): Templ
     'title',
     'description',
     'keywords',
+    'guide',
     'diagram',
     'folder',
     'indent',
@@ -183,6 +227,7 @@ export function validateManifest(json: unknown, files: readonly string[]): Templ
   for (const key of ['keywords', 'diagram', 'folder'])
     if (m[key] !== undefined && typeof m[key] !== 'string')
       throw new ManifestError(key, 'a text is expected');
+  if (m.guide !== undefined) checkGuide(m.guide);
   if (m.indent !== undefined && !(Number.isInteger(m.indent) && (m.indent as number) > 0))
     throw new ManifestError('indent', 'a positive number is expected');
   if (m.requires !== undefined) {
@@ -297,6 +342,14 @@ export function validateManifest(json: unknown, files: readonly string[]): Templ
     }
   }
   return m as unknown as TemplateManifest;
+}
+
+/** Every text of a guide in a language, one per line (search, local suggestions). */
+export function guideText(guide: TemplateGuide | undefined, language: string): string {
+  if (!guide) return '';
+  return [guide.intent, ...guide.useWhen, guide.example]
+    .map((text) => textIn(text, language))
+    .join('\n');
 }
 
 /** The text of a manifest in a language (English, then any, as fallbacks). */

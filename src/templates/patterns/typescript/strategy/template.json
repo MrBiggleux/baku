@@ -14,6 +14,60 @@
     "sr": "Zamenljivi algoritmi iza jednog interfejsa, birani po ključu iz registra."
   },
   "keywords": "strategy policy algorithm registry",
+  "guide": {
+    "intent": {
+      "en": "Puts interchangeable ways of computing something (shipping, pricing, discounts) behind one interface and picks one by key at runtime.",
+      "fr": "Place des façons interchangeables de calculer quelque chose (livraison, prix, remises) derrière une interface et en choisit une par clé à l’exécution.",
+      "sr": "Stavlja zamenljive načine računanja nečega (dostava, cene, popusti) iza jednog interfejsa i bira jedan po ključu u toku izvršavanja."
+    },
+    "useWhen": [
+      {
+        "en": "Several algorithms do the same job differently (shipping rates, tax rules, discounts)",
+        "fr": "Plusieurs algorithmes font le même travail différemment (frais de livraison, règles de TVA, remises)",
+        "sr": "Više algoritama radi isti posao na različit način (cene dostave, poreska pravila, popusti)"
+      },
+      {
+        "en": "The choice comes from a user selection, a country or the configuration",
+        "fr": "Le choix vient d’une sélection de l’utilisateur, d’un pays ou de la configuration",
+        "sr": "Izbor dolazi od korisnikovog odabira, zemlje ili konfiguracije"
+      },
+      {
+        "en": "Replace a growing switch or if/else chain on a type",
+        "fr": "Remplacer un switch ou une chaîne de if/else qui ne cesse de grandir",
+        "sr": "Zameniti switch ili niz if/else koji stalno raste"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Only two branches that will not grow: an `if` is clearer",
+        "fr": "Seulement deux branches qui ne bougeront pas : un `if` est plus clair",
+        "sr": "Samo dve grane koje neće rasti: `if` je jasniji"
+      },
+      {
+        "en": "You need to create objects rather than run an algorithm: use a Factory",
+        "fr": "Il faut créer des objets plutôt qu’exécuter un algorithme : utilisez une fabrique",
+        "sr": "Treba da pravite objekte, a ne da izvršavate algoritam: koristite fabriku"
+      }
+    ],
+    "example": {
+      "en": "Shipping costs: `StandardShippingStrategy` and `ExpressShippingStrategy` implement `execute(amount)`; the generated `ShippingStrategies` registry finds one by key (`'express'`) and throws on an unknown key.",
+      "fr": "Frais de livraison : `StandardShippingStrategy` et `ExpressShippingStrategy` implémentent `execute(amount)` ; le registre `ShippingStrategies` généré en trouve une par clé (`'express'`) et lève une erreur sur une clé inconnue.",
+      "sr": "Troškovi dostave: `StandardShippingStrategy` i `ExpressShippingStrategy` implementiraju `execute(amount)`; generisani registar `ShippingStrategies` pronalazi jednu po ključu (`'express'`) i baca grešku za nepoznat ključ."
+    },
+    "pitfalls": [
+      {
+        "en": "Duplicate keys: the last registered strategy silently replaces the first",
+        "fr": "Des clés en double : la dernière stratégie enregistrée remplace la première sans prévenir",
+        "sr": "Duplirani ključevi: poslednja registrovana strategija tiho zamenjuje prvu"
+      },
+      {
+        "en": "Strategies needing different inputs, which bloats the shared interface",
+        "fr": "Des stratégies qui demandent des entrées différentes, ce qui alourdit l’interface commune",
+        "sr": "Strategije kojima trebaju različiti ulazi, što naduvava zajednički interfejs"
+      }
+    ],
+    "related": ["typescript.factory", "typescript.decorator", "typescript.adapter"]
+  },
   "diagram": "classDiagram\n  class {{name}}Strategy {\n    <<interface>>\n    +key string\n    +execute(amount number) number\n  }\n  class {{name}}Strategies {\n    +get(key) {{name}}Strategy\n  }\n  {{name}}Strategies o-- {{name}}Strategy\n{{#each strategies}}\n  {{name}}Strategy <|.. {{this}}{{name}}Strategy\n{{/each}}",
   "parameters": [
     {

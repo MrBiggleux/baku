@@ -14,6 +14,65 @@
     "sr": "Pristup entitetu kao kolekciji, nad EF Core, sa jednim SaveChanges za celu operaciju."
   },
   "keywords": "repository unit of work entity framework ef core dbcontext persistence data",
+  "guide": {
+    "intent": {
+      "en": "Hides EF Core behind a collection-like repository per entity and saves all the changes of one business operation together, in a single transaction, with the unit of work.",
+      "fr": "Cache EF Core derrière un dépôt par entité qui se manipule comme une collection, et enregistre ensemble toutes les modifications d’une opération métier, en une seule transaction, avec l’unité de travail.",
+      "sr": "Skriva EF Core iza repozitorijuma po entitetu koji se koristi kao kolekcija, a jedinica rada zajedno snima sve izmene jedne poslovne operacije u jednoj transakciji."
+    },
+    "useWhen": [
+      {
+        "en": "Business code should not depend on DbContext and LINQ details, so it can be tested with fakes",
+        "fr": "Le code métier ne doit pas dépendre du DbContext ni des détails LINQ, pour être testé avec des doublures",
+        "sr": "Poslovni kod ne treba da zavisi od DbContext-a i detalja LINQ-a, da bi mogao da se testira sa lažnim implementacijama"
+      },
+      {
+        "en": "One operation changes several entities that must be saved together or not at all",
+        "fr": "Une opération modifie plusieurs entités qui doivent être enregistrées ensemble ou pas du tout",
+        "sr": "Jedna operacija menja više entiteta koji moraju da se snime zajedno ili nikako"
+      },
+      {
+        "en": "Data access for an entity (find, list, add, remove) is repeated across services",
+        "fr": "L’accès aux données d’une entité (trouver, lister, ajouter, supprimer) se répète dans plusieurs services",
+        "sr": "Pristup podacima entiteta (pronađi, izlistaj, dodaj, ukloni) ponavlja se u više servisa"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "A small app or a read-heavy query: using DbContext directly (it already is a unit of work) is simpler",
+        "fr": "Une petite application ou une requête de lecture : utiliser directement le DbContext (qui est déjà une unité de travail) est plus simple",
+        "sr": "Mala aplikacija ili upit za čitanje: direktno korišćenje DbContext-a (koji je već jedinica rada) je jednostavnije"
+      },
+      {
+        "en": "A generic repository that just re-exposes IQueryable adds a layer with no benefit",
+        "fr": "Un dépôt générique qui ne fait que réexposer IQueryable ajoute une couche sans intérêt",
+        "sr": "Generički repozitorijum koji samo ponovo izlaže IQueryable dodaje sloj bez koristi"
+      }
+    ],
+    "example": {
+      "en": "Placing an order: IProductRepository finds the products, IOrderRepository adds the order, and IUnitOfWork.SaveChangesAsync commits both at once; Baku also generates the entity, the AppDbContext and the scoped registrations.",
+      "fr": "Passer une commande : IProductRepository trouve les produits, IOrderRepository ajoute la commande et IUnitOfWork.SaveChangesAsync valide le tout d’un coup ; Baku génère aussi l’entité, l’AppDbContext et les enregistrements scoped.",
+      "sr": "Kreiranje porudžbine: IProductRepository pronalazi proizvode, IOrderRepository dodaje porudžbinu, a IUnitOfWork.SaveChangesAsync sve snima odjednom; Baku generiše i entitet, AppDbContext i scoped registracije."
+    },
+    "pitfalls": [
+      {
+        "en": "Calling SaveChanges inside each repository method, which breaks the single transaction",
+        "fr": "Appeler SaveChanges dans chaque méthode du dépôt, ce qui casse la transaction unique",
+        "sr": "Pozivanje SaveChanges u svakoj metodi repozitorijuma, čime se razbija jedinstvena transakcija"
+      },
+      {
+        "en": "Registering the repositories or the DbContext as singletons instead of scoped",
+        "fr": "Enregistrer les dépôts ou le DbContext en singleton au lieu de scoped",
+        "sr": "Registrovanje repozitorijuma ili DbContext-a kao singleton umesto scoped"
+      },
+      {
+        "en": "Returning untracked lists (AsNoTracking) and then expecting changes to them to be saved",
+        "fr": "Renvoyer des listes non suivies (AsNoTracking) puis s’attendre à ce que leurs modifications soient enregistrées",
+        "sr": "Vraćanje nepraćenih lista (AsNoTracking) i očekivanje da će se njihove izmene snimiti"
+      }
+    ],
+    "related": ["csharp.specification", "csharp.cqrs-handler", "csharp.facade"]
+  },
   "diagram": "classDiagram\n  class I{{entity}}Repository {\n    <<interface>>\n    +FindAsync(id) Task\n    +ListAsync() Task\n    +Add({{entity}} entity) void\n    +Remove({{entity}} entity) void\n  }\n  class IUnitOfWork {\n    <<interface>>\n    +SaveChangesAsync() Task~int~\n  }\n  I{{entity}}Repository <|.. {{entity}}Repository\n  IUnitOfWork <|.. UnitOfWork\n  {{entity}}Repository --> {{dbContext}}\n  UnitOfWork --> {{dbContext}}\n  {{dbContext}} o-- {{entity}}",
   "parameters": [
     {

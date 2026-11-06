@@ -14,6 +14,64 @@
     "sr": "Jedan servis ispred više drugih, sa jednostavnom metodom po slučaju upotrebe (Angular servis u Angular prostoru)."
   },
   "keywords": "facade service subsystem angular injectable",
+  "guide": {
+    "intent": {
+      "en": "Gives callers one simple method per use case in front of several services, hiding the order and the details of the calls.",
+      "fr": "Offre aux appelants une méthode simple par cas d’usage devant plusieurs services, en cachant l’ordre et le détail des appels.",
+      "sr": "Daje pozivaocima jednu jednostavnu metodu po slučaju upotrebe ispred više servisa, skrivajući redosled i detalje poziva."
+    },
+    "useWhen": [
+      {
+        "en": "A use case (checkout, sign-up, report export) calls several services in a fixed order",
+        "fr": "Un cas d’usage (paiement, inscription, export de rapport) appelle plusieurs services dans un ordre fixe",
+        "sr": "Slučaj upotrebe (naplata, registracija, izvoz izveštaja) poziva više servisa utvrđenim redom"
+      },
+      {
+        "en": "Components should depend on one service instead of five",
+        "fr": "Les composants doivent dépendre d’un seul service au lieu de cinq",
+        "sr": "Komponente treba da zavise od jednog servisa umesto od pet"
+      },
+      {
+        "en": "Hide a complex subsystem or library behind a small API",
+        "fr": "Cacher un sous-système ou une bibliothèque complexe derrière une petite API",
+        "sr": "Sakriti složen podsistem ili biblioteku iza malog API-ja"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "There is only one service behind it: call it directly",
+        "fr": "Il n’y a qu’un service derrière : appelez-le directement",
+        "sr": "Iza nje je samo jedan servis: pozovite ga direktno"
+      },
+      {
+        "en": "Only the interface of one class is wrong: use an Adapter",
+        "fr": "Seule l’interface d’une classe ne convient pas : utilisez un adaptateur",
+        "sr": "Samo interfejs jedne klase ne odgovara: koristite adapter"
+      }
+    ],
+    "example": {
+      "en": "Checkout: the generated `CheckoutFacade` (an Angular service in an Angular workspace) injects the `Cart`, `Payment` and `Shipping` services and its `run()` awaits each step in order; the services can be generated as stubs.",
+      "fr": "Paiement d’une commande : la `CheckoutFacade` générée (un service Angular dans un espace Angular) injecte les services `Cart`, `Payment` et `Shipping`, et son `run()` attend chaque étape dans l’ordre ; les services peuvent être générés en squelette.",
+      "sr": "Naplata: generisana `CheckoutFacade` (Angular servis u Angular prostoru) ubacuje servise `Cart`, `Payment` i `Shipping`, a njen `run()` čeka svaki korak po redu; servisi mogu da se generišu kao kosturi."
+    },
+    "pitfalls": [
+      {
+        "en": "Growing into a god service that holds the business logic of every subsystem",
+        "fr": "Grossir jusqu’à devenir un service fourre-tout qui porte la logique métier de tous les sous-systèmes",
+        "sr": "Prerastanje u „božanski” servis koji drži poslovnu logiku svih podsistema"
+      },
+      {
+        "en": "Forcing callers that need fine control to go through the facade",
+        "fr": "Obliger les appelants qui ont besoin d’un contrôle fin à passer par la façade",
+        "sr": "Teranje pozivalaca kojima treba fina kontrola da idu kroz fasadu"
+      }
+    ],
+    "related": [
+      "typescript.adapter",
+      "typescript.angular-store",
+      "typescript.angular-component-service"
+    ]
+  },
   "diagram": "classDiagram\n  class {{name}}Facade{{serviceType}} {\n    +run() Promise\n  }\n{{#each subsystems}}\n  {{name}}Facade{{serviceType}} --> {{this}}{{#if angular}}{{serviceType}}{{else}}Service{{/if}}\n{{/each}}",
   "parameters": [
     {

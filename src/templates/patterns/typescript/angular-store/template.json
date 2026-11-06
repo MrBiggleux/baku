@@ -15,6 +15,60 @@
     "sr": "Stanje jedne funkcionalnosti u jednom servisu: signali i izračunate vrednosti (RxJS pre Angular 16), menjaju se samo metodama."
   },
   "keywords": "angular store state signals computed service rxjs behaviorsubject",
+  "guide": {
+    "intent": {
+      "en": "Keeps the state of a feature (items, loading, error) in one injectable service that components read and change only through its methods.",
+      "fr": "Garde l’état d’une fonctionnalité (éléments, chargement, erreur) dans un seul service injectable, que les composants lisent et ne modifient que par ses méthodes.",
+      "sr": "Čuva stanje jedne funkcionalnosti (stavke, učitavanje, greška) u jednom servisu koji komponente čitaju i menjaju samo kroz njegove metode."
+    },
+    "useWhen": [
+      {
+        "en": "Several components show or change the same data (cart, todo list, filters, selection)",
+        "fr": "Plusieurs composants affichent ou modifient les mêmes données (panier, liste de tâches, filtres, sélection)",
+        "sr": "Više komponenti prikazuje ili menja iste podatke (korpa, lista zadataka, filteri, izbor)"
+      },
+      {
+        "en": "Derived values (counts, totals, filtered lists) must update automatically",
+        "fr": "Des valeurs dérivées (nombres, totaux, listes filtrées) doivent se mettre à jour toutes seules",
+        "sr": "Izvedene vrednosti (brojevi, zbirovi, filtrirane liste) treba da se ažuriraju same"
+      },
+      {
+        "en": "Predictable shared state without adding NgRx",
+        "fr": "Un état partagé prévisible sans ajouter NgRx",
+        "sr": "Predvidljivo deljeno stanje bez dodavanja NgRx-a"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "State used by a single component: keep a local signal",
+        "fr": "Un état utilisé par un seul composant : gardez un signal local",
+        "sr": "Stanje koje koristi samo jedna komponenta: zadržite lokalni signal"
+      },
+      {
+        "en": "A large app needing effects, devtools or time travel: use NgRx or a similar library",
+        "fr": "Une grosse application qui a besoin d’effets, de devtools ou de time travel : utilisez NgRx ou une bibliothèque équivalente",
+        "sr": "Velika aplikacija kojoj trebaju efekti, devtools ili time travel: koristite NgRx ili sličnu biblioteku"
+      }
+    ],
+    "example": {
+      "en": "A todo list shared by a sidebar counter and the main list: the generated `TodoStore` exposes `items`, `loading`, `error` and `count` as computed signals (observables with RxJS) and `add`, `remove`, `setLoading`, `setError` methods.",
+      "fr": "Une liste de tâches partagée par un compteur latéral et la liste principale : le `TodoStore` généré expose `items`, `loading`, `error` et `count` en signaux calculés (observables avec RxJS) et les méthodes `add`, `remove`, `setLoading`, `setError`.",
+      "sr": "Lista zadataka koju dele brojač u bočnoj traci i glavna lista: generisani `TodoStore` izlaže `items`, `loading`, `error` i `count` kao izračunate signale (observable sa RxJS) i metode `add`, `remove`, `setLoading`, `setError`."
+    },
+    "pitfalls": [
+      {
+        "en": "Exposing the writable signal or subject, so components bypass the methods",
+        "fr": "Exposer le signal modifiable ou le subject, si bien que les composants contournent les méthodes",
+        "sr": "Izlaganje signala ili subject-a koji se može menjati, pa komponente zaobilaze metode"
+      },
+      {
+        "en": "Mutating arrays in place instead of creating new ones, so computed values do not update",
+        "fr": "Modifier les tableaux sur place au lieu d’en créer de nouveaux, si bien que les valeurs calculées ne se mettent pas à jour",
+        "sr": "Menjanje nizova na mestu umesto pravljenja novih, pa se izračunate vrednosti ne ažuriraju"
+      }
+    ],
+    "related": ["typescript.angular-component-service", "typescript.observer", "typescript.facade"]
+  },
   "diagram": "classDiagram\n  class {{name}}Store{{serviceType}} {\n    +items {{#if signals}}Signal{{else}}Observable{{/if}}\n    +count {{#if signals}}Signal{{else}}Observable{{/if}}\n    +add(item) void\n    +remove(id) void\n    +setLoading(loading) void\n  }\n  class {{name}} {\n    +string id\n    +string label\n  }\n  {{name}}Store{{serviceType}} o-- {{name}}",
   "parameters": [
     {
