@@ -15,6 +15,7 @@ import { en as coverage } from './coverage';
 import { en as ef } from './ef';
 import { en as boards } from './boards';
 import { en as whitespace } from './whitespace';
+import { en as wf3 } from './wf3';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -943,6 +944,7 @@ export const en: HelpContent = {
             'Razor views are not compiled (as in a default Visual Studio build); T4 templates and EDMX code are not regenerated (the files checked in are compiled). A project that transforms its templates on build (`TransformOnBuild`) gets a note in the Error List (`BAKU006`).',
             'Skipped, with a note in the Error List: SQL Server database projects (SSDT, `.sqlproj`) and C++ projects, which need Visual Studio.',
             'WPF and Windows Forms need Microsoft’s .NET SDK: the SDK of some Linux distributions (built from source) has no Windows desktop support, and those projects are skipped with a warning that says so. On macOS, it is always Microsoft’s SDK (installer, `dotnet-install`, Homebrew).',
+            'Windows Workflow Foundation 3 projects compile, but not their XOML workflows (note `BAKU007`): see [Windows Workflow Foundation 3](#wf3).',
           ],
         },
         { type: 'h', text: 'Choose' },
@@ -1150,6 +1152,7 @@ export const en: HelpContent = {
     },
     coverage,
     ef,
+    wf3,
     boards,
     integrations,
     git,
