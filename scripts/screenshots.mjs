@@ -1916,6 +1916,7 @@ async function openStrategy(page) {
   await page.getByRole('menuitem', { name: 'Nouveau à partir d’un patron…' }).click();
   await page.locator('.pattern-option').first().waitFor({ timeout: 15000 });
   await page.locator('.pattern-option', { hasText: 'Stratégie (avec un résolveur)' }).click();
+  await page.getByRole('tab', { name: 'Paramètres' }).click();
   await page.getByRole('textbox', { name: 'Sous-dossier' }).fill('Payments');
   await page.locator('.pattern-diagram[data-state="drawn"]').waitFor({ timeout: 20000 });
   await page.waitForTimeout(500);
@@ -1937,6 +1938,76 @@ scenarios['patterns-preview'] = async () => {
   await page.locator('.pattern-registration').scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   await shot(page, 'patterns-preview');
+  await page.close();
+};
+
+// Guide and advisor of the patterns (issue #97): the Guide tab of the Strategy; then, AI on (the
+// simulated provider), "What do you want to do?" with a payment need, the suggestions, and the
+// first one picked (its settings filled in); and the local suggestions with AI off (light).
+scenarios['patterns-guide'] = async () => {
+  const page = await session('dark');
+  await openStrategy(page);
+  await page.getByRole('tab', { name: 'Guide' }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'patterns-guide');
+  await page.close();
+};
+
+async function openPatterns(page) {
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Domain').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Nouveau à partir d’un patron…' }).click();
+  await page.locator('.pattern-option').first().waitFor({ timeout: 15000 });
+}
+
+scenarios['patterns-advisor'] = async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'dark',
+    locale: 'fr-FR',
+  });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('baku.shots.seeded')) return;
+    sessionStorage.setItem('baku.shots.seeded', '1');
+    const state = {
+      enabled: true,
+      provider: 'anthropic',
+      models: { anthropic: 'claude-sonnet-5-5' },
+    };
+    localStorage.setItem('baku.ai.settings', JSON.stringify({ state, version: 1 }));
+  });
+  await page.goto(url);
+  await page.waitForTimeout(800);
+  await openPatterns(page);
+  await page
+    .getByRole('textbox', { name: 'Que voulez-vous faire ?' })
+    .fill(
+      'Accepter plusieurs moyens de paiement (carte, PayPal, Twint) et en ajouter de nouveaux sans toucher au code existant',
+    );
+  await page.getByRole('button', { name: 'Suggérer' }).click();
+  await page.locator('.pattern-suggestion').first().waitFor({ timeout: 15000 });
+  await page.locator('.pattern-suggestion').first().click();
+  await page.locator('.pattern-diagram[data-state="drawn"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  await shot(page, 'patterns-advisor');
+  await page.close();
+};
+
+scenarios['patterns-advisor-local'] = async () => {
+  const page = await session('light');
+  await openPatterns(page);
+  await page
+    .getByRole('textbox', { name: 'Que voulez-vous faire ?' })
+    .fill('Annuler et rétablir les actions de l’utilisateur');
+  await page.getByRole('textbox', { name: 'Que voulez-vous faire ?' }).press('Enter');
+  await page.locator('.pattern-suggestion').first().waitFor({ timeout: 15000 });
+  await page.locator('.pattern-suggestion').first().click();
+  await page.locator('.pattern-diagram[data-state="drawn"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  await shot(page, 'patterns-advisor-local');
   await page.close();
 };
 
