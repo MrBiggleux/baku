@@ -232,6 +232,20 @@ read from GitHub, crates.io, PyPI and the projects' licence files on 2026-11-04.
 | PlatformIO Core 6.2.0 (PyPI)                                        | `platformio.ini` projects, later (plan, section 8)                 | Apache-2.0                     | ✅     | Used if installed, never redistributed                                                                                                 |
 | Arduino IDE 2, vscode-arduino, PlatformIO IDE                       | References for behaviour only                                      | AGPL-3.0, MIT, Apache-2.0      | ⛔     | No code read or copied                                                                                                                 |
 
+## Planned for the WF3 migration assistant (not yet used)
+
+Components of [ADR 0020](adr/0020-wf3-migration.md) (proposed 2026-11-06). None is used: each
+row moves to its section above, with the exact pinned version re-checked, when the milestone
+that needs it starts. Versions and licences were read from nuget.org on 2026-11-06.
+
+| Component                                           | Use (ADR, milestone)                                                      | Licence                | Status | Notes                                                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------- | ------ | ----------------------------------------------------------------------------------- |
+| Microsoft.CodeAnalysis.CSharp 5.9.0                 | Parsing and generation of C# in `Baku.Wf3` (0020; WF-M1)                  | MIT                    | ✅     | Bundled with `Baku.Wf3`                                                             |
+| System.Reflection.Metadata 10.0.14                  | Custom activities without source, read without loading them (0020; WF-M1) | MIT                    | ✅     | Bundled with `Baku.Wf3`                                                             |
+| UiPath.Workflow (CoreWF) 6.0.3 (net6.0)             | Target of the conversion to WF4 on modern .NET (0020; WF-M3)              | MIT                    | ✅     | Never bundled: a `PackageReference` in the user's converted project; spike in WF-M0 |
+| Elsa Workflows 3.9.0                                | Considered as a conversion target (0020, W1)                              | MIT                    | ✅     | Not used                                                                            |
+| Windows Workflow Foundation 3 (`System.Workflow.*`) | Read statically only (0020)                                               | .NET Framework licence | ⛔     | Never bundled nor run; compiled against the MIT reference assemblies already listed |
+
 ## Excluded
 
 | Component                                                                                    | Reason                                                                                                                                                                                         |
