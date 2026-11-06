@@ -43,7 +43,16 @@ export function compileCheckFor(tabId: string, target: string, workspacePath: st
 }
 
 /** Codes of the notes of the check (`baku_core::dotnet::netfx`, its targets): translated. */
-const NOTES = ['BAKU001', 'BAKU002', 'BAKU003', 'BAKU004', 'BAKU005', 'BAKU006'] as const;
+const NOTES = [
+  'BAKU001',
+  'BAKU002',
+  'BAKU003',
+  'BAKU004',
+  'BAKU005',
+  'BAKU006',
+  'BAKU007',
+  'BAKU008',
+] as const;
 
 /** A note of the check in the language of the UI (MSBuild prints it in English). */
 export function localizeNote(diagnostic: Diagnostic | null): Diagnostic | null {

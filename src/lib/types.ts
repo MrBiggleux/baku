@@ -822,7 +822,20 @@ export interface CustomTask {
 export type BuildAction = 'build' | 'rebuild' | 'clean';
 
 /** Why the compile check skips a project (`baku_core::dotnet::netfx::SkipReason`). */
-export type CompileCheckSkip = 'ssdt' | 'cpp' | 'windows-desktop-missing';
+export type CompileCheckSkip = 'ssdt' | 'cpp' | 'windows-desktop-missing' | 'workflow-targets';
+
+/**
+ * Windows Workflow Foundation 3 content of a project (ADR 0020, `baku_core::dotnet::wf3`), as
+ * written in its file: found with the compile check's plan when a workspace opens.
+ */
+export interface Wf3Project {
+  /** `.xoml` workflows. */
+  xoml: number;
+  /** Workflows (or composite activities) written in code only by the designer. */
+  codeOnly: number;
+  /** `.rules` files (rule sets, declarative conditions). */
+  rules: number;
+}
 
 /** A project of a compile check (`baku_core::dotnet::netfx::CheckedProject`). */
 export interface CompileCheckProject {
@@ -835,6 +848,8 @@ export interface CompileCheckProject {
   frameworks: string[];
   netfx: boolean;
   skipped?: CompileCheckSkip;
+  /** Windows Workflow Foundation 3 project (absent for another project). */
+  wf3?: Wf3Project;
 }
 
 /** Setting "MSBuild for .NET Framework" (issue #69, `baku_core::dotnet::netfx::NetfxSetting`). */

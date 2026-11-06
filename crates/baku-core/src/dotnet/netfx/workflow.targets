@@ -1,0 +1,32 @@
+  <!-- H. Windows Workflow Foundation 3 (ADR 0020, W5). Workflow projects of Visual Studio 2005 and
+       2008 import $(MSBuildExtensionsPath)\Microsoft\Windows Workflow Foundation\v3.x\Workflow.Targets,
+       after Microsoft.CSharp.targets: its WF compiler (CompileWorkflowTask, XOML and workflow
+       validation) runs on the .NET Framework only, and the .NET SDK has no such file (MSB4019).
+       For these projects only, once Microsoft.Common has imported everything from the real
+       folder (its ImportAfter wildcards, imported here first, then switched off),
+       MSBuildExtensionsPath points at empty stand-ins of Workflow.Targets: the rest of the
+       project compiles. Their XOML workflows are not compiled (BAKU007); their code-beside
+       (.xoml.cs) stays in Compile: it is the user's own code (the class, its base type, handlers
+       and properties), which the host and other classes reference. Only what the WF compiler
+       would have generated from the XOML (the fields of named activities) is missing. -->
+  <PropertyGroup>
+<!-- baku:workflow-projects -->
+  </PropertyGroup>
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.targets\ImportAfter\*" Condition="'$(_BakuWorkflowProject)' == 'true' and '$(ImportByWildcardAfterMicrosoftCommonTargets)' == 'true' and exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.targets\ImportAfter')" />
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.CSharp.targets\ImportAfter\*" Condition="'$(_BakuWorkflowProject)' == 'true' and '$(Language)' == 'C#' and '$(ImportByWildcardAfterMicrosoftCSharpTargets)' == 'true' and exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.CSharp.targets\ImportAfter')" />
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.VisualBasic.targets\ImportAfter\*" Condition="'$(_BakuWorkflowProject)' == 'true' and '$(Language)' == 'VB' and '$(ImportByWildcardAfterMicrosoftVisualBasicTargets)' == 'true' and exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.VisualBasic.targets\ImportAfter')" />
+  <PropertyGroup Condition="'$(_BakuWorkflowProject)' == 'true'">
+    <ImportByWildcardAfterMicrosoftCommonTargets>false</ImportByWildcardAfterMicrosoftCommonTargets>
+    <ImportByWildcardAfterMicrosoftCSharpTargets>false</ImportByWildcardAfterMicrosoftCSharpTargets>
+    <ImportByWildcardAfterMicrosoftVisualBasicTargets>false</ImportByWildcardAfterMicrosoftVisualBasicTargets>
+    <MSBuildExtensionsPath>baku:workflow-dir</MSBuildExtensionsPath>
+    <MSBuildExtensionsPath32>baku:workflow-dir</MSBuildExtensionsPath32>
+    <MSBuildExtensionsPath64>baku:workflow-dir</MSBuildExtensionsPath64>
+  </PropertyGroup>
+  <!-- Every project: its XOML workflows, one note each (whatever their item type). -->
+  <Target Name="BakuWorkflowNote" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_BakuXoml Include="@(Content);@(None);@(Page);@(EmbeddedResource)" Condition="'%(Extension)' == '.xoml'" />
+    </ItemGroup>
+    <Message Importance="high" Condition="'@(_BakuXoml)' != ''" Text="%(_BakuXoml.FullPath) : info BAKU007: XOML workflows not compiled: they need the WF compiler of .NET Framework." />
+  </Target>

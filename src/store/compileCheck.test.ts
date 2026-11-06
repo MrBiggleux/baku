@@ -56,4 +56,20 @@ describe('compile check', () => {
       expect(t4?.message).toBe(translate(language, 'netfx.codes.BAKU006'));
     }
   });
+
+  it('translates the Windows Workflow Foundation 3 notes (ADR 0020) in every language', () => {
+    for (const language of ['fr', 'en', 'sr'] as const) {
+      useSettings.setState({ language });
+      for (const code of ['BAKU007', 'BAKU008'] as const) {
+        const localized = localizeNote({
+          ...note(code, 'XOML workflows not compiled…'),
+          file: 'Ship.xoml',
+        });
+        expect(localized?.message).toBe(translate(language, `netfx.codes.${code}`));
+        expect(localized?.message).not.toBe(`netfx.codes.${code}`);
+        // The note keeps its location: the XOML file in the Error List.
+        expect(localized?.file).toBe('Ship.xoml');
+      }
+    }
+  });
 });
