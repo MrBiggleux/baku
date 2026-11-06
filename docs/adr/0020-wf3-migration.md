@@ -2,7 +2,7 @@
 
 - Status: **proposed** (2026-11-06); decisions W1 to W9 below wait for the author's answer
 - Specification: §1 (.NET Framework legacy projects), §12 (roadmap: a new part after part 3)
-- Epic: "Epic: WF3 migration assistant", milestones WF-M0 to WF-M4
+- Epic: #91 (milestones WF-M0 to WF-M4: #92 to #96)
 - Related: compile check of .NET Framework projects (#37, `crates/baku-core/src/dotnet/netfx.rs`),
   retargeting (#36, `dotnet/Baku.WorkspaceHost/Retarget.cs`), decompilation (ADR 0015), diagram
   view in the kit (ADR 0018, decision 19)
