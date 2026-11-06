@@ -59,6 +59,7 @@ import {
   toPlaces,
   toPosition,
   toRange,
+  toInlayHints,
   toSignatureHelp,
   toSymbols,
   toTextChanges,
@@ -213,8 +214,9 @@ function open(doc: Doc) {
         if (doc.model.getVersionId() !== version) open(doc);
         else {
           scheduleOutline(doc, 0);
-          // Monaco asked for the colours before the server had the document: again.
+          // Monaco asked for the colours (and hints) before the server had the document: again.
           tokenRefresh.fire();
+          inlayRefresh.fire();
         }
       },
       // Failed (no .NET, download refused…): the status bar says why.
@@ -677,6 +679,8 @@ function setMarkers(model: monaco.editor.ITextModel, diagnostics: LspDiagnostic[
 
 /** Semantic tokens providers, to refresh when a server asks for it. */
 const tokenRefresh = new monaco.Emitter<void>();
+/** Inlay hints asked again: the server said so, or its projects are loaded. */
+const inlayRefresh = new monaco.Emitter<void>();
 
 function onEvent(event: LspEvent) {
   switch (event.kind) {
@@ -693,6 +697,7 @@ function onEvent(event: LspEvent) {
     }
     case 'refresh':
       if (event.what === 'semantic-tokens') tokenRefresh.fire();
+      else if (event.what === 'inlay-hints') inlayRefresh.fire();
       break;
     case 'state': {
       const key = `${event.tabId}\n${event.language}`;
@@ -713,6 +718,7 @@ function onEvent(event: LspEvent) {
       } else if (event.state === 'ready') {
         // Projects loaded: the colours of the symbols are now known, and the outline complete.
         tokenRefresh.fire();
+        inlayRefresh.fire();
         for (const doc of mine)
           if (docs.get(doc.model.uri.toString()) === doc) scheduleOutline(doc, 0);
       }
@@ -871,6 +877,33 @@ function registerLanguage(language: string, server: string) {
         { ...at(position), context: { includeDeclaration: context.includeDeclaration } },
         token,
       ),
+  });
+
+  // Parameter names and inferred types (Roslyn, TypeScript), shown as Settings › Editor says
+  // (Monaco's `inlayHints.enabled`: it asks for the visible range only).
+  monaco.languages.registerInlayHintsProvider(language, {
+    onDidChangeInlayHints: inlayRefresh.event,
+    async provideInlayHints(model, range, token) {
+      const doc = docOf(model);
+      if (!doc?.opened) return null;
+      const caps = await capabilitiesOf(doc);
+      if (!caps?.inlayHintProvider) return null;
+      const answer = await request(
+        model,
+        'textDocument/inlayHint',
+        {
+          range: {
+            start: toPosition(range.startLineNumber, range.startColumn),
+            end: toPosition(range.endLineNumber, range.endColumn),
+          },
+        },
+        token,
+      );
+      return {
+        hints: toInlayHints(answer) as unknown as monaco.languages.InlayHint[],
+        dispose() {},
+      };
+    },
   });
 
   monaco.languages.registerDocumentSymbolProvider(language, {

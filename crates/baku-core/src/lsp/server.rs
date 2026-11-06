@@ -190,6 +190,7 @@ fn client_capabilities() -> Value {
             "symbol": { "symbolKind": { "valueSet": (1..=26).collect::<Vec<_>>() } },
             "diagnostics": { "refreshSupport": true },
             "semanticTokens": { "refreshSupport": true },
+            "inlayHint": { "refreshSupport": true },
         },
         "window": { "workDoneProgress": true },
         "textDocument": {
@@ -245,6 +246,8 @@ fn client_capabilities() -> Value {
             },
             "formatting": {},
             "rangeFormatting": {},
+            // Parameter names and inferred types in the code (the editor's setting).
+            "inlayHint": {},
             "documentSymbol": {
                 "hierarchicalDocumentSymbolSupport": true,
                 "symbolKind": { "valueSet": (1..=26).collect::<Vec<_>>() },
@@ -487,10 +490,17 @@ impl LanguageServer {
                     });
                     Some(Ok(Value::Null))
                 }
+                "workspace/inlayHint/refresh" => {
+                    sink(LspEvent::Refresh {
+                        tab_id: tab_id.clone(),
+                        language: language.clone(),
+                        what: "inlay-hints".into(),
+                    });
+                    Some(Ok(Value::Null))
+                }
                 "window/workDoneProgress/create"
                 | "client/registerCapability"
                 | "client/unregisterCapability"
-                | "workspace/inlayHint/refresh"
                 | "workspace/codeLens/refresh"
                 | "window/showMessageRequest" => Some(Ok(Value::Null)),
                 "workspace/applyEdit" | "_typescript.rename" => {

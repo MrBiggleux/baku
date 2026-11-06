@@ -11,6 +11,7 @@ import {
   FolderOpen,
   FolderSymlink,
   Hammer,
+  Import,
   Pilcrow,
   RotateCw,
   FileCode2,
@@ -37,6 +38,8 @@ import { canStep, stepHistory } from '../store/navigationHistory';
 import { focusSearch } from '../store/search';
 import { toggleWhitespace, useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
+import { useSettingsImport } from '../store/settingsImport';
+import { importVscodeWorkspace } from '../store/vscodeImport';
 import { useUpdates } from '../store/updates';
 import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
@@ -190,6 +193,24 @@ export function registerShellCommands(): () => void {
       group: (t) => t('build.group'),
       icon: icon(CircleX),
       run: () => useLayout.getState().show('errors'),
+    },
+    {
+      // Settings of VS Code, Rider or Visual Studio (store/settingsImport.ts).
+      id: 'app.importSettings',
+      label: (t) => t('imports.settings.command'),
+      icon: icon(Import),
+      run: () => useSettingsImport.getState().show(),
+    },
+    {
+      // `.vscode/launch.json` and `.vscode/tasks.json` of the active workspace.
+      id: 'workspace.importVscode',
+      label: (t) => t('imports.workspace.command'),
+      group: workspace,
+      icon: icon(Import),
+      enabled: () =>
+        !!useWorkspace.getState().tabs.find((tab) => tab.id === useWorkspace.getState().activeId)
+          ?.workspace,
+      run: () => importVscodeWorkspace(useWorkspace.getState().activeId),
     },
     {
       id: 'app.settings',

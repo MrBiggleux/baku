@@ -12,6 +12,10 @@ import type {
 import type {
   AppInfo,
   AttachedFolder,
+  ImportSource,
+  HistoryEntry,
+  HistoryLabel,
+  LaunchPath,
   BuildAction,
   BuildOptions,
   CompileCheck,
@@ -201,6 +205,35 @@ export interface Backend {
    * content is `invalid-data`.
    */
   readFile(root: string, path: string): Promise<TextFile>;
+  /**
+   * Settings folders of the other IDEs of the machine (VS Code, Rider, Visual Studio), for
+   * "Import settings"; their files are read with `readFile` against the folder.
+   */
+  importSources(): Promise<ImportSource[]>;
+  /** A settings file of another IDE chosen by the user (`null`: cancelled). */
+  pickSettingsFile(): Promise<string | null>;
+  /**
+   * Paths Baku was asked to open and not opened yet (command line `baku .`, a solution opened
+   * from the file manager, a second launch), handed over once.
+   */
+  takeLaunchPaths(): Promise<LaunchPath[]>;
+  /** New paths to open (a second launch, macOS "open with"): call `takeLaunchPaths`. */
+  onOpenRequest(listener: () => void): () => void;
+
+  /* Local history of the files (`src-tauri/src/history.rs`): a version kept at each save. */
+  /**
+   * Keeps `text` as the new version of a file, before it is written (the first time, the
+   * version on the disk is kept too); `null` when nothing was kept (no change, too large).
+   */
+  historyRecord(
+    root: string,
+    path: string,
+    text: string,
+    label: HistoryLabel,
+  ): Promise<HistoryEntry | null>;
+  /** Versions of a file, the most recent first. */
+  historyList(root: string, path: string): Promise<HistoryEntry[]>;
+  historyRead(root: string, path: string, id: string): Promise<string>;
   /**
    * Saves a text file of the workspace (atomic write); the encoding of the existing file is kept,
    * unless `encoding` is given (issue #63: "Save with encoding", `.editorconfig` `charset`).

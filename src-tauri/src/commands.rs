@@ -133,6 +133,42 @@ pub async fn files_read(
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
 
+/// Paths Baku was asked to open (command line, a second launch, the system's "open with"),
+/// waiting for the UI; `launch_paths_take` hands them over once.
+#[derive(Default)]
+pub struct LaunchPaths(std::sync::Mutex<Vec<baku_core::launch_args::LaunchPath>>);
+
+impl LaunchPaths {
+    pub fn push(&self, paths: Vec<baku_core::launch_args::LaunchPath>) {
+        let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        for path in paths {
+            if !pending.contains(&path) {
+                pending.push(path);
+            }
+        }
+    }
+}
+
+/// The paths waiting to be opened (then forgotten): at start-up, and on each `baku://open`.
+#[tauri::command]
+pub fn launch_paths_take(
+    state: tauri::State<'_, LaunchPaths>,
+) -> Vec<baku_core::launch_args::LaunchPath> {
+    std::mem::take(&mut *state.0.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// Settings folders of the other IDEs of the machine (VS Code, Rider, Visual Studio), for
+/// "Import settings"; their files are then read with `files_read`.
+#[tauri::command]
+pub async fn import_sources() -> Result<Vec<baku_core::ide_import::ImportSource>, baku_core::Error>
+{
+    tauri::async_runtime::spawn_blocking(|| {
+        baku_core::ide_import::sources(&baku_core::ide_import::Places::current())
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))
+}
+
 /// Saves a text file of the workspace (atomic write; encoding of the existing file kept, or the
 /// one given: "Save with encoding" and `.editorconfig` `charset`, issue #63).
 #[tauri::command]

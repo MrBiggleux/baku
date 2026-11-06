@@ -4,6 +4,7 @@
 // contents, pager with tooltips.
 import {
   Bell,
+  Import,
   Binary,
   Cpu,
   Shapes,
@@ -76,6 +77,7 @@ import { ReleaseNotes } from './ReleaseNotes';
 
 const ICONS: Record<HelpTopicId, LucideIcon> = {
   start: Rocket,
+  migrate: Import,
   tabs: AppWindow,
   explorer: FolderTree,
   projects: Package,

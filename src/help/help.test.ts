@@ -43,7 +43,7 @@ describe('built-in help', () => {
       expect(content.gestures.length).toBe(fr.gestures.length);
       const all = JSON.stringify(content);
       for (const [, name] of all.matchAll(/\{key:(\w+)\}/g)) {
-        expect([...Object.keys(SHORTCUTS), 'mod'], name).toContain(name);
+        expect([...Object.keys(SHORTCUTS), 'mod', 'inlayHold'], name).toContain(name);
       }
       // Never a hard-coded "Ctrl+…": named shortcuts through {key:…}.
       expect(all).not.toMatch(/Ctrl\+|⌘[A-Z]/);

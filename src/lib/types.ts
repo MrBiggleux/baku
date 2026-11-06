@@ -64,6 +64,36 @@ export interface FileEntry {
   ignored: boolean;
 }
 
+/** A version of a file in its local history (`baku_core::local_history::Entry`). */
+export interface HistoryEntry {
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  time: number;
+  /** Bytes of the text. */
+  size: number;
+  /** `original`: the disk's version before Baku's first save; `restore`: saved after a restore. */
+  label: HistoryLabel;
+}
+
+export type HistoryLabel = 'save' | 'original' | 'restore';
+
+/** A path Baku was asked to open (`baku_core::launch_args::LaunchPath`). */
+export interface LaunchPath {
+  path: string;
+  isDir: boolean;
+}
+
+/** Settings of another IDE of the machine (`baku_core::ide_import::ImportSource`). */
+export interface ImportSource {
+  ide: 'vscode' | 'rider' | 'visual-studio';
+  /** Product and version: `Visual Studio Code`, `Rider 2025.2`, `Visual Studio 17.0`. */
+  name: string;
+  /** Its settings folder, read with `readFile`. */
+  root: string;
+  /** Files of the folder that exist (relative, `/` separators). */
+  files: string[];
+}
+
 /** A file found by "Go to file" (`files_find`, issue #41). */
 export interface FoundFile {
   /** Root it belongs to (the main root of a workspace, or an attached folder's path). */

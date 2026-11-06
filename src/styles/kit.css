@@ -554,11 +554,15 @@
   margin-top: 6px;
 }
 .toast-detail {
+  max-height: 10em;
   margin-top: 2px;
+  overflow: auto;
   font-size: 12px;
   color: var(--text-muted);
   user-select: text;
   word-break: break-word;
+  /* One line per item (the entries left out by an import from VS Code). */
+  white-space: pre-line;
 }
 .toast-bar {
   height: 4px;

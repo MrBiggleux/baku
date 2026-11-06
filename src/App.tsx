@@ -27,6 +27,9 @@ import { useProjectDialogs } from './store/projectDialogs';
 import { useRename } from './store/rename';
 import { useSettings } from './store/settings';
 import { useSettingsDialog } from './store/settingsDialog';
+import { useSettingsImport } from './store/settingsImport';
+import { startLaunchPaths } from './store/launchPaths';
+import { useLocalHistory } from './store/localHistory';
 import { useActiveTab } from './store/workspace';
 // NuGet package manager (issue #35): commands, and its window on first use.
 import { NuGetHost } from './components/nuget/NuGetHost';
@@ -57,6 +60,10 @@ const BreakpointDialog = lazy(() => import('./components/debug/BreakpointDialog'
 const AttachDialog = lazy(() => import('./components/debug/AttachDialog'));
 const ExceptionSettingsDialog = lazy(() => import('./components/debug/ExceptionSettingsDialog'));
 const LaunchConfigDialog = lazy(() => import('./components/debug/LaunchConfigDialog'));
+// Import of another IDE's settings: loaded when it is first opened.
+const ImportSettingsDialog = lazy(() => import('./components/settings/ImportSettingsDialog'));
+// Local history of a file: loaded when it is first opened.
+const LocalHistoryDialog = lazy(() => import('./components/editor/LocalHistoryDialog'));
 const HelpDialog = lazy(() =>
   import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
 );
@@ -79,6 +86,8 @@ export function App() {
   const attaching = useDebug((s) => s.attachTab !== null);
   const editingExceptions = useBreakpoints((s) => s.exceptionsOf !== null);
   const editingLaunch = useLaunchConfigs((s) => s.editing !== null);
+  const importingSettings = useSettingsImport((s) => s.open);
+  const showingHistory = useLocalHistory((s) => s.target !== null);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
@@ -90,6 +99,8 @@ export function App() {
   useEffect(registerTestCommands, []);
   // Help commands (F1), and the release notes after an update.
   useEffect(startHelp, []);
+  // `baku .`, a solution opened from the file manager, a second launch (store/launchPaths.ts).
+  useEffect(startLaunchPaths, []);
 
   // The document language follows the UI language (screen readers, hyphenation).
   useEffect(() => {
@@ -163,6 +174,16 @@ export function App() {
       {editingLaunch && (
         <Suspense fallback={null}>
           <LaunchConfigDialog />
+        </Suspense>
+      )}
+      {showingHistory && (
+        <Suspense fallback={null}>
+          <LocalHistoryDialog />
+        </Suspense>
+      )}
+      {importingSettings && (
+        <Suspense fallback={null}>
+          <ImportSettingsDialog />
         </Suspense>
       )}
       {helpLoaded && (

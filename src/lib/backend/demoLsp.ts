@@ -11,6 +11,7 @@
 import type { LspEvent, LspTextChange, ToolStatus } from '../types';
 import { DEMO_FILES } from './demoData';
 import { demoContent } from './demoFs';
+import { demoInlayHints } from './demoInlayHints';
 import {
   tsCompletion,
   tsDeclarations,
@@ -879,6 +880,14 @@ export const demoLsp = {
       }
       case 'textDocument/documentSymbol':
         return demoDocumentSymbols(doc.text);
+      case 'textDocument/inlayHint': {
+        // Types of `var` and names of literal arguments (demoInlayHints.ts).
+        const range = (params as { range?: { start: Position; end: Position } }).range;
+        const from = range ? offsetAt(doc.text, range.start) : 0;
+        const to = range ? offsetAt(doc.text, range.end) : doc.text.length;
+        const sources = (await sourcesOf(tabId, language, doc.root)).map((source) => source.text);
+        return demoInlayHints(doc.text, from, to, sources);
+      }
       case 'textDocument/semanticTokens/full':
       case 'textDocument/semanticTokens/full/delta':
         return { resultId: String(Date.now()), data: demoSemanticTokens(doc.text) };
@@ -921,6 +930,7 @@ export const demoLsp = {
       documentSymbolProvider: true,
       workspaceSymbolProvider: true,
       renameProvider: { prepareProvider: true },
+      inlayHintProvider: true,
       semanticTokensProvider: {
         legend: { tokenTypes: TOKEN_TYPES, tokenModifiers: ['static', 'deprecated'] },
         full: { delta: true },

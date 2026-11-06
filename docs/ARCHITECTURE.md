@@ -304,6 +304,23 @@ next to an API) joins the workspace of a tab.
   the Search panel after 250 ms (streamed batches). Ranking `lib/everywhere.ts` (recent items first,
   per workspace root, `store/searchEverywhere.ts`); the list is virtualised.
 
+### Inlay hints
+
+- Monaco's `inlayHints` feature is loaded (`editor/monaco.ts`); `editor/lsp.ts` registers an
+  inlay hints provider per language: `textDocument/inlayHint` for the visible range when the
+  server declares `inlayHintProvider`, converted by `toInlayHints` (`lspConvert.ts`: label parts
+  kept with their tooltip, locations and commands dropped). `workspace/inlayHint/refresh` from a
+  server becomes a `refresh` event (`what: inlay-hints`); a server ready or a document opened
+  asks again.
+- Servers: Roslyn answers `workspace/configuration` with the hints of Rider and Visual Studio
+  (parameter names of literals and `new`, `var` and lambda types, suppressed when the argument
+  says it; `lsp/roslyn.rs`); typescript-language-server gets the `includeInlay…` preferences in
+  its initialization options (`lsp/typescript.rs`). Whether hints show is the editor's setting
+  `inlayHints` (`on`, `pressed`: while Ctrl+Alt / ⌃⌥ is held, `off`), Monaco's
+  `inlayHints.enabled`; colours `editorInlayHint.*` from the palette (`editor/theme.ts`).
+- Demo: `lib/backend/demoInlayHints.ts` (types of literal `var`s and of a few known calls,
+  parameter names of literal arguments of the methods of the workspace).
+
 ### Decompiled sources and SourceLink (issue #78, ADR 0015)
 
 - **Roslyn decompiles** (`crates/baku-core/src/lsp/roslyn.rs`): Baku answers
@@ -2011,6 +2028,62 @@ Format, sources and tests: [templates.md](templates.md).
 snippets.ts` for C#, TypeScript and Angular TypeScript (first word of a line only).
 - **Demo**: `lib/backend/demoTemplates.ts` (a user template and a workspace template of
   Contoso.Shop); Contoso.Shop's Program.cs is the registration site of the screenshots.
+
+## Coming from another IDE: settings, launch configurations, tasks
+
+Help topic `migrate`. Nothing is written in the other IDE's files; Baku keeps its own.
+
+- **Settings and shortcuts**: `baku_core::ide_import` (command `import_sources`) finds the
+  settings folders of the machine: VS Code / Insiders / VSCodium (`<config>/Code/User`), Rider
+  (`<config>/JetBrains/Rider<version>`, newest first) and Visual Studio on Windows
+  (`%LOCALAPPDATA%\Microsoft\VisualStudio\<version>_<id>\Settings\CurrentSettings.vssettings`).
+  The UI reads the files with `files_read` against that folder and converts them in pure
+  TypeScript (`src/lib/import/`): `vscodeSettings.ts` (`settings.json`, `keybindings.json`, JSONC
+  by `jsonc.ts`), `visualStudio.ts` (`.vssettings`: `<UserShortcuts>`, Fonts and Colors, Text
+  Editor tabs) and `rider.ts` (`options/*.xml`, custom keymaps and their parents), the XML read
+  with regular expressions (no DOM in the tests). Key formats of the three IDEs: `keys.ts`. Each
+  reader returns a `SettingsImport` (values, keymap preset, bindings, settings left aside);
+  `settingsImport.ts` turns it into the lines of the window and the change of `useSettings`
+  (`applyImport`: partial values merged, bindings equal to the preset's dropped).
+- **UI**: `store/settingsImport.ts` and `components/settings/ImportSettingsDialog.tsx` (lazy,
+  mounted by `App.tsx` while open); entry points on the start page (first-start keymap question),
+  Settings › General and Keymap (`ImportSettingsSetting.tsx`) and the palette
+  (`app.importSettings`). A file can also be chosen (`pickSettingsFile`).
+- **VS Code launch configurations and tasks**: `lib/import/vscodeWorkspace.ts` converts
+  `.vscode/launch.json` (coreclr → the solution's project of the assembly, C# Dev Kit `dotnet`,
+  node / chrome / msedge and `pwa-*`, compounds) and `.vscode/tasks.json` (`shell` through
+  `cmd /c` or `sh -c` when the line needs a shell, `process`, platform sections, `$msCompile` /
+  `$tsc` profiles); `${workspaceFolder}` is the root, other variables leave the entry out with a
+  reason. `store/vscodeImport.ts` offers the import once per workspace (notification, remembered
+  under `baku.vscodeImport`) when Baku has neither configurations nor tasks, writes
+  `.baku/launch.json` / `.baku/tasks.json`, and backs the buttons of the launch configurations
+  editor (entries added to the draft) and of the Tasks panel, and the palette command
+  `workspace.importVscode`.
+- **Demo**: `lib/backend/demoImport.ts` (a machine with VS Code, Rider and Visual Studio settings;
+  `.vscode/` files in Contoso.Shop and Fabrikam.Logging).
+- **Opening from the system**: `baku_core::launch_args` keeps the existing paths of a command line
+  (`baku .`, `baku Shop.sln`); `src-tauri` stores them in `LaunchPaths` at start-up, from the
+  single-instance callback (a second launch) and from macOS's `RunEvent::Opened`, then emits
+  `baku://open`. `store/launchPaths.ts` takes them (`launch_paths_take`) at start-up and on each
+  event: a folder, solution or project opens as a workspace, another file opens its folder then
+  the file (or the open workspace that holds it). `tauri.conf.json` associates `.sln` / `.slnx`
+  (`bundle.fileAssociations`).
+
+## Local history
+
+- **Engine**: `baku_core::local_history` keeps a version of a file per save in
+  `<app data>/history/<16 hex digits of the SHA-256 of its absolute path>/` (`index.json` and one
+  `<id>.txt` per version). The first save also keeps the disk's previous text (`original`); a
+  text equal to the last version or above 2 MB is not stored; at most 100 versions and 30 days
+  per file (the last one stays). Commands `history_record`, `history_list`, `history_read`
+  (`src-tauri/src/history.rs`, one writer at a time).
+- **UI**: `saveDocument` (`editor/index.ts`) calls `recordVersion` (`store/localHistory.ts`) before
+  writing, so the baseline is read before the disk changes; a failure never blocks the save.
+  `components/editor/LocalHistoryDialog.tsx` (lazy, mounted by `App.tsx`) lists the versions,
+  shows Monaco's diff editor through the editor port (`lib/ai/editorPort.ts` `createDiff`) and
+  restores a version as one edit of the document (`applyEdits`); the next save is labelled
+  `restore`. Entry points: the tab menu and the palette command `editor.localHistory`.
+- **Demo**: `lib/backend/demoHistory.ts` (in memory; Order.cs has three earlier versions).
 
 ## AI chat panel (issue #58)
 

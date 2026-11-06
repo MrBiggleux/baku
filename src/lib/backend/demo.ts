@@ -28,6 +28,8 @@ import { demoNetfx } from './demoNetfx';
 import { NETFX_ROOT } from './demoNetfxData';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
+import { demoImportSources } from './demoImport';
+import { demoHistory } from './demoHistory';
 import { demoAngular } from './demoAngular';
 import { demoLsp } from './demoLsp';
 import { demoDecompiled } from './demoDecompiled';
@@ -232,6 +234,16 @@ export const demoBackend: Backend = {
     demoFilesChanged(root, [path]);
     return demoApplied(result.text, result.undo);
   },
+  // The other IDEs of a simulated machine (demoImport.ts); no file dialog in the browser.
+  importSources: demoImportSources,
+  pickSettingsFile: async () => null,
+  // No command line in the browser.
+  takeLaunchPaths: async () => [],
+  // Local history in memory (demoHistory.ts).
+  historyRecord: demoHistory.record,
+  historyList: demoHistory.list,
+  historyRead: demoHistory.read,
+  onOpenRequest: () => () => {},
   readFile: async (root, path) => {
     checkInside(path);
     if (path.endsWith('.dll')) throw { code: 'invalid-data', subject: path, detail: 'binary file' };

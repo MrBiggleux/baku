@@ -15,6 +15,7 @@ import { explorer } from './explorer';
 import { git } from './git';
 import { groups } from './groups';
 import { help } from './help';
+import { imports } from './imports';
 import { languages } from './languages';
 import { logs } from './logs';
 import { nuget } from './nuget';
@@ -54,6 +55,7 @@ export const fr = {
   git,
   groups,
   help,
+  imports,
   languages,
   logs,
   nuget,

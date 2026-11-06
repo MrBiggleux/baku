@@ -14,6 +14,7 @@ import { sr as languages } from './languages';
 import { sr as coverage } from './coverage';
 import { sr as ef } from './ef';
 import { sr as boards } from './boards';
+import { sr as migrate } from './migrate';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -426,7 +427,7 @@ export const sr: HelpContent = {
       title: 'Uređivač',
       summary: 'Kartice fajlova, pregled, isticanje, čuvanje, idi na fajl, nazad i napred.',
       keywords:
-        'pretraži svuda dvaput shift idi na sve tipovi radnje tekst nedavno uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija',
+        'pretraži svuda dvaput shift idi na sve tipovi radnje tekst nedavno uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija lokalna istorija verzije vrati timeline',
       blocks: [
         {
           type: 'p',
@@ -464,6 +465,11 @@ export const sr: HelpContent = {
             'Nedavno izabrane stavke dolaze prve; kada je polje prazno, prikazuju se same.',
           ],
         },
+        { type: 'h', text: 'Lokalna istorija' },
+        {
+          type: 'p',
+          text: 'Baku čuva kopiju svake datoteke pri svakom čuvanju, van radnog prostora (i, prvi put, prethodnu verziju). **Lokalna istorija…** u meniju kartice, ili komanda **Lokalna istorija datoteke** u paleti ({key:commandPalette}), prikazuje verzije i poredi izabranu sa trenutnim tekstom; **Vrati ovu verziju** je vraća u editor, kao jednu izmenu koja se može poništiti. Čuva se poslednjih 100 verzija datoteke, najviše 30 dana.',
+        },
       ],
     },
     intelligence: {
@@ -471,7 +477,7 @@ export const sr: HelpContent = {
       summary:
         'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C#, TypeScript / JavaScript i Angular jezičkih servera.',
       keywords:
-        'radnje radnja kod sijalica brza ispravka refaktorisanje izdvajanje uvođenje umetanje sređivanje uvoza formatiranje intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže ngserver šablon komponenta',
+        'radnje radnja kod sijalica brza ispravka refaktorisanje izdvajanje uvođenje umetanje sređivanje uvoza formatiranje intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže ngserver šablon komponenta umetnuti nagoveštaji inlay hints imena parametara izvedeni tipovi',
       blocks: [
         {
           type: 'p',
@@ -488,6 +494,7 @@ export const sr: HelpContent = {
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
             '**Preimenuj**: {key:rename} na simbolu (i u meniju desnog klika), pa novo ime: pregled navodi svaku izmenu, fajl po fajl, pre i posle; poništite izbor fajla da ga ostavite kakav jeste. Otvoreni fajlovi se menjaju u svom editoru (poništavanje tamo vraća preimenovanje), ostali se upisuju na disk.',
             'Tipovi, funkcije, metode, promenljive, parametri i svojstva koje server prepozna dobijaju boje palete; **deklaracije** su podebljane, a simboli **samo za čitanje** (`const`, `readonly`) imaju svoju boju.',
+            '**Umetnuti nagoveštaji**: ime parametra ispred literala ili `new` (`quantity: 2`) i tip `var` promenljive, parametra lambde ili izvedene povratne vrednosti (`: Order`), diskretno u kodu. **Podešavanja › Editor** ({key:settings}): uvek, samo dok držite {key:inlayHold}, ili nikad.',
           ],
         },
         { type: 'h', text: 'Radnje nad kodom i formatiranje' },
@@ -1155,6 +1162,7 @@ export const sr: HelpContent = {
     groups,
     patterns,
     whitespace,
+    migrate,
     notifications,
     outline,
     decompiled,

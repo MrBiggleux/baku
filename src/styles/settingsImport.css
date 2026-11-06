@@ -1,0 +1,182 @@
+/* Import of the settings of another IDE (components/settings/ImportSettingsDialog.tsx). */
+.import-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 34%) 1fr;
+  gap: 16px;
+  min-height: 440px;
+}
+.import-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+.import-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.import-source {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.import-source:hover {
+  background: var(--bg-hover);
+}
+.import-source.selected {
+  background: var(--editor-selection);
+}
+.import-source:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.import-source-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.import-source-name,
+.import-source-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-source-detail {
+  font-size: 0.85em;
+}
+.ide-badge {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ide-badge.tone-blue {
+  background: var(--ft-blue);
+}
+.ide-badge.tone-pink {
+  background: var(--ft-pink);
+}
+.ide-badge.tone-purple {
+  background: var(--ft-purple);
+}
+.import-looking,
+.import-none,
+.import-pick-hint {
+  margin: 0;
+  font-size: 0.9em;
+}
+.import-sources .btn.small {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.import-detail {
+  min-width: 0;
+  overflow: auto;
+}
+.import-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 200px;
+}
+.import-intro {
+  margin: 0 0 8px;
+}
+.import-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-item label {
+  display: grid;
+  grid-template-columns: auto minmax(120px, 40%) 1fr;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.import-item label:hover {
+  background: var(--bg-hover);
+}
+.import-item input {
+  align-self: center;
+  accent-color: var(--accent);
+}
+.import-item-value {
+  min-width: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.import-bindings {
+  margin: 2px 0 6px 34px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+}
+.import-bindings li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 8px;
+}
+.import-keys {
+  color: var(--text-muted);
+  font-family: var(--font-code);
+}
+.import-ignored {
+  margin-top: 12px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+.import-ignored summary {
+  cursor: pointer;
+}
+.import-ignored ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.import-ignored code {
+  font-size: 0.85em;
+}
+.import-footer-note {
+  font-size: 0.9em;
+}
+@media (max-width: 640px) {
+  .import-layout {
+    grid-template-columns: 1fr;
+  }
+  .import-sources {
+    padding-right: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+}

@@ -14,6 +14,7 @@ import { en as languages } from './languages';
 import { en as coverage } from './coverage';
 import { en as ef } from './ef';
 import { en as boards } from './boards';
+import { en as migrate } from './migrate';
 import { en as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -427,7 +428,7 @@ export const en: HelpContent = {
       title: 'Editor',
       summary: 'File tabs, preview, highlighting, saving, go to file and back / forward.',
       keywords:
-        'search everywhere double shift go to all types actions text recent editor file tab preview pin save modified highlighting monaco go to file quick open fuzzy symbol back forward history navigation',
+        'search everywhere double shift go to all types actions text recent editor file tab preview pin save modified highlighting monaco go to file quick open fuzzy symbol back forward history navigation local history versions restore timeline',
       blocks: [
         {
           type: 'p',
@@ -465,6 +466,11 @@ export const en: HelpContent = {
             'The items chosen recently come first; with an empty field, they are listed alone.',
           ],
         },
+        { type: 'h', text: 'Local history' },
+        {
+          type: 'p',
+          text: 'Baku keeps a copy of each file each time it is saved, outside the workspace (and, the first time, the version before). **Local history…** in the tab menu, or the **Local history of the file** command of the palette ({key:commandPalette}), lists the versions and compares the chosen one with the current text; **Restore this version** puts it back in the editor, as one undoable edit. The last 100 versions of a file are kept, for 30 days at most.',
+        },
       ],
     },
     intelligence: {
@@ -472,7 +478,7 @@ export const en: HelpContent = {
       summary:
         'Completion, hovers, signatures, navigation, diagnostics and colours of the C#, TypeScript / JavaScript and Angular language servers.',
       keywords:
-        'code action actions light bulb quick fix refactoring extract introduce inline organize imports format formatting intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline ngserver template component',
+        'code action actions light bulb quick fix refactoring extract introduce inline organize imports format formatting intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline ngserver template component inlay hints parameter names inferred types',
       blocks: [
         {
           type: 'p',
@@ -489,6 +495,7 @@ export const en: HelpContent = {
             '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
             '**Rename**: {key:rename} on a symbol (also in the right-click menu), type the new name: the preview lists every change, file by file, before and after; uncheck a file to leave it as it is. Open files change in their editor (undo there takes the rename back), the others are written to the disk.',
             'Types, functions, methods, variables, parameters and properties recognised by the server take the colours of the palette; **declarations** are in bold, and **read-only** symbols (`const`, `readonly`) take their own colour.',
+            '**Inlay hints**: the name of the parameter before a literal or a `new` (`quantity: 2`) and the type of a `var`, a lambda parameter or an inferred return (`: Order`), discreetly in the code. **Settings › Editor** ({key:settings}): always, only while holding {key:inlayHold}, or never.',
           ],
         },
         { type: 'h', text: 'Code actions and formatting' },
@@ -1156,6 +1163,7 @@ export const en: HelpContent = {
     groups,
     patterns,
     whitespace,
+    migrate,
     notifications,
     outline,
     decompiled,

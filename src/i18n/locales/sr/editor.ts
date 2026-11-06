@@ -149,6 +149,21 @@ export const editor: Messages['editor'] = {
     failed: '„{title}“ nije moguće primeniti',
   },
   /** Skriveni simboli i uvlačenje (issue #63). */
+  history: {
+    command: 'Lokalna istorija datoteke',
+    menu: 'Lokalna istorija…',
+    title: 'Lokalna istorija: {file}',
+    versions: 'Verzije',
+    empty: 'Još nema verzija: Baku čuva po jednu pri svakom čuvanju datoteke.',
+    same: 'Ova verzija je ista kao trenutni tekst.',
+    left: 'Izabrana verzija',
+    right: 'Trenutni tekst',
+    restore: 'Vrati ovu verziju',
+    restored: 'Verzija vraćena u editor',
+    restoredHint: 'Poništavanje je opoziva; sačuvajte da biste je upisali na disk.',
+    restoreFailed: 'Nije moguće vratiti ovu verziju',
+    labels: { save: 'Sačuvana', original: 'Pre Baku-a', restore: 'Vraćena' },
+  },
   whitespace: {
     toggle: 'Prikaži razmake',
     toggleInvisible: 'Prikaži nevidljive znakove',
@@ -211,6 +226,10 @@ export const editor: Messages['editor'] = {
     rulersDesc: 'Kolone odvojene zarezima, na primer 80, 120.',
     rulersPlaceholder: 'Bez',
     rulersInvalid: 'Kolone od 1 do 500, odvojene zarezima.',
+    inlayHints: 'Umetnuti nagoveštaji',
+    inlayHintsDesc:
+      'Imena parametara i izvedeni tipovi koje jezički server (C#, TypeScript) prikazuje u kodu. „Dok držite {keys}”: vidljivi samo dok su ti tasteri pritisnuti.',
+    inlayHintModes: { on: 'Uvek', pressed: 'Dok držite {keys}', off: 'Nikad' },
     indentation: 'Uvlačenje',
     insertSpaces: 'Uvlači pomoću',
     insertSpacesDesc: 'Taster Tab umeće razmake ili tabulator.',

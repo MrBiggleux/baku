@@ -4,6 +4,7 @@
  */
 import type { AttachedFolder, Workspace } from '../types';
 import { NETFX_FILES, NETFX_ROOT, NETFX_WORKSPACE } from './demoNetfxData';
+import { DEMO_VSCODE_FILES } from './demoImport';
 import { DEMO_RESOURCE_FILES } from './demoResources';
 
 const SHOP: Workspace = {
@@ -140,6 +141,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     ...[
       '.baku/launch.json',
       '.baku/integrations.json',
+      ...DEMO_VSCODE_FILES['/demo/contoso-shop'],
       '.editorconfig',
       '.gitignore',
       'Contoso.Shop.sln',
@@ -232,6 +234,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     { path: 'node_modules/.package-lock.json', ignored: true },
   ],
   '/demo/fabrikam-logging': [
+    ...DEMO_VSCODE_FILES['/demo/fabrikam-logging'],
     'Fabrikam.Logging.slnx',
     'README.md',
     'src/Fabrikam.Logging/Fabrikam.Logging.csproj',

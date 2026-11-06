@@ -51,6 +51,7 @@ import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { EditorSettings } from './EditorSettings';
 import { LanguagesSettings } from './LanguagesSettings';
+import { ImportSettingsSetting } from './ImportSettingsSetting';
 import { KeymapSettings } from './KeymapSettings';
 import { LogSettings } from './LogSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
@@ -176,6 +177,7 @@ function General() {
       <Setting title={t('settings.language')} desc={t('settings.languageDesc')}>
         <LanguageSelect />
       </Setting>
+      <ImportSettingsSetting />
       <h3>{t('settings.workspaces')}</h3>
       <Setting title={t('settings.workspaceTabs')} desc={t('settings.workspaceTabsDesc')}>
         <Switch

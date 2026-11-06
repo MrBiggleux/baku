@@ -24,8 +24,9 @@ import {
   useEditors,
   type TextFormatStatus,
 } from '../store/editors';
-import { useSettings, type MinimapSettings } from '../store/settings';
+import { useSettings, type InlayHints, type MinimapSettings } from '../store/settings';
 import { recordJump } from '../store/navigationHistory';
+import { recordVersion } from '../store/localHistory';
 import { setDocumentPort } from '../store/documents';
 import { saveSoon, setViewStatePort, takeViewState } from '../store/editorSession';
 import { languageOverride, useLanguageOverrides } from '../store/languageOverrides';
@@ -281,6 +282,8 @@ export async function saveDocument(
   const text = entry.model.getValue();
   const wanted = encoding ?? entry.rules.encoding;
   const convert = wanted && wanted !== entry.info.encoding ? wanted : undefined;
+  // Local history: this version (and, the first time, the disk's) before it is written.
+  await recordVersion(tabId, root, path, text);
   await backend.writeFile(...onDisk(root, path), text, convert);
   if (convert) entry.info.encoding = convert;
   entry.savedVersion = version;
@@ -602,7 +605,11 @@ export interface ViewOptions {
   rulers: readonly number[];
   /** Minimap (issue #71): shown, side and size. */
   minimap: MinimapSettings;
+  /** Inlay hints of the language servers: always, while Ctrl+Alt is held, or never. */
+  inlayHints: InlayHints;
 }
+
+const INLAY_MODES = { on: 'on', pressed: 'offUnlessPressed', off: 'off' } as const;
 
 /** Monaco options of the hidden symbols. */
 const symbolOptions = (
@@ -629,6 +636,7 @@ const symbolOptions = (
           : false,
   },
   rulers: [...options.rulers],
+  inlayHints: { enabled: INLAY_MODES[options.inlayHints] },
   minimap: {
     enabled: options.minimap.enabled,
     side: options.minimap.side,

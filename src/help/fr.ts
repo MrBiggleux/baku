@@ -14,6 +14,7 @@ import { fr as languages } from './languages';
 import { fr as coverage } from './coverage';
 import { fr as ef } from './ef';
 import { fr as boards } from './boards';
+import { fr as migrate } from './migrate';
 import { fr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -430,7 +431,7 @@ export const fr: HelpContent = {
       summary:
         'Onglets de fichiers, aperçu, coloration, enregistrement, aller au fichier, revenir et avancer.',
       keywords:
-        'rechercher partout double maj shift aller à tout types actions texte récents éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco aller au fichier ouverture rapide symbole revenir avancer historique navigation',
+        'rechercher partout double maj shift aller à tout types actions texte récents éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco aller au fichier ouverture rapide symbole revenir avancer historique navigation historique local versions restaurer timeline',
       blocks: [
         {
           type: 'p',
@@ -468,6 +469,11 @@ export const fr: HelpContent = {
             'Les éléments choisis récemment viennent en premier ; le champ vide, ils sont listés seuls.',
           ],
         },
+        { type: 'h', text: 'Historique local' },
+        {
+          type: 'p',
+          text: 'Baku garde une copie de chaque fichier à chaque enregistrement, en dehors de l’espace de travail (et, la première fois, la version d’avant). **Historique local…** dans le menu de l’onglet, ou la commande **Historique local du fichier** de la palette ({key:commandPalette}), liste les versions et compare celle choisie au texte actuel ; **Restaurer cette version** la remet dans l’éditeur, en une modification annulable. Les 100 dernières versions d’un fichier sont gardées, 30 jours au plus.',
+        },
       ],
     },
     intelligence: {
@@ -475,7 +481,7 @@ export const fr: HelpContent = {
       summary:
         'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C#, TypeScript / JavaScript et Angular.',
       keywords:
-        'action actions code ampoule correction rapide refactorisation extraire introduire incorporer organiser imports mise en forme formater intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne ngserver template composant',
+        'action actions code ampoule correction rapide refactorisation extraire introduire incorporer organiser imports mise en forme formater intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne ngserver template composant indications en ligne inlay hints noms des paramètres types déduits',
       blocks: [
         {
           type: 'p',
@@ -492,6 +498,7 @@ export const fr: HelpContent = {
             '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
             '**Renommer** : {key:rename} sur un symbole (aussi dans le menu du clic droit), puis le nouveau nom : l’aperçu liste chaque modification, fichier par fichier, avant et après ; décochez un fichier pour le laisser tel quel. Les fichiers ouverts changent dans leur éditeur (y annuler défait le renommage), les autres sont écrits sur le disque.',
             'Les types, fonctions, méthodes, variables, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette ; les **déclarations** sont en gras et les symboles en **lecture seule** (`const`, `readonly`) ont leur propre couleur.',
+            '**Indications en ligne** : le nom du paramètre devant un littéral ou un `new` (`quantity: 2`) et le type d’un `var`, d’un paramètre de lambda ou d’un retour déduit (`: Order`), en discret dans le code. **Réglages › Éditeur** ({key:settings}) : toujours, seulement en maintenant {key:inlayHold}, ou jamais.',
           ],
         },
         { type: 'h', text: 'Actions de code et mise en forme' },
@@ -1175,6 +1182,7 @@ export const fr: HelpContent = {
     groups,
     patterns,
     whitespace,
+    migrate,
     notifications,
     outline,
     decompiled,

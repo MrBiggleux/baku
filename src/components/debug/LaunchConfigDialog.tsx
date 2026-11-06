@@ -3,7 +3,7 @@
 // a browser on a dev server) and the compound ones that start several together. A list on the
 // left, the selected entry's fields on the right; the file is written when saved, after the
 // checks of lib/debug/configurations.ts (names, required fields, members that exist).
-import { Globe, Hexagon, Layers, Plus, Server, Trash2, Workflow } from 'lucide-react';
+import { Globe, Hexagon, Import, Layers, Plus, Server, Trash2, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT, type Translate } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -24,6 +24,7 @@ import {
   type LaunchProblem,
 } from '../../lib/debug/configurations';
 import { startupProjects, type StartupProject } from '../../lib/debug/launch';
+import { VSCODE_LAUNCH, withImported } from '../../lib/import/vscodeWorkspace';
 import { joinPath } from '../../lib/tasks';
 import type {
   BrowserInfo,
@@ -38,6 +39,7 @@ import { useDebug } from '../../store/debug';
 import { useDotnet } from '../../store/dotnet';
 import { useLaunchConfigs, type LaunchEditRequest } from '../../store/launchConfigs';
 import { notify } from '../../store/toasts';
+import { convertLaunch, importDetail, readVscodeFiles } from '../../store/vscodeImport';
 import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
 import { Combobox, Select } from '../Select';
@@ -424,6 +426,38 @@ function Editor({ request, initial }: { request: LaunchEditRequest; initial: Lau
   const workspace = useWorkspace((s) => s.tabs.find((tab) => tab.id === request.tabId)?.workspace);
   const evaluations = useDotnet((s) => s.tabs[request.tabId]?.projects);
   const projects = useMemo(() => startupProjects(workspace, evaluations), [workspace, evaluations]);
+  // `.vscode/launch.json` of the workspace: its entries can be added to the draft.
+  const [vscode, setVscode] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void readVscodeFiles(request.root).then((files) => alive && setVscode(files.launch !== null));
+    return () => {
+      alive = false;
+    };
+  }, [request.root]);
+  const importVscode = async () => {
+    try {
+      const imported = await convertLaunch(request.tabId, file);
+      if (!imported) return;
+      const added = imported.configurations.length + imported.compounds.length;
+      const detail = importDetail(imported.skipped, imported.notes);
+      if (!added) {
+        notify.info(t('imports.workspace.nothing'), detail || undefined);
+        return;
+      }
+      setFile((f) => withImported(f, imported));
+      const first = imported.configurations.length
+        ? { kind: 'configuration' as const, index: file.configurations.length }
+        : { kind: 'compound' as const, index: file.compounds.length };
+      setSelection(first);
+      (detail ? notify.warning : notify.info)(
+        `${t('imports.workspace.merged', { count: added })} ${t('imports.workspace.mergedHint')}`,
+        detail || undefined,
+      );
+    } catch (error) {
+      notify.error(t('imports.workspace.failed'), error);
+    }
+  };
   useEffect(() => {
     void backend
       .discoverTasks(request.root)
@@ -603,6 +637,17 @@ function Editor({ request, initial }: { request: LaunchEditRequest; initial: Lau
               item('compound', i, c.name, <Layers size={14} aria-hidden />),
             )}
           </div>
+          {vscode && (
+            <button
+              type="button"
+              className="btn small launch-import"
+              data-tip={t('imports.workspace.buttonTip', { file: VSCODE_LAUNCH })}
+              onClick={() => void importVscode()}
+            >
+              <Import size={13} aria-hidden />
+              {t('imports.workspace.button')}
+            </button>
+          )}
         </div>
         <div className="launch-detail">
           {configuration ? (

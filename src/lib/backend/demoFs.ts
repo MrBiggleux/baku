@@ -15,6 +15,7 @@ import {
   validateName,
 } from '../fileOps';
 import { DEMO_FILES } from './demoData';
+import { DEMO_IMPORT_CONTENTS } from './demoImport';
 import { DEMO_RESOURCE_CONTENTS } from './demoResources';
 import { demoFilesChanged } from './demoWatch';
 
@@ -47,6 +48,9 @@ export async function demoContent(root: string, path: string): Promise<string | 
     if (path === logs.PERF_FILE.path) return logs.perfFileText();
     return (await import('./demoLogFiles')).DEMO_LOG_FILES[path];
   }
+  // VS Code files of the workspaces and the other IDEs' settings (demoImport.ts).
+  const imported = DEMO_IMPORT_CONTENTS[root]?.[path];
+  if (imported !== undefined) return imported;
   // Resources, settings and nesting (issues #61, #62, demoResources.ts).
   const resource = DEMO_RESOURCE_CONTENTS[root]?.[path];
   if (resource !== undefined) return resource;

@@ -111,6 +111,16 @@ pub fn config(node: &Path, cli: &Path, tsserver: &Path, root: &Path) -> ServerCo
                 "includeAutomaticOptionalChainCompletions": true,
                 "importModuleSpecifierPreference": "shortest",
                 "quotePreference": "auto",
+                // Inlay hints (shown as the editor's setting says): parameter names of
+                // literals, types of parameters, returns and properties the code leaves out.
+                "includeInlayParameterNameHints": "literals",
+                "includeInlayParameterNameHintsWhenArgumentMatchesName": false,
+                "includeInlayFunctionParameterTypeHints": true,
+                "includeInlayVariableTypeHints": true,
+                "includeInlayVariableTypeHintsWhenTypeMatchesName": false,
+                "includeInlayPropertyDeclarationTypeHints": true,
+                "includeInlayFunctionLikeReturnTypeHints": true,
+                "includeInlayEnumMemberValueHints": true,
             },
         }),
         configuration: Arc::new(configuration),

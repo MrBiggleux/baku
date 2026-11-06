@@ -137,6 +137,21 @@ export const editor: Messages['editor'] = {
     failed: '“{title}” could not be applied',
   },
   /** Hidden symbols and indentation (issue #63). */
+  history: {
+    command: 'Local history of the file',
+    menu: 'Local history…',
+    title: 'Local history: {file}',
+    versions: 'Versions',
+    empty: 'No version yet: Baku keeps one each time the file is saved.',
+    same: 'This version is the same as the current text.',
+    left: 'Chosen version',
+    right: 'Current text',
+    restore: 'Restore this version',
+    restored: 'Version restored in the editor',
+    restoredHint: 'Undo reverts it; save to write it to the disk.',
+    restoreFailed: 'Cannot restore this version',
+    labels: { save: 'Saved', original: 'Before Baku', restore: 'Restored' },
+  },
   whitespace: {
     toggle: 'Show whitespace',
     toggleInvisible: 'Show invisible characters',
@@ -199,6 +214,10 @@ export const editor: Messages['editor'] = {
     rulersDesc: 'Columns separated by commas, for example 80, 120.',
     rulersPlaceholder: 'None',
     rulersInvalid: 'Columns from 1 to 500, separated by commas.',
+    inlayHints: 'Inlay hints',
+    inlayHintsDesc:
+      'Parameter names and inferred types, shown in the code by the language server (C#, TypeScript). “While holding {keys}”: visible only as long as those keys are held.',
+    inlayHintModes: { on: 'Always', pressed: 'While holding {keys}', off: 'Never' },
     indentation: 'Indentation',
     insertSpaces: 'Indent with',
     insertSpacesDesc: 'The Tab key inserts spaces or a tab.',

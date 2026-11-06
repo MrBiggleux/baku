@@ -1,4 +1,4 @@
-import { FileCode2, Folder, FolderOpen, Keyboard, Layers, X } from 'lucide-react';
+import { FileCode2, Folder, FolderOpen, Import, Keyboard, Layers, X } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
 import { useLocale, useT } from '../i18n';
 import { backend, inDemo } from '../lib/backend';
@@ -6,6 +6,7 @@ import { KEYMAP_IDS, KEYMAP_NAMES } from '../lib/keymaps';
 import type { AppInfo, WorkspaceKind } from '../lib/types';
 import { useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
+import { useSettingsImport } from '../store/settingsImport';
 import { useWorkspace, type RecentWorkspace } from '../store/workspace';
 import { openWorkspaceWithDialog } from './shell/openWorkspace';
 
@@ -151,6 +152,14 @@ function KeymapChoice() {
               {KEYMAP_NAMES[id]}
             </button>
           ))}
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => useSettingsImport.getState().show()}
+          >
+            <Import size={14} aria-hidden />
+            {t('imports.settings.open')}
+          </button>
           <button
             type="button"
             className="btn ghost"

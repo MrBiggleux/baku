@@ -67,6 +67,11 @@ export function buildTheme(read: ReadVariable, base: ThemeBase): editor.IStandal
   set('editorGutter.background', color('--editor-gutter'));
   set('editorLineNumber.foreground', color('--editor-line-number'));
   set('editorLineNumber.activeForeground', color('--text-muted'));
+  // Inlay hints (parameter names, inferred types): discreet, on a faint chip of the palette.
+  set('editorInlayHint.foreground', color('--text-faint'));
+  set('editorInlayHint.background', color('--editor-selection', 0.22));
+  set('editorInlayHint.typeForeground', color('--text-faint'));
+  set('editorInlayHint.parameterForeground', color('--text-faint'));
   set('editorCursor.foreground', color('--editor-cursor'));
   // Hidden symbols (issue #63): whitespace, guides, rulers, invisible characters.
   set('editorWhitespace.foreground', color('--editor-whitespace'));

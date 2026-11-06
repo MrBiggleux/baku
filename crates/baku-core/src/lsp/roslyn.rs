@@ -97,8 +97,9 @@ impl Options {
 }
 
 /// Answers of `workspace/configuration`: the server's defaults, except what an IDE without
-/// these features yet should not do (code lens, inlay hints), and the decompiled sources of the
-/// settings (`Options`, issue #78).
+/// these features yet should not do (code lens), the inlay hints Baku shows (parameter names of
+/// literals and object creations, `var` and lambda types; whether they are shown at all is the
+/// editor's setting), and the decompiled sources of the settings (`Options`, issue #78).
 pub fn configuration(section: &str, options: &Options) -> Value {
     // `csharp|completion.dotnet_…` and `visual_basic|…`: the same answers.
     let name = section.rsplit('|').next().unwrap_or(section);
@@ -116,6 +117,19 @@ pub fn configuration(section: &str, options: &Options) -> Value {
         | "formatting.dotnet_organize_imports_on_format" => json!(false),
         "background_analysis.dotnet_analyzer_diagnostics_scope"
         | "background_analysis.dotnet_compiler_diagnostics_scope" => json!("openFiles"),
+        // Inlay hints, as Rider and Visual Studio show them: the name of a parameter given a
+        // literal or a `new`, the type of a `var` or of a lambda parameter, nothing when the
+        // argument already says it (same name, a suffix, the method's intent).
+        "inlay_hints.dotnet_enable_inlay_hints_for_parameters"
+        | "inlay_hints.dotnet_enable_inlay_hints_for_literal_parameters"
+        | "inlay_hints.dotnet_enable_inlay_hints_for_indexer_parameters"
+        | "inlay_hints.dotnet_enable_inlay_hints_for_object_creation_parameters"
+        | "inlay_hints.dotnet_suppress_inlay_hints_for_parameters_that_differ_only_by_suffix"
+        | "inlay_hints.dotnet_suppress_inlay_hints_for_parameters_that_match_method_intent"
+        | "inlay_hints.dotnet_suppress_inlay_hints_for_parameters_that_match_argument_name"
+        | "inlay_hints.csharp_enable_inlay_hints_for_types"
+        | "inlay_hints.csharp_enable_inlay_hints_for_implicit_variable_types"
+        | "inlay_hints.csharp_enable_inlay_hints_for_lambda_parameter_types" => json!(true),
         n if n.starts_with("inlay_hints.") => json!(false),
         _ => Value::Null,
     }
@@ -230,6 +244,10 @@ mod tests {
         );
         assert_eq!(
             answer("visual_basic|inlay_hints.dotnet_enable_inlay_hints_for_parameters"),
+            json!(true)
+        );
+        assert_eq!(
+            answer("csharp|inlay_hints.csharp_enable_inlay_hints_for_implicit_object_creation"),
             json!(false)
         );
         assert_eq!(answer("projects.dotnet_binary_log_path"), Value::Null);

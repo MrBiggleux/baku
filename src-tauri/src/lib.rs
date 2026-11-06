@@ -15,6 +15,8 @@ mod decompiled;
 mod diagrams;
 mod dotnet_host;
 mod git;
+// Local history of the files (versions kept at each save).
+mod history;
 // Project formatters and exclusions (issue #72).
 mod languages;
 // Structured logs and log files (issue #57).
@@ -35,7 +37,7 @@ mod ef;
 mod updater;
 mod watch;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_window_state::StateFlags;
 
 /// Shows the main window, created hidden (tauri.conf.json) so that it appears directly at the
@@ -54,7 +56,13 @@ pub fn run() {
     let shell_env = baku_core::shell_env::load_into_process();
     tauri::Builder::default()
         // First: a second launch is sent to this instance.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            // `baku Other.sln` while Baku runs: opened by this window.
+            let paths = baku_core::launch_args::paths_to_open(&argv, std::path::Path::new(&cwd));
+            if !paths.is_empty() {
+                app.state::<commands::LaunchPaths>().push(paths);
+                let _ = app.emit("baku://open", ());
+            }
             show_main(app);
         }))
         // Visibility is not restored: a saved "hidden" state must never keep the window invisible.
@@ -65,6 +73,8 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // Paths of the command line, of a second launch or of the system, for the UI.
+        .manage(commands::LaunchPaths::default())
         // Integrated terminal: running shells, by id (terminal.rs).
         .manage(terminal::Terminals::default())
         // Find in files: cancellation flags of the running searches.
@@ -98,10 +108,18 @@ pub fn run() {
             // settings say so.
             app.manage(baku_core::logs_ingest::Ingest::default());
             app.manage(baku_core::logs_dotnet::Companions::default());
+            // Local history of the files: a version at each save (history.rs).
+            app.manage(history::state(app.handle()));
             // Folders attached to the workspaces (issue #38), in the application data.
             app.manage(commands::attached_store(app.handle()));
             // Plugins: registry, native sides, keychain namespaces (plugins.rs, issue #53).
             app.manage(plugins::state(app.handle()));
+            // `baku .`, `baku Shop.sln`, a solution opened from the file manager.
+            if let Ok(cwd) = std::env::current_dir() {
+                let args: Vec<String> = std::env::args().collect();
+                app.state::<commands::LaunchPaths>()
+                    .push(baku_core::launch_args::paths_to_open(&args, &cwd));
+            }
             show_main(app.handle());
             Ok(())
         })
@@ -110,6 +128,11 @@ pub fn run() {
             commands::workspace_open,
             commands::workspace_save_attached,
             commands::files_list,
+            commands::import_sources,
+            commands::launch_paths_take,
+            history::history_record,
+            history::history_list,
+            history::history_read,
             commands::update_check,
             commands::update_download,
             commands::update_install,
@@ -331,6 +354,19 @@ pub fn run() {
             // (about four seconds for a language server that does not answer), not their sum.
             // An abrupt end is covered by `baku_core::process::lifetime` (job objects, watchdog,
             // death signal).
+            // macOS hands the files opened with Baku (Finder, `open -a Baku x.sln`) as an event.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                let paths: Vec<_> = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .map(|path| baku_core::launch_args::LaunchPath::of(&path))
+                    .collect();
+                if !paths.is_empty() {
+                    app.state::<commands::LaunchPaths>().push(paths);
+                    let _ = app.emit("baku://open", ());
+                }
+            }
             if let tauri::RunEvent::Exit = event {
                 std::thread::scope(|scope| {
                     // The hosts also stop by themselves when their stdin closes; this lets them

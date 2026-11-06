@@ -67,6 +67,8 @@ export const HELP_TOPICS = [
   'analysis',
   'commands',
   'appearance',
+  // Settings, shortcuts, launch configurations and tasks of another IDE (migrate.ts).
+  'migrate',
   'shortcuts',
   'releases',
 ] as const;
@@ -117,6 +119,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   analysis: 'use',
   commands: 'use',
   appearance: 'configure',
+  migrate: 'configure',
   shortcuts: 'reference',
   releases: 'reference',
 };

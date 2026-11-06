@@ -407,3 +407,57 @@ export function toMarker(d: LspDiagnostic) {
     tags: d.tags?.filter((t) => t === 1 || t === 2),
   };
 }
+
+/** An inlay hint for Monaco (`languages.InlayHint`, without the command and location parts). */
+export interface MonacoInlayHint {
+  label: string | { label: string; tooltip?: string }[];
+  position: { lineNumber: number; column: number };
+  /** 1: type, 2: parameter (the same values in LSP and Monaco). */
+  kind?: 1 | 2;
+  tooltip?: string;
+  paddingLeft?: boolean;
+  paddingRight?: boolean;
+}
+
+const tooltipText = (tooltip: unknown): string | undefined =>
+  typeof tooltip === 'string'
+    ? tooltip
+    : tooltip &&
+        typeof tooltip === 'object' &&
+        typeof (tooltip as { value?: unknown }).value === 'string'
+      ? (tooltip as { value: string }).value
+      : undefined;
+
+/**
+ * `textDocument/inlayHint` → Monaco's hints (issue: inlay hints of parameter names and inferred
+ * types). Label parts keep their text and tooltip; their locations and commands are dropped.
+ */
+export function toInlayHints(answer: unknown): MonacoInlayHint[] {
+  if (!Array.isArray(answer)) return [];
+  const out: MonacoInlayHint[] = [];
+  for (const raw of answer as Record<string, unknown>[]) {
+    const position = raw?.position as LspPosition | undefined;
+    if (!position || typeof position.line !== 'number') continue;
+    let label: MonacoInlayHint['label'];
+    if (typeof raw.label === 'string') label = raw.label;
+    else if (Array.isArray(raw.label))
+      label = (raw.label as { value?: unknown; tooltip?: unknown }[])
+        .filter((part) => typeof part?.value === 'string')
+        .map((part) => {
+          const tooltip = tooltipText(part.tooltip);
+          return { label: part.value as string, ...(tooltip ? { tooltip } : {}) };
+        });
+    else continue;
+    if (Array.isArray(label) && !label.length) continue;
+    const tooltip = tooltipText(raw.tooltip);
+    out.push({
+      label,
+      position: { lineNumber: position.line + 1, column: position.character + 1 },
+      ...(raw.kind === 1 || raw.kind === 2 ? { kind: raw.kind } : {}),
+      ...(tooltip ? { tooltip } : {}),
+      ...(raw.paddingLeft === true ? { paddingLeft: true } : {}),
+      ...(raw.paddingRight === true ? { paddingRight: true } : {}),
+    });
+  }
+  return out;
+}

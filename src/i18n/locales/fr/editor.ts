@@ -141,6 +141,22 @@ export const editor = {
     failed: '« {title} » n’a pas pu être appliquée',
   },
   /** Symboles masqués et indentation (issue #63). */
+  /** Historique local des fichiers : une version à chaque enregistrement. */
+  history: {
+    command: 'Historique local du fichier',
+    menu: 'Historique local…',
+    title: 'Historique local : {file}',
+    versions: 'Versions',
+    empty: 'Aucune version pour l’instant : Baku en garde une à chaque enregistrement.',
+    same: 'Cette version est identique au texte actuel.',
+    left: 'Version choisie',
+    right: 'Texte actuel',
+    restore: 'Restaurer cette version',
+    restored: 'Version restaurée dans l’éditeur',
+    restoredHint: 'Annuler la défait ; enregistrez pour l’écrire sur le disque.',
+    restoreFailed: 'Impossible de restaurer cette version',
+    labels: { save: 'Enregistrée', original: 'Avant Baku', restore: 'Restaurée' },
+  },
   whitespace: {
     toggle: 'Afficher les espaces',
     toggleInvisible: 'Afficher les caractères invisibles',
@@ -203,6 +219,10 @@ export const editor = {
     rulersDesc: 'Colonnes séparées par des virgules, par exemple 80, 120.',
     rulersPlaceholder: 'Aucune',
     rulersInvalid: 'Des colonnes de 1 à 500, séparées par des virgules.',
+    inlayHints: 'Indications en ligne',
+    inlayHintsDesc:
+      'Noms des paramètres et types déduits, affichés dans le code par le serveur de langage (C#, TypeScript). « En maintenant {keys} » : visibles seulement tant que ces touches sont enfoncées.',
+    inlayHintModes: { on: 'Toujours', pressed: 'En maintenant {keys}', off: 'Jamais' },
     indentation: 'Indentation',
     insertSpaces: 'Indenter avec',
     insertSpacesDesc: 'La touche Tab insère des espaces ou une tabulation.',

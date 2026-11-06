@@ -21,7 +21,13 @@ pub mod formatters;
 pub mod fuzzy;
 // Git state for the editor: status, gutter, blame, branch; Gitsune hand-off (issue #75).
 pub mod git;
+// Settings of the other IDEs of the machine (VS Code, Rider, Visual Studio), for the import.
+pub mod ide_import;
 // Structured logs: Output channels and log files read by the kit (issue #57).
+// Paths of the command line and of the system's "open with" (`baku .`, a double-clicked .sln).
+pub mod launch_args;
+// Local history of the files: a version kept at each save, outside the workspace.
+pub mod local_history;
 pub mod logs;
 pub mod logs_dotnet;
 pub mod logs_ingest;

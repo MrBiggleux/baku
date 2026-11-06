@@ -44,6 +44,13 @@ export const NETFX_BUILDS: readonly NetfxBuild[] = [
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
+/**
+ * Inlay hints of the editor (parameter names, inferred types): always, while Ctrl+Alt (⌃⌥) is
+ * held, or never (Monaco's `inlayHints.enabled`: `on`, `offUnlessPressed`, `off`).
+ */
+export const INLAY_HINTS = ['on', 'pressed', 'off'] as const;
+export type InlayHints = (typeof INLAY_HINTS)[number];
+
 /** Warning levels of arduino-cli's `compile --warnings`, in the order of the list. */
 export const ARDUINO_WARNINGS = ['none', 'default', 'more', 'all'] as const;
 export type ArduinoWarnings = (typeof ARDUINO_WARNINGS)[number];
@@ -152,6 +159,8 @@ export interface SettingsState {
   invisibleCharacters: boolean;
   /** Indentation guides: none, plain, or coloured by bracket pair. */
   indentGuides: IndentGuides;
+  /** Parameter names and inferred types from the language servers, in the code. */
+  inlayHints: InlayHints;
   /** Vertical rulers at these columns. */
   rulers: number[];
   /** Indentation and save rules of every document (`.editorconfig` and languages win). */
@@ -214,6 +223,7 @@ export const useSettings = create<SettingsState>()(
       whitespace: 'selection',
       invisibleCharacters: true,
       indentGuides: 'plain',
+      inlayHints: 'on',
       rulers: [],
       indentation: DEFAULT_INDENT,
       indentOverrides: DEFAULT_OVERRIDES,
@@ -251,6 +261,7 @@ export const useSettings = create<SettingsState>()(
           keyOverrides: validOverrides(state.keyOverrides),
           whitespace: WHITESPACE_MODES.includes(state.whitespace) ? state.whitespace : 'selection',
           indentGuides: INDENT_GUIDES.includes(state.indentGuides) ? state.indentGuides : 'plain',
+          inlayHints: INLAY_HINTS.includes(state.inlayHints) ? state.inlayHints : 'on',
           rulers: validRulers(state.rulers),
           indentation: validIndent(state.indentation),
           indentOverrides: validIndentOverrides(state.indentOverrides),

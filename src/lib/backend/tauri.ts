@@ -62,6 +62,9 @@ import type {
   BranchChanges,
   TestsEvent,
   TextFile,
+  ImportSource,
+  HistoryEntry,
+  LaunchPath,
   ToolStatus,
   UpdateInfo,
   Workspace,
@@ -142,6 +145,22 @@ export const tauriBackend: Backend = {
   applyReplace: (root, path, digest, edits) =>
     invoke<ReplaceApplied>('search_replace_apply', { root, path, digest, edits }),
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
+  importSources: () => invoke<ImportSource[]>('import_sources'),
+  takeLaunchPaths: () => invoke<LaunchPath[]>('launch_paths_take'),
+  historyRecord: (root, path, text, label) =>
+    invoke<HistoryEntry | null>('history_record', { root, path, text, label }),
+  historyList: (root, path) => invoke<HistoryEntry[]>('history_list', { root, path }),
+  historyRead: (root, path, id) => invoke<string>('history_read', { root, path, id }),
+  onOpenRequest: (listener) => {
+    const stop = listen('baku://open', () => listener());
+    return () => void stop.then((unlisten) => unlisten());
+  },
+  pickSettingsFile: async () => {
+    const picked = await open({
+      filters: [{ name: 'Settings', extensions: ['json', 'vssettings', 'xml'] }],
+    });
+    return typeof picked === 'string' ? picked : null;
+  },
   writeFile: (root, path, text, encoding) =>
     invoke<void>('files_write', { root, path, text, encoding: encoding ?? null }),
   // File operations of the explorer (`commands.rs`, issue #31).

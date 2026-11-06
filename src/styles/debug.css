@@ -764,3 +764,7 @@
 .exception-add .input {
   flex: 1;
 }
+.launch-import {
+  align-self: flex-start;
+  margin-top: auto;
+}

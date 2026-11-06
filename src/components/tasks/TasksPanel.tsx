@@ -3,6 +3,7 @@
 // workspace. Run, stop, restart; the output goes to the task's channel of the Output panel.
 import {
   FileJson,
+  Import,
   ListTodo,
   Loader2,
   Pencil,
@@ -25,7 +26,9 @@ import type { CustomTask, PackageTasks } from '../../lib/types';
 import { useLayout } from '../../store/layout';
 import { isActive, useOutput, useRunStatuses, type RunStatus } from '../../store/output';
 import { useTabTasks, useTasks } from '../../store/tasks';
-import { useActiveTab } from '../../store/workspace';
+import { useActiveTab, useWorkspace } from '../../store/workspace';
+import { importVscodeWorkspace, readVscodeFiles } from '../../store/vscodeImport';
+import { VSCODE_TASKS } from '../../lib/import/vscodeWorkspace';
 import { Empty } from '../ui';
 import { TaskDialog } from './TaskDialog';
 import '../../styles/output.css';
@@ -54,6 +57,27 @@ function TabTasksView({ tabId }: { tabId: string }) {
   useEffect(() => {
     void useTasks.getState().load(tabId);
   }, [tabId]);
+  // `.vscode/tasks.json` of the workspace: offered to the custom tasks.
+  const root = useWorkspace((st) => st.tabs.find((tab) => tab.id === tabId)?.workspace?.root);
+  const [vscode, setVscode] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (root) void readVscodeFiles(root).then((files) => alive && setVscode(files.tasks !== null));
+    return () => {
+      alive = false;
+    };
+  }, [root, tasks.custom]);
+  const importButton = vscode && (
+    <button
+      type="button"
+      className="icon-btn small"
+      aria-label={t('imports.workspace.button')}
+      data-tip={t('imports.workspace.buttonTip', { file: VSCODE_TASKS })}
+      onClick={() => void importVscodeWorkspace(tabId, 'tasks')}
+    >
+      <Import size={14} />
+    </button>
+  );
 
   const save = async (task: CustomTask) => {
     const list = tasks.custom.some((c) => c.id === task.id)
@@ -95,6 +119,7 @@ function TabTasksView({ tabId }: { tabId: string }) {
           </span>
         )}
         <span className="grow" />
+        {importButton}
         <button
           type="button"
           className="icon-btn small"
