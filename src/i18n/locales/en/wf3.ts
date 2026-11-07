@@ -101,7 +101,9 @@ export const wf3: Messages['wf3'] = {
     target: 'Target',
     csharpHelp:
       'Plain C#: one `RunAsync` method per workflow, rules as methods, no package. The original code is not changed.',
-    corewfLater: 'The conversion to CoreWF comes in a later version: choose plain C# for now.',
+    corewfHelp:
+      'CoreWF (WF4 on modern .NET): activities built in C#, events as bookmarks, a `WorkflowApplication` host and a file instance store. Adds the `UiPath.Workflow` 6.0.3 package (MIT).',
+    packages: 'Packages added to the project: {list}',
     name: 'Name of the new project',
     namespace: 'Namespace',
     directory: 'Folder',
@@ -168,7 +170,7 @@ export const wf3: Messages['wf3'] = {
   },
   report: {
     title: 'Windows Workflow Foundation 3 migration',
-    intro: 'Workflows of {source} converted to C# in {target}, on {date}, by Baku.',
+    intro: 'Workflows of {source} converted ({kind}) in {target}, on {date}, by Baku.',
     workflow: 'Workflow {name}',
     files: 'Generated files',
     todos: 'Steps to do by hand',

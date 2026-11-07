@@ -50,7 +50,7 @@ export const fr: HelpTopicContent = {
       type: 'steps',
       items: [
         'Dans la vue d’un workflow, **Convertir…** (ou l’icône baguette d’un projet dans le panneau, pour tous ses workflows).',
-        'Choisissez les workflows, la cible (**C# simple** ; CoreWF arrive dans une prochaine version), le nom, le dossier, le framework et l’espace de noms du **nouveau projet** : par défaut `<Projet>.Modern`, à côté du projet WF3, en `net8.0`.',
+        'Choisissez les workflows, la cible (**C# simple**, ou **CoreWF** pour une machine à états, une longue attente ou des événements : la cible recommandée est choisie d’avance), le nom, le dossier, le framework et l’espace de noms du **nouveau projet** : par défaut `<Projet>.Modern`, à côté du projet WF3, en `net8.0`.',
         '**Générer l’aperçu** : chaque fichier généré s’affiche dans le diff de Monaco, l’original à gauche. Rien n’est encore écrit.',
         '**Créer le projet** écrit les fichiers, le `.csproj` et `MIGRATION.md`, ajoute le projet à la solution (case cochée), met à jour `.baku/wf3/migration.json` puis compile le projet : ses erreurs vont dans la liste d’erreurs.',
       ],
@@ -60,6 +60,7 @@ export const fr: HelpTopicContent = {
       items: [
         'Chaque workflow devient une classe avec une méthode `RunAsync` : séquences, `if`, `while`, `Task.WhenAll` pour les branches parallèles, `Task.WhenAny` pour les écoutes, `Task.Delay` pour les attentes ; une machine à états devient un `enum` et une boucle `switch` ; les règles deviennent des méthodes ; les événements des services locaux, une classe d’événements que l’hôte alimente.',
         'Ce que Baku ne peut pas faire seul est marqué `// TODO(wf3)` dans le code et listé, avec fichier et ligne, dans `MIGRATION.md` et dans la vue du workflow. Le projet WF3 d’origine n’est jamais modifié.',
+        'Avec **CoreWF** (`UiPath.Workflow` 6.0.3, MIT, ajouté au projet) : la structure du workflow devient des activités WF4 construites en C# (`Sequence`, `If`, `While`, `Parallel`, `Pick`, `StateMachine`…), sa logique et ses données restent du C# simple, chaque événement devient un signet, et Baku génère un hôte `WorkflowApplication` et un magasin d’instances sur fichiers, pour les workflows qui attendent longtemps.',
         'Les instances déjà persistées ne passent pas au nouveau code : `MIGRATION.md` explique comment faire cohabiter l’ancien hôte et le nouveau le temps de la transition.',
       ],
     },
@@ -122,7 +123,7 @@ export const en: HelpTopicContent = {
       type: 'steps',
       items: [
         'In the view of a workflow, **Convert…** (or the wand icon of a project in the panel, for all its workflows).',
-        'Choose the workflows, the target (**plain C#**; CoreWF comes in a later version), the name, folder, framework and namespace of the **new project**: by default `<Project>.Modern`, next to the WF3 project, on `net8.0`.',
+        'Choose the workflows, the target (**plain C#**, or **CoreWF** for a state machine, a long wait or events: the recommended target is chosen beforehand), the name, folder, framework and namespace of the **new project**: by default `<Project>.Modern`, next to the WF3 project, on `net8.0`.',
         '**Generate the preview**: each generated file shows in Monaco’s diff, the original on the left. Nothing is written yet.',
         '**Create the project** writes the files, the `.csproj` and `MIGRATION.md`, adds the project to the solution (box ticked), updates `.baku/wf3/migration.json`, then builds the project: its errors go to the Error List.',
       ],
@@ -132,6 +133,7 @@ export const en: HelpTopicContent = {
       items: [
         'Each workflow becomes a class with a `RunAsync` method: sequences, `if`, `while`, `Task.WhenAll` for parallel branches, `Task.WhenAny` for listens, `Task.Delay` for waits; a state machine becomes an `enum` and a `switch` loop; rules become methods; the events of local services, an events class the host feeds.',
         'What Baku cannot do alone is marked `// TODO(wf3)` in the code and listed, with file and line, in `MIGRATION.md` and in the workflow view. The original WF3 project is never changed.',
+        'With **CoreWF** (`UiPath.Workflow` 6.0.3, MIT, added to the project): the structure of the workflow becomes WF4 activities built in C# (`Sequence`, `If`, `While`, `Parallel`, `Pick`, `StateMachine`…), its logic and data stay plain C#, each event becomes a bookmark, and Baku generates a `WorkflowApplication` host and a file instance store, for workflows that wait long.',
         'Instances already persisted do not move to the new code: `MIGRATION.md` explains how the old host and the new one live side by side during the transition.',
       ],
     },
@@ -194,7 +196,7 @@ export const sr: HelpTopicContent = {
       type: 'steps',
       items: [
         'U prikazu toka rada, **Konvertuj…** (ili ikonica štapića projekta u panelu, za sve njegove tokove rada).',
-        'Izaberite tokove rada, cilj (**običan C#**; CoreWF dolazi u narednoj verziji), naziv, fasciklu, framework i imenski prostor **novog projekta**: podrazumevano `<Projekat>.Modern`, pored WF3 projekta, na `net8.0`.',
+        'Izaberite tokove rada, cilj (**običan C#**, ili **CoreWF** za mašinu stanja, dugo čekanje ili događaje: preporučeni cilj je unapred izabran), naziv, fasciklu, framework i imenski prostor **novog projekta**: podrazumevano `<Projekat>.Modern`, pored WF3 projekta, na `net8.0`.',
         '**Generiši pregled**: svaki generisani fajl se prikazuje u Monaco diff-u, original levo. Još ništa nije upisano.',
         '**Kreiraj projekat** upisuje fajlove, `.csproj` i `MIGRATION.md`, dodaje projekat u rešenje (polje označeno), ažurira `.baku/wf3/migration.json`, pa kompajlira projekat: greške idu u listu grešaka.',
       ],
@@ -204,6 +206,7 @@ export const sr: HelpTopicContent = {
       items: [
         'Svaki tok rada postaje klasa sa metodom `RunAsync`: sekvence, `if`, `while`, `Task.WhenAll` za paralelne grane, `Task.WhenAny` za osluškivanja, `Task.Delay` za čekanja; mašina stanja postaje `enum` i `switch` petlja; pravila postaju metode; događaji lokalnih servisa, klasa događaja koju domaćin puni.',
         'Ono što Baku ne može sam označeno je sa `// TODO(wf3)` u kodu i navedeno, sa fajlom i redom, u `MIGRATION.md` i u prikazu toka rada. Originalni WF3 projekat se nikad ne menja.',
+        'Sa **CoreWF** (`UiPath.Workflow` 6.0.3, MIT, dodat u projekat): struktura toka rada postaje WF4 aktivnosti napravljene u C# (`Sequence`, `If`, `While`, `Parallel`, `Pick`, `StateMachine`…), njegova logika i podaci ostaju običan C#, svaki događaj postaje obeleživač, a Baku generiše `WorkflowApplication` domaćina i skladište instanci u fajlovima, za tokove rada koji dugo čekaju.',
         'Već sačuvane instance ne prelaze na novi kod: `MIGRATION.md` objašnjava kako stari i novi domaćin rade paralelno tokom prelaza.',
       ],
     },

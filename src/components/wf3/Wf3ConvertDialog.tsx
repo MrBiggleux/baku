@@ -1,5 +1,5 @@
 // "Convert" of the WF3 migration assistant (ADR 0020, WF-M2, decisions W1 and W6 to W8): the
-// workflows of a project to convert, the target (plain C#; CoreWF comes with WF-M3) and the new
+// workflows of a project to convert, the target (plain C#, or CoreWF since WF-M3) and the new
 // SDK-style project; then the preview of every generated file in Monaco's diff editor (the
 // original on the left), the steps left by hand, and the creation: files written, project added
 // to the solution, record updated, project built. Loaded on the first opening (Wf3Host.tsx).
@@ -17,6 +17,7 @@ import {
   defaultOutput,
   migrationReport,
   outputProblem,
+  packageReferences,
   todosByFile,
 } from '../../lib/wf3/convert';
 import { toLocation } from '../../lib/wf3/documents';
@@ -60,7 +61,14 @@ function ConvertForm({ dialog }: { dialog: ConvertDialog }) {
   const read = useWf3((s) => s.tabs[tabId]?.[project]);
   const workflows = useMemo(() => convertible(read?.result?.workflows ?? []), [read]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(dialog.workflows));
-  const [target, setTarget] = useState<Wf3ConvertTarget>('csharp');
+  // The target recommended for the chosen workflows (decision W1): CoreWF when one needs it.
+  const [target, setTarget] = useState<Wf3ConvertTarget>(() =>
+    (read?.result?.workflows ?? []).some(
+      (w) => dialog.workflows.includes(w.fullName) && w.recommended === 'corewf',
+    )
+      ? 'corewf'
+      : 'csharp',
+  );
   const absoluteProject = `${root.replace(/[\\/]+$/, '')}/${project}`;
   const [output, setOutput] = useState(() => defaultOutput(absoluteProject));
   const [step, setStep] = useState<Step>('settings');
@@ -149,7 +157,7 @@ function ConvertForm({ dialog }: { dialog: ConvertDialog }) {
           onChange={setTarget}
         />
         <p className="faint wf3-convert-help">
-          {withCode(t(target === 'csharp' ? 'wf3.convert.csharpHelp' : 'wf3.convert.corewfLater'))}
+          {withCode(t(target === 'csharp' ? 'wf3.convert.csharpHelp' : 'wf3.convert.corewfHelp'))}
         </p>
       </div>
       <div className="wf3-convert-grid">
@@ -213,7 +221,7 @@ function ConvertForm({ dialog }: { dialog: ConvertDialog }) {
         <button
           type="button"
           className="btn primary"
-          disabled={!chosen.size || !!problem || target !== 'csharp' || step === 'generating'}
+          disabled={!chosen.size || !!problem || step === 'generating'}
           onClick={() => void generate()}
         >
           {step === 'generating' && <Spinner />} {t('wf3.convert.generate')}
@@ -252,6 +260,7 @@ function Preview({
   const file = files.find((f) => f.path === selected) ?? files[0];
   const todos = useMemo(() => todosByFile(conversion, root), [conversion, root]);
   const allTodos = conversion.workflows.flatMap((w) => w.todos);
+  const packages = useMemo(() => packageReferences(conversion.project.text), [conversion]);
   const container = useRef<HTMLDivElement>(null);
   const view = useRef<DiffView | null>(null);
   const originals = useRef(new Map<string, string>());
@@ -267,7 +276,13 @@ function Preview({
       project,
       {
         title: t('wf3.report.title'),
-        intro: (source, target, date) => t('wf3.report.intro', { source, target, date }),
+        intro: (source, target, date) =>
+          t('wf3.report.intro', {
+            source,
+            target,
+            date,
+            kind: t(`wf3.targets.${conversion.target}`),
+          }),
         workflow: (name) => t('wf3.report.workflow', { name }),
         files: t('wf3.report.files'),
         todos: t('wf3.report.todos'),
@@ -403,6 +418,13 @@ function Preview({
           )}
         </section>
       </div>
+      {packages.length > 0 && (
+        <p className="faint wf3-convert-summary">
+          {withCode(
+            t('wf3.convert.packages', { list: packages.map((p) => `\`${p}\``).join(', ') }),
+          )}
+        </p>
+      )}
       <p className="wf3-convert-summary">
         {allTodos.length
           ? withCode(t('wf3.convert.todosCount', { count: allTodos.length }))

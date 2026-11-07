@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Wf3Conversion } from './conversion';
 import {
   defaultOutput,
+  packageReferences,
   migrationReport,
   outputProblem,
   parseRecord,
@@ -102,5 +103,14 @@ describe('WF3 conversion', () => {
     expect(parseRecord('nope')).toBeNull();
     expect(parseRecord('{"version":2}')).toBeNull();
     expect(parseRecord(null)).toBeNull();
+  });
+
+  it('lists the packages of the generated project', () => {
+    expect(
+      packageReferences(
+        '<ItemGroup>\n  <PackageReference Include="UiPath.Workflow" Version="6.0.3" />\n  <PackageReference Include="A" />\n</ItemGroup>',
+      ),
+    ).toEqual(['UiPath.Workflow 6.0.3', 'A']);
+    expect(packageReferences('<Project />')).toEqual([]);
   });
 });

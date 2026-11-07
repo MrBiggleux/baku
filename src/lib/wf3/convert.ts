@@ -127,3 +127,10 @@ export function parseRecord(text: string | null): Wf3MigrationRecord | null {
 /** Workflows of a project that can be converted to a target now (CoreWF comes with WF-M3). */
 export const convertible = (workflows: readonly Wf3Workflow[]) =>
   workflows.filter((w) => w.kind !== 'activity');
+
+/** Packages the generated project references (`Name Version`), read from its `.csproj`. */
+export function packageReferences(csproj: string): string[] {
+  return [
+    ...csproj.matchAll(/<PackageReference\s+Include="([^"]+)"(?:\s+Version="([^"]+)")?/g),
+  ].map(([, name, version]) => (version ? `${name} ${version}` : name));
+}

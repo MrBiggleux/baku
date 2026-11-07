@@ -117,7 +117,9 @@ export const wf3: Messages['wf3'] = {
     target: 'Cilj',
     csharpHelp:
       'Običan C#: jedna `RunAsync` metoda po toku rada, pravila kao metode, bez paketa. Originalni kod se ne menja.',
-    corewfLater: 'Konvertovanje u CoreWF dolazi u narednoj verziji: za sada izaberite običan C#.',
+    corewfHelp:
+      'CoreWF (WF4 na savremenom .NET-u): aktivnosti napravljene u C#, događaji kao obeleživači, `WorkflowApplication` domaćin i skladište instanci u fajlovima. Dodaje paket `UiPath.Workflow` 6.0.3 (MIT).',
+    packages: 'Paketi dodati u projekat: {list}',
     name: 'Naziv novog projekta',
     namespace: 'Imenski prostor',
     directory: 'Fascikla',
@@ -191,7 +193,7 @@ export const wf3: Messages['wf3'] = {
   },
   report: {
     title: 'Migracija Windows Workflow Foundation 3',
-    intro: 'Tokovi rada projekta {source} konvertovani u C# u {target}, {date}, pomoću Baku.',
+    intro: 'Tokovi rada projekta {source} konvertovani ({kind}) u {target}, {date}, pomoću Baku.',
     workflow: 'Tok rada {name}',
     files: 'Generisani fajlovi',
     todos: 'Koraci za ručni rad',
