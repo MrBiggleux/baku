@@ -191,6 +191,7 @@ fn client_capabilities() -> Value {
             "diagnostics": { "refreshSupport": true },
             "semanticTokens": { "refreshSupport": true },
             "inlayHint": { "refreshSupport": true },
+            "codeLens": { "refreshSupport": true },
         },
         "window": { "workDoneProgress": true },
         "textDocument": {
@@ -248,6 +249,8 @@ fn client_capabilities() -> Value {
             "rangeFormatting": {},
             // Parameter names and inferred types in the code (the editor's setting).
             "inlayHint": {},
+            // "N references" above types and members (editor/lsp.ts).
+            "codeLens": {},
             "documentSymbol": {
                 "hierarchicalDocumentSymbolSupport": true,
                 "symbolKind": { "valueSet": (1..=26).collect::<Vec<_>>() },
@@ -498,10 +501,17 @@ impl LanguageServer {
                     });
                     Some(Ok(Value::Null))
                 }
+                "workspace/codeLens/refresh" => {
+                    sink(LspEvent::Refresh {
+                        tab_id: tab_id.clone(),
+                        language: language.clone(),
+                        what: "code-lenses".into(),
+                    });
+                    Some(Ok(Value::Null))
+                }
                 "window/workDoneProgress/create"
                 | "client/registerCapability"
                 | "client/unregisterCapability"
-                | "workspace/codeLens/refresh"
                 | "window/showMessageRequest" => Some(Ok(Value::Null)),
                 "workspace/applyEdit" | "_typescript.rename" => {
                     let mut effects = command_effects.lock().unwrap_or_else(|e| e.into_inner());

@@ -161,6 +161,8 @@ export interface SettingsState {
   indentGuides: IndentGuides;
   /** Parameter names and inferred types from the language servers, in the code. */
   inlayHints: InlayHints;
+  /** Code lenses above types and members: references (servers), tests (Baku). */
+  codeLens: boolean;
   /** Vertical rulers at these columns. */
   rulers: number[];
   /** Indentation and save rules of every document (`.editorconfig` and languages win). */
@@ -224,6 +226,7 @@ export const useSettings = create<SettingsState>()(
       invisibleCharacters: true,
       indentGuides: 'plain',
       inlayHints: 'on',
+      codeLens: true,
       rulers: [],
       indentation: DEFAULT_INDENT,
       indentOverrides: DEFAULT_OVERRIDES,
@@ -262,6 +265,7 @@ export const useSettings = create<SettingsState>()(
           whitespace: WHITESPACE_MODES.includes(state.whitespace) ? state.whitespace : 'selection',
           indentGuides: INDENT_GUIDES.includes(state.indentGuides) ? state.indentGuides : 'plain',
           inlayHints: INLAY_HINTS.includes(state.inlayHints) ? state.inlayHints : 'on',
+          codeLens: state.codeLens !== false,
           rulers: validRulers(state.rulers),
           indentation: validIndent(state.indentation),
           indentOverrides: validIndentOverrides(state.indentOverrides),

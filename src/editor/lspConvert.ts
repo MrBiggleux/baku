@@ -461,3 +461,46 @@ export function toInlayHints(answer: unknown): MonacoInlayHint[] {
   }
   return out;
 }
+
+/** A code lens of a server, kept to be resolved later (its title and command). */
+export interface ServerCodeLens {
+  range: { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number };
+  lsp: Record<string, unknown>;
+}
+
+/** `textDocument/codeLens` → the lenses, resolved later (`codeLens/resolve`). */
+export function toCodeLenses(answer: unknown): ServerCodeLens[] {
+  if (!Array.isArray(answer)) return [];
+  return (answer as Record<string, unknown>[])
+    .filter((lens) => lens && typeof lens === 'object' && lens.range)
+    .map((lens) => ({ range: toRange(lens.range as Parameters<typeof toRange>[0]), lsp: lens }));
+}
+
+/** What a resolved lens does in Baku: show the references or the implementations at a place. */
+export interface LensAction {
+  kind: 'references' | 'implementations';
+  /** Count read from the server's title (`3 references`), shown in the UI's language. */
+  count: number | null;
+  title: string;
+}
+
+/**
+ * The action of a resolved lens, from its command: Roslyn's `roslyn.client.peekReferences`,
+ * rust-analyzer's `rust-analyzer.showReferences` (and their implementations); `null` for a
+ * command Baku cannot run (run, debug…): the lens is then not shown.
+ */
+export function lensAction(lens: unknown): LensAction | null {
+  const command = (lens as { command?: { title?: unknown; command?: unknown } })?.command;
+  if (!command || typeof command.title !== 'string') return null;
+  const id = typeof command.command === 'string' ? command.command : '';
+  const title = command.title.trim();
+  const kind =
+    /implementation/i.test(id) || /implementation/i.test(title)
+      ? 'implementations'
+      : /reference/i.test(id) || /reference/i.test(title)
+        ? 'references'
+        : null;
+  if (!kind) return null;
+  const count = /^(\d+)\b/.exec(title);
+  return { kind, count: count ? Number(count[1]) : null, title };
+}

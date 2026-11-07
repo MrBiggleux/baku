@@ -622,6 +622,8 @@ export interface ViewOptions {
   minimap: MinimapSettings;
   /** Inlay hints of the language servers: always, while Ctrl+Alt is held, or never. */
   inlayHints: InlayHints;
+  /** Code lenses: references above types and members, tests. */
+  codeLens: boolean;
 }
 
 const INLAY_MODES = { on: 'on', pressed: 'offUnlessPressed', off: 'off' } as const;
@@ -652,6 +654,7 @@ const symbolOptions = (
   },
   rulers: [...options.rulers],
   inlayHints: { enabled: INLAY_MODES[options.inlayHints] },
+  codeLens: options.codeLens,
   minimap: {
     enabled: options.minimap.enabled,
     side: options.minimap.side,

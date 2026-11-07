@@ -155,6 +155,7 @@ export function EditorSettings() {
   const invisibleCharacters = useSettings((s) => s.invisibleCharacters);
   const indentGuides = useSettings((s) => s.indentGuides);
   const inlayHints = useSettings((s) => s.inlayHints);
+  const codeLens = useSettings((s) => s.codeLens);
   // Monaco's own keys to show the hints while held: Ctrl+Alt, ⌃⌥ on macOS.
   const inlayKeys = isMac ? '⌃⌥' : `${t('ui.keys.ctrl')}+${t('ui.keys.alt')}`;
   const indentation = useSettings((s) => s.indentation);
@@ -230,6 +231,13 @@ export function EditorSettings() {
             label: t(`editor.settings.inlayHintModes.${value}`, { keys: inlayKeys }),
           }))}
           onChange={(value) => useSettings.getState().set({ inlayHints: value })}
+        />
+      </Setting>
+      <Setting title={t('editor.settings.codeLens')} desc={t('editor.settings.codeLensDesc')}>
+        <Switch
+          label={t('editor.settings.codeLens')}
+          on={codeLens}
+          onChange={(on) => useSettings.getState().set({ codeLens: on })}
         />
       </Setting>
       <MinimapSettings />

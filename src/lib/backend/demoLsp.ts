@@ -796,6 +796,24 @@ export const demoLsp = {
         documentation: doc ? { kind: 'markdown', value: doc } : undefined,
       };
     }
+    // Code lenses as Roslyn resolves them: "N references" of a declaration of the workspace.
+    if (method === 'codeLens/resolve') {
+      const lens = params as { data?: { name: string; root: string } };
+      const name = lens.data?.name ?? '';
+      const sources = lens.data ? await sourcesOf(tabId, language, lens.data.root) : [];
+      const pattern = new RegExp(`\\b${name}\\b`, 'g');
+      const count = Math.max(
+        0,
+        sources.reduce((n, source) => n + (source.text.match(pattern)?.length ?? 0), 0) - 1,
+      );
+      return {
+        ...lens,
+        command: {
+          title: `${count} ${count === 1 ? 'reference' : 'references'}`,
+          command: 'roslyn.client.peekReferences',
+        },
+      };
+    }
     if (method === 'workspace/symbol') {
       const root = serverRoots.get(`${tabId}\n${language}`);
       const query = (params as { query?: string })?.query ?? '';
@@ -880,6 +898,17 @@ export const demoLsp = {
       }
       case 'textDocument/documentSymbol':
         return demoDocumentSymbols(doc.text);
+      case 'textDocument/codeLens': {
+        if (languageOf(language) !== 'csharp') return [];
+        // Types and members declared in the file (their name), resolved later.
+        const declaration =
+          /\b(?:class|record|interface|struct|enum)\s+(\w+)|\b(?:public|internal|private|protected)\s+(?:static\s+|async\s+|virtual\s+|override\s+)*[\w<>?,[\] ]+?\s+(\w+)\s*\(/g;
+        return [...doc.text.matchAll(declaration)].map((m) => {
+          const name = m[1] ?? m[2];
+          const index = m.index + m[0].lastIndexOf(name);
+          return { range: rangeOf(doc.text, index, name.length), data: { name, root: doc.root } };
+        });
+      }
       case 'textDocument/inlayHint': {
         // Types of `var` and names of literal arguments (demoInlayHints.ts).
         const range = (params as { range?: { start: Position; end: Position } }).range;
@@ -931,6 +960,7 @@ export const demoLsp = {
       workspaceSymbolProvider: true,
       renameProvider: { prepareProvider: true },
       inlayHintProvider: true,
+      codeLensProvider: { resolveProvider: true },
       semanticTokensProvider: {
         legend: { tokenTypes: TOKEN_TYPES, tokenModifiers: ['static', 'deprecated'] },
         full: { delta: true },

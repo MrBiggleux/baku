@@ -142,6 +142,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   const rulers = useSettings((s) => s.rulers);
   const minimap = useSettings((s) => s.minimap);
   const inlayHints = useSettings((s) => s.inlayHints);
+  const codeLens = useSettings((s) => s.codeLens);
   const options = useMemo(
     // `codeFont` is a dependency: `--font-code` changes with it (hooks/useTheme.ts).
     () => ({
@@ -155,6 +156,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
       rulers,
       minimap,
       inlayHints,
+      codeLens,
     }),
     [
       codeFont,
@@ -166,6 +168,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
       rulers,
       minimap,
       inlayHints,
+      codeLens,
     ],
   );
 

@@ -96,8 +96,8 @@ impl Options {
     }
 }
 
-/// Answers of `workspace/configuration`: the server's defaults, except what an IDE without
-/// these features yet should not do (code lens), the inlay hints Baku shows (parameter names of
+/// Answers of `workspace/configuration`: the server's defaults, except the code lens of the
+/// tests (Baku has its own), the inlay hints Baku shows (parameter names of
 /// literals and object creations, `var` and lambda types; whether they are shown at all is the
 /// editor's setting), and the decompiled sources of the settings (`Options`, issue #78).
 pub fn configuration(section: &str, options: &Options) -> Value {
@@ -112,15 +112,20 @@ pub fn configuration(section: &str, options: &Options) -> Value {
         | "completion.dotnet_show_name_completion_suggestions"
         | "completion.dotnet_provide_regex_completions"
         | "symbol_search.dotnet_search_reference_assemblies" => json!(true),
-        "code_lens.dotnet_enable_references_code_lens"
-        | "code_lens.dotnet_enable_tests_code_lens"
+        // "N references" above types and members (editor/lsp.ts shows them); the tests have
+        // Baku's own lenses (editor/tests.ts), with its Tests panel.
+        "code_lens.dotnet_enable_references_code_lens" => json!(true),
+        "code_lens.dotnet_enable_tests_code_lens"
         | "formatting.dotnet_organize_imports_on_format" => json!(false),
         "background_analysis.dotnet_analyzer_diagnostics_scope"
         | "background_analysis.dotnet_compiler_diagnostics_scope" => json!("openFiles"),
-        // Inlay hints, as Rider and Visual Studio show them: the name of a parameter given a
-        // literal or a `new`, the type of a `var` or of a lambda parameter, nothing when the
+        // Inlay hints, as Rider shows them: the name of a parameter given any argument that
+        // does not already say it, the type of a `var` or of a lambda parameter, nothing when the
         // argument already says it (same name, a suffix, the method's intent).
         "inlay_hints.dotnet_enable_inlay_hints_for_parameters"
+        // Every argument whose text does not already say the parameter (as Rider): without
+        // it, only literals get a name, and most calls show nothing.
+        | "inlay_hints.dotnet_enable_inlay_hints_for_other_parameters"
         | "inlay_hints.dotnet_enable_inlay_hints_for_literal_parameters"
         | "inlay_hints.dotnet_enable_inlay_hints_for_indexer_parameters"
         | "inlay_hints.dotnet_enable_inlay_hints_for_object_creation_parameters"
@@ -236,7 +241,15 @@ mod tests {
         let answer = |section: &str| configuration(section, &options);
         assert_eq!(
             answer("csharp|code_lens.dotnet_enable_references_code_lens"),
+            json!(true)
+        );
+        assert_eq!(
+            answer("csharp|code_lens.dotnet_enable_tests_code_lens"),
             json!(false)
+        );
+        assert_eq!(
+            answer("csharp|inlay_hints.dotnet_enable_inlay_hints_for_other_parameters"),
+            json!(true)
         );
         assert_eq!(
             answer("csharp|background_analysis.dotnet_compiler_diagnostics_scope"),

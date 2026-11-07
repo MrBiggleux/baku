@@ -47,7 +47,19 @@ pub fn rust_settings(linked_projects: &[PathBuf], clippy: bool) -> Value {
             "chainingHints": { "enable": true },
             "closureReturnTypeHints": { "enable": "with_block" },
         },
-        "lens": { "enable": true, "run": { "enable": true }, "debug": { "enable": false } },
+        "lens": {
+            "enable": true,
+            // Run and debug lenses would need rust-analyzer's own commands: references and
+            // implementations only (editor/lsp.ts shows them).
+            "run": { "enable": false },
+            "debug": { "enable": false },
+            "implementations": { "enable": true },
+            "references": {
+                "adt": { "enable": true },
+                "method": { "enable": true },
+                "trait": { "enable": true },
+            },
+        },
         "completion": { "autoimport": { "enable": true } },
         "diagnostics": { "enable": true },
     });

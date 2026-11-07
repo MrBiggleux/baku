@@ -36,6 +36,7 @@ fn allowed(method: &str) -> bool {
                 | "workspace/symbol"
                 | "codeAction/resolve"
                 | "codeAction/resolveFixAll"
+                | "codeLens/resolve"
                 | "workspace/executeCommand"
                 | "typeHierarchy/supertypes"
                 | "typeHierarchy/subtypes"

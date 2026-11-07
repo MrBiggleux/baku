@@ -218,6 +218,11 @@ export const editor = {
     fromConfig: '.editorconfig : enregistré en {encoding}',
     failed: 'Impossible d’enregistrer avec cet encodage',
   },
+  /** Code lenses of the language servers above types and members (editor/lsp.ts). */
+  codeLens: {
+    references: { one: '{count} référence', other: '{count} références' },
+    implementations: { one: '{count} implémentation', other: '{count} implémentations' },
+  },
   settings: {
     desc: 'Les fichiers .editorconfig du projet l’emportent sur ces réglages, puis viennent ceux du langage, puis les réglages généraux.',
     symbols: 'Symboles masqués',
@@ -236,6 +241,9 @@ export const editor = {
     inlayHints: 'Indications en ligne',
     inlayHintsDesc:
       'Noms des paramètres et types déduits, affichés dans le code par le serveur de langage (C#, TypeScript). « En maintenant {keys} » : visibles seulement tant que ces touches sont enfoncées.',
+    codeLens: 'Références au-dessus des membres',
+    codeLensDesc:
+      'Au-dessus des types et des méthodes : le nombre de références (un clic les montre) et les tests à lancer.',
     inlayHintModes: { on: 'Toujours', pressed: 'En maintenant {keys}', off: 'Jamais' },
     indentation: 'Indentation',
     insertSpaces: 'Indenter avec',

@@ -225,6 +225,15 @@ export const editor: Messages['editor'] = {
     fromConfig: '.editorconfig: čuva se kao {encoding}',
     failed: 'Čuvanje sa ovim kodiranjem nije uspelo',
   },
+  /** Code lenses of the language servers above types and members (editor/lsp.ts). */
+  codeLens: {
+    references: { one: '{count} referenca', few: '{count} reference', other: '{count} referenci' },
+    implementations: {
+      one: '{count} implementacija',
+      few: '{count} implementacije',
+      other: '{count} implementacija',
+    },
+  },
   settings: {
     desc: 'Fajlovi .editorconfig projekta imaju prednost nad ovim podešavanjima, zatim dolaze podešavanja jezika, pa opšta.',
     symbols: 'Skriveni simboli',
@@ -243,6 +252,9 @@ export const editor: Messages['editor'] = {
     inlayHints: 'Umetnuti nagoveštaji',
     inlayHintsDesc:
       'Imena parametara i izvedeni tipovi koje jezički server (C#, TypeScript) prikazuje u kodu. „Dok držite {keys}”: vidljivi samo dok su ti tasteri pritisnuti.',
+    codeLens: 'Reference iznad članova',
+    codeLensDesc:
+      'Iznad tipova i metoda: broj referenci (klik ih prikazuje) i testovi za pokretanje.',
     inlayHintModes: { on: 'Uvek', pressed: 'Dok držite {keys}', off: 'Nikad' },
     indentation: 'Uvlačenje',
     insertSpaces: 'Uvlači pomoću',

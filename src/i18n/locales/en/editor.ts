@@ -213,6 +213,11 @@ export const editor: Messages['editor'] = {
     fromConfig: '.editorconfig: saved as {encoding}',
     failed: 'Could not save with this encoding',
   },
+  /** Code lenses of the language servers above types and members (editor/lsp.ts). */
+  codeLens: {
+    references: { one: '{count} reference', other: '{count} references' },
+    implementations: { one: '{count} implementation', other: '{count} implementations' },
+  },
   settings: {
     desc: 'The .editorconfig files of the project win over these settings, then come those of the language, then the general ones.',
     symbols: 'Hidden symbols',
@@ -231,6 +236,9 @@ export const editor: Messages['editor'] = {
     inlayHints: 'Inlay hints',
     inlayHintsDesc:
       'Parameter names and inferred types, shown in the code by the language server (C#, TypeScript). “While holding {keys}”: visible only as long as those keys are held.',
+    codeLens: 'References above members',
+    codeLensDesc:
+      'Above types and methods: the number of references (a click shows them) and the tests to run.',
     inlayHintModes: { on: 'Always', pressed: 'While holding {keys}', off: 'Never' },
     indentation: 'Indentation',
     insertSpaces: 'Indent with',
