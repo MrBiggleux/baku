@@ -7,7 +7,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::model::{Wf3Conversion, Wf3ConvertRequest, Wf3ReadResult};
+use super::model::{
+    Wf3Conversion, Wf3ConvertRequest, Wf3HostsRequest, Wf3HostsResult, Wf3ReadResult,
+};
 use crate::dotnet::{quiet, DotnetInstall};
 use crate::process::lifetime::Supervised;
 use crate::{Error, ErrorCode};
@@ -98,16 +100,72 @@ pub fn convert(
     Ok(conversion)
 }
 
-/// The command line of a conversion.
-pub fn convert_command_line(reader_dll: &Path, request: &Path, output: &Path) -> Vec<String> {
+/// Finds the WF3 host code of the projects of a solution (WF-M4): `runtime`,
+/// `create-workflow`, services, persistence, configuration sections.
+pub fn hosts(
+    dotnet: &DotnetInstall,
+    reader_dll: &Path,
+    request: &Wf3HostsRequest,
+    temp: &Path,
+    timeout: Duration,
+) -> Result<Wf3HostsResult, Error> {
+    let Some(first) = request.projects.first() else {
+        return Ok(Wf3HostsResult {
+            format_version: FORMAT_VERSION,
+            ..Default::default()
+        });
+    };
+    std::fs::create_dir_all(temp)
+        .map_err(|e| Error::from(e).subject(temp.display().to_string()))?;
+    let request_file = temp.join(format!(
+        "wf3-hosts-{}-{}.json",
+        std::process::id(),
+        unique()
+    ));
+    let json =
+        serde_json::to_string(request).map_err(|e| Error::new(ErrorCode::Internal).detail(e))?;
+    std::fs::write(&request_file, json)
+        .map_err(|e| Error::from(e).subject(request_file.display().to_string()))?;
+    let text = run(
+        dotnet,
+        reader_dll,
+        Path::new(first),
+        temp,
+        timeout,
+        |output| tool_command_line(reader_dll, "hosts", &request_file, output),
+    );
+    let _ = std::fs::remove_file(&request_file);
+    let result: Wf3HostsResult =
+        serde_json::from_str(&text?).map_err(|e| Error::new(ErrorCode::Wf3ReadFailed).detail(e))?;
+    if result.format_version != FORMAT_VERSION {
+        return Err(Error::new(ErrorCode::Wf3ReadFailed).detail(format!(
+            "format {} (expected {FORMAT_VERSION})",
+            result.format_version
+        )));
+    }
+    Ok(result)
+}
+
+/// The command line of a command taking a request file (`convert`, `hosts`).
+pub fn tool_command_line(
+    reader_dll: &Path,
+    command: &str,
+    request: &Path,
+    output: &Path,
+) -> Vec<String> {
     vec![
         reader_dll.display().to_string(),
-        "convert".into(),
+        command.into(),
         "--request".into(),
         request.display().to_string(),
         "--output".into(),
         output.display().to_string(),
     ]
+}
+
+/// The command line of a conversion.
+pub fn convert_command_line(reader_dll: &Path, request: &Path, output: &Path) -> Vec<String> {
+    tool_command_line(reader_dll, "convert", request, output)
 }
 
 /// Runs `Baku.Wf3` with the arguments `args` gives for its output file, and returns that file.

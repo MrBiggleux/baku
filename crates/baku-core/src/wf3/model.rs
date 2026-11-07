@@ -242,3 +242,52 @@ pub struct Wf3Todo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
 }
+
+/* ── Host code (WF-M4, `src/lib/wf3/host.ts`) ──────────────────────────────── */
+
+/// Projects to scan for WF3 host code (`Baku.Wf3 hosts --request`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3HostsRequest {
+    pub projects: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3HostsResult {
+    pub format_version: u32,
+    #[serde(default)]
+    pub usages: Vec<Wf3HostUsage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub persistence: Option<Wf3Persistence>,
+    #[serde(default)]
+    pub problems: Vec<Wf3Problem>,
+    #[serde(default)]
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3HostUsage {
+    /// `runtime`, `create-workflow`, `sql-persistence`… (`Wf3HostKind`).
+    pub kind: String,
+    pub project: String,
+    pub file: String,
+    pub line: u32,
+    #[serde(default)]
+    pub column: u32,
+    pub code: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3Persistence {
+    pub persistence: bool,
+    pub tracking: bool,
+    #[serde(default)]
+    pub connection_strings: Vec<String>,
+}

@@ -16,6 +16,7 @@ import auditDesigner from '../../../examples/wf3/Contoso.Orders.Activities/Audit
 import orderService from '../../../examples/wf3/Contoso.Orders.Activities/IOrderService.cs?raw';
 import orderEventArgs from '../../../examples/wf3/Contoso.Orders.Activities/OrderEventArgs.cs?raw';
 import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
+import type { Wf3HostsRequest, Wf3HostsResult } from '../wf3/host';
 import type { Wf3ReadResult } from '../wf3/types';
 import read from './demoWf3.json';
 import converted from './demoWf3Convert.json';
@@ -130,4 +131,11 @@ export async function demoWf3Convert(request: Wf3ConvertRequest): Promise<Wf3Con
     files: result.files.filter((f) => chosen(f.workflow)),
     workflows: result.workflows.filter((w) => chosen(w.fullName)),
   };
+}
+
+/** The host code of the demo (WF-M4): until the corpus's host is in the demo, none. */
+export async function demoWf3Hosts(request: Wf3HostsRequest): Promise<Wf3HostsResult> {
+  await sleep(500);
+  void request;
+  return { formatVersion: 1, usages: [], problems: [], durationMs: 500 };
 }

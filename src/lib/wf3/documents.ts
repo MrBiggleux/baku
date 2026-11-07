@@ -1,7 +1,10 @@
 // Workflow documents of the editor area (ADR 0020, WF-M1): a workflow of a WF3 project opened as
 // a tab, like the EF models (`lib/ef/documents.ts`). Their paths are virtual (`wf3:` prefix): the
 // editor shows the workflow view for them, never Monaco, and they are not restored with the
-// session (the model is read again by `Baku.Wf3`).
+// session (the model is read again by `Baku.Wf3`). `wf3:report` is the migration report of the
+// solution (WF-M4).
+
+import { t } from '../../i18n';
 
 export const WF3_PREFIX = 'wf3:';
 
@@ -24,8 +27,10 @@ export function parseWf3Document(path: string): Wf3Document | null {
   return { project: body.slice(0, at), fullName: body.slice(at + 1) };
 }
 
-/** Title of the tab: the class name of the workflow. */
+/** Title of the tab: the class name of the workflow, or the migration report's title. */
 export function wf3DocumentTitle(path: string): string {
+  // The report of the solution (lib/wf3/report.ts, `wf3:report`).
+  if (path === `${WF3_PREFIX}report`) return t('wf3.hosts.title');
   const doc = parseWf3Document(path);
   if (!doc) return path;
   return doc.fullName.slice(doc.fullName.lastIndexOf('.') + 1);

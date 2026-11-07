@@ -2,7 +2,15 @@
 // compile check's plan found them, and their workflows read statically by `Baku.Wf3`: kind,
 // source, complexity, recommended target and the number of items to handle. A workflow opens as
 // a document. Arrows move between the rows. Loaded with `React.lazy`.
-import { AlertTriangle, FileCode2, Loader2, RefreshCw, Wand2, Workflow } from 'lucide-react';
+import {
+  AlertTriangle,
+  ClipboardList,
+  FileCode2,
+  Loader2,
+  RefreshCw,
+  Wand2,
+  Workflow,
+} from 'lucide-react';
 import { memo, useEffect, useMemo, type KeyboardEvent } from 'react';
 import { describeError } from '../../i18n/errors';
 import { useT } from '../../i18n';
@@ -64,6 +72,15 @@ function TabWf3({ tabId }: { tabId: string }) {
     <div className="wf3-panel">
       <div className="wf3-toolbar">
         <span className="wf3-toolbar-title">{t('wf3.projects')}</span>
+        <button
+          type="button"
+          className="icon-btn small"
+          aria-label={t('wf3.hosts.open')}
+          data-tip={t('wf3.hosts.open')}
+          onClick={() => useWf3.getState().openReport(tabId)}
+        >
+          <ClipboardList size={14} />
+        </button>
         <button
           type="button"
           className="icon-btn small"

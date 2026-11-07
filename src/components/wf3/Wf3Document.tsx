@@ -17,10 +17,20 @@ import {
   Wand2,
   Workflow,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  lazy,
+  memo,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { useT } from '../../i18n';
 import { openLocation } from '../../lib/navigation';
 import { parseWf3Document, toLocation } from '../../lib/wf3/documents';
+import { isWf3Report } from '../../lib/wf3/report';
 import {
   activityAt,
   activityRows,
@@ -40,7 +50,20 @@ import '../../styles/wf3.css';
 
 const EMPTY: ReadonlySet<string> = new Set();
 
+const Wf3Report = lazy(() => import('./Wf3Report'));
+
 export default function Wf3Document({ tabId, path }: { tabId: string; path: string }) {
+  // The migration report of the solution is a `wf3:` document too (WF-M4).
+  if (isWf3Report(path))
+    return (
+      <Suspense fallback={null}>
+        <Wf3Report tabId={tabId} />
+      </Suspense>
+    );
+  return <WorkflowDocument tabId={tabId} path={path} />;
+}
+
+function WorkflowDocument({ tabId, path }: { tabId: string; path: string }) {
   const t = useT();
   const doc = parseWf3Document(path);
   const read = useWf3((s) => (doc ? s.tabs[tabId]?.[doc.project] : undefined));

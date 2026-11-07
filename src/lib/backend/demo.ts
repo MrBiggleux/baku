@@ -38,7 +38,7 @@ import { demoResourceEngine } from './demoResourceEngine';
 import type { FrameworkCheckParams } from '../retarget/types';
 import { demoTests } from './demoTests';
 import { demoEf } from './demoEf';
-import { demoWf3Convert, demoWf3Read } from './demoWf3';
+import { demoWf3Convert, demoWf3Hosts, demoWf3Read } from './demoWf3';
 import { demoPlugins } from './demoPlugins';
 import { demoAi } from './demoAi';
 import { demoGit } from './demoGit';
@@ -365,6 +365,7 @@ export const demoBackend: Backend = {
   // WF3 migration assistant (demoWf3.ts, ADR 0020).
   wf3Read: (project) => demoWf3Read(project),
   wf3Convert: (request) => demoWf3Convert(request),
+  wf3Hosts: (request) => demoWf3Hosts(request),
   // Entity Framework manager (demoEf.ts, ADR 0018).
   efDiscover: (root) => demoEf.discover(root),
   efProbe: (request) => demoEf.probe(request),

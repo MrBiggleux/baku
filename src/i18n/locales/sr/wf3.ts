@@ -202,4 +202,107 @@ export const wf3: Messages['wf3'] = {
     persisted:
       'Već sačuvane WF3 instance (SqlWorkflowPersistenceService) ne mogu da pređu na novi kod: pustite stari domaćin da završi one u toku, a nove pokrećite konvertovanim kodom (oba žive paralelno tokom prelaza).',
   },
+  hosts: {
+    title: 'Izveštaj o WF3 migraciji',
+    open: 'Izveštaj o migraciji',
+    scan: 'Ponovo analiziraj',
+    scanning: 'Traženje koda domaćina…',
+    scanFailed: 'Kod domaćina nije mogao da se analizira.',
+    export: 'Izvezi kao Markdown',
+    adviceFor: 'Saveti za',
+    workflows: 'Tokovi rada rešenja',
+    columns: {
+      workflow: 'Tok rada',
+      project: 'Projekat',
+      kind: 'Vrsta',
+      complexity: 'Složenost',
+      recommended: 'Preporučeno',
+      status: 'Stanje',
+    },
+    converted: 'Konvertovano ({target}) {date}',
+    notConverted: 'Za konvertovanje',
+    noWorkflows: 'Još nijedan tok rada nije pročitan.',
+    hostsTitle: 'Kod domaćina',
+    hostsIntro:
+      'Gde rešenje pokreće i upravlja svojim WF3 tokovima rada, i čime to zameniti. Svaki red se otvara u editoru.',
+    noHosts: 'U C# projektima rešenja nije pronađen WF3 kod domaćina.',
+    persistenceTitle: 'Sačuvane instance',
+    persistence:
+      'Rešenje čuva tokove rada pomoću SqlWorkflowPersistenceService (nizovi za povezivanje: {names}). Instance u toku u tabelama `InstanceState` i `CompletedScope` ne mogu da pređu na novi kod: zadržite stari domaćin dok se ne završe, nove instance pokrećite konvertovanim kodom, pa uklonite stari domaćin i njegove tabele.',
+    tracking:
+      'Koristi se i SqlTrackingService: njegove tabele (`WorkflowInstance`, `ActivityInstance`, `TrackingDataItem`…) čuvaju istoriju; planirajte arhiviranje, CoreWF ima sopstvene učesnike praćenja.',
+    intro: 'Izveštaj je generisao Baku {date}. Saveti za zamenu za cilj: {target}.',
+    exported: 'Izveštaj upisan u {file}',
+    exportFailed: 'Izveštaj nije mogao da se upiše.',
+    kinds: {
+      runtime: 'Kreiranje izvršnog okruženja',
+      'start-runtime': 'Pokretanje izvršnog okruženja',
+      'stop-runtime': 'Zaustavljanje izvršnog okruženja',
+      'create-workflow': 'Kreiranje instance',
+      'start-instance': 'Pokretanje instance',
+      'instance-control': 'Upravljanje instancom',
+      'runtime-event': 'Događaj izvršnog okruženja',
+      'add-service': 'Servis izvršnog okruženja',
+      'external-data-exchange': 'Razmena spoljnih podataka',
+      'local-service-event': 'Događaj lokalnog servisa',
+      'sql-persistence': 'SQL perzistencija',
+      'sql-tracking': 'SQL praćenje',
+      scheduler: 'Planer',
+      'dynamic-update': 'Dinamičko ažuriranje',
+      config: 'Konfiguracija',
+      'wcf-workflow': 'WCF servis toka rada',
+    },
+    advice: {
+      csharp: {
+        runtime: 'Više nema izvršnog okruženja: svaki tok rada je klasa; uklonite ga.',
+        'start-runtime': 'Ukloniti: nema šta da se pokrene.',
+        'stop-runtime': 'Ukloniti; otkažite `RunAsync` pozive u toku njihovim `CancellationToken`.',
+        'create-workflow':
+          '`new <Tok>(servisi, događaji) { svojstva }` pa `await RunAsync(cancellationToken)`; stavke rečnika postaju svojstva.',
+        'start-instance': 'Zamenjeno sa `await workflow.RunAsync(cancellationToken)`.',
+        'instance-control':
+          'Pauza ili nastavak: zameniti otkazivanjem (`CancellationToken`) ili poslovnim stanjem.',
+        'runtime-event':
+          '`WorkflowCompleted`: kraj `RunAsync`; `WorkflowTerminated`: njegov izuzetak.',
+        'add-service': 'Prosledite servis konstruktoru toka rada (ili ubrizgavanjem zavisnosti).',
+        'external-data-exchange':
+          'Više nema `ExternalDataExchangeService`: prosledite lokalni servis konstruktoru.',
+        'local-service-event':
+          'Umesto podizanja događaja, pozovite `Raise<Događaj>` na objektu događaja tog toka rada.',
+        'sql-persistence':
+          'Nema perzistencije u običnom C#: tok rada živi koliko i `RunAsync`; po potrebi čuvajte poslovno stanje u bazi.',
+        'sql-tracking': 'Zameniti sopstvenim logovima (ILogger) na važnim koracima.',
+        scheduler: 'Nije potreban: `RunAsync` radi na pozivajućoj niti, pa na pool-u.',
+        'dynamic-update': 'Nema ekvivalent: izmenite kod i ponovo objavite.',
+        config: 'Ukloniti sekciju iz konfiguracije.',
+        'wcf-workflow': 'Zameniti API-jem (ASP.NET Core) koji poziva `RunAsync`.',
+      },
+      corewf: {
+        runtime:
+          'Zamenjeno generisanim domaćinom `<Tok>Host` (jedan `WorkflowApplication` po instanci).',
+        'start-runtime':
+          'Ukloniti; pozovite `WakeTimers()` domaćina pri pokretanju da probudi sačuvana čekanja.',
+        'stop-runtime': 'Ukloniti: neaktivne instance se istovaraju u skladište.',
+        'create-workflow':
+          '`host.Start(new <Tok>Data { … })`; sačekajte kraj sa `WhenCompletedAsync(id)`.',
+        'start-instance': 'Deo `host.Start(…)`.',
+        'instance-control':
+          '`WorkflowApplication`: `Unload`, `Load`, `Terminate`, `Cancel` (preko domaćina).',
+        'runtime-event': 'Događaji domaćina: `Completed`, `Terminated`, `Idle`, `Unloaded`.',
+        'add-service': '`host.AddExtension(servis)`: aktivnosti ga dobijaju kao ekstenziju.',
+        'external-data-exchange':
+          '`host.AddExtension(lokalniServis)`: više nema `ExternalDataExchangeService`.',
+        'local-service-event':
+          'Umesto podizanja događaja, pozovite `host.Raise<Događaj>Async(instanceId, args)` (nastavlja se obeleživač).',
+        'sql-persistence':
+          'Skladište instanci: generisani `FileInstanceStore` ili SQL skladište koje treba napisati (WF3 tabele se ne mogu ponovo koristiti).',
+        'sql-tracking': 'Zameniti CoreWF `TrackingParticipant`-om (dodatim kao ekstenzija).',
+        scheduler: 'Nije potreban: `WorkflowApplication` sam planira svoje instance.',
+        'dynamic-update': 'Nema ekvivalent: izmenite kod i ponovo objavite.',
+        config: 'Ukloniti sekciju: domaćin se podešava u kodu.',
+        'wcf-workflow':
+          'Zameniti API-jem (ASP.NET Core) koji pokreće ili nastavlja instance preko domaćina.',
+      },
+    },
+  },
 };

@@ -10,6 +10,7 @@ import type {
   ProbeResult,
 } from '../ef/types';
 import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
+import type { Wf3HostsRequest, Wf3HostsResult } from '../wf3/host';
 import type { Wf3ReadResult } from '../wf3/types';
 import type {
   AppInfo,
@@ -458,6 +459,8 @@ export interface Backend {
   wf3Read(project: string): Promise<Wf3ReadResult>;
   /** Converts workflows (WF-M2): the files to write; nothing is written by the engine. */
   wf3Convert(request: Wf3ConvertRequest): Promise<Wf3Conversion>;
+  /** The WF3 host code of the projects of a solution (WF-M4), for the migration report. */
+  wf3Hosts(request: Wf3HostsRequest): Promise<Wf3HostsResult>;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
   /**
    * Opens a document in the server of its language for a main tab; the server is started on

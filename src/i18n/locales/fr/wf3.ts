@@ -179,4 +179,111 @@ export const wf3 = {
     persisted:
       'Les instances WF3 déjà persistées (SqlWorkflowPersistenceService) ne peuvent pas passer au nouveau code : laissez l’ancien hôte terminer celles en cours, et démarrez les nouvelles avec le code converti (les deux cohabitent le temps de la transition).',
   },
+  hosts: {
+    title: 'Rapport de migration WF3',
+    open: 'Rapport de migration',
+    scan: 'Analyser à nouveau',
+    scanning: 'Recherche du code d’hébergement…',
+    scanFailed: 'Le code d’hébergement n’a pas pu être analysé.',
+    export: 'Exporter en Markdown',
+    adviceFor: 'Conseils pour',
+    workflows: 'Workflows de la solution',
+    columns: {
+      workflow: 'Workflow',
+      project: 'Projet',
+      kind: 'Type',
+      complexity: 'Complexité',
+      recommended: 'Recommandé',
+      status: 'État',
+    },
+    converted: 'Converti ({target}) le {date}',
+    notConverted: 'À convertir',
+    noWorkflows: 'Aucun workflow lu pour l’instant.',
+    hostsTitle: 'Code d’hébergement',
+    hostsIntro:
+      'Où la solution démarre et pilote ses workflows WF3, et par quoi le remplacer. Chaque ligne s’ouvre dans l’éditeur.',
+    noHosts: 'Aucun code d’hébergement WF3 trouvé dans les projets C# de la solution.',
+    persistenceTitle: 'Instances persistées',
+    persistence:
+      'La solution persiste ses workflows avec SqlWorkflowPersistenceService (chaînes de connexion : {names}). Les instances en cours dans les tables `InstanceState` et `CompletedScope` ne peuvent pas passer au nouveau code : gardez l’ancien hôte le temps qu’elles se terminent, démarrez les nouvelles instances avec le code converti, puis retirez l’ancien hôte et ses tables.',
+    tracking:
+      'Le suivi SqlTrackingService est aussi utilisé : ses tables (`WorkflowInstance`, `ActivityInstance`, `TrackingDataItem`…) gardent l’historique ; prévoyez son archivage, CoreWF a ses propres participants de suivi.',
+    intro: 'Rapport généré par Baku le {date}. Conseils de remplacement pour la cible : {target}.',
+    exported: 'Rapport écrit dans {file}',
+    exportFailed: 'Le rapport n’a pas pu être écrit.',
+    kinds: {
+      runtime: 'Création du runtime',
+      'start-runtime': 'Démarrage du runtime',
+      'stop-runtime': 'Arrêt du runtime',
+      'create-workflow': 'Création d’une instance',
+      'start-instance': 'Démarrage d’une instance',
+      'instance-control': 'Pilotage d’une instance',
+      'runtime-event': 'Événement du runtime',
+      'add-service': 'Service du runtime',
+      'external-data-exchange': 'Échange de données externes',
+      'local-service-event': 'Événement d’un service local',
+      'sql-persistence': 'Persistance SQL',
+      'sql-tracking': 'Suivi SQL',
+      scheduler: 'Planificateur',
+      'dynamic-update': 'Mise à jour dynamique',
+      config: 'Configuration',
+      'wcf-workflow': 'Service WCF de workflow',
+    },
+    advice: {
+      csharp: {
+        runtime:
+          'Plus de runtime : chaque workflow est une classe ; supprimez la création du runtime.',
+        'start-runtime': 'À supprimer : rien à démarrer.',
+        'stop-runtime':
+          'À supprimer ; annulez les `RunAsync` en cours avec leur `CancellationToken`.',
+        'create-workflow':
+          '`new <Workflow>(services, events) { propriétés }` puis `await RunAsync(cancellationToken)` ; les entrées du dictionnaire deviennent des propriétés.',
+        'start-instance': 'Remplacé par `await workflow.RunAsync(cancellationToken)`.',
+        'instance-control':
+          'Suspendre ou reprendre : à remplacer par l’annulation (`CancellationToken`) ou un état métier.',
+        'runtime-event':
+          '`WorkflowCompleted` : la fin de `RunAsync` ; `WorkflowTerminated` : son exception.',
+        'add-service':
+          'Passez le service au constructeur du workflow (ou par injection de dépendances).',
+        'external-data-exchange':
+          'Plus d’`ExternalDataExchangeService` : passez le service local au constructeur.',
+        'local-service-event':
+          'Au lieu de lever l’événement, appelez `Raise<Événement>` sur l’objet d’événements du workflow concerné.',
+        'sql-persistence':
+          'Pas de persistance en C# simple : le workflow vit le temps de `RunAsync` ; gardez l’état métier en base si besoin.',
+        'sql-tracking': 'À remplacer par vos journaux (ILogger) aux étapes importantes.',
+        scheduler: 'Inutile : `RunAsync` s’exécute sur le thread appelant, puis sur le pool.',
+        'dynamic-update': 'Sans équivalent : modifiez le code et redéployez.',
+        config: 'Section à supprimer de la configuration.',
+        'wcf-workflow': 'À remplacer par une API (ASP.NET Core) qui appelle `RunAsync`.',
+      },
+      corewf: {
+        runtime:
+          'Remplacé par l’hôte généré `<Workflow>Host` (un `WorkflowApplication` par instance).',
+        'start-runtime':
+          'À supprimer ; appelez `WakeTimers()` de l’hôte au démarrage pour réveiller les délais persistés.',
+        'stop-runtime': 'À supprimer : les instances inactives sont déchargées dans le magasin.',
+        'create-workflow':
+          '`host.Start(new <Workflow>Data { … })` ; attendez la fin avec `WhenCompletedAsync(id)`.',
+        'start-instance': 'Compris dans `host.Start(…)`.',
+        'instance-control':
+          '`WorkflowApplication` : `Unload`, `Load`, `Terminate`, `Cancel` (via l’hôte).',
+        'runtime-event': 'Événements de l’hôte : `Completed`, `Terminated`, `Idle`, `Unloaded`.',
+        'add-service':
+          '`host.AddExtension(service)` : les activités le récupèrent comme extension.',
+        'external-data-exchange':
+          '`host.AddExtension(serviceLocal)` : plus d’`ExternalDataExchangeService`.',
+        'local-service-event':
+          'Au lieu de lever l’événement, appelez `host.Raise<Événement>Async(instanceId, args)` (reprise du signet).',
+        'sql-persistence':
+          'Magasin d’instances : le `FileInstanceStore` généré, ou un magasin SQL à écrire (les tables WF3 ne sont pas réutilisables).',
+        'sql-tracking': 'À remplacer par un `TrackingParticipant` CoreWF (ajouté comme extension).',
+        scheduler: 'Inutile : `WorkflowApplication` planifie lui-même ses instances.',
+        'dynamic-update': 'Sans équivalent : modifiez le code et redéployez.',
+        config: 'Section à supprimer : l’hôte se configure dans le code.',
+        'wcf-workflow':
+          'À remplacer par une API (ASP.NET Core) qui démarre ou reprend les instances via l’hôte.',
+      },
+    },
+  },
 };

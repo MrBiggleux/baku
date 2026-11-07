@@ -13,6 +13,9 @@ import { onDisk } from '../lib/locations';
 import { editSolution } from '../lib/solutionActions';
 import { hasSolutionFile } from '../lib/solutionEdit';
 import type { Wf3Conversion, Wf3MigrationRecord } from '../lib/wf3/conversion';
+import type { Wf3HostsResult } from '../lib/wf3/host';
+import { REPORT_FILE, WF3_REPORT } from '../lib/wf3/report';
+import { evaluableProjects } from './dotnet';
 import { MIGRATION_RECORD, parseRecord, recordConversions } from '../lib/wf3/convert';
 import { toLocation, wf3DocumentPath } from '../lib/wf3/documents';
 import type { Wf3ReadResult } from '../lib/wf3/types';
@@ -30,6 +33,13 @@ export interface ProjectRead {
   result?: Wf3ReadResult;
   error?: unknown;
   readAt?: number;
+}
+
+/** Scanning the host code of a solution. */
+export interface HostsScan {
+  status: 'scanning' | 'done' | 'failed';
+  result?: Wf3HostsResult;
+  error?: unknown;
 }
 
 /** The conversion dialog: a project and the workflows chosen first. */
@@ -56,6 +66,14 @@ interface Wf3State {
   records: Record<string, Wf3MigrationRecord | null>;
   /** By tab, then by full name of the workflow. */
   applied: Record<string, Record<string, AppliedConversion>>;
+  /** By tab: the host code of its solution (WF-M4). */
+  hosts: Record<string, HostsScan>;
+  /** Finds the host code of the solution of a tab (every C# project). */
+  scanHosts(tabId: string): Promise<void>;
+  /** Opens the migration report of the solution (reading what it needs). */
+  openReport(tabId: string): void;
+  /** Writes the report as Markdown at the root (`WF3-MIGRATION.md`) and opens it. */
+  exportReport(tabId: string, markdown: string): Promise<void>;
   dialog: ConvertDialog | null;
   /** The dialog was opened once: its chunk stays mounted. */
   dialogLoaded: boolean;
@@ -103,6 +121,46 @@ export const useWf3 = create<Wf3State>()((set, get) => {
     tabs: {},
     records: {},
     applied: {},
+    hosts: {},
+    async scanHosts(tabId) {
+      const workspace = workspaceOf(tabId);
+      if (!workspace || get().hosts[tabId]?.status === 'scanning') return;
+      const previous = get().hosts[tabId];
+      set((s) => ({ hosts: { ...s.hosts, [tabId]: { ...previous, status: 'scanning' } } }));
+      const root = workspace.root.replace(/[\\/]+$/, '');
+      const projects = evaluableProjects(workspace.solution.nodes).map((p) => `${root}/${p}`);
+      try {
+        const result = await backend.wf3Hosts({ projects });
+        set((s) => ({ hosts: { ...s.hosts, [tabId]: { status: 'done', result } } }));
+      } catch (error) {
+        set((s) => ({
+          hosts: { ...s.hosts, [tabId]: { status: 'failed', error, result: previous?.result } },
+        }));
+      }
+    },
+    openReport(tabId) {
+      useEditors.getState().open(tabId, WF3_REPORT, { pin: true });
+      void get().readAll(tabId);
+      void get().loadRecord(tabId);
+      if (!get().hosts[tabId]) void get().scanHosts(tabId);
+    },
+    async exportReport(tabId, markdown) {
+      const workspace = workspaceOf(tabId);
+      if (!workspace) return;
+      const location = onDisk(workspace.root, REPORT_FILE);
+      try {
+        await backend.writeFile(...location, markdown);
+      } catch {
+        try {
+          await backend.createFile(...location, markdown);
+        } catch (error) {
+          notify.error(t('wf3.hosts.exportFailed'), error);
+          return;
+        }
+      }
+      useEditors.getState().open(tabId, REPORT_FILE, { pin: true, focus: true });
+      notify.success(t('wf3.hosts.exported', { file: REPORT_FILE }));
+    },
     dialog: null,
     dialogLoaded: false,
     openConvert: (dialog) => set({ dialog, dialogLoaded: true }),
@@ -224,5 +282,10 @@ useWorkspace.subscribe((state) => {
   const keep = <T>(by: Record<string, T>) =>
     Object.fromEntries(Object.entries(by).filter(([id]) => open.has(id)));
   const s = useWf3.getState();
-  useWf3.setState({ tabs: keep(tabs), records: keep(s.records), applied: keep(s.applied) });
+  useWf3.setState({
+    tabs: keep(tabs),
+    records: keep(s.records),
+    applied: keep(s.applied),
+    hosts: keep(s.hosts),
+  });
 });

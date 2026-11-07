@@ -646,3 +646,63 @@
   margin: 0;
   font-size: 12.5px;
 }
+
+/* Migration report (WF-M4) */
+.wf3-report-table th {
+  width: auto;
+}
+.wf3-report-table thead th {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+.wf3-report-table td .link-btn {
+  font-weight: 600;
+}
+.wf3-host-file + .wf3-host-file {
+  margin-top: 12px;
+}
+.wf3-host-file h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wf3-host-usages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+}
+.wf3-host-usages li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--border-strong);
+}
+.wf3-host-usage-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wf3-host-code {
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--text-muted);
+}
+.wf3-host-advice {
+  margin: 0;
+  line-height: 1.45;
+}
+.wf3-chip.kind-sql-persistence,
+.wf3-chip.kind-sql-tracking,
+.wf3-chip.kind-dynamic-update,
+.wf3-chip.kind-wcf-workflow {
+  border-color: var(--warn);
+  color: var(--warn);
+}

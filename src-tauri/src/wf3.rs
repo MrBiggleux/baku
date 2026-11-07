@@ -4,7 +4,9 @@
 
 use std::path::{Path, PathBuf};
 
-use baku_core::wf3::{self, Wf3Conversion, Wf3ConvertRequest, Wf3ReadResult};
+use baku_core::wf3::{
+    self, Wf3Conversion, Wf3ConvertRequest, Wf3HostsRequest, Wf3HostsResult, Wf3ReadResult,
+};
 use baku_core::{Error, ErrorCode};
 use tauri::Manager;
 
@@ -78,6 +80,35 @@ pub async fn wf3_convert(
             .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
             .join("wf3");
         wf3::convert(
+            &install,
+            &reader_dll(&app),
+            &request,
+            &temp,
+            wf3::CONVERT_TIMEOUT,
+        )
+    })
+    .await
+    .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
+}
+
+/// The WF3 host code of the projects of a solution (WF-M4), for the migration report.
+#[tauri::command]
+pub async fn wf3_hosts(
+    app: tauri::AppHandle,
+    request: Wf3HostsRequest,
+) -> Result<Wf3HostsResult, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let install = app
+            .state::<DotnetHosts>()
+            .install()
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let temp = app
+            .path()
+            .app_cache_dir()
+            .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
+            .join("wf3");
+        wf3::hosts(
             &install,
             &reader_dll(&app),
             &request,

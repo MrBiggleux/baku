@@ -64,6 +64,19 @@ export const fr: HelpTopicContent = {
         'Les instances déjà persistées ne passent pas au nouveau code : `MIGRATION.md` explique comment faire cohabiter l’ancien hôte et le nouveau le temps de la transition.',
       ],
     },
+    { type: 'h', text: 'Rapport de migration' },
+    {
+      type: 'p',
+      text: 'Le bouton **Rapport de migration** du panneau ouvre le rapport de la solution : chaque workflow avec sa complexité, sa cible recommandée et son état (converti ou non, d’après `.baku/wf3/migration.json`), puis le **code d’hébergement** trouvé dans tous les projets C# (création du runtime, `CreateWorkflow`, services, échange de données externes, événements des services locaux, persistance et suivi SQL, sections de configuration…). Chaque ligne s’ouvre dans l’éditeur, avec ce qui la remplace pour la cible choisie (C# simple ou CoreWF).',
+    },
+    {
+      type: 'list',
+      items: [
+        'Les chaînes de connexion ne sont jamais affichées : seulement leur nom, les mots de passe sont masqués.',
+        'Si la solution persiste ses workflows en SQL, le rapport explique comment faire cohabiter l’ancien hôte et le nouveau le temps que les instances en cours se terminent.',
+        '**Exporter en Markdown** écrit `WF3-MIGRATION.md` à la racine de l’espace de travail, une liste de tâches à partager avec l’équipe.',
+      ],
+    },
     { type: 'h', text: 'Passer au .NET Framework 4.8' },
     {
       type: 'p',
@@ -137,6 +150,19 @@ export const en: HelpTopicContent = {
         'Instances already persisted do not move to the new code: `MIGRATION.md` explains how the old host and the new one live side by side during the transition.',
       ],
     },
+    { type: 'h', text: 'Migration report' },
+    {
+      type: 'p',
+      text: 'The **Migration report** button of the panel opens the report of the solution: each workflow with its complexity, recommended target and status (converted or not, from `.baku/wf3/migration.json`), then the **host code** found in every C# project (runtime creation, `CreateWorkflow`, services, external data exchange, local service events, SQL persistence and tracking, configuration sections…). Each line opens in the editor, with what replaces it for the chosen target (plain C# or CoreWF).',
+    },
+    {
+      type: 'list',
+      items: [
+        'Connection strings are never shown: only their names, passwords masked.',
+        'When the solution persists its workflows in SQL, the report explains how the old host and the new one live side by side while the running instances finish.',
+        '**Export as Markdown** writes `WF3-MIGRATION.md` at the root of the workspace, a task list to share with the team.',
+      ],
+    },
     { type: 'h', text: 'Move to .NET Framework 4.8' },
     {
       type: 'p',
@@ -208,6 +234,19 @@ export const sr: HelpTopicContent = {
         'Ono što Baku ne može sam označeno je sa `// TODO(wf3)` u kodu i navedeno, sa fajlom i redom, u `MIGRATION.md` i u prikazu toka rada. Originalni WF3 projekat se nikad ne menja.',
         'Sa **CoreWF** (`UiPath.Workflow` 6.0.3, MIT, dodat u projekat): struktura toka rada postaje WF4 aktivnosti napravljene u C# (`Sequence`, `If`, `While`, `Parallel`, `Pick`, `StateMachine`…), njegova logika i podaci ostaju običan C#, svaki događaj postaje obeleživač, a Baku generiše `WorkflowApplication` domaćina i skladište instanci u fajlovima, za tokove rada koji dugo čekaju.',
         'Već sačuvane instance ne prelaze na novi kod: `MIGRATION.md` objašnjava kako stari i novi domaćin rade paralelno tokom prelaza.',
+      ],
+    },
+    { type: 'h', text: 'Izveštaj o migraciji' },
+    {
+      type: 'p',
+      text: 'Dugme **Izveštaj o migraciji** u panelu otvara izveštaj rešenja: svaki tok rada sa složenošću, preporučenim ciljem i stanjem (konvertovan ili ne, prema `.baku/wf3/migration.json`), zatim **kod domaćina** pronađen u svim C# projektima (kreiranje izvršnog okruženja, `CreateWorkflow`, servisi, razmena spoljnih podataka, događaji lokalnih servisa, SQL perzistencija i praćenje, sekcije konfiguracije…). Svaki red se otvara u editoru, sa onim što ga zamenjuje za izabrani cilj (običan C# ili CoreWF).',
+    },
+    {
+      type: 'list',
+      items: [
+        'Nizovi za povezivanje se nikad ne prikazuju: samo njihovi nazivi, lozinke su maskirane.',
+        'Kada rešenje čuva tokove rada u SQL-u, izveštaj objašnjava kako stari i novi domaćin rade paralelno dok se instance u toku ne završe.',
+        '**Izvezi kao Markdown** upisuje `WF3-MIGRATION.md` u koren radnog prostora, listu zadataka za deljenje sa timom.',
       ],
     },
     { type: 'h', text: 'Prelazak na .NET Framework 4.8' },
