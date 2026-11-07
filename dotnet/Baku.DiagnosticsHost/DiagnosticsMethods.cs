@@ -8,7 +8,8 @@ namespace Baku.DiagnosticsHost;
 /// <summary>
 /// Methods of the diagnostics host (ADR 0012): <c>processes/list</c>; <c>counters/start</c>,
 /// <c>counters/read</c>, <c>counters/stop</c>; <c>cpu/start</c>, <c>cpu/status</c>,
-/// <c>cpu/stop</c>; <c>gcdump/collect</c> and <c>gcdump/read</c>. Sessions are polled by Baku
+/// <c>cpu/stop</c>; <c>gcdump/collect</c> and <c>gcdump/read</c>; the assembly explorer's
+/// <c>assembly/load</c>, <c>assembly/members</c> and <c>assembly/decompile</c> (ADR 0015). Sessions are polled by Baku
 /// (no notification): a counter session keeps the last points of each series, a CPU session
 /// the folded stacks of its windows. Errors of the kit come as <see cref="DiagnosticsError"/>
 /// (code, subject, detail), never translated here.
@@ -22,7 +23,7 @@ internal static class DiagnosticsMethods
         (typeof(DiagnosticsMethods).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0")
         .Split('+')[0];
 
-    public static IReadOnlyDictionary<string, RpcMethod> Create(Sessions sessions) => new Dictionary<string, RpcMethod>
+    public static IReadOnlyDictionary<string, RpcMethod> Create(Sessions sessions, Decompiler decompiler) => new Dictionary<string, RpcMethod>
     {
         ["initialize"] = (_, _) => Task.FromResult<object?>(new { version = HostVersion, runtime = Environment.Version.ToString() }),
         ["processes/list"] = (_, _) => Run(() => DotnetProcesses.List()
@@ -54,6 +55,18 @@ internal static class DiagnosticsMethods
         {
             var request = Parse<GcDumpRead>(parameters);
             return Snapshot.Of(GcDumpReader.Read(request.Path), request.Path, request.MaxTypes);
+        }),
+        // Assembly explorer (ADR 0015): off the request loop, a large type takes a moment.
+        ["assembly/load"] = (parameters, _) => Task.Run<object?>(() => decompiler.Load(Parse<AssemblyLoad>(parameters).Path)),
+        ["assembly/members"] = (parameters, _) => Task.Run<object?>(() =>
+        {
+            var request = Parse<TypeMembers>(parameters);
+            return decompiler.Members(request.Path, request.Type);
+        }),
+        ["assembly/decompile"] = (parameters, _) => Task.Run<object?>(() =>
+        {
+            var request = Parse<DecompileRequest>(parameters);
+            return new { text = decompiler.Decompile(request.Path, request.Type, request.Member, request.Language) };
         }),
     };
 

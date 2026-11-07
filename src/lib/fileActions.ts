@@ -342,6 +342,9 @@ export function openAsWorkspace(tabId: string, path: string) {
   void useWorkspace.getState().open(absolutePath(rootOf(tabId), path));
 }
 
+/** Absolute path of an entry of the workspace of a tab ('' = the root). */
+export const absolutePathOf = (tabId: string, path: string) => absolutePath(rootOf(tabId), path);
+
 /** A file a workspace can be opened from (`workspace::open`). */
 export const isWorkspaceFile = (path: string) => /\.(sln|slnx|csproj|fsproj|vbproj)$/i.test(path);
 

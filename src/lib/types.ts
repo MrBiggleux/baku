@@ -887,6 +887,64 @@ export interface HeapSnapshot {
   types: { type: string; module: string; count: number; bytes: number }[];
 }
 
+/** An assembly read by the assembly explorer (ADR 0015, the diagnostics host's decompiler). */
+export interface AssemblyInfo {
+  /** Absolute path of the file. */
+  path: string;
+  name: string;
+  version: string;
+  /** `Shop.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null`. */
+  fullName: string;
+  /** `v4.0.30319`. */
+  metadataVersion: string;
+  /** `.NETCoreApp,Version=v8.0`, `.NETFramework,Version=v4.8`, or empty. */
+  targetFramework: string;
+  /** `System.Runtime, Version=8.0.0.0`. */
+  references: string[];
+  types: AssemblyType[];
+}
+
+export type AssemblyTypeKind =
+  | 'class'
+  | 'static-class'
+  | 'record'
+  | 'struct'
+  | 'record-struct'
+  | 'interface'
+  | 'enum'
+  | 'delegate';
+
+export type AssemblyVisibility = 'public' | 'protected' | 'internal' | 'private';
+
+/** A type of an assembly; `fullName` is its reflection name (`N.List`1+Node`), its key. */
+export interface AssemblyType {
+  fullName: string;
+  namespace: string;
+  /** `List<T>`, `Node`. */
+  name: string;
+  kind: AssemblyTypeKind;
+  visibility: AssemblyVisibility;
+  /** Reflection name of the type it is nested in. */
+  declaringType?: string;
+}
+
+export type AssemblyMemberKind =
+  'constructor' | 'method' | 'operator' | 'property' | 'event' | 'field' | 'constant';
+
+/** A member of a type: `token` is its metadata token, the key of a decompiled member. */
+export interface AssemblyMember {
+  token: number;
+  name: string;
+  /** `Order Place(Cart, CancellationToken)`. */
+  signature: string;
+  kind: AssemblyMemberKind;
+  visibility: AssemblyVisibility;
+  isStatic: boolean;
+}
+
+/** C# or IL. */
+export type DecompileLanguage = 'csharp' | 'il';
+
 /** A Cargo workspace (`baku_core::cargo`, ADR 0020). */
 export interface CargoWorkspace {
   /** Its root `Cargo.toml`, relative to the workspace. */

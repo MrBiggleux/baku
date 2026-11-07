@@ -32,11 +32,13 @@ import {
   Database,
   Palette,
   Activity,
+  Binary,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { openAsWorkspace } from './fileActions';
+import { queueAssemblies } from './assemblyQueue';
 import { attachFolder } from './attachActions';
 import { useAiSettings } from '../store/aiSettings';
 import { activeSketch, useBoards } from '../store/boards';
@@ -477,6 +479,25 @@ export function registerShellCommands(): () => void {
       icon: icon(Activity),
       // The panel (lazy) loads its store and the process list: nothing of it at start-up.
       run: () => useLayout.getState().show('profiler'),
+    },
+    {
+      id: 'assemblies.show',
+      label: (t) => t('assemblies.command'),
+      group: (t) => t('assemblies.group'),
+      icon: icon(Binary),
+      run: () => useLayout.getState().show('assemblies'),
+    },
+    {
+      id: 'assemblies.open',
+      label: (t) => t('assemblies.openCommand'),
+      group: (t) => t('assemblies.group'),
+      icon: icon(Binary),
+      run: async () => {
+        const picked = await backend.pickFiles(activeWorkspace()?.root ?? '', 'assembly');
+        if (!picked?.length) return;
+        useLayout.getState().show('assemblies');
+        queueAssemblies(picked);
+      },
     },
     {
       id: 'boards.manager',

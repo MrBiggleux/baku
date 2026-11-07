@@ -35,6 +35,7 @@ import {
   Palette,
   Play,
   FileCode2,
+  Binary,
 } from 'lucide-react';
 import type { Translate } from '../../i18n';
 import { attachFolder, detachFolder } from '../../lib/attachActions';
@@ -53,7 +54,10 @@ import {
   revealLabel,
   isWorkspaceFile,
   openAsWorkspace,
+  absolutePathOf,
 } from '../../lib/fileActions';
+import { isAssemblyFile, queueAssemblies } from '../../lib/assemblyQueue';
+import { useLayout } from '../../store/layout';
 import { dirOf, isEvaluable, type ExplorerRow } from '../../lib/explorerTree';
 import { markedId } from '../../lib/locations';
 import {
@@ -457,6 +461,19 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             useEditors.getState().open(tabId, path, { pin: true, focus: true });
           },
         },
+        // An assembly: its types and members in the assembly explorer (ADR 0015).
+        ...(isAssemblyFile(path)
+          ? [
+              {
+                label: t('assemblies.explorerMenu'),
+                icon: <Binary size={ICON} />,
+                onClick: () => {
+                  useLayout.getState().show('assemblies');
+                  queueAssemblies([absolutePathOf(tabId, path)]);
+                },
+              },
+            ]
+          : []),
         // A solution or a project found in a folder: opened as a workspace of its own.
         ...(isWorkspaceFile(path)
           ? [

@@ -38,6 +38,7 @@ import { stack } from './stack';
 import { styles } from './styles';
 import { t4 } from './t4';
 import { profiler } from './profiler';
+import { assemblies } from './assemblies';
 import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
@@ -86,6 +87,7 @@ export const sr: Messages = {
   styles,
   t4,
   profiler,
+  assemblies,
   settings,
   shell,
   tasks,

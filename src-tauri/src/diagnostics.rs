@@ -60,7 +60,7 @@ fn host_dll(app: &tauri::AppHandle) -> PathBuf {
     }
 }
 
-async fn call(
+pub(crate) async fn call(
     app: tauri::AppHandle,
     method: &'static str,
     params: Value,

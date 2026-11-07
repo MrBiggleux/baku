@@ -28,6 +28,8 @@ export const PANEL_IDS = [
   'aspire',
   // Profiler (ADR 0012): live counters, CPU flame graph, GC heap snapshots, AI analysis.
   'profiler',
+  // Assembly explorer (ADR 0015): types and members of assemblies, decompiled to C# or IL.
+  'assemblies',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -49,7 +51,7 @@ export const isPanelId = (value: unknown): value is PanelId =>
 
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
-    left: [dockGroup('left', ['explorer', 'search', 'ef', 'boards', 'aspire'])],
+    left: [dockGroup('left', ['explorer', 'search', 'ef', 'boards', 'aspire', 'assemblies'])],
     right: [dockGroup('right', ['outline', 'pluginViews', 'ai', 'preview'])],
     bottom: [
       dockGroup('bottom', [
@@ -90,6 +92,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'aspire',
     // Shown from the palette or the title bar ("Profiler: open the profiler").
     'profiler',
+    // Shown from the palette or the explorer ("Open in the assembly explorer").
+    'assemblies',
     'variables',
     'watch',
     'callStack',

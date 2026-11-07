@@ -7,7 +7,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Aller à la définition d’un type du framework ou d’un paquet NuGet ouvre son code C# décompilé, en lecture seule ; SourceLink peut apporter la source d’origine.',
   keywords:
-    'décompiler décompilé décompilation assembly dll nuget framework métadonnées metadata as source sourcelink source link pdb source d’origine github ilspy icsharpcode lecture seule',
+    'décompiler décompilé décompilation assembly dll nuget framework métadonnées metadata as source sourcelink source link pdb source d’origine github ilspy icsharpcode lecture seule explorateur d’assemblys il msil types membres',
   blocks: [
     {
       type: 'p',
@@ -48,7 +48,7 @@ export const en: HelpTopicContent = {
   summary:
     'Go to definition on a type of the framework or of a NuGet package opens its decompiled C#, read-only; SourceLink can bring the original source.',
   keywords:
-    'decompile decompiled decompilation assembly dll nuget framework metadata as source sourcelink source link pdb original source github ilspy icsharpcode read-only',
+    'decompile decompiled decompilation assembly dll nuget framework metadata as source sourcelink source link pdb original source github ilspy icsharpcode read-only assembly explorer il msil types members',
   blocks: [
     {
       type: 'p',
@@ -89,7 +89,7 @@ export const sr: HelpTopicContent = {
   summary:
     'Idi na definiciju tipa iz frameworka ili NuGet paketa otvara njegov dekompajlirani C#, samo za čitanje; SourceLink može da donese izvorni kod.',
   keywords:
-    'dekompajliraj dekompajlirano dekompajliranje asembli dll nuget framework metapodaci metadata as source sourcelink source link pdb izvorni kod github ilspy icsharpcode samo za čitanje',
+    'dekompajliraj dekompajlirano dekompajliranje asembli dll nuget framework metapodaci metadata as source sourcelink source link pdb izvorni kod github ilspy icsharpcode samo za čitanje istraživač sklopova sklop il msil tipovi članovi',
   blocks: [
     {
       type: 'p',

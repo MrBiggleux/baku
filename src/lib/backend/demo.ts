@@ -410,6 +410,12 @@ export const demoBackend: Backend = {
   diagCpuStatus: (id) => import('./demoDiagnostics').then((m) => m.cpuStatus(id)),
   diagCpuStop: (id) => import('./demoDiagnostics').then((m) => m.cpuStop(id)),
   diagGcdump: (pid) => import('./demoDiagnostics').then((m) => m.gcdump(pid)),
+  assemblyOutputs: (root) => import('./demoAssemblies').then((m) => m.outputs(root)),
+  assemblyLoad: (path) => import('./demoAssemblies').then((m) => m.load(path)),
+  assemblyMembers: (path, typeName) =>
+    import('./demoAssemblies').then((m) => m.members(path, typeName)),
+  assemblyDecompile: (path, typeName, language, member) =>
+    import('./demoAssemblies').then((m) => m.decompile(path, typeName, language, member)),
   readCustomTasks: demoProcess.readCustom,
   writeCustomTasks: demoProcess.writeCustom,
   // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).

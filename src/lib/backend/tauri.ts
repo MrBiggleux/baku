@@ -61,6 +61,8 @@ import type {
   CpuStatus,
   CpuProfile,
   HeapSnapshot,
+  AssemblyInfo,
+  AssemblyMember,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -327,6 +329,18 @@ export const tauriBackend: Backend = {
   diagCpuStatus: (id) => invoke<CpuStatus>('diagnostics_cpu_status', { id }),
   diagCpuStop: (id) => invoke<CpuProfile>('diagnostics_cpu_stop', { id }),
   diagGcdump: (pid) => invoke<HeapSnapshot>('diagnostics_gcdump', { pid }),
+  assemblyOutputs: (root, projects) => invoke<string[]>('decompiler_outputs', { root, projects }),
+  assemblyLoad: (path) => invoke<AssemblyInfo>('decompiler_load', { path }),
+  assemblyMembers: (path, typeName) =>
+    invoke<AssemblyMember[]>('decompiler_members', { path, typeName }),
+  assemblyDecompile: (path, typeName, language, member) =>
+    invoke<string>('decompiler_open', {
+      path,
+      typeName,
+      language,
+      member: member?.token ?? null,
+      memberName: member?.name ?? null,
+    }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
   dotnetBuild: (tabId, target, action, configuration, netfx, options) =>

@@ -13,6 +13,7 @@ export const dock: Messages['dock'] = {
     ef: 'Entity Framework',
     scratch: 'Scratch',
     preview: 'Pregled',
+    assemblies: 'Sklopovi',
     profiler: 'Profiler',
     aspire: 'Aspire',
     boards: 'Ploče',

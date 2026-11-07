@@ -5,6 +5,7 @@
 
 // Boards of the Arduino ecosystem: sketches, arduino-cli, serial ports, Verify / Upload (ADR 0019).
 pub mod arduino;
+pub mod assemblies;
 pub mod browsers;
 pub mod cargo;
 pub mod cmake;

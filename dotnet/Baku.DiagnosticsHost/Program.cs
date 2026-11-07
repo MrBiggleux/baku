@@ -16,5 +16,5 @@ var log = Console.Error;
 await log.WriteLineAsync($"Baku.DiagnosticsHost {DiagnosticsMethods.HostVersion} on .NET {Environment.Version}, pid {Environment.ProcessId}").ConfigureAwait(false);
 
 using var sessions = new Sessions();
-using var server = new JsonRpcServer(input, output, DiagnosticsMethods.Create(sessions), log);
+using var server = new JsonRpcServer(input, output, DiagnosticsMethods.Create(sessions, new Decompiler()), log);
 return await server.RunAsync().ConfigureAwait(false);

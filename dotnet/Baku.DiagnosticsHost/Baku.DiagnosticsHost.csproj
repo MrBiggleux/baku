@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Diagnostics host of Baku (ADR 0012): the user's .NET processes, live counters, CPU
-       sampling and GC heap snapshots, through the Bestiaire kit's library (ADR 0011). One per
+       sampling and GC heap snapshots, through the Bestiaire kit's library (ADR 0011), and the
+       assembly explorer's decompiler (ADR 0015, ICSharpCode.Decompiler). One per
        Baku, started on first use, JSON-RPC over stdio with the workspace host's framing (its
        Protocol files, compiled here). Framework-dependent, rolled forward (ADR 0007). -->
   <PropertyGroup>
@@ -14,6 +15,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Baku.WorkspaceHost\Protocol\*.cs" Link="Protocol\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ICSharpCode.Decompiler" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\vendor\bestiaire\dotnet\src\Bestiaire.Diagnostics\Bestiaire.Diagnostics.csproj" />

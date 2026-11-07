@@ -1,0 +1,89 @@
+/* Assembly explorer (components/assemblies/AssembliesPanel.tsx). Rows reuse the explorer's
+   classes (`.explorer-tree`, `.tree-row`, shell.css); colours from themes.css only. */
+.assemblies {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.assemblies-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.assemblies-filter {
+  flex: 1;
+  min-width: 60px;
+  height: 26px;
+  font-size: 12.5px;
+}
+.assemblies-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+  text-align: center;
+}
+.assemblies-empty .btn {
+  min-width: 220px;
+  justify-content: center;
+}
+.assemblies-nomatch {
+  margin: 10px 12px;
+}
+.asm-icon {
+  flex: none;
+  margin-right: 6px;
+  color: var(--text-muted);
+}
+.asm-icon.assembly {
+  color: var(--syn-keyword);
+}
+.asm-icon.namespace {
+  color: var(--syn-namespace);
+}
+.asm-icon[class*='type-'] {
+  color: var(--syn-type);
+}
+.asm-icon.type-interface {
+  color: var(--syn-interface);
+}
+.asm-icon.type-struct,
+.asm-icon.type-record-struct {
+  color: var(--syn-struct);
+}
+.asm-icon.type-enum {
+  color: var(--syn-enum);
+}
+.asm-icon[class*='member-'] {
+  color: var(--syn-method);
+}
+.asm-icon.member-property,
+.asm-icon.member-event {
+  color: var(--syn-property);
+}
+.asm-icon.member-field,
+.asm-icon.member-constant {
+  color: var(--syn-variable);
+}
+.asm-icon.error,
+.asm-failed .tree-label {
+  color: var(--error);
+}
+.asm-signature {
+  font: 12px var(--font-code);
+}
+.assemblies-tree .tree-label {
+  flex: 0 1 auto;
+  min-width: 40px;
+}
+.assemblies-tree .tree-detail {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

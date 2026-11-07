@@ -168,12 +168,77 @@ fn under(inside: &Path, folder: &Path) -> bool {
 /// SourceLink cache (`sourcelink`, with its `.origin.json`). Any other path is refused
 /// (`outside-workspace`): the UI cannot read arbitrary files through it.
 pub fn read(path: &Path, sourcelink: &Path) -> Result<ExternalDocument, Error> {
-    read_in(path, &metadata_folder(), sourcelink)
+    read_in(path, &metadata_folder(), sourcelink, None)
 }
 
-fn read_in(path: &Path, metadata: &Path, sourcelink: &Path) -> Result<ExternalDocument, Error> {
+/// [`read`], and the documents of the assembly explorer (`explorer`, see [`explorer_document`]).
+pub fn read_with_explorer(
+    path: &Path,
+    sourcelink: &Path,
+    explorer: &Path,
+) -> Result<ExternalDocument, Error> {
+    read_in(path, &metadata_folder(), sourcelink, Some(explorer))
+}
+
+/// Folder of the assembly explorer's documents in Baku's cache (ADR 0015, P2-M8).
+pub const EXPLORER_FOLDER: &str = "decompiled";
+
+/// Where the assembly explorer writes a decompiled type or member: `<explorer>/<assembly file
+/// stem>-<hash of its path>/<namespace>/<type>[.<member>-<token>].cs` (`.il` for IL; the tab
+/// shows the type's own name), names made safe for every file system. The header written by the diagnostics host makes it a `decompiled`
+/// document like Roslyn's.
+pub fn explorer_document(
+    explorer: &Path,
+    assembly: &Path,
+    type_name: &str,
+    member: Option<(&str, i32)>,
+    language: &str,
+) -> PathBuf {
+    use std::hash::{Hash, Hasher};
+    let safe = |name: &str| -> String {
+        name.chars()
+            .map(|c| match c {
+                '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+                c if c.is_control() => '_',
+                c => c,
+            })
+            .collect()
+    };
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    assembly.hash(&mut hasher);
+    let stem = assembly
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let folder = format!("{}-{:08x}", safe(&stem), hasher.finish() as u32);
+    // `N.Outer`1+Inner`: the namespace is before the last dot of the outermost type.
+    let outer = type_name.split('+').next().unwrap_or(type_name);
+    let (namespace, short) = match outer.rfind('.') {
+        Some(dot) => (&type_name[..dot], &type_name[dot + 1..]),
+        None => ("", type_name),
+    };
+    let mut name = safe(short);
+    if let Some((member, token)) = member {
+        name = format!("{name}.{}-{token:08x}", safe(member));
+    }
+    let extension = if language == "il" { "il" } else { "cs" };
+    let folder = explorer.join(folder);
+    let folder = if namespace.is_empty() {
+        folder.join("-")
+    } else {
+        folder.join(safe(namespace))
+    };
+    folder.join(format!("{name}.{extension}"))
+}
+
+fn read_in(
+    path: &Path,
+    metadata: &Path,
+    sourcelink: &Path,
+    explorer: Option<&Path>,
+) -> Result<ExternalDocument, Error> {
     let cached = under(path, sourcelink);
-    if !cached && !under(path, metadata) {
+    if !cached && !under(path, metadata) && !explorer.is_some_and(|e| under(path, e)) {
         return Err(Error::new(ErrorCode::OutsideWorkspace).subject(path.display().to_string()));
     }
     let size = std::fs::metadata(path)?.len();
@@ -302,15 +367,68 @@ public static class Console
         std::fs::create_dir_all(&cache).unwrap();
         let file = metadata.join("g/Decompilation/h/Console.cs");
         std::fs::write(&file, format!("\u{feff}{DECOMPILED}")).unwrap();
-        let document = read_in(&file, &metadata, &cache).unwrap();
+        let document = read_in(&file, &metadata, &cache, None).unwrap();
         assert!(document.text.starts_with("#region"));
         assert_eq!(document.origin.kind, Some(OriginKind::Decompiled));
         // Anything else, `..` included, is refused.
         let outside = temp.path().join("secret.txt");
         std::fs::write(&outside, "x").unwrap();
-        let error = read_in(&outside, &metadata, &cache).unwrap_err();
+        let error = read_in(&outside, &metadata, &cache, None).unwrap_err();
         assert_eq!(error.code, ErrorCode::OutsideWorkspace);
         let escape = metadata.join("g/../../secret.txt");
-        assert!(read_in(&escape, &metadata, &cache).is_err());
+        assert!(read_in(&escape, &metadata, &cache, None).is_err());
+        // The assembly explorer's folder, only when given.
+        let explorer = temp.path().join(EXPLORER_FOLDER);
+        let written = explorer_document(
+            &explorer,
+            &temp.path().join("A.dll"),
+            "N.List`1+Node",
+            None,
+            "csharp",
+        );
+        std::fs::create_dir_all(written.parent().unwrap()).unwrap();
+        std::fs::write(&written, DECOMPILED).unwrap();
+        assert!(read_in(&written, &metadata, &cache, None).is_err());
+        let document = read_in(&written, &metadata, &cache, Some(&explorer)).unwrap();
+        assert_eq!(document.origin.kind, Some(OriginKind::Decompiled));
+    }
+
+    #[test]
+    fn names_the_explorer_documents_safely() {
+        let explorer = Path::new("/cache/decompiled");
+        let assembly = Path::new("/w/bin/Shop.Api.dll");
+        let csharp = explorer_document(
+            explorer,
+            assembly,
+            "Shop.Orders.Repo`1+Node",
+            None,
+            "csharp",
+        );
+        assert_eq!(csharp.file_name().unwrap(), "Repo`1+Node.cs");
+        assert_eq!(csharp.parent().unwrap().file_name().unwrap(), "Shop.Orders");
+        assert!(csharp
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("Shop.Api-"));
+        let il = explorer_document(
+            explorer,
+            assembly,
+            "Shop.Orders",
+            Some(("op_Implicit<T>", 0x0600_0012)),
+            "il",
+        );
+        assert_eq!(il.file_name().unwrap(), "Orders.op_Implicit_T_-06000012.il");
+        assert_eq!(il.parent().unwrap().file_name().unwrap(), "Shop");
+        // Same assembly, same folder; another path, another folder.
+        let assembly_folder = |p: &Path| p.parent().unwrap().parent().unwrap().to_owned();
+        assert_eq!(assembly_folder(&csharp), assembly_folder(&il));
+        let other = explorer_document(explorer, Path::new("/x/Shop.Api.dll"), "A", None, "csharp");
+        assert_ne!(assembly_folder(&other), assembly_folder(&csharp));
+        assert_eq!(other.parent().unwrap().file_name().unwrap(), "-");
     }
 }

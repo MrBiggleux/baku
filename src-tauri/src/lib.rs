@@ -12,6 +12,7 @@ mod connectors;
 mod debug;
 // Decompiled documents and their SourceLink sources (issue #78).
 mod decompiled;
+mod decompiler;
 mod diagrams;
 mod dotnet_host;
 mod git;
@@ -313,6 +314,11 @@ pub fn run() {
             decompiled::decompiled_read,
             decompiled::source_link_documents,
             decompiled::source_link_fetch,
+            // Assembly explorer (decompiler.rs, ADR 0015).
+            decompiler::decompiler_outputs,
+            decompiler::decompiler_load,
+            decompiler::decompiler_members,
+            decompiler::decompiler_open,
             languages::format_detect,
             languages::format_prettier,
             languages::format_dotnet,

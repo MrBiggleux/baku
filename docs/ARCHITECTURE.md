@@ -2274,6 +2274,29 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
 - **Demo**: `lib/backend/demoDiagnostics.ts` simulates two processes of Contoso.Shop, one of
   them leaking (`OrderSnapshot` kept by an event handler), with plausible CPU stacks.
 
+## Assembly explorer (ADR 0015)
+
+- **Host**: the diagnostics host (ADR 0012, one per Baku) references ICSharpCode.Decompiler;
+  `Decompiler.cs` keeps one `CSharpDecompiler` per assembly file (the eight last used, dropped
+  when the file changes) and answers `assembly/load` (types without the compiler's own),
+  `assembly/members` (signatures by `CSharpAmbience`) and `assembly/decompile` (C# by the
+  decompiler, IL by `ReflectionDisassembler`), with Roslyn's `#region Assembly …` header.
+  Errors are coded (`notAnAssembly`, `typeNotFound`, `memberNotFound`, `decompileFailed`) and
+  arrive as `diagnostics-failed` with that subject.
+- **Rust**: `src-tauri/src/decompiler.rs` (`decompiler_outputs`, `_load`, `_members`, `_open`);
+  `_open` writes the text at `baku_core::lsp::decompiled::explorer_document` (`<app
+cache>/decompiled/<assembly>-<hash>/<namespace>/<type>.cs|.il`), which `decompiled_read`
+  accepts like Roslyn's folder and the SourceLink cache. `baku_core::assemblies` finds the
+  newest build output of each project (`bin/<configuration>[/<framework>]/<project>.dll`).
+- **UI**: `store/assemblies.ts` (the list, persisted; entries, members loaded on expansion,
+  the C# / IL choice; the first decompilation asks for the notice of P2-M1),
+  `lib/assemblies.ts` (pure, tested: the tree's rows, filter, member order),
+  `components/assemblies/AssembliesPanel.tsx` (lazy side panel, virtualised tree, keyboard and
+  context menus). The palette and the explorer's menu of a `.dll` hand paths over through
+  `lib/assemblyQueue.ts`, so the store stays out of the start-up chunk.
+- **Demo**: `lib/backend/demoAssemblies.ts`: Contoso.Shop's API and domain, their types and
+  members, C# and IL documents registered with `demoDecompiled.ts`.
+
 ## Classic ASP.NET, AngularJS and React
 
 - **Sass and Less** (`lib/styles.ts`, pure and tested): `.sass` highlighted with tm-grammars'

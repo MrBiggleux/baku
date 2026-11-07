@@ -1,10 +1,11 @@
 //! End to end: builds the real diagnostics host (ADR 0012), starts a second copy as the process
 //! to follow (a .NET process waiting on its input), lists it, follows its counters and checks that
-//! the kit's errors arrive coded.
+//! the kit's errors arrive coded; its decompiler reads and decompiles one of its own assemblies.
 //! Skipped (with a message) when no .NET SDK is installed.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use baku_core::diagnostics::{DiagnosticsHost, HOST_DLL};
@@ -12,7 +13,13 @@ use baku_core::dotnet::{locate, DotnetInstall};
 use baku_core::ErrorCode;
 use serde_json::json;
 
+/// Builds the host once for the tests of this file (they run in parallel).
 fn build_host(dotnet: &DotnetInstall) -> PathBuf {
+    static BUILT: OnceLock<PathBuf> = OnceLock::new();
+    BUILT.get_or_init(|| build(dotnet)).clone()
+}
+
+fn build(dotnet: &DotnetInstall) -> PathBuf {
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("diagnostics-host");
     let project = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../dotnet/Baku.DiagnosticsHost/Baku.DiagnosticsHost.csproj");
@@ -123,4 +130,91 @@ fn lists_processes_and_follows_counters_with_the_real_host() {
     );
     let _ = target.kill();
     let _ = target.wait();
+}
+
+/// The assembly explorer (ADR 0015): the host decompiles one of its own assemblies.
+#[test]
+fn decompiles_an_assembly_with_the_real_host() {
+    let Some(dotnet) = locate().filter(|d| !d.sdks.is_empty()) else {
+        eprintln!("skipped: no .NET SDK installed");
+        return;
+    };
+    let dll = build_host(&dotnet);
+    let host = DiagnosticsHost::start(&dotnet, &dll).expect("host starts");
+    let timeout = Duration::from_secs(60);
+    let assembly = dll.with_file_name("Bestiaire.Diagnostics.dll");
+    let path = assembly.display().to_string();
+
+    let info = host
+        .call("assembly/load", json!({ "path": path }), timeout)
+        .expect("assembly loads");
+    assert_eq!(info["name"], "Bestiaire.Diagnostics");
+    assert!(info["targetFramework"]
+        .as_str()
+        .is_some_and(|f| f.starts_with(".NETCoreApp")));
+    let types = info["types"].as_array().expect("types");
+    let reader = types
+        .iter()
+        .find(|t| t["fullName"] == "GcDumpReader" || t["name"] == "GcDumpReader")
+        .unwrap_or_else(|| panic!("GcDumpReader is listed: {types:?}"));
+    // No type the compiler wrote, nor nested in one.
+    assert!(types
+        .iter()
+        .all(|t| !t["fullName"].as_str().unwrap_or("").contains('<')));
+    let type_name = reader["fullName"].as_str().unwrap().to_owned();
+
+    let members = host
+        .call(
+            "assembly/members",
+            json!({ "path": path, "type": type_name }),
+            timeout,
+        )
+        .expect("members");
+    let read = members
+        .as_array()
+        .expect("members")
+        .iter()
+        .find(|m| m["name"] == "Read")
+        .expect("Read is a member");
+    assert!(read["signature"].as_str().unwrap().contains("Read(string)"));
+
+    let csharp = host
+        .call(
+            "assembly/decompile",
+            json!({ "path": path, "type": type_name }),
+            timeout,
+        )
+        .expect("C#");
+    let text = csharp["text"].as_str().unwrap();
+    assert!(text.starts_with("#region Assembly Bestiaire.Diagnostics"));
+    assert!(text.contains("Decompiled with ICSharpCode.Decompiler"));
+    assert!(text.contains("public static class GcDumpReader"));
+    // Its header makes it a decompiled document for the banner.
+    let origin = baku_core::lsp::decompiled::origin_of(text);
+    assert_eq!(
+        origin.kind,
+        Some(baku_core::lsp::decompiled::OriginKind::Decompiled)
+    );
+
+    let il = host
+        .call(
+            "assembly/decompile",
+            json!({ "path": path, "type": type_name, "member": read["token"], "language": "il" }),
+            timeout,
+        )
+        .expect("IL");
+    assert!(il["text"]
+        .as_str()
+        .unwrap()
+        .contains(".method public hidebysig static"));
+
+    let error = host
+        .call(
+            "assembly/load",
+            json!({ "path": dll.with_file_name("Baku.DiagnosticsHost.runtimeconfig.json").display().to_string() }),
+            timeout,
+        )
+        .expect_err("not an assembly");
+    assert_eq!(error.code, ErrorCode::DiagnosticsFailed);
+    assert_eq!(error.subject.as_deref(), Some("notAnAssembly"));
 }

@@ -74,6 +74,9 @@ import type {
   CpuStatus,
   CpuProfile,
   HeapSnapshot,
+  AssemblyInfo,
+  AssemblyMember,
+  DecompileLanguage,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -460,6 +463,22 @@ export interface Backend {
   diagCpuStop(id: string): Promise<CpuProfile>;
   /** A GC heap snapshot of a process (a full GC in it). */
   diagGcdump(pid: number): Promise<HeapSnapshot>;
+  /** The newest build output of each project (`projects` relative to `root`), for the explorer. */
+  assemblyOutputs(root: string, projects: string[]): Promise<string[]>;
+  /** Assembly explorer (ADR 0015): an assembly's types (`not-an-assembly`… as `diagnostics-failed`). */
+  assemblyLoad(path: string): Promise<AssemblyInfo>;
+  /** Members of a type of an assembly (its reflection name). */
+  assemblyMembers(path: string, typeName: string): Promise<AssemblyMember[]>;
+  /**
+   * Decompiles a type, or one of its members, to C# or IL; answers the absolute path of the
+   * read-only document written (opened as a `decompiled:` location).
+   */
+  assemblyDecompile(
+    path: string,
+    typeName: string,
+    language: DecompileLanguage,
+    member?: { token: number; name: string },
+  ): Promise<string>;
   /** Cargo workspaces and CMake projects of a workspace (ADR 0020). */
   nativeProjects(root: string): Promise<NativeProjects>;
   /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */
