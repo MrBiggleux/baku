@@ -10,7 +10,12 @@ internal static class Reader
     /// <summary>Referenced projects followed at most (transitively).</summary>
     private const int MaxReferencedProjects = 64;
 
-    public static Wf3ReadResult Read(string projectPath)
+    public static Wf3ReadResult Read(string projectPath) => ReadProject(projectPath).Result;
+
+    /// <summary>The read result with what the converter needs besides the model: the parsed sources and the project.</summary>
+    internal sealed record ProjectRead(Wf3ReadResult Result, Sources Sources, ProjectFile? Project);
+
+    public static ProjectRead ReadProject(string projectPath)
     {
         var started = System.Diagnostics.Stopwatch.StartNew();
         var path = Path.GetFullPath(projectPath);
@@ -24,7 +29,7 @@ internal static class Reader
         {
             result.Problems.Add(new Wf3Problem(path, e.Message));
             result.DurationMs = started.ElapsedMilliseconds;
-            return result;
+            return new ProjectRead(result, new Sources(), null);
         }
         if (project.IsVisualBasic)
             result.Problems.Add(new Wf3Problem(path, "Visual Basic workflows are not read yet."));
@@ -79,7 +84,7 @@ internal static class Reader
 
         result.CustomActivities.AddRange(types.Custom.Values.OrderBy(c => c.FullName, StringComparer.Ordinal));
         result.DurationMs = started.ElapsedMilliseconds;
-        return result;
+        return new ProjectRead(result, sources, project);
     }
 
     /// <summary>The `.rules` file of a workflow: an item, or a file next to it, with its class's name.</summary>

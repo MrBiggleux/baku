@@ -89,3 +89,63 @@ fn reads_the_xoml_workflow_of_the_corpus() {
         .iter()
         .any(|f| f.code == "xoml-code-beside"));
 }
+
+#[test]
+#[ignore = "needs a .NET runtime and the published Baku.Wf3"]
+fn converts_the_corpus_to_plain_csharp() {
+    let dotnet = locate().expect("a .NET installation");
+    let reader = std::env::var_os("BAKU_WF3_READER")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            repo()
+                .join("src-tauri/resources/dotnet/wf3")
+                .join(wf3::READER_DLL)
+        });
+    let temp = std::env::temp_dir().join(format!("baku-wf3-convert-{}", std::process::id()));
+    let request = wf3::Wf3ConvertRequest {
+        project: repo()
+            .join("examples/wf3/Contoso.Orders.Workflows/Contoso.Orders.Workflows.csproj")
+            .display()
+            .to_string(),
+        workflows: vec![],
+        target: "csharp".into(),
+        output: wf3::Wf3ConvertOutput {
+            name: "Contoso.Orders.Modern".into(),
+            directory: temp.join("Contoso.Orders.Modern").display().to_string(),
+            target_framework: "net8.0".into(),
+            root_namespace: "Contoso.Orders.Modern".into(),
+        },
+    };
+    let conversion = wf3::convert(&dotnet, &reader, &request, &temp, wf3::CONVERT_TIMEOUT)
+        .expect("the corpus is converted");
+    let _ = std::fs::remove_dir_all(&temp);
+    // Nothing is written by the engine: the files come back.
+    assert!(!Path::new(&request.output.directory).exists());
+    assert!(conversion.project.text.contains("Microsoft.NET.Sdk"));
+    let order = conversion
+        .files
+        .iter()
+        .find(|f| f.path.ends_with("OrderWorkflow.cs"))
+        .expect("OrderWorkflow.cs");
+    assert!(order.text.contains("public async Task RunAsync("));
+    for workflow in &conversion.workflows {
+        for todo in &workflow.todos {
+            let file = conversion
+                .files
+                .iter()
+                .find(|f| f.path == todo.file)
+                .expect("the file of a TODO");
+            let line = file
+                .text
+                .lines()
+                .nth(todo.line as usize - 1)
+                .unwrap_or_default();
+            assert!(
+                line.contains("TODO(wf3)"),
+                "{}:{} {line}",
+                todo.file,
+                todo.line
+            );
+        }
+    }
+}

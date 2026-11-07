@@ -40,6 +40,9 @@ internal sealed class Sources
 
     public IEnumerable<SourceClass> Classes => byFullName.Values;
 
+    /// <summary>The parsed files, in the order they were added (the converter reads their other types).</summary>
+    public List<(string File, CompilationUnitSyntax Unit)> Units { get; } = [];
+
     /// <summary>Parses the files (C# only); a file that cannot be read becomes a problem.</summary>
     public void Add(IEnumerable<string> files, List<Wf3Problem> problems)
     {
@@ -61,6 +64,7 @@ internal sealed class Sources
                 continue;
             }
             var tree = CSharpSyntaxTree.ParseText(text, options, file);
+            Units.Add((file, tree.GetCompilationUnitRoot()));
             AddTree(file, tree.GetCompilationUnitRoot());
         }
     }
