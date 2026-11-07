@@ -1,4 +1,4 @@
-// Help topic "Component preview and React": the live preview of React, Angular and AngularJS components, React templates and snippets, a new React project. In the three languages (same blocks, checked by help.test.ts), used by fr.ts, en.ts and sr.ts.
+// Help topic "Component preview and React": the live preview of React, Angular, AngularJS and Blazor components, React templates and snippets, a new React project. In the three languages (same blocks, checked by help.test.ts), used by fr.ts, en.ts and sr.ts.
 import type { HelpTopicContent } from './types';
 
 export const fr: HelpTopicContent = {
@@ -22,12 +22,16 @@ export const fr: HelpTopicContent = {
           'Vite avec @analogjs/vite-plugin-angular (à ajouter au projet)',
         ],
         ['AngularJS (.component.js)', 'une page avec angular.js et les scripts du module'],
+        [
+          'Blazor (.razor, .NET 8 ou plus récent)',
+          'une petite application Blazor qui référence le projet du composant, lancée par dotnet watch',
+        ],
       ],
     },
     {
       type: 'list',
       items: [
-        'Les **propriétés** se modifient en JSON et s’appliquent en direct, sans recharger ; elles sont préremplies d’après le type des props, les @Input ou les bindings.',
+        'Les **propriétés** se modifient en JSON et s’appliquent en direct, sans recharger ; elles sont préremplies d’après le type des props, les @Input, les bindings ou les `[Parameter]` d’un composant Blazor (un `EventCallback` devient une action, un `RenderFragment` un texte).',
         'Une valeur `"action"` devient une fonction : ses appels et leurs arguments s’affichent dans **Actions**.',
         'Largeur téléphone, tablette ou bureau, fond clair, sombre ou damier ; **Ouvrir dans le navigateur** pour les outils de développement.',
         'Une modification **enregistrée** du composant s’applique aussitôt (rechargement à chaud de Vite).',
@@ -70,12 +74,16 @@ export const en: HelpTopicContent = {
           'Vite with @analogjs/vite-plugin-angular (to add to the project)',
         ],
         ['AngularJS (.component.js)', 'a page with angular.js and the module’s scripts'],
+        [
+          'Blazor (.razor, .NET 8 or newer)',
+          'a small Blazor application that references the component’s project, run by dotnet watch',
+        ],
       ],
     },
     {
       type: 'list',
       items: [
-        'The **props** are edited as JSON and applied live, without reloading; they are prefilled from the props type, the @Inputs or the bindings.',
+        'The **props** are edited as JSON and applied live, without reloading; they are prefilled from the props type, the @Inputs, the bindings or a Blazor component’s `[Parameter]`s (an `EventCallback` becomes an action, a `RenderFragment` a text).',
         'An `"action"` value becomes a function: its calls and arguments show in **Actions**.',
         'Phone, tablet or desktop width, light, dark or checked background; **Open in the browser** for the developer tools.',
         'A **saved** change of the component applies at once (Vite’s hot reload).',
@@ -118,12 +126,16 @@ export const sr: HelpTopicContent = {
           'Vite sa @analogjs/vite-plugin-angular (dodati u projekat)',
         ],
         ['AngularJS (.component.js)', 'stranica sa angular.js i skriptama modula'],
+        [
+          'Blazor (.razor, .NET 8 ili noviji)',
+          'mala Blazor aplikacija koja referencira projekat komponente, pokrenuta pomoću dotnet watch',
+        ],
       ],
     },
     {
       type: 'list',
       items: [
-        '**Svojstva** se uređuju kao JSON i primenjuju uživo, bez ponovnog učitavanja; unapred su popunjena prema tipu svojstava, @Input-ima ili vezama.',
+        '**Svojstva** se uređuju kao JSON i primenjuju uživo, bez ponovnog učitavanja; unapred su popunjena prema tipu svojstava, @Input-ima, vezama ili `[Parameter]` svojstvima Blazor komponente (`EventCallback` postaje akcija, `RenderFragment` tekst).',
         'Vrednost `"action"` postaje funkcija: njeni pozivi i argumenti se prikazuju u **Akcijama**.',
         'Širina telefona, tableta ili desktopa, svetla, tamna ili šahovska pozadina; **Otvori u pregledaču** za razvojne alate.',
         '**Sačuvana** izmena komponente se odmah primenjuje (Vite hot reload).',

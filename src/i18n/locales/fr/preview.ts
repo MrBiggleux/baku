@@ -1,4 +1,4 @@
-/** Live component preview (React, Angular, AngularJS). */
+/** Live component preview (React, Angular, AngularJS, Blazor). */
 export const preview = {
   title: 'Aperçu',
   group: 'Aperçu',
@@ -6,8 +6,14 @@ export const preview = {
   noWorkspace: 'Ouvrez un projet pour prévisualiser ses composants.',
   empty: 'Aucun composant à prévisualiser',
   emptyHint:
-    'Ouvrez un composant React (.tsx, .jsx), Angular autonome (.component.ts) ou AngularJS (.component.js) : il est rendu ici par la chaîne d’outils du projet, comme dans l’application.',
-  frameworks: { react: 'React', angular: 'Angular', angularjs: 'AngularJS', null: '' },
+    'Ouvrez un composant React (.tsx, .jsx), Angular autonome (.component.ts), AngularJS (.component.js) ou Blazor (.razor) : il est rendu ici par la chaîne d’outils du projet, comme dans l’application.',
+  frameworks: {
+    react: 'React',
+    angular: 'Angular',
+    angularjs: 'AngularJS',
+    blazor: 'Blazor',
+    null: '',
+  },
   component: 'Composant',
   start: 'Afficher',
   stop: 'Arrêter',
@@ -23,7 +29,10 @@ export const preview = {
   background: 'Fond',
   backgrounds: { light: 'Clair', dark: 'Sombre', checker: 'Damier' },
   starting: 'Démarrage de Vite…',
+  startingBlazor: 'Compilation et démarrage (dotnet watch)…',
   idle: '« Afficher » rend {name} avec le Vite du projet. Les modifications enregistrées s’y appliquent aussitôt.',
+  idleBlazor:
+    '« Afficher » rend {name} dans une petite application Blazor qui référence son projet, lancée par dotnet watch : les modifications enregistrées s’y appliquent par rechargement à chaud. Un EventCallback dont la valeur est "action" liste ses appels.',
   frame: 'Aperçu de {name}',
   props: 'Propriétés (JSON)',
   live: 'En direct',

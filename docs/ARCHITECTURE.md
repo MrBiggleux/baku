@@ -2434,6 +2434,15 @@ create vite`, `npm install`, an `.esproj` added to the solution).
   with a `<base>` at the web project). Props as JSON sent by `postMessage` (no reload), `"action"`
   values reported, errors shown; Vite's hot reload applies the saved file. The CSP allows frames
   of `localhost`. Checked against a real Vite + React project during development.
+- **Blazor** (`.razor`): `blazorHarness` writes a Blazor Web App in `.baku/preview/blazor`
+  (`BakuPreview.csproj` referencing the nearest `.csproj`, the component found by its full name
+  in that assembly, then by its simple name) run by `dotnet watch` (Development: the library's
+  static web assets and scoped CSS; no browser refresh script). `PreviewHost` is the interactive
+  server page: `DynamicComponent` with the props converted to the `[Parameter]` types
+  (`EventCallback` → an action, `RenderFragment` → text) through JS interop. Shown in Baku's
+  frame: antiforgery's `X-Frame-Options` suppressed, WebSocket compression off (no
+  `frame-ancestors 'self'`). Checked against a real Blazor project and a Razor class library
+  (rendering, actions, props without reload, hot reload).
 
 ## File nesting and .NET resource editors (issues #61, #62)
 

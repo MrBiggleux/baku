@@ -213,11 +213,16 @@ function PreviewView({ tabId }: { tabId: string }) {
       <div className={`preview-stage bg-${background}`}>
         {preview.status === 'starting' && (
           <div className="preview-starting">
-            <Loader2 size={18} className="spin" aria-hidden /> {t('preview.starting')}
+            <Loader2 size={18} className="spin" aria-hidden />{' '}
+            {t(preview.framework === 'blazor' ? 'preview.startingBlazor' : 'preview.starting')}
           </div>
         )}
         {preview.status === 'idle' && !preview.error && (
-          <p className="faint preview-idle">{t('preview.idle', { name: component?.name ?? '' })}</p>
+          <p className="faint preview-idle">
+            {t(preview.framework === 'blazor' ? 'preview.idleBlazor' : 'preview.idle', {
+              name: component?.name ?? '',
+            })}
+          </p>
         )}
         {preview.url && (
           <div className="preview-device" style={width ? { width } : undefined}>

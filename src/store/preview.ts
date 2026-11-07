@@ -6,6 +6,8 @@ import { create } from 'zustand';
 import { backend, inDemo } from '../lib/backend';
 import {
   angularHarness,
+  BLAZOR_HARNESS,
+  blazorHarness,
   angularJsComponents,
   angularJsHarness,
   componentsOf,
@@ -97,6 +99,18 @@ async function nearest(root: string, file: string, names: string[]): Promise<str
   }
 }
 
+/** The nearest `.csproj` above `file` (relative to the root), else null. */
+async function nearestProject(root: string, file: string): Promise<string | null> {
+  let folder = folderOf(file);
+  for (;;) {
+    const entries = await backend.listFiles(root, folder, [], true).catch(() => []);
+    const project = entries.find((e) => !e.isDir && /\.csproj$/i.test(e.name));
+    if (project) return project.path;
+    if (!folder) return null;
+    folder = folderOf(folder);
+  }
+}
+
 const within = (project: string, path: string) => (project ? path.slice(project.length + 1) : path);
 const port = () => 5199;
 
@@ -136,6 +150,9 @@ export const usePreview = create<PreviewState>()((set, get) => {
     program: string;
     page: string;
     serving: string;
+    /** Output channel's title; Vite by default. */
+    label?: string;
+    env?: Record<string, string>;
   }> {
     const workspace = workspaceOf(tabId)!;
     const root = workspace.root;
@@ -144,6 +161,61 @@ export const usePreview = create<PreviewState>()((set, get) => {
     const component =
       state.components.find((c) => c.name === state.component) ?? state.components[0];
     if (!component) throw { code: 'preview-no-component', subject: file };
+    if (state.framework === 'blazor') {
+      // The component's project: the nearest `.csproj` above the file.
+      const csproj = await nearestProject(root, file);
+      if (!csproj) throw { code: 'preview-no-project', subject: file };
+      const text = (await readText(root, csproj)) ?? '';
+      const property = (name: string) =>
+        new RegExp(`<${name}>\\s*([^<]+?)\\s*</${name}>`).exec(text)?.[1] ?? null;
+      const stem = (csproj.split('/').pop() ?? csproj).replace(/\.csproj$/i, '');
+      const frameworks = (property('TargetFramework') ?? property('TargetFrameworks') ?? '').split(
+        ';',
+      );
+      const major = Math.max(
+        8,
+        ...frameworks.map((f) => Number(/^net(\d+)\./.exec(f.trim())?.[1] ?? 0)),
+      );
+      // The namespace `@namespace` sets, else the project's root namespace and the folders.
+      const folders = folderOf(file)
+        .slice(folderOf(csproj).length)
+        .split('/')
+        .filter(Boolean)
+        .map((f) => f.replace(/[^\w]/g, '_'));
+      const namespace =
+        component.exportName ||
+        [property('RootNamespace') ?? stem.replace(/[^\w.]/g, '_'), ...folders].join('.');
+      const typeName = `${namespace}.${component.name}`;
+      return {
+        files: blazorHarness({
+          project: csproj,
+          assemblyName: property('AssemblyName') ?? stem,
+          typeName,
+          targetFramework: `net${major}.0`,
+        }),
+        base: '',
+        program: 'dotnet',
+        args: [
+          'watch',
+          '--project',
+          `${BLAZOR_HARNESS}/BakuPreview.csproj`,
+          '--non-interactive',
+          'run',
+        ],
+        page: '',
+        // Another component: the host restarts (its target is compiled in).
+        serving: `blazor:${typeName}`,
+        label: 'Preview (dotnet watch)',
+        env: {
+          ASPNETCORE_URLS: `http://localhost:${port()}`,
+          // Static web assets (a library's styles, scoped CSS) are served in Development only.
+          ASPNETCORE_ENVIRONMENT: 'Development',
+          DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1',
+          // No refresh script injected: the panel reloads the frame itself.
+          DOTNET_WATCH_SUPPRESS_BROWSER_REFRESH: '1',
+        },
+      };
+    }
     if (state.framework === 'angularjs') {
       const text = (await readText(root, file)) ?? '';
       const definition = angularJsComponents(text).find((c) => c.name === component.name);
@@ -338,7 +410,7 @@ export const usePreview = create<PreviewState>()((set, get) => {
     follow(tabId, path, text) {
       const framework = frameworkOf(path, text);
       if (!framework) return;
-      const components = componentsOf(framework, text);
+      const components = componentsOf(framework, text, path);
       update(tabId, (p) => {
         const component = components.some((c) => c.name === p.component)
           ? p.component
@@ -404,14 +476,14 @@ export const usePreview = create<PreviewState>()((set, get) => {
         tabId,
         key: PREVIEW_CHANNEL,
         kind: 'task',
-        label: 'Preview (Vite)',
+        label: planned.label ?? 'Preview (Vite)',
         cwd,
         start: () =>
           backend.startProcess(tabId, {
             program: planned.program,
             args: planned.args,
             cwd,
-            env: { BROWSER: 'none', FORCE_COLOR: '0' },
+            env: { BROWSER: 'none', FORCE_COLOR: '0', ...planned.env },
           }),
         onEntries(entries) {
           if (get().of(tabId).url) return;

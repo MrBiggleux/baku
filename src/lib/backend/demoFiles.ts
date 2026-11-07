@@ -14,6 +14,26 @@ import {
 } from './demoTestFiles';
 import { CHECKOUT_CONTROLLER_CS, ORDER_SERVICE_CS } from './demoDiagramFiles';
 
+/** A Blazor component (live preview of `.razor` files). */
+const ORDER_BADGE_RAZOR = `<span class="badge @(Paid ? "paid" : "pending")" title="Order @Number">
+    @Number · @Total.ToString("0.00") €
+    @if (!Paid)
+    {
+        <button @onclick="() => OnPay.InvokeAsync(Number)">Pay</button>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Number { get; set; } = "";
+
+    [Parameter] public decimal Total { get; set; }
+
+    [Parameter] public bool Paid { get; set; }
+
+    [Parameter] public EventCallback<string> OnPay { get; set; }
+}
+`;
+
 const PROGRAM_CS = `using Contoso.Shop.Domain.Orders;
 using Contoso.Shop.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -1286,6 +1306,7 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/Contoso.Shop.Api/appsettings.Development.json': APPSETTINGS_DEV_JSON,
     'src/Contoso.Shop.Api/Controllers/OrdersController.cs': ORDERS_CONTROLLER_CS,
     'src/Contoso.Shop.Api/Controllers/ProductsController.cs': PRODUCTS_CONTROLLER_CS,
+    'src/Contoso.Shop.Api/Components/OrderBadge.razor': ORDER_BADGE_RAZOR,
     'src/Contoso.Shop.Api/Properties/launchSettings.json': LAUNCH_SETTINGS_JSON,
     'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj': DOMAIN_CSPROJ,
     'src/Contoso.Shop.Domain/Orders/Order.cs': ORDER_CS,

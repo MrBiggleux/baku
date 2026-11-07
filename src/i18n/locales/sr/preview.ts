@@ -1,6 +1,6 @@
 import type { Messages } from '../../index';
 
-/** Live component preview (React, Angular, AngularJS). */
+/** Live component preview (React, Angular, AngularJS, Blazor). */
 export const preview: Messages['preview'] = {
   title: 'Pregled',
   group: 'Pregled',
@@ -8,8 +8,14 @@ export const preview: Messages['preview'] = {
   noWorkspace: 'Otvorite projekat da biste pregledali njegove komponente.',
   empty: 'Nema komponente za pregled',
   emptyHint:
-    'Otvorite React (.tsx, .jsx), samostalnu Angular (.component.ts) ili AngularJS (.component.js) komponentu: ovde je iscrtava lanac alata projekta, kao u aplikaciji.',
-  frameworks: { react: 'React', angular: 'Angular', angularjs: 'AngularJS', null: '' },
+    'Otvorite React (.tsx, .jsx), samostalnu Angular (.component.ts), AngularJS (.component.js) ili Blazor (.razor) komponentu: ovde je iscrtava lanac alata projekta, kao u aplikaciji.',
+  frameworks: {
+    react: 'React',
+    angular: 'Angular',
+    angularjs: 'AngularJS',
+    blazor: 'Blazor',
+    null: '',
+  },
   component: 'Komponenta',
   start: 'Prikaži',
   stop: 'Zaustavi',
@@ -25,7 +31,10 @@ export const preview: Messages['preview'] = {
   background: 'Pozadina',
   backgrounds: { light: 'Svetla', dark: 'Tamna', checker: 'Šahovnica' },
   starting: 'Pokretanje Vite-a…',
+  startingBlazor: 'Kompajliranje i pokretanje (dotnet watch)…',
   idle: '„Prikaži” iscrtava {name} Vite-om projekta. Sačuvane izmene se odmah primenjuju.',
+  idleBlazor:
+    '„Prikaži” iscrtava {name} u maloj Blazor aplikaciji koja referencira njegov projekat, pokrenutoj pomoću dotnet watch: sačuvane izmene se primenjuju vrućim ponovnim učitavanjem. EventCallback čija je vrednost "action" navodi svoje pozive.',
   frame: 'Pregled {name}',
   props: 'Svojstva (JSON)',
   live: 'Uživo',

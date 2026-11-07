@@ -1,6 +1,6 @@
 import type { Messages } from '../../index';
 
-/** Live component preview (React, Angular, AngularJS). */
+/** Live component preview (React, Angular, AngularJS, Blazor). */
 export const preview: Messages['preview'] = {
   title: 'Preview',
   group: 'Preview',
@@ -8,8 +8,14 @@ export const preview: Messages['preview'] = {
   noWorkspace: 'Open a project to preview its components.',
   empty: 'No component to preview',
   emptyHint:
-    'Open a React (.tsx, .jsx), standalone Angular (.component.ts) or AngularJS (.component.js) component: it is rendered here by the project’s toolchain, as in the application.',
-  frameworks: { react: 'React', angular: 'Angular', angularjs: 'AngularJS', null: '' },
+    'Open a React (.tsx, .jsx), standalone Angular (.component.ts), AngularJS (.component.js) or Blazor (.razor) component: it is rendered here by the project’s toolchain, as in the application.',
+  frameworks: {
+    react: 'React',
+    angular: 'Angular',
+    angularjs: 'AngularJS',
+    blazor: 'Blazor',
+    null: '',
+  },
   component: 'Component',
   start: 'Show',
   stop: 'Stop',
@@ -25,7 +31,10 @@ export const preview: Messages['preview'] = {
   background: 'Background',
   backgrounds: { light: 'Light', dark: 'Dark', checker: 'Checker' },
   starting: 'Starting Vite…',
+  startingBlazor: 'Building and starting (dotnet watch)…',
   idle: '“Show” renders {name} with the project’s Vite. Saved changes apply at once.',
+  idleBlazor:
+    '“Show” renders {name} in a small Blazor application that references its project, run by dotnet watch: saved changes apply by hot reload. An EventCallback whose value is "action" lists its calls.',
   frame: 'Preview of {name}',
   props: 'Props (JSON)',
   live: 'Live',

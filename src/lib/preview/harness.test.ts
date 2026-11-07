@@ -4,10 +4,14 @@ import {
   angularHarness,
   angularJsComponents,
   angularJsHarness,
+  BLAZOR_HARNESS,
+  blazorComponents,
+  blazorHarness,
   frameworkOf,
   importPath,
   reactComponents,
   reactHarness,
+  relativeTo,
   viteUrl,
 } from './harness';
 
@@ -116,5 +120,75 @@ export class OrderListComponent {
       '<report-list reports="props.reports" on-open="action(\'onOpen\', $locals)"></report-list>',
     );
     expect(viteUrl('  ➜  Local:   http://localhost:5174/')).toBe('http://localhost:5174/');
+  });
+});
+
+describe('Blazor', () => {
+  const card = `<div>@Title</div>
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter]
+    public decimal Price { get; set; }
+    [Parameter] public bool InStock { get; set; }
+    [Parameter] public EventCallback<string> OnBuy { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public List<string> Tags { get; set; } = [];
+    [CascadingParameter] public string? Theme { get; set; }
+    private int count;
+}`;
+
+  it('reads a .razor component and its parameters, cascading ones left out', () => {
+    expect(frameworkOf('src/Ui/Cards/ProductCard.razor', card)).toBe('blazor');
+    expect(frameworkOf('src/Ui/_Imports.razor', '@using X')).toBeNull();
+    const [component] = blazorComponents(card, 'src/Ui/Cards/ProductCard.razor');
+    expect(component.name).toBe('ProductCard');
+    expect(component.exportName).toBe('');
+    expect(component.props).toEqual({
+      Title: 'Title',
+      Price: 0,
+      InStock: false,
+      OnBuy: 'action',
+      ChildContent: 'Content',
+      Tags: [],
+    });
+    expect(blazorComponents('@namespace Shop.Ui.Cards\n<p />', 'A.razor')[0].exportName).toBe(
+      'Shop.Ui.Cards',
+    );
+  });
+
+  it('writes a host project referencing the component’s project', () => {
+    const files = blazorHarness({
+      project: 'src/Shop.Ui/Shop.Ui.csproj',
+      assemblyName: 'Shop.Ui',
+      typeName: 'Shop.Ui.Cards.ProductCard',
+      targetFramework: 'net10.0',
+    });
+    const text = (name: string) => files.find((f) => f.path.endsWith(name))!.text;
+    expect(files.every((f) => f.path.startsWith(`${BLAZOR_HARNESS}/`))).toBe(true);
+    expect(text('BakuPreview.csproj')).toContain(
+      '<ProjectReference Include="../../../src/Shop.Ui/Shop.Ui.csproj" />',
+    );
+    expect(text('BakuPreview.csproj')).toContain('<TargetFramework>net10.0</TargetFramework>');
+    // .NET 9 and later serve blazor.web.js as a static asset; shown in Baku's frame.
+    expect(text('Program.cs')).toContain('app.MapStaticAssets();');
+    expect(text('Program.cs')).toContain('SuppressXFrameOptionsHeader = true');
+    expect(text('Program.cs')).toContain('DisableWebSocketCompression = true');
+    expect(text('PreviewHost.razor')).toContain('@page "/"');
+    expect(text('Target.cs')).toContain('"Shop.Ui.Cards.ProductCard"');
+    const net8 = blazorHarness({
+      project: 'A.csproj',
+      assemblyName: 'A',
+      typeName: 'A.B',
+      targetFramework: 'net8.0',
+    });
+    expect(net8.find((f) => f.path.endsWith('Program.cs'))!.text).toContain(
+      'app.UseStaticFiles();',
+    );
+    expect(relativeTo('.baku/preview/blazor', 'A.csproj')).toBe('../../../A.csproj');
+  });
+
+  it('reads the address of ASP.NET Core as of Vite', () => {
+    expect(viteUrl('      Now listening on: http://localhost:5199')).toBe('http://localhost:5199/');
+    expect(viteUrl('  ➜  Local:   http://localhost:5173/')).toBe('http://localhost:5173/');
   });
 });

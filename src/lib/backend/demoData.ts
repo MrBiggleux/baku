@@ -169,6 +169,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'src/Contoso.Shop.Api/Controllers/CheckoutController.cs',
       'src/Contoso.Shop.Api/Controllers/OrdersController.cs',
       'src/Contoso.Shop.Api/Controllers/ProductsController.cs',
+      // Blazor component (live preview of .razor files).
+      'src/Contoso.Shop.Api/Components/OrderBadge.razor',
       'src/Contoso.Shop.Api/Properties/launchSettings.json',
       'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj',
       'src/Contoso.Shop.Domain/Orders/Order.cs',
