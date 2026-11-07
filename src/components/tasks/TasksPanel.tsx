@@ -1,6 +1,6 @@
 // Tasks panel (issue #22): the scripts of every package.json of the active tab's workspace
 // (npm, pnpm or yarn, from the lock file), grouped by package, and the custom tasks of the
-// workspace, then cargo's and CMake's commands of the Rust and C/C++ projects (ADR 0020). Run,
+// workspace, then cargo's and CMake's commands of the Rust and C/C++ projects (ADR 0021). Run,
 // stop, restart; the output goes to the task's channel of the Output panel.
 import {
   Blocks,

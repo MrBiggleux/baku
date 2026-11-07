@@ -1,0 +1,1426 @@
+{
+  "formatVersion": 1,
+  "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+  "workflows": [
+    {
+      "name": "OrderWorkflow",
+      "fullName": "Tailspin.Intranet.Workflows.OrderWorkflow",
+      "kind": "sequential",
+      "source": "code",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+      "codeFile": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.cs",
+      "rulesFile": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.rules",
+      "root": {
+        "name": "OrderWorkflow",
+        "type": "SequentialWorkflowActivity",
+        "fullType": "System.Workflow.Activities.SequentialWorkflowActivity",
+        "kind": "sequential-workflow",
+        "properties": [],
+        "children": [
+          {
+            "name": "validateOrder",
+            "type": "CodeActivity",
+            "fullType": "System.Workflow.Activities.CodeActivity",
+            "kind": "code",
+            "properties": [
+              {
+                "name": "ExecuteCode",
+                "value": "ValidateOrder",
+                "kind": "handler"
+              }
+            ],
+            "children": [],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+              "line": 63,
+              "column": 34
+            }
+          },
+          {
+            "name": "applyDiscounts",
+            "type": "PolicyActivity",
+            "fullType": "System.Workflow.Activities.PolicyActivity",
+            "kind": "policy",
+            "properties": [
+              {
+                "name": "RuleSetReference",
+                "value": "DiscountPolicy",
+                "kind": "rule-set"
+              }
+            ],
+            "children": [],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+              "line": 62,
+              "column": 35
+            }
+          },
+          {
+            "name": "checkSize",
+            "type": "IfElseActivity",
+            "fullType": "System.Workflow.Activities.IfElseActivity",
+            "kind": "if-else",
+            "properties": [],
+            "children": [
+              {
+                "name": "largeOrderBranch",
+                "type": "IfElseBranchActivity",
+                "fullType": "System.Workflow.Activities.IfElseBranchActivity",
+                "kind": "if-else-branch",
+                "properties": [
+                  {
+                    "name": "Condition",
+                    "value": "IsLargeOrder",
+                    "kind": "rule-condition"
+                  }
+                ],
+                "children": [
+                  {
+                    "name": "requestApproval",
+                    "type": "CallExternalMethodActivity",
+                    "fullType": "System.Workflow.Activities.CallExternalMethodActivity",
+                    "kind": "call-external-method",
+                    "properties": [
+                      {
+                        "name": "InterfaceType",
+                        "value": "Tailspin.Intranet.Workflows.IOrderService",
+                        "kind": "type"
+                      },
+                      {
+                        "name": "MethodName",
+                        "value": "RequestApproval",
+                        "kind": "literal"
+                      },
+                      {
+                        "name": "ParameterBindings.orderId",
+                        "value": "OrderWorkflow.OrderId",
+                        "kind": "bind"
+                      },
+                      {
+                        "name": "ParameterBindings.total",
+                        "value": "OrderWorkflow.Total",
+                        "kind": "bind"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                      "line": 55,
+                      "column": 36
+                    }
+                  },
+                  {
+                    "name": "waitForDecision",
+                    "type": "ListenActivity",
+                    "fullType": "System.Workflow.Activities.ListenActivity",
+                    "kind": "listen",
+                    "properties": [],
+                    "children": [
+                      {
+                        "name": "approvedBranch",
+                        "type": "EventDrivenActivity",
+                        "fullType": "System.Workflow.Activities.EventDrivenActivity",
+                        "kind": "event-driven",
+                        "properties": [],
+                        "children": [
+                          {
+                            "name": "handleApproved",
+                            "type": "HandleExternalEventActivity",
+                            "fullType": "System.Workflow.Activities.HandleExternalEventActivity",
+                            "kind": "handle-external-event",
+                            "properties": [
+                              {
+                                "name": "EventName",
+                                "value": "OrderApproved",
+                                "kind": "literal"
+                              },
+                              {
+                                "name": "InterfaceType",
+                                "value": "Tailspin.Intranet.Workflows.IOrderService",
+                                "kind": "type"
+                              },
+                              {
+                                "name": "Invoked",
+                                "value": "OnApproved",
+                                "kind": "handler"
+                              }
+                            ],
+                            "children": [],
+                            "location": {
+                              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                              "line": 49,
+                              "column": 35
+                            }
+                          }
+                        ],
+                        "location": {
+                          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                          "line": 52,
+                          "column": 35
+                        }
+                      },
+                      {
+                        "name": "rejectedBranch",
+                        "type": "EventDrivenActivity",
+                        "fullType": "System.Workflow.Activities.EventDrivenActivity",
+                        "kind": "event-driven",
+                        "properties": [],
+                        "children": [
+                          {
+                            "name": "handleRejected",
+                            "type": "HandleExternalEventActivity",
+                            "fullType": "System.Workflow.Activities.HandleExternalEventActivity",
+                            "kind": "handle-external-event",
+                            "properties": [
+                              {
+                                "name": "EventName",
+                                "value": "OrderRejected",
+                                "kind": "literal"
+                              },
+                              {
+                                "name": "InterfaceType",
+                                "value": "Tailspin.Intranet.Workflows.IOrderService",
+                                "kind": "type"
+                              },
+                              {
+                                "name": "Invoked",
+                                "value": "OnRejected",
+                                "kind": "handler"
+                              }
+                            ],
+                            "children": [],
+                            "location": {
+                              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                              "line": 48,
+                              "column": 35
+                            }
+                          }
+                        ],
+                        "location": {
+                          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                          "line": 51,
+                          "column": 35
+                        }
+                      },
+                      {
+                        "name": "timeoutBranch",
+                        "type": "EventDrivenActivity",
+                        "fullType": "System.Workflow.Activities.EventDrivenActivity",
+                        "kind": "event-driven",
+                        "properties": [],
+                        "children": [
+                          {
+                            "name": "approvalTimeout",
+                            "type": "DelayActivity",
+                            "fullType": "System.Workflow.Activities.DelayActivity",
+                            "kind": "delay",
+                            "properties": [
+                              {
+                                "name": "TimeoutDuration",
+                                "value": "2.00:00:00",
+                                "kind": "literal"
+                              }
+                            ],
+                            "children": [],
+                            "location": {
+                              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                              "line": 47,
+                              "column": 36
+                            }
+                          },
+                          {
+                            "name": "markTimedOut",
+                            "type": "CodeActivity",
+                            "fullType": "System.Workflow.Activities.CodeActivity",
+                            "kind": "code",
+                            "properties": [
+                              {
+                                "name": "ExecuteCode",
+                                "value": "MarkTimedOut",
+                                "kind": "handler"
+                              }
+                            ],
+                            "children": [],
+                            "location": {
+                              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                              "line": 46,
+                              "column": 33
+                            }
+                          }
+                        ],
+                        "location": {
+                          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                          "line": 50,
+                          "column": 34
+                        }
+                      }
+                    ],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                      "line": 54,
+                      "column": 36
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                  "line": 57,
+                  "column": 37
+                }
+              },
+              {
+                "name": "smallOrderBranch",
+                "type": "IfElseBranchActivity",
+                "fullType": "System.Workflow.Activities.IfElseBranchActivity",
+                "kind": "if-else-branch",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "autoApprove",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "AutoApprove",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                      "line": 53,
+                      "column": 32
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                  "line": 56,
+                  "column": 37
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+              "line": 61,
+              "column": 30
+            }
+          },
+          {
+            "name": "prepareItems",
+            "type": "WhileActivity",
+            "fullType": "System.Workflow.Activities.WhileActivity",
+            "kind": "while",
+            "properties": [
+              {
+                "name": "Condition",
+                "value": "HasPendingItems",
+                "kind": "code-condition"
+              }
+            ],
+            "children": [
+              {
+                "name": "pickNextItem",
+                "type": "CodeActivity",
+                "fullType": "System.Workflow.Activities.CodeActivity",
+                "kind": "code",
+                "properties": [
+                  {
+                    "name": "ExecuteCode",
+                    "value": "PickNextItem",
+                    "kind": "handler"
+                  }
+                ],
+                "children": [],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                  "line": 45,
+                  "column": 33
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+              "line": 60,
+              "column": 33
+            }
+          },
+          {
+            "name": "settle",
+            "type": "DelayActivity",
+            "fullType": "System.Workflow.Activities.DelayActivity",
+            "kind": "delay",
+            "properties": [
+              {
+                "name": "TimeoutDuration",
+                "value": "00:00:05",
+                "kind": "literal"
+              }
+            ],
+            "children": [],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+              "line": 59,
+              "column": 27
+            }
+          },
+          {
+            "name": "finishOrder",
+            "type": "ParallelActivity",
+            "fullType": "System.Workflow.Activities.ParallelActivity",
+            "kind": "parallel",
+            "properties": [],
+            "children": [
+              {
+                "name": "invoiceSequence",
+                "type": "SequenceActivity",
+                "fullType": "System.Workflow.Activities.SequenceActivity",
+                "kind": "sequence",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "createInvoice",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "CreateInvoice",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                      "line": 42,
+                      "column": 34
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                  "line": 44,
+                  "column": 36
+                }
+              },
+              {
+                "name": "notifySequence",
+                "type": "SequenceActivity",
+                "fullType": "System.Workflow.Activities.SequenceActivity",
+                "kind": "sequence",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "notifyCustomer",
+                    "type": "CallExternalMethodActivity",
+                    "fullType": "System.Workflow.Activities.CallExternalMethodActivity",
+                    "kind": "call-external-method",
+                    "properties": [
+                      {
+                        "name": "InterfaceType",
+                        "value": "Tailspin.Intranet.Workflows.IOrderService",
+                        "kind": "type"
+                      },
+                      {
+                        "name": "MethodName",
+                        "value": "NotifyCustomer",
+                        "kind": "literal"
+                      },
+                      {
+                        "name": "ParameterBindings.orderId",
+                        "value": "OrderWorkflow.OrderId",
+                        "kind": "bind"
+                      },
+                      {
+                        "name": "ParameterBindings.status",
+                        "value": "OrderWorkflow.Status",
+                        "kind": "bind"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                      "line": 41,
+                      "column": 35
+                    }
+                  },
+                  {
+                    "name": "auditCompleted",
+                    "type": "AuditActivity",
+                    "fullType": "Tailspin.Intranet.Workflows.AuditActivity",
+                    "kind": "custom",
+                    "properties": [
+                      {
+                        "name": "Message",
+                        "value": "Order completed",
+                        "kind": "literal"
+                      },
+                      {
+                        "name": "OrderId",
+                        "value": "OrderWorkflow.OrderId",
+                        "kind": "bind"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                      "line": 40,
+                      "column": 35
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+                  "line": 43,
+                  "column": 35
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+              "line": 58,
+              "column": 32
+            }
+          }
+        ],
+        "location": {
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.designer.cs",
+          "line": 16,
+          "column": 19
+        }
+      },
+      "fields": [
+        {
+          "name": "orderId",
+          "type": "string"
+        },
+        {
+          "name": "total",
+          "type": "decimal"
+        },
+        {
+          "name": "itemCount",
+          "type": "int"
+        },
+        {
+          "name": "discount",
+          "type": "double"
+        },
+        {
+          "name": "pendingItems",
+          "type": "int"
+        },
+        {
+          "name": "status",
+          "type": "string"
+        },
+        {
+          "name": "managerComment",
+          "type": "string"
+        }
+      ],
+      "ruleSets": [
+        {
+          "name": "DiscountPolicy",
+          "chaining": "full",
+          "rules": [
+            {
+              "name": "LargeOrderDiscount",
+              "priority": 10,
+              "active": true,
+              "reevaluation": "always",
+              "condition": "this.total >= 5000",
+              "then": ["this.discount = 0.05;"],
+              "else": []
+            },
+            {
+              "name": "BulkOrderBonus",
+              "priority": 0,
+              "active": true,
+              "reevaluation": "never",
+              "condition": "this.itemCount >= 20",
+              "then": ["this.discount = this.discount + 0.02;"],
+              "else": ["System.Console.WriteLine(\"No bulk bonus\");"]
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "name": "IsLargeOrder",
+          "expression": "this.Total > 1000"
+        }
+      ],
+      "findings": [
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "requestApproval",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "handleApproved",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "handleRejected",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "long-delay",
+          "severity": "info",
+          "activity": "approvalTimeout",
+          "detail": "2.00:00:00"
+        },
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "notifyCustomer",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "custom-activity",
+          "severity": "warning",
+          "activity": "auditCompleted",
+          "detail": "Tailspin.Intranet.Workflows.AuditActivity"
+        }
+      ],
+      "activityCount": 25,
+      "complexity": 4,
+      "recommended": "corewf",
+      "recommendedBecause": ["long-delay", "local-service"]
+    },
+    {
+      "name": "ApprovalWorkflow",
+      "fullName": "Tailspin.Intranet.Workflows.ApprovalWorkflow",
+      "kind": "state-machine",
+      "source": "code",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+      "codeFile": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.cs",
+      "root": {
+        "name": "ApprovalWorkflow",
+        "type": "StateMachineWorkflowActivity",
+        "fullType": "System.Workflow.Activities.StateMachineWorkflowActivity",
+        "kind": "state-machine-workflow",
+        "properties": [
+          {
+            "name": "CompletedStateName",
+            "value": "Completed",
+            "kind": "literal"
+          },
+          {
+            "name": "InitialStateName",
+            "value": "WaitingForReview",
+            "kind": "literal"
+          }
+        ],
+        "children": [
+          {
+            "name": "WaitingForReview",
+            "type": "StateActivity",
+            "fullType": "System.Workflow.Activities.StateActivity",
+            "kind": "state",
+            "properties": [],
+            "children": [
+              {
+                "name": "waitingInitialization",
+                "type": "StateInitializationActivity",
+                "fullType": "System.Workflow.Activities.StateInitializationActivity",
+                "kind": "state-initialization",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "requestReview",
+                    "type": "CallExternalMethodActivity",
+                    "fullType": "System.Workflow.Activities.CallExternalMethodActivity",
+                    "kind": "call-external-method",
+                    "properties": [
+                      {
+                        "name": "InterfaceType",
+                        "value": "Tailspin.Intranet.Workflows.IOrderService",
+                        "kind": "type"
+                      },
+                      {
+                        "name": "MethodName",
+                        "value": "RequestApproval",
+                        "kind": "literal"
+                      },
+                      {
+                        "name": "ParameterBindings.orderId",
+                        "value": "ApprovalWorkflow.OrderId",
+                        "kind": "bind"
+                      },
+                      {
+                        "name": "ParameterBindings.total",
+                        "value": "ApprovalWorkflow.Total",
+                        "kind": "bind"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 44,
+                      "column": 34
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                  "line": 51,
+                  "column": 42
+                }
+              },
+              {
+                "name": "onApproved",
+                "type": "EventDrivenActivity",
+                "fullType": "System.Workflow.Activities.EventDrivenActivity",
+                "kind": "event-driven",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "handleApproved",
+                    "type": "HandleExternalEventActivity",
+                    "fullType": "System.Workflow.Activities.HandleExternalEventActivity",
+                    "kind": "handle-external-event",
+                    "properties": [
+                      {
+                        "name": "EventName",
+                        "value": "OrderApproved",
+                        "kind": "literal"
+                      },
+                      {
+                        "name": "InterfaceType",
+                        "value": "Tailspin.Intranet.Workflows.IOrderService",
+                        "kind": "type"
+                      },
+                      {
+                        "name": "Invoked",
+                        "value": "OnApproved",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 43,
+                      "column": 35
+                    }
+                  },
+                  {
+                    "name": "goToApproved",
+                    "type": "SetStateActivity",
+                    "fullType": "System.Workflow.Activities.SetStateActivity",
+                    "kind": "set-state",
+                    "properties": [
+                      {
+                        "name": "TargetStateName",
+                        "value": "Approved",
+                        "kind": "literal"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 42,
+                      "column": 33
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                  "line": 50,
+                  "column": 31
+                }
+              },
+              {
+                "name": "onRejected",
+                "type": "EventDrivenActivity",
+                "fullType": "System.Workflow.Activities.EventDrivenActivity",
+                "kind": "event-driven",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "handleRejected",
+                    "type": "HandleExternalEventActivity",
+                    "fullType": "System.Workflow.Activities.HandleExternalEventActivity",
+                    "kind": "handle-external-event",
+                    "properties": [
+                      {
+                        "name": "EventName",
+                        "value": "OrderRejected",
+                        "kind": "literal"
+                      },
+                      {
+                        "name": "InterfaceType",
+                        "value": "Tailspin.Intranet.Workflows.IOrderService",
+                        "kind": "type"
+                      },
+                      {
+                        "name": "Invoked",
+                        "value": "OnRejected",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 41,
+                      "column": 35
+                    }
+                  },
+                  {
+                    "name": "goToRejected",
+                    "type": "SetStateActivity",
+                    "fullType": "System.Workflow.Activities.SetStateActivity",
+                    "kind": "set-state",
+                    "properties": [
+                      {
+                        "name": "TargetStateName",
+                        "value": "Rejected",
+                        "kind": "literal"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 40,
+                      "column": 33
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                  "line": 49,
+                  "column": 31
+                }
+              },
+              {
+                "name": "onCancelled",
+                "type": "EventDrivenActivity",
+                "fullType": "System.Workflow.Activities.EventDrivenActivity",
+                "kind": "event-driven",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "handleCancelled",
+                    "type": "HandleExternalEventActivity",
+                    "fullType": "System.Workflow.Activities.HandleExternalEventActivity",
+                    "kind": "handle-external-event",
+                    "properties": [
+                      {
+                        "name": "EventName",
+                        "value": "OrderCancelled",
+                        "kind": "literal"
+                      },
+                      {
+                        "name": "InterfaceType",
+                        "value": "Tailspin.Intranet.Workflows.IOrderService",
+                        "kind": "type"
+                      },
+                      {
+                        "name": "Invoked",
+                        "value": "OnCancelled",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 39,
+                      "column": 36
+                    }
+                  },
+                  {
+                    "name": "goToCompletedFromWaiting",
+                    "type": "SetStateActivity",
+                    "fullType": "System.Workflow.Activities.SetStateActivity",
+                    "kind": "set-state",
+                    "properties": [
+                      {
+                        "name": "TargetStateName",
+                        "value": "Completed",
+                        "kind": "literal"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 38,
+                      "column": 45
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                  "line": 48,
+                  "column": 32
+                }
+              },
+              {
+                "name": "onReminder",
+                "type": "EventDrivenActivity",
+                "fullType": "System.Workflow.Activities.EventDrivenActivity",
+                "kind": "event-driven",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "reminderDelay",
+                    "type": "DelayActivity",
+                    "fullType": "System.Workflow.Activities.DelayActivity",
+                    "kind": "delay",
+                    "properties": [
+                      {
+                        "name": "TimeoutDuration",
+                        "value": "1.00:00:00",
+                        "kind": "literal"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 37,
+                      "column": 34
+                    }
+                  },
+                  {
+                    "name": "countReminder",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "CountReminder",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 36,
+                      "column": 34
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                  "line": 47,
+                  "column": 31
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+              "line": 55,
+              "column": 37
+            }
+          },
+          {
+            "name": "Approved",
+            "type": "StateActivity",
+            "fullType": "System.Workflow.Activities.StateActivity",
+            "kind": "state",
+            "properties": [],
+            "children": [
+              {
+                "name": "approvedInitialization",
+                "type": "StateInitializationActivity",
+                "fullType": "System.Workflow.Activities.StateInitializationActivity",
+                "kind": "state-initialization",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "notifyApproved",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "PrepareNotification",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 35,
+                      "column": 35
+                    }
+                  },
+                  {
+                    "name": "goToCompletedFromApproved",
+                    "type": "SetStateActivity",
+                    "fullType": "System.Workflow.Activities.SetStateActivity",
+                    "kind": "set-state",
+                    "properties": [
+                      {
+                        "name": "TargetStateName",
+                        "value": "Completed",
+                        "kind": "literal"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 34,
+                      "column": 46
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                  "line": 46,
+                  "column": 43
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+              "line": 54,
+              "column": 29
+            }
+          },
+          {
+            "name": "Rejected",
+            "type": "StateActivity",
+            "fullType": "System.Workflow.Activities.StateActivity",
+            "kind": "state",
+            "properties": [],
+            "children": [
+              {
+                "name": "rejectedInitialization",
+                "type": "StateInitializationActivity",
+                "fullType": "System.Workflow.Activities.StateInitializationActivity",
+                "kind": "state-initialization",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "notifyRejected",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "PrepareNotification",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 33,
+                      "column": 35
+                    }
+                  },
+                  {
+                    "name": "goToCompletedFromRejected",
+                    "type": "SetStateActivity",
+                    "fullType": "System.Workflow.Activities.SetStateActivity",
+                    "kind": "set-state",
+                    "properties": [
+                      {
+                        "name": "TargetStateName",
+                        "value": "Completed",
+                        "kind": "literal"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                      "line": 32,
+                      "column": 46
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+                  "line": 45,
+                  "column": 43
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+              "line": 53,
+              "column": 29
+            }
+          },
+          {
+            "name": "Completed",
+            "type": "StateActivity",
+            "fullType": "System.Workflow.Activities.StateActivity",
+            "kind": "state",
+            "properties": [],
+            "children": [],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+              "line": 52,
+              "column": 30
+            }
+          }
+        ],
+        "location": {
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.designer.cs",
+          "line": 16,
+          "column": 19
+        }
+      },
+      "fields": [
+        {
+          "name": "orderId",
+          "type": "string"
+        },
+        {
+          "name": "total",
+          "type": "decimal"
+        },
+        {
+          "name": "outcome",
+          "type": "string"
+        },
+        {
+          "name": "reminders",
+          "type": "int"
+        }
+      ],
+      "ruleSets": [],
+      "conditions": [],
+      "findings": [
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "requestReview",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "handleApproved",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "handleRejected",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "local-service",
+          "severity": "warning",
+          "activity": "handleCancelled",
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "long-delay",
+          "severity": "info",
+          "activity": "reminderDelay",
+          "detail": "1.00:00:00"
+        }
+      ],
+      "activityCount": 25,
+      "complexity": 3,
+      "recommended": "corewf",
+      "recommendedBecause": ["state-machine", "long-delay", "local-service"]
+    },
+    {
+      "name": "ShippingWorkflow",
+      "fullName": "Tailspin.Intranet.Workflows.ShippingWorkflow",
+      "kind": "sequential",
+      "source": "xoml",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+      "codeFile": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml.cs",
+      "root": {
+        "name": "ShippingWorkflow",
+        "type": "SequentialWorkflowActivity",
+        "fullType": "System.Workflow.Activities.SequentialWorkflowActivity",
+        "kind": "sequential-workflow",
+        "properties": [],
+        "children": [
+          {
+            "name": "packItems",
+            "type": "CodeActivity",
+            "fullType": "System.Workflow.Activities.CodeActivity",
+            "kind": "code",
+            "properties": [
+              {
+                "name": "ExecuteCode",
+                "value": "PackItems",
+                "kind": "handler"
+              }
+            ],
+            "children": [],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+              "line": 2,
+              "column": 3
+            }
+          },
+          {
+            "name": "chooseCarrier",
+            "type": "IfElseActivity",
+            "fullType": "System.Workflow.Activities.IfElseActivity",
+            "kind": "if-else",
+            "properties": [],
+            "children": [
+              {
+                "name": "expressBranch",
+                "type": "IfElseBranchActivity",
+                "fullType": "System.Workflow.Activities.IfElseBranchActivity",
+                "kind": "if-else-branch",
+                "properties": [
+                  {
+                    "name": "Condition",
+                    "value": "IsExpress",
+                    "kind": "code-condition"
+                  }
+                ],
+                "children": [
+                  {
+                    "name": "bookExpress",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "BookExpress",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+                      "line": 8,
+                      "column": 5
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+                  "line": 4,
+                  "column": 4
+                }
+              },
+              {
+                "name": "standardBranch",
+                "type": "IfElseBranchActivity",
+                "fullType": "System.Workflow.Activities.IfElseBranchActivity",
+                "kind": "if-else-branch",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "bookStandard",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "BookStandard",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+                      "line": 11,
+                      "column": 5
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+                  "line": 10,
+                  "column": 4
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+              "line": 3,
+              "column": 3
+            }
+          },
+          {
+            "name": "waitForPickup",
+            "type": "WhileActivity",
+            "fullType": "System.Workflow.Activities.WhileActivity",
+            "kind": "while",
+            "properties": [
+              {
+                "name": "Condition",
+                "value": "NotPickedUp",
+                "kind": "code-condition"
+              }
+            ],
+            "children": [
+              {
+                "name": "pollCarrier",
+                "type": "SequenceActivity",
+                "fullType": "System.Workflow.Activities.SequenceActivity",
+                "kind": "sequence",
+                "properties": [],
+                "children": [
+                  {
+                    "name": "pollInterval",
+                    "type": "DelayActivity",
+                    "fullType": "System.Workflow.Activities.DelayActivity",
+                    "kind": "delay",
+                    "properties": [
+                      {
+                        "name": "TimeoutDuration",
+                        "value": "00:15:00",
+                        "kind": "literal"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+                      "line": 19,
+                      "column": 5
+                    }
+                  },
+                  {
+                    "name": "checkPickup",
+                    "type": "CodeActivity",
+                    "fullType": "System.Workflow.Activities.CodeActivity",
+                    "kind": "code",
+                    "properties": [
+                      {
+                        "name": "ExecuteCode",
+                        "value": "CheckPickup",
+                        "kind": "handler"
+                      }
+                    ],
+                    "children": [],
+                    "location": {
+                      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+                      "line": 20,
+                      "column": 5
+                    }
+                  }
+                ],
+                "location": {
+                  "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+                  "line": 18,
+                  "column": 4
+                }
+              }
+            ],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+              "line": 14,
+              "column": 3
+            }
+          },
+          {
+            "name": "auditShipped",
+            "type": "AuditActivity",
+            "fullType": "Tailspin.Intranet.Workflows.AuditActivity",
+            "kind": "custom",
+            "properties": [
+              {
+                "name": "Message",
+                "value": "Shipped",
+                "kind": "literal"
+              },
+              {
+                "name": "OrderId",
+                "value": "ShippingWorkflow.OrderId",
+                "kind": "bind"
+              }
+            ],
+            "children": [],
+            "location": {
+              "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+              "line": 23,
+              "column": 3
+            }
+          }
+        ],
+        "location": {
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml",
+          "line": 1,
+          "column": 2
+        }
+      },
+      "fields": [
+        {
+          "name": "orderId",
+          "type": "string"
+        },
+        {
+          "name": "express",
+          "type": "bool"
+        },
+        {
+          "name": "carrier",
+          "type": "string"
+        },
+        {
+          "name": "polls",
+          "type": "int"
+        },
+        {
+          "name": "pickedUp",
+          "type": "bool"
+        }
+      ],
+      "ruleSets": [],
+      "conditions": [],
+      "findings": [
+        {
+          "code": "xoml-code-beside",
+          "severity": "info"
+        },
+        {
+          "code": "long-delay",
+          "severity": "info",
+          "activity": "pollInterval",
+          "detail": "00:15:00"
+        },
+        {
+          "code": "custom-activity",
+          "severity": "warning",
+          "activity": "auditShipped",
+          "detail": "Tailspin.Intranet.Workflows.AuditActivity"
+        }
+      ],
+      "activityCount": 12,
+      "complexity": 2,
+      "recommended": "corewf",
+      "recommendedBecause": ["long-delay"]
+    }
+  ],
+  "customActivities": [
+    {
+      "fullName": "Tailspin.Intranet.Workflows.AuditActivity",
+      "baseType": "Activity",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/AuditActivity.cs",
+      "properties": [
+        {
+          "name": "Message",
+          "type": "string",
+          "dependencyProperty": true
+        },
+        {
+          "name": "OrderId",
+          "type": "string",
+          "dependencyProperty": true
+        }
+      ],
+      "overridesExecute": true
+    }
+  ],
+  "problems": [],
+  "durationMs": 240
+}

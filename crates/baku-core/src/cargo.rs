@@ -1,4 +1,4 @@
-//! Cargo workspaces (ADR 0020, milestone R1): the `Cargo.toml` files of a Baku workspace, read
+//! Cargo workspaces (ADR 0021, milestone R1): the `Cargo.toml` files of a Baku workspace, read
 //! by `cargo metadata --format-version 1 --no-deps --offline` (no network, no build script run:
 //! nothing of the project executes), their packages, targets and dependencies; and the
 //! decoding of cargo's JSON messages (`--message-format=json-diagnostic-rendered-ansi`) into

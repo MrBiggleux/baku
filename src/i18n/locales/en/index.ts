@@ -46,6 +46,7 @@ import { terminal } from './terminal';
 import { tests } from './tests';
 import { ui } from './ui';
 import { updates } from './updates';
+import { wf3 } from './wf3';
 
 export const en: Messages = {
   ai,
@@ -95,4 +96,5 @@ export const en: Messages = {
   tests,
   ui,
   updates,
+  wf3,
 };

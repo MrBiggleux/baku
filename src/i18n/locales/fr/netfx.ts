@@ -35,5 +35,9 @@ export const netfx = {
     BAKU005: 'Les références NuGet du projet n’ont pas pu être lues : restaurez la solution.',
     BAKU006:
       'Modèles T4 non transformés par la vérification de compilation (TransformOnBuild) : les fichiers générés sont compilés tels quels.',
+    BAKU007:
+      'Workflow XOML non compilé : il demande le compilateur WF du .NET Framework. Son code-beside (.xoml.cs) est compilé seul.',
+    BAKU008:
+      'Ignoré : projet Windows Workflow Foundation qui importe Workflow.Targets depuis le dossier du .NET Framework ($(MSBuildToolsPath)), que le SDK .NET ne peut pas remplacer. Générez-le avec le MSBuild de Visual Studio (Windows).',
   },
 };

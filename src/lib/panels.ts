@@ -18,6 +18,8 @@ export const PANEL_IDS = [
   'coverage',
   // Entity Framework manager (ADR 0018).
   'ef',
+  // Windows Workflow Foundation 3 migration assistant (ADR 0020): the WF3 projects.
+  'wf3',
   // Boards manager of the Arduino ecosystem (ADR 0019): the cores.
   'boards',
   // Live component preview (React, Angular, AngularJS), beside the editor.
@@ -51,7 +53,9 @@ export const isPanelId = (value: unknown): value is PanelId =>
 
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
-    left: [dockGroup('left', ['explorer', 'search', 'ef', 'boards', 'aspire', 'assemblies'])],
+    left: [
+      dockGroup('left', ['explorer', 'search', 'ef', 'wf3', 'boards', 'aspire', 'assemblies']),
+    ],
     right: [dockGroup('right', ['outline', 'pluginViews', 'ai', 'preview'])],
     bottom: [
       dockGroup('bottom', [
@@ -82,6 +86,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'coverage',
     // Shown from the palette ("Entity Framework: show the panel").
     'ef',
+    // Shown from the palette, or by a WF3 project's menu.
+    'wf3',
     // Shown from the palette ("Boards: manage the cores").
     'boards',
     // Shown from the palette ("Preview: show the component preview").

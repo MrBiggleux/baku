@@ -53,7 +53,7 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI još nije instaliran: instalirajte ga iz naslovne trake.',
   'arduino-cli-failed': 'Arduino CLI komanda „{subject}“ nije uspela.',
-  // Rust and C/C++ (ADR 0020).
+  // Rust and C/C++ (ADR 0021).
   'diagnostics-failed': 'Profilisanje nije uspelo ({subject}).',
   'native-tool-missing':
     '{subject} nije pronađen na ovom računaru: instalirajte ga iz Podešavanja › Preduslovi.',
@@ -83,6 +83,8 @@ export const errors: Messages['errors'] = {
   'ef-probe-failed': 'Entity Framework sonda nije uspela.',
   'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',
   'ef-command-failed': '{subject} nije uspelo.',
+  'wf3-reader-missing': 'Čitač WF3 tokova rada nije instaliran uz Baku ({subject}).',
+  'wf3-read-failed': 'Čitanje tokova rada projekta {subject} nije uspelo.',
   efUnsupported: {
     netfx:
       '{subject} radi na .NET Framework-u: njegov model se čita samo na Windows-u. Dijagram klasa u međuvremenu prikazuje entitete.',
@@ -152,5 +154,7 @@ export const errors: Messages['errors'] = {
     'ef-probe-failed': 'Entity Framework sonda nije uspela.',
     'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',
     'ef-command-failed': 'Entity Framework komanda nije uspela.',
+    'wf3-reader-missing': 'Čitač WF3 tokova rada nije instaliran uz Baku.',
+    'wf3-read-failed': 'Čitanje tokova rada nije uspelo.',
   },
 };

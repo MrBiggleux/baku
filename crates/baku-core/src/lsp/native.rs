@@ -1,4 +1,4 @@
-//! Rust and C/C++ servers (ADR 0020): rust-analyzer (server key `rust`) and clangd (server
+//! Rust and C/C++ servers (ADR 0021): rust-analyzer (server key `rust`) and clangd (server
 //! key `cpp`, for C and C++), both the machine's (`crate::native`): rustup installs
 //! rust-analyzer matched to the toolchain, LLVM gives clangd.
 //!

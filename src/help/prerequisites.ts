@@ -23,7 +23,7 @@ export const fr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Rust et C/C++ sont déjà détectés : leur prise en charge est prévue (ADR 0020).',
+      text: 'Rust et C/C++ sont listés à part : rust-analyzer, clangd, cargo et CMake servent aux projets [Rust et C/C++](#native).',
     },
   ],
 };
@@ -50,7 +50,7 @@ export const en: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Rust and C/C++ are already detected: their support is planned (ADR 0020).',
+      text: 'Rust and C/C++ are listed apart: rust-analyzer, clangd, cargo and CMake serve the [Rust and C/C++](#native) projects.',
     },
   ],
 };
@@ -77,7 +77,7 @@ export const sr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Rust i C/C++ se već prepoznaju: njihova podrška je planirana (ADR 0020).',
+      text: 'Rust i C/C++ su navedeni posebno: rust-analyzer, clangd, cargo i CMake služe [Rust i C/C++](#native) projektima.',
     },
   ],
 };

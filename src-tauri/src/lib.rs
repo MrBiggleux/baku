@@ -39,6 +39,7 @@ mod testing;
 mod ef;
 mod updater;
 mod watch;
+mod wf3;
 
 use tauri::{Emitter, Manager};
 use tauri_plugin_window_state::StateFlags;
@@ -352,6 +353,9 @@ pub fn run() {
             ef::ef_run,
             ef::ef_diagram_read,
             ef::ef_diagram_write,
+            wf3::wf3_read,
+            wf3::wf3_convert,
+            wf3::wf3_hosts,
             // Plugins (plugins.rs, ADR 0010, issue #53).
             plugins::plugins_list,
             plugins::plugins_install,

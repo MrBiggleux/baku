@@ -15,7 +15,7 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub struct Probe {
     /// `dotnet`, `node`, `npm`, `yarn`, `pnpm`, `git`, `docker`, `dotnet-ef`, `iis-express`, `wsl`;
-    /// Rust and C/C++ (ADR 0020): `cargo`, `cmake`, `cpp` (clang, gcc or MSVC's cl),
+    /// Rust and C/C++ (ADR 0021): `cargo`, `cmake`, `cpp` (clang, gcc or MSVC's cl),
     /// `rust-analyzer`, `clangd`.
     pub id: String,
     pub found: bool,
@@ -171,7 +171,7 @@ pub(crate) fn usual_folders() -> Vec<PathBuf> {
                         .join("bin"),
                 );
                 folders.push(dir.join("dotnet"));
-                // Rust and C/C++ (ADR 0020): LLVM's and CMake's installers.
+                // Rust and C/C++ (ADR 0021): LLVM's and CMake's installers.
                 folders.push(dir.join("LLVM").join("bin"));
                 folders.push(dir.join("CMake").join("bin"));
             }
@@ -311,7 +311,7 @@ pub fn check() -> Vec<Probe> {
                 _ => found,
             }
         }),
-        // Language servers of Rust and C/C++ (ADR 0020), found as Baku starts them.
+        // Language servers of Rust and C/C++ (ADR 0021), found as Baku starts them.
         Box::new(|_| found_at("rust-analyzer", crate::native::rust_analyzer().ok())),
         Box::new(|_| found_at("clangd", crate::native::clangd().ok())),
         Box::new(|extra| {

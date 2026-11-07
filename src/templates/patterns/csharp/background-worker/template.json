@@ -14,6 +14,65 @@
     "sr": "Hostovani servis koji radi po tajmeru ili obrađuje red koji puni aplikacija."
   },
   "keywords": "background hosted service worker timer queue channel ihostedservice",
+  "guide": {
+    "intent": {
+      "en": "Runs work outside the HTTP request: a recurring background job on a timer, or slow tasks queued by the application and processed one by one by a hosted service.",
+      "fr": "Exécute du travail hors de la requête HTTP : un job de fond récurrent sur une minuterie, ou des tâches lentes mises en file par l’application et traitées une à une par un service hébergé.",
+      "sr": "Izvršava posao van HTTP zahteva: periodični pozadinski posao po tajmeru ili spore zadatke koje aplikacija stavlja u red, a hostovani servis ih obrađuje jedan po jedan."
+    },
+    "useWhen": [
+      {
+        "en": "A cleanup, sync or report job must run every few minutes while the app runs",
+        "fr": "Un job de nettoyage, de synchronisation ou de rapport doit tourner toutes les quelques minutes tant que l’application tourne",
+        "sr": "Posao čišćenja, sinhronizacije ili izveštaja mora da se pokreće svakih nekoliko minuta dok aplikacija radi"
+      },
+      {
+        "en": "A request should answer fast and leave slow work (emails, notifications, exports) to the background",
+        "fr": "Une requête doit répondre vite et laisser le travail lent (e-mails, notifications, exports) en tâche de fond",
+        "sr": "Zahtev treba brzo da odgovori, a spor posao (mejlovi, obaveštenja, izvozi) da ostavi za pozadinu"
+      },
+      {
+        "en": "Work items must be processed in order, with back-pressure when too many pile up",
+        "fr": "Les éléments de travail doivent être traités dans l’ordre, avec une contre-pression quand ils s’accumulent",
+        "sr": "Stavke posla moraju da se obrađuju redom, uz kontrolu pritiska kada ih se previše nagomila"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "The work must survive a restart or run on several servers: use a durable queue or a job scheduler (Hangfire, Quartz.NET, a message broker)",
+        "fr": "Le travail doit survivre à un redémarrage ou tourner sur plusieurs serveurs : prenez une file durable ou un planificateur (Hangfire, Quartz.NET, un broker de messages)",
+        "sr": "Posao mora da preživi restart ili da radi na više servera: koristite trajni red ili planer poslova (Hangfire, Quartz.NET, message broker)"
+      },
+      {
+        "en": "The task is short and the caller needs its result: just await it in the request",
+        "fr": "La tâche est courte et l’appelant attend son résultat : faites simplement un await dans la requête",
+        "sr": "Zadatak je kratak i pozivaocu treba rezultat: samo ga sačekajte (await) u zahtevu"
+      }
+    ],
+    "example": {
+      "en": "Purge expired sessions every 5 minutes with a timer worker (PeriodicTimer, errors logged), or enqueue \"send the invoice email\" from an order endpoint into the bounded Channel queue the worker drains.",
+      "fr": "Purger les sessions expirées toutes les 5 minutes avec un worker sur minuterie (PeriodicTimer, erreurs journalisées), ou mettre « envoyer la facture par e-mail » en file depuis l’endpoint de commande, dans la file Channel bornée que le worker vide.",
+      "sr": "Brisanje isteklih sesija svakih 5 minuta radnikom po tajmeru (PeriodicTimer, greške se loguju), ili stavljanje „pošalji fakturu mejlom“ iz endpointa porudžbine u ograničeni Channel red koji radnik prazni."
+    },
+    "pitfalls": [
+      {
+        "en": "Injecting a scoped service (a DbContext) into the worker: create a scope with IServiceScopeFactory for each run",
+        "fr": "Injecter un service scoped (un DbContext) dans le worker : créez un scope avec IServiceScopeFactory à chaque exécution",
+        "sr": "Ubacivanje scoped servisa (DbContext) u radnika: napravite scope preko IServiceScopeFactory za svako pokretanje"
+      },
+      {
+        "en": "Ignoring the stopping token, which blocks a clean shutdown",
+        "fr": "Ignorer le jeton d’arrêt, ce qui empêche un arrêt propre",
+        "sr": "Ignorisanje tokena za zaustavljanje, što sprečava uredno gašenje"
+      },
+      {
+        "en": "Forgetting that the in-memory queue loses its items when the process stops",
+        "fr": "Oublier que la file en mémoire perd ses éléments quand le processus s’arrête",
+        "sr": "Zaboravljanje da red u memoriji gubi stavke kada se proces zaustavi"
+      }
+    ],
+    "related": ["csharp.options", "csharp.command", "csharp.observer"]
+  },
   "diagram": "classDiagram\n  class BackgroundService {\n    <<abstract>>\n  }\n  BackgroundService <|-- {{name}}Worker\n{{#if mode == \"queue\"}}\n  class I{{name}}Queue {\n    <<interface>>\n    +EnqueueAsync(work) ValueTask\n    +DequeueAsync() ValueTask\n  }\n  I{{name}}Queue <|.. {{name}}Queue\n  {{name}}Worker --> I{{name}}Queue : reads\n{{/if}}",
   "parameters": [
     {

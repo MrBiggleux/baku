@@ -24,7 +24,7 @@ export interface TabTasks {
   root: string | null;
   packages: readonly PackageTasks[];
   custom: readonly CustomTask[];
-  /** Cargo workspaces and CMake projects (ADR 0020). */
+  /** Cargo workspaces and CMake projects (ADR 0021). */
   native: readonly NativeGroup[];
   /** `Cargo.toml` files that could not be read (no cargo on the machine). */
   nativeError: unknown;

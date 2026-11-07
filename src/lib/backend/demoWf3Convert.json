@@ -1,0 +1,203 @@
+{
+  "formatVersion": 1,
+  "target": "csharp",
+  "project": {
+    "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/Tailspin.Intranet.Workflows.Modern.csproj",
+    "text": "<Project Sdk=\"Microsoft.NET.Sdk\">\n\n  <!-- Workflows converted from Windows Workflow Foundation 3 by Baku: plain C#, no workflow engine. -->\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n    <Nullable>enable</Nullable>\n    <ImplicitUsings>enable</ImplicitUsings>\n    <RootNamespace>Tailspin.Intranet.Workflows.Modern</RootNamespace>\n  </PropertyGroup>\n\n</Project>\n"
+  },
+  "files": [
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.cs",
+      "text": "// Converted from OrderWorkflow.cs by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>\n/// Sequential workflow of an order, written by the workflow designer (code only, no XOML):\n/// validates the order, applies the discount policy (OrderWorkflow.rules), asks a manager\n/// for large orders and waits for the answer (or a timeout), picks the items one by one,\n/// then invoices and notifies the customer in parallel.\n/// </summary>\npublic sealed partial class OrderWorkflow\n{\n    // TODO(wf3): Start it with `new OrderWorkflow(orderService, events) { OrderId = …, Total = …, ItemCount =\n    //   … }.RunAsync()` where the host called `WorkflowRuntime.CreateWorkflow(typeof(OrderWorkflow),\n    //   parameters)` (the entries of its dictionary are these properties); RunAsync ending is the\n    //   WorkflowCompleted event, an exception is WorkflowTerminated.\n    private readonly IOrderService orderService;\n    private readonly OrderWorkflowEvents events;\n\n    // Parameters of the workflow (CreateWorkflow's dictionary sets the public properties).\n    private string orderId;\n    private decimal total;\n    private int itemCount;\n\n    // State used by the rules and the conditions.\n    private double discount;\n    private int pendingItems;\n    private string status = \"Received\";\n    private string managerComment;\n\n    // TODO(wf3): IOrderService was a local service of WF3 (added to its ExternalDataExchangeService): pass the\n    //   host's implementation here.\n    public OrderWorkflow(IOrderService orderService, OrderWorkflowEvents events)\n    {\n        this.orderService = orderService;\n        this.events = events;\n    }\n\n    public string OrderId\n    {\n        get { return orderId; }\n        set { orderId = value; }\n    }\n\n    public decimal Total\n    {\n        get { return total; }\n        set { total = value; }\n    }\n\n    public int ItemCount\n    {\n        get { return itemCount; }\n        set { itemCount = value; }\n    }\n\n    public double Discount\n    {\n        get { return discount; }\n    }\n\n    public string Status\n    {\n        get { return status; }\n    }\n\n    /// <summary>Runs the workflow until it completes (it was <c>WorkflowInstance.Start</c>).</summary>\n    public async Task RunAsync(CancellationToken cancellationToken = default)\n    {\n        ValidateOrder();\n        DiscountPolicy();\n        // checkSize (IfElse)\n        if (IsLargeOrder())\n        {\n            orderService.RequestApproval(OrderId, Total);\n            // TODO(wf3): WF3 could unload OrderWorkflow to its persistence store while it waited here; this code\n            //   keeps it in memory only. If the wait must survive a restart, save the workflow's fields and\n            //   resume from them (instances already persisted by WF3 cannot move: let the old host finish\n            //   them).\n            // waitForDecision (Listen): the branch whose first event comes first runs, the others are cancelled.\n            using (var waitForDecisionCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))\n            {\n                var approvedBranchEvent = events.OrderApprovedAsync(waitForDecisionCancellation.Token);\n                var rejectedBranchEvent = events.OrderRejectedAsync(waitForDecisionCancellation.Token);\n                // TODO(wf3): approvalTimeout waits 2 days: this process must stay up all that time. For long waits, a\n                //   scheduler (or the CoreWF target) fits better.\n                var timeoutBranchEvent = Task.Delay(TimeSpan.FromDays(2), waitForDecisionCancellation.Token);\n                var waitForDecisionFirst = await Task.WhenAny(approvedBranchEvent, rejectedBranchEvent, timeoutBranchEvent);\n                waitForDecisionCancellation.Cancel();\n                if (waitForDecisionFirst == approvedBranchEvent)\n                {\n                    OnApproved(await approvedBranchEvent);\n                }\n                else if (waitForDecisionFirst == rejectedBranchEvent)\n                {\n                    OnRejected(await rejectedBranchEvent);\n                }\n                else\n                {\n                    await timeoutBranchEvent;\n                    MarkTimedOut();\n                }\n            }\n        }\n        else\n        {\n            AutoApprove();\n        }\n        // prepareItems (While)\n        while (HasPendingItems())\n        {\n            PickNextItem();\n        }\n        await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);\n        // finishOrder (Parallel): its branches run together; WF3 ran them on one thread, switching at their waits.\n        Task InvoiceSequenceAsync()\n        {\n            CreateInvoice();\n            return Task.CompletedTask;\n        }\n\n        async Task NotifySequenceAsync()\n        {\n            orderService.NotifyCustomer(OrderId, Status);\n            await AuditCompletedAsync(\"Order completed\", OrderId, cancellationToken);\n        }\n\n        await Task.WhenAll(InvoiceSequenceAsync(), NotifySequenceAsync());\n    }\n\n    private void ValidateOrder()\n    {\n        if (string.IsNullOrEmpty(orderId))\n            throw new InvalidOperationException(\"An order needs an identifier.\");\n        if (itemCount <= 0)\n            throw new InvalidOperationException(\"An order needs at least one item.\");\n        pendingItems = itemCount;\n    }\n\n    private void AutoApprove()\n    {\n        status = \"Approved\";\n    }\n\n    private void OnApproved(OrderEventArgs e)\n    {\n        status = \"Approved\";\n        managerComment = ((OrderEventArgs)e).Comment;\n    }\n\n    private void OnRejected(OrderEventArgs e)\n    {\n        status = \"Rejected\";\n        managerComment = ((OrderEventArgs)e).Comment;\n    }\n\n    private void MarkTimedOut()\n    {\n        status = \"Approval timed out\";\n    }\n\n    private bool HasPendingItems()\n    {\n        return status == \"Approved\" && pendingItems > 0;\n    }\n\n    private void PickNextItem()\n    {\n        pendingItems--;\n    }\n\n    private void CreateInvoice()\n    {\n        decimal amount = total * (decimal)(1 - discount);\n        Console.WriteLine(\"Invoice for {0}: {1:C} ({2})\", orderId, amount, managerComment ?? \"no comment\");\n    }\n\n    /// <summary>The custom activity <c>auditCompleted</c> (AuditActivity).</summary>\n    private Task AuditCompletedAsync(string message, string orderId, CancellationToken cancellationToken)\n    {\n        // TODO(wf3): Write here what the custom activity AuditActivity did: WF3 ran its Execute method (copied\n        //   below); its properties are the parameters.\n        // Trace.WriteLine(string.Format(\"[{0:u}] {1}: {2}\", DateTime.UtcNow, OrderId, Message), \"Audit\");\n        // return ActivityExecutionStatus.Closed;\n        return Task.CompletedTask;\n    }\n}\n",
+      "kind": "workflow",
+      "workflow": "Tailspin.Intranet.Workflows.OrderWorkflow",
+      "source": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.cs"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.Rules.cs",
+      "text": "// Converted from OrderWorkflow.rules by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>The rules of OrderWorkflow.rules: declarative conditions and rule sets (<c>Policy</c>) as methods.</summary>\npartial class OrderWorkflow\n{\n    /// <summary>Condition <c>IsLargeOrder</c>.</summary>\n    private bool IsLargeOrder() => this.Total > 1000;\n\n    /// <summary>\n    /// Rule set <c>DiscountPolicy</c> (chaining: full): its rules by priority, highest first (WF3\n    /// ran rules of the same priority by name).\n    /// </summary>\n    private void DiscountPolicy()\n    {\n        // LargeOrderDiscount (priority 10)\n        if (this.total >= 5000)\n        {\n            this.discount = 0.05;\n        }\n\n        // BulkOrderBonus (priority 0)\n        if (this.itemCount >= 20)\n        {\n            this.discount = this.discount + 0.02;\n        }\n        else\n        {\n            System.Console.WriteLine(\"No bulk bonus\");\n        }\n    }\n}\n",
+      "kind": "rules",
+      "workflow": "Tailspin.Intranet.Workflows.OrderWorkflow",
+      "source": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderWorkflow.rules"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.Events.cs",
+      "text": "// Converted from OrderWorkflow.cs by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>\n/// The events <see cref=\"OrderWorkflow\"/> waits for, raised by its local services (IOrderService): the\n/// host raises them on the object given to the instance, the workflow awaits them.\n/// </summary>\npublic sealed class OrderWorkflowEvents\n{\n    // TODO(wf3): The host must route the events of IOrderService here: where WF3's\n    //   ExternalDataExchangeService delivered OrderApproved to the instance (e.InstanceId), call\n    //   RaiseOrderApproved on the OrderWorkflowEvents given to that instance, and likewise for the\n    //   other events.\n    private readonly WorkflowEvent<OrderEventArgs> orderApproved = new();\n    private readonly WorkflowEvent<OrderEventArgs> orderRejected = new();\n\n    /// <summary>Waits for <c>IOrderService.OrderApproved</c>.</summary>\n    public Task<OrderEventArgs> OrderApprovedAsync(CancellationToken cancellationToken = default) => orderApproved.WaitAsync(cancellationToken);\n\n    /// <summary>Raises <c>IOrderService.OrderApproved</c> for this workflow instance.</summary>\n    public void RaiseOrderApproved(OrderEventArgs args) => orderApproved.Raise(args);\n\n    /// <summary>Waits for <c>IOrderService.OrderRejected</c>.</summary>\n    public Task<OrderEventArgs> OrderRejectedAsync(CancellationToken cancellationToken = default) => orderRejected.WaitAsync(cancellationToken);\n\n    /// <summary>Raises <c>IOrderService.OrderRejected</c> for this workflow instance.</summary>\n    public void RaiseOrderRejected(OrderEventArgs args) => orderRejected.Raise(args);\n}\n",
+      "kind": "events",
+      "workflow": "Tailspin.Intranet.Workflows.OrderWorkflow"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.cs",
+      "text": "// Converted from ApprovalWorkflow.cs by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>The states of <see cref=\"ApprovalWorkflow\"/> (its <c>StateActivity</c>s).</summary>\npublic enum ApprovalWorkflowState\n{\n    WaitingForReview,\n    Approved,\n    Rejected,\n    Completed,\n}\n\n/// <summary>\n/// State machine of a manager's review (code only): waits in WaitingForReview for an\n/// approval, a rejection or a cancellation, sends a reminder every day, and ends in\n/// Completed. Driven by the local service IOrderService.\n/// </summary>\npublic sealed partial class ApprovalWorkflow\n{\n    // TODO(wf3): Start it with `new ApprovalWorkflow(orderService, events) { OrderId = …, Total = …\n    //   }.RunAsync()` where the host called\n    //   `WorkflowRuntime.CreateWorkflow(typeof(ApprovalWorkflow), parameters)` (the entries of its\n    //   dictionary are these properties); RunAsync ending is the WorkflowCompleted event, an\n    //   exception is WorkflowTerminated.\n    // TODO(wf3): A state machine waits for events, often for days: WF3 kept ApprovalWorkflow in its\n    //   persistence store between them. Save State and the fields when RunAsync waits, and set them\n    //   back before calling RunAsync again to resume (instances already persisted by WF3 cannot\n    //   move: let the old host finish them).\n    private readonly IOrderService orderService;\n    private readonly ApprovalWorkflowEvents events;\n\n    private string orderId;\n    private decimal total;\n    private string outcome = \"Pending\";\n    private int reminders;\n\n    // TODO(wf3): IOrderService was a local service of WF3 (added to its ExternalDataExchangeService): pass the\n    //   host's implementation here.\n    public ApprovalWorkflow(IOrderService orderService, ApprovalWorkflowEvents events)\n    {\n        this.orderService = orderService;\n        this.events = events;\n    }\n\n    /// <summary>The current state: set it to resume an instance saved while it waited.</summary>\n    public ApprovalWorkflowState State { get; set; } = ApprovalWorkflowState.WaitingForReview;\n\n    public string OrderId\n    {\n        get { return orderId; }\n        set { orderId = value; }\n    }\n\n    public decimal Total\n    {\n        get { return total; }\n        set { total = value; }\n    }\n\n    public string Outcome\n    {\n        get { return outcome; }\n    }\n\n    /// <summary>Runs the workflow until it completes (it was <c>WorkflowInstance.Start</c>).</summary>\n    public async Task RunAsync(CancellationToken cancellationToken = default)\n    {\n        // The state whose initialization ran last: it runs again only when the workflow enters a state.\n        ApprovalWorkflowState? entered = null;\n        while (State != ApprovalWorkflowState.Completed)\n        {\n            var entering = State != entered;\n            entered = State;\n            switch (State)\n            {\n                case ApprovalWorkflowState.WaitingForReview:\n                    if (entering)\n                    {\n                        // waitingInitialization (StateInitialization)\n                        orderService.RequestApproval(OrderId, Total);\n                    }\n                    // onApproved, onRejected, onCancelled, onReminder (EventDriven): the branch whose first event comes first\n                    // runs, the others are cancelled.\n                    using (var waitingForReviewCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))\n                    {\n                        var onApprovedEvent = events.OrderApprovedAsync(waitingForReviewCancellation.Token);\n                        var onRejectedEvent = events.OrderRejectedAsync(waitingForReviewCancellation.Token);\n                        var onCancelledEvent = events.OrderCancelledAsync(waitingForReviewCancellation.Token);\n                        // TODO(wf3): reminderDelay waits 1 day: this process must stay up all that time. For long waits, a\n                        //   scheduler (or the CoreWF target) fits better.\n                        var onReminderEvent = Task.Delay(TimeSpan.FromDays(1), waitingForReviewCancellation.Token);\n                        var waitingForReviewFirst = await Task.WhenAny(onApprovedEvent, onRejectedEvent, onCancelledEvent, onReminderEvent);\n                        waitingForReviewCancellation.Cancel();\n                        if (waitingForReviewFirst == onApprovedEvent)\n                        {\n                            OnApproved(await onApprovedEvent);\n                            State = ApprovalWorkflowState.Approved;\n                        }\n                        else if (waitingForReviewFirst == onRejectedEvent)\n                        {\n                            OnRejected(await onRejectedEvent);\n                            State = ApprovalWorkflowState.Rejected;\n                        }\n                        else if (waitingForReviewFirst == onCancelledEvent)\n                        {\n                            await onCancelledEvent;\n                            OnCancelled();\n                            State = ApprovalWorkflowState.Completed;\n                        }\n                        else\n                        {\n                            await onReminderEvent;\n                            CountReminder();\n                        }\n                    }\n                    break;\n                case ApprovalWorkflowState.Approved:\n                    if (entering)\n                    {\n                        // approvedInitialization (StateInitialization)\n                        PrepareNotification();\n                        State = ApprovalWorkflowState.Completed;\n                    }\n                    break;\n                case ApprovalWorkflowState.Rejected:\n                    if (entering)\n                    {\n                        // rejectedInitialization (StateInitialization)\n                        PrepareNotification();\n                        State = ApprovalWorkflowState.Completed;\n                    }\n                    break;\n            }\n        }\n    }\n\n    private void OnApproved(OrderEventArgs e)\n    {\n        outcome = \"Approved: \" + ((OrderEventArgs)e).Comment;\n    }\n\n    private void OnRejected(OrderEventArgs e)\n    {\n        outcome = \"Rejected: \" + ((OrderEventArgs)e).Comment;\n    }\n\n    private void OnCancelled()\n    {\n        outcome = \"Cancelled by the customer\";\n    }\n\n    private void CountReminder()\n    {\n        reminders++;\n        Console.WriteLine(\"Reminder {0} for order {1}\", reminders, orderId);\n    }\n\n    private void PrepareNotification()\n    {\n        Console.WriteLine(\"Order {0}: {1}\", orderId, outcome);\n    }\n}\n",
+      "kind": "workflow",
+      "workflow": "Tailspin.Intranet.Workflows.ApprovalWorkflow",
+      "source": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ApprovalWorkflow.cs"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.Events.cs",
+      "text": "// Converted from ApprovalWorkflow.cs by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>\n/// The events <see cref=\"ApprovalWorkflow\"/> waits for, raised by its local services (IOrderService): the\n/// host raises them on the object given to the instance, the workflow awaits them.\n/// </summary>\npublic sealed class ApprovalWorkflowEvents\n{\n    // TODO(wf3): The host must route the events of IOrderService here: where WF3's\n    //   ExternalDataExchangeService delivered OrderApproved to the instance (e.InstanceId), call\n    //   RaiseOrderApproved on the ApprovalWorkflowEvents given to that instance, and likewise for\n    //   the other events.\n    private readonly WorkflowEvent<OrderEventArgs> orderApproved = new();\n    private readonly WorkflowEvent<OrderEventArgs> orderRejected = new();\n    private readonly WorkflowEvent<OrderEventArgs> orderCancelled = new();\n\n    /// <summary>Waits for <c>IOrderService.OrderApproved</c>.</summary>\n    public Task<OrderEventArgs> OrderApprovedAsync(CancellationToken cancellationToken = default) => orderApproved.WaitAsync(cancellationToken);\n\n    /// <summary>Raises <c>IOrderService.OrderApproved</c> for this workflow instance.</summary>\n    public void RaiseOrderApproved(OrderEventArgs args) => orderApproved.Raise(args);\n\n    /// <summary>Waits for <c>IOrderService.OrderRejected</c>.</summary>\n    public Task<OrderEventArgs> OrderRejectedAsync(CancellationToken cancellationToken = default) => orderRejected.WaitAsync(cancellationToken);\n\n    /// <summary>Raises <c>IOrderService.OrderRejected</c> for this workflow instance.</summary>\n    public void RaiseOrderRejected(OrderEventArgs args) => orderRejected.Raise(args);\n\n    /// <summary>Waits for <c>IOrderService.OrderCancelled</c>.</summary>\n    public Task<OrderEventArgs> OrderCancelledAsync(CancellationToken cancellationToken = default) => orderCancelled.WaitAsync(cancellationToken);\n\n    /// <summary>Raises <c>IOrderService.OrderCancelled</c> for this workflow instance.</summary>\n    public void RaiseOrderCancelled(OrderEventArgs args) => orderCancelled.Raise(args);\n}\n",
+      "kind": "events",
+      "workflow": "Tailspin.Intranet.Workflows.ApprovalWorkflow"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/IOrderService.cs",
+      "text": "// Converted from IOrderService.cs by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>\n/// Local service between the host and the workflows: the workflows call its methods\n/// (CallExternalMethodActivity) and wait for its events (HandleExternalEventActivity).\n/// </summary>\npublic interface IOrderService\n{\n    /// <summary>A manager approved the order.</summary>\n    event EventHandler<OrderEventArgs> OrderApproved;\n\n    /// <summary>A manager rejected the order.</summary>\n    event EventHandler<OrderEventArgs> OrderRejected;\n\n    /// <summary>The customer cancelled the order.</summary>\n    event EventHandler<OrderEventArgs> OrderCancelled;\n\n    /// <summary>Tells the customer where their order stands.</summary>\n    void NotifyCustomer(string orderId, string status);\n\n    /// <summary>Asks a manager to review the order.</summary>\n    void RequestApproval(string orderId, decimal total);\n}\n",
+      "kind": "support",
+      "source": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/IOrderService.cs"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderEventArgs.cs",
+      "text": "// Converted from OrderEventArgs.cs by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>\n/// Data of the local service's events. Serializable: the runtime queues it for the workflow\n/// instance, which may be persisted (unloaded) when the event arrives.\n/// </summary>\npublic class OrderEventArgs : EventArgs\n{\n    // TODO(wf3): OrderEventArgs derived from ExternalDataEventArgs (WF3): it now derives from EventArgs and\n    //   keeps only InstanceId, the workflow instance the event is for; the host uses it to raise the\n    //   event on that instance's events object.\n    /// <summary>The workflow instance the event is for (it was <c>ExternalDataEventArgs.InstanceId</c>).</summary>\n    public Guid InstanceId { get; }\n\n    private readonly string orderId;\n    private readonly string comment;\n\n    public OrderEventArgs(Guid instanceId, string orderId, string comment)\n    {\n        InstanceId = instanceId;\n        this.orderId = orderId;\n        this.comment = comment;\n    }\n\n    public string OrderId\n    {\n        get { return orderId; }\n    }\n\n    public string Comment\n    {\n        get { return comment; }\n    }\n}\n",
+      "kind": "support",
+      "source": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/OrderEventArgs.cs"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/WorkflowEvent.cs",
+      "text": "// Converted by Baku (Windows Workflow Foundation 3 → C#): replaces HandleExternalEventActivity.\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>\n/// An event a converted workflow waits for (it was a <c>HandleExternalEventActivity</c>): the host\n/// calls <see cref=\"Raise\"/>, the workflow awaits <see cref=\"WaitAsync\"/>. An event raised while\n/// nobody waits is kept for the next wait (WF3 refused it when no activity was listening).\n/// </summary>\n/// <typeparam name=\"T\">The event's arguments.</typeparam>\npublic sealed class WorkflowEvent<T>\n{\n    private readonly object gate = new();\n    private readonly List<TaskCompletionSource<T>> waiting = [];\n    private readonly Queue<T> pending = new();\n\n    /// <summary>Waits for the next event, or takes one raised before.</summary>\n    public async Task<T> WaitAsync(CancellationToken cancellationToken = default)\n    {\n        TaskCompletionSource<T> source;\n        lock (gate)\n        {\n            if (pending.TryDequeue(out var raised))\n                return raised;\n            source = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);\n            waiting.Add(source);\n        }\n        using (cancellationToken.Register(() =>\n        {\n            lock (gate)\n                waiting.Remove(source);\n            source.TrySetCanceled(cancellationToken);\n        }))\n        {\n            return await source.Task.ConfigureAwait(false);\n        }\n    }\n\n    /// <summary>Raises the event: ends the current waits, or keeps it for the next one.</summary>\n    public void Raise(T args)\n    {\n        TaskCompletionSource<T>[] sources;\n        lock (gate)\n        {\n            if (waiting.Count == 0)\n            {\n                pending.Enqueue(args);\n                return;\n            }\n            sources = [.. waiting];\n            waiting.Clear();\n        }\n        foreach (var source in sources)\n            source.TrySetResult(args);\n    }\n}\n",
+      "kind": "support"
+    },
+    {
+      "path": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ShippingWorkflow.cs",
+      "text": "// Converted from ShippingWorkflow.xoml by Baku (Windows Workflow Foundation 3 → C#).\n\nnamespace Tailspin.Intranet.Workflows.Modern;\n\n/// <summary>\n/// Code-beside of ShippingWorkflow.xoml: the members and handlers the XOML binds to. The\n/// activities themselves (and their fields) are declared by the XOML, compiled by the WF\n/// compiler into the other half of this partial class.\n/// </summary>\npublic sealed partial class ShippingWorkflow\n{\n    // TODO(wf3): Start it with `new ShippingWorkflow { OrderId = …, Express = … }.RunAsync()` where the host\n    //   called `WorkflowRuntime.CreateWorkflow(typeof(ShippingWorkflow), parameters)` (the entries\n    //   of its dictionary are these properties); RunAsync ending is the WorkflowCompleted event, an\n    //   exception is WorkflowTerminated.\n    private string orderId;\n    private bool express;\n    private string carrier;\n    private int polls;\n    private bool pickedUp;\n\n    public string OrderId\n    {\n        get { return orderId; }\n        set { orderId = value; }\n    }\n\n    public bool Express\n    {\n        get { return express; }\n        set { express = value; }\n    }\n\n    public string Carrier\n    {\n        get { return carrier; }\n    }\n\n    /// <summary>Runs the workflow until it completes (it was <c>WorkflowInstance.Start</c>).</summary>\n    public async Task RunAsync(CancellationToken cancellationToken = default)\n    {\n        PackItems();\n        // chooseCarrier (IfElse)\n        if (IsExpress())\n        {\n            BookExpress();\n        }\n        else\n        {\n            BookStandard();\n        }\n        // waitForPickup (While)\n        while (NotPickedUp())\n        {\n            // TODO(wf3): pollInterval waits 15 minutes: this process must stay up all that time. For long waits, a\n            //   scheduler (or the CoreWF target) fits better.\n            // TODO(wf3): WF3 could unload ShippingWorkflow to its persistence store while it waited here; this code\n            //   keeps it in memory only. If the wait must survive a restart, save the workflow's fields and\n            //   resume from them (instances already persisted by WF3 cannot move: let the old host finish\n            //   them).\n            await Task.Delay(TimeSpan.FromMinutes(15), cancellationToken);\n            CheckPickup();\n        }\n        await AuditShippedAsync(\"Shipped\", OrderId, cancellationToken);\n    }\n\n    private void PackItems()\n    {\n        Console.WriteLine(\"Packing order {0}\", orderId);\n    }\n\n    private bool IsExpress()\n    {\n        return express;\n    }\n\n    private void BookExpress()\n    {\n        carrier = \"Express\";\n    }\n\n    private void BookStandard()\n    {\n        carrier = \"Standard\";\n    }\n\n    private bool NotPickedUp()\n    {\n        return !pickedUp;\n    }\n\n    private void CheckPickup()\n    {\n        polls++;\n        pickedUp = polls >= 3;\n    }\n\n    /// <summary>The custom activity <c>auditShipped</c> (AuditActivity).</summary>\n    private Task AuditShippedAsync(string message, string orderId, CancellationToken cancellationToken)\n    {\n        // TODO(wf3): Write here what the custom activity AuditActivity did: WF3 ran its Execute method (copied\n        //   below); its properties are the parameters.\n        // Trace.WriteLine(string.Format(\"[{0:u}] {1}: {2}\", DateTime.UtcNow, OrderId, Message), \"Audit\");\n        // return ActivityExecutionStatus.Closed;\n        return Task.CompletedTask;\n    }\n}\n",
+      "kind": "workflow",
+      "workflow": "Tailspin.Intranet.Workflows.ShippingWorkflow",
+      "source": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/ShippingWorkflow.xoml"
+    }
+  ],
+  "workflows": [
+    {
+      "fullName": "Tailspin.Intranet.Workflows.OrderWorkflow",
+      "generatedName": "Tailspin.Intranet.Workflows.Modern.OrderWorkflow",
+      "files": [
+        "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.cs",
+        "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.Rules.cs",
+        "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.Events.cs"
+      ],
+      "todos": [
+        {
+          "code": "host",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.cs",
+          "line": 13,
+          "detail": "Tailspin.Intranet.Workflows.OrderWorkflow"
+        },
+        {
+          "code": "local-service",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.cs",
+          "line": 31,
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "persistence",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.cs",
+          "line": 76,
+          "activity": "handleApproved",
+          "detail": "OrderApproved"
+        },
+        {
+          "code": "long-delay",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.cs",
+          "line": 85,
+          "activity": "approvalTimeout",
+          "detail": "2.00:00:00"
+        },
+        {
+          "code": "custom-activity",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.cs",
+          "line": 181,
+          "activity": "auditCompleted",
+          "detail": "Tailspin.Intranet.Workflows.AuditActivity"
+        },
+        {
+          "code": "local-service",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderWorkflow.Events.cs",
+          "line": 11,
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "local-service",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/OrderEventArgs.cs",
+          "line": 11,
+          "detail": "Tailspin.Intranet.Workflows.OrderEventArgs"
+        }
+      ]
+    },
+    {
+      "fullName": "Tailspin.Intranet.Workflows.ApprovalWorkflow",
+      "generatedName": "Tailspin.Intranet.Workflows.Modern.ApprovalWorkflow",
+      "files": [
+        "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.cs",
+        "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.Events.cs"
+      ],
+      "todos": [
+        {
+          "code": "host",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.cs",
+          "line": 21,
+          "detail": "Tailspin.Intranet.Workflows.ApprovalWorkflow"
+        },
+        {
+          "code": "persistence",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.cs",
+          "line": 26,
+          "detail": "State"
+        },
+        {
+          "code": "local-service",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.cs",
+          "line": 38,
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        },
+        {
+          "code": "long-delay",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.cs",
+          "line": 90,
+          "activity": "reminderDelay",
+          "detail": "1.00:00:00"
+        },
+        {
+          "code": "local-service",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ApprovalWorkflow.Events.cs",
+          "line": 11,
+          "detail": "Tailspin.Intranet.Workflows.IOrderService"
+        }
+      ]
+    },
+    {
+      "fullName": "Tailspin.Intranet.Workflows.ShippingWorkflow",
+      "generatedName": "Tailspin.Intranet.Workflows.Modern.ShippingWorkflow",
+      "files": [
+        "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ShippingWorkflow.cs"
+      ],
+      "todos": [
+        {
+          "code": "host",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ShippingWorkflow.cs",
+          "line": 12,
+          "detail": "Tailspin.Intranet.Workflows.ShippingWorkflow"
+        },
+        {
+          "code": "long-delay",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ShippingWorkflow.cs",
+          "line": 55,
+          "activity": "pollInterval",
+          "detail": "00:15:00"
+        },
+        {
+          "code": "persistence",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ShippingWorkflow.cs",
+          "line": 57,
+          "activity": "pollInterval",
+          "detail": "00:15:00"
+        },
+        {
+          "code": "custom-activity",
+          "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows.Modern/ShippingWorkflow.cs",
+          "line": 101,
+          "activity": "auditShipped",
+          "detail": "Tailspin.Intranet.Workflows.AuditActivity"
+        }
+      ]
+    }
+  ],
+  "durationMs": 650
+}

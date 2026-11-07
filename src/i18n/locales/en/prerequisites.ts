@@ -25,7 +25,7 @@ export const prerequisites: Messages['prerequisites'] = {
   toolLater: 'downloaded on first use ({size})',
   planned: 'Rust and C/C++',
   plannedHint:
-    'Cargo and CMake projects in the Tasks panel, the machine’s rust-analyzer and clangd for the editor (ADR 0020). Debugging (CodeLLDB) comes next.',
+    'Cargo and CMake projects in the Tasks panel, the machine’s rust-analyzer and clangd for the editor (ADR 0021). Debugging (CodeLLDB) comes next.',
   purpose: {
     dotnet: 'Build, run and debug .NET projects; C# scratches, Entity Framework, templates',
     node: 'JavaScript and TypeScript projects (Angular, React, AngularJS), web language servers',

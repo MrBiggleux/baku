@@ -15,6 +15,7 @@ export const dock = {
     assemblies: 'Assemblys',
     profiler: 'Profileur',
     aspire: 'Aspire',
+    wf3: 'Workflows WF3',
     boards: 'Cartes',
     coverage: 'Couverture',
     variables: 'Variables',

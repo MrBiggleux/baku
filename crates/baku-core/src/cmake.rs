@@ -1,4 +1,4 @@
-//! CMake projects (ADR 0020, milestone C1): the top-level `CMakeLists.txt` files of a Baku
+//! CMake projects (ADR 0021, milestone C1): the top-level `CMakeLists.txt` files of a Baku
 //! workspace (those with a `project()` call) and their presets (`CMakePresets.json` and the
 //! user's `CMakeUserPresets.json`, `include`s followed), which the Tasks panel turns into
 //! configure, build and test commands. Without presets, Baku configures into `build/` with

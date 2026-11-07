@@ -14,6 +14,65 @@
     "sr": "Komponente komuniciraju preko posrednika umesto međusobno."
   },
   "keywords": "mediator colleague component coordination",
+  "guide": {
+    "intent": {
+      "en": "Centralises how a group of components react to each other: each one only tells the mediator what happened, and the mediator decides who must update, so the components stay independent.",
+      "fr": "Centralise la façon dont un groupe de composants réagit les uns aux autres : chacun signale seulement au médiateur ce qui s’est passé, et le médiateur décide qui doit se mettre à jour.",
+      "sr": "Centralizuje način na koji grupa komponenti reaguje jedna na drugu: svaka samo javlja posredniku šta se desilo, a posrednik odlučuje ko treba da se ažurira, pa komponente ostaju nezavisne."
+    },
+    "useWhen": [
+      {
+        "en": "Panels, controls or widgets of a screen depend on each other (enable a button, refresh a total)",
+        "fr": "Les panneaux, contrôles ou widgets d’un écran dépendent les uns des autres (activer un bouton, recalculer un total)",
+        "sr": "Paneli, kontrole ili vidžeti jednog ekrana zavise jedni od drugih (omogućiti dugme, osvežiti ukupan iznos)"
+      },
+      {
+        "en": "Classes reference each other in all directions and each change ripples everywhere",
+        "fr": "Des classes se référencent dans tous les sens et chaque modification se propage partout",
+        "sr": "Klase upućuju jedna na drugu u svim pravcima i svaka izmena se širi svuda"
+      },
+      {
+        "en": "A workflow coordinates several services (cart, payment, shipping) and its rules belong in one place",
+        "fr": "Un workflow coordonne plusieurs services (panier, paiement, livraison) et ses règles doivent être au même endroit",
+        "sr": "Tok rada koordiniše više servisa (korpa, plaćanje, isporuka) i njegova pravila treba da budu na jednom mestu"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Dispatching requests to handlers in a web API: use the CQRS handler template (or MediatR), not this UI-style mediator",
+        "fr": "Envoyer des requêtes à des handlers dans une API web : utilisez le modèle de handler CQRS (ou MediatR), pas ce médiateur façon interface",
+        "sr": "Prosleđivanje zahteva rukovaocima u veb API-ju: koristite šablon CQRS rukovaoca (ili MediatR), a ne ovog posrednika za korisnički interfejs"
+      },
+      {
+        "en": "Only two objects talk, or one source just notifies listeners: a direct call or an event (Observer) is enough",
+        "fr": "Seuls deux objets dialoguent, ou une source prévient simplement des abonnés : un appel direct ou un événement (Observateur) suffit",
+        "sr": "Komuniciraju samo dva objekta ili jedan izvor samo obaveštava slušaoce: dovoljan je direktan poziv ili događaj (Posmatrač)"
+      }
+    ],
+    "example": {
+      "en": "A checkout page where changing the cart must refresh the payment panel and vice versa. Baku generates `CheckoutMediator`, which receives CartPanel and PaymentPanel, sets itself as their mediator and routes each `Notify(sender, eventName)` to the right reaction.",
+      "fr": "Une page de commande où modifier le panier doit rafraîchir le panneau de paiement, et inversement. Baku génère `CheckoutMediator`, qui reçoit CartPanel et PaymentPanel, se déclare comme leur médiateur et oriente chaque `Notify(sender, eventName)` vers la bonne réaction.",
+      "sr": "Stranica za naplatu na kojoj izmena korpe mora da osveži panel za plaćanje i obrnuto. Baku generiše `CheckoutMediator`, koji prima CartPanel i PaymentPanel, postavlja sebe kao njihovog posrednika i usmerava svaki `Notify(sender, eventName)` na pravu reakciju."
+    },
+    "pitfalls": [
+      {
+        "en": "Letting the mediator grow into a god object full of business logic: keep it to coordination",
+        "fr": "Laisser le médiateur devenir un objet fourre-tout chargé de logique métier : limitez-le à la coordination",
+        "sr": "Dozvoliti da posrednik preraste u „božanski objekat“ pun poslovne logike: neka se bavi samo koordinacijom"
+      },
+      {
+        "en": "Components that still call each other directly, bypassing the mediator",
+        "fr": "Des composants qui s’appellent encore directement, en contournant le médiateur",
+        "sr": "Komponente koje i dalje direktno pozivaju jedna drugu, zaobilazeći posrednika"
+      },
+      {
+        "en": "Magic strings for event names: use `nameof` or constants so that a rename does not break the routing",
+        "fr": "Des chaînes magiques pour les noms d’événements : utilisez `nameof` ou des constantes pour qu’un renommage ne casse pas le routage",
+        "sr": "„Magični“ stringovi za nazive događaja: koristite `nameof` ili konstante da preimenovanje ne pokvari usmeravanje"
+      }
+    ],
+    "related": ["csharp.observer", "csharp.facade", "csharp.cqrs-handler", "csharp.command"]
+  },
   "diagram": "classDiagram\n  class I{{name}}Mediator {\n    <<interface>>\n    +Notify(object sender, string ev) void\n  }\n  I{{name}}Mediator <|.. {{name}}Mediator\n{{#each components}}\n  {{name}}Mediator --> {{this}}\n  {{this}} --> I{{name}}Mediator\n{{/each}}",
   "parameters": [
     {

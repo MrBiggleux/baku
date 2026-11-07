@@ -16,6 +16,7 @@ export const dock: Messages['dock'] = {
     assemblies: 'Sklopovi',
     profiler: 'Profiler',
     aspire: 'Aspire',
+    wf3: 'WF3 tokovi rada',
     boards: 'Ploče',
     coverage: 'Pokrivenost',
     variables: 'Promenljive',

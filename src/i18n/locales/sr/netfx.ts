@@ -37,5 +37,9 @@ export const netfx: Messages['netfx'] = {
     BAKU005: 'NuGet reference projekta nisu mogle da se pročitaju: vratite (restore) rešenje.',
     BAKU006:
       'T4 šabloni se ne transformišu pri proveri kompajliranja (TransformOnBuild): generisani fajlovi se kompajliraju takvi kakvi su.',
+    BAKU007:
+      'XOML tok rada nije kompajliran: traži WF kompajler .NET Frameworka. Njegov code-beside (.xoml.cs) se kompajlira sam.',
+    BAKU008:
+      'Preskočeno: Windows Workflow Foundation projekat koji uvozi Workflow.Targets iz fascikle .NET Frameworka ($(MSBuildToolsPath)), koju .NET SDK ne može da zameni. Izgradite ga MSBuild-om Visual Studija (Windows).',
   },
 };

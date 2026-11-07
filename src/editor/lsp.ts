@@ -116,7 +116,7 @@ const SERVERS: Record<
   html: { completion: ['.', ':', '<', '"', '=', '/'], signature: ['('], retrigger: [] },
   css: { completion: ['/', '-', ':'], signature: [], retrigger: [] },
   json: { completion: ['"', ':'], signature: [], retrigger: [] },
-  // Rust and C/C++ (ADR 0020): rust-analyzer's and clangd's `initialize` answers.
+  // Rust and C/C++ (ADR 0021): rust-analyzer's and clangd's `initialize` answers.
   rust: { completion: [':', '.', "'", '('], signature: ['(', ',', '<'], retrigger: [')'] },
   cpp: {
     completion: ['.', '<', '>', ':', '"', '/', '*'],
@@ -141,7 +141,7 @@ const SERVER_OF: Record<string, string> = {
   less: 'css',
   json: 'json',
   jsonc: 'json',
-  // Rust and C/C++ (ADR 0020); Arduino sketches stay out (their preprocessing is arduino-cli's).
+  // Rust and C/C++ (ADR 0021); Arduino sketches stay out (their preprocessing is arduino-cli's).
   rust: 'rust',
   c: 'cpp',
   cpp: 'cpp',

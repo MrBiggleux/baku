@@ -9,6 +9,7 @@ import type { AiBackend } from '../ai/backend';
 import { addDemoSimulation } from './demoProcess';
 // Before this file's own `git diff` simulation: the review's `--merge-base` diff (issue #64).
 import { specReviewStep } from './demoSpecReview';
+import { advisorStep } from './demoPatternAdvisor';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -87,6 +88,9 @@ function stepFor(request: AiRequest): Step {
   // A spec coverage review (issue #64) has its own script.
   const review = specReviewStep(request);
   if (review) return review;
+  // The pattern advisor of "New from pattern" (issue #97) too.
+  const advisor = advisorStep(request);
+  if (advisor) return advisor;
   const system = request.system ?? '';
   const shop = system.includes('Contoso.Shop');
   const tools = (request.tools ?? []).length > 0;

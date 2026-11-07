@@ -14,6 +14,70 @@
     "sr": "Zamenljivi algoritmi iza jednog interfejsa, birani u toku izvršavanja po ključu preko razrešivača."
   },
   "keywords": "strategy policy algorithm resolver dependency injection",
+  "guide": {
+    "intent": {
+      "en": "Puts interchangeable ways of doing the same job behind one interface, so the right one is chosen at run time (by key, setting or user choice) instead of a growing `if`/`switch`.",
+      "fr": "Place des façons interchangeables de faire le même travail derrière une interface, pour choisir la bonne à l’exécution (par clé, réglage ou choix de l’utilisateur) au lieu d’un `if`/`switch` qui grossit.",
+      "sr": "Stavlja zamenljive načine obavljanja istog posla iza jednog interfejsa, pa se pravi bira u toku izvršavanja (po ključu, podešavanju ili izboru korisnika) umesto `if`/`switch` koji stalno raste."
+    },
+    "useWhen": [
+      {
+        "en": "Several payment providers, shipping carriers or export formats do the same job differently",
+        "fr": "Plusieurs moyens de paiement, transporteurs ou formats d’export font le même travail différemment",
+        "sr": "Više provajdera plaćanja, prevoznika ili formata izvoza obavlja isti posao na različite načine"
+      },
+      {
+        "en": "The implementation is picked from a key in the request, the configuration or the tenant",
+        "fr": "L’implémentation se choisit selon une clé de la requête, la configuration ou le tenant",
+        "sr": "Implementacija se bira po ključu iz zahteva, konfiguracije ili tenant-a"
+      },
+      {
+        "en": "Pricing, discount, tax or retry policies vary and new ones get added over time",
+        "fr": "Des règles de prix, de remise, de taxe ou de retry varient et de nouvelles s’ajoutent avec le temps",
+        "sr": "Politike cena, popusta, poreza ili ponovnih pokušaja se razlikuju, a vremenom se dodaju nove"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Only one implementation, or two that never change: a plain method or an `if` is enough",
+        "fr": "Une seule implémentation, ou deux qui ne changent jamais : une méthode ou un `if` suffit",
+        "sr": "Samo jedna implementacija, ili dve koje se nikad ne menjaju: dovoljna je obična metoda ili `if`"
+      },
+      {
+        "en": "The behaviour changes with the object’s own status: use State",
+        "fr": "Le comportement change avec le statut de l’objet lui-même : utilisez État",
+        "sr": "Ponašanje se menja sa statusom samog objekta: koristite Stanje"
+      },
+      {
+        "en": "Just a different value per environment: use options (`IOptions<T>`)",
+        "fr": "Seulement une valeur différente par environnement : utilisez des options (`IOptions<T>`)",
+        "sr": "Samo drugačija vrednost po okruženju: koristite opcije (`IOptions<T>`)"
+      }
+    ],
+    "example": {
+      "en": "Checkout pays by card, PayPal or bank transfer. Baku generates `IPaymentStrategy` with a `Key`, one class per provider (keys like `card`), a `PaymentStrategyResolver` that finds one by key, case-insensitively, and the `AddScoped` registrations.",
+      "fr": "Le paiement se fait par carte, PayPal ou virement. Baku génère `IPaymentStrategy` avec une `Key`, une classe par moyen (clés comme `card`), un `PaymentStrategyResolver` qui en trouve une par clé, sans tenir compte de la casse, et les enregistrements `AddScoped`.",
+      "sr": "Plaćanje karticom, PayPal-om ili bankovnim prenosom. Baku generiše `IPaymentStrategy` sa `Key`, klasu po načinu plaćanja (ključevi poput `card`), `PaymentStrategyResolver` koji je nalazi po ključu bez obzira na velika i mala slova i `AddScoped` registracije."
+    },
+    "pitfalls": [
+      {
+        "en": "Two strategies with the same key: the resolver throws when it is built",
+        "fr": "Deux stratégies avec la même clé : le résolveur lève une exception à sa construction",
+        "sr": "Dve strategije sa istim ključem: razrešivač baca izuzetak pri konstrukciji"
+      },
+      {
+        "en": "Forgetting to register a new strategy in the container, so `Resolve` throws `KeyNotFoundException`",
+        "fr": "Oublier d’enregistrer une nouvelle stratégie dans le conteneur : `Resolve` lève alors `KeyNotFoundException`",
+        "sr": "Zaboraviti registraciju nove strategije u kontejneru, pa `Resolve` baca `KeyNotFoundException`"
+      },
+      {
+        "en": "Strategies that differ only by a value: pass the value instead of adding classes",
+        "fr": "Des stratégies qui ne diffèrent que par une valeur : passez la valeur plutôt que d’ajouter des classes",
+        "sr": "Strategije koje se razlikuju samo po jednoj vrednosti: prosledite vrednost umesto da dodajete klase"
+      }
+    ],
+    "related": ["csharp.factory-method", "csharp.state", "csharp.template-method", "csharp.options"]
+  },
   "diagram": "classDiagram\n  class I{{name}}Strategy {\n    <<interface>>\n    +string Key\n    +ExecuteAsync(CancellationToken token) Task\n  }\n  class {{name}}StrategyResolver {\n    +Resolve(string key) I{{name}}Strategy\n  }\n  {{name}}StrategyResolver o-- I{{name}}Strategy\n{{#each strategies}}\n  I{{name}}Strategy <|.. {{this}}{{name}}Strategy\n{{/each}}",
   "parameters": [
     {

@@ -211,7 +211,12 @@ export type RetargetNote =
   /** Nullable enabled on a framework without the nullable attributes. */
   | { kind: 'nullable' }
   /** `packages.config`: the entries follow, the packages whose assets change are flagged. */
-  | { kind: 'packagesConfig' };
+  | { kind: 'packagesConfig' }
+  /**
+   * Windows Workflow Foundation 3 (ADR 0020) on .NET Framework 4.x: `System.Workflow.*` is still
+   * there but obsolete (compiler warnings only); a later step converts the workflows.
+   */
+  | { kind: 'wf3' };
 
 export interface RetargetRow {
   path: string;
@@ -305,6 +310,14 @@ function notesOf(project: FrameworksFacts['projects'][number], next: string[]): 
       notes.push({ kind: 'nullable' });
   }
   if (project.packagesConfig) notes.push({ kind: 'packagesConfig' });
+  if (
+    project.workflow &&
+    next.some((f) => {
+      const parsed = parseFramework(f);
+      return parsed.family === 'netfx' && parsed.version >= 4;
+    })
+  )
+    notes.push({ kind: 'wf3' });
   return notes;
 }
 

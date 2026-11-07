@@ -342,7 +342,7 @@ impl Processes {
 /// Decoder of a profile of the kit (build profiles first, then the log formats), raw text
 /// otherwise; ANSI sequences are removed before parsing and their colours kept.
 ///
-/// `cargo` is Baku's own (ADR 0020): its standard output carries cargo's JSON messages
+/// `cargo` is Baku's own (ADR 0021): its standard output carries cargo's JSON messages
 /// (`--message-format=json-diagnostic-rendered-ansi`), shown as rustc renders them, with the
 /// primary location of each diagnostic (`crate::cargo`); its standard error (cargo's own
 /// `Compiling…`, `error: could not compile…`) is read with the kit's `gcc` profile.

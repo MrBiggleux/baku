@@ -8,16 +8,17 @@ reaches every app. Baku keeps its own prompts, tools and panel (issue #58).
 
 ## What it does
 
-| Feature          | Where                                             | Sent                                                                                    |
-| ---------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Chat             | **AI assistant** panel (right, closed by default) | The message, the context chips the user kept, the conversation so far                   |
-| Explain          | Panel, palette “AI: explain the selection”        | The chips (current file, selection) and the instruction                                 |
-| Fix a diagnostic | Panel, palette                                    | The chips, among them the diagnostics of the file (Error List and language server)      |
-| Write tests      | Panel, palette                                    | The chips; the model reads existing tests with its tools                                |
-| Commit message   | Panel, palette                                    | `git diff --cached` (else `git diff`) of the workspace, redacted, within the budget     |
-| Tools            | Called by the model during a turn, shown as cards | Their results: numbered lines of a file, search matches, places, diagnostics, summaries |
-| Plugin documents | **+** menu and `@` (Confluence page, Jira issue)  | The Markdown of the document the user picked (only that one), redacted, in the budget   |
-| Spec coverage    | **Coverage** button of the panel                  | The spec documents in chunks, the branch diff, then the evidence tools' results         |
+| Feature          | Where                                             | Sent                                                                                     |
+| ---------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Chat             | **AI assistant** panel (right, closed by default) | The message, the context chips the user kept, the conversation so far                    |
+| Explain          | Panel, palette “AI: explain the selection”        | The chips (current file, selection) and the instruction                                  |
+| Fix a diagnostic | Panel, palette                                    | The chips, among them the diagnostics of the file (Error List and language server)       |
+| Write tests      | Panel, palette                                    | The chips; the model reads existing tests with its tools                                 |
+| Commit message   | Panel, palette                                    | `git diff --cached` (else `git diff`) of the workspace, redacted, within the budget      |
+| Tools            | Called by the model during a turn, shown as cards | Their results: numbered lines of a file, search matches, places, diagnostics, summaries  |
+| Plugin documents | **+** menu and `@` (Confluence page, Jira issue)  | The Markdown of the document the user picked (only that one), redacted, in the budget    |
+| Spec coverage    | **Coverage** button of the panel                  | The spec documents in chunks, the branch diff, then the evidence tools' results          |
+| Pattern advisor  | "What do you want to do?" of New from pattern…    | The need, the catalogue of the language (guides, parameters), the project facts; no code |
 
 - **Context chips, always visible and removable**: the active editor offers its file, its
   selection and its diagnostics (setting “Editor context”); `@` adds a file (fuzzy search), the

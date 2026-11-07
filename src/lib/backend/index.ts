@@ -9,6 +9,9 @@ import type {
   ProbeRequest,
   ProbeResult,
 } from '../ef/types';
+import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
+import type { Wf3HostsRequest, Wf3HostsResult } from '../wf3/host';
+import type { Wf3ReadResult } from '../wf3/types';
 import type {
   NpmAdvisory,
   NpmSearchHit,
@@ -479,7 +482,7 @@ export interface Backend {
     language: DecompileLanguage,
     member?: { token: number; name: string },
   ): Promise<string>;
-  /** Cargo workspaces and CMake projects of a workspace (ADR 0020). */
+  /** Cargo workspaces and CMake projects of a workspace (ADR 0021). */
   nativeProjects(root: string): Promise<NativeProjects>;
   /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */
   readCustomTasks(root: string): Promise<CustomTask[]>;
@@ -557,6 +560,13 @@ export interface Backend {
   /** Diagram positions of a context (`.baku/ef/<Context>.diagram.json`), `null` before any. */
   efDiagramRead(root: string, context: string): Promise<EfDiagramPositions | null>;
   efDiagramWrite(root: string, positions: EfDiagramPositions): Promise<void>;
+  /* WF3 migration assistant (ADR 0020, `src-tauri/src/wf3.rs`). */
+  /** The workflows of a WF3 project (absolute path), read statically by `Baku.Wf3`. */
+  wf3Read(project: string): Promise<Wf3ReadResult>;
+  /** Converts workflows (WF-M2): the files to write; nothing is written by the engine. */
+  wf3Convert(request: Wf3ConvertRequest): Promise<Wf3Conversion>;
+  /** The WF3 host code of the projects of a solution (WF-M4), for the migration report. */
+  wf3Hosts(request: Wf3HostsRequest): Promise<Wf3HostsResult>;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
   /**
    * Opens a document in the server of its language for a main tab; the server is started on

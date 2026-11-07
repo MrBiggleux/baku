@@ -1,4 +1,4 @@
-// Help topic "Rust and C/C++" (ADR 0020): rust-analyzer and clangd of the machine, the cargo and CMake tasks, their diagnostics in the Error List. In the three languages (same blocks, checked by help.test.ts), used by fr.ts, en.ts and sr.ts.
+// Help topic "Rust and C/C++" (ADR 0021): rust-analyzer and clangd of the machine, the cargo and CMake tasks, their diagnostics in the Error List. In the three languages (same blocks, checked by help.test.ts), used by fr.ts, en.ts and sr.ts.
 import type { HelpTopicContent } from './types';
 
 export const fr: HelpTopicContent = {

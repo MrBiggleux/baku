@@ -27,6 +27,7 @@ import { fr as legacy } from './legacy';
 import { fr as preview } from './preview';
 import { fr as prerequisites } from './prerequisites';
 import { fr as whitespace } from './whitespace';
+import { fr as wf3 } from './wf3';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -982,6 +983,7 @@ export const fr: HelpContent = {
             'Les vues Razor ne sont pas compilées (comme dans une génération Visual Studio par défaut) ; les modèles T4 et le code EDMX ne sont pas régénérés (les fichiers enregistrés dans le dépôt sont compilés). Un projet qui transforme ses modèles à la génération (`TransformOnBuild`) reçoit une note dans la liste d’erreurs (`BAKU006`).',
             'Ignorés, avec une note dans la liste d’erreurs : les projets de base de données SQL Server (SSDT, `.sqlproj`) et les projets C++, qui demandent Visual Studio.',
             'WPF et Windows Forms demandent le SDK .NET de Microsoft : celui de certaines distributions Linux (recompilé depuis les sources) n’a pas la prise en charge du bureau Windows, et ces projets sont ignorés avec un avertissement qui le dit. Sous macOS, c’est toujours le SDK de Microsoft (installateur, `dotnet-install`, Homebrew).',
+            'Les projets Windows Workflow Foundation 3 sont compilés, mais pas leurs workflows XOML (note `BAKU007`) : voir [Windows Workflow Foundation 3](#wf3).',
           ],
         },
         { type: 'h', text: 'Choisir' },
@@ -1189,6 +1191,7 @@ export const fr: HelpContent = {
     },
     coverage,
     ef,
+    wf3,
     boards,
     native,
     t4,

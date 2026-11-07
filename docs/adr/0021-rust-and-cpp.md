@@ -1,4 +1,4 @@
-# 0020. Rust and C/C++ projects
+# 0021. Rust and C/C++ projects
 
 - Status: **accepted** (2026-11-07, asked by the author), amended the same day by what the first
   implementation found (see "Amendments" below); R1 and C1 started

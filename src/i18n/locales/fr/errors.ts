@@ -56,7 +56,7 @@ export const errors = {
   'arduino-cli-missing':
     'Arduino CLI n’est pas encore installé : installez-le depuis la barre de titre.',
   'arduino-cli-failed': 'La commande Arduino CLI « {subject} » a échoué.',
-  // Rust and C/C++ (ADR 0020).
+  // Rust and C/C++ (ADR 0021).
   'diagnostics-failed': 'Le profilage a échoué ({subject}).',
   'native-tool-missing':
     '{subject} est introuvable sur cette machine : installez-le depuis Réglages › Prérequis.',
@@ -84,6 +84,8 @@ export const errors = {
   'ef-probe-failed': 'La sonde Entity Framework a échoué.',
   'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',
   'ef-command-failed': '{subject} a échoué.',
+  'wf3-reader-missing': 'Le lecteur de workflows WF3 n’est pas installé avec Baku ({subject}).',
+  'wf3-read-failed': 'La lecture des workflows de {subject} a échoué.',
   /** Raisons d’un modèle illisible ici (`ef-unsupported`, détail codé). */
   efUnsupported: {
     netfx:
@@ -162,5 +164,7 @@ export const errors = {
     'ef-probe-failed': 'La sonde Entity Framework a échoué.',
     'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',
     'ef-command-failed': 'La commande Entity Framework a échoué.',
+    'wf3-reader-missing': 'Le lecteur de workflows WF3 n’est pas installé avec Baku.',
+    'wf3-read-failed': 'La lecture des workflows a échoué.',
   },
 };

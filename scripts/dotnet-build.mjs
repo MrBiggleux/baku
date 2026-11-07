@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost), the Entity Framework probe
-// (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`) and the C# scratch host with its compiler
-// (dotnet/Baku.Scratch and Baku.Scratch.Compiler, into `scratch/`) and the diagnostics host
-// (dotnet/Baku.DiagnosticsHost, ADR 0012, into `diagnostics/`) into the application
+// (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`), the C# scratch host with its compiler
+// (dotnet/Baku.Scratch and Baku.Scratch.Compiler, into `scratch/`), the diagnostics host
+// (dotnet/Baku.DiagnosticsHost, ADR 0012, into `diagnostics/`) and the WF3 reader
+// (dotnet/Baku.Wf3, ADR 0020, into `wf3/`) into the application
 // resources (src-tauri/resources/dotnet, not tracked by git), framework-dependent: Tauri
 // bundles it with Baku, and `tauri dev` finds it there. Without a .NET SDK, warns and goes on:
 // Baku works without the host (no MSBuild evaluation in the explorer). Tauri runs it before
@@ -46,6 +47,8 @@ const scratchSource = 'dotnet/Baku.Scratch';
 const scratch = `${output}/scratch/Baku.Scratch.Compiler.dll`;
 const diagnosticsSource = 'dotnet/Baku.DiagnosticsHost';
 const diagnostics = `${output}/diagnostics/Baku.DiagnosticsHost.dll`;
+const wf3Source = 'dotnet/Baku.Wf3';
+const wf3 = `${output}/wf3/Baku.Wf3.dll`;
 if (
   process.argv.includes('--if-missing') &&
   existsSync(dll) &&
@@ -56,8 +59,10 @@ if (
   statSync(diagnostics).mtimeMs >= newestSource(diagnosticsSource) &&
   statSync(scratch).mtimeMs >=
     Math.max(newestSource(scratchSource), newestSource(`${scratchSource}.Compiler`)) &&
+  existsSync(wf3) &&
   statSync(dll).mtimeMs >= Math.max(newestSource(source), newestSource(`${source}.NuGet`)) &&
-  statSync(probe).mtimeMs >= newestSource(probeSource)
+  statSync(probe).mtimeMs >= newestSource(probeSource) &&
+  statSync(wf3).mtimeMs >= newestSource(wf3Source)
 )
   process.exit(0);
 
@@ -124,3 +129,6 @@ if (native.length) {
   console.error(`✖ Native TraceEvent binaries in the diagnostics host: ${native.join(', ')}`);
   process.exit(1);
 }
+// The WF3 reader brings Roslyn: in its own folder, so that its assemblies never meet the host's.
+const wf3Reader = publishTo(wf3Source, `${output}/wf3`);
+if (wf3Reader.status !== 0) process.exit(wf3Reader.status ?? 1);

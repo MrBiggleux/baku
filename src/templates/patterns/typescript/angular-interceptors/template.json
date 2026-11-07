@@ -15,6 +15,65 @@
     "sr": "Presretači u utvrđenom redosledu (funkcije od Angular 15, klase pre toga), sa dobavljačima za registraciju."
   },
   "keywords": "angular http interceptor chain provideHttpClient withInterceptors auth logging retry",
+  "guide": {
+    "intent": {
+      "en": "Handles cross-cutting HTTP concerns (auth token, logging, retry, errors) once for every request, in a fixed order, instead of in each service.",
+      "fr": "Traite une fois pour toutes les requêtes, dans un ordre fixe, les aspects HTTP transverses (jeton d’authentification, logs, retry, erreurs) au lieu de les répéter dans chaque service.",
+      "sr": "Rešava zajedničke HTTP brige (auth token, logovanje, ponovni pokušaj, greške) jednom za sve zahteve, u utvrđenom redosledu, umesto u svakom servisu."
+    },
+    "useWhen": [
+      {
+        "en": "Add an auth header or bearer token to every API call",
+        "fr": "Ajouter un en-tête d’authentification ou un bearer token à chaque appel d’API",
+        "sr": "Dodati auth zaglavlje ili bearer token svakom API pozivu"
+      },
+      {
+        "en": "Log, time or retry requests, or show a global loading spinner",
+        "fr": "Journaliser, chronométrer ou relancer les requêtes, ou afficher un indicateur de chargement global",
+        "sr": "Logovati, meriti ili ponavljati zahteve, ili prikazati globalni indikator učitavanja"
+      },
+      {
+        "en": "Handle 401 and server errors in one place (redirect to login, show a toast)",
+        "fr": "Gérer les 401 et les erreurs serveur à un seul endroit (redirection vers la connexion, toast)",
+        "sr": "Obraditi 401 i greške servera na jednom mestu (preusmeravanje na prijavu, toast poruka)"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Only one call needs the behaviour: put it in that service",
+        "fr": "Un seul appel a besoin du comportement : mettez-le dans ce service",
+        "sr": "Samo jednom pozivu treba to ponašanje: stavite ga u taj servis"
+      },
+      {
+        "en": "The logic depends on business data rather than on the HTTP request",
+        "fr": "La logique dépend de données métier plutôt que de la requête HTTP",
+        "sr": "Logika zavisi od poslovnih podataka, a ne od HTTP zahteva"
+      }
+    ],
+    "example": {
+      "en": "An app calling an orders API: the generated `Auth`, `Logging` and `Retry` interceptors run in that order, and `provideHttp()` registers them with `withInterceptors` (`HTTP_INTERCEPTOR_PROVIDERS` before Angular 15).",
+      "fr": "Une application qui appelle une API de commandes : les intercepteurs générés `Auth`, `Logging` et `Retry` s’exécutent dans cet ordre, et `provideHttp()` les enregistre avec `withInterceptors` (`HTTP_INTERCEPTOR_PROVIDERS` avant Angular 15).",
+      "sr": "Aplikacija koja poziva API porudžbina: generisani presretači `Auth`, `Logging` i `Retry` izvršavaju se tim redom, a `provideHttp()` ih registruje sa `withInterceptors` (`HTTP_INTERCEPTOR_PROVIDERS` pre Angular 15)."
+    },
+    "pitfalls": [
+      {
+        "en": "Getting the order wrong: requests go through the list in order, responses come back in reverse",
+        "fr": "Se tromper d’ordre : les requêtes traversent la liste dans l’ordre, les réponses reviennent en sens inverse",
+        "sr": "Pogrešan redosled: zahtevi prolaze kroz listu po redu, a odgovori se vraćaju obrnutim redom"
+      },
+      {
+        "en": "Retrying non-idempotent POST requests, or retrying on 401",
+        "fr": "Relancer des requêtes POST non idempotentes, ou relancer sur un 401",
+        "sr": "Ponavljanje POST zahteva koji nisu idempotentni, ili ponavljanje na 401"
+      },
+      {
+        "en": "Mutating the request instead of using `req.clone()`",
+        "fr": "Modifier la requête au lieu d’utiliser `req.clone()`",
+        "sr": "Menjanje zahteva umesto korišćenja `req.clone()`"
+      }
+    ],
+    "related": ["typescript.angular-component-service", "typescript.decorator"]
+  },
   "diagram": "flowchart LR\n  request([HttpClient])\n{{#each interceptors}}\n{{#if @first}}\n  request --> {{this}}\n{{/if}}\n{{#if @next}}\n  {{this}} --> {{@next}}\n{{else}}\n  {{this}} --> backend([backend])\n{{/if}}\n{{/each}}",
   "parameters": [
     {

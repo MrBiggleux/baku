@@ -14,6 +14,60 @@
     "sr": "Gradi objekat korak po korak ulančanim pozivima With…, koje proverava Build()."
   },
   "keywords": "builder fluent immutable construction",
+  "guide": {
+    "intent": {
+      "en": "Builds a complex or immutable object step by step with readable chained calls, and checks that it is complete before handing it out.",
+      "fr": "Construit pas à pas un objet complexe ou immuable par des appels enchaînés lisibles, et vérifie qu’il est complet avant de le livrer.",
+      "sr": "Gradi složen ili nepromenljiv objekat korak po korak čitljivim ulančanim pozivima i proverava da je potpun pre nego što ga preda."
+    },
+    "useWhen": [
+      {
+        "en": "A constructor has many parameters, several of the same type, and calls are hard to read",
+        "fr": "Un constructeur a beaucoup de paramètres, dont plusieurs du même type, et les appels sont difficiles à lire",
+        "sr": "Konstruktor ima mnogo parametara, više njih istog tipa, pa su pozivi teški za čitanje"
+      },
+      {
+        "en": "Required values must be validated before an immutable object exists",
+        "fr": "Les valeurs obligatoires doivent être validées avant que l’objet immuable n’existe",
+        "sr": "Obavezne vrednosti moraju da se provere pre nego što nepromenljiv objekat nastane"
+      },
+      {
+        "en": "Building test data, emails, HTTP requests, queries or reports piece by piece",
+        "fr": "Construire morceau par morceau des données de test, des e-mails, des requêtes HTTP, des requêtes ou des rapports",
+        "sr": "Sastavljanje deo po deo test podataka, imejlova, HTTP zahteva, upita ili izveštaja"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "The object has two or three properties: a constructor, a record or an object initializer is enough",
+        "fr": "L’objet a deux ou trois propriétés : un constructeur, un record ou un initialiseur d’objet suffit",
+        "sr": "Objekat ima dva ili tri svojstva: dovoljni su konstruktor, record ili inicijalizator objekta"
+      },
+      {
+        "en": "Settings come from appsettings.json: use the Options pattern",
+        "fr": "Les réglages viennent de appsettings.json : utilisez le modèle Options",
+        "sr": "Podešavanja dolaze iz appsettings.json: koristite obrazac Options"
+      }
+    ],
+    "example": {
+      "en": "Sending notifications: `new EmailMessageBuilder().WithTo(…).WithSubject(…).WithBody(…).Build()`; Baku generates one `With…` per property, and `Build()` throws if one is missing.",
+      "fr": "Envoi de notifications : `new EmailMessageBuilder().WithTo(…).WithSubject(…).WithBody(…).Build()` ; Baku génère un `With…` par propriété, et `Build()` lève une exception s’il en manque une.",
+      "sr": "Slanje obaveštenja: `new EmailMessageBuilder().WithTo(…).WithSubject(…).WithBody(…).Build()`; Baku generiše po jedan `With…` za svako svojstvo, a `Build()` baca izuzetak ako neko nedostaje."
+    },
+    "pitfalls": [
+      {
+        "en": "Reusing one builder instance for several objects, which leaks values from one to the next",
+        "fr": "Réutiliser la même instance de builder pour plusieurs objets, ce qui fait fuiter des valeurs de l’un à l’autre",
+        "sr": "Ponovna upotreba iste instance graditelja za više objekata, pa vrednosti prelaze iz jednog u drugi"
+      },
+      {
+        "en": "Skipping validation in `Build()`, which brings back half-built objects",
+        "fr": "Oublier la validation dans `Build()`, ce qui ramène des objets à moitié construits",
+        "sr": "Izostavljanje provere u `Build()`, što vraća napola izgrađene objekte"
+      }
+    ],
+    "related": ["csharp.factory-method", "csharp.options", "csharp.composite"]
+  },
   "diagram": "classDiagram\n  class {{product}} {\n{{#each properties}}\n    +string {{this}}\n{{/each}}\n  }\n  class {{product}}Builder {\n{{#each properties}}\n    +With{{this}}(string value) {{product}}Builder\n{{/each}}\n    +Build() {{product}}\n  }\n  {{product}}Builder ..> {{product}} : builds",
   "parameters": [
     {

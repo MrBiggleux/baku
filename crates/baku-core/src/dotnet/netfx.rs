@@ -15,7 +15,10 @@
 //!   notes about the skipped projects; build of the solution, or of a solution filter without
 //!   them);
 //! - `VSToolsPath`: empty stand-ins for the targets of Visual Studio ([`VS_STUBS`]), shared by
-//!   every target in `<cache>/vstools/v<VisualStudioVersion>/` (issue #69).
+//!   every target in `<cache>/vstools/v<VisualStudioVersion>/` (issue #69);
+//! - `msbuild/`: empty stand-ins for `Workflow.Targets` of Windows Workflow Foundation 3
+//!   ([`WORKFLOW_STUBS`], ADR 0020 W5), found through `MSBuildExtensionsPath` by the workflow
+//!   projects only (workaround H of `netfx.after.targets`).
 //!
 //! The values the solution gives to `CustomBefore/AfterMicrosoftCommonTargets` (project files,
 //! `Directory.Build.*`, environment) are imported by Baku's files: a global property would
@@ -27,6 +30,7 @@ use std::path::{Component, Path, PathBuf};
 use roxmltree::{Document, Node};
 use serde::Serialize;
 
+use super::wf3::{self, Wf3Project, WorkflowImport, WorkflowTargets};
 use super::DotnetInstall;
 use crate::process::ProcessSpec;
 use crate::tasks::BuildAction;
@@ -54,6 +58,7 @@ const AFTER: &str = include_str!("netfx/after.targets");
 const CASE: &str = include_str!("netfx/case.targets");
 const WINFX: &str = include_str!("netfx/winfx.targets");
 const TEXT_TEMPLATING: &str = include_str!("netfx/texttemplating.targets");
+const WORKFLOW: &str = include_str!("netfx/workflow.targets");
 
 /// `VisualStudioVersion` given to the compile check, and the folder of its stand-ins
 /// (`v17.0`): the version of Visual Studio 2022, which projects test in conditions.
@@ -78,6 +83,18 @@ pub const VS_STUBS: [&str; 7] = [
     // Visual Studio extensions (VSIX packaging).
     "VSSDK/Microsoft.VsSDK.targets",
 ];
+
+/// Imports of `Workflow.Targets` below `$(MSBuildExtensionsPath)` written by Visual Studio 2005
+/// (WF 3.0 extensions) and 2008 (WF 3.5): their stand-ins are always generated with a workflow
+/// project, with any other path such a project writes (its case kept: it matters on Linux).
+pub const WORKFLOW_STUBS: [&str; 2] = [
+    "Microsoft/Windows Workflow Foundation/v3.0/Workflow.Targets",
+    "Microsoft/Windows Workflow Foundation/v3.5/Workflow.Targets",
+];
+
+/// Folder of the `Workflow.Targets` stand-ins in the folder of a target (its
+/// `MSBuildExtensionsPath` for the workflow projects).
+const WORKFLOW_DIR: &str = "msbuild";
 
 /// The machine the check runs on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,6 +140,10 @@ pub enum SkipReason {
     Cpp,
     /// WPF or Windows Forms with an SDK that has no Windows desktop support.
     WindowsDesktopMissing,
+    /// Windows Workflow Foundation 3 project importing `Workflow.Targets` from
+    /// `$(MSBuildToolsPath)` (Visual Studio 2010 and later), without a condition: that property is
+    /// reserved, so no stand-in can replace the file, which only the .NET Framework has.
+    WorkflowTargets,
 }
 
 impl SkipReason {
@@ -144,6 +165,11 @@ impl SkipReason {
                 "warning",
                 "Skipped: WPF or Windows Forms project, and this .NET SDK has no Windows desktop support (the source-built SDK of a Linux distribution). Install Microsoft's .NET SDK to compile it.",
             ),
+            SkipReason::WorkflowTargets => (
+                "BAKU008",
+                "warning",
+                "Skipped: Windows Workflow Foundation project importing Workflow.Targets from the .NET Framework folder ($(MSBuildToolsPath)), which the .NET SDK cannot replace. Build it with Visual Studio's MSBuild (Windows).",
+            ),
         }
     }
 }
@@ -163,6 +189,10 @@ pub struct CheckedProject {
     pub netfx: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub skipped: Option<SkipReason>,
+    /// Windows Workflow Foundation 3 content (ADR 0020, [`wf3::detect`]); `None` for another
+    /// project.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wf3: Option<Wf3Project>,
 }
 
 /// A value of `CustomBefore/AfterMicrosoftCommonTargets` found in the solution, imported by
@@ -199,6 +229,10 @@ pub struct CompileCheck {
     /// Their folder (`<solution>/packages`), where the projects' `HintPath`s point.
     #[serde(skip)]
     packages_config_dir: PathBuf,
+    /// Workflow projects whose `Workflow.Targets` gets a stand-in, with the path of that
+    /// import below `$(MSBuildExtensionsPath)` (workaround H).
+    #[serde(skip)]
+    workflow: Vec<(PathBuf, String)>,
 }
 
 /// A `<package id version>` of a `packages.config` file.
@@ -268,6 +302,10 @@ fn normalized_version(version: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SolutionInfo {
     slnx: bool,
+    /// A `.sln` older than Visual Studio 2010 (`Format Version` below 11.00, Visual Studio
+    /// 2008 writes 10.00): the MSBuild of recent .NET SDKs no longer reads it (MSB4025), so its
+    /// projects are built directly, with the `Solution*` properties a solution build gives them.
+    old_format: bool,
     /// Relative to the solution directory, `/` separators, with the absolute path.
     projects: Vec<(String, PathBuf)>,
 }
@@ -312,6 +350,10 @@ struct Scan {
     references: Vec<String>,
     before: Vec<String>,
     after: Vec<String>,
+    /// Windows Workflow Foundation 3 content (read only for a project, not for
+    /// `Directory.Build.*`).
+    wf3: Option<Wf3Project>,
+    workflow_import: Option<WorkflowImport>,
 }
 
 fn text_of(node: Node) -> Option<String> {
@@ -321,13 +363,16 @@ fn text_of(node: Node) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn scan(text: &str) -> Option<Scan> {
+/// Reads a project file (`project_dir`: its folder) or a `Directory.Build.*` file (`None`).
+fn scan(text: &str, project_dir: Option<&Path>) -> Option<Scan> {
     let document = Document::parse(text).ok()?;
     let root = document.root_element();
     if root.tag_name().name() != "Project" {
         return None;
     }
     let mut scan = Scan {
+        wf3: project_dir.and_then(|dir| wf3::detect(root, dir)),
+        workflow_import: project_dir.and_then(|_| wf3::workflow_import(root)),
         sdk: root.attribute("Sdk").map(str::to_owned).or_else(|| {
             root.descendants()
                 .find(|c| c.has_tag_name("Sdk") || c.has_tag_name("Import"))
@@ -435,6 +480,14 @@ fn extension(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Major `Format Version` of a `.sln` (`Format Version 10.00` → 10), from its header.
+fn sln_format_version(text: &str) -> Option<u32> {
+    text.lines().take(5).find_map(|line| {
+        let version = line.trim().split("Format Version ").nth(1)?;
+        version.split('.').next()?.trim().parse().ok()
+    })
+}
+
 /// What the check would build for `target` (a `.sln`, `.slnx` or project file) on `host`;
 /// `None` when it does not apply: without any .NET Framework project to compile. Only reads
 /// files, in milliseconds (no MSBuild evaluation).
@@ -455,8 +508,14 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
                 })
                 .collect();
             let paths = projects.iter().map(|(_, p)| p.clone()).collect();
+            let old_format = kind == "sln"
+                && std::fs::read_to_string(target)
+                    .ok()
+                    .and_then(|text| sln_format_version(&text))
+                    .is_some_and(|major| major < 11);
             let info = SolutionInfo {
                 slnx: kind == "slnx",
+                old_format,
                 projects,
             };
             (paths, Some(info))
@@ -474,6 +533,7 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
         after: Vec::new(),
         packages_config: Vec::new(),
         packages_config_dir: PathBuf::new(),
+        workflow: Vec::new(),
     };
     let mut packages_config = BTreeSet::new();
     let mut queue: std::collections::VecDeque<PathBuf> = paths.into();
@@ -482,9 +542,11 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
     let mut before = BTreeSet::new();
     let mut after = BTreeSet::new();
     while let Some(path) = queue.pop_front() {
-        let scanned = std::fs::read_to_string(&path).ok().and_then(|t| scan(&t));
         let ext = extension(&path);
         let dir = path.parent().map(Path::to_owned).unwrap_or_default();
+        let scanned = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|t| scan(&t, Some(&dir)));
         let Some(scanned) = scanned else {
             check.projects.push(CheckedProject {
                 name: file_stem(&path),
@@ -493,6 +555,7 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
                 frameworks: Vec::new(),
                 netfx: false,
                 skipped: None,
+                wf3: None,
             });
             continue;
         };
@@ -524,12 +587,25 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
                     .as_deref()
                     .is_some_and(|s| s.contains("WindowsDesktop"))
         };
+        // Windows Workflow Foundation 3: `Workflow.Targets` below `$(MSBuildExtensionsPath)`
+        // gets a stand-in; anywhere else, an unconditional import cannot load.
+        let workflow = scanned
+            .workflow_import
+            .as_ref()
+            .filter(|_| dotnet_language)
+            .map(|import| (import.targets(), import.conditional));
         let skipped = match ext.as_str() {
             "sqlproj" if legacy => Some(SkipReason::Ssdt),
             "vcxproj" => Some(SkipReason::Cpp),
             _ if needs_desktop && !host.windows_desktop => Some(SkipReason::WindowsDesktopMissing),
+            _ if matches!(workflow, Some((WorkflowTargets::Elsewhere, false))) => {
+                Some(SkipReason::WorkflowTargets)
+            }
             _ => None,
         };
+        if let (Some((WorkflowTargets::Extensions(relative), _)), None) = (&workflow, skipped) {
+            check.workflow.push((path.clone(), relative.clone()));
+        }
         // A project opened alone: its references are built with it.
         if check.solution.is_none() {
             for reference in &scanned.references {
@@ -558,7 +634,10 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
             }
             for name in ["Directory.Build.props", "Directory.Build.targets"] {
                 let file = folder.join(name);
-                let Some(found) = std::fs::read_to_string(&file).ok().and_then(|t| scan(&t)) else {
+                let Some(found) = std::fs::read_to_string(&file)
+                    .ok()
+                    .and_then(|t| scan(&t, None))
+                else {
                     continue;
                 };
                 for value in found.before {
@@ -585,6 +664,7 @@ pub fn plan(target: &Path, host: &Host) -> Result<Option<CompileCheck>, Error> {
             frameworks,
             netfx,
             skipped,
+            wf3: scanned.wf3,
         });
     }
     check.before = before.into_iter().collect();
@@ -853,6 +933,27 @@ pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles 
     if options.host.windows_desktop {
         optional.push_str(WINFX);
     }
+    let workflow_dir = dir.join(WORKFLOW_DIR);
+    if check.projects.iter().any(|p| p.wf3.is_some()) {
+        let projects: String = check
+            .workflow
+            .iter()
+            .map(|(path, _)| {
+                format!(
+                    "    <_BakuWorkflowProject Condition=\"'$(MSBuildProjectFullPath)' == '$([MSBuild]::NormalizePath(`{}`))'\">true</_BakuWorkflowProject>\n",
+                    literal(&slashes(path))
+                )
+            })
+            .collect();
+        optional.push_str(
+            &WORKFLOW
+                .replace("<!-- baku:workflow-projects -->\n", &projects)
+                .replace(
+                    "baku:workflow-dir",
+                    &literal(&format!("{}/", slashes(&workflow_dir))),
+                ),
+        );
+    }
     files.push((
         "netfx.after.targets".to_owned(),
         AFTER
@@ -941,8 +1042,25 @@ pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles 
         ));
     }
 
+    // Stand-ins of `Workflow.Targets` (workaround H): the usual paths and those the projects
+    // write.
+    if !check.workflow.is_empty() {
+        let mut stubs: BTreeSet<String> = WORKFLOW_STUBS.iter().map(|s| (*s).to_owned()).collect();
+        stubs.extend(check.workflow.iter().map(|(_, relative)| relative.clone()));
+        for stub in stubs {
+            files.push((
+                format!("{WORKFLOW_DIR}/{stub}"),
+                format!(
+                    "<Project>\n  <!-- Generated by Baku (compile check, ADR 0020 W5): empty stand-in for\n       $(MSBuildExtensionsPath)/{} of Windows Workflow Foundation 3, whose WF compiler\n       runs on the .NET Framework only: XOML workflows are not compiled (BAKU007). -->\n</Project>\n",
+                    xml(&stub)
+                ),
+            ));
+        }
+    }
+
     // What MSBuild builds: the target, a solution filter without the skipped projects, or the
-    // projects themselves (a `.slnx`, which older SDKs cannot filter).
+    // projects themselves (a `.slnx`, which older SDKs cannot filter, or a solution older than
+    // Visual Studio 2010, which recent SDKs cannot read).
     let skipped: Vec<&CheckedProject> = check
         .projects
         .iter()
@@ -950,7 +1068,7 @@ pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles 
         .collect();
     let mut entries: Vec<String> = Vec::new();
     match &check.solution {
-        Some(solution) if !skipped.is_empty() && !solution.slnx => {
+        Some(solution) if !skipped.is_empty() && !solution.slnx && !solution.old_format => {
             let kept: Vec<serde_json::Value> = solution
                 .projects
                 .iter()
@@ -964,7 +1082,7 @@ pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles 
             files.push((FILTER.to_owned(), text));
             entries.push(slashes(&dir.join(FILTER)));
         }
-        Some(solution) if !skipped.is_empty() => {
+        Some(solution) if !skipped.is_empty() || solution.old_format => {
             entries.extend(
                 solution
                     .projects
@@ -985,12 +1103,31 @@ pub fn generate(check: &CompileCheck, options: &CheckOptions) -> GeneratedFiles 
         .unwrap_or(("Debug", ""));
     let mut properties = format!("Configuration={}", literal(configuration));
     // A project's platform is `AnyCPU`: the solution's `Any CPU` is left to its default.
-    let platform = match check.solution {
-        None if platform.eq_ignore_ascii_case("Any CPU") => "",
+    let direct = check.solution.as_ref().map(|s| s.old_format);
+    let platform = match direct {
+        None | Some(true) if platform.eq_ignore_ascii_case("Any CPU") => "",
         _ => platform,
     };
     if !platform.is_empty() {
         properties.push_str(&format!(";Platform={}", literal(platform)));
+    }
+    // Projects of an old solution built directly: what a solution build would have set.
+    if direct == Some(true) {
+        let target = &check.target;
+        let solution_dir = target.parent().unwrap_or(Path::new(""));
+        let file_name = target
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        for (name, value) in [
+            ("SolutionDir", format!("{}/", slashes(solution_dir))),
+            ("SolutionPath", slashes(target)),
+            ("SolutionName", file_stem(target)),
+            ("SolutionFileName", file_name),
+            ("SolutionExt", ".sln".to_owned()),
+        ] {
+            properties.push_str(&format!(";{name}={}", literal(&value)));
+        }
     }
 
     let checked = check.checked().filter(|p| p.netfx).count();
@@ -1567,6 +1704,207 @@ mod tests {
         );
         // The packages folder of the solution above it.
         assert_eq!(check.packages_config_dir, dir.path().join("packages"));
+    }
+
+    /// A Visual Studio 2008 solution (`Format Version 10.00`) of Windows Workflow Foundation 3
+    /// projects: XOML and code-only workflows (v3.5 import), a host referencing
+    /// `System.Workflow.Runtime`, a workflow project of Visual Studio 2010
+    /// (`$(MSBuildToolsPath)\Workflow.Targets`) and one whose import has a condition.
+    fn workflow_solution(root: &Path) -> PathBuf {
+        let project = |guids: &str, items: &str, import: &str| {
+            format!(
+                r#"<Project ToolsVersion="3.5" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <ProjectTypeGuids>{guids}</ProjectTypeGuids>
+    <TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup>{items}</ItemGroup>
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+  {import}
+</Project>"#
+            )
+        };
+        let wf = "{14822709-B5A1-4724-98CA-57A101D1B079};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}";
+        let v35 = r#"<Import Project="$(MSBuildExtensionsPath)\Microsoft\Windows Workflow Foundation\v3.5\Workflow.Targets" />"#;
+        write(
+            root,
+            "Flows/Flows.csproj",
+            &project(
+                wf,
+                r#"<Compile Include="Order.cs" /><Compile Include="Order.designer.cs" /><EmbeddedResource Include="Order.rules" /><Compile Include="Ship.xoml.cs" /><Content Include="Ship.xoml" />"#,
+                v35,
+            ),
+        );
+        write(
+            root,
+            "Flows/Order.designer.cs",
+            "partial class Order { void InitializeComponent() { this.CanModifyActivities = true; } }",
+        );
+        write(
+            root,
+            "Host/Host.csproj",
+            &project(
+                "",
+                r#"<Reference Include="System.Workflow.Runtime" /><Compile Include="Program.cs" />"#,
+                "",
+            ),
+        );
+        write(
+            root,
+            "Wf2010/Wf2010.csproj",
+            &project(
+                wf,
+                r#"<Content Include="Flow.xoml" />"#,
+                r#"<Import Project="$(MSBuildToolsPath)\Workflow.Targets" />"#,
+            ),
+        );
+        write(
+            root,
+            "Guarded/Guarded.csproj",
+            &project(
+                wf,
+                "",
+                r#"<Import Project="$(MSBuildToolsPath)\Workflow.Targets" Condition="Exists('$(MSBuildToolsPath)\Workflow.Targets')" />"#,
+            ),
+        );
+        let mut sln = String::from("\u{feff}\r\nMicrosoft Visual Studio Solution File, Format Version 10.00\r\n# Visual Studio 2008\r\n");
+        for (i, name) in ["Flows", "Host", "Wf2010", "Guarded"].iter().enumerate() {
+            sln.push_str(&format!(
+                "Project(\"{{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}}\") = \"{name}\", \"{name}\\{name}.csproj\", \"{{00000000-0000-0000-0000-00000000000{i}}}\"\r\nEndProject\r\n"
+            ));
+        }
+        write(root, "Wf.sln", &sln);
+        root.join("Wf.sln")
+    }
+
+    #[test]
+    fn detects_workflow_projects_and_their_targets() {
+        assert_eq!(
+            sln_format_version(
+                "\u{feff}\r\nMicrosoft Visual Studio Solution File, Format Version 10.00\r\n"
+            ),
+            Some(10)
+        );
+        assert_eq!(
+            sln_format_version("Microsoft Visual Studio Solution File, Format Version 12.00\n"),
+            Some(12)
+        );
+        assert_eq!(sln_format_version("<Solution />"), None);
+
+        let dir = tempfile::tempdir().unwrap();
+        let sln = workflow_solution(dir.path());
+        let check = plan(&sln, &LINUX_SOURCE_BUILT).unwrap().unwrap();
+        let found: Vec<(&str, Option<Wf3Project>, Option<SkipReason>)> = check
+            .projects
+            .iter()
+            .map(|p| (p.name.as_str(), p.wf3.clone(), p.skipped))
+            .collect();
+        let counts = |xoml, code_only, rules| {
+            Some(Wf3Project {
+                xoml,
+                code_only,
+                rules,
+            })
+        };
+        assert_eq!(
+            found,
+            [
+                ("Flows", counts(1, 1, 1), None),
+                ("Host", counts(0, 0, 0), None),
+                ("Wf2010", counts(1, 0, 0), Some(SkipReason::WorkflowTargets)),
+                ("Guarded", counts(0, 0, 0), None),
+            ]
+        );
+        assert_eq!(check.reference_assemblies(), ["net35"]);
+        assert_eq!(
+            check.workflow,
+            [(
+                dir.path().join("Flows/Flows.csproj"),
+                "Microsoft/Windows Workflow Foundation/v3.5/Workflow.Targets".to_owned()
+            )]
+        );
+        assert!(check.solution.as_ref().unwrap().old_format);
+        // Serialised for the UI (camelCase, absent for another project).
+        let json = serde_json::to_value(&check).unwrap();
+        assert_eq!(
+            json["projects"][0]["wf3"],
+            serde_json::json!({ "xoml": 1, "codeOnly": 1, "rules": 1 })
+        );
+        assert_eq!(json["projects"][2]["skipped"], "workflow-targets");
+        let plain = plan(&solution(dir.path().join("plain").as_path()), &MAC)
+            .unwrap()
+            .unwrap();
+        assert!(serde_json::to_value(&plain).unwrap()["projects"][0]
+            .get("wf3")
+            .is_none());
+    }
+
+    #[test]
+    fn generates_the_stand_ins_of_workflow_targets() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = slashes(dir.path());
+        let sln = workflow_solution(dir.path());
+        let cache = dir.path().join("cache");
+        let check = plan(&sln, &LINUX_SOURCE_BUILT).unwrap().unwrap();
+        let generated = generate(&check, &options(&cache, LINUX_SOURCE_BUILT));
+        let out = slashes(&generated.dir);
+        for stub in WORKFLOW_STUBS {
+            let text = file(&generated, &format!("msbuild/{stub}"));
+            let document = Document::parse(text).unwrap();
+            let elements: Vec<&str> = document
+                .descendants()
+                .filter(Node::is_element)
+                .map(|n| n.tag_name().name())
+                .collect();
+            assert_eq!(elements, ["Project"], "{stub}: empty");
+        }
+        // Workaround H: MSBuildExtensionsPath redirected for the v3.5 project only, after the
+        // ImportAfter wildcards of the real folder; the XOML note for every project.
+        let after = file(&generated, "netfx.after.targets");
+        Document::parse(after).unwrap();
+        assert!(after.contains(&format!(
+            "<_BakuWorkflowProject Condition=\"'$(MSBuildProjectFullPath)' == '$([MSBuild]::NormalizePath(`{root}/Flows/Flows.csproj`))'\">true</_BakuWorkflowProject>"
+        )));
+        assert_eq!(after.matches("<_BakuWorkflowProject Condition").count(), 1);
+        assert!(after.contains(&format!(
+            "<MSBuildExtensionsPath>{out}/msbuild/</MSBuildExtensionsPath>"
+        )));
+        let import_after = after
+            .find("Microsoft.Common.targets\\ImportAfter\\*")
+            .unwrap();
+        let redirect = after.find("<MSBuildExtensionsPath>").unwrap();
+        assert!(import_after < redirect);
+        assert!(after.contains(
+            "Text=\"%(_BakuXoml.FullPath) : info BAKU007: XOML workflows not compiled: they need the WF compiler of .NET Framework.\""
+        ));
+        // A solution of Visual Studio 2008: its projects built directly (not the skipped one),
+        // with the properties of a solution build.
+        let entry = file(&generated, "check.proj");
+        assert!(!names(&generated).contains(&"check.slnf"));
+        for project in ["Flows", "Host", "Guarded"] {
+            assert!(entry.contains(&format!(
+                "<BakuProject Include=\"{root}/{project}/{project}.csproj\" />"
+            )));
+        }
+        assert!(!entry.contains(&format!("<BakuProject Include=\"{root}/Wf2010")));
+        assert!(!entry.contains("Wf.sln\" />"));
+        assert!(entry.contains(&format!(
+            "<BakuProperties>Configuration=Release;SolutionDir={root}/;SolutionPath={root}/Wf.sln;SolutionName=Wf;SolutionFileName=Wf.sln;SolutionExt=.sln</BakuProperties>"
+        )), "{entry}");
+        assert!(entry.contains(&format!(
+            "{root}/Wf2010/Wf2010.csproj : warning BAKU008: Skipped: Windows Workflow Foundation project"
+        )));
+
+        // No workflow project: no stand-in, no workaround H.
+        let plain = solution(&dir.path().join("plain"));
+        let check = plan(&plain, &MAC).unwrap().unwrap();
+        let generated = generate(&check, &options(&cache, MAC));
+        assert!(!names(&generated).iter().any(|n| n.starts_with("msbuild/")));
+        assert!(!file(&generated, "netfx.after.targets").contains("BAKU007"));
+    }
+
+    fn names(generated: &GeneratedFiles) -> Vec<&str> {
+        generated.files.iter().map(|(n, _)| n.as_str()).collect()
     }
 
     fn options(cache: &Path, host: Host) -> CheckOptions<'_> {

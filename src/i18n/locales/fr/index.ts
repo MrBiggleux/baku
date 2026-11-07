@@ -45,6 +45,7 @@ import { terminal } from './terminal';
 import { tests } from './tests';
 import { ui } from './ui';
 import { updates } from './updates';
+import { wf3 } from './wf3';
 
 /** Reference of the translations: its type defines the keys (see i18n/index.ts). */
 export const fr = {
@@ -95,4 +96,5 @@ export const fr = {
   tests,
   ui,
   updates,
+  wf3,
 };

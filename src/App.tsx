@@ -45,6 +45,7 @@ import { PluginsHost } from './plugins/PluginsHost';
 import { SearchEverywhereHost } from './components/search/SearchEverywhereHost';
 // Design pattern templates (issue #55): palette command, dialog on first use.
 import { PatternHost } from './components/templates/PatternHost';
+import { Wf3Host } from './components/wf3/Wf3Host';
 // AI chat (issue #58): palette commands once AI is on; the panel itself is lazy.
 import { AiHost } from './components/ai/AiHost';
 import { GitHost } from './components/git/GitHost';
@@ -157,6 +158,7 @@ export function App() {
       <PluginsHost />
       <SearchEverywhereHost />
       <PatternHost />
+      <Wf3Host />
       <AiHost />
       <GitHost />
       {renameLoaded && (

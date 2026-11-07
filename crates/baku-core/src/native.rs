@@ -1,4 +1,4 @@
-//! Tools of the machine for Rust and C/C++ (ADR 0020, ADR 0007): `cargo`, `rust-analyzer`,
+//! Tools of the machine for Rust and C/C++ (ADR 0021, ADR 0007): `cargo`, `rust-analyzer`,
 //! `clangd`, `cmake` and `ctest`, found on the `PATH` and in their usual folders (rustup's
 //! `~/.cargo/bin`, LLVM's installer, Homebrew's keg-only LLVM, Visual Studio's bundled clangd).
 //! Nothing is downloaded: rustup installs rust-analyzer matched to the toolchain, and the

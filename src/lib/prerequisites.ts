@@ -26,7 +26,7 @@ export interface PrerequisiteDef {
   install: Partial<Record<Platform, InstallStep>>;
   update?: Partial<Record<Platform, InstallStep>>;
   docs: string;
-  /** Rust and C/C++ (ADR 0020): listed apart, never "needed by this project". */
+  /** Rust and C/C++ (ADR 0021): listed apart, never "needed by this project". */
   planned?: boolean;
 }
 
@@ -221,7 +221,7 @@ export const PREREQUISITES: readonly PrerequisiteDef[] = [
     docs: 'https://clang.llvm.org/get_started.html',
   },
   {
-    // rustup's component, matched to the toolchain (ADR 0020: nothing downloaded by Baku).
+    // rustup's component, matched to the toolchain (ADR 0021: nothing downloaded by Baku).
     id: 'rust-analyzer',
     name: 'rust-analyzer',
     planned: true,

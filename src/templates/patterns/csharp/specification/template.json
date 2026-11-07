@@ -14,6 +14,60 @@
     "sr": "Poslovna pravila kao objekti koji se kombinuju (And, Or, Not), upotrebljivi u memoriji i u LINQ upitima."
   },
   "keywords": "specification rule predicate expression linq query criteria",
+  "guide": {
+    "intent": {
+      "en": "Turns business rules and query criteria into small named, reusable objects that combine with And, Or and Not, and work both in memory and as LINQ expressions translated by EF Core.",
+      "fr": "Transforme les règles métier et les critères de recherche en petits objets nommés et réutilisables, combinables avec And, Or et Not, utilisables en mémoire comme en expressions LINQ traduites par EF Core.",
+      "sr": "Pretvara poslovna pravila i kriterijume pretrage u male imenovane objekte za višestruku upotrebu, koji se kombinuju sa And, Or i Not i rade i u memoriji i kao LINQ izrazi koje prevodi EF Core."
+    },
+    "useWhen": [
+      {
+        "en": "The same filter or business rule (overdue, paid, eligible) is repeated across queries and checks",
+        "fr": "Le même filtre ou la même règle métier (en retard, payée, éligible) se répète dans plusieurs requêtes et vérifications",
+        "sr": "Isti filter ili poslovno pravilo (zakasnelo, plaćeno, ispunjava uslove) ponavlja se u više upita i provera"
+      },
+      {
+        "en": "Search criteria are combined dynamically from user filters",
+        "fr": "Les critères de recherche se combinent dynamiquement selon les filtres de l’utilisateur",
+        "sr": "Kriterijumi pretrage se dinamički kombinuju prema filterima korisnika"
+      },
+      {
+        "en": "A rule must be checked on an object and also used to query the database",
+        "fr": "Une règle doit être vérifiée sur un objet et aussi servir à interroger la base",
+        "sr": "Pravilo mora da se proveri na objektu i da se koristi za upit nad bazom"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "A one-off Where clause: a lambda in place is clearer",
+        "fr": "Une clause Where ponctuelle : une lambda sur place est plus claire",
+        "sr": "Jednokratna Where klauzula: lambda na licu mesta je jasnija"
+      },
+      {
+        "en": "Rules that EF Core cannot translate to SQL (calls to your own methods)",
+        "fr": "Des règles qu’EF Core ne sait pas traduire en SQL (appels à vos propres méthodes)",
+        "sr": "Pravila koja EF Core ne može da prevede u SQL (pozivi sopstvenih metoda)"
+      }
+    ],
+    "example": {
+      "en": "PaidOrderSpecification and ShippedOrderSpecification: `new PaidOrderSpecification().And(new ShippedOrderSpecification().Not())` finds paid orders still to ship, with `Where(spec.ToExpression())` in EF Core or `IsSatisfiedBy(order)` in memory.",
+      "fr": "PaidOrderSpecification et ShippedOrderSpecification : `new PaidOrderSpecification().And(new ShippedOrderSpecification().Not())` trouve les commandes payées pas encore expédiées, avec `Where(spec.ToExpression())` dans EF Core ou `IsSatisfiedBy(order)` en mémoire.",
+      "sr": "PaidOrderSpecification i ShippedOrderSpecification: `new PaidOrderSpecification().And(new ShippedOrderSpecification().Not())` pronalazi plaćene porudžbine koje još nisu poslate, sa `Where(spec.ToExpression())` u EF Core ili `IsSatisfiedBy(order)` u memoriji."
+    },
+    "pitfalls": [
+      {
+        "en": "Writing ToExpression with code EF Core cannot translate, which fails only at run time",
+        "fr": "Écrire ToExpression avec du code qu’EF Core ne sait pas traduire, ce qui n’échoue qu’à l’exécution",
+        "sr": "Pisanje ToExpression sa kodom koji EF Core ne može da prevede, što pada tek u radu"
+      },
+      {
+        "en": "Creating one specification per screen instead of small rules combined together",
+        "fr": "Créer une spécification par écran au lieu de petites règles combinées entre elles",
+        "sr": "Pravljenje jedne specifikacije po ekranu umesto malih pravila koja se kombinuju"
+      }
+    ],
+    "related": ["csharp.repository-unit-of-work", "csharp.composite", "csharp.strategy"]
+  },
   "diagram": "classDiagram\n  class Specification~T~ {\n    <<abstract>>\n    +ToExpression() Expression\n    +IsSatisfiedBy(T candidate) bool\n    +And(other) Specification\n    +Or(other) Specification\n    +Not() Specification\n  }\n{{#each rules}}\n  Specification~T~ <|-- {{this}}{{entity}}Specification\n{{/each}}",
   "parameters": [
     {

@@ -27,6 +27,7 @@ import { sr as legacy } from './legacy';
 import { sr as preview } from './preview';
 import { sr as prerequisites } from './prerequisites';
 import { sr as whitespace } from './whitespace';
+import { sr as wf3 } from './wf3';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
 const LAUNCH_EXAMPLE = `{
@@ -962,6 +963,7 @@ export const sr: HelpContent = {
             'Razor prikazi se ne kompajliraju (kao ni u podrazumevanoj izgradnji Visual Studija); T4 šabloni i EDMX kod se ne generišu ponovo (kompajliraju se fajlovi iz repozitorijuma). Projekat koji transformiše svoje šablone pri izgradnji (`TransformOnBuild`) dobija napomenu u listi grešaka (`BAKU006`).',
             'Preskočeni, uz napomenu u listi grešaka: projekti SQL Server baza podataka (SSDT, `.sqlproj`) i C++ projekti, koji traže Visual Studio.',
             'WPF i Windows Forms traže Microsoftov .NET SDK: SDK nekih Linux distribucija (izgrađen iz izvornog koda) nema podršku za Windows desktop, pa se ti projekti preskaču uz upozorenje koje to kaže. Na macOS-u je uvek Microsoftov SDK (instaler, `dotnet-install`, Homebrew).',
+            'Windows Workflow Foundation 3 projekti se kompajliraju, ali ne i njihovi XOML tokovi rada (napomena `BAKU007`): vidite [Windows Workflow Foundation 3](#wf3).',
           ],
         },
         { type: 'h', text: 'Izbor' },
@@ -1169,6 +1171,7 @@ export const sr: HelpContent = {
     },
     coverage,
     ef,
+    wf3,
     boards,
     native,
     t4,

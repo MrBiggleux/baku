@@ -14,6 +14,69 @@
     "sr": "Tipizovani događaji objavljeni na RxJS Subject; pretplatnici biraju vrste koje žele."
   },
   "keywords": "observer rxjs subject observable events publish subscribe",
+  "guide": {
+    "intent": {
+      "en": "Lets parts of the app react to events (item added, order paid) without knowing who publishes them, through typed events on an RxJS Subject.",
+      "fr": "Permet à des parties de l’application de réagir à des événements (article ajouté, commande payée) sans savoir qui les publie, grâce à des événements typés sur un Subject RxJS.",
+      "sr": "Omogućava delovima aplikacije da reaguju na događaje (stavka dodata, porudžbina plaćena) bez znanja ko ih objavljuje, kroz tipizovane događaje na RxJS Subject-u."
+    },
+    "useWhen": [
+      {
+        "en": "Notify several independent parts when something happens (cart changed, user logged in)",
+        "fr": "Notifier plusieurs parties indépendantes quand quelque chose se produit (panier modifié, utilisateur connecté)",
+        "sr": "Obavestiti više nezavisnih delova kada se nešto desi (korpa promenjena, korisnik prijavljen)"
+      },
+      {
+        "en": "Decouple a producer from listeners such as analytics, toasts or autosave",
+        "fr": "Découpler un producteur de ses écouteurs : analytics, toasts, sauvegarde automatique",
+        "sr": "Razdvojiti proizvođača od slušalaca kao što su analitika, toast poruke ili automatsko čuvanje"
+      },
+      {
+        "en": "Apply RxJS operators to events (debounce, filter, combine)",
+        "fr": "Appliquer des opérateurs RxJS aux événements (debounce, filtre, combinaison)",
+        "sr": "Primeniti RxJS operatore na događaje (debounce, filter, kombinovanje)"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "You need the current value, not only events: use a store (signals or BehaviorSubject)",
+        "fr": "Vous avez besoin de la valeur courante, pas seulement des événements : utilisez un magasin (signaux ou BehaviorSubject)",
+        "sr": "Treba vam trenutna vrednost, a ne samo događaji: koristite skladište (signali ili BehaviorSubject)"
+      },
+      {
+        "en": "One caller and one handler: a direct method call or a callback is simpler",
+        "fr": "Un seul appelant et un seul gestionnaire : un appel de méthode direct ou un callback est plus simple",
+        "sr": "Jedan pozivalac i jedan obrađivač: direktan poziv metode ili callback je jednostavniji"
+      }
+    ],
+    "example": {
+      "en": "A shopping cart: `CartEvents.emit({ type: 'item-added', at: new Date() })`, and analytics subscribes with `on('item-added')`; the generated code has a union of event types and a typed `on` filter (a root service in an Angular workspace).",
+      "fr": "Un panier : `CartEvents.emit({ type: 'item-added', at: new Date() })`, et l’analytics s’abonne avec `on('item-added')` ; le code généré a une union des types d’événements et un filtre `on` typé (un service root dans un espace Angular).",
+      "sr": "Korpa: `CartEvents.emit({ type: 'item-added', at: new Date() })`, a analitika se pretplaćuje sa `on('item-added')`; generisani kod ima uniju tipova događaja i tipizovan filter `on` (root servis u Angular prostoru)."
+    },
+    "pitfalls": [
+      {
+        "en": "Forgetting to unsubscribe (use `takeUntilDestroyed`, the async pipe or `take`)",
+        "fr": "Oublier de se désabonner (utilisez `takeUntilDestroyed`, le pipe async ou `take`)",
+        "sr": "Zaboravljena odjava (koristite `takeUntilDestroyed`, async pipe ili `take`)"
+      },
+      {
+        "en": "Subscribers that emit events in turn, causing loops",
+        "fr": "Des abonnés qui émettent à leur tour des événements, provoquant des boucles",
+        "sr": "Pretplatnici koji i sami emituju događaje, pa nastaju petlje"
+      },
+      {
+        "en": "Late subscribers miss past events of a plain Subject",
+        "fr": "Les abonnés tardifs ratent les événements passés d’un simple Subject",
+        "sr": "Kasni pretplatnici propuštaju ranije događaje običnog Subject-a"
+      }
+    ],
+    "related": [
+      "typescript.angular-store",
+      "typescript.angular-component-service",
+      "typescript.facade"
+    ]
+  },
   "diagram": "classDiagram\n  class {{name}}Events {\n    +events$ Observable\n    +emit(event) void\n    +on(type) Observable\n  }\n  class {{name}}Event {\n    <<union>>\n{{#each events}}\n    {{this|kebab}}\n{{/each}}\n  }\n  {{name}}Events ..> {{name}}Event : emits",
   "parameters": [
     {

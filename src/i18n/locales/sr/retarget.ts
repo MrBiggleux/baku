@@ -63,6 +63,7 @@ export const retarget: Messages['retarget'] = {
     nullable: 'Nullable je uključen: ovaj framework nema atribute za nullable (moguća upozorenja)',
     packagesConfig:
       'packages.config prati framework; paketi čije se datoteke menjaju označeni su za ponovnu instalaciju',
+    wf3: 'Windows Workflow Foundation 3: System.Workflow.* je zastareo u .NET Frameworku 4.x, ali je i dalje tu (samo upozorenja kompajlera)',
   },
   packages: {
     incompatible: 'Nema datoteka za {frameworks}',

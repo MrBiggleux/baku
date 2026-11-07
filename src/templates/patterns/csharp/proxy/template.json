@@ -14,6 +14,60 @@
     "sr": "Zamenjuje servis: kešira njegove odgovore ili ga pravi tek kada je prvi put potreban."
   },
   "keywords": "proxy cache lazy virtual surrogate",
+  "guide": {
+    "intent": {
+      "en": "Stands in front of a service with the same interface to control access to it: cache its answers, or create it only when first needed.",
+      "fr": "Se place devant un service avec la même interface pour en contrôler l’accès : mettre ses réponses en cache, ou ne le créer qu’au premier besoin.",
+      "sr": "Stoji ispred servisa sa istim interfejsom da bi kontrolisao pristup njemu: kešira njegove odgovore ili ga pravi tek kada je prvi put potreban."
+    },
+    "useWhen": [
+      {
+        "en": "A slow database query or remote API is called again and again with the same id",
+        "fr": "Une requête lente en base ou une API distante est appelée encore et encore avec le même identifiant",
+        "sr": "Spor upit nad bazom ili udaljeni API poziva se iznova sa istim identifikatorom"
+      },
+      {
+        "en": "A service is costly to create (connection, large file, model) and often not used at all",
+        "fr": "Un service coûte cher à créer (connexion, gros fichier, modèle) et n’est souvent pas utilisé du tout",
+        "sr": "Servis je skup za pravljenje (veza, veliki fajl, model) i često se uopšte ne koristi"
+      },
+      {
+        "en": "Access control or rate limiting must sit in front of a service without changing it",
+        "fr": "Un contrôle d’accès ou une limitation de débit doit se placer devant un service sans le modifier",
+        "sr": "Kontrola pristupa ili ograničenje broja zahteva mora da stoji ispred servisa bez njegove izmene"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Data changes often and must stay fresh: use `IMemoryCache` or `HybridCache` with an expiration instead of a cache kept forever",
+        "fr": "Les données changent souvent et doivent rester fraîches : utilisez `IMemoryCache` ou `HybridCache` avec une expiration plutôt qu’un cache éternel",
+        "sr": "Podaci se često menjaju i moraju biti sveži: koristite `IMemoryCache` ili `HybridCache` sa istekom umesto keša koji traje zauvek"
+      },
+      {
+        "en": "You only want to add logging or timing: that is a Decorator",
+        "fr": "Vous voulez seulement ajouter journalisation ou mesure de durée : c’est un décorateur",
+        "sr": "Želite samo da dodate logovanje ili merenje trajanja: to je dekorater"
+      }
+    ],
+    "example": {
+      "en": "Reports that are slow to compute: `CachingReportServiceProxy` answers from a `ConcurrentDictionary` and calls `ReportService` once per id; the lazy kind creates the service on first call through `Lazy<T>`.",
+      "fr": "Des rapports lents à calculer : `CachingReportServiceProxy` répond depuis un `ConcurrentDictionary` et n’appelle `ReportService` qu’une fois par identifiant ; la variante différée crée le service au premier appel via `Lazy<T>`.",
+      "sr": "Izveštaji koji se sporo računaju: `CachingReportServiceProxy` odgovara iz `ConcurrentDictionary` i poziva `ReportService` jednom po identifikatoru; odložena varijanta pravi servis pri prvom pozivu preko `Lazy<T>`."
+    },
+    "pitfalls": [
+      {
+        "en": "A cache without expiration or size limit, which serves stale data and grows without bound",
+        "fr": "Un cache sans expiration ni limite de taille, qui sert des données périmées et grossit sans fin",
+        "sr": "Keš bez isteka i ograničenja veličine, koji služi zastarele podatke i raste bez kraja"
+      },
+      {
+        "en": "Caching per-user answers in a singleton proxy, which leaks data between users",
+        "fr": "Mettre en cache des réponses propres à un utilisateur dans un proxy singleton, ce qui fait fuiter des données entre utilisateurs",
+        "sr": "Keširanje odgovora vezanih za korisnika u singleton proxy-ju, pa podaci cure između korisnika"
+      }
+    ],
+    "related": ["csharp.decorator", "csharp.singleton", "csharp.adapter"]
+  },
   "diagram": "classDiagram\n  class I{{subject}} {\n    <<interface>>\n    +Get(int id) string\n  }\n  I{{subject}} <|.. {{subject}}\n  I{{subject}} <|.. {{kind|pascal}}{{subject}}Proxy\n  {{kind|pascal}}{{subject}}Proxy --> {{subject}}",
   "parameters": [
     {

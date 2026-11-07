@@ -61,6 +61,8 @@ pub mod tasks;
 pub mod testing;
 pub mod tools;
 pub mod watch;
+// Windows Workflow Foundation 3 migration assistant: the workflow model (ADR 0020).
+pub mod wf3;
 pub mod workspace;
 
 pub use error::{Error, ErrorCode};

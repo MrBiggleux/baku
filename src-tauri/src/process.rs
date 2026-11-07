@@ -88,7 +88,7 @@ pub async fn tasks_discover(root: String) -> Result<Vec<PackageTasks>, Error> {
     blocking(move || tasks::discover_npm(Path::new(&root))).await
 }
 
-/// Cargo workspaces and CMake projects of a workspace (ADR 0020).
+/// Cargo workspaces and CMake projects of a workspace (ADR 0021).
 #[tauri::command]
 pub async fn native_projects(root: String) -> Result<baku_core::native::NativeProjects, Error> {
     blocking(move || baku_core::native::projects(Path::new(&root))).await

@@ -96,7 +96,7 @@ impl LanguageServers {
                 ("csharp".to_owned(), roslyn_starter(app.clone())),
                 ("typescript".to_owned(), typescript_starter(app.clone())),
                 ("angular".to_owned(), angular_starter(app.clone())),
-                // Rust and C/C++ (ADR 0020): the machine's rust-analyzer and clangd.
+                // Rust and C/C++ (ADR 0021): the machine's rust-analyzer and clangd.
                 (native::RUST.to_owned(), rust_starter()),
                 (native::CPP.to_owned(), clangd_starter()),
             ]);

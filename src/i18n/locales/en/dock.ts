@@ -16,6 +16,7 @@ export const dock: Messages['dock'] = {
     assemblies: 'Assemblies',
     profiler: 'Profiler',
     aspire: 'Aspire',
+    wf3: 'WF3 workflows',
     boards: 'Boards',
     coverage: 'Coverage',
     variables: 'Variables',

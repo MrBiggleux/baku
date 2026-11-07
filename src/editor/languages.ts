@@ -214,7 +214,7 @@ export const LANGUAGES: readonly LanguageDef[] = [
     family: 'text',
     extensions: ['tt', 'ttinclude', 't4'],
   },
-  // Rust and CMake (ADR 0020): rust-analyzer and clangd serve them (editor/lsp.ts).
+  // Rust and CMake (ADR 0021): rust-analyzer and clangd serve them (editor/lsp.ts).
   { id: 'rust', name: 'Rust', scope: 'source.rust', family: 'c', extensions: ['rs'] },
   {
     id: 'cmake',

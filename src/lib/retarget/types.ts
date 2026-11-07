@@ -34,6 +34,8 @@ export interface ProjectFrameworks {
   langVersionExplicit: boolean;
   nullable?: string;
   error?: string;
+  /** Windows Workflow Foundation 3 project (ADR 0020): type GUID, `System.Workflow.*` reference, `.xoml` or `.rules`. */
+  workflow?: boolean;
 }
 
 export interface GlobalJson {

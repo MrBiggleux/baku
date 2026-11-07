@@ -55,7 +55,7 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI is not installed yet: install it from the title bar.',
   'arduino-cli-failed': 'The Arduino CLI command “{subject}” failed.',
-  // Rust and C/C++ (ADR 0020).
+  // Rust and C/C++ (ADR 0021).
   'diagnostics-failed': 'Profiling failed ({subject}).',
   'native-tool-missing':
     '{subject} was not found on this machine: install it from Settings › Prerequisites.',
@@ -83,6 +83,8 @@ export const errors: Messages['errors'] = {
   'ef-probe-failed': 'The Entity Framework probe failed.',
   'ef-tool-missing': 'dotnet-ef is not installed for this workspace.',
   'ef-command-failed': '{subject} failed.',
+  'wf3-reader-missing': 'The WF3 workflow reader is not installed with Baku ({subject}).',
+  'wf3-read-failed': 'Reading the workflows of {subject} failed.',
   efUnsupported: {
     netfx:
       '{subject} runs on the .NET Framework: its model is read on Windows only. The class diagram shows its entities meanwhile.',
@@ -153,5 +155,7 @@ export const errors: Messages['errors'] = {
     'ef-probe-failed': 'The Entity Framework probe failed.',
     'ef-tool-missing': 'dotnet-ef is not installed for this workspace.',
     'ef-command-failed': 'The Entity Framework command failed.',
+    'wf3-reader-missing': 'The WF3 workflow reader is not installed with Baku.',
+    'wf3-read-failed': 'Reading the workflows failed.',
   },
 };

@@ -25,7 +25,7 @@ export const prerequisites: Messages['prerequisites'] = {
   toolLater: 'preuzima se pri prvoj upotrebi ({size})',
   planned: 'Rust i C/C++',
   plannedHint:
-    'Cargo i CMake projekti u panelu Zadaci, rust-analyzer i clangd sa računara za editor (ADR 0020). Debagovanje (CodeLLDB) dolazi sledeće.',
+    'Cargo i CMake projekti u panelu Zadaci, rust-analyzer i clangd sa računara za editor (ADR 0021). Debagovanje (CodeLLDB) dolazi sledeće.',
   purpose: {
     dotnet:
       'Build, pokretanje i otklanjanje grešaka .NET projekata; C# scratch-evi, Entity Framework, šabloni',

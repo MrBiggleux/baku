@@ -58,6 +58,8 @@ export const HELP_TOPICS = [
   't4',
   // IIS Express, configuration transforms, AngularJS navigation (legacy.ts).
   'legacy',
+  // Windows Workflow Foundation 3: detection, compile check, retargeting (ADR 0020, wf3.ts).
+  'wf3',
   'debug',
   // Stack trace analysis (stack.ts).
   'stack',
@@ -70,7 +72,7 @@ export const HELP_TOPICS = [
   'scratch',
   // Boards of the Arduino ecosystem (ADR 0019, boards.ts).
   'boards',
-  // Rust and C/C++: rust-analyzer, clangd, cargo and CMake tasks (ADR 0020, native.ts).
+  // Rust and C/C++: rust-analyzer, clangd, cargo and CMake tasks (ADR 0021, native.ts).
   'native',
   // Live counters, CPU flame graph, heap snapshots and AI analysis (ADR 0012, profiler.ts).
   'profiler',
@@ -134,6 +136,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   netfx: 'use',
   t4: 'use',
   legacy: 'use',
+  wf3: 'use',
   debug: 'use',
   stack: 'use',
   tests: 'use',

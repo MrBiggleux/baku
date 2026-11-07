@@ -8,6 +8,7 @@
 // each view state is applied when its document is first shown.
 import { isDecompiled } from '../lib/decompiled';
 import { isEfDocument } from '../lib/ef/documents';
+import { isWf3Document } from '../lib/wf3/documents';
 import { EMPTY_EDITORS, useEditors, type EditorTabState, type SplitDirection } from './editors';
 import { useSettings } from './settings';
 import { useWorkspace } from './workspace';
@@ -61,7 +62,10 @@ export function restoredState(saved: SavedSession): EditorTabState {
     .map((g) => ({
       ...g,
       paths: Array.isArray(g.paths)
-        ? g.paths.filter((p) => typeof p === 'string' && !isDecompiled(p) && !isEfDocument(p))
+        ? g.paths.filter(
+            (p) =>
+              typeof p === 'string' && !isDecompiled(p) && !isEfDocument(p) && !isWf3Document(p),
+          )
         : [],
     }))
     .filter((g) => g.paths.length)

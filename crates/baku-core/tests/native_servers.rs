@@ -1,4 +1,4 @@
-//! Integration test of the Rust and C/C++ servers (ADR 0020) through the LSP manager: the
+//! Integration test of the Rust and C/C++ servers (ADR 0021) through the LSP manager: the
 //! machine's rust-analyzer on a Cargo workspace (completion, `cargo check` diagnostics on
 //! save) and clangd on a CMake project configured with its compile commands (completion,
 //! a diagnostic).

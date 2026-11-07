@@ -45,6 +45,7 @@ import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
 import { efDocumentTitle, isEfDocument } from '../../lib/ef/documents';
+import { isWf3Document, wf3DocumentTitle } from '../../lib/wf3/documents';
 import { isHighContrast } from '../../lib/themes';
 import { beginDrag, useDropSurface, useDropTarget, type DragData } from '../../store/drag';
 import {
@@ -95,6 +96,8 @@ const LogView = lazy(() => import('../logs/LogView'));
 const ResourceView = lazy(() => import('../resx/ResourceView'));
 // Entity Framework models (ADR 0018): an `ef:` document shows the EF view, never Monaco.
 const EfDocument = lazy(() => import('../ef/EfDocument'));
+// A WF3 workflow (ADR 0020), loaded when first opened.
+const Wf3Document = lazy(() => import('../wf3/Wf3Document'));
 
 /** The editor facade as the preview uses it (a constant: stable prop). */
 const PREVIEW_ACCESS = { documentText, onDocumentChange, highlightCode };
@@ -703,7 +706,8 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
   const resourceMode = useResourceView((s) => (resourceKey ? s.modes[resourceKey] : undefined));
   const resourceViewer = !!resource && modeOf(resource, resourceMode) === 'view';
   const efDocument = !!active && isEfDocument(active);
-  const viewer = logViewer || resourceViewer || efDocument;
+  const wf3Document = !!active && isWf3Document(active);
+  const viewer = logViewer || resourceViewer || efDocument || wf3Document;
 
   // Active document: loaded on demand, then shown.
   useEffect(() => {
@@ -890,6 +894,13 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
           <div className="editor-log-view">
             <Suspense fallback={null}>
               <EfDocument key={active} tabId={tabId} path={active!} />
+            </Suspense>
+          </div>
+        )}
+        {wf3Document && (
+          <div className="editor-log-view">
+            <Suspense fallback={null}>
+              <Wf3Document key={active} tabId={tabId} path={active!} />
             </Suspense>
           </div>
         )}
@@ -1122,7 +1133,14 @@ function EditorTabs({
             path={path}
             hint={hints[index]}
             icon={fileIconUrl(
-              fileIconName(isEfDocument(path) ? 'model.sql' : fileName(path), false),
+              fileIconName(
+                isEfDocument(path)
+                  ? 'model.sql'
+                  : isWf3Document(path)
+                    ? 'workflow.xoml'
+                    : fileName(path),
+                false,
+              ),
               light,
             )}
             active={path === active}
@@ -1235,7 +1253,11 @@ interface ItemProps {
 const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
   const { tabId, root, groupId, path, active, preview, dirty, pinned } = props;
   const t = useT();
-  const name = isEfDocument(path) ? efDocumentTitle(path) : fileName(path);
+  const name = isEfDocument(path)
+    ? efDocumentTitle(path)
+    : isWf3Document(path)
+      ? wf3DocumentTitle(path)
+      : fileName(path);
   const close = () => void closeGroupDocuments(tabId, groupId, [path]);
   const menu = () => tabMenu(tabId, root, groupId, path, props.groupIndex, props.groupCount);
 
@@ -1279,7 +1301,13 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       tabIndex={active ? 0 : -1}
       className={`editor-tab${active ? ' active' : ''}${preview ? ' preview' : ''}${dirty ? ' dirty' : ''}${pinned ? ' pinned' : ''}${props.dropBefore ? ' drop-before' : ''}`}
       // In an attached folder, its label instead of its id (`contoso-ui/src/main.ts`).
-      title={isEfDocument(path) ? efDocumentTitle(path) : displayPath(path)}
+      title={
+        isEfDocument(path)
+          ? efDocumentTitle(path)
+          : isWf3Document(path)
+            ? wf3DocumentTitle(path)
+            : displayPath(path)
+      }
       // The name, and its state for screen readers (the dot and the italics are visual only).
       aria-label={label}
       data-tip={preview ? t('editor.preview') : undefined}

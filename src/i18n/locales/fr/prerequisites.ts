@@ -23,7 +23,7 @@ export const prerequisites = {
   toolLater: 'téléchargé à la première utilisation ({size})',
   planned: 'Rust et C/C++',
   plannedHint:
-    'Projets Cargo et CMake dans le panneau Tâches, rust-analyzer et clangd de la machine pour l’éditeur (ADR 0020). Le débogage (CodeLLDB) viendra ensuite.',
+    'Projets Cargo et CMake dans le panneau Tâches, rust-analyzer et clangd de la machine pour l’éditeur (ADR 0021). Le débogage (CodeLLDB) viendra ensuite.',
   purpose: {
     dotnet:
       'Générer, exécuter et déboguer les projets .NET ; scratches C#, Entity Framework, modèles',
