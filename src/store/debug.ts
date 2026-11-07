@@ -38,6 +38,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
 import { askConfirm } from '../lib/confirm';
+import { decompiledLocation } from '../lib/decompiled';
+import { decompileAccepted } from '../lib/decompileNotice';
 import { backend } from '../lib/backend';
 import {
   byFile,
@@ -94,6 +96,7 @@ import type {
 import { breakpointsOf, useBreakpoints } from './breakpoints';
 import { configurationOf, useBuild } from './build';
 import { useDotnet } from './dotnet';
+import { useLanguages } from './languages';
 import { useLaunchConfigs } from './launchConfigs';
 import { useLayout } from './layout';
 import { useOutput } from './output';
@@ -289,6 +292,10 @@ const tabOf = (tabId: string) => useWorkspace.getState().tabs.find((tab) => tab.
 function dap<T>(sessionId: string, command: string, args: unknown = {}): Promise<T> {
   return backend.debugRequest(sessionId, command, args, nextRequest++) as Promise<T>;
 }
+
+/** A .NET frame without source the assembly explorer can decompile (ADR 0015). */
+export const canDecompile = (session: DebugSession, frame: DapStackFrame) =>
+  session.type === 'dotnet' && !frame.source?.path && frame.moduleId !== undefined;
 
 /** Location of a frame in the workspace of a tab (`null`: outside, or no source). */
 export function frameLocation(workspace: Workspace | null | undefined, frame: DapStackFrame) {
@@ -608,12 +615,36 @@ export const useDebug = create<DebugState>()(
         return Promise.all(pending).then(() => {});
       }
 
-      /** Shows the selected frame of the focused session in the editor (when it is in the workspace). */
-      function reveal(tabId: string) {
+      /**
+       * Shows the selected frame of the focused session in the editor: in the workspace, or a
+       * .NET frame without source decompiled (ADR 0015) when the user chose it (`asked`), or at
+       * a stop once decompiling was accepted (no notice popping up at a pause).
+       */
+      function reveal(tabId: string, asked = false) {
         const session = focused(tabId);
         const frame = session?.frames.find((f) => f.id === session.frameId);
         const location = frame && frameLocation(tabOf(tabId)?.workspace, frame);
         if (frame && location) openLocation(tabId, location, frame.line, Math.max(1, frame.column));
+        else if (session && frame && canDecompile(session, frame))
+          if (asked || useLanguages.getState().decompileNoticeAccepted)
+            void revealDecompiled(tabId, session, frame);
+      }
+
+      /** The frame's method decompiled from its module (netcoredbg's `module` events). */
+      async function revealDecompiled(tabId: string, session: DebugSession, frame: DapStackFrame) {
+        if (!(await decompileAccepted('debug.stack.notice'))) return;
+        const generation = session.generation;
+        try {
+          const path = await backend.debugModulePath(session.id, String(frame.moduleId));
+          if (!path) throw { code: 'not-found', subject: frame.name };
+          const document = await backend.assemblyFrame(path, frame.name);
+          // Still the frame shown (another stop or frame chosen meanwhile: nothing opens).
+          const now = sessionIn(tabId, session.id);
+          if (now?.generation !== generation || now.frameId !== frame.id) return;
+          openLocation(tabId, decompiledLocation(document.path), document.line ?? 1, 1);
+        } catch (error) {
+          notify.error(t('debug.stack.decompileFailed'), error);
+        }
       }
 
       async function loadFrames(tabId: string, sessionId: string, threadId: number) {
@@ -1332,7 +1363,7 @@ export const useDebug = create<DebugState>()(
             focus: target.id,
             sessions: t.sessions.map((s) => (s.id === target.id ? { ...s, frameId } : s)),
           }));
-          if (show) reveal(tabId);
+          if (show) reveal(tabId, true);
         },
 
         async evaluate(tabId, expression, context) {

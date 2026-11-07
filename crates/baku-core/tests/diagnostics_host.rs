@@ -208,6 +208,30 @@ fn decompiles_an_assembly_with_the_real_host() {
         .unwrap()
         .contains(".method public hidebysig static"));
 
+    // A debugger frame without source: the type decompiled, the line of its method.
+    let frame = host
+        .call(
+            "assembly/frame",
+            json!({ "path": path, "frame": format!("{type_name}.Read()") }),
+            timeout,
+        )
+        .expect("frame");
+    assert_eq!(frame["member"], "Read");
+    let line = frame["line"].as_u64().expect("a line") as usize;
+    let text = frame["text"].as_str().unwrap();
+    assert!(
+        text.lines().nth(line - 1).unwrap().contains("Read("),
+        "line {line}"
+    );
+    let unknown = host
+        .call(
+            "assembly/frame",
+            json!({ "path": path, "frame": "Nope.Missing.Method()" }),
+            timeout,
+        )
+        .expect_err("no such type");
+    assert_eq!(unknown.subject.as_deref(), Some("typeNotFound"));
+
     let error = host
         .call(
             "assembly/load",

@@ -7,12 +7,11 @@ import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
 import { typeKey, type AssemblyEntry, type MembersEntry } from '../lib/assemblies';
 import { backend } from '../lib/backend';
-import { askConfirm } from '../lib/confirm';
+import { decompileAccepted } from '../lib/decompileNotice';
 import { declarationOf, decompiledLocation } from '../lib/decompiled';
 import { openLocation } from '../lib/navigation';
 import { allProjects } from '../lib/solutionEdit';
 import type { AssemblyMember, AssemblyType, DecompileLanguage } from '../lib/types';
-import { useLanguages } from './languages';
 import { notify } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -50,18 +49,6 @@ interface AssembliesState {
     member?: AssemblyMember,
     language?: DecompileLanguage,
   ): Promise<void>;
-}
-
-/** The notice of the first decompilation (shared with Roslyn's decompiled sources). */
-async function accepted(): Promise<boolean> {
-  if (useLanguages.getState().decompileNoticeAccepted) return true;
-  const ok = await askConfirm({
-    title: t('decompiled.notice.title'),
-    message: t('assemblies.notice'),
-    confirmLabel: t('decompiled.notice.confirm'),
-  });
-  if (ok) useLanguages.getState().set({ decompileNoticeAccepted: true });
-  return ok;
 }
 
 export const useAssemblies = create<AssembliesState>()(
@@ -178,7 +165,7 @@ export const useAssemblies = create<AssembliesState>()(
 
         async open(path, type, member, language = get().language) {
           const tabId = useWorkspace.getState().activeId;
-          if (!(await accepted())) return;
+          if (!(await decompileAccepted('assemblies.notice'))) return;
           try {
             const file = await backend.assemblyDecompile(
               path,

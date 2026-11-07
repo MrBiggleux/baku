@@ -26,6 +26,21 @@ export const fr: HelpTopicContent = {
       type: 'tip',
       text: 'La licence d’un assembly tiers peut interdire sa décompilation : au premier document décompilé, Baku le rappelle et vous demande de confirmer ; vous êtes responsable d’en avoir le droit. **Réglages › Langages et fichiers** désactive les sources décompilées : la définition montre alors les signatures seules (métadonnées).',
     },
+    { type: 'h', text: 'Explorateur d’assemblys' },
+    {
+      type: 'p',
+      text: 'Le panneau **Assemblys** (palette : « Décompilation : ouvrir l’explorateur d’assemblys ») parcourt n’importe quel assembly .NET, .NET Framework compris, sous Windows, macOS et Linux : **Ouvrir un assembly…**, **Ajouter les sorties de génération de l’espace de travail** (le `.dll` le plus récent de chaque projet, sous `bin/`), ou **Ouvrir dans l’explorateur d’assemblys** au menu d’un `.dll` ou d’un `.exe` de l’explorateur. La liste est gardée d’une session à l’autre.',
+    },
+    {
+      type: 'list',
+      items: [
+        'L’arbre montre les espaces de noms, les types (types imbriqués sous le leur) et, en dépliant un type, ses membres avec leur signature. Le champ du haut filtre les types par nom (avec un point : par nom complet).',
+        'Un clic sur un type ou un membre l’ouvre décompilé dans un onglet en lecture seule ; **C#** ou **IL** en haut du panneau choisit le langage, et le menu contextuel propose les deux.',
+        'Clavier : flèches pour parcourir, → et ← pour déplier et replier, Entrée pour ouvrir, Suppr pour retirer un assembly, Maj+F10 pour le menu.',
+        'Après une nouvelle génération, **Relire l’assembly** (menu de l’assembly) prend la nouvelle version.',
+        '**En débogage** : dans la [Pile des appels](#debug), cochez **Code externe** ; un cadre du framework ou d’un paquet NuGet porte le badge **décompilé**, et un clic ouvre sa méthode décompilée, à sa ligne (une lambda ou une méthode `async` : la méthode qui la contient). Les points d’arrêt n’y sont pas encore possibles.',
+      ],
+    },
     { type: 'h', text: 'Source d’origine (SourceLink)' },
     {
       type: 'p',
@@ -67,6 +82,21 @@ export const en: HelpTopicContent = {
       type: 'tip',
       text: 'The licence of a third-party assembly may forbid decompiling it: at the first decompiled document, Baku reminds you and asks you to confirm; you are responsible for having the right to. **Settings › Languages and files** turns decompiled sources off: go to definition then shows the signatures only (metadata).',
     },
+    { type: 'h', text: 'Assembly explorer' },
+    {
+      type: 'p',
+      text: 'The **Assemblies** panel (palette: “Decompilation: open the assembly explorer”) browses any .NET assembly, .NET Framework included, on Windows, macOS and Linux: **Open an assembly…**, **Add the workspace’s build outputs** (the newest `.dll` of each project, under `bin/`), or **Open in the assembly explorer** in the menu of a `.dll` or `.exe` of the explorer. The list is kept from one session to the next.',
+    },
+    {
+      type: 'list',
+      items: [
+        'The tree shows the namespaces, the types (nested types under theirs) and, when a type is expanded, its members with their signature. The field at the top filters the types by name (with a dot: by full name).',
+        'A click on a type or a member opens it decompiled in a read-only tab; **C#** or **IL** at the top of the panel picks the language, and the context menu offers both.',
+        'Keyboard: arrows to move, → and ← to expand and collapse, Enter to open, Delete to remove an assembly, Shift+F10 for the menu.',
+        'After a new build, **Read the assembly again** (menu of the assembly) takes the new version.',
+        '**While debugging**: in the [Call Stack](#debug), tick **External code**; a frame of the framework or of a NuGet package carries the **decompiled** badge, and a click opens its method decompiled, at its line (a lambda or an `async` method: the method that holds it). Breakpoints are not possible there yet.',
+      ],
+    },
     { type: 'h', text: 'Original source (SourceLink)' },
     {
       type: 'p',
@@ -107,6 +137,21 @@ export const sr: HelpTopicContent = {
     {
       type: 'tip',
       text: 'Licenca asemblija treće strane može da zabrani dekompajliranje: pri prvom dekompajliranom dokumentu Baku vas podseća i traži potvrdu; vi ste odgovorni da imate to pravo. **Podešavanja › Jezici i fajlovi** isključuju dekompajlirane izvore: definicija tada prikazuje samo potpise (metapodatke).',
+    },
+    { type: 'h', text: 'Istraživač sklopova' },
+    {
+      type: 'p',
+      text: 'Panel **Sklopovi** (paleta: „Dekompilacija: otvori istraživač sklopova”) pregleda bilo koji .NET sklop, uključujući .NET Framework, na Windowsu, macOS-u i Linuxu: **Otvori sklop…**, **Dodaj izlaze izgradnje radnog prostora** (najnoviji `.dll` svakog projekta, u `bin/`), ili **Otvori u istraživaču sklopova** u meniju `.dll` ili `.exe` fajla u istraživaču. Lista se čuva od jedne sesije do druge.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Stablo prikazuje imenske prostore, tipove (ugnežđeni tipovi ispod svog) i, kada se tip proširi, njegove članove sa potpisom. Polje na vrhu filtrira tipove po imenu (sa tačkom: po punom imenu).',
+        'Klik na tip ili člana otvara ga dekompilovanog u kartici samo za čitanje; **C#** ili **IL** na vrhu panela bira jezik, a kontekstni meni nudi oba.',
+        'Tastatura: strelice za kretanje, → i ← za proširivanje i skupljanje, Enter za otvaranje, Delete za uklanjanje sklopa, Shift+F10 za meni.',
+        'Posle nove izgradnje, **Ponovo pročitaj sklop** (meni sklopa) uzima novu verziju.',
+        '**Tokom debagovanja**: u [Steku poziva](#debug) označite **Spoljni kod**; okvir framework-a ili NuGet paketa nosi oznaku **dekompilovano**, a klik otvara njegovu dekompilovanu metodu, na njenoj liniji (lambda ili `async` metoda: metoda koja je sadrži). Tačke prekida tamo još nisu moguće.',
+      ],
     },
     { type: 'h', text: 'Izvorni kod (SourceLink)' },
     {

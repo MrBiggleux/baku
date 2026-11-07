@@ -415,6 +415,7 @@ export const demoBackend: Backend = {
   assemblyLoad: (path) => import('./demoAssemblies').then((m) => m.load(path)),
   assemblyMembers: (path, typeName) =>
     import('./demoAssemblies').then((m) => m.members(path, typeName)),
+  assemblyFrame: (path, frame) => import('./demoAssemblies').then((m) => m.frame(path, frame)),
   assemblyDecompile: (path, typeName, language, member) =>
     import('./demoAssemblies').then((m) => m.decompile(path, typeName, language, member)),
   readCustomTasks: demoProcess.readCustom,
@@ -505,6 +506,7 @@ export const demoBackend: Backend = {
       await demoDebug.request(sessionId, command, (args ?? {}) as Record<string, unknown>),
     ),
   debugCancel: async () => {},
+  debugModulePath: async (_sessionId, moduleId) => demoDebug.modulePath(moduleId),
   debugSetBreakpoints: async (sessionId, path, breakpoints) =>
     structuredClone(await demoDebug.setBreakpoints(sessionId, path, breakpoints)),
   launchProfiles: demoDebug.launchProfiles,

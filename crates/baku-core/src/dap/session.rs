@@ -373,6 +373,9 @@ pub struct DebugSession {
     shut: AtomicBool,
     ended: AtomicBool,
     exit_code: Mutex<Option<i64>>,
+    /// Modules the adapter reported (`module` events): id → file path, for the frames without
+    /// source (decompiled, ADR 0015).
+    modules: Mutex<HashMap<String, String>>,
     started: Instant,
     debug: DebugSink,
     output: OutputSink,
@@ -649,6 +652,7 @@ impl DebugSession {
             shut: AtomicBool::new(false),
             ended: AtomicBool::new(false),
             exit_code: Mutex::new(None),
+            modules: Mutex::default(),
             started: Instant::now(),
             debug: hooks.debug,
             output: hooks.output,
@@ -1247,6 +1251,7 @@ impl DebugSession {
                 "exited" => {
                     *lock(&self.exit_code) = body.get("exitCode").and_then(Value::as_i64);
                 }
+                "module" => remember_module(&mut lock(&self.modules), body),
                 "terminated" => {
                     terminated = true;
                     break;
@@ -1350,12 +1355,59 @@ impl DebugSession {
     pub fn children(&self) -> Vec<String> {
         lock(&self.children).iter().map(|c| c.id.clone()).collect()
     }
+
+    /// File of a module the adapter reported (a frame's `moduleId`), for a frame without source.
+    pub fn module_path(&self, id: &str) -> Option<String> {
+        lock(&self.modules).get(id).cloned()
+    }
+}
+
+/// A `module` event (netcoredbg: `{ reason, module: { id, name, path } }`): new and changed
+/// modules are kept by id, removed ones forgotten.
+fn remember_module(modules: &mut HashMap<String, String>, body: &Value) {
+    let module = &body["module"];
+    let id = match &module["id"] {
+        Value::String(id) => id.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => return,
+    };
+    match body["reason"].as_str() {
+        Some("removed") => {
+            modules.remove(&id);
+        }
+        _ => {
+            if let Some(path) = module["path"].as_str().filter(|p| !p.is_empty()) {
+                modules.insert(id, path.to_owned());
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::client::tests::{pipe, FakeAdapter};
     use super::*;
+
+    #[test]
+    fn remembers_the_modules_of_the_adapter() {
+        let mut modules = HashMap::new();
+        let event = |reason: &str, id: Value, path: &str| json!({ "reason": reason, "module": { "id": id, "name": "System.Linq.dll", "path": path } });
+        remember_module(
+            &mut modules,
+            &event("new", json!("14fd"), "/usr/lib/dotnet/System.Linq.dll"),
+        );
+        remember_module(&mut modules, &event("new", json!(7), "/w/bin/App.dll"));
+        assert_eq!(
+            modules.get("14fd").map(String::as_str),
+            Some("/usr/lib/dotnet/System.Linq.dll")
+        );
+        assert_eq!(modules.get("7").map(String::as_str), Some("/w/bin/App.dll"));
+        remember_module(&mut modules, &event("removed", json!("14fd"), ""));
+        assert!(!modules.contains_key("14fd"));
+        // Without a path (a dynamic module): nothing to decompile.
+        remember_module(&mut modules, &event("new", json!("dyn"), ""));
+        assert!(!modules.contains_key("dyn"));
+    }
 
     #[test]
     fn exception_types_go_as_filter_options_when_supported() {

@@ -249,10 +249,35 @@ const EXTERNAL = [
   'Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Http.HttpProtocol.ProcessRequests<Microsoft.AspNetCore.Hosting.HostingApplication.Context>(Microsoft.AspNetCore.Hosting.Server.IHttpApplication<Microsoft.AspNetCore.Hosting.HostingApplication.Context> application)',
 ];
 
+/** Modules of the external frames (netcoredbg's `module` events): decompiled by the demo explorer. */
+const MODULES: [prefix: string, id: string, path: string][] = [
+  [
+    'Microsoft.AspNetCore.Mvc',
+    'mvc',
+    '/usr/share/dotnet/shared/Microsoft.AspNetCore.App/8.0.11/Microsoft.AspNetCore.Mvc.Core.dll',
+  ],
+  [
+    'Microsoft.AspNetCore.Routing',
+    'routing',
+    '/usr/share/dotnet/shared/Microsoft.AspNetCore.App/8.0.11/Microsoft.AspNetCore.Routing.dll',
+  ],
+  [
+    'Microsoft.AspNetCore.Server.Kestrel',
+    'kestrel',
+    '/usr/share/dotnet/shared/Microsoft.AspNetCore.App/8.0.11/Microsoft.AspNetCore.Server.Kestrel.Core.dll',
+  ],
+  [
+    'System.',
+    'corelib',
+    '/usr/share/dotnet/shared/Microsoft.NETCore.App/8.0.11/System.Private.CoreLib.dll',
+  ],
+];
+
 function frames(session: DemoSession): DapStackFrame[] {
   const external = (name: string, i: number): DapStackFrame => ({
     id: i + 1,
     name,
+    moduleId: MODULES.find(([prefix]) => name.startsWith(prefix))?.[1],
     line: 0,
     column: 0,
     presentationHint: 'subtle',
@@ -443,6 +468,9 @@ const CAPABILITIES = {
 };
 
 export const demoDebug = {
+  async modulePath(moduleId: string): Promise<string | null> {
+    return MODULES.find(([, id]) => id === moduleId)?.[2] ?? null;
+  },
   async start(tabId: string, id: string, config: DebugConfig): Promise<string> {
     // Node.js and the browsers: simulated js-debug (demoJsDebug.ts).
     if (config.type && config.type !== 'dotnet') return demoJsDebug.start(tabId, id, config, emit);

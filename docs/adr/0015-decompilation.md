@@ -61,8 +61,13 @@ belongs to no workspace. Differences from the decision above:
   folder, the installed runtimes); the .NET Framework reference assemblies of #37 are not used
   yet, so a .NET Framework assembly decompiled on Linux or macOS may show a few unresolved
   types.
-- Not yet: decompiled debugger frames (netcoredbg frames without source), breakpoints in
-  decompiled code (the spike), saving a decompiled project.
+- **Decompiled debugger frames**: the debug session keeps netcoredbg's `module` events (id →
+  file); a .NET frame without source asks `assembly/frame` with the frame's name
+  (`System.Linq.Enumerable.SelectListIterator<int, int>.Fill()`): the host finds the type and
+  the method (a lambda's closure or a state machine: the method that holds it), decompiles the
+  type and gives the method's line from the syntax tree (`CreateWriterThatSetsLocationsInAST`).
+  Overloads are not told apart (netcoredbg writes no parameters): the first one is shown.
+- Not yet: breakpoints in decompiled code (the spike), saving a decompiled project.
 
 ## Alternatives rejected
 

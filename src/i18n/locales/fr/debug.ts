@@ -175,6 +175,11 @@ export const debug = {
     showExternal: 'Code externe',
     external: { one: '[Code externe]', other: '[Code externe : {count} cadres]' },
     copy: 'Copier le cadre',
+    decompiled: 'décompilé',
+    decompileTip: 'Pas de source : un clic l’affiche décompilé (ICSharpCode.Decompiler)',
+    notice:
+      'Le débogueur est arrêté dans un assembly sans source (framework, paquet NuGet) : Baku décompile sa méthode avec ICSharpCode.Decompiler, sur votre machine. La licence d’un assembly tiers peut interdire sa décompilation : vous êtes responsable d’en avoir le droit. Ce message ne s’affiche qu’une fois.',
+    decompileFailed: 'Impossible de décompiler ce cadre',
   },
   console: {
     idle: 'Aucune session',

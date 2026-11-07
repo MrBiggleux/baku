@@ -2,7 +2,13 @@
 // its domain), their types and members, and decompiled C# or IL written as `decompiled:`
 // documents of the demo (registered with demoDecompiled.ts, read like Roslyn's). Only depends on
 // types and on the other engine modules (ENGINE_DEPENDENCIES, vite.config.ts).
-import type { AssemblyInfo, AssemblyMember, AssemblyType, DecompileLanguage } from '../types';
+import type {
+  AssemblyInfo,
+  AssemblyMember,
+  AssemblyType,
+  DecompileLanguage,
+  FrameDocument,
+} from '../types';
 import { registerDemoDocument } from './demoDecompiled';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -431,4 +437,56 @@ export async function decompile(
     },
   });
   return file;
+}
+
+/**
+ * A debugger frame without source, decompiled: a demo assembly's type when the frame names one,
+ * else a plausible framework type built from the frame's name (namespace, type, method).
+ */
+export async function frame(path: string, frameName: string): Promise<FrameDocument> {
+  await sleep(250);
+  const name = frameName.slice(0, frameName.indexOf('(') < 0 ? undefined : frameName.indexOf('('));
+  const parts = name.replace(/<[^<>]*>/g, '').split('.');
+  const method = parts.pop() ?? 'Invoke';
+  const typeName = parts.pop() ?? 'Type';
+  const namespace = parts.join('.');
+  const assemblyName =
+    path
+      .split('/')
+      .pop()
+      ?.replace(/\.dll$/, '') ?? 'Assembly';
+  const known = ASSEMBLIES[path]?.types.find(
+    (t) => t.name === typeName && t.namespace === namespace,
+  );
+  const header = `#region Assembly ${assemblyName}, Version=8.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60\n// ${path}\n// Decompiled with ICSharpCode.Decompiler 11.2.0.10050\n#endregion\n\n`;
+  const code =
+    known?.code ??
+    `public sealed class ${typeName}
+{
+    private readonly ILogger _logger;
+
+    public Task ${method}()
+    {
+        // Demo: the decompiled body of ${namespace}.${typeName}.${method}.
+        _logger.LogDebug("Executing {Method}", "${method}");
+        return Task.CompletedTask;
+    }
+}`;
+  const text = `${header}namespace ${namespace};\n\n${code}\n`;
+  const fullName = `${namespace}.${typeName}`;
+  const file = `${CACHE}/${assemblyName}/${namespace}/${typeName}.cs`;
+  registerDemoDocument(file, {
+    text,
+    origin: {
+      kind: 'decompiled',
+      assembly: assemblyName,
+      version: '8.0.0.0',
+      file: path,
+      decompiler: 'ICSharpCode.Decompiler 11.2.0.10050',
+      typeName: fullName,
+    },
+  });
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => new RegExp(`\\b${method}\\s*\\(`).test(l));
+  return { path: file, type: fullName, member: method, line: at >= 0 ? at + 1 : null };
 }

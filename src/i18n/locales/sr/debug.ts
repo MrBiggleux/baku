@@ -180,6 +180,11 @@ export const debug: Messages['debug'] = {
       other: '[Spoljni kod: {count} okvira]',
     },
     copy: 'Kopiraj okvir',
+    decompiled: 'dekompilovano',
+    decompileTip: 'Nema izvora: klik ga prikazuje dekompilovanog (ICSharpCode.Decompiler)',
+    notice:
+      'Debager je zaustavljen u sklopu bez izvora (framework, NuGet paket): Baku dekompiluje njegovu metodu pomoću ICSharpCode.Decompiler, na vašem računaru. Licenca sklopa treće strane može da zabrani njegovu dekompilaciju: vi ste odgovorni da imate to pravo. Ova poruka se prikazuje samo jednom.',
+    decompileFailed: 'Ovaj okvir ne može da se dekompiluje',
   },
   console: {
     idle: 'Nema sesije',

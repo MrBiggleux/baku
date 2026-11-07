@@ -172,6 +172,11 @@ export const debug: Messages['debug'] = {
     showExternal: 'External code',
     external: { one: '[External code]', other: '[External code: {count} frames]' },
     copy: 'Copy the frame',
+    decompiled: 'decompiled',
+    decompileTip: 'No source: a click shows it decompiled (ICSharpCode.Decompiler)',
+    notice:
+      'The debugger stopped in an assembly without source (framework, NuGet package): Baku decompiles its method with ICSharpCode.Decompiler, on your machine. The licence of a third-party assembly may forbid decompiling it: you are responsible for having the right to. This message is shown once.',
+    decompileFailed: 'This frame cannot be decompiled',
   },
   console: {
     idle: 'No session',

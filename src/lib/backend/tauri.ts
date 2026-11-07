@@ -66,6 +66,7 @@ import type {
   HeapSnapshot,
   AssemblyInfo,
   AssemblyMember,
+  FrameDocument,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -336,6 +337,7 @@ export const tauriBackend: Backend = {
   assemblyLoad: (path) => invoke<AssemblyInfo>('decompiler_load', { path }),
   assemblyMembers: (path, typeName) =>
     invoke<AssemblyMember[]>('decompiler_members', { path, typeName }),
+  assemblyFrame: (path, frame) => invoke<FrameDocument>('decompiler_frame', { path, frame }),
   assemblyDecompile: (path, typeName, language, member) =>
     invoke<string>('decompiler_open', {
       path,
@@ -439,6 +441,8 @@ export const tauriBackend: Backend = {
   debugCancelStart: (tabId) => invoke<void>('debug_cancel_start', { tabId }),
   debugStop: (sessionId) => invoke<void>('debug_stop', { sessionId }),
   debugStopTab: (tabId) => invoke<void>('debug_stop_tab', { tabId }),
+  debugModulePath: (sessionId, moduleId) =>
+    invoke<string | null>('debug_module_path', { sessionId, moduleId }),
   debugRequest: (sessionId, command, args, requestId) =>
     invoke<unknown>('debug_request', { sessionId, command, arguments: args ?? {}, requestId }),
   debugCancel: (requestId) => invoke<void>('debug_cancel', { requestId }),

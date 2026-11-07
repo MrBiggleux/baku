@@ -2388,8 +2388,15 @@ cache>/decompiled/<assembly>-<hash>/<namespace>/<type>.cs|.il`), which `decompil
   `components/assemblies/AssembliesPanel.tsx` (lazy side panel, virtualised tree, keyboard and
   context menus). The palette and the explorer's menu of a `.dll` hand paths over through
   `lib/assemblyQueue.ts`, so the store stays out of the start-up chunk.
+- **Debugger frames without source**: `DebugSession::module_path` (netcoredbg's `module`
+  events), `debug_module_path`, `decompiler_frame` (host `assembly/frame`: type and method from
+  the frame's name, the method's line); `store/debug.ts` `reveal` decompiles a .NET frame
+  without source when the user picks it (or at a stop once the notice is accepted, never a
+  dialog at a pause), and the Call Stack marks such frames **decompiled**. The notice is shared
+  (`lib/decompileNotice.ts`).
 - **Demo**: `lib/backend/demoAssemblies.ts`: Contoso.Shop's API and domain, their types and
-  members, C# and IL documents registered with `demoDecompiled.ts`.
+  members, C# and IL documents registered with `demoDecompiled.ts`; framework frames of the
+  demo debugger (`demoDebug.ts`) carry modules and decompile to plausible types.
 
 ## Classic ASP.NET, AngularJS and React
 

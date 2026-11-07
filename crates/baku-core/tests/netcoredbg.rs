@@ -237,6 +237,16 @@ fn debugs_a_console_program() {
     assert_eq!(frame["line"], 12);
     assert!(frame["name"].as_str().unwrap().contains("Main"));
     assert_eq!(frame["source"]["path"].as_str().unwrap(), source);
+    // Modules (ADR 0015): the session knows the file of each frame's module, what a frame
+    // without source is decompiled from.
+    let module = match &frame["moduleId"] {
+        Value::String(id) => id.clone(),
+        other => other.to_string(),
+    };
+    let module_path = session
+        .module_path(&module)
+        .expect("the frame's module is known");
+    assert!(module_path.ends_with(".dll"), "{module_path}");
     let scopes = session
         .request("scopes", json!({ "frameId": frame["id"] }), None)
         .unwrap();

@@ -63,6 +63,57 @@ pub async fn decompiler_members(
     .await
 }
 
+/// A debugger frame without source (ADR 0015): the type of the frame's method decompiled to C#
+/// (`frame`: its name as the debugger writes it), written like the explorer's documents; answers
+/// the document's path and the line of the method.
+#[tauri::command]
+pub async fn decompiler_frame(
+    app: tauri::AppHandle,
+    path: String,
+    frame: String,
+) -> Result<Value, Error> {
+    let answer = call(
+        app.clone(),
+        "assembly/frame",
+        json!({ "path": path, "frame": frame }),
+        TIMEOUT,
+    )
+    .await?;
+    let text = answer
+        .get("text")
+        .and_then(Value::as_str)
+        .ok_or_else(|| internal("no text"))?
+        .to_owned();
+    let type_name = answer
+        .get("type")
+        .and_then(Value::as_str)
+        .ok_or_else(|| internal("no type"))?
+        .to_owned();
+    let target = explorer_document(
+        &explorer_folder(&app),
+        Path::new(&path),
+        &type_name,
+        None,
+        "csharp",
+    );
+    let line = answer.get("line").cloned().unwrap_or(Value::Null);
+    let member = answer.get("member").cloned().unwrap_or(Value::Null);
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Some(folder) = target.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        std::fs::write(&target, text)?;
+        Ok::<_, Error>(json!({
+            "path": target.display().to_string(),
+            "type": type_name,
+            "member": member,
+            "line": line,
+        }))
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// Decompiles a type, or one of its members (`member`: metadata token and name), to C# or IL
 /// (`language`: `csharp` | `il`); answers the absolute path of the document written.
 #[tauri::command]

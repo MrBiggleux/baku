@@ -5,6 +5,7 @@ using System.Reflection.PortableExecutable;
 using ICSharpCode.Decompiler;
 using ICSharpCode.Decompiler.CSharp;
 using ICSharpCode.Decompiler.CSharp.OutputVisitor;
+using ICSharpCode.Decompiler.CSharp.Syntax;
 using ICSharpCode.Decompiler.Disassembler;
 using ICSharpCode.Decompiler.Metadata;
 using ICSharpCode.Decompiler.Output;
@@ -117,8 +118,158 @@ internal sealed class Decompiler
             throw Error("decompileFailed", typeName, e.Message);
         }
         // The header of Roslyn's decompiled documents, so that the document's banner reads it.
-        return $"#region Assembly {module.FullAssemblyName}\n// {path}\n// Decompiled with ICSharpCode.Decompiler {Version}\n#endregion\n\n{body}";
+        return Header(module, path) + body;
     }
+
+    /// <summary>
+    /// A debugger frame without source (ADR 0015): its type and method found from the frame's
+    /// name as netcoredbg writes it (<c>System.Linq.Enumerable.SelectListIterator&lt;int, int&gt;.Fill()</c>,
+    /// <c>Program.&lt;&gt;c.&lt;&lt;Main&gt;$&gt;b__0_0()</c>, <c>Shop.Cart.&lt;Pay&gt;d__4.MoveNext()</c>), the
+    /// type decompiled to C#, and the line of the method in it (the lambda or the state machine:
+    /// the method that holds it). <c>typeNotFound</c> when no type of the assembly matches.
+    /// </summary>
+    public FrameDocument Frame(string path, string frame)
+    {
+        var decompiler = For(path);
+        var module = decompiler.TypeSystem.MainModule;
+        var segments = FrameSegments(frame);
+        if (segments.Count < 2) throw Error("typeNotFound", frame);
+        var byPath = new Dictionary<string, ITypeDefinition>(StringComparer.Ordinal);
+        foreach (var candidate in module.TypeDefinitions)
+            byPath.TryAdd(DisplayPath(candidate), candidate);
+        ITypeDefinition? type = null;
+        var memberName = segments[^1];
+        for (var count = segments.Count - 1; count >= 1 && type is null; count--)
+        {
+            if (byPath.TryGetValue(string.Join('.', segments.Take(count)), out var found))
+            {
+                type = found;
+                // `Type.Member` and nothing more: the last segment is the member.
+                if (count != segments.Count - 1) memberName = segments[count];
+            }
+        }
+        if (type is null) throw Error("typeNotFound", frame);
+        // A lambda's closure or an iterator / async state machine: the method of the type that
+        // holds it (`<Pay>d__4` → `Pay`, `<<Main>$>b__0_0` → `<Main>$`).
+        while (type.Name.StartsWith('<') && type.DeclaringTypeDefinition is { } owner)
+        {
+            var inner = InnerName(type.Name);
+            if (inner.Length > 0) memberName = inner;
+            else if (memberName.StartsWith('<')) memberName = InnerName(memberName);
+            type = owner;
+        }
+        var members = type.Members.Where(m => Matches(m, memberName)).ToList();
+        // A lambda or a local function of a method (`<<Main>$>b__0_0`, `<Pay>g__Round|4_0`):
+        // that method, unless the name is the member's own (`<Main>$`, top-level statements).
+        while (members.Count == 0 && memberName.StartsWith('<') && InnerName(memberName) is { Length: > 0 } outer)
+        {
+            memberName = outer;
+            members = type.Members.Where(m => Matches(m, memberName)).ToList();
+        }
+
+        string body;
+        int? line = null;
+        try
+        {
+            var tree = decompiler.DecompileType(type.FullTypeName);
+            using var writer = new StringWriter();
+            var tokens = TokenWriter.CreateWriterThatSetsLocationsInAST(writer, "\t");
+            tree.AcceptVisitor(new CSharpOutputVisitor(tokens, Formatting));
+            body = writer.ToString();
+            var declaration = tree.Descendants.OfType<EntityDeclaration>()
+                .FirstOrDefault(d => d.GetSymbol() is IMember symbol && members.Any(m => m.MetadataToken == symbol.MetadataToken));
+            if (declaration is not null) line = declaration.NameToken.StartLocation.Line;
+        }
+        catch (Exception e) when (e is not RpcException and not OperationCanceledException)
+        {
+            throw Error("decompileFailed", type.ReflectionName, e.Message);
+        }
+        var header = Header(module, path);
+        var offset = header.Count(c => c == '\n');
+        return new FrameDocument(header + body, type.ReflectionName, members.FirstOrDefault()?.Name, line is { } at ? at + offset : null);
+    }
+
+    /// <summary>The decompiler's default C# layout, as <c>DecompileTypeAsString</c> writes it.</summary>
+    private static readonly CSharpFormattingOptions Formatting = new DecompilerSettings().CSharpFormattingOptions;
+
+    private static string Header(MetadataModule module, string path) =>
+        $"#region Assembly {module.FullAssemblyName}\n// {path}\n// Decompiled with ICSharpCode.Decompiler {Version}\n#endregion\n\n";
+
+    /// <summary><c>A.B&lt;int&gt;.C()</c> → <c>A</c>, <c>B</c>, <c>C</c>: the parameters dropped, generic arguments too.</summary>
+    internal static List<string> FrameSegments(string frame)
+    {
+        var name = frame.Trim();
+        // The parameter list (netcoredbg writes `()`), outside any `<…>`.
+        var depth = 0;
+        for (var i = 0; i < name.Length; i++)
+        {
+            if (name[i] == '<') depth++;
+            else if (name[i] == '>') depth--;
+            else if (name[i] == '(' && depth == 0)
+            {
+                name = name[..i];
+                break;
+            }
+        }
+        var segments = new List<string>();
+        var start = 0;
+        depth = 0;
+        for (var i = 0; i <= name.Length; i++)
+        {
+            if (i < name.Length && name[i] == '<') depth++;
+            else if (i < name.Length && name[i] == '>') depth--;
+            else if (i == name.Length || name[i] == '.' && depth == 0)
+            {
+                var segment = name[start..i];
+                if (segment.Length > 0) segments.Add(WithoutArguments(segment));
+                start = i + 1;
+            }
+        }
+        // `.ctor` and `.cctor` lose their dot when split.
+        if (segments.Count >= 2 && segments[^1] is "ctor" or "cctor" && name.Contains($"..{segments[^1]}", StringComparison.Ordinal))
+            segments[^1] = "." + segments[^1];
+        return segments;
+    }
+
+    /// <summary><c>SelectListIterator&lt;int, int&gt;</c> → <c>SelectListIterator</c>; <c>&lt;&gt;c</c> stays.</summary>
+    private static string WithoutArguments(string segment)
+    {
+        if (!segment.EndsWith('>') || segment.StartsWith('<')) return segment;
+        var depth = 0;
+        for (var i = segment.Length - 1; i >= 0; i--)
+        {
+            if (segment[i] == '>') depth++;
+            else if (segment[i] == '<' && --depth == 0) return segment[..i];
+        }
+        return segment;
+    }
+
+    /// <summary>The name inside the first <c>&lt;…&gt;</c> of a compiler's name (<c>&lt;Pay&gt;d__4</c> → <c>Pay</c>).</summary>
+    private static string InnerName(string name)
+    {
+        var depth = 0;
+        for (var i = 0; i < name.Length; i++)
+        {
+            if (name[i] == '<') depth++;
+            else if (name[i] == '>' && --depth == 0) return name[1..i];
+        }
+        return "";
+    }
+
+    /// <summary>Namespace and type names as a frame writes them: <c>System.Linq.Enumerable.SelectListIterator</c>.</summary>
+    private static string DisplayPath(ITypeDefinition type)
+    {
+        var names = new Stack<string>();
+        for (var current = type; current is not null; current = current.DeclaringTypeDefinition)
+            names.Push(current.Name);
+        var chain = string.Join('.', names);
+        return string.IsNullOrEmpty(type.Namespace) ? chain : $"{type.Namespace}.{chain}";
+    }
+
+    private static bool Matches(IMember member, string name) =>
+        member.Name == name
+        || member is IProperty property && (property.Getter?.Name == name || property.Setter?.Name == name)
+        || member is IEvent e && (e.AddAccessor?.Name == name || e.RemoveAccessor?.Name == name);
 
     private static string Disassemble(MetadataFile file, EntityHandle handle)
     {
@@ -256,6 +407,10 @@ internal sealed class Decompiler
 }
 
 internal sealed record AssemblyLoad(string Path);
+internal sealed record FrameRequest(string Path, string Frame);
+
+/// <summary>A frame's type decompiled: its text (with the header), the type, the method found and its line.</summary>
+internal sealed record FrameDocument(string Text, string Type, string? Member, int? Line);
 internal sealed record TypeMembers(string Path, string Type);
 internal sealed record DecompileRequest(string Path, string Type, int? Member, string Language = "csharp");
 

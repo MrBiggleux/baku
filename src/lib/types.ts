@@ -942,6 +942,17 @@ export interface AssemblyMember {
   isStatic: boolean;
 }
 
+/** A debugger frame without source, decompiled (`assemblyFrame`): its document and method. */
+export interface FrameDocument {
+  /** Absolute path of the document written (a `decompiled:` location). */
+  path: string;
+  /** Reflection name of the type. */
+  type: string;
+  member?: string | null;
+  /** 1-based line of the method in the document. */
+  line?: number | null;
+}
+
 /** C# or IL. */
 export type DecompileLanguage = 'csharp' | 'il';
 
@@ -1302,6 +1313,8 @@ export interface DapStackFrame {
   endLine?: number;
   endColumn?: number;
   presentationHint?: 'normal' | 'label' | 'subtle';
+  /** Module of the frame (netcoredbg): its file decompiles a frame without source (ADR 0015). */
+  moduleId?: string | number;
 }
 
 export interface DapThread {

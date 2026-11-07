@@ -80,6 +80,7 @@ import type {
   AssemblyInfo,
   AssemblyMember,
   DecompileLanguage,
+  FrameDocument,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -473,6 +474,11 @@ export interface Backend {
   /** Members of a type of an assembly (its reflection name). */
   assemblyMembers(path: string, typeName: string): Promise<AssemblyMember[]>;
   /**
+   * A debugger frame without source (ADR 0015): the type of its method decompiled to C#, from
+   * the frame's name as the debugger writes it (`System.Linq.Enumerable.ToList<int>()`).
+   */
+  assemblyFrame(path: string, frame: string): Promise<FrameDocument>;
+  /**
    * Decompiles a type, or one of its members, to C# or IL; answers the absolute path of the
    * read-only document written (opened as a `decompiled:` location).
    */
@@ -652,6 +658,8 @@ export interface Backend {
     requestId: number,
   ): Promise<unknown>;
   debugCancel(requestId: number): Promise<void>;
+  /** File of a module of a session (a frame's `moduleId`), `null` when unknown (ADR 0015). */
+  debugModulePath(sessionId: string, moduleId: string): Promise<string | null>;
   /** Replaces the breakpoints of a file (absolute path) in a running session. */
   debugSetBreakpoints(
     sessionId: string,

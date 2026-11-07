@@ -283,6 +283,24 @@ pub async fn debug_stop_tab(app: AppHandle, tab_id: String) -> Result<(), Error>
     .await
 }
 
+/// File of a module of a session (a frame's `moduleId`, from the adapter's `module` events):
+/// the assembly a frame without source is decompiled from (ADR 0015). `None`: unknown.
+#[tauri::command]
+pub async fn debug_module_path(
+    app: AppHandle,
+    session_id: String,
+    module_id: String,
+) -> Result<Option<String>, Error> {
+    blocking(move || {
+        let state = app.state::<Debuggers>();
+        Ok(state
+            .sessions(&app)
+            .get(&session_id)?
+            .module_path(&module_id))
+    })
+    .await
+}
+
 /// A DAP request of the UI (`stackTrace`, `variables`, `evaluate`, `continue`…, see
 /// `dap::allowed`): its body as it is. `request_id` lets the UI cancel it (`debug_cancel`).
 #[tauri::command]
