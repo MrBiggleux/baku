@@ -1070,6 +1070,18 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   its code. Shape: `Model.cs` ↔ `wf3/model.rs` ↔ `lib/wf3/types.ts`; tests in
   `dotnet/Baku.Wf3.Tests` (the corpus, the printer, an assembly-only custom activity compiled
   by Roslyn in the test, the JSON shape).
+- **WF3 conversion** (ADR 0020 W1, W6–W8, WF-M2): `dotnet Baku.Wf3.dll convert --request <file>
+--output <file>` (exit 3 for `corewf` until WF-M3). The request and the result are
+  `lib/wf3/conversion.ts` ↔ `wf3/model.rs` ↔ `Conversion.cs`; the engine (`baku_core::wf3::
+convert`, command `wf3_convert`) writes nothing. `Converter` and `WorkflowConverter` turn each
+  workflow into a class with `RunAsync` (the activity mapping of the ADR), its rules into
+  methods, its external events into an events class (`WorkflowEvent<T>`), and copy the support
+  types without WF3 so the new project builds alone; `CodeWriter` records the exact line of
+  every `// TODO(wf3)`. The UI (`components/wf3/Wf3ConvertDialog.tsx`, `store/wf3.ts`) previews
+  each file in Monaco's diff editor, then writes the files and `MIGRATION.md`
+  (`lib/wf3/convert.ts`), adds the project to the solution, updates `.baku/wf3/migration.json`
+  and builds the project. Tests: the corpus and a synthetic XOML project, compiled by Roslyn
+  in `Baku.Wf3.Tests`; `crates/baku-core/tests/wf3_read.rs` (ignored) converts the corpus.
 - **Visual Studio's MSBuild** (issue #69): the .NET SDK's MSBuild sets `VSToolsPath` to its own
   folder, where Visual Studio's targets do not exist, so `dotnet build` fails with `MSB4019`
   on legacy projects. On Windows, `dotnet/netfx/msbuild.rs` finds `MSBuild.exe` with

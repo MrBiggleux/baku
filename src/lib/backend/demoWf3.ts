@@ -18,6 +18,7 @@ import orderEventArgs from '../../../examples/wf3/Contoso.Orders.Activities/Orde
 import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
 import type { Wf3ReadResult } from '../wf3/types';
 import read from './demoWf3.json';
+import converted from './demoWf3Convert.json';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -101,15 +102,31 @@ export async function demoWf3Read(project: string): Promise<Wf3ReadResult> {
   };
 }
 
-/** The conversion of the demo (WF-M2): the reader's real output on the corpus. */
+/**
+ * The conversion of the demo (WF-M2): the real output of `Baku.Wf3 convert` on the corpus
+ * (demoWf3Convert.json, renamed like demoWf3.json), for the chosen workflows, moved to the folder
+ * and name the dialog asked for.
+ */
 export async function demoWf3Convert(request: Wf3ConvertRequest): Promise<Wf3Conversion> {
   await sleep(700);
+  const generated = converted as Wf3Conversion;
+  if (request.target !== 'csharp' || !request.project.endsWith(WF3_PROJECT))
+    return { ...generated, target: request.target, files: [], workflows: [] };
+  const defaultDir = generated.project.path.replace(/\/[^/]*$/, '');
+  const defaultName = defaultDir.slice(defaultDir.lastIndexOf('/') + 1);
+  const moved = (text: string) =>
+    text
+      .split(defaultDir)
+      .join(request.output.directory)
+      .split(defaultName)
+      .join(request.output.name)
+      .replace(/TargetFramework>net8\.0</g, `TargetFramework>${request.output.targetFramework}<`);
+  const chosen = (name?: string) =>
+    !name || !request.workflows.length || request.workflows.includes(name);
+  const result = JSON.parse(moved(JSON.stringify(generated))) as Wf3Conversion;
   return {
-    formatVersion: 1,
-    target: request.target,
-    project: { path: `${request.output.directory}/${request.output.name}.csproj`, text: '' },
-    files: [],
-    workflows: [],
-    durationMs: 700,
+    ...result,
+    files: result.files.filter((f) => chosen(f.workflow)),
+    workflows: result.workflows.filter((w) => chosen(w.fullName)),
   };
 }

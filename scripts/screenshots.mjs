@@ -2050,6 +2050,41 @@ scenarios['wf3-rules'] = async () => {
   await page.close();
 };
 
+// WF3 conversion to plain C# (ADR 0020, issue #94): OrderWorkflow converted from its view, the
+// preview with the original class on the left and its TODO(wf3) lines; then, the project
+// created, the workflow view with its conversion and the steps left (light).
+async function previewConversion(page) {
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'OrderWorkflow' }).click();
+  await page.locator('.wf3-doc').getByRole('button', { name: 'Convertir…' }).click();
+  await page.getByRole('button', { name: 'Générer l’aperçu' }).click();
+  await page.locator('.wf3-diff .monaco-diff-editor').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1200);
+}
+
+scenarios['wf3-convert'] = async () => {
+  const page = await session('dark');
+  await previewConversion(page);
+  await shot(page, 'wf3-convert');
+  await page.close();
+};
+
+scenarios['wf3-converted'] = async () => {
+  const page = await session('light');
+  await previewConversion(page);
+  await page.getByRole('button', { name: /Créer le projet/ }).click();
+  await page.waitForTimeout(2500);
+  await page
+    .getByRole('tab', { name: /^OrderWorkflow$/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.locator('.wf3-converted summary').click();
+  await page.waitForTimeout(500);
+  await shot(page, 'wf3-converted');
+  await page.close();
+};
+
 // Structured logs (issue #57): the API run as a task with the JSON console of ASP.NET Core, its
 // Output channel in the structured view, filtered on the failed request (its TraceId), the
 // exception expanded with its own frames clickable and the framework frames folded.

@@ -191,7 +191,6 @@ function WorkflowView({
             </button>
           )}
         </div>
-        <Converted tabId={tabId} root={root} project={project} workflow={workflow} />
         <p className="faint wf3-doc-fullname">{workflow.fullName}</p>
         <div className="wf3-doc-files">
           {[workflow.file, workflow.codeFile, workflow.rulesFile]
@@ -227,6 +226,7 @@ function WorkflowView({
             </p>
           )}
         </div>
+        <Converted tabId={tabId} root={root} project={project} workflow={workflow} />
       </header>
 
       <div className="wf3-doc-main">

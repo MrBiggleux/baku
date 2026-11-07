@@ -405,7 +405,7 @@ function Preview({
       </div>
       <p className="wf3-convert-summary">
         {allTodos.length
-          ? t('wf3.convert.todosCount', { count: allTodos.length })
+          ? withCode(t('wf3.convert.todosCount', { count: allTodos.length }))
           : t('wf3.convert.noTodos')}
       </p>
       <div className="wf3-convert-actions">
