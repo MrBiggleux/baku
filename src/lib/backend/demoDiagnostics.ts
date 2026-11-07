@@ -25,7 +25,7 @@ export async function processes(): Promise<DiagProcess[]> {
   ];
 }
 
-const sessions = new Map<string, { pid: number; started: number }>();
+const sessions = new Map<string, { pid: number; started: number; meters?: string[] }>();
 let next = 0;
 const notFound = (pid: number) => ({
   code: 'diagnostics-failed',
@@ -62,10 +62,10 @@ function valuesAt(pid: number, t: number): Record<string, [number, string, strin
   };
 }
 
-export async function countersStart(pid: number) {
+export async function countersStart(pid: number, meters?: string[]) {
   if (pid !== API && pid !== WORKER) throw notFound(pid);
   const id = `c${++next}`;
-  sessions.set(id, { pid, started: Date.now() / 1000 - 30 });
+  sessions.set(id, { pid, started: Date.now() / 1000 - 30, meters });
   return { id };
 }
 
@@ -90,6 +90,55 @@ export async function countersRead(id: string): Promise<CounterRead> {
       entry.points.push([t, value]);
       series.set(name, entry);
     }
+  }
+  // Meters of the API (.NET 8 and later): its requests by route, Kestrel's connections.
+  const metrics: [string, string, string, string, string, (t: number) => number][] = [
+    [
+      'Microsoft.AspNetCore.Hosting',
+      'http.server.request.duration',
+      's',
+      'Histogram',
+      'http.request.method=POST,http.response.status_code=201,http.route=api/orders',
+      (t) => 0.18 + Math.sin(t / 5) * 0.04 + (t % 17 === 0 ? 0.4 : 0),
+    ],
+    [
+      'Microsoft.AspNetCore.Hosting',
+      'http.server.request.duration',
+      's',
+      'Histogram',
+      'http.request.method=GET,http.response.status_code=200,http.route=api/orders',
+      (t) => 0.035 + Math.sin(t / 3) * 0.01,
+    ],
+    [
+      'Microsoft.AspNetCore.Hosting',
+      'http.server.active_requests',
+      '{request}',
+      'UpDownCounter',
+      'http.request.method=GET,url.scheme=https',
+      (t) => Math.max(0, Math.round(3 + Math.sin(t / 2) * 3)),
+    ],
+    [
+      'Microsoft.AspNetCore.Server.Kestrel',
+      'kestrel.active_connections',
+      '{connection}',
+      'UpDownCounter',
+      'network.transport=tcp,server.port=7091',
+      (t) => Math.round(12 + Math.sin(t / 9) * 4),
+    ],
+  ];
+  for (const [provider, name, unit, kind, tags, value] of metrics) {
+    if (session.pid !== API || !session.meters?.includes(provider)) continue;
+    const points: [number, number][] = [];
+    for (let t = Math.max(start, now - 300); t <= now; t++) points.push([t, value(t - start)]);
+    series.set(`${provider}/${name}[${tags}]`, {
+      provider,
+      name,
+      displayName: '',
+      unit,
+      kind,
+      tags,
+      points,
+    });
   }
   return { series: [...series.values()], ended: false, notices: [] };
 }

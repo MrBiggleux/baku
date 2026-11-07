@@ -44,6 +44,14 @@ export const profiler = {
     'threadpool-queue-length': 'File du pool de threads',
     'monitor-lock-contention-count': 'Contentions de verrous',
   },
+  metrics: {
+    title: 'Métriques (.NET 8 ou plus récent)',
+    add: 'Ajouter un meter (System.Diagnostics.Metrics)',
+    remove: 'Retirer {name}',
+    hint: 'Ajoutez un meter pour suivre ses instruments : durée des requêtes HTTP par route (Microsoft.AspNetCore.Hosting), connexions Kestrel, appels HttpClient, requêtes EF Core…',
+    waiting: 'En attente des mesures : le meter ne publie qu’une fois utilisé par l’application.',
+    p95: 'p95',
+  },
   cpu: {
     record: 'Enregistrer',
     stop: 'Arrêter',

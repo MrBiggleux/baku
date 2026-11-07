@@ -17,7 +17,7 @@ export const fr: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        '**Compteurs** : processeur, mémoire du processus, tas managé, allocations, temps dans le GC, collections par génération, exceptions, pool de threads et contentions de verrous, rafraîchis chaque seconde sur cinq minutes. Un tas qui grossit régulièrement est signalé (**+N MB/min**).',
+        '**Compteurs** : processeur, mémoire du processus, tas managé, allocations, temps dans le GC, collections par génération, exceptions, pool de threads et contentions de verrous, rafraîchis chaque seconde sur cinq minutes. Un tas qui grossit régulièrement est signalé (**+N MB/min**). Sous **Métriques**, ajoutez des meters `System.Diagnostics.Metrics` (.NET 8 ou plus récent) : durée des requêtes HTTP par route et par code de retour (le 95e centile), connexions Kestrel, appels HttpClient, requêtes EF Core ; la liste est gardée d’une session à l’autre.',
         '**CPU** : **Enregistrer** pendant que l’application fait ce qui est lent, puis **Arrêter**. Le profil s’affiche en **graphe de flammes**, en **arbre d’appels** ou en **points chauds** (temps propre et total par méthode).',
         '**Mémoire** : **Prendre un instantané** du tas (comme dotnet-gcdump), utiliser l’application, puis en prendre un second. Les deux derniers sont comparés : les types qui grossissent viennent en tête, et les types de votre application sont désignés comme **suspects de fuite**. Un clic sur un instantané le choisit (un : ses types ; deux : leur comparaison).',
       ],
@@ -48,7 +48,7 @@ export const en: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        '**Counters**: processor, process memory, managed heap, allocations, time in GC, collections per generation, exceptions, thread pool and lock contentions, refreshed every second over five minutes. A heap that grows steadily is flagged (**+N MB/min**).',
+        '**Counters**: processor, process memory, managed heap, allocations, time in GC, collections per generation, exceptions, thread pool and lock contentions, refreshed every second over five minutes. A heap that grows steadily is flagged (**+N MB/min**). Under **Metrics**, add `System.Diagnostics.Metrics` meters (.NET 8 or newer): HTTP request duration by route and status code (the 95th percentile), Kestrel connections, HttpClient calls, EF Core queries; the list is kept from one session to the next.',
         '**CPU**: **Record** while the application does what is slow, then **Stop**. The profile is shown as a **flame graph**, a **call tree** or **hot spots** (self and total time per method).',
         '**Memory**: **Take a snapshot** of the heap (like dotnet-gcdump), use the application, then take a second one. The last two are compared: the types that grow come first, and your application’s types are named as **leak suspects**. A click on a snapshot chooses it (one: its types; two: their comparison).',
       ],
@@ -79,7 +79,7 @@ export const sr: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        '**Brojači**: procesor, memorija procesa, upravljani hip, alokacije, vreme u GC-u, sakupljanja po generaciji, izuzeci, skup niti i zaključavanja, osvežavani svake sekunde tokom pet minuta. Hip koji stalno raste je označen (**+N MB/min**).',
+        '**Brojači**: procesor, memorija procesa, upravljani hip, alokacije, vreme u GC-u, sakupljanja po generaciji, izuzeci, skup niti i zaključavanja, osvežavani svake sekunde tokom pet minuta. Hip koji stalno raste je označen (**+N MB/min**). Pod **Metrike** dodajte `System.Diagnostics.Metrics` metere (.NET 8 ili noviji): trajanje HTTP zahteva po ruti i statusnom kodu (95. percentil), Kestrel veze, HttpClient pozive, EF Core upite; lista se čuva od jedne sesije do druge.',
         '**CPU**: **Snimaj** dok aplikacija radi ono što je sporo, zatim **Zaustavi**. Profil se prikazuje kao **graf plamena**, **stablo poziva** ili **vruće tačke** (sopstveno i ukupno vreme po metodi).',
         '**Memorija**: **Napravi snimak** hipa (kao dotnet-gcdump), koristite aplikaciju, pa napravite drugi. Poslednja dva se upoređuju: tipovi koji rastu su prvi, a tipovi vaše aplikacije su označeni kao **sumnjivi na curenje**. Klik na snimak ga bira (jedan: njegovi tipovi; dva: njihovo poređenje).',
       ],

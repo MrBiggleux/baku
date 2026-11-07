@@ -120,9 +120,10 @@ First slice, cross-platform, for .NET Core 3.0+ processes; architecture in
 - **Run and profile** (panel, palette): the startup project runs as "Run without debugging"
   does (`store/run.ts`), and the profiler follows the first .NET process named like it or whose
   command line holds its assembly (`findStartedProcess`), new processes first.
+- **Metrics**: the meters chosen in the panel (`System.Diagnostics.Metrics`, .NET 8+) go with
+  the counter session; each series keeps its tags, a histogram plots its 95th percentile.
 - Not yet: Node and browser
-  profiles through js-debug, `System.Diagnostics.Metrics` meters in the UI (the host accepts
-  them), listing unsupported processes with their reason, and GPU load (no portable source).
+  profiles through js-debug, listing unsupported processes with their reason, and GPU load (no portable source).
 
 ## Licences
 

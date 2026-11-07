@@ -460,7 +460,8 @@ export interface Backend {
   discoverTasks(root: string): Promise<PackageTasks[]>;
   /* Profiling (ADR 0012): the diagnostics host, started on first use. */
   diagProcesses(): Promise<DiagProcess[]>;
-  diagCountersStart(pid: number): Promise<{ id: string }>;
+  /** Counters of a process: `System.Runtime`, and the `System.Diagnostics.Metrics` meters named. */
+  diagCountersStart(pid: number, meters?: string[]): Promise<{ id: string }>;
   diagCountersRead(id: string): Promise<CounterRead>;
   diagCountersStop(id: string): Promise<void>;
   diagCpuStart(pid: number): Promise<{ id: string }>;

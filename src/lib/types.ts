@@ -846,6 +846,8 @@ export interface CounterSeries {
   displayName: string;
   unit: string;
   kind: string;
+  /** Tags of a meter's series (`http.route=/api/orders,…`), empty without. */
+  tags?: string;
   points: [number, number][];
 }
 

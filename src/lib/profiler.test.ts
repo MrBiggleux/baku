@@ -4,6 +4,9 @@ import {
   cpuSummary,
   findStartedProcess,
   flameSamples,
+  formatMetric,
+  metricSeries,
+  metricTags,
   formatBytes,
   formatCounter,
   hotspots,
@@ -155,5 +158,40 @@ describe('run and profile', () => {
       ])?.pid,
     ).toBe(20);
     expect(findStartedProcess(processes, new Set(), [{ name: 'Other' }])).toBeNull();
+  });
+});
+
+describe('metrics', () => {
+  const metric = (name: string, unit: string, kind: string, tags = '') => ({
+    provider: 'Microsoft.AspNetCore.Hosting',
+    name,
+    displayName: '',
+    unit,
+    kind,
+    tags,
+    points: [] as [number, number][],
+  });
+  it('keeps the meters apart from System.Runtime, by instrument and tags', () => {
+    const runtime = { ...metric('cpu-usage', '%', 'Gauge'), provider: 'System.Runtime' };
+    const list = metricSeries([
+      metric('http.server.request.duration', 's', 'Histogram', 'http.route=/b'),
+      runtime,
+      metric('http.server.request.duration', 's', 'Histogram', 'http.route=/a'),
+    ]);
+    expect(list.map((s) => s.tags)).toEqual(['http.route=/a', 'http.route=/b']);
+  });
+  it('labels a series by its telling tags and formats its unit', () => {
+    expect(
+      metricTags(
+        'network.protocol.name=http,http.response.status_code=200,http.route=/api/orders,http.request.method=GET',
+      ),
+    ).toBe('GET /api/orders 200');
+    const duration = metric('http.server.request.duration', 's', 'Histogram');
+    expect(formatMetric(duration, 0.0123, 'en')).toBe('12.3 ms');
+    expect(formatMetric(duration, 2.5, 'en')).toBe('2.5 s');
+    expect(
+      formatMetric(metric('http.server.active_requests', '{request}', 'UpDownCounter'), 3, 'en'),
+    ).toBe('3');
+    expect(formatMetric(metric('x', 'By', 'Rate'), 2048, 'en')).toBe('2 KB/s');
   });
 });

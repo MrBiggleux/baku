@@ -26,6 +26,7 @@ import {
   Sparkles,
   Square,
   TrendingUp,
+  X,
   CirclePlay,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
@@ -36,10 +37,14 @@ import {
   flameSamples,
   formatBytes,
   formatCounter,
+  formatMetric,
   hotspots,
   isApplicationFrame,
   keyCounters,
   leakSuspects,
+  METER_SUGGESTIONS,
+  metricSeries,
+  metricTags,
   sparkline,
   trendPerMinute,
   type KeyCounter,
@@ -50,7 +55,7 @@ import { onProfiledRun, takeProfiledRun } from '../../lib/profilerQueue';
 import { useProfiler, type ProfilerView } from '../../store/profiler';
 import { useWorkspace } from '../../store/workspace';
 import type { PanelProps } from '../dock/panels';
-import { Select } from '../Select';
+import { Combobox, Select } from '../Select';
 import { Empty, Segmented, Spinner } from '../ui';
 import '../../../vendor/bestiaire/packages/log-render/src/flame.css';
 import '../../styles/profiler.css';
@@ -212,9 +217,94 @@ function CountersView() {
       {cards.map((series) => (
         <CounterCard key={series.name} series={series} />
       ))}
+      <MetricsSection series={metricSeries(read.series)} />
     </div>
   );
 }
+
+/** The `System.Diagnostics.Metrics` meters followed, the field to add one, a card per series. */
+function MetricsSection({ series }: { series: CounterSeries[] }) {
+  const t = useT();
+  const meters = useProfiler((s) => s.meters);
+  const [draft, setDraft] = useState('');
+  const add = (name: string) => {
+    if (!name.trim()) return;
+    setDraft('');
+    void useProfiler.getState().setMeters([...meters, name]);
+  };
+  return (
+    <section className="profiler-metrics" aria-label={t('profiler.metrics.title')}>
+      <div className="profiler-metrics-head">
+        <span className="profiler-card-title">{t('profiler.metrics.title')}</span>
+        {meters.map((meter) => (
+          <span key={meter} className="profiler-chip">
+            {meter}
+            <button
+              type="button"
+              className="icon-btn tiny"
+              aria-label={t('profiler.metrics.remove', { name: meter })}
+              data-tip={t('profiler.metrics.remove', { name: meter })}
+              onClick={() =>
+                void useProfiler.getState().setMeters(meters.filter((m) => m !== meter))
+              }
+            >
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <Combobox
+          className="profiler-meter-input"
+          aria-label={t('profiler.metrics.add')}
+          placeholder={t('profiler.metrics.add')}
+          value={draft}
+          onChange={setDraft}
+          onPick={add}
+          suggestions={METER_SUGGESTIONS.filter((m) => !meters.includes(m))}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') add(draft);
+          }}
+        />
+      </div>
+      {meters.length === 0 ? (
+        <p className="faint">{t('profiler.metrics.hint')}</p>
+      ) : series.length === 0 ? (
+        <p className="faint">{t('profiler.metrics.waiting')}</p>
+      ) : (
+        <div className="profiler-cards profiler-metric-cards">
+          {series.map((s) => (
+            <MetricCard key={`${s.provider}/${s.name}[${s.tags ?? ''}]`} series={s} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const MetricCard = memo(function MetricCard({ series }: { series: CounterSeries }) {
+  const t = useT();
+  const locale = useLocale();
+  const last = series.points.at(-1)?.[1] ?? 0;
+  const tags = metricTags(series.tags);
+  return (
+    <section
+      className="profiler-card"
+      aria-label={`${series.name} ${tags}`}
+      title={series.tags || undefined}
+    >
+      <span className="profiler-card-title ellipsis">{series.name}</span>
+      <span className="profiler-card-value">{formatMetric(series, last, locale)}</span>
+      <span className="profiler-metric-tags ellipsis">
+        {tags}
+        {series.kind === 'Histogram' && (
+          <span className="faint"> · {t('profiler.metrics.p95')}</span>
+        )}
+      </span>
+      <svg className="profiler-spark" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden>
+        <path d={sparkline(series.points.slice(-120), 160, 34)} className="count" />
+      </svg>
+    </section>
+  );
+});
 
 const KNOWN_ERRORS = [
   'processNotFound',

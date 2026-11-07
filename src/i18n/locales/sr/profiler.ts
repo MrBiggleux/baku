@@ -45,6 +45,14 @@ export const profiler: Messages['profiler'] = {
     'threadpool-queue-length': 'Red bazena niti',
     'monitor-lock-contention-count': 'Sukobi oko brava',
   },
+  metrics: {
+    title: 'Metrike (.NET 8 ili noviji)',
+    add: 'Dodaj meter (System.Diagnostics.Metrics)',
+    remove: 'Ukloni {name}',
+    hint: 'Dodajte meter da biste pratili njegove instrumente: trajanje HTTP zahteva po ruti (Microsoft.AspNetCore.Hosting), Kestrel veze, HttpClient pozive, EF Core upite…',
+    waiting: 'Čeka se merenje: meter objavljuje tek kada ga aplikacija koristi.',
+    p95: 'p95',
+  },
   cpu: {
     record: 'Snimaj',
     stop: 'Zaustavi',

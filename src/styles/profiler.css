@@ -205,3 +205,40 @@
   color: var(--text-muted);
   font-size: 12px;
 }
+/* Metrics (System.Diagnostics.Metrics): the meters followed and their series. */
+.profiler-metrics {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.profiler-metrics-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.profiler-meter-input {
+  min-width: 260px;
+  height: 26px;
+  font-size: 12px;
+}
+.profiler-metric-cards {
+  padding: 0;
+}
+.profiler-metric-tags {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.profiler-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev);
+  font: 11.5px var(--font-code);
+}

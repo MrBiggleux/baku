@@ -318,3 +318,80 @@ export function findStartedProcess(
   const found = processes.filter(matches);
   return found.find((p) => !before.has(p.pid)) ?? found[0] ?? null;
 }
+
+/** Meters of .NET 8 and later worth following (`System.Diagnostics.Metrics`), offered first. */
+export const METER_SUGGESTIONS = [
+  'Microsoft.AspNetCore.Hosting',
+  'Microsoft.AspNetCore.Server.Kestrel',
+  'Microsoft.AspNetCore.Routing',
+  'Microsoft.AspNetCore.Diagnostics',
+  'Microsoft.AspNetCore.RateLimiting',
+  'System.Net.Http',
+  'System.Net.NameResolution',
+  'Microsoft.EntityFrameworkCore',
+  'Microsoft.Extensions.Diagnostics.ResourceMonitoring',
+  'System.Runtime',
+] as const;
+
+/** Series of the meters (not the `System.Runtime` EventCounters), by meter, instrument and tags. */
+export function metricSeries(series: readonly CounterSeries[]): CounterSeries[] {
+  return series
+    .filter((s) => s.provider !== 'System.Runtime' || s.name.includes('.'))
+    .sort(
+      (a, b) =>
+        a.provider.localeCompare(b.provider) ||
+        a.name.localeCompare(b.name) ||
+        (a.tags ?? '').localeCompare(b.tags ?? ''),
+    );
+}
+
+/** Tags shown first in a metric's label (a route and a status tell a series apart). */
+const TAG_ORDER = [
+  'http.request.method',
+  'http.route',
+  'http.response.status_code',
+  'error.type',
+  'server.address',
+  'db.system',
+  'network.protocol.version',
+];
+
+/** The values of a series' tags that tell it apart (`GET /api/orders 200`), three at most. */
+export function metricTags(tags: string | undefined): string {
+  if (!tags) return '';
+  const pairs = tags.split(',').map((pair) => {
+    const at = pair.indexOf('=');
+    return at < 0 ? ['', pair] : [pair.slice(0, at), pair.slice(at + 1)];
+  });
+  const rank = (key: string) => {
+    const index = TAG_ORDER.indexOf(key);
+    return index < 0 ? TAG_ORDER.length : index;
+  };
+  return pairs
+    .filter(([, value]) => value !== '')
+    .sort(([a], [b]) => rank(a) - rank(b))
+    .slice(0, 3)
+    .map(([, value]) => value)
+    .join(' ');
+}
+
+/**
+ * A meter's value in its unit (UCUM, as .NET writes it): seconds as ms below a second, bytes
+ * (`By`), `{request}` and the like as a plain number; a counter's rate per second; a
+ * histogram's value is its 95th percentile (the host's choice).
+ */
+export function formatMetric(series: CounterSeries, value: number, locale: string): string {
+  const number = (n: number, digits: number) =>
+    n.toLocaleString(locale, { maximumFractionDigits: digits });
+  const unit = series.unit;
+  const rate = series.kind === 'Rate' ? '/s' : '';
+  if (unit === 's')
+    return value < 1
+      ? `${number(value * 1000, value < 0.01 ? 2 : 1)} ms${rate}`
+      : `${number(value, 2)} s${rate}`;
+  if (unit === 'ms') return `${number(value, 1)} ms${rate}`;
+  if (unit === 'By') return formatBytes(value, locale) + rate;
+  if (unit === '%' || unit === '1') return `${number(unit === '1' ? value * 100 : value, 1)} %`;
+  const label = /^\{.*\}$/.test(unit) || !unit ? '' : ` ${unit}`;
+  return `${number(value, value < 10 ? 2 : 0)}${label}${rate}`;
+}

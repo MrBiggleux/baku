@@ -30,13 +30,15 @@ internal sealed class Sessions : IDisposable
         public ConcurrentDictionary<string, Series> Series { get; } = new();
     }
 
-    private sealed class Series(string provider, string name, string displayName, string unit, string kind)
+    private sealed class Series(string provider, string name, string displayName, string unit, string kind, string tags)
     {
         public string Provider { get; } = provider;
         public string Name { get; } = name;
         public string DisplayName { get; } = displayName;
         public string Unit { get; } = unit;
         public string Kind { get; } = kind;
+        /// <summary>Tags of a meter's series (`http.route=/api/orders,…`), empty without.</summary>
+        public string Tags { get; } = tags;
         public Queue<double[]> Points { get; } = new();
     }
 
@@ -47,6 +49,18 @@ internal sealed class Sessions : IDisposable
         public long Samples { get; set; }
         public int Windows { get; set; }
         public DateTime Started { get; } = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// The value plotted: a histogram's 95th percentile (`http.server.request.duration`: the
+    /// slow requests), else its mean, else the value itself (a rate per interval, a gauge).
+    /// </summary>
+    private static double PointOf(CounterValue value)
+    {
+        if (value.Kind != CounterKind.Histogram) return value.Value;
+        foreach (var quantile in value.Quantiles)
+            if (Math.Abs(quantile.Percentile - 0.95) < 0.001) return quantile.Value;
+        return value.Count is > 0 ? value.Value / value.Count.Value : 0;
     }
 
     private string NewId(string prefix) => $"{prefix}{Interlocked.Increment(ref next)}";
@@ -80,11 +94,11 @@ internal sealed class Sessions : IDisposable
                 {
                     if (value.Kind == CounterKind.Ended) return;
                     var key = string.IsNullOrEmpty(value.Tags) ? $"{value.Provider}/{value.Name}" : $"{value.Provider}/{value.Name}[{value.Tags}]";
-                    var series = run.Series.GetOrAdd(key, _ => new Series(value.Provider, value.Name, value.DisplayName, value.Unit, value.Kind.ToString()));
+                    var series = run.Series.GetOrAdd(key, _ => new Series(value.Provider, value.Name, value.DisplayName, value.Unit, value.Kind.ToString(), value.Tags));
                     var seconds = new DateTimeOffset(value.TimestampUtc).ToUnixTimeMilliseconds() / 1000.0;
                     lock (series.Points)
                     {
-                        series.Points.Enqueue([seconds, value.Value]);
+                        series.Points.Enqueue([seconds, PointOf(value)]);
                         while (series.Points.Count > MaxPoints) series.Points.Dequeue();
                     }
                 }, run.Stop.Token).ConfigureAwait(false);
@@ -105,7 +119,7 @@ internal sealed class Sessions : IDisposable
             {
                 double[][] points;
                 lock (s.Points) points = s.Points.ToArray();
-                return new { provider = s.Provider, name = s.Name, displayName = s.DisplayName, unit = s.Unit, kind = s.Kind, points };
+                return new { provider = s.Provider, name = s.Name, displayName = s.DisplayName, unit = s.Unit, kind = s.Kind, tags = s.Tags, points };
             })
             .OrderBy(s => s.provider, StringComparer.Ordinal)
             .ThenBy(s => s.name, StringComparer.Ordinal)

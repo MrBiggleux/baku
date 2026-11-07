@@ -327,7 +327,8 @@ export const tauriBackend: Backend = {
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   nativeProjects: (root) => invoke<NativeProjects>('native_projects', { root }),
   diagProcesses: () => invoke<DiagProcess[]>('diagnostics_processes'),
-  diagCountersStart: (pid) => invoke<{ id: string }>('diagnostics_counters_start', { pid }),
+  diagCountersStart: (pid, meters) =>
+    invoke<{ id: string }>('diagnostics_counters_start', { pid, meters: meters ?? null }),
   diagCountersRead: (id) => invoke<CounterRead>('diagnostics_counters_read', { id }),
   diagCountersStop: (id) => invoke<void>('diagnostics_counters_stop', { id }),
   diagCpuStart: (pid) => invoke<{ id: string }>('diagnostics_cpu_start', { pid }),

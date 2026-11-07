@@ -38,6 +38,10 @@ interface ProfilerState {
   select(pid: number | null): Promise<void>;
   startCpu(): Promise<void>;
   stopCpu(): Promise<void>;
+  /** `System.Diagnostics.Metrics` meters followed with the counters (kept between sessions). */
+  meters: string[];
+  /** Changes the meters; the process followed is followed again with them. */
+  setMeters(meters: string[]): Promise<void>;
   /** Waiting for the process of a program "Run and profile" started (its name). */
   waitingRun: string | null;
   /**
@@ -50,6 +54,17 @@ interface ProfilerState {
   choose(path: string): void;
   /** Sends the CPU profile or the chosen comparison to the AI chat. */
   analyse(tabId: string, kind: 'cpu' | 'memory'): Promise<void>;
+}
+
+const METERS_KEY = 'baku-profiler-meters';
+
+function storedMeters(): string[] {
+  try {
+    const stored = JSON.parse(localStorage.getItem(METERS_KEY) ?? '[]') as unknown;
+    return Array.isArray(stored) ? stored.filter((m): m is string => typeof m === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 let countersTimer: ReturnType<typeof setInterval> | null = null;
@@ -73,6 +88,18 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   snapshotting: false,
   chosen: [],
   waitingRun: null,
+  meters: storedMeters(),
+  async setMeters(meters) {
+    const unique = [...new Set(meters.map((m) => m.trim()).filter(Boolean))];
+    set({ meters: unique });
+    try {
+      localStorage.setItem(METERS_KEY, JSON.stringify(unique));
+    } catch {
+      // Kept for this session only.
+    }
+    const { pid } = get();
+    if (pid !== null) await get().select(pid);
+  },
   setView: (view) => set({ view }),
 
   async loadProcesses() {
@@ -97,7 +124,7 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
     set({ pid, counters: null, profile: null, chosen: [] });
     if (pid === null) return;
     try {
-      const { id } = await backend.diagCountersStart(pid);
+      const { id } = await backend.diagCountersStart(pid, get().meters);
       set({ counters: { id, read: null } });
       const poll = async () => {
         const current = get().counters;

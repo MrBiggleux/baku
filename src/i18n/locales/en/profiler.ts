@@ -45,6 +45,14 @@ export const profiler: Messages['profiler'] = {
     'threadpool-queue-length': 'Thread pool queue',
     'monitor-lock-contention-count': 'Lock contentions',
   },
+  metrics: {
+    title: 'Metrics (.NET 8 or newer)',
+    add: 'Add a meter (System.Diagnostics.Metrics)',
+    remove: 'Remove {name}',
+    hint: 'Add a meter to follow its instruments: HTTP request duration by route (Microsoft.AspNetCore.Hosting), Kestrel connections, HttpClient calls, EF Core queries…',
+    waiting: 'Waiting for measurements: a meter publishes once the application uses it.',
+    p95: 'p95',
+  },
   cpu: {
     record: 'Record',
     stop: 'Stop',
