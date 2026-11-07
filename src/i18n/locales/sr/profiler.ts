@@ -4,6 +4,13 @@ import type { Messages } from '../../index';
 export const profiler: Messages['profiler'] = {
   group: 'Profilisanje',
   command: 'Profilisanje: otvori profiler',
+  commandRun: 'Profilisanje: pokreni i profiliši početni projekat',
+  runAndProfile: 'Pokreni i profiliši',
+  runAndProfileTip:
+    'Pokreće početni projekat (kao Ctrl+F5), zatim prati njegov proces čim se pokrene',
+  waitingRun: 'Pokretanje {name}…',
+  cancelRun: 'Otkaži',
+  runNotFound: 'Proces pokrenutog programa nije pronađen: izaberite ga sa liste.',
   title: 'Profiler',
   process: '.NET proces',
   chooseProcess: 'Izaberite .NET proces',

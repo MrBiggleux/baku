@@ -2,6 +2,13 @@
 export const profiler = {
   group: 'Profilage',
   command: 'Profilage : ouvrir le profileur',
+  commandRun: 'Profilage : lancer et profiler le projet de démarrage',
+  runAndProfile: 'Lancer et profiler',
+  runAndProfileTip:
+    'Lance le projet de démarrage (comme Ctrl+F5), puis suit son processus dès qu’il démarre',
+  waitingRun: 'Lancement de {name}…',
+  cancelRun: 'Annuler',
+  runNotFound: 'Le processus du programme lancé n’a pas été trouvé : choisissez-le dans la liste.',
   title: 'Profileur',
   process: 'Processus .NET',
   chooseProcess: 'Choisir un processus .NET',

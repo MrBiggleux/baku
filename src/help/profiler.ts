@@ -12,7 +12,7 @@ export const fr: HelpTopicContent = {
   blocks: [
     {
       type: 'p',
-      text: 'Ouvrez le panneau par **Profilage : ouvrir le profileur** ({key:commandPalette}) et choisissez un processus : toutes les applications .NET Core 3.0 ou plus récentes lancées sur la machine (débogage, exécution sans débogage, un terminal) apparaissent, sous Windows, macOS et Linux.',
+      text: 'Ouvrez le panneau par **Profilage : ouvrir le profileur** ({key:commandPalette}) et choisissez un processus : toutes les applications .NET Core 3.0 ou plus récentes lancées sur la machine (débogage, exécution sans débogage, un terminal) apparaissent, sous Windows, macOS et Linux. **Lancer et profiler** (dans le panneau, ou « Profilage : lancer et profiler le projet de démarrage ») lance le projet de démarrage comme l’exécution sans débogage, puis suit son processus dès qu’il démarre.',
     },
     {
       type: 'list',
@@ -43,7 +43,7 @@ export const en: HelpTopicContent = {
   blocks: [
     {
       type: 'p',
-      text: 'Open the panel with **Profiling: open the profiler** ({key:commandPalette}) and choose a process: every .NET Core 3.0 or newer application running on the machine (debugging, run without debugging, a terminal) is listed, on Windows, macOS and Linux.',
+      text: 'Open the panel with **Profiling: open the profiler** ({key:commandPalette}) and choose a process: every .NET Core 3.0 or newer application running on the machine (debugging, run without debugging, a terminal) is listed, on Windows, macOS and Linux. **Run and profile** (in the panel, or “Profiling: run and profile the startup project”) runs the startup project as running without debugging does, then follows its process as soon as it starts.',
     },
     {
       type: 'list',
@@ -74,7 +74,7 @@ export const sr: HelpTopicContent = {
   blocks: [
     {
       type: 'p',
-      text: 'Otvorite panel komandom **Profilisanje: otvori profiler** ({key:commandPalette}) i izaberite proces: sve .NET Core 3.0 ili novije aplikacije pokrenute na računaru (otklanjanje grešaka, pokretanje bez otklanjanja grešaka, terminal) su na listi, na Windowsu, macOS-u i Linuxu.',
+      text: 'Otvorite panel komandom **Profilisanje: otvori profiler** ({key:commandPalette}) i izaberite proces: sve .NET Core 3.0 ili novije aplikacije pokrenute na računaru (otklanjanje grešaka, pokretanje bez otklanjanja grešaka, terminal) su na listi, na Windowsu, macOS-u i Linuxu. **Pokreni i profiliši** (u panelu, ili „Profilisanje: pokreni i profiliši početni projekat”) pokreće početni projekat kao pokretanje bez otklanjanja grešaka, zatim prati njegov proces čim se pokrene.',
     },
     {
       type: 'list',

@@ -4,8 +4,16 @@
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
-import { compareSnapshots, cpuSummary, memorySummary, trendPerMinute } from '../lib/profiler';
+import {
+  compareSnapshots,
+  cpuSummary,
+  findStartedProcess,
+  memorySummary,
+  trendPerMinute,
+} from '../lib/profiler';
 import type { CounterRead, CpuProfile, CpuStatus, DiagProcess, HeapSnapshot } from '../lib/types';
+import { useLayout } from './layout';
+import { useRun } from './run';
 import { notify } from './toasts';
 
 export type ProfilerView = 'counters' | 'cpu' | 'memory';
@@ -30,6 +38,14 @@ interface ProfilerState {
   select(pid: number | null): Promise<void>;
   startCpu(): Promise<void>;
   stopCpu(): Promise<void>;
+  /** Waiting for the process of a program "Run and profile" started (its name). */
+  waitingRun: string | null;
+  /**
+   * Runs the tab's startup project as "Run without debugging" does, then follows its process
+   * as soon as it appears among the .NET processes (a minute and a half at most).
+   */
+  profileRun(tabId: string): Promise<void>;
+  cancelRun(): void;
   takeSnapshot(): Promise<void>;
   choose(path: string): void;
   /** Sends the CPU profile or the chosen comparison to the AI chat. */
@@ -56,6 +72,7 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   snapshots: [],
   snapshotting: false,
   chosen: [],
+  waitingRun: null,
   setView: (view) => set({ view }),
 
   async loadProcesses() {
@@ -129,6 +146,42 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
       notify.error(t('profiler.cpu.failed'), error);
     }
   },
+
+  async profileRun(tabId) {
+    if (get().waitingRun) return;
+    const before = new Set(
+      (await backend.diagProcesses().catch(() => [] as DiagProcess[])).map((p) => p.pid),
+    );
+    set({ waitingRun: '…' });
+    await useRun.getState().run(tabId);
+    const started = () =>
+      (useRun.getState().tabs[tabId] ?? []).filter((r) => r.status === 'running');
+    for (let attempt = 0; attempt < 90 && get().waitingRun; attempt++) {
+      const programs = started();
+      // Nothing runs any more (the build failed, the program ended): nothing to follow.
+      if (!programs.length && !(useRun.getState().tabs[tabId] ?? []).length) break;
+      if (programs.length) set({ waitingRun: programs.map((p) => p.name).join(', ') });
+      const processes = await backend.diagProcesses().catch(() => null);
+      if (processes) {
+        set({ processes });
+        const found = findStartedProcess(processes, before, programs);
+        if (found && get().waitingRun) {
+          set({ waitingRun: null, view: 'counters' });
+          // The run's Output channel came forward: the profiler takes its place again.
+          useLayout.getState().show('profiler');
+          await get().select(found.pid);
+          return;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (get().waitingRun) {
+      set({ waitingRun: null });
+      notify.info(t('profiler.runNotFound'));
+    }
+  },
+
+  cancelRun: () => set({ waitingRun: null }),
 
   async stopCpu() {
     const cpu = get().cpu;

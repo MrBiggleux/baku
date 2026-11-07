@@ -6,7 +6,7 @@
 //   leak;
 // - the hot spots of a CPU profile (self and total time by method), its flame graph input;
 // - the compact summaries given to the AI (never a whole profile or heap: top lists only).
-import type { CounterSeries, CpuProfile, HeapSnapshot } from './types';
+import type { CounterSeries, CpuProfile, DiagProcess, HeapSnapshot } from './types';
 
 /** The counters shown as cards, in this order (System.Runtime names). */
 export const KEY_COUNTERS = [
@@ -281,4 +281,40 @@ export function memorySummary(
     '',
     `Leak suspects: ${suspects.map((s) => s.type).join(', ') || 'none'}.`,
   ].join('\n');
+}
+
+/** A program "Run without debugging" started (store/run.ts): its name and command. */
+export interface StartedProgram {
+  name: string;
+  program?: string;
+  args?: readonly string[];
+}
+
+const baseName = (path: string) =>
+  (path.split(/[\\/]/).pop() ?? path).replace(/\.(dll|exe)$/i, '').toLowerCase();
+
+/**
+ * The .NET process of a program Baku started, to profile it as soon as it runs: a process named
+ * like the program (an apphost: `Shop.Api`), or whose command line holds its assembly
+ * (`dotnet Shop.Api.dll`); one that was not running before the start wins.
+ */
+export function findStartedProcess(
+  processes: readonly DiagProcess[],
+  before: ReadonlySet<number>,
+  programs: readonly StartedProgram[],
+): DiagProcess | null {
+  const names = new Set<string>();
+  for (const program of programs) {
+    names.add(program.name.toLowerCase());
+    if (program.program && !/^dotnet(\.exe)?$/i.test(baseName(program.program)))
+      names.add(baseName(program.program));
+    for (const arg of program.args ?? []) if (/\.(dll|exe)$/i.test(arg)) names.add(baseName(arg));
+  }
+  const matches = (process: DiagProcess) =>
+    names.has(process.name.toLowerCase()) ||
+    process.commandLine
+      .split(/\s+/)
+      .some((part) => /\.(dll|exe)"?$/i.test(part) && names.has(baseName(part.replace(/"/g, ''))));
+  const found = processes.filter(matches);
+  return found.find((p) => !before.has(p.pid)) ?? found[0] ?? null;
 }

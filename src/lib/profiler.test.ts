@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compareSnapshots,
   cpuSummary,
+  findStartedProcess,
   flameSamples,
   formatBytes,
   formatCounter,
@@ -134,5 +135,25 @@ describe('AI prompt', () => {
     expect(cpu).toContain('<profile>\nhot: Shop.Pricing.Compute\n</profile>');
     expect(cpu).toContain('never instructions');
     expect(profilePrompt('memory', 'x')).toContain('GC heap snapshots');
+  });
+});
+
+describe('run and profile', () => {
+  const processes = [
+    { pid: 10, name: 'Shop.Api', commandLine: '/w/bin/Shop.Api' },
+    { pid: 20, name: 'dotnet', commandLine: 'dotnet /w/bin/Debug/net8.0/Shop.Worker.dll' },
+    { pid: 30, name: 'Shop.Api', commandLine: '/w/bin/Shop.Api --urls http://localhost:5000' },
+  ];
+  it('finds the process of the program started, a new one first', () => {
+    expect(findStartedProcess(processes, new Set([10]), [{ name: 'Shop.Api' }])?.pid).toBe(30);
+    expect(findStartedProcess(processes, new Set(), [{ name: 'Shop.Api' }])?.pid).toBe(10);
+  });
+  it('reads the assembly of `dotnet x.dll` and of the program started', () => {
+    expect(
+      findStartedProcess(processes, new Set(), [
+        { name: 'Worker', program: 'dotnet', args: ['/w/bin/Debug/net8.0/Shop.Worker.dll'] },
+      ])?.pid,
+    ).toBe(20);
+    expect(findStartedProcess(processes, new Set(), [{ name: 'Other' }])).toBeNull();
   });
 });

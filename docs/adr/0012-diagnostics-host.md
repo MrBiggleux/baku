@@ -117,7 +117,10 @@ First slice, cross-platform, for .NET Core 3.0+ processes; architecture in
   snapshots' comparison and the heap's trend), never the whole profile, and searches the
   workspace for the code responsible with the chat's tools (issue #58) and proposes the fix with
   `propose_edit`.
-- Not yet: "Profile" next to Run and Debug (launching a process to profile), Node and browser
+- **Run and profile** (panel, palette): the startup project runs as "Run without debugging"
+  does (`store/run.ts`), and the profiler follows the first .NET process named like it or whose
+  command line holds its assembly (`findStartedProcess`), new processes first.
+- Not yet: Node and browser
   profiles through js-debug, `System.Diagnostics.Metrics` meters in the UI (the host accepts
   them), listing unsupported processes with their reason, and GPU load (no portable source).
 

@@ -42,6 +42,9 @@ export interface RunEntry {
   key: string;
   name: string;
   status: 'building' | 'running';
+  /** What was started (a running program): the profiler finds its process by it. */
+  program?: string;
+  args?: readonly string[];
 }
 
 const NO_RUNS: readonly RunEntry[] = [];
@@ -72,7 +75,7 @@ export const useRun = create<RunState>()((set, get) => {
   /** Starts a program in its channel; resolves once started. */
   async function start(tabId: string, name: string, spec: ProcessSpec) {
     const key = `${RUN_CHANNEL}:${name}`;
-    put(tabId, { key, name, status: 'running' });
+    put(tabId, { key, name, status: 'running', program: spec.program, args: spec.args });
     const error = await useOutput.getState().run({
       tabId,
       key,

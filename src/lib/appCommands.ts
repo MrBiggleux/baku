@@ -39,6 +39,7 @@ import { t, type Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
 import { openAsWorkspace } from './fileActions';
 import { queueAssemblies } from './assemblyQueue';
+import { requestProfiledRun } from './profilerQueue';
 import { attachFolder } from './attachActions';
 import { useAiSettings } from '../store/aiSettings';
 import { activeSketch, useBoards } from '../store/boards';
@@ -479,6 +480,18 @@ export function registerShellCommands(): () => void {
       icon: icon(Activity),
       // The panel (lazy) loads its store and the process list: nothing of it at start-up.
       run: () => useLayout.getState().show('profiler'),
+    },
+    {
+      id: 'profiler.run',
+      label: (t) => t('profiler.commandRun'),
+      group: (t) => t('profiler.group'),
+      icon: icon(Activity),
+      enabled: () => !!activeWorkspace()?.solution.nodes.length,
+      // The panel (lazy) takes the request (lib/profilerQueue.ts) and follows the process.
+      run: () => {
+        useLayout.getState().show('profiler');
+        requestProfiledRun(useWorkspace.getState().activeId);
+      },
     },
     {
       id: 'assemblies.show',

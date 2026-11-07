@@ -26,6 +26,7 @@ import {
   Sparkles,
   Square,
   TrendingUp,
+  CirclePlay,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { describeError, useLocale, useT } from '../../i18n';
@@ -45,6 +46,7 @@ import {
 } from '../../lib/profiler';
 import type { CounterSeries, HeapSnapshot } from '../../lib/types';
 import { useAiSettings } from '../../store/aiSettings';
+import { onProfiledRun, takeProfiledRun } from '../../lib/profilerQueue';
 import { useProfiler, type ProfilerView } from '../../store/profiler';
 import { useWorkspace } from '../../store/workspace';
 import type { PanelProps } from '../dock/panels';
@@ -60,12 +62,39 @@ export default function ProfilerPanel(_: PanelProps) {
   const loading = useProfiler((s) => s.loading);
   const error = useProfiler((s) => s.error);
   const pid = useProfiler((s) => s.pid);
+  const waitingRun = useProfiler((s) => s.waitingRun);
+  const canRun = useWorkspace(
+    (s) => !!s.tabs.find((tab) => tab.id === s.activeId)?.workspace?.solution.nodes.length,
+  );
   const store = useProfiler.getState();
+  const runAndProfile = () => void store.profileRun(useWorkspace.getState().activeId);
 
   // React tip: an effect without dependencies runs once when the panel first appears.
   useEffect(() => {
     if (useProfiler.getState().processes === null) void useProfiler.getState().loadProcesses();
   }, []);
+  // "Run and profile" asked from the palette (lib/profilerQueue.ts), now or while shown.
+  useEffect(() => {
+    const consume = () => {
+      const tabId = takeProfiledRun();
+      if (tabId) void useProfiler.getState().profileRun(tabId);
+    };
+    consume();
+    return onProfiledRun(consume);
+  }, []);
+
+  const runButton = (
+    <button
+      type="button"
+      className="btn small"
+      disabled={!canRun || waitingRun !== null}
+      data-tip={t('profiler.runAndProfileTip')}
+      onClick={runAndProfile}
+    >
+      <CirclePlay size={14} aria-hidden />
+      {t('profiler.runAndProfile')}
+    </button>
+  );
 
   const options = (processes ?? []).map((p) => ({
     value: String(p.pid),
@@ -92,6 +121,16 @@ export default function ProfilerPanel(_: PanelProps) {
         >
           {loading ? <Spinner size={13} /> : <RefreshCw size={14} />}
         </button>
+        {waitingRun !== null ? (
+          <span className="profiler-waiting" role="status">
+            <Spinner size={13} /> {t('profiler.waitingRun', { name: waitingRun })}
+            <button type="button" className="link-btn" onClick={() => store.cancelRun()}>
+              {t('profiler.cancelRun')}
+            </button>
+          </span>
+        ) : (
+          pid === null && canRun && runButton
+        )}
         <span className="grow" />
         <Segmented<ProfilerView>
           value={view}
@@ -132,6 +171,7 @@ export default function ProfilerPanel(_: PanelProps) {
       ) : processes !== null && !processes.length ? (
         <Empty icon={<Activity size={28} />} title={t('profiler.noProcess')}>
           <p className="faint">{t('profiler.noProcessHint')}</p>
+          {canRun && waitingRun === null && runButton}
         </Empty>
       ) : pid === null ? (
         <Empty icon={<Activity size={28} />} title={t('profiler.chooseProcess')}>

@@ -4,6 +4,13 @@ import type { Messages } from '../../index';
 export const profiler: Messages['profiler'] = {
   group: 'Profiling',
   command: 'Profiling: open the profiler',
+  commandRun: 'Profiling: run and profile the startup project',
+  runAndProfile: 'Run and profile',
+  runAndProfileTip:
+    'Runs the startup project (as Ctrl+F5 does), then follows its process as soon as it starts',
+  waitingRun: 'Starting {name}…',
+  cancelRun: 'Cancel',
+  runNotFound: 'The process of the program started was not found: choose it in the list.',
   title: 'Profiler',
   process: '.NET process',
   chooseProcess: 'Choose a .NET process',

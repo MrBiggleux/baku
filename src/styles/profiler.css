@@ -197,3 +197,11 @@
 .profiler-table td.down {
   color: var(--ok);
 }
+/* "Run and profile": waiting for the program's process. */
+.profiler-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
