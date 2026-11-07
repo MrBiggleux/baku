@@ -22,6 +22,7 @@ import { fr as npm } from './npm';
 import { fr as styles } from './styles';
 import { fr as native } from './native';
 import { fr as t4 } from './t4';
+import { fr as profiler } from './profiler';
 import { fr as legacy } from './legacy';
 import { fr as preview } from './preview';
 import { fr as prerequisites } from './prerequisites';
@@ -1190,6 +1191,7 @@ export const fr: HelpContent = {
     boards,
     native,
     t4,
+    profiler,
     aspire,
     scratch,
     stack,

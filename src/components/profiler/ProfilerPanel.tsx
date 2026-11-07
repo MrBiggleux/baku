@@ -1,0 +1,524 @@
+// Profiler panel (ADR 0012): the .NET process followed, and three views.
+// - Counters: live cards (CPU, memory, GC, exceptions, thread pool, contention), sparklines of
+//   the last minutes, the trend of the GC heap (a leak shows as a steady climb).
+// - CPU: a recording, then its flame graph and call tree (the Bestiaire kit's components) and
+//   the hot spots of the application.
+// - Memory: GC heap snapshots; one shows its heaviest types, two their comparison with the
+//   suspects of a leak.
+// CPU and memory results can be sent to the AI chat, which finds the code and proposes the fix.
+// Loaded with `React.lazy` (dock/panels.tsx), its heavy parts only when shown.
+// The flame graph is imported from its own files, not the package's index: the index is shared
+// with the logs (start-up chunk) and would pull the flame graph into it.
+import {
+  CallTree,
+  FlameGraph,
+  type FlameLabels,
+} from '../../../vendor/bestiaire/packages/log-render/src/FlameGraph';
+import { flameFromSamples } from '../../../vendor/bestiaire/packages/log-render/src/flame';
+import {
+  Activity,
+  Camera,
+  Circle,
+  Cpu,
+  Gauge,
+  MemoryStick,
+  RefreshCw,
+  Sparkles,
+  Square,
+  TrendingUp,
+} from 'lucide-react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { describeError, useLocale, useT } from '../../i18n';
+import {
+  compareSnapshots,
+  counterFormat,
+  flameSamples,
+  formatBytes,
+  formatCounter,
+  hotspots,
+  isApplicationFrame,
+  keyCounters,
+  leakSuspects,
+  sparkline,
+  trendPerMinute,
+  type KeyCounter,
+} from '../../lib/profiler';
+import type { CounterSeries, HeapSnapshot } from '../../lib/types';
+import { useAiSettings } from '../../store/aiSettings';
+import { useProfiler, type ProfilerView } from '../../store/profiler';
+import { useWorkspace } from '../../store/workspace';
+import type { PanelProps } from '../dock/panels';
+import { Select } from '../Select';
+import { Empty, Segmented, Spinner } from '../ui';
+import '../../../vendor/bestiaire/packages/log-render/src/flame.css';
+import '../../styles/profiler.css';
+
+export default function ProfilerPanel(_: PanelProps) {
+  const t = useT();
+  const view = useProfiler((s) => s.view);
+  const processes = useProfiler((s) => s.processes);
+  const loading = useProfiler((s) => s.loading);
+  const error = useProfiler((s) => s.error);
+  const pid = useProfiler((s) => s.pid);
+  const store = useProfiler.getState();
+
+  // React tip: an effect without dependencies runs once when the panel first appears.
+  useEffect(() => {
+    if (useProfiler.getState().processes === null) void useProfiler.getState().loadProcesses();
+  }, []);
+
+  const options = (processes ?? []).map((p) => ({
+    value: String(p.pid),
+    label: p.name,
+    hint: `pid ${p.pid}`,
+  }));
+  return (
+    <div className="profiler">
+      <div className="profiler-toolbar" role="toolbar" aria-label={t('profiler.title')}>
+        <Select
+          className="profiler-process"
+          aria-label={t('profiler.process')}
+          placeholder={t('profiler.chooseProcess')}
+          value={pid === null ? '' : String(pid)}
+          options={options}
+          onChange={(value) => void store.select(value ? Number(value) : null)}
+        />
+        <button
+          type="button"
+          className="icon-btn small"
+          aria-label={t('profiler.refresh')}
+          data-tip={t('profiler.refresh')}
+          onClick={() => void store.loadProcesses()}
+        >
+          {loading ? <Spinner size={13} /> : <RefreshCw size={14} />}
+        </button>
+        <span className="grow" />
+        <Segmented<ProfilerView>
+          value={view}
+          aria-label={t('profiler.view')}
+          onChange={(v) => store.setView(v)}
+          options={[
+            {
+              value: 'counters',
+              label: (
+                <>
+                  <Gauge size={13} aria-hidden /> {t('profiler.views.counters')}
+                </>
+              ),
+            },
+            {
+              value: 'cpu',
+              label: (
+                <>
+                  <Cpu size={13} aria-hidden /> {t('profiler.views.cpu')}
+                </>
+              ),
+            },
+            {
+              value: 'memory',
+              label: (
+                <>
+                  <MemoryStick size={13} aria-hidden /> {t('profiler.views.memory')}
+                </>
+              ),
+            },
+          ]}
+        />
+      </div>
+      {error != null ? (
+        <p className="profiler-error" role="alert">
+          {describeError(error, t)}
+        </p>
+      ) : processes !== null && !processes.length ? (
+        <Empty icon={<Activity size={28} />} title={t('profiler.noProcess')}>
+          <p className="faint">{t('profiler.noProcessHint')}</p>
+        </Empty>
+      ) : pid === null ? (
+        <Empty icon={<Activity size={28} />} title={t('profiler.chooseProcess')}>
+          <p className="faint">{t('profiler.chooseHint')}</p>
+        </Empty>
+      ) : view === 'counters' ? (
+        <CountersView />
+      ) : view === 'cpu' ? (
+        <CpuView />
+      ) : (
+        <MemoryView />
+      )}
+    </div>
+  );
+}
+
+/* ── Counters ───────────────────────────────────────────────────────────── */
+
+function CountersView() {
+  const t = useT();
+  const read = useProfiler((s) => s.counters?.read ?? null);
+  if (!read)
+    return (
+      <div className="profiler-loading">
+        <Spinner /> {t('profiler.attaching')}
+      </div>
+    );
+  if (read.error)
+    return (
+      <p className="profiler-error" role="alert">
+        {t(`profiler.errors.${known(read.error.code)}`, { subject: read.error.subject ?? '' })}
+      </p>
+    );
+  const cards = keyCounters(read.series);
+  return (
+    <div className="profiler-cards">
+      {read.ended && <p className="faint profiler-ended">{t('profiler.ended')}</p>}
+      {cards.map((series) => (
+        <CounterCard key={series.name} series={series} />
+      ))}
+    </div>
+  );
+}
+
+const KNOWN_ERRORS = [
+  'processNotFound',
+  'attachFailed',
+  'unsupportedRuntime',
+  'gcdumpFailed',
+  'counterSessionBusy',
+] as const;
+const known = (code: string) =>
+  (KNOWN_ERRORS as readonly string[]).includes(code)
+    ? (code as (typeof KNOWN_ERRORS)[number])
+    : 'other';
+
+// React tip: `memo` re-renders a card only when its series changes (once a second).
+const CounterCard = memo(function CounterCard({ series }: { series: CounterSeries }) {
+  const t = useT();
+  const locale = useLocale();
+  const last = series.points.at(-1)?.[1] ?? 0;
+  const trend =
+    series.name === 'gc-heap-size' || series.name === 'working-set'
+      ? trendPerMinute(series.points)
+      : 0;
+  const climbing = trend > 1;
+  const path = sparkline(series.points.slice(-120), 160, 34);
+  return (
+    <section
+      className={`profiler-card${climbing ? ' warn' : ''}`}
+      aria-label={t(`profiler.counters.${series.name as KeyCounter}`)}
+    >
+      <span className="profiler-card-title">
+        {t(`profiler.counters.${series.name as KeyCounter}`)}
+      </span>
+      <span className="profiler-card-value">{formatCounter(series.name, last, locale)}</span>
+      <svg className="profiler-spark" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden>
+        <path d={path} className={counterFormat(series.name)} />
+      </svg>
+      {climbing && (
+        <span className="profiler-trend" data-tip={t('profiler.climbingTip')}>
+          <TrendingUp size={12} aria-hidden /> {t('profiler.climbing', { value: trend.toFixed(1) })}
+        </span>
+      )}
+    </section>
+  );
+});
+
+/* ── CPU ────────────────────────────────────────────────────────────────── */
+
+function useFlameLabels(): FlameLabels {
+  const t = useT();
+  return useMemo(
+    () => ({
+      all: t('profiler.flame.all'),
+      total: t('profiler.flame.total'),
+      self: t('profiler.flame.self'),
+      calls: t('profiler.flame.calls'),
+      samples: t('profiler.flame.samples'),
+      errors: t('profiler.flame.errors'),
+      name: t('profiler.flame.name'),
+      expand: t('profiler.flame.expand'),
+      collapse: t('profiler.flame.collapse'),
+    }),
+    [t],
+  );
+}
+
+function CpuView() {
+  const t = useT();
+  const locale = useLocale();
+  const cpu = useProfiler((s) => s.cpu);
+  const profile = useProfiler((s) => s.profile);
+  const tabId = useWorkspace((s) => s.activeId);
+  const aiEnabled = useAiSettings((s) => s.enabled);
+  const store = useProfiler.getState();
+  const labels = useFlameLabels();
+  const [focus, setFocus] = useState('');
+  const [mode, setMode] = useState<'flame' | 'tree' | 'hotspots'>('flame');
+  const root = useMemo(() => (profile ? flameFromSamples(flameSamples(profile)) : null), [profile]);
+  const spots = useMemo(() => (profile ? hotspots(profile, 30) : []), [profile]);
+  const ms = (value: number) => `${value.toLocaleString(locale, { maximumFractionDigits: 0 })} ms`;
+  return (
+    <div className="profiler-cpu">
+      <div className="profiler-actions">
+        {cpu ? (
+          <button
+            type="button"
+            className="btn small danger"
+            disabled={cpu.stopping}
+            onClick={() => void store.stopCpu()}
+          >
+            {cpu.stopping ? <Spinner size={12} /> : <Square size={12} aria-hidden />}{' '}
+            {t('profiler.cpu.stop')}
+          </button>
+        ) : (
+          <button type="button" className="btn small primary" onClick={() => void store.startCpu()}>
+            <Circle size={12} aria-hidden /> {t('profiler.cpu.record')}
+          </button>
+        )}
+        {cpu && (
+          <span className="profiler-recording" role="status">
+            <span className="profiler-dot" aria-hidden />
+            {t('profiler.cpu.recording', {
+              seconds: Math.round(cpu.status?.seconds ?? 0),
+              samples: cpu.status?.samples ?? 0,
+            })}
+          </span>
+        )}
+        {profile && !cpu && (
+          <>
+            <span className="faint">
+              {t('profiler.cpu.summary', {
+                seconds: Math.round(profile.seconds),
+                samples: profile.samples,
+              })}
+            </span>
+            <span className="grow" />
+            <Segmented<'flame' | 'tree' | 'hotspots'>
+              value={mode}
+              aria-label={t('profiler.cpu.mode')}
+              onChange={setMode}
+              options={[
+                { value: 'flame', label: t('profiler.cpu.modes.flame') },
+                { value: 'tree', label: t('profiler.cpu.modes.tree') },
+                { value: 'hotspots', label: t('profiler.cpu.modes.hotspots') },
+              ]}
+            />
+            <button
+              type="button"
+              className="btn small"
+              disabled={!aiEnabled}
+              data-tip={aiEnabled ? t('profiler.aiTip') : t('profiler.aiOff')}
+              onClick={() => void store.analyse(tabId, 'cpu')}
+            >
+              <Sparkles size={13} aria-hidden /> {t('profiler.analyse')}
+            </button>
+          </>
+        )}
+      </div>
+      {!profile && !cpu && <p className="faint profiler-hint">{t('profiler.cpu.hint')}</p>}
+      {root && !cpu && (
+        <div className="profiler-result">
+          {mode === 'flame' ? (
+            <FlameGraph
+              root={root}
+              focus={focus}
+              onFocus={setFocus}
+              search=""
+              color="service"
+              format={ms}
+              centiles={false}
+              labels={labels}
+              locale={locale}
+            />
+          ) : mode === 'tree' ? (
+            <CallTree
+              root={root}
+              spans={false}
+              search=""
+              format={ms}
+              onFocus={setFocus}
+              labels={labels}
+              locale={locale}
+              className="profiler-table"
+            />
+          ) : (
+            <table className="profiler-table">
+              <thead>
+                <tr>
+                  <th>{t('profiler.flame.name')}</th>
+                  <th className="num">{t('profiler.flame.self')}</th>
+                  <th className="num">{t('profiler.flame.total')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {spots.map((s) => (
+                  <tr key={s.name} className={isApplicationFrame(s.name) ? 'app' : ''}>
+                    <td className="mono ellipsis" title={s.name}>
+                      {s.name}
+                    </td>
+                    <td className="num">{(s.selfShare * 100).toFixed(1)} %</td>
+                    <td className="num">{(s.totalShare * 100).toFixed(1)} %</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ── Memory ─────────────────────────────────────────────────────────────── */
+
+function MemoryView() {
+  const t = useT();
+  const locale = useLocale();
+  const pid = useProfiler((s) => s.pid);
+  const all = useProfiler((s) => s.snapshots);
+  const chosen = useProfiler((s) => s.chosen);
+  const snapshotting = useProfiler((s) => s.snapshotting);
+  const tabId = useWorkspace((s) => s.activeId);
+  const aiEnabled = useAiSettings((s) => s.enabled);
+  const store = useProfiler.getState();
+  const snapshots = all.filter((s) => s.pid === pid);
+  const picked = snapshots
+    .filter((s) => chosen.includes(s.path))
+    .sort((a, b) => Date.parse(a.timeUtc) - Date.parse(b.timeUtc));
+  const time = (s: HeapSnapshot) => new Date(s.timeUtc).toLocaleTimeString(locale);
+  return (
+    <div className="profiler-memory">
+      <div className="profiler-actions">
+        <button
+          type="button"
+          className="btn small primary"
+          disabled={snapshotting}
+          onClick={() => void store.takeSnapshot()}
+        >
+          {snapshotting ? <Spinner size={12} /> : <Camera size={13} aria-hidden />}{' '}
+          {t('profiler.memory.take')}
+        </button>
+        <div
+          className="profiler-snapshots"
+          role="group"
+          aria-label={t('profiler.memory.snapshots')}
+        >
+          {snapshots.map((s, i) => (
+            <button
+              key={s.path}
+              type="button"
+              className={`profiler-snapshot${chosen.includes(s.path) ? ' active' : ''}`}
+              aria-pressed={chosen.includes(s.path)}
+              onClick={() => store.choose(s.path)}
+            >
+              #{i + 1} · {time(s)} · {formatBytes(s.totalBytes, locale)}
+            </button>
+          ))}
+        </div>
+        {picked.length === 2 && (
+          <>
+            <span className="grow" />
+            <button
+              type="button"
+              className="btn small"
+              disabled={!aiEnabled}
+              data-tip={aiEnabled ? t('profiler.aiTip') : t('profiler.aiOff')}
+              onClick={() => void store.analyse(tabId, 'memory')}
+            >
+              <Sparkles size={13} aria-hidden /> {t('profiler.analyse')}
+            </button>
+          </>
+        )}
+      </div>
+      {!snapshots.length && <p className="faint profiler-hint">{t('profiler.memory.hint')}</p>}
+      {picked.length === 1 && <SnapshotTypes snapshot={picked[0]} />}
+      {picked.length === 2 && <Comparison before={picked[0]} after={picked[1]} />}
+    </div>
+  );
+}
+
+function SnapshotTypes({ snapshot }: { snapshot: HeapSnapshot }) {
+  const t = useT();
+  const locale = useLocale();
+  return (
+    <div className="profiler-result">
+      <p className="faint">
+        {t('profiler.memory.single', {
+          size: formatBytes(snapshot.totalBytes, locale),
+          objects: snapshot.objects.toLocaleString(locale),
+        })}
+        {snapshot.sampled ? ` ${t('profiler.memory.sampled')}` : ''}
+      </p>
+      <table className="profiler-table">
+        <thead>
+          <tr>
+            <th>{t('profiler.memory.type')}</th>
+            <th className="num">{t('profiler.memory.count')}</th>
+            <th className="num">{t('profiler.memory.size')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {snapshot.types.slice(0, 100).map((type) => (
+            <tr key={`${type.module}\n${type.type}`}>
+              <td className="mono ellipsis" title={`${type.type} (${type.module})`}>
+                {type.type}
+              </td>
+              <td className="num">{type.count.toLocaleString(locale)}</td>
+              <td className="num">{formatBytes(type.bytes, locale)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Comparison({ before, after }: { before: HeapSnapshot; after: HeapSnapshot }) {
+  const t = useT();
+  const locale = useLocale();
+  const growth = useMemo(() => compareSnapshots(before, after), [before, after]);
+  const suspects = useMemo(() => new Set(leakSuspects(growth).map((s) => s.type)), [growth]);
+  const signed = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString(locale)}`;
+  const seconds = Math.round((Date.parse(after.timeUtc) - Date.parse(before.timeUtc)) / 1000);
+  return (
+    <div className="profiler-result">
+      <p className={suspects.size ? 'profiler-suspects' : 'faint'}>
+        {t('profiler.memory.compared', {
+          seconds,
+          before: formatBytes(before.totalBytes, locale),
+          after: formatBytes(after.totalBytes, locale),
+        })}{' '}
+        {suspects.size
+          ? t('profiler.memory.suspects', { types: [...suspects].join(', ') })
+          : t('profiler.memory.noSuspect')}
+      </p>
+      <table className="profiler-table">
+        <thead>
+          <tr>
+            <th>{t('profiler.memory.type')}</th>
+            <th className="num">{t('profiler.memory.countDelta')}</th>
+            <th className="num">{t('profiler.memory.sizeDelta')}</th>
+            <th className="num">{t('profiler.memory.size')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {growth.slice(0, 100).map((row) => (
+            <tr
+              key={`${row.module}\n${row.type}`}
+              className={suspects.has(row.type) ? 'suspect' : ''}
+            >
+              <td className="mono ellipsis" title={`${row.type} (${row.module})`}>
+                {row.type}
+              </td>
+              <td className={`num ${row.countDelta > 0 ? 'up' : 'down'}`}>
+                {signed(row.countDelta)}
+              </td>
+              <td className={`num ${row.bytesDelta > 0 ? 'up' : 'down'}`}>
+                {row.bytesDelta > 0 ? '+' : ''}
+                {formatBytes(row.bytesDelta, locale)}
+              </td>
+              <td className="num">{formatBytes(row.bytesAfter, locale)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

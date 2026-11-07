@@ -1,0 +1,97 @@
+// Help topic "Profiler" (ADR 0012): live counters, CPU flame graph, GC heap snapshots and their
+// comparison, AI analysis. In the three languages (same blocks, checked by help.test.ts), used
+// by fr.ts, en.ts and sr.ts.
+import type { HelpTopicContent } from './types';
+
+export const fr: HelpTopicContent = {
+  title: 'Profileur',
+  summary:
+    'Suivre un processus .NET en direct (compteurs), trouver où passe le temps processeur (graphe de flammes) et ce qui retient la mémoire (instantanés du tas), avec une analyse par l’IA.',
+  keywords:
+    'profileur profiler profilage profiling performance cpu processeur mémoire memory fuite leak gc ramasse-miettes tas heap instantané snapshot gcdump compteurs counters dotnet-counters dotnet-trace eventpipe graphe de flammes flame graph arbre d’appels call tree points chauds hotspots allocations ia analyse',
+  blocks: [
+    {
+      type: 'p',
+      text: 'Ouvrez le panneau par **Profilage : ouvrir le profileur** ({key:commandPalette}) et choisissez un processus : toutes les applications .NET Core 3.0 ou plus récentes lancées sur la machine (débogage, exécution sans débogage, un terminal) apparaissent, sous Windows, macOS et Linux.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Compteurs** : processeur, mémoire du processus, tas managé, allocations, temps dans le GC, collections par génération, exceptions, pool de threads et contentions de verrous, rafraîchis chaque seconde sur cinq minutes. Un tas qui grossit régulièrement est signalé (**+N MB/min**).',
+        '**CPU** : **Enregistrer** pendant que l’application fait ce qui est lent, puis **Arrêter**. Le profil s’affiche en **graphe de flammes**, en **arbre d’appels** ou en **points chauds** (temps propre et total par méthode).',
+        '**Mémoire** : **Prendre un instantané** du tas (comme dotnet-gcdump), utiliser l’application, puis en prendre un second. Les deux derniers sont comparés : les types qui grossissent viennent en tête, et les types de votre application sont désignés comme **suspects de fuite**. Un clic sur un instantané le choisit (un : ses types ; deux : leur comparaison).',
+      ],
+    },
+    { type: 'h', text: 'Analyse par l’IA' },
+    {
+      type: 'p',
+      text: '**Analyser avec l’IA** envoie au [chat IA](#ai) un **résumé** (les points chauds et les piles les plus lourdes, ou la comparaison des instantanés et la tendance du tas), jamais le profil entier. L’assistant cherche dans l’espace de travail le code responsable (boucles qui allouent, caches sans éviction, gestionnaires d’événements jamais désabonnés…), explique la cause et propose la correction, que vous relisez avant de l’appliquer.',
+    },
+    {
+      type: 'tip',
+      text: 'Chaque instantané déclenche un GC complet dans le processus : évitez-le en production. Le profilage ne s’applique pas aux applications .NET Framework ni à un processus lancé avec `DOTNET_EnableDiagnostics=0`. La charge du processeur graphique n’est pas mesurée.',
+    },
+  ],
+};
+
+export const en: HelpTopicContent = {
+  title: 'Profiler',
+  summary:
+    'Follow a .NET process live (counters), find where processor time goes (flame graph) and what keeps memory (heap snapshots), with an analysis by the AI.',
+  keywords:
+    'profiler profiling performance cpu processor memory leak gc garbage collector heap snapshot gcdump counters dotnet-counters dotnet-trace eventpipe flame graph call tree hotspots allocations ai analysis',
+  blocks: [
+    {
+      type: 'p',
+      text: 'Open the panel with **Profiling: open the profiler** ({key:commandPalette}) and choose a process: every .NET Core 3.0 or newer application running on the machine (debugging, run without debugging, a terminal) is listed, on Windows, macOS and Linux.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Counters**: processor, process memory, managed heap, allocations, time in GC, collections per generation, exceptions, thread pool and lock contentions, refreshed every second over five minutes. A heap that grows steadily is flagged (**+N MB/min**).',
+        '**CPU**: **Record** while the application does what is slow, then **Stop**. The profile is shown as a **flame graph**, a **call tree** or **hot spots** (self and total time per method).',
+        '**Memory**: **Take a snapshot** of the heap (like dotnet-gcdump), use the application, then take a second one. The last two are compared: the types that grow come first, and your application’s types are named as **leak suspects**. A click on a snapshot chooses it (one: its types; two: their comparison).',
+      ],
+    },
+    { type: 'h', text: 'AI analysis' },
+    {
+      type: 'p',
+      text: '**Analyse with AI** sends the [AI chat](#ai) a **summary** (the hot spots and the heaviest stacks, or the comparison of the snapshots and the heap’s trend), never the whole profile. The assistant searches the workspace for the code responsible (loops that allocate, caches without eviction, event handlers never unsubscribed…), explains the cause and proposes the fix, which you review before applying it.',
+    },
+    {
+      type: 'tip',
+      text: 'Each snapshot triggers a full GC in the process: avoid it in production. Profiling does not apply to .NET Framework applications nor to a process started with `DOTNET_EnableDiagnostics=0`. The graphics processor’s load is not measured.',
+    },
+  ],
+};
+
+export const sr: HelpTopicContent = {
+  title: 'Profiler',
+  summary:
+    'Praćenje .NET procesa uživo (brojači), pronalaženje gde odlazi procesorsko vreme (graf plamena) i šta zadržava memoriju (snimci hipa), uz analizu veštačke inteligencije.',
+  keywords:
+    'profajler profiler profilisanje profiling performanse cpu procesor memorija curenje leak gc sakupljač smeća hip heap snimak snapshot gcdump brojači counters dotnet-counters dotnet-trace eventpipe graf plamena flame graph stablo poziva call tree vruće tačke hotspots alokacije ai analiza',
+  blocks: [
+    {
+      type: 'p',
+      text: 'Otvorite panel komandom **Profilisanje: otvori profiler** ({key:commandPalette}) i izaberite proces: sve .NET Core 3.0 ili novije aplikacije pokrenute na računaru (otklanjanje grešaka, pokretanje bez otklanjanja grešaka, terminal) su na listi, na Windowsu, macOS-u i Linuxu.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Brojači**: procesor, memorija procesa, upravljani hip, alokacije, vreme u GC-u, sakupljanja po generaciji, izuzeci, skup niti i zaključavanja, osvežavani svake sekunde tokom pet minuta. Hip koji stalno raste je označen (**+N MB/min**).',
+        '**CPU**: **Snimaj** dok aplikacija radi ono što je sporo, zatim **Zaustavi**. Profil se prikazuje kao **graf plamena**, **stablo poziva** ili **vruće tačke** (sopstveno i ukupno vreme po metodi).',
+        '**Memorija**: **Napravi snimak** hipa (kao dotnet-gcdump), koristite aplikaciju, pa napravite drugi. Poslednja dva se upoređuju: tipovi koji rastu su prvi, a tipovi vaše aplikacije su označeni kao **sumnjivi na curenje**. Klik na snimak ga bira (jedan: njegovi tipovi; dva: njihovo poređenje).',
+      ],
+    },
+    { type: 'h', text: 'Analiza veštačkom inteligencijom' },
+    {
+      type: 'p',
+      text: '**Analiziraj uz AI** šalje [AI ćaskanju](#ai) **sažetak** (vruće tačke i najteže stekove, ili poređenje snimaka i trend hipa), nikada ceo profil. Asistent u radnom prostoru traži odgovorni kod (petlje koje alociraju, keševi bez izbacivanja, rukovaoci događajima koji se nikad ne odjavljuju…), objašnjava uzrok i predlaže ispravku, koju pregledate pre primene.',
+    },
+    {
+      type: 'tip',
+      text: 'Svaki snimak pokreće potpuni GC u procesu: izbegavajte ga u produkciji. Profilisanje ne važi za .NET Framework aplikacije niti za proces pokrenut sa `DOTNET_EnableDiagnostics=0`. Opterećenje grafičkog procesora se ne meri.',
+    },
+  ],
+};

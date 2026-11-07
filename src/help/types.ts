@@ -72,6 +72,8 @@ export const HELP_TOPICS = [
   'boards',
   // Rust and C/C++: rust-analyzer, clangd, cargo and CMake tasks (ADR 0020, native.ts).
   'native',
+  // Live counters, CPU flame graph, heap snapshots and AI analysis (ADR 0012, profiler.ts).
+  'profiler',
   // .NET Aspire: the AppHost's resources, its dashboard, attaching to a service (aspire.ts).
   'aspire',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
@@ -140,6 +142,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   scratch: 'use',
   boards: 'use',
   native: 'use',
+  profiler: 'use',
   aspire: 'use',
   integrations: 'use',
   git: 'use',

@@ -58,6 +58,7 @@ import {
   History,
   Eye,
   PackageCheck,
+  Activity,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
@@ -101,6 +102,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   styles: Paintbrush,
   native: Cog,
   t4: FileCode2,
+  profiler: Activity,
   diagrams: Network,
   patterns: Shapes,
   markdown: FileText,

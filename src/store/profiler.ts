@@ -1,0 +1,196 @@
+// Profiler (ADR 0012): the process followed, its live counters (polled every second), a CPU
+// recording, and the GC heap snapshots taken (ten at most, the oldest dropped). One profiler for
+// Baku: processes belong to no workspace. The heavy views are in components/profiler.
+import { create } from 'zustand';
+import { t } from '../i18n';
+import { backend } from '../lib/backend';
+import { compareSnapshots, cpuSummary, memorySummary, trendPerMinute } from '../lib/profiler';
+import type { CounterRead, CpuProfile, CpuStatus, DiagProcess, HeapSnapshot } from '../lib/types';
+import { notify } from './toasts';
+
+export type ProfilerView = 'counters' | 'cpu' | 'memory';
+const MAX_SNAPSHOTS = 10;
+
+interface ProfilerState {
+  view: ProfilerView;
+  processes: DiagProcess[] | null;
+  loading: boolean;
+  /** Error of the host or of the list (no .NET, host missing…). */
+  error: unknown;
+  pid: number | null;
+  counters: { id: string; read: CounterRead | null } | null;
+  cpu: { id: string; status: CpuStatus | null; stopping: boolean } | null;
+  profile: CpuProfile | null;
+  snapshots: HeapSnapshot[];
+  snapshotting: boolean;
+  /** Paths of the snapshots chosen (one: its types; two: their comparison). */
+  chosen: string[];
+  setView(view: ProfilerView): void;
+  loadProcesses(): Promise<void>;
+  select(pid: number | null): Promise<void>;
+  startCpu(): Promise<void>;
+  stopCpu(): Promise<void>;
+  takeSnapshot(): Promise<void>;
+  choose(path: string): void;
+  /** Sends the CPU profile or the chosen comparison to the AI chat. */
+  analyse(tabId: string, kind: 'cpu' | 'memory'): Promise<void>;
+}
+
+let countersTimer: ReturnType<typeof setInterval> | null = null;
+let cpuTimer: ReturnType<typeof setInterval> | null = null;
+
+const clear = (timer: ReturnType<typeof setInterval> | null) => {
+  if (timer) clearInterval(timer);
+  return null;
+};
+
+export const useProfiler = create<ProfilerState>()((set, get) => ({
+  view: 'counters',
+  processes: null,
+  loading: false,
+  error: null,
+  pid: null,
+  counters: null,
+  cpu: null,
+  profile: null,
+  snapshots: [],
+  snapshotting: false,
+  chosen: [],
+  setView: (view) => set({ view }),
+
+  async loadProcesses() {
+    set({ loading: true, error: null });
+    try {
+      const processes = await backend.diagProcesses();
+      set({ processes, loading: false });
+      const { pid } = get();
+      // The followed process ended: its counters stop; one process alone is chosen.
+      if (pid !== null && !processes.some((p) => p.pid === pid)) await get().select(null);
+      else if (pid === null && processes.length === 1) await get().select(processes[0].pid);
+    } catch (error) {
+      set({ loading: false, error, processes: [] });
+    }
+  },
+
+  async select(pid) {
+    const { counters, cpu } = get();
+    countersTimer = clear(countersTimer);
+    if (counters) void backend.diagCountersStop(counters.id).catch(() => {});
+    if (cpu) await get().stopCpu();
+    set({ pid, counters: null, profile: null, chosen: [] });
+    if (pid === null) return;
+    try {
+      const { id } = await backend.diagCountersStart(pid);
+      set({ counters: { id, read: null } });
+      const poll = async () => {
+        const current = get().counters;
+        if (!current || current.id !== id) return;
+        try {
+          const read = await backend.diagCountersRead(id);
+          if (get().counters?.id === id) set({ counters: { id, read } });
+          if (read.ended || read.error) countersTimer = clear(countersTimer);
+        } catch {
+          countersTimer = clear(countersTimer);
+        }
+      };
+      void poll();
+      countersTimer = setInterval(() => void poll(), 1000);
+    } catch (error) {
+      notify.error(t('profiler.attachFailed'), error);
+    }
+  },
+
+  async startCpu() {
+    const { pid } = get();
+    if (pid === null || get().cpu) return;
+    try {
+      const { id } = await backend.diagCpuStart(pid);
+      set({ cpu: { id, status: null, stopping: false }, profile: null });
+      cpuTimer = setInterval(() => {
+        void backend.diagCpuStatus(id).then(
+          (status) => {
+            const cpu = get().cpu;
+            if (cpu?.id !== id) return;
+            set({ cpu: { ...cpu, status } });
+            if (status.error) {
+              cpuTimer = clear(cpuTimer);
+              notify.error(t('profiler.cpu.failed'), {
+                code: 'diagnostics-failed',
+                subject: status.error.code,
+                detail: status.error.detail,
+              });
+              set({ cpu: null });
+            }
+          },
+          () => {},
+        );
+      }, 1000);
+    } catch (error) {
+      notify.error(t('profiler.cpu.failed'), error);
+    }
+  },
+
+  async stopCpu() {
+    const cpu = get().cpu;
+    if (!cpu || cpu.stopping) return;
+    cpuTimer = clear(cpuTimer);
+    set({ cpu: { ...cpu, stopping: true } });
+    try {
+      const profile = await backend.diagCpuStop(cpu.id);
+      set({ profile, cpu: null });
+    } catch (error) {
+      set({ cpu: null });
+      notify.error(t('profiler.cpu.failed'), error);
+    }
+  },
+
+  async takeSnapshot() {
+    const { pid } = get();
+    if (pid === null || get().snapshotting) return;
+    set({ snapshotting: true });
+    try {
+      const snapshot = await backend.diagGcdump(pid);
+      set((s) => {
+        const snapshots = [...s.snapshots, snapshot].slice(-MAX_SNAPSHOTS);
+        // The two last ones compared: what grew since the previous snapshot.
+        const mine = snapshots.filter((x) => x.pid === pid);
+        const chosen = mine.slice(-2).map((x) => x.path);
+        return { snapshots, snapshotting: false, chosen };
+      });
+    } catch (error) {
+      set({ snapshotting: false });
+      notify.error(t('profiler.memory.failed'), error);
+    }
+  },
+
+  choose(path) {
+    set((s) => {
+      if (s.chosen.includes(path)) return { chosen: s.chosen.filter((p) => p !== path) };
+      return { chosen: [...s.chosen, path].slice(-2) };
+    });
+  },
+
+  async analyse(tabId, kind) {
+    // The chat's one lazy entry (components/ai/aiEntry.ts): a second one would move it to start-up.
+    const { explainProfile } = await import('../components/ai/aiEntry');
+    if (kind === 'cpu') {
+      const profile = get().profile;
+      if (!profile) return;
+      await explainProfile(tabId, { kind, summary: cpuSummary(profile), process: profile.process });
+      return;
+    }
+    const chosen = get()
+      .snapshots.filter((s) => get().chosen.includes(s.path))
+      .sort((a, b) => Date.parse(a.timeUtc) - Date.parse(b.timeUtc));
+    if (chosen.length !== 2) return;
+    const [before, after] = chosen;
+    const heap = get().counters?.read?.series.find((s) => s.name === 'gc-heap-size');
+    const summary = memorySummary(
+      before,
+      after,
+      compareSnapshots(before, after),
+      heap ? trendPerMinute(heap.points) : undefined,
+    );
+    await explainProfile(tabId, { kind, summary, process: after.process });
+  },
+}));

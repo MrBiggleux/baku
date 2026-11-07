@@ -2,6 +2,7 @@
 // the chat is loaded before a command runs or the panel is shown (the store and the kit come
 // with them, React tip: a dynamic `import()`).
 import {
+  Activity,
   FlaskConical,
   GitCommitHorizontal,
   Lightbulb,
@@ -25,6 +26,7 @@ const ICONS: Record<ChatAction, typeof Wrench> = {
   commit: GitCommitHorizontal,
   output: Sparkles,
   stack: Bug,
+  profile: Activity,
 };
 
 const activeTab = () => {

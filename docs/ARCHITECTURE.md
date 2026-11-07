@@ -2248,6 +2248,32 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   carrying the primary span; CMake builds use the kit's `gcc` profile (MSBuild's on Windows,
   which reads MSVC's messages).
 
+## Profiler (ADR 0012)
+
+- **Host**: `dotnet/Baku.DiagnosticsHost` (net8.0, `RollForward=LatestMajor`, the workspace
+  host's JSON-RPC framing linked from `Baku.WorkspaceHost/Protocol`), one per Baku, started on
+  the first profiler call and stopped with Baku. It wraps the kit's `Bestiaire.Diagnostics`:
+  `processes/list`, `counters/start|read|stop` (the last 600 points per series),
+  `cpu/start|status|stop` (2 s sampling windows aggregated into folded stacks, the heaviest
+  returned at the end), `gcdump/collect` and `gcdump/read` (type statistics, 400 types at
+  most). The kit's errors become `{ code: 'diagnostics-failed', subject: <kit code> }`
+  (`processNotFound`, `attachFailed`, `unsupportedRuntime`…).
+- **Rust**: `baku_core::diagnostics::DiagnosticsHost` (start, call with a timeout);
+  `src-tauri/src/diagnostics.rs` holds the host and exposes `diagnostics_*` commands; snapshots
+  go to the app cache (`snapshots/`). Published by `scripts/dotnet-build.mjs` into
+  `resources/dotnet/diagnostics` (the script fails if TraceEvent's native DLLs reach it).
+- **UI**: `store/profiler.ts` (process, counters polled every second, CPU recording, the last
+  ten snapshots, the two chosen ones), `components/profiler/ProfilerPanel.tsx` (lazy bottom
+  panel: counter cards with sparklines, the kit's `FlameGraph` / `CallTree` and a hot-spot
+  table, snapshot types and comparison). `lib/profiler.ts` is pure and tested: formats, trend
+  per minute, snapshot comparison and leak suspects (application types first), hot spots, and
+  the summaries sent to the AI. Flame colours are the `--flame-*` variables of `themes.css`.
+- **AI**: "Analyse with AI" calls `explainProfile` (`store/aiChat.ts`, chat action `profile`):
+  the summary (top lists only, redacted) is wrapped as data in `profilePrompt`, and the
+  assistant searches the workspace and proposes the fix with `propose_edit`.
+- **Demo**: `lib/backend/demoDiagnostics.ts` simulates two processes of Contoso.Shop, one of
+  them leaking (`OrderSnapshot` kept by an event handler), with plausible CPU stacks.
+
 ## Classic ASP.NET, AngularJS and React
 
 - **Sass and Less** (`lib/styles.ts`, pure and tested): `.sass` highlighted with tm-grammars'

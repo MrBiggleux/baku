@@ -12,6 +12,7 @@ export const dock = {
     ef: 'Entity Framework',
     scratch: 'Scratch',
     preview: 'Aperçu',
+    profiler: 'Profileur',
     aspire: 'Aspire',
     boards: 'Cartes',
     coverage: 'Couverture',

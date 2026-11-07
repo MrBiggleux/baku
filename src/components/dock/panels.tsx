@@ -1,6 +1,7 @@
 // From Loginu d1cbe0a `src/components/dock/panels.tsx` (registry pattern); differences: English
 // comments, Baku panels.
 import {
+  Activity,
   Cpu,
   CircleDot,
   CircleX,
@@ -71,6 +72,8 @@ const DebugConsolePanel = lazyPanel(() =>
 const EfPanel = lazyPanel(() => import('../ef/EfPanel'));
 // Boards manager (ADR 0019), loaded when first shown.
 const BoardsPanel = lazyPanel(() => import('../boards/BoardsPanel'));
+// Profiler (ADR 0012): loaded when first shown, with the kit's flame graph.
+const ProfilerPanel = lazyPanel(() => import('../profiler/ProfilerPanel'));
 // Live component preview, loaded when first shown.
 const PreviewPanel = lazyPanel(() => import('../preview/PreviewPanel'));
 // Results of the C# scratches and SQL queries, loaded when first shown.
@@ -133,6 +136,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   aspire: { titleKey: 'dock.panels.aspire', icon: Boxes, component: AspirePanel },
   scratch: { titleKey: 'dock.panels.scratch', icon: Braces, component: ScratchPanel },
   preview: { titleKey: 'dock.panels.preview', icon: Eye, component: PreviewPanel },
+  profiler: { titleKey: 'dock.panels.profiler', icon: Activity, component: ProfilerPanel },
   variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
   watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },
   callStack: { titleKey: 'dock.panels.callStack', icon: Layers, component: CallStackPanel },

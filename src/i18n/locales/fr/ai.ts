@@ -183,6 +183,12 @@ export const ai = {
       tip: 'Explique une pile d’appels collée : la cause dans votre code et la correction',
       command: 'IA : expliquer une pile d’appels',
     },
+    profile: {
+      label: 'Analyser un profil',
+      short: 'Profil',
+      tip: 'Analyse le profil CPU ou la comparaison mémoire du profileur : le code responsable et la correction',
+      command: 'IA : analyser un profil de performances',
+    },
     output: {
       label: 'Expliquer la sortie',
       short: 'Sortie',
@@ -192,6 +198,10 @@ export const ai = {
   },
   stack: {
     shown: 'Pourquoi cette exception ? {error}',
+  },
+  profile: {
+    shownCpu: 'Pourquoi {process} consomme-t-il autant de CPU ?',
+    shownMemory: 'Pourquoi la mémoire de {process} grossit-elle ?',
   },
   output: {
     button: 'Expliquer',

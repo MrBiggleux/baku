@@ -56,6 +56,7 @@ export const errors: Messages['errors'] = {
   'arduino-cli-missing': 'Arduino CLI is not installed yet: install it from the title bar.',
   'arduino-cli-failed': 'The Arduino CLI command “{subject}” failed.',
   // Rust and C/C++ (ADR 0020).
+  'diagnostics-failed': 'Profiling failed ({subject}).',
   'native-tool-missing':
     '{subject} was not found on this machine: install it from Settings › Prerequisites.',
   // Log sources (issue #60).
@@ -128,6 +129,7 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI is not installed yet.',
     'arduino-cli-failed': 'An Arduino CLI command failed.',
+    'diagnostics-failed': 'Profiling failed.',
     'native-tool-missing': 'Rust or C/C++ tool not found: see Settings › Prerequisites.',
     // Log sources (issue #60).
     'companion-missing': 'Loginu’s .NET companion was not found.',

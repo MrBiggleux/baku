@@ -391,6 +391,15 @@ export const demoBackend: Backend = {
   openInLoginu: async () => {},
   discoverTasks: demoProcess.discover,
   nativeProjects: async () => ({ cargo: [], cmake: [] }),
+  // Profiling: a simulated .NET application with a memory leak (demoDiagnostics.ts).
+  diagProcesses: () => import('./demoDiagnostics').then((m) => m.processes()),
+  diagCountersStart: (pid) => import('./demoDiagnostics').then((m) => m.countersStart(pid)),
+  diagCountersRead: (id) => import('./demoDiagnostics').then((m) => m.countersRead(id)),
+  diagCountersStop: async () => {},
+  diagCpuStart: (pid) => import('./demoDiagnostics').then((m) => m.cpuStart(pid)),
+  diagCpuStatus: (id) => import('./demoDiagnostics').then((m) => m.cpuStatus(id)),
+  diagCpuStop: (id) => import('./demoDiagnostics').then((m) => m.cpuStop(id)),
+  diagGcdump: (pid) => import('./demoDiagnostics').then((m) => m.gcdump(pid)),
   readCustomTasks: demoProcess.readCustom,
   writeCustomTasks: demoProcess.writeCustom,
   // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).

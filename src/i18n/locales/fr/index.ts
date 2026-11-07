@@ -36,6 +36,7 @@ import { search } from './search';
 import { stack } from './stack';
 import { styles } from './styles';
 import { t4 } from './t4';
+import { profiler } from './profiler';
 import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
@@ -84,6 +85,7 @@ export const fr = {
   stack,
   styles,
   t4,
+  profiler,
   settings,
   shell,
   tasks,

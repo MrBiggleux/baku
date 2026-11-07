@@ -69,6 +69,11 @@ import type {
   LspEvent,
   LspTextChange,
   NativeProjects,
+  DiagProcess,
+  CounterRead,
+  CpuStatus,
+  CpuProfile,
+  HeapSnapshot,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -445,6 +450,16 @@ export interface Backend {
   openInLoginu(root: string, path: string): Promise<void>;
   /** Scripts of every `package.json` of a workspace (root first, `node_modules` skipped). */
   discoverTasks(root: string): Promise<PackageTasks[]>;
+  /* Profiling (ADR 0012): the diagnostics host, started on first use. */
+  diagProcesses(): Promise<DiagProcess[]>;
+  diagCountersStart(pid: number): Promise<{ id: string }>;
+  diagCountersRead(id: string): Promise<CounterRead>;
+  diagCountersStop(id: string): Promise<void>;
+  diagCpuStart(pid: number): Promise<{ id: string }>;
+  diagCpuStatus(id: string): Promise<CpuStatus>;
+  diagCpuStop(id: string): Promise<CpuProfile>;
+  /** A GC heap snapshot of a process (a full GC in it). */
+  diagGcdump(pid: number): Promise<HeapSnapshot>;
   /** Cargo workspaces and CMake projects of a workspace (ADR 0020). */
   nativeProjects(root: string): Promise<NativeProjects>;
   /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */

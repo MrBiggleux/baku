@@ -6,6 +6,7 @@
   [section 4.1](../part2-plan.md#41-profiling-cpu-and-net-live-counters); covers **decisions 2,
   4, 5 and 24** of [section 10](../part2-plan.md#10-open-decisions-all-areas)
 - Milestone: P2-M3 (the host, CPU profiling, live counters); reused by P2-M5 (memory)
+- Implementation: first slice on 2026-11-07 (see [Implementation](#implementation-2026-11-07))
 
 ## Context
 
@@ -100,6 +101,25 @@ in the [part 2 plan](../part2-plan.md).
   Sampling costs a few percent plus a rundown per window.
 - Every graphical view has a keyboard path and a table alternative; animations respect "reduce
   motion"; each view gets a demo engine (`demoProfiler.ts`), F1 help and a screenshot.
+
+## Implementation (2026-11-07)
+
+First slice, cross-platform, for .NET Core 3.0+ processes; architecture in
+[ARCHITECTURE.md](../ARCHITECTURE.md#profiler-adr-0012). Differences from the decision above:
+
+- The UI **polls** (`counters/read` and `cpu/status` every second) instead of receiving
+  notifications: the host keeps the last 600 points per counter and aggregates the CPU windows
+  itself; `cpu/stop` returns the heaviest folded stacks, which the UI turns into the kit's flame
+  tree (`flameFromSamples`). The Rust core only relays (`baku_core::diagnostics`).
+- **Heap snapshots** (`gcdump/collect`, part of P2-M5 with ADR 0013) come with this slice: the
+  kit's gcdump code, the type statistics compared by the UI, and an AI analysis.
+- **AI analysis**: the chat's `profile` action receives a summary (hot spots and stacks, or the
+  snapshots' comparison and the heap's trend), never the whole profile, and searches the
+  workspace for the code responsible with the chat's tools (issue #58) and proposes the fix with
+  `propose_edit`.
+- Not yet: "Profile" next to Run and Debug (launching a process to profile), Node and browser
+  profiles through js-debug, `System.Diagnostics.Metrics` meters in the UI (the host accepts
+  them), listing unsupported processes with their reason, and GPU load (no portable source).
 
 ## Licences
 

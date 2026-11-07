@@ -22,6 +22,7 @@ import { sr as npm } from './npm';
 import { sr as styles } from './styles';
 import { sr as native } from './native';
 import { sr as t4 } from './t4';
+import { sr as profiler } from './profiler';
 import { sr as legacy } from './legacy';
 import { sr as preview } from './preview';
 import { sr as prerequisites } from './prerequisites';
@@ -1170,6 +1171,7 @@ export const sr: HelpContent = {
     boards,
     native,
     t4,
+    profiler,
     aspire,
     scratch,
     stack,

@@ -1,0 +1,284 @@
+// Profiler (ADR 0012): what the panel shows from the diagnostics host's data. Pure, tested in
+// profiler.test.ts:
+// - the live counters worth a card (CPU, memory, GC, exceptions, thread pool, contention), with
+//   their values in readable units;
+// - the comparison of two GC heap snapshots (growth by type) and the types that look like a
+//   leak;
+// - the hot spots of a CPU profile (self and total time by method), its flame graph input;
+// - the compact summaries given to the AI (never a whole profile or heap: top lists only).
+import type { CounterSeries, CpuProfile, HeapSnapshot } from './types';
+
+/** The counters shown as cards, in this order (System.Runtime names). */
+export const KEY_COUNTERS = [
+  'cpu-usage',
+  'working-set',
+  'gc-heap-size',
+  'alloc-rate',
+  'time-in-gc',
+  'gen-0-gc-count',
+  'gen-1-gc-count',
+  'gen-2-gc-count',
+  'exception-count',
+  'threadpool-thread-count',
+  'threadpool-queue-length',
+  'monitor-lock-contention-count',
+] as const;
+export type KeyCounter = (typeof KEY_COUNTERS)[number];
+
+/** How a counter's value reads: a share, megabytes, bytes per second or a count. */
+export type CounterFormat = 'percent' | 'megabytes' | 'bytesPerSecond' | 'count';
+
+export function counterFormat(name: string): CounterFormat {
+  if (name === 'cpu-usage' || name === 'time-in-gc') return 'percent';
+  if (name === 'working-set' || name === 'gc-heap-size') return 'megabytes';
+  if (name === 'alloc-rate') return 'bytesPerSecond';
+  return 'count';
+}
+
+/** A value in its unit, for a card or a table (`12.4 %`, `128 MB`, `9.1 MB/s`, `3`). */
+export function formatCounter(name: string, value: number, locale: string): string {
+  const number = (n: number, digits: number) =>
+    n.toLocaleString(locale, { maximumFractionDigits: digits });
+  switch (counterFormat(name)) {
+    case 'percent':
+      return `${number(value, 1)} %`;
+    case 'megabytes':
+      return `${number(value, value < 10 ? 1 : 0)} MB`;
+    case 'bytesPerSecond':
+      return formatBytes(value, locale) + '/s';
+    default:
+      return number(value, 0);
+  }
+}
+
+/** `1536` → `1.5 KB`, in powers of 1024. */
+export function formatBytes(bytes: number, locale: string): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = Math.abs(bytes);
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  const text = value.toLocaleString(locale, { maximumFractionDigits: value < 10 && unit ? 1 : 0 });
+  return `${bytes < 0 ? '−' : ''}${text} ${units[unit]}`;
+}
+
+/** The key counters found in a read, in the order of `KEY_COUNTERS`. */
+export function keyCounters(series: readonly CounterSeries[]): CounterSeries[] {
+  const byName = new Map(
+    series.filter((s) => s.provider === 'System.Runtime').map((s) => [s.name, s]),
+  );
+  return KEY_COUNTERS.flatMap((name) => byName.get(name) ?? []);
+}
+
+/** The trend of a series over its last minute: the slope per minute of a least-squares line. */
+export function trendPerMinute(points: readonly [number, number][]): number {
+  const recent = points.slice(-60);
+  if (recent.length < 5) return 0;
+  const n = recent.length;
+  const mx = recent.reduce((s, [t]) => s + t, 0) / n;
+  const my = recent.reduce((s, [, v]) => s + v, 0) / n;
+  let num = 0;
+  let den = 0;
+  for (const [t, v] of recent) {
+    num += (t - mx) * (v - my);
+    den += (t - mx) ** 2;
+  }
+  return den ? (num / den) * 60 : 0;
+}
+
+/** The SVG path of a sparkline (`width` × `height`, the values scaled to the series' range). */
+export function sparkline(
+  points: readonly [number, number][],
+  width: number,
+  height: number,
+): string {
+  if (points.length < 2) return '';
+  const values = points.map(([, v]) => v);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const t0 = points[0][0];
+  const span = points[points.length - 1][0] - t0 || 1;
+  return points
+    .map(([t, v], i) => {
+      const x = ((t - t0) / span) * width;
+      const y = height - ((v - min) / range) * (height - 2) - 1;
+      return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+}
+
+/** One type of a snapshot comparison. */
+export interface TypeGrowth {
+  type: string;
+  module: string;
+  countBefore: number;
+  countAfter: number;
+  bytesBefore: number;
+  bytesAfter: number;
+  countDelta: number;
+  bytesDelta: number;
+}
+
+/** The types of two snapshots, the largest growth in bytes first (unchanged types left out). */
+export function compareSnapshots(before: HeapSnapshot, after: HeapSnapshot): TypeGrowth[] {
+  const rows = new Map<string, TypeGrowth>();
+  const row = (type: string, module: string) => {
+    const key = `${module}\n${type}`;
+    let found = rows.get(key);
+    if (!found) {
+      found = {
+        type,
+        module,
+        countBefore: 0,
+        countAfter: 0,
+        bytesBefore: 0,
+        bytesAfter: 0,
+        countDelta: 0,
+        bytesDelta: 0,
+      };
+      rows.set(key, found);
+    }
+    return found;
+  };
+  for (const t of before.types)
+    Object.assign(row(t.type, t.module), { countBefore: t.count, bytesBefore: t.bytes });
+  for (const t of after.types)
+    Object.assign(row(t.type, t.module), { countAfter: t.count, bytesAfter: t.bytes });
+  return [...rows.values()]
+    .map((r) => ({
+      ...r,
+      countDelta: r.countAfter - r.countBefore,
+      bytesDelta: r.bytesAfter - r.bytesBefore,
+    }))
+    .filter((r) => r.countDelta !== 0 || r.bytesDelta !== 0)
+    .sort((a, b) => b.bytesDelta - a.bytesDelta || b.countDelta - a.countDelta);
+}
+
+/**
+ * Types that look like a leak: more objects in the second snapshot, at least 5 % of the heap's
+ * growth, and not only the framework's buffers when an application type grows with them (the
+ * application type is the one to look at). Biggest first, at most `limit`.
+ */
+export function leakSuspects(growth: readonly TypeGrowth[], limit = 8): TypeGrowth[] {
+  const total = growth.reduce((sum, r) => sum + Math.max(0, r.bytesDelta), 0);
+  if (total <= 0) return [];
+  const growing = growth.filter((r) => r.countDelta > 0 && r.bytesDelta >= total * 0.05);
+  const framework = (r: TypeGrowth) => /^(System|Microsoft)\./.test(r.type);
+  const application = growing.filter((r) => !framework(r));
+  return [...application, ...growing.filter(framework)].slice(0, limit);
+}
+
+/** A method of a CPU profile: its own time and its time with what it calls. */
+export interface Hotspot {
+  name: string;
+  self: number;
+  total: number;
+  /** Share of the profile, 0–1. */
+  selfShare: number;
+  totalShare: number;
+}
+
+/** Folded stack → frames (`a;b;c`, root first). */
+export const framesOf = (stack: string) => stack.split(';').filter(Boolean);
+
+/** Hot spots of a profile (weight in ms), by self time then total time, at most `limit`. */
+export function hotspots(profile: Pick<CpuProfile, 'stacks'>, limit = 25): Hotspot[] {
+  const self = new Map<string, number>();
+  const total = new Map<string, number>();
+  let sum = 0;
+  for (const { frames, weight } of profile.stacks) {
+    const list = framesOf(frames);
+    if (!list.length) continue;
+    sum += weight;
+    const leaf = list[list.length - 1];
+    self.set(leaf, (self.get(leaf) ?? 0) + weight);
+    for (const name of new Set(list)) total.set(name, (total.get(name) ?? 0) + weight);
+  }
+  if (!sum) return [];
+  return [...total.entries()]
+    .map(([name, t]) => ({
+      name,
+      self: self.get(name) ?? 0,
+      total: t,
+      selfShare: (self.get(name) ?? 0) / sum,
+      totalShare: t / sum,
+    }))
+    .sort((a, b) => b.self - a.self || b.total - a.total)
+    .slice(0, limit);
+}
+
+/** Input of the kit's `flameFromSamples`. */
+export const flameSamples = (profile: Pick<CpuProfile, 'stacks'>) =>
+  profile.stacks.map((s) => ({ frames: framesOf(s.frames), weight: s.weight, count: s.samples }));
+
+/** Methods of the application (not the runtime, the framework or `[external]`). */
+export const isApplicationFrame = (name: string) =>
+  !/^(System|Microsoft|Interop|\[)/.test(name) && name.includes('.');
+
+const percent = (share: number) => `${(share * 100).toFixed(1)} %`;
+const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
+
+/**
+ * What the AI gets for a CPU profile: the application's hot spots and its heaviest stacks
+ * (shortened to their application frames), never the whole profile.
+ */
+export function cpuSummary(profile: CpuProfile): string {
+  const spots = hotspots(profile, 40);
+  const app = spots.filter((s) => isApplicationFrame(s.name)).slice(0, 15);
+  const stacks = profile.stacks.slice(0, 8).map((s) => {
+    const frames = framesOf(s.frames);
+    const kept = frames.filter(isApplicationFrame);
+    return `- ${percent(
+      s.weight /
+        Math.max(
+          1,
+          profile.stacks.reduce((n, x) => n + x.weight, 0),
+        ),
+    )}: ${(kept.length ? kept : frames.slice(-3)).join(' → ')}`;
+  });
+  return [
+    `Process ${profile.process} (pid ${profile.pid}), ${profile.seconds.toFixed(0)} s sampled, ${profile.samples} samples.`,
+    '',
+    'Hot spots of the application (self time, total time):',
+    ...app.map((s) => `- ${s.name}: self ${percent(s.selfShare)}, total ${percent(s.totalShare)}`),
+    '',
+    'Top methods overall (self time):',
+    ...spots.slice(0, 10).map((s) => `- ${s.name}: ${percent(s.selfShare)}`),
+    '',
+    'Heaviest stacks (application frames):',
+    ...stacks,
+  ].join('\n');
+}
+
+/** What the AI gets for a memory comparison: the growth, the suspects, the counters' trend. */
+export function memorySummary(
+  before: HeapSnapshot,
+  after: HeapSnapshot,
+  growth: readonly TypeGrowth[],
+  heapTrendMbPerMinute?: number,
+): string {
+  const seconds = (Date.parse(after.timeUtc) - Date.parse(before.timeUtc)) / 1000;
+  const suspects = leakSuspects(growth);
+  return [
+    `Process ${after.process} (pid ${after.pid}): two GC heap snapshots ${seconds.toFixed(0)} s apart.`,
+    `Heap: ${mb(before.totalBytes)} → ${mb(after.totalBytes)} (${before.objects} → ${after.objects} objects)${after.sampled ? ', sampled (estimates)' : ''}.`,
+    ...(heapTrendMbPerMinute !== undefined
+      ? [
+          `GC heap size trend over the last minute: ${heapTrendMbPerMinute >= 0 ? '+' : ''}${heapTrendMbPerMinute.toFixed(1)} MB/min.`,
+        ]
+      : []),
+    '',
+    'Types that grew the most (count before → after, bytes before → after):',
+    ...growth
+      .slice(0, 20)
+      .map(
+        (r) =>
+          `- ${r.type} [${r.module}]: ${r.countBefore} → ${r.countAfter}, ${mb(r.bytesBefore)} → ${mb(r.bytesAfter)}`,
+      ),
+    '',
+    `Leak suspects: ${suspects.map((s) => s.type).join(', ') || 'none'}.`,
+  ].join('\n');
+}

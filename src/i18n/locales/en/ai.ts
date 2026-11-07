@@ -181,12 +181,22 @@ export const ai: Messages['ai'] = {
       tip: 'Explains a pasted stack trace: the cause in your code and the fix',
       command: 'AI: explain a stack trace',
     },
+    profile: {
+      label: 'Analyse a profile',
+      short: 'Profile',
+      tip: 'Analyses the CPU profile or the memory comparison of the profiler: the code responsible and the fix',
+      command: 'AI: analyse a performance profile',
+    },
     output: {
       label: 'Explain the output',
       short: 'Output',
       tip: 'Explains the channel shown in the Output panel: why a run failed and how to fix it',
       command: 'AI: explain the output',
     },
+  },
+  profile: {
+    shownCpu: 'Why does {process} use so much CPU?',
+    shownMemory: 'Why does the memory of {process} grow?',
   },
   stack: {
     shown: 'Why this exception? {error}',

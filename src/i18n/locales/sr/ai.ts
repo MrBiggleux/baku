@@ -184,12 +184,22 @@ export const ai: Messages['ai'] = {
       tip: 'Objašnjava nalepljeni stek poziva: uzrok u vašem kodu i ispravku',
       command: 'AI: objasni stek poziva',
     },
+    profile: {
+      label: 'Analiziraj profil',
+      short: 'Profil',
+      tip: 'Analizira CPU profil ili poređenje memorije iz profilera: odgovorni kod i ispravku',
+      command: 'AI: analiziraj profil performansi',
+    },
     output: {
       label: 'Objasni izlaz',
       short: 'Izlaz',
       tip: 'Objašnjava kanal prikazan u panelu Izlaz: zašto pokretanje nije uspelo i kako to ispraviti',
       command: 'AI: objasni izlaz',
     },
+  },
+  profile: {
+    shownCpu: 'Zašto {process} troši toliko procesora?',
+    shownMemory: 'Zašto memorija procesa {process} raste?',
   },
   stack: {
     shown: 'Zašto ovaj izuzetak? {error}',

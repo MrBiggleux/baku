@@ -825,6 +825,68 @@ export type PackageManager = 'npm' | 'pnpm' | 'yarn';
 export type * from './tests/types';
 
 /** The scripts of one `package.json` (`tasks_discover`). */
+/** A .NET process the profiler can attach to (ADR 0012). */
+export interface DiagProcess {
+  pid: number;
+  name: string;
+  commandLine: string;
+}
+
+/** An error of a diagnostics session (the kit's code: `processNotFound`, `attachFailed`…). */
+export interface DiagError {
+  code: string;
+  subject?: string;
+  detail?: string;
+}
+
+/** A live counter series: `[unix seconds, value]` points, the last ones. */
+export interface CounterSeries {
+  provider: string;
+  name: string;
+  displayName: string;
+  unit: string;
+  kind: string;
+  points: [number, number][];
+}
+
+export interface CounterRead {
+  series: CounterSeries[];
+  ended: boolean;
+  error?: DiagError;
+  notices: DiagError[];
+}
+
+export interface CpuStatus {
+  samples: number;
+  windows: number;
+  seconds: number;
+  ended: boolean;
+  error?: DiagError;
+}
+
+/** A CPU sampling session's result: folded stacks (`root;…;leaf`), heaviest first. */
+export interface CpuProfile {
+  process: string;
+  pid: number;
+  samples: number;
+  windows: number;
+  seconds: number;
+  stacks: { frames: string; samples: number; weight: number }[];
+  error?: DiagError;
+}
+
+/** A GC heap snapshot: the heaviest types first. */
+export interface HeapSnapshot {
+  path: string;
+  process: string;
+  pid: number;
+  timeUtc: string;
+  totalBytes: number;
+  objects: number;
+  sampled: boolean;
+  types: { type: string; module: string; count: number; bytes: number }[];
+}
+
 /** A Cargo workspace (`baku_core::cargo`, ADR 0020). */
 export interface CargoWorkspace {
   /** Its root `Cargo.toml`, relative to the workspace. */

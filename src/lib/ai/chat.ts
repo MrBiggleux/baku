@@ -32,7 +32,7 @@ export interface SentChip {
 export type ToolStatus = 'preparing' | 'confirm' | 'running' | 'done' | 'failed' | 'declined';
 
 /** A quick action of the panel (its prompt: lib/ai/prompts.ts). */
-export type ChatAction = 'explain' | 'fix' | 'tests' | 'commit' | 'output' | 'stack';
+export type ChatAction = 'explain' | 'fix' | 'tests' | 'commit' | 'output' | 'stack' | 'profile';
 
 export type ChatItem =
   | {

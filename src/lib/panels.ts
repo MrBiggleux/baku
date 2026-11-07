@@ -26,6 +26,8 @@ export const PANEL_IDS = [
   'scratch',
   // .NET Aspire: the AppHost's resources, its dashboard, attach to a service.
   'aspire',
+  // Profiler (ADR 0012): live counters, CPU flame graph, GC heap snapshots, AI analysis.
+  'profiler',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -61,6 +63,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
         'findings',
         'logs',
         'scratch',
+        'profiler',
       ]),
       // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
       // right, next to the output (closed until a session needs them).
@@ -85,6 +88,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'scratch',
     // Shown from the palette ("Aspire: show the panel").
     'aspire',
+    // Shown from the palette or the title bar ("Profiler: open the profiler").
+    'profiler',
     'variables',
     'watch',
     'callStack',

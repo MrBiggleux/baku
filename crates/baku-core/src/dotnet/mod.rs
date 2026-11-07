@@ -8,7 +8,7 @@
 
 mod cache;
 mod host;
-mod locate;
+pub(crate) mod locate;
 pub mod netfx;
 pub mod nuget;
 pub mod retarget;

@@ -53,7 +53,13 @@ import {
   type AiEditorPort,
 } from '../lib/ai/editorPort';
 import { withIssueKey } from '../lib/ai/commitKey';
-import { actionPrompt, commitPrompt, outputPrompt, systemPrompt } from '../lib/ai/prompts';
+import {
+  actionPrompt,
+  commitPrompt,
+  outputPrompt,
+  profilePrompt,
+  systemPrompt,
+} from '../lib/ai/prompts';
 import { outputDigest } from '../lib/ai/outputDigest';
 import { stackPrompt, type ResolvedFrame } from '../lib/stackTrace';
 import { MAX_DOCUMENT, type SpecReview } from '../lib/ai/specReview';
@@ -430,6 +436,16 @@ export const useAiChat = create<AiChatState>()((set, get) => {
           };
           sent = [stackPrompt(redact(trace), frames, osName()), text].filter(Boolean).join('\n\n');
           shownAs = t('ai.stack.shown', { error: trace.trim().split('\n')[0].slice(0, 120) });
+        } else if (action === 'profile') {
+          const { kind, summary, process } = JSON.parse(channelKey ?? '{}') as {
+            kind: 'cpu' | 'memory';
+            summary: string;
+            process: string;
+          };
+          sent = [profilePrompt(kind, redact(summary)), text].filter(Boolean).join('\n\n');
+          shownAs = t(kind === 'cpu' ? 'ai.profile.shownCpu' : 'ai.profile.shownMemory', {
+            process,
+          });
         } else if (action === 'output') {
           const output = useOutput.getState().tabs[tabId];
           const channel = output?.channels.find((c) => c.key === (channelKey ?? output.active));
@@ -461,7 +477,7 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         }
         const shown = text || shownAs || t(`ai.actions.${action ?? 'explain'}.label`);
         const sentChips =
-          action === 'commit' || action === 'output' || action === 'stack'
+          action === 'commit' || action === 'output' || action === 'stack' || action === 'profile'
             ? []
             : chips.map(sentChip);
         setConversation(tabId, (c) => addUserTurn(c, shown, sent, sentChips, action));
@@ -1158,6 +1174,11 @@ export function runAction(tabId: string, action: ChatAction, text = '') {
     void import('./stackTrace').then((m) => m.useStackTrace.getState().show());
     return Promise.resolve();
   }
+  // The profiler gathers its data first (a CPU profile, two snapshots).
+  if (action === 'profile') {
+    useLayout.getState().show('profiler');
+    return Promise.resolve();
+  }
   useLayout.getState().show('ai');
   return useAiChat.getState().send(tabId, text, chipsOf(tabId), action);
 }
@@ -1170,6 +1191,15 @@ export function runAction(tabId: string, action: ChatAction, text = '') {
 export function explainOutput(tabId: string, channel?: string) {
   useLayout.getState().show('ai');
   return useAiChat.getState().send(tabId, '', [], 'output', channel);
+}
+
+/** Analyses a CPU profile or a heap comparison of the profiler (a summary, lib/profiler.ts). */
+export function explainProfile(
+  tabId: string,
+  profile: { kind: 'cpu' | 'memory'; summary: string; process: string },
+) {
+  useLayout.getState().show('ai');
+  return useAiChat.getState().send(tabId, '', [], 'profile', JSON.stringify(profile));
 }
 
 /** Explains a pasted exception and its trace (the stack trace dialog), its frames found in the workspace. */

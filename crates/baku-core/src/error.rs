@@ -89,6 +89,10 @@ pub enum ErrorCode {
     /// A tool of the machine is missing: `cargo`, `rust-analyzer` (the rustup component),
     /// `clangd`, `cmake`; `subject` is its id. Settings › Prerequisites installs it.
     NativeToolMissing,
+    // Profiling (ADR 0012).
+    /// The diagnostics library failed; `subject` is its code (`processNotFound`,
+    /// `attachFailed`, `unsupportedRuntime`, `gcdumpFailed`…), `detail` its message.
+    DiagnosticsFailed,
     // Log sources (issue #60).
     /// Loginu's .NET companion (`loginu-dotnet`) was not found; `subject` is the program.
     CompanionMissing,

@@ -16,6 +16,7 @@ mod diagrams;
 mod dotnet_host;
 mod git;
 // Local history of the files (versions kept at each save).
+mod diagnostics;
 mod history;
 mod scratch;
 // Project formatters and exclusions (issue #72).
@@ -110,6 +111,8 @@ pub fn run() {
         // .NET workspace hosts, one per main tab (dotnet_host.rs).
         .manage(dotnet_host::DotnetHosts::default())
         .manage(scratch::Scratches::default())
+        // Profiling (ADR 0012): the diagnostics host, started on first use.
+        .manage(diagnostics::Diagnostics::default())
         // NuGet manager (issue #35): cancellation flags of its requests (nuget.rs).
         .manage(nuget::NugetRequests::default())
         // File watchers, one per main tab (watch.rs).
@@ -168,6 +171,14 @@ pub fn run() {
             scratch::scratch_start,
             scratch::scratch_request,
             scratch::scratch_stop,
+            diagnostics::diagnostics_processes,
+            diagnostics::diagnostics_counters_start,
+            diagnostics::diagnostics_counters_read,
+            diagnostics::diagnostics_counters_stop,
+            diagnostics::diagnostics_cpu_start,
+            diagnostics::diagnostics_cpu_status,
+            diagnostics::diagnostics_cpu_stop,
+            diagnostics::diagnostics_gcdump,
             history::history_record,
             history::history_list,
             history::history_read,
@@ -411,6 +422,7 @@ pub fn run() {
                     // The hosts also stop by themselves when their stdin closes; this lets them
                     // say goodbye properly.
                     scope.spawn(|| app.state::<dotnet_host::DotnetHosts>().stop_all());
+                    scope.spawn(|| app.state::<diagnostics::Diagnostics>().stop());
                     scope.spawn(|| app.state::<watch::Watchers>().stop_all());
                     scope.spawn(|| app.state::<git::GitWatchers>().stop_all());
                     // Shells and what runs in them (`npm start`, `dotnet watch`…).

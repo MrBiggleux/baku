@@ -31,6 +31,7 @@ import {
   Bug,
   Database,
   Palette,
+  Activity,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
@@ -455,6 +456,14 @@ export function registerShellCommands(): () => void {
         !!useWorkspace.getState().tabs.find((tab) => tab.id === useWorkspace.getState().activeId)
           ?.workspace,
       run: () => useLayout.getState().show('aspire'),
+    },
+    {
+      id: 'profiler.show',
+      label: (t) => t('profiler.command'),
+      group: (t) => t('profiler.group'),
+      icon: icon(Activity),
+      // The panel (lazy) loads its store and the process list: nothing of it at start-up.
+      run: () => useLayout.getState().show('profiler'),
     },
     {
       id: 'boards.manager',

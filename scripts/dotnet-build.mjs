@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost), the Entity Framework probe
 // (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`) and the C# scratch host with its compiler
-// (dotnet/Baku.Scratch and Baku.Scratch.Compiler, into `scratch/`) into the application
+// (dotnet/Baku.Scratch and Baku.Scratch.Compiler, into `scratch/`) and the diagnostics host
+// (dotnet/Baku.DiagnosticsHost, ADR 0012, into `diagnostics/`) into the application
 // resources (src-tauri/resources/dotnet, not tracked by git), framework-dependent: Tauri
 // bundles it with Baku, and `tauri dev` finds it there. Without a .NET SDK, warns and goes on:
 // Baku works without the host (no MSBuild evaluation in the explorer). Tauri runs it before
@@ -43,12 +44,16 @@ const probeSource = 'dotnet/Baku.EfProbe';
 const probe = `${output}/efprobe/Baku.EfProbe.dll`;
 const scratchSource = 'dotnet/Baku.Scratch';
 const scratch = `${output}/scratch/Baku.Scratch.Compiler.dll`;
+const diagnosticsSource = 'dotnet/Baku.DiagnosticsHost';
+const diagnostics = `${output}/diagnostics/Baku.DiagnosticsHost.dll`;
 if (
   process.argv.includes('--if-missing') &&
   existsSync(dll) &&
   existsSync(plugin) &&
   existsSync(probe) &&
   existsSync(scratch) &&
+  existsSync(diagnostics) &&
+  statSync(diagnostics).mtimeMs >= newestSource(diagnosticsSource) &&
   statSync(scratch).mtimeMs >=
     Math.max(newestSource(scratchSource), newestSource(`${scratchSource}.Compiler`)) &&
   statSync(dll).mtimeMs >= Math.max(newestSource(source), newestSource(`${source}.NuGet`)) &&
@@ -105,4 +110,17 @@ if (efProbe.status !== 0) process.exit(efProbe.status ?? 1);
 const scratchHost = publishTo(scratchSource, `${output}/scratch`);
 if (scratchHost.status !== 0) process.exit(scratchHost.status ?? 1);
 const compiler = publishTo(`${scratchSource}.Compiler`, `${output}/scratch`);
-process.exit(compiler.status ?? 1);
+if (compiler.status !== 0) process.exit(compiler.status ?? 1);
+// The diagnostics host (ADR 0012): the kit's library with NETCore.Client and TraceEvent's
+// managed assemblies (its native Windows binaries are excluded by the kit).
+const diagnosticsHost = publishTo(diagnosticsSource, `${output}/diagnostics`);
+if (diagnosticsHost.status !== 0) process.exit(diagnosticsHost.status ?? 1);
+// docs/licenses.md: TraceEvent's native Windows DLLs (DIA SDK, ETW) are never bundled.
+// (Dia2Lib.dll and TraceReloggerLib.dll are managed interop assemblies: they stay.)
+const native = readdirSync(`${output}/diagnostics`, { recursive: true }).filter((file) =>
+  /(msdia\d*|KernelTraceControl)\.dll$/i.test(String(file)),
+);
+if (native.length) {
+  console.error(`✖ Native TraceEvent binaries in the diagnostics host: ${native.join(', ')}`);
+  process.exit(1);
+}
