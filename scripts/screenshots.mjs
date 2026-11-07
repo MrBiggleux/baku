@@ -2100,6 +2100,26 @@ scenarios['wf3-corewf'] = async () => {
   await page.close();
 };
 
+// WF3 migration report (ADR 0020, issue #96): the workflows of the solution and the host code
+// of its console host (runtime, SQL persistence and tracking, local service events,
+// configuration), each with what replaces it for CoreWF.
+scenarios['wf3-report'] = async () => {
+  const page = await session('dark');
+  await openWf3(page);
+  await page.getByRole('button', { name: 'Rapport de migration' }).click();
+  await page.locator('.wf3-host-usages li').first().waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.waitForTimeout(600);
+  await shot(page, 'wf3-report');
+  // The export: WF3-MIGRATION.md written at the root and opened.
+  await page.getByRole('button', { name: 'Exporter en Markdown' }).click();
+  await page
+    .getByRole('tab', { name: /WF3-MIGRATION\.md/ })
+    .first()
+    .waitFor({ timeout: 10000 });
+  await page.close();
+};
+
 // Structured logs (issue #57): the API run as a task with the JSON console of ASP.NET Core, its
 // Output channel in the structured view, filtered on the failed request (its TraceId), the
 // exception expanded with its own frames clickable and the framework frames folded.

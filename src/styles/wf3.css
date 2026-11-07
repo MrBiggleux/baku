@@ -648,8 +648,17 @@
 }
 
 /* Migration report (WF-M4) */
+.wf3-report-table {
+  table-layout: auto;
+}
 .wf3-report-table th {
   width: auto;
+}
+.wf3-report-table td:first-child {
+  min-width: 260px;
+}
+.wf3-report-table td .faint.wf3-mono {
+  font-size: 11px;
 }
 .wf3-report-table thead th {
   font-size: 11px;

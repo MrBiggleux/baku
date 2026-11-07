@@ -15,12 +15,16 @@ import auditCs from '../../../examples/wf3/Contoso.Orders.Activities/AuditActivi
 import auditDesigner from '../../../examples/wf3/Contoso.Orders.Activities/AuditActivity.Designer.cs?raw';
 import orderService from '../../../examples/wf3/Contoso.Orders.Activities/IOrderService.cs?raw';
 import orderEventArgs from '../../../examples/wf3/Contoso.Orders.Activities/OrderEventArgs.cs?raw';
+import hostProgram from '../../../examples/wf3/Contoso.Orders.Host/Program.cs?raw';
+import hostService from '../../../examples/wf3/Contoso.Orders.Host/OrderService.cs?raw';
+import hostConfig from '../../../examples/wf3/Contoso.Orders.Host/App.config?raw';
 import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
 import type { Wf3HostsRequest, Wf3HostsResult } from '../wf3/host';
 import type { Wf3ReadResult } from '../wf3/types';
 import read from './demoWf3.json';
 import converted from './demoWf3Convert.json';
 import convertedCoreWf from './demoWf3ConvertCoreWf.json';
+import hosts from './demoWf3Hosts.json';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -83,6 +87,10 @@ export const WF3_CONTENTS: Record<string, string> = Object.fromEntries(
     'OrderWorkflow.rules': orderRules,
     'ShippingWorkflow.xoml': shippingXoml,
     'ShippingWorkflow.xoml.cs': shippingCs,
+    // The corpus's host, in a folder of the project (WF-M4: the host code of the report).
+    'Host/Program.cs': hostProgram,
+    'Host/OrderService.cs': hostService,
+    'Host/App.config': hostConfig,
   })
     .map(([name, text]) => [`${DIR}/${name}`, renamed(text)])
     .concat([[WF3_PROJECT, CSPROJ]]),
@@ -133,9 +141,13 @@ export async function demoWf3Convert(request: Wf3ConvertRequest): Promise<Wf3Con
   };
 }
 
-/** The host code of the demo (WF-M4): until the corpus's host is in the demo, none. */
+/**
+ * The host code of the demo (WF-M4): the real output of `Baku.Wf3 hosts` on the corpus
+ * (demoWf3Hosts.json), its host in the `Host` folder of the WF3 project, renamed like the rest.
+ */
 export async function demoWf3Hosts(request: Wf3HostsRequest): Promise<Wf3HostsResult> {
   await sleep(500);
-  void request;
-  return { formatVersion: 1, usages: [], problems: [], durationMs: 500 };
+  if (!request.projects.some((p) => p.endsWith(WF3_PROJECT)))
+    return { formatVersion: 1, usages: [], problems: [], durationMs: 120 };
+  return hosts as Wf3HostsResult;
 }
