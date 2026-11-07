@@ -31,7 +31,11 @@ describe('compile check', () => {
 
   it('has a demo solution compile-checked with its SSDT project skipped', () => {
     const check = netfxCheckOf(NETFX_WORKSPACE.path)!;
-    expect(check.projects.filter((p) => p.netfx && !p.skipped)).toHaveLength(5);
+    // The five .NET Framework 4.8 projects and the WF3 library (ADR 0020).
+    expect(check.projects.filter((p) => p.netfx && !p.skipped)).toHaveLength(6);
+    expect(check.projects.filter((p) => p.wf3).map((p) => p.name)).toEqual([
+      'Tailspin.Intranet.Workflows',
+    ]);
     expect(check.projects.find((p) => p.skipped)?.skipped).toBe('ssdt');
     expect(netfxCheckOf('/demo/contoso-shop/Contoso.Shop.sln')).toBeNull();
     const web = `${NETFX_WORKSPACE.root}/src/Tailspin.Intranet.Web/Tailspin.Intranet.Web.csproj`;

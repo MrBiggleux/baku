@@ -2011,6 +2011,45 @@ scenarios['patterns-advisor-local'] = async () => {
   await page.close();
 };
 
+// WF3 migration assistant (ADR 0020, issue #93): Tailspin.Intranet with its Windows Workflow
+// Foundation 3 library; the WF3 panel (from the palette) lists its workflows read by Baku.Wf3,
+// then the state machine opens with its activity tree, a state selected; and the sequential
+// workflow scrolled to its rules (light).
+async function openWf3(page) {
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>Workflows WF3');
+  await page.locator('.palette [role="option"]', { hasText: 'Workflows WF3' }).last().click();
+  await page.locator('.wf3-row').first().waitFor({ timeout: 15000 });
+}
+
+scenarios.wf3 = async () => {
+  const page = await session('dark');
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'ApprovalWorkflow' }).click();
+  await page.locator('.wf3-tree').waitFor();
+  await page.locator('.wf3-tree').focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.locator('.wf3-doc').evaluate((el) => el.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  await shot(page, 'wf3');
+  await page.close();
+};
+
+scenarios['wf3-rules'] = async () => {
+  const page = await session('light');
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'OrderWorkflow' }).click();
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.waitForTimeout(300);
+  await page.locator('.wf3-ruleset').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await shot(page, 'wf3-rules');
+  await page.close();
+};
+
 // Structured logs (issue #57): the API run as a task with the JSON console of ASP.NET Core, its
 // Output channel in the structured view, filtered on the failed request (its TraceId), the
 // exception expanded with its own frames clickable and the framework frames folded.

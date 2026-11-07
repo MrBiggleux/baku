@@ -349,14 +349,14 @@ function WorkflowView({
                     <pre className="wf3-code">
                       <span className="wf3-kw">if</span> ({rule.condition})
                       {rule.then.map((s, i) => (
-                        <span key={`t${i}`}>{`\n    ${s};`}</span>
+                        <span key={`t${i}`}>{`\n    ${s}`}</span>
                       ))}
                       {rule.else.length > 0 && (
                         <>
                           {'\n'}
                           <span className="wf3-kw">else</span>
                           {rule.else.map((s, i) => (
-                            <span key={`e${i}`}>{`\n    ${s};`}</span>
+                            <span key={`e${i}`}>{`\n    ${s}`}</span>
                           ))}
                         </>
                       )}

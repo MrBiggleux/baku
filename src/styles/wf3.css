@@ -165,6 +165,10 @@
   overflow: auto;
   padding: 16px 20px 32px;
 }
+.wf3-doc > * {
+  /* The view scrolls as a whole: its sections keep their height. */
+  flex: none;
+}
 .wf3-doc-wait {
   margin: 24px;
 }
@@ -354,6 +358,7 @@
 }
 .wf3-props {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 12.5px;
 }
@@ -364,8 +369,14 @@
   text-align: left;
   vertical-align: top;
 }
+.wf3-props td {
+  overflow-wrap: anywhere;
+}
+.wf3-props td:last-child {
+  width: 30%;
+}
 .wf3-props th {
-  width: 35%;
+  width: 32%;
   font-weight: 500;
   color: var(--text-muted);
 }
