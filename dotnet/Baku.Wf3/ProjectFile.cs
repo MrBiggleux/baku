@@ -18,6 +18,8 @@ internal sealed class ProjectFile
     public List<string> Xoml { get; } = [];
     /// <summary>`.rules` items of any item type (absolute).</summary>
     public List<string> Rules { get; } = [];
+    /// <summary>`.config` items of any item type, and `App.config` / `Web.config` next to the project (absolute).</summary>
+    public List<string> Configs { get; } = [];
     /// <summary>`HintPath` of the `Reference` items (absolute).</summary>
     public List<string> HintPaths { get; } = [];
     /// <summary>Referenced projects (absolute).</summary>
@@ -66,6 +68,8 @@ internal sealed class ProjectFile
                         project.Xoml.Add(file);
                     else if (file.EndsWith(".rules", StringComparison.OrdinalIgnoreCase))
                         project.Rules.Add(file);
+                    else if (file.EndsWith(".config", StringComparison.OrdinalIgnoreCase))
+                        project.Configs.Add(file);
                     else if (type == "Compile")
                         compile.Add(file);
                 }
@@ -74,6 +78,12 @@ internal sealed class ProjectFile
         if (sdkStyle)
             compile.InsertRange(0, DefaultCompile(directory, project.IsVisualBasic ? ".vb" : ".cs"));
         project.Compile.AddRange(compile.Where(f => !removed.Contains(f)).Distinct(StringComparer.OrdinalIgnoreCase));
+        foreach (var name in (string[])["App.config", "Web.config"])
+        {
+            var file = System.IO.Path.Combine(directory, name);
+            if (File.Exists(file) && !project.Configs.Contains(file, StringComparer.OrdinalIgnoreCase))
+                project.Configs.Add(file);
+        }
         return project;
     }
 

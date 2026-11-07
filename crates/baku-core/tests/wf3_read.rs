@@ -165,3 +165,54 @@ fn converts_the_corpus(target: &str, shape: &str) -> wf3::Wf3Conversion {
     }
     conversion
 }
+
+#[test]
+#[ignore = "needs a .NET runtime and the published Baku.Wf3"]
+fn finds_the_host_code_of_the_corpus() {
+    let dotnet = locate().expect("a .NET installation");
+    let reader = std::env::var_os("BAKU_WF3_READER")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            repo()
+                .join("src-tauri/resources/dotnet/wf3")
+                .join(wf3::READER_DLL)
+        });
+    let temp = std::env::temp_dir().join(format!("baku-wf3-hosts-{}", std::process::id()));
+    let projects = ["Activities", "Workflows", "Shipping", "Host"]
+        .iter()
+        .map(|p| {
+            repo()
+                .join(format!(
+                    "examples/wf3/Contoso.Orders.{p}/Contoso.Orders.{p}.csproj"
+                ))
+                .display()
+                .to_string()
+        })
+        .collect();
+    let result = wf3::hosts(
+        &dotnet,
+        &reader,
+        &wf3::Wf3HostsRequest { projects },
+        &temp,
+        wf3::CONVERT_TIMEOUT,
+    )
+    .expect("the host code is found");
+    let _ = std::fs::remove_dir_all(&temp);
+    let kinds: Vec<&str> = result.usages.iter().map(|u| u.kind.as_str()).collect();
+    for kind in [
+        "runtime",
+        "create-workflow",
+        "sql-persistence",
+        "local-service-event",
+        "config",
+    ] {
+        assert!(kinds.contains(&kind), "{kind} in {kinds:?}");
+    }
+    let persistence = result.persistence.expect("SQL persistence");
+    assert!(persistence.persistence && persistence.tracking);
+    assert_eq!(persistence.connection_strings, ["WorkflowStore"]);
+    // Never a connection string's value.
+    assert!(!serde_json::to_string(&result.usages)
+        .unwrap()
+        .contains("Integrated Security"));
+}

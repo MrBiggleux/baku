@@ -5,24 +5,27 @@ using System.Threading;
 using System.Workflow.Activities;
 using System.Workflow.Runtime;
 using System.Workflow.Runtime.Hosting;
+using System.Workflow.Runtime.Tracking;
 using Contoso.Orders.Shipping;
 using Contoso.Orders.Workflows;
 
 namespace Contoso.Orders.Host
 {
     /// <summary>
-    /// Console host of the order workflows: one WorkflowRuntime with SQL persistence (instances
-    /// idle on a Delay or an event are unloaded to the database) and the local service.
+    /// Console host of the order workflows: one WorkflowRuntime (configured by the WorkflowRuntime
+    /// section of App.config: the scheduler) with SQL persistence (instances idle on a Delay or an
+    /// event are unloaded to the database), SQL tracking and the local service.
     /// </summary>
     internal static class Program
     {
         private static void Main(string[] args)
         {
             ConnectionStringSettings store = ConfigurationManager.ConnectionStrings["WorkflowStore"];
-            using (WorkflowRuntime runtime = new WorkflowRuntime())
+            using (WorkflowRuntime runtime = new WorkflowRuntime("WorkflowRuntime"))
             {
                 runtime.AddService(new SqlWorkflowPersistenceService(
                     store.ConnectionString, true, TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(30)));
+                runtime.AddService(new SqlTrackingService(store.ConnectionString));
 
                 ExternalDataExchangeService exchange = new ExternalDataExchangeService();
                 runtime.AddService(exchange);

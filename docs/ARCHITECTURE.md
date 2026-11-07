@@ -1097,6 +1097,29 @@ convert`, command `wf3_convert`) writes nothing. `Converter` and `WorkflowConver
   handshake, `Unloaded` fires). The csproj references `UiPath.Workflow` 6.0.3. The tests compile
   the output against `UiPath.Workflow.Runtime` and run it in a collectible `AssemblyLoadContext`
   (both corpus paths, the state machine, a persistence round trip).
+- **WF3 host code** (ADR 0020 W8, WF-M4): `dotnet Baku.Wf3.dll hosts --request <file> --output
+<file>` (exit 0 once written, unreadable files in `problems`; 2 for bad arguments or an invalid
+  request). The request lists every C# project of the solution; the result is
+  `lib/wf3/host.ts` ↔ `wf3/` ↔ `Hosts.cs`. `HostScanner` parses each project's `Compile` items
+  (SDK style: the folder's `*.cs` minus `bin`/`obj`) with Roslyn, without compiling: types are
+  matched by name (aliases followed), with the declared type or initializer of a local,
+  parameter, field or property, casts, `GetService<T>()` and `CreateWorkflow` / `GetWorkflow`
+  giving a `WorkflowInstance`. It finds the runtime (`new`, start, stop, `Dispose`, the `using`
+  on it), `CreateWorkflow(typeof(X))` (X resolved in the sources of the request and of the
+  projects they reference) or of an `XmlReader` (XOML), instance control, runtime events, services
+  (SQL persistence and tracking, scheduler, `ExternalDataExchangeService` and its local services
+  by their `[ExternalDataExchange]` interfaces, others), dynamic update, WCF hosting; runtime code
+  only in files naming `System.Workflow` or `WorkflowServiceHost`. In classes implementing an
+  `[ExternalDataExchange]` interface it reports each raised event: `E(…)`, `E?.Invoke(…)`, a
+  local copy of `E`, the backing field of an explicit `add`, and `Raise(E, …)` when that method
+  of the class invokes its parameter. `HostConfig` reads the projects' `.config` files (items and
+  `App.config` / `Web.config`): `workflowRuntime` sections (default names and any `<section>` of
+  type `WorkflowRuntimeSection`, WCF's behaviour) and their `<Services>` entries, with XML line
+  information. Connection strings are never written: a literal is masked (`Password`, `Pwd`,
+  `User ID`, `UID`, `User` values become `••••••`, in `detail` and `code`), a
+  `ConnectionStrings["X"]` gives `X`; `persistence.connectionStrings` holds the names (a
+  literal: the `.config` entry with that value, else `literal:<Initial Catalog>`). Tests in
+  `HostsTests` (the corpus host, extended with SQL tracking and a `WorkflowRuntime` section).
 - **Visual Studio's MSBuild** (issue #69): the .NET SDK's MSBuild sets `VSToolsPath` to its own
   folder, where Visual Studio's targets do not exist, so `dotnet build` fails with `MSB4019`
   on legacy projects. On Windows, `dotnet/netfx/msbuild.rs` finds `MSBuild.exe` with
