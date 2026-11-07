@@ -70,7 +70,8 @@ export const plugins: Messages['plugins'] = {
     },
     findings: 'Objavljuje nalaze analize (panel Nalazi, editor)',
     decorations: 'Ukrašava editor (opisi, veze, niti komentara)',
-    native: 'Pokreće svoj nativni deo „{value}”',
+    native:
+      'Pokreće svoj nativni deo „{value}”: pun pristup vašem računaru, fajlovima i sačuvanim tokenima',
   },
   approve: {
     title: 'Uključiti {name}?',

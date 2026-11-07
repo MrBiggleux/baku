@@ -51,6 +51,30 @@ fn show_main(app: &tauri::AppHandle) {
     }
 }
 
+/// Allows Baku's own origin and local servers (Vite, the preview), sends other `http(s)` pages to
+/// the browser.
+fn navigation_guard<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("navigation-guard")
+        .on_navigation(|webview, url| {
+            let own = url.scheme() == "tauri"
+                || url.host_str() == Some("tauri.localhost")
+                || url.scheme() == "about"
+                || url.scheme() == "data"
+                // Vite in development, and the local servers shown in frames (component
+                // preview): some platforms report the navigation of frames too.
+                || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+            if !own && matches!(url.scheme(), "http" | "https") {
+                use tauri_plugin_opener::OpenerExt;
+                let _ = webview
+                    .app_handle()
+                    .opener()
+                    .open_url(url.as_str(), None::<&str>);
+            }
+            own
+        })
+        .build()
+}
+
 pub fn run() {
     // First, while this is the only thread: started from the Finder or the Dock, Baku has the
     // minimal launchd PATH; builds and tasks need the user's (npm, sass, dotnet tools…).
@@ -74,6 +98,9 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // The main window only shows Baku's own pages: a link that escaped the click handlers
+        // opens in the browser instead of replacing the UI (security audit 2026-11-07).
+        .plugin(navigation_guard())
         // Paths of the command line, of a second launch or of the system, for the UI.
         .manage(commands::LaunchPaths::default())
         // Integrated terminal: running shells, by id (terminal.rs).

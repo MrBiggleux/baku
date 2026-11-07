@@ -139,9 +139,10 @@ export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, C
     const language = useLanguage();
     // React tip: `useSyncExternalStore` subscribes to a value outside React (the loaded texts).
     const loadedVersion = useSyncExternalStore(subscribe, () => version);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     return useCallback(
       (key, params) => translate(language, key, params),
+      // A new function once the texts are loaded: memoised children translate again.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       [language, loadedVersion],
     );
   }

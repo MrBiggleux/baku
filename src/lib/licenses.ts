@@ -43,12 +43,10 @@ export function parseLicensesDoc(markdown: string): ComponentSection[] {
   const sections: ComponentSection[] = [];
   let current: ComponentSection | null = null;
   let header: string[] | null = null;
-  let skip = false;
   for (const line of markdown.split('\n')) {
     const heading = /^#{2,3}\s+(.*)$/.exec(line);
     if (heading) {
-      skip = SKIPPED.test(heading[1]);
-      current = skip ? null : { title: plainCell(heading[1]), rows: [] };
+      current = SKIPPED.test(heading[1]) ? null : { title: plainCell(heading[1]), rows: [] };
       if (current) sections.push(current);
       header = null;
       continue;

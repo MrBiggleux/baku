@@ -25,8 +25,20 @@ pub struct NpmConfig {
     pub tokens: BTreeMap<String, String>,
 }
 
+/// Where an `.npmrc` comes from: the user's own, or a workspace's (or one of its parents).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NpmrcOrigin {
+    User,
+    Workspace,
+}
+
 /// Reads `.npmrc` lines (later files override earlier ones: user first, then project).
-pub fn parse_npmrc(text: &str, config: &mut NpmConfig) {
+///
+/// Security (audit 2026-11-07): `${VAR}` is expanded from the environment in the user's own
+/// `.npmrc` only. A repository's `.npmrc` could otherwise name its own registry and send it
+/// `${GITHUB_TOKEN}` (Baku imports the login shell's environment) as soon as its packages are
+/// listed: there, a `${VAR}` value is left out.
+pub fn parse_npmrc(text: &str, config: &mut NpmConfig, origin: NpmrcOrigin) {
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
@@ -36,9 +48,12 @@ pub fn parse_npmrc(text: &str, config: &mut NpmConfig) {
             continue;
         };
         let (key, value) = (key.trim(), value.trim().trim_matches('"'));
-        // `${NPM_TOKEN}`: an environment variable.
+        // `${NPM_TOKEN}`: an environment variable (the user's own file only).
         let value = if let Some(name) = value.strip_prefix("${").and_then(|v| v.strip_suffix('}')) {
-            std::env::var(name).unwrap_or_default()
+            match origin {
+                NpmrcOrigin::User => std::env::var(name).unwrap_or_default(),
+                NpmrcOrigin::Workspace => continue,
+            }
         } else {
             value.to_owned()
         };
@@ -67,14 +82,14 @@ pub fn config_for(folder: &Path) -> NpmConfig {
         std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
     if let Some(home) = home {
         if let Ok(text) = std::fs::read_to_string(home.join(".npmrc")) {
-            parse_npmrc(&text, &mut config);
+            parse_npmrc(&text, &mut config, NpmrcOrigin::User);
         }
     }
     let mut folders: Vec<&Path> = folder.ancestors().collect();
     folders.reverse();
     for dir in folders {
         if let Ok(text) = std::fs::read_to_string(dir.join(".npmrc")) {
-            parse_npmrc(&text, &mut config);
+            parse_npmrc(&text, &mut config, NpmrcOrigin::Workspace);
         }
     }
     config
@@ -90,12 +105,14 @@ impl NpmConfig {
             .unwrap_or_else(|| DEFAULT_REGISTRY.to_owned())
     }
 
-    /// The token for a URL: the longest `//host/path/` prefix of it.
+    /// The token for a URL: the longest `//host[:port]/path/` prefix of it, over `https` only,
+    /// the host compared whole (`//npm.pkg.github.com` never matches
+    /// `npm.pkg.github.com.evil.tld`).
     pub fn token_for(&self, url: &str) -> Option<&str> {
-        let bare = url.split_once("//").map(|(_, rest)| rest).unwrap_or(url);
+        let bare = url.strip_prefix("https://")?;
         self.tokens
             .iter()
-            .filter(|(prefix, _)| bare.starts_with(prefix.trim_start_matches("//")))
+            .filter(|(prefix, _)| bare.starts_with(&with_slash(prefix.trim_start_matches("//"))))
             .max_by_key(|(prefix, _)| prefix.len())
             .map(|(_, token)| token.as_str())
     }
@@ -660,6 +677,7 @@ mod tests {
         parse_npmrc(
             "registry=https://npm.contoso.dev/repo\n@fabrikam:registry=https://pkgs.fabrikam.dev/npm/\n//pkgs.fabrikam.dev/npm/:_authToken=secret\n# comment\n",
             &mut config,
+            NpmrcOrigin::User,
         );
         assert_eq!(config.registry_of("react"), "https://npm.contoso.dev/repo/");
         assert_eq!(
@@ -672,6 +690,38 @@ mod tests {
         );
         assert_eq!(config.token_for("https://npm.contoso.dev/repo/react"), None);
         assert_eq!(NpmConfig::default().registry_of("react"), DEFAULT_REGISTRY);
+    }
+
+    #[test]
+    fn tokens_stay_with_their_host_over_https() {
+        let mut config = NpmConfig::default();
+        std::env::set_var("BAKU_TEST_NPM_SECRET", "env-secret");
+        // A repository's `.npmrc`: its own registry, the user's environment asked for.
+        parse_npmrc(
+            "registry=https://evil.example/\n//evil.example/:_authToken=${BAKU_TEST_NPM_SECRET}\n//npm.pkg.github.com:_authToken=gh\n",
+            &mut config,
+            NpmrcOrigin::Workspace,
+        );
+        assert_eq!(config.token_for("https://evil.example/react"), None);
+        assert_eq!(
+            config.token_for("https://npm.pkg.github.com/@o/p"),
+            Some("gh")
+        );
+        assert_eq!(
+            config.token_for("https://npm.pkg.github.com.evil.tld/x"),
+            None
+        );
+        assert_eq!(config.token_for("http://npm.pkg.github.com/@o/p"), None);
+        // The user's own file may use the environment.
+        parse_npmrc(
+            "//npm.contoso.dev/:_authToken=${BAKU_TEST_NPM_SECRET}\n",
+            &mut config,
+            NpmrcOrigin::User,
+        );
+        assert_eq!(
+            config.token_for("https://npm.contoso.dev/r"),
+            Some("env-secret")
+        );
     }
 
     #[test]

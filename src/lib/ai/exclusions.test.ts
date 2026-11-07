@@ -75,3 +75,21 @@ describe('AI exclusions', () => {
     expect(redactSecretLine('app.json', '"ApiKey": "s3cret"')).toBe('"ApiKey": "s3cret"');
   });
 });
+
+describe('secret files', () => {
+  it('are excluded whatever the user list says', () => {
+    const excluded = aiExcluder([]);
+    for (const path of [
+      '.npmrc',
+      'web/.npmrc',
+      'NuGet.Config',
+      'certs/server.pem',
+      'src/Functions/local.settings.json',
+      'infra/prod.tfvars',
+      '.git/config',
+      '@ui/.yarnrc.yml',
+    ])
+      expect(excluded(path), path).toBe(true);
+    expect(excluded('src/Program.cs')).toBe(false);
+  });
+});
