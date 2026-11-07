@@ -293,9 +293,9 @@ function Preview({
           .catch(() => '');
         originals.current.set(source, original);
       }
-      // The diff editor is the editor's (loaded with the editor area; else loaded here).
+      // The diff editor is the editor's: loaded with the editor area (as the AI chat does).
       const port =
-        loadedEditorPort() ?? (await import('../../editor').then(() => loadedEditorPort()));
+        loadedEditorPort() ?? (await import('../editor/EditorArea').then(() => loadedEditorPort()));
       if (cancelled || !port || !container.current) return;
       if (view.current) view.current.update(original ?? '', file.text, file.path);
       else
