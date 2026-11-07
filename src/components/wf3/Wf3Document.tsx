@@ -14,6 +14,7 @@ import {
   FileCode2,
   Info,
   Loader2,
+  Wand2,
   Workflow,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
@@ -29,6 +30,7 @@ import {
   type ActivityRow,
 } from '../../lib/wf3/tree';
 import type { Wf3Activity, Wf3CustomActivity, Wf3Finding, Wf3Workflow } from '../../lib/wf3/types';
+import { useSettings } from '../../store/settings';
 import { useWf3 } from '../../store/wf3';
 import { useWorkspace } from '../../store/workspace';
 import { withCode } from '../templates/withCode';
@@ -62,6 +64,7 @@ export default function Wf3Document({ tabId, path }: { tabId: string; path: stri
   return (
     <WorkflowView
       tabId={tabId}
+      project={doc.project}
       root={root}
       workflow={workflow}
       custom={custom}
@@ -82,12 +85,14 @@ function usesType(activity: Wf3Activity, fullName: string): boolean {
 
 function WorkflowView({
   tabId,
+  project,
   root,
   workflow,
   custom,
   reading,
 }: {
   tabId: string;
+  project: string;
   root: string;
   workflow: Wf3Workflow;
   custom: Wf3CustomActivity[];
@@ -173,7 +178,20 @@ function WorkflowView({
             {t('wf3.view.activityCount', { count: workflow.activityCount })}
           </span>
           {reading && <Loader2 size={14} className="spin" aria-label={t('wf3.reading')} />}
+          <span className="wf3-spacer" />
+          {workflow.kind !== 'activity' && (
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() =>
+                useWf3.getState().openConvert({ tabId, project, workflows: [workflow.fullName] })
+              }
+            >
+              <Wand2 size={14} aria-hidden /> {t('wf3.convert.action')}
+            </button>
+          )}
         </div>
+        <Converted tabId={tabId} root={root} project={project} workflow={workflow} />
         <p className="faint wf3-doc-fullname">{workflow.fullName}</p>
         <div className="wf3-doc-files">
           {[workflow.file, workflow.codeFile, workflow.rulesFile]
@@ -501,5 +519,83 @@ function FindingList({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * The conversion of a workflow, from the record of the workspace (`.baku/wf3/migration.json`):
+ * when and where, its report, and the steps left when it was converted in this session.
+ */
+function Converted({
+  tabId,
+  root,
+  project,
+  workflow,
+}: {
+  tabId: string;
+  root: string;
+  project: string;
+  workflow: Wf3Workflow;
+}) {
+  const t = useT();
+  const language = useSettings((s) => s.language);
+  const record = useWf3((s) => s.records[tabId]);
+  const applied = useWf3((s) => s.applied[tabId]?.[workflow.fullName]);
+  useEffect(() => {
+    if (record === undefined) void useWf3.getState().loadRecord(tabId);
+  }, [record, tabId]);
+  const entry = record?.conversions.find(
+    (c) => c.project === project && c.workflow === workflow.fullName,
+  );
+  if (!entry) return null;
+  const dir = entry.output.replace(/\/[^/]*$/, '');
+  const todos = applied?.conversion.workflows.find((w) => w.fullName === workflow.fullName)?.todos;
+  const open = (path: string, line = 1) => openLocation(tabId, path, line, 1);
+  return (
+    <div className="wf3-converted" role="status">
+      <p>
+        <CircleCheck size={14} aria-hidden />{' '}
+        {t('wf3.convert.converted', {
+          date: new Date(entry.convertedAt).toLocaleString(language),
+          output: entry.output,
+        })}
+      </p>
+      <div className="wf3-doc-files">
+        {entry.files[0] && (
+          <button type="button" className="wf3-file" onClick={() => open(entry.files[0])}>
+            <FileCode2 size={13} aria-hidden /> {t('wf3.convert.openProject')}
+          </button>
+        )}
+        <button type="button" className="wf3-file" onClick={() => open(`${dir}/MIGRATION.md`)}>
+          <FileCode2 size={13} aria-hidden /> {t('wf3.convert.openReport')}
+        </button>
+      </div>
+      {!!todos?.length && (
+        <details className="wf3-converted-todos">
+          <summary>
+            {t('wf3.convert.todosTitle')} ({todos.length})
+          </summary>
+          <ul className="wf3-findings">
+            {todos.map((todo, i) => (
+              <li key={`${todo.file}-${todo.line}-${i}`} className="warning">
+                <AlertTriangle size={13} aria-hidden />
+                <span>
+                  <button
+                    type="button"
+                    className="link-btn wf3-mono"
+                    onClick={() => open(toLocation(root, todo.file), todo.line)}
+                  >
+                    {`${todo.file.replace(/^.*[\\/]/, '')}:${todo.line}`}
+                  </button>{' '}
+                  {withCode(
+                    t(`wf3.todos.${todo.code}` as 'wf3.todos.host', { detail: todo.detail ?? '' }),
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
   );
 }

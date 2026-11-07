@@ -489,3 +489,160 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Conversion (WF-M2) */
+.wf3-spacer {
+  flex: 1;
+}
+.wf3-project-convert {
+  margin-left: auto;
+}
+.wf3-converted {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+.wf3-converted p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.wf3-converted p > svg {
+  color: var(--ok);
+}
+.wf3-converted-todos summary {
+  cursor: pointer;
+}
+.wf3-convert-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wf3-convert,
+.wf3-convert-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.wf3-convert-preview {
+  height: min(var(--modal-h, 720px), 78vh);
+}
+.wf3-convert-workflows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.wf3-convert-workflows legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.wf3-convert-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wf3-convert-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 16px;
+}
+.wf3-convert-help {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.wf3-convert-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.wf3-convert-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wf3-convert-columns {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) 1fr;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.wf3-convert-files {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wf3-convert-files h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+.wf3-convert-files ul {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  list-style: none;
+}
+.wf3-convert-files ul:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.wf3-convert-files li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 6px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.wf3-convert-files li:hover {
+  background: var(--bg-hover);
+}
+.wf3-convert-files li.selected {
+  background: var(--accent-soft);
+}
+.wf3-convert-files li .ellipsis {
+  flex: 1;
+  min-width: 0;
+}
+.wf3-convert-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.wf3-diff {
+  flex: 1;
+  min-height: 240px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.wf3-convert-todos {
+  max-height: 140px;
+  overflow: auto;
+  margin: 0;
+}
+.wf3-convert-summary {
+  margin: 0;
+  font-size: 12.5px;
+}

@@ -2,7 +2,7 @@
 // compile check's plan found them, and their workflows read statically by `Baku.Wf3`: kind,
 // source, complexity, recommended target and the number of items to handle. A workflow opens as
 // a document. Arrows move between the rows. Loaded with `React.lazy`.
-import { AlertTriangle, FileCode2, Loader2, RefreshCw, Workflow } from 'lucide-react';
+import { AlertTriangle, FileCode2, Loader2, RefreshCw, Wand2, Workflow } from 'lucide-react';
 import { memo, useEffect, useMemo, type KeyboardEvent } from 'react';
 import { describeError } from '../../i18n/errors';
 import { useT } from '../../i18n';
@@ -86,6 +86,25 @@ function TabWf3({ tabId }: { tabId: string }) {
                 <FileCode2 size={14} aria-hidden />
                 <span className="wf3-project-name">{project.name}</span>
                 <span className="faint wf3-project-counts">{t('wf3.counts', { ...counts })}</span>
+                {!!read?.result?.workflows.length && (
+                  <button
+                    type="button"
+                    className="icon-btn small wf3-project-convert"
+                    aria-label={t('wf3.convert.actionProject')}
+                    data-tip={t('wf3.convert.actionProject')}
+                    onClick={() =>
+                      useWf3.getState().openConvert({
+                        tabId,
+                        project: location,
+                        workflows: read
+                          .result!.workflows.filter((w) => w.kind !== 'activity')
+                          .map((w) => w.fullName),
+                      })
+                    }
+                  >
+                    <Wand2 size={14} />
+                  </button>
+                )}
               </header>
               {read?.status === 'reading' && !read.result && (
                 <p className="faint wf3-status" role="status">

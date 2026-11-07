@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::model::Wf3ReadResult;
+use super::model::{Wf3Conversion, Wf3ConvertRequest, Wf3ReadResult};
 use crate::dotnet::{quiet, DotnetInstall};
 use crate::process::lifetime::Supervised;
 use crate::{Error, ErrorCode};
@@ -20,6 +20,9 @@ const FORMAT_VERSION: u32 = 1;
 
 /// Roslyn parses the whole project: generous for a large one, never endless.
 pub const READ_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// A conversion reads the project, then generates: as long as a read, twice.
+pub const CONVERT_TIMEOUT: Duration = Duration::from_secs(180);
 
 /// The command line of a read (tested; `read` starts it).
 pub fn command_line(reader_dll: &Path, project: &Path, output: &Path) -> Vec<String> {
@@ -42,21 +45,91 @@ pub fn read(
     temp: &Path,
     timeout: Duration,
 ) -> Result<Wf3ReadResult, Error> {
+    if !project.is_file() {
+        return Err(Error::new(ErrorCode::NotFound).subject(project.display().to_string()));
+    }
+    let started = Instant::now();
+    let text = run(dotnet, reader_dll, project, temp, timeout, |output| {
+        command_line(reader_dll, project, output)
+    })?;
+    let mut result = parse(&text)?;
+    if result.duration_ms == 0 {
+        result.duration_ms = started.elapsed().as_millis() as u64;
+    }
+    Ok(result)
+}
+
+/// Converts workflows of a project (WF-M2): the generated project and files, written by the
+/// UI after its preview; nothing is written here.
+pub fn convert(
+    dotnet: &DotnetInstall,
+    reader_dll: &Path,
+    request: &Wf3ConvertRequest,
+    temp: &Path,
+    timeout: Duration,
+) -> Result<Wf3Conversion, Error> {
+    let project = Path::new(&request.project);
+    if !project.is_file() {
+        return Err(Error::new(ErrorCode::NotFound).subject(&request.project));
+    }
+    std::fs::create_dir_all(temp)
+        .map_err(|e| Error::from(e).subject(temp.display().to_string()))?;
+    let request_file = temp.join(format!(
+        "wf3-request-{}-{}.json",
+        std::process::id(),
+        unique()
+    ));
+    let json =
+        serde_json::to_string(request).map_err(|e| Error::new(ErrorCode::Internal).detail(e))?;
+    std::fs::write(&request_file, json)
+        .map_err(|e| Error::from(e).subject(request_file.display().to_string()))?;
+    let text = run(dotnet, reader_dll, project, temp, timeout, |output| {
+        convert_command_line(reader_dll, &request_file, output)
+    });
+    let _ = std::fs::remove_file(&request_file);
+    let conversion: Wf3Conversion =
+        serde_json::from_str(&text?).map_err(|e| Error::new(ErrorCode::Wf3ReadFailed).detail(e))?;
+    if conversion.format_version != FORMAT_VERSION {
+        return Err(Error::new(ErrorCode::Wf3ReadFailed).detail(format!(
+            "format {} (expected {FORMAT_VERSION})",
+            conversion.format_version
+        )));
+    }
+    Ok(conversion)
+}
+
+/// The command line of a conversion.
+pub fn convert_command_line(reader_dll: &Path, request: &Path, output: &Path) -> Vec<String> {
+    vec![
+        reader_dll.display().to_string(),
+        "convert".into(),
+        "--request".into(),
+        request.display().to_string(),
+        "--output".into(),
+        output.display().to_string(),
+    ]
+}
+
+/// Runs `Baku.Wf3` with the arguments `args` gives for its output file, and returns that file.
+fn run(
+    dotnet: &DotnetInstall,
+    reader_dll: &Path,
+    project: &Path,
+    temp: &Path,
+    timeout: Duration,
+    args: impl FnOnce(&Path) -> Vec<String>,
+) -> Result<String, Error> {
     if !reader_dll.is_file() {
         return Err(
             Error::new(ErrorCode::Wf3ReaderMissing).subject(reader_dll.display().to_string())
         );
     }
-    if !project.is_file() {
-        return Err(Error::new(ErrorCode::NotFound).subject(project.display().to_string()));
-    }
     std::fs::create_dir_all(temp)
         .map_err(|e| Error::from(e).subject(temp.display().to_string()))?;
     let output = temp.join(format!("wf3-{}-{}.json", std::process::id(), unique()));
-    let started = Instant::now();
     let mut command = Command::new(&dotnet.executable);
     quiet(&mut command)
-        .args(command_line(reader_dll, project, &output))
+        .args(args(&output))
         .current_dir(project.parent().unwrap_or(temp))
         .env("DOTNET_ROOT", &dotnet.root)
         .stdin(Stdio::null())
@@ -79,16 +152,11 @@ pub fn read(
     let stderr = stderr.and_then(|t| t.join().ok()).unwrap_or_default();
     let text = std::fs::read_to_string(&output);
     let _ = std::fs::remove_file(&output);
-    let Ok(text) = text else {
-        return Err(Error::new(ErrorCode::Wf3ReadFailed)
+    text.map_err(|_| {
+        Error::new(ErrorCode::Wf3ReadFailed)
             .subject(project.display().to_string())
-            .detail(tail(&stderr)));
-    };
-    let mut result = parse(&text)?;
-    if result.duration_ms == 0 {
-        result.duration_ms = started.elapsed().as_millis() as u64;
-    }
-    Ok(result)
+            .detail(tail(&stderr))
+    })
 }
 
 /// Reads the reader's result file, checking its format.
@@ -188,6 +256,26 @@ mod tests {
         let error = parse(&other).unwrap_err();
         assert_eq!(error.code, ErrorCode::Wf3ReadFailed);
         assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn builds_the_command_line_of_a_conversion() {
+        let args = convert_command_line(
+            Path::new("/r/Baku.Wf3.dll"),
+            Path::new("/t/request.json"),
+            Path::new("/t/o.json"),
+        );
+        assert_eq!(
+            args,
+            [
+                "/r/Baku.Wf3.dll",
+                "convert",
+                "--request",
+                "/t/request.json",
+                "--output",
+                "/t/o.json"
+            ]
+        );
     }
 
     #[test]

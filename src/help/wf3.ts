@@ -12,7 +12,7 @@ export const fr: HelpTopicContent = {
   blocks: [
     {
       type: 'p',
-      text: 'Des applications .NET Framework contiennent encore des workflows **Windows Workflow Foundation 3** (`System.Workflow.*`) : séquentiels ou machines à états, écrits en **XOML** (`.xoml` et son code-beside `.xoml.cs`) ou en **code seul** (le `.designer.cs` du concepteur de Visual Studio), avec des règles déclaratives (`.rules`), des activités personnalisées et des services locaux. Baku les ouvre sans le .NET Framework 3.5 ; leur conversion vers du C# actuel viendra dans une prochaine version.',
+      text: 'Des applications .NET Framework contiennent encore des workflows **Windows Workflow Foundation 3** (`System.Workflow.*`) : séquentiels ou machines à états, écrits en **XOML** (`.xoml` et son code-beside `.xoml.cs`) ou en **code seul** (le `.designer.cs` du concepteur de Visual Studio), avec des règles déclaratives (`.rules`), des activités personnalisées et des services locaux. Baku les ouvre sans le .NET Framework 3.5 et les convertit en C# actuel.',
     },
     { type: 'h', text: 'Détection' },
     {
@@ -45,6 +45,24 @@ export const fr: HelpTopicContent = {
         '**Points à traiter** : ce que la conversion ne pourra pas faire seule (`Execute` d’une activité personnalisée, services locaux, longues attentes, chaînage complet des règles, activités sans équivalent). Rien n’est deviné : chaque point dit pourquoi.',
       ],
     },
+    { type: 'h', text: 'Convertir en C#' },
+    {
+      type: 'steps',
+      items: [
+        'Dans la vue d’un workflow, **Convertir…** (ou l’icône baguette d’un projet dans le panneau, pour tous ses workflows).',
+        'Choisissez les workflows, la cible (**C# simple** ; CoreWF arrive dans une prochaine version), le nom, le dossier, le framework et l’espace de noms du **nouveau projet** : par défaut `<Projet>.Modern`, à côté du projet WF3, en `net8.0`.',
+        '**Générer l’aperçu** : chaque fichier généré s’affiche dans le diff de Monaco, l’original à gauche. Rien n’est encore écrit.',
+        '**Créer le projet** écrit les fichiers, le `.csproj` et `MIGRATION.md`, ajoute le projet à la solution (case cochée), met à jour `.baku/wf3/migration.json` puis compile le projet : ses erreurs vont dans la liste d’erreurs.',
+      ],
+    },
+    {
+      type: 'list',
+      items: [
+        'Chaque workflow devient une classe avec une méthode `RunAsync` : séquences, `if`, `while`, `Task.WhenAll` pour les branches parallèles, `Task.WhenAny` pour les écoutes, `Task.Delay` pour les attentes ; une machine à états devient un `enum` et une boucle `switch` ; les règles deviennent des méthodes ; les événements des services locaux, une classe d’événements que l’hôte alimente.',
+        'Ce que Baku ne peut pas faire seul est marqué `// TODO(wf3)` dans le code et listé, avec fichier et ligne, dans `MIGRATION.md` et dans la vue du workflow. Le projet WF3 d’origine n’est jamais modifié.',
+        'Les instances déjà persistées ne passent pas au nouveau code : `MIGRATION.md` explique comment faire cohabiter l’ancien hôte et le nouveau le temps de la transition.',
+      ],
+    },
     { type: 'h', text: 'Passer au .NET Framework 4.8' },
     {
       type: 'p',
@@ -66,7 +84,7 @@ export const en: HelpTopicContent = {
   blocks: [
     {
       type: 'p',
-      text: '.NET Framework applications still contain **Windows Workflow Foundation 3** workflows (`System.Workflow.*`): sequential or state machines, written as **XOML** (`.xoml` and its `.xoml.cs` code-beside) or as **code only** (the `.designer.cs` of Visual Studio’s designer), with declarative rules (`.rules`), custom activities and local services. Baku opens them without .NET Framework 3.5; converting them to current C# comes in a later version.',
+      text: '.NET Framework applications still contain **Windows Workflow Foundation 3** workflows (`System.Workflow.*`): sequential or state machines, written as **XOML** (`.xoml` and its `.xoml.cs` code-beside) or as **code only** (the `.designer.cs` of Visual Studio’s designer), with declarative rules (`.rules`), custom activities and local services. Baku opens them without .NET Framework 3.5 and converts them to current C#.',
     },
     { type: 'h', text: 'Detection' },
     {
@@ -99,6 +117,24 @@ export const en: HelpTopicContent = {
         '**Items to handle**: what the conversion will not do alone (`Execute` of a custom activity, local services, long waits, full chaining of rules, activities without equivalent). Nothing is guessed: each item says why.',
       ],
     },
+    { type: 'h', text: 'Convert to C#' },
+    {
+      type: 'steps',
+      items: [
+        'In the view of a workflow, **Convert…** (or the wand icon of a project in the panel, for all its workflows).',
+        'Choose the workflows, the target (**plain C#**; CoreWF comes in a later version), the name, folder, framework and namespace of the **new project**: by default `<Project>.Modern`, next to the WF3 project, on `net8.0`.',
+        '**Generate the preview**: each generated file shows in Monaco’s diff, the original on the left. Nothing is written yet.',
+        '**Create the project** writes the files, the `.csproj` and `MIGRATION.md`, adds the project to the solution (box ticked), updates `.baku/wf3/migration.json`, then builds the project: its errors go to the Error List.',
+      ],
+    },
+    {
+      type: 'list',
+      items: [
+        'Each workflow becomes a class with a `RunAsync` method: sequences, `if`, `while`, `Task.WhenAll` for parallel branches, `Task.WhenAny` for listens, `Task.Delay` for waits; a state machine becomes an `enum` and a `switch` loop; rules become methods; the events of local services, an events class the host feeds.',
+        'What Baku cannot do alone is marked `// TODO(wf3)` in the code and listed, with file and line, in `MIGRATION.md` and in the workflow view. The original WF3 project is never changed.',
+        'Instances already persisted do not move to the new code: `MIGRATION.md` explains how the old host and the new one live side by side during the transition.',
+      ],
+    },
     { type: 'h', text: 'Move to .NET Framework 4.8' },
     {
       type: 'p',
@@ -120,7 +156,7 @@ export const sr: HelpTopicContent = {
   blocks: [
     {
       type: 'p',
-      text: '.NET Framework aplikacije i dalje sadrže **Windows Workflow Foundation 3** tokove rada (`System.Workflow.*`): sekvencijalne ili mašine stanja, napisane kao **XOML** (`.xoml` i njegov code-beside `.xoml.cs`) ili **samo kodom** (`.designer.cs` dizajnera Visual Studija), sa deklarativnim pravilima (`.rules`), prilagođenim aktivnostima i lokalnim servisima. Baku ih otvara bez .NET Frameworka 3.5; njihova konverzija u savremeni C# dolazi u nekoj od sledećih verzija.',
+      text: '.NET Framework aplikacije i dalje sadrže **Windows Workflow Foundation 3** tokove rada (`System.Workflow.*`): sekvencijalne ili mašine stanja, napisane kao **XOML** (`.xoml` i njegov code-beside `.xoml.cs`) ili **samo kodom** (`.designer.cs` dizajnera Visual Studija), sa deklarativnim pravilima (`.rules`), prilagođenim aktivnostima i lokalnim servisima. Baku ih otvara bez .NET Frameworka 3.5 i konvertuje u savremeni C#.',
     },
     { type: 'h', text: 'Prepoznavanje' },
     {
@@ -151,6 +187,24 @@ export const sr: HelpTopicContent = {
       items: [
         'Klik otvara **prikaz toka rada** u kartici: stablo aktivnosti (strelice za kretanje, ← → za skupljanje ili širenje, Enter za izvor), svojstva izabrane aktivnosti (vrednosti, vezivanja, rukovaoci, uslovi), podatke, pravila prepisana u C#, deklarativne uslove i prilagođene aktivnosti.',
         '**Stavke za obradu**: ono što konverzija neće uraditi sama (`Execute` prilagođene aktivnosti, lokalni servisi, duga čekanja, potpuno ulančavanje pravila, aktivnosti bez ekvivalenta). Ništa se ne pogađa: svaka stavka kaže zašto.',
+      ],
+    },
+    { type: 'h', text: 'Konvertovanje u C#' },
+    {
+      type: 'steps',
+      items: [
+        'U prikazu toka rada, **Konvertuj…** (ili ikonica štapića projekta u panelu, za sve njegove tokove rada).',
+        'Izaberite tokove rada, cilj (**običan C#**; CoreWF dolazi u narednoj verziji), naziv, fasciklu, framework i imenski prostor **novog projekta**: podrazumevano `<Projekat>.Modern`, pored WF3 projekta, na `net8.0`.',
+        '**Generiši pregled**: svaki generisani fajl se prikazuje u Monaco diff-u, original levo. Još ništa nije upisano.',
+        '**Kreiraj projekat** upisuje fajlove, `.csproj` i `MIGRATION.md`, dodaje projekat u rešenje (polje označeno), ažurira `.baku/wf3/migration.json`, pa kompajlira projekat: greške idu u listu grešaka.',
+      ],
+    },
+    {
+      type: 'list',
+      items: [
+        'Svaki tok rada postaje klasa sa metodom `RunAsync`: sekvence, `if`, `while`, `Task.WhenAll` za paralelne grane, `Task.WhenAny` za osluškivanja, `Task.Delay` za čekanja; mašina stanja postaje `enum` i `switch` petlja; pravila postaju metode; događaji lokalnih servisa, klasa događaja koju domaćin puni.',
+        'Ono što Baku ne može sam označeno je sa `// TODO(wf3)` u kodu i navedeno, sa fajlom i redom, u `MIGRATION.md` i u prikazu toka rada. Originalni WF3 projekat se nikad ne menja.',
+        'Već sačuvane instance ne prelaze na novi kod: `MIGRATION.md` objašnjava kako stari i novi domaćin rade paralelno tokom prelaza.',
       ],
     },
     { type: 'h', text: 'Prelazak na .NET Framework 4.8' },

@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use baku_core::wf3::{self, Wf3ReadResult};
+use baku_core::wf3::{self, Wf3Conversion, Wf3ConvertRequest, Wf3ReadResult};
 use baku_core::{Error, ErrorCode};
 use tauri::Manager;
 
@@ -54,6 +54,35 @@ pub async fn wf3_read(app: tauri::AppHandle, project: String) -> Result<Wf3ReadR
             Path::new(&project),
             &temp,
             wf3::READ_TIMEOUT,
+        )
+    })
+    .await
+    .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
+}
+
+/// Converts workflows of a project (WF-M2): the files to write, previewed by the UI first.
+#[tauri::command]
+pub async fn wf3_convert(
+    app: tauri::AppHandle,
+    request: Wf3ConvertRequest,
+) -> Result<Wf3Conversion, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let install = app
+            .state::<DotnetHosts>()
+            .install()
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let temp = app
+            .path()
+            .app_cache_dir()
+            .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
+            .join("wf3");
+        wf3::convert(
+            &install,
+            &reader_dll(&app),
+            &request,
+            &temp,
+            wf3::CONVERT_TIMEOUT,
         )
     })
     .await

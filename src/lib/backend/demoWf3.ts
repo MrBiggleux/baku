@@ -15,6 +15,7 @@ import auditCs from '../../../examples/wf3/Contoso.Orders.Activities/AuditActivi
 import auditDesigner from '../../../examples/wf3/Contoso.Orders.Activities/AuditActivity.Designer.cs?raw';
 import orderService from '../../../examples/wf3/Contoso.Orders.Activities/IOrderService.cs?raw';
 import orderEventArgs from '../../../examples/wf3/Contoso.Orders.Activities/OrderEventArgs.cs?raw';
+import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
 import type { Wf3ReadResult } from '../wf3/types';
 import read from './demoWf3.json';
 
@@ -97,5 +98,18 @@ export async function demoWf3Read(project: string): Promise<Wf3ReadResult> {
     customActivities: [],
     problems: [],
     durationMs: 90,
+  };
+}
+
+/** The conversion of the demo (WF-M2): the reader's real output on the corpus. */
+export async function demoWf3Convert(request: Wf3ConvertRequest): Promise<Wf3Conversion> {
+  await sleep(700);
+  return {
+    formatVersion: 1,
+    target: request.target,
+    project: { path: `${request.output.directory}/${request.output.name}.csproj`, text: '' },
+    files: [],
+    workflows: [],
+    durationMs: 700,
   };
 }

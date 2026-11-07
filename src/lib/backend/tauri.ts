@@ -11,6 +11,7 @@ import type {
   EfModel,
   ProbeResult,
 } from '../ef/types';
+import type { Wf3Conversion } from '../wf3/conversion';
 import type { Wf3ReadResult } from '../wf3/types';
 import type {
   AppInfo,
@@ -313,6 +314,7 @@ export const tauriBackend: Backend = {
   efDiscover: (root, projects) => invoke<EfDiscovery>('ef_discover', { root, projects }),
   efProbe: (request) => invoke<ProbeResult>('ef_probe', { request }),
   wf3Read: (project) => invoke<Wf3ReadResult>('wf3_read', { project }),
+  wf3Convert: (request) => invoke<Wf3Conversion>('wf3_convert', { request }),
   efEdmxRead: (root, path) => invoke<EfModel>('ef_edmx_read', { root, path }),
   efMigrations: (target) => invoke<EfMigration[]>('ef_migrations', { target }),
   efContextInfo: (target) => invoke<EfContextInfo>('ef_context_info', { target }),

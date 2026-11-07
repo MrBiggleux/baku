@@ -9,6 +9,7 @@ import type {
   ProbeRequest,
   ProbeResult,
 } from '../ef/types';
+import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
 import type { Wf3ReadResult } from '../wf3/types';
 import type {
   AppInfo,
@@ -455,6 +456,8 @@ export interface Backend {
   /* WF3 migration assistant (ADR 0020, `src-tauri/src/wf3.rs`). */
   /** The workflows of a WF3 project (absolute path), read statically by `Baku.Wf3`. */
   wf3Read(project: string): Promise<Wf3ReadResult>;
+  /** Converts workflows (WF-M2): the files to write; nothing is written by the engine. */
+  wf3Convert(request: Wf3ConvertRequest): Promise<Wf3Conversion>;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
   /**
    * Opens a document in the server of its language for a main tab; the server is started on

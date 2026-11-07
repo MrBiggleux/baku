@@ -161,3 +161,84 @@ pub struct Wf3Problem {
     pub file: String,
     pub message: String,
 }
+
+/* ── Conversion (WF-M2, `src/lib/wf3/conversion.ts`) ───────────────────────── */
+
+/// What to convert, and where (`Baku.Wf3 convert --request`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3ConvertRequest {
+    pub project: String,
+    #[serde(default)]
+    pub workflows: Vec<String>,
+    /// `csharp` or `corewf`.
+    pub target: String,
+    pub output: Wf3ConvertOutput,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3ConvertOutput {
+    pub name: String,
+    pub directory: String,
+    pub target_framework: String,
+    pub root_namespace: String,
+}
+
+/// The generated project and files; nothing is written by the engine.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3Conversion {
+    pub format_version: u32,
+    pub target: String,
+    pub project: Wf3GeneratedProject,
+    #[serde(default)]
+    pub files: Vec<Wf3GeneratedFile>,
+    #[serde(default)]
+    pub workflows: Vec<Wf3ConvertedWorkflow>,
+    #[serde(default)]
+    pub duration_ms: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3GeneratedProject {
+    pub path: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3GeneratedFile {
+    pub path: String,
+    pub text: String,
+    /// `workflow`, `rules`, `events`, `activity` or `support`.
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workflow: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3ConvertedWorkflow {
+    pub full_name: String,
+    pub generated_name: String,
+    #[serde(default)]
+    pub files: Vec<String>,
+    #[serde(default)]
+    pub todos: Vec<Wf3Todo>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Wf3Todo {
+    pub code: String,
+    pub file: String,
+    pub line: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}

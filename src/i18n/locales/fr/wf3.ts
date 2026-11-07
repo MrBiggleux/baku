@@ -92,4 +92,90 @@ export const wf3 = {
     'xoml-code-beside':
       'Workflow XOML : la moitié générée de sa classe vient du compilateur WF, le code-behind seul ne compile pas.',
   },
+  convert: {
+    title: 'Convertir des workflows WF3',
+    action: 'Convertir…',
+    actionProject: 'Convertir les workflows de ce projet',
+    workflows: 'Workflows à convertir',
+    target: 'Cible',
+    csharpHelp:
+      'Du C# simple : une méthode `RunAsync` par workflow, les règles en méthodes, aucun paquet. Le code d’origine n’est pas modifié.',
+    corewfLater:
+      'La conversion vers CoreWF arrive dans une prochaine version : choisissez C# simple pour l’instant.',
+    name: 'Nom du nouveau projet',
+    namespace: 'Espace de noms',
+    directory: 'Dossier',
+    directoryHelp: 'Relatif à l’espace de travail ; le projet WF3 reste en place.',
+    framework: 'Framework cible',
+    problems: {
+      name: 'Nom de projet invalide.',
+      namespace: 'Espace de noms invalide.',
+      outside: 'Le dossier doit être dans l’espace de travail.',
+    },
+    failed: 'La conversion a échoué.',
+    nothingWritten:
+      'Rien n’est écrit avant l’aperçu : vous relisez chaque fichier, puis vous créez le projet.',
+    generate: 'Générer l’aperçu',
+    files: { one: '{count} fichier', other: '{count} fichiers' },
+    filesLabel: 'Fichiers générés',
+    where: 'Dans {folder}',
+    kinds: {
+      workflow: 'workflow',
+      rules: 'règles',
+      events: 'événements',
+      activity: 'activité',
+      support: 'type partagé',
+    },
+    line: 'ligne {line}',
+    todosCount: {
+      one: '{count} étape reste à faire à la main : elle est marquée `TODO(wf3)` dans le code et listée dans MIGRATION.md.',
+      other:
+        '{count} étapes restent à faire à la main : elles sont marquées `TODO(wf3)` dans le code et listées dans MIGRATION.md.',
+    },
+    noTodos: 'Aucune étape manuelle : la conversion est complète.',
+    addToSolution: 'Ajouter le projet à la solution',
+    back: 'Retour',
+    create: {
+      one: 'Créer le projet ({count} fichier)',
+      other: 'Créer le projet ({count} fichiers)',
+    },
+    done: { one: '{count} fichier créé', other: '{count} fichiers créés' },
+    solutionFailed: 'Le projet n’a pas pu être ajouté à la solution.',
+    recordFailed: 'Le journal de migration (.baku/wf3/migration.json) n’a pas pu être écrit.',
+    converted: 'Converti le {date} vers {output}',
+    openReport: 'Ouvrir MIGRATION.md',
+    openProject: 'Ouvrir le code converti',
+    todosTitle: 'Étapes restantes',
+  },
+  todos: {
+    'custom-activity':
+      'Activité personnalisée {detail} : réécrire son `Execute` dans la méthode générée.',
+    'custom-activity-binary': 'Activité personnalisée {detail}, sans source : la réécrire.',
+    'local-service':
+      'Service local {detail} : l’hôte doit transmettre ses événements à l’objet d’événements du workflow.',
+    'long-delay': 'Attente longue ({detail}) : garder l’état du workflow pendant l’attente.',
+    'forward-chaining':
+      'Règles {detail} en chaînage complet : vérifier que l’ordre de priorité suffit.',
+    'unsupported-activity': 'Activité {detail} sans équivalent : à écrire à la main.',
+    compensation: 'Compensation ({detail}) : à reprendre avec `try` / `catch`.',
+    transaction: 'Portée transactionnelle ({detail}) : à reprendre avec `TransactionScope`.',
+    'web-service': 'Service web ({detail}) : à remplacer par un appel HTTP.',
+    'dynamic-update': 'Mise à jour dynamique : sans équivalent.',
+    'unknown-type': 'Type {detail} introuvable.',
+    'xoml-code-beside': 'Workflow XOML : vérifier le code-behind repris.',
+    'handler-body': 'Gestionnaire {detail} : il utilise des types WF3, son corps est commenté.',
+    persistence: 'Persistance : l’état du workflow doit être conservé entre deux exécutions.',
+    host: 'Hôte : démarrer le workflow avec `RunAsync` là où `WorkflowRuntime.CreateWorkflow` était appelé.',
+  },
+  report: {
+    title: 'Migration Windows Workflow Foundation 3',
+    intro: 'Workflows de {source} convertis en C# dans {target}, le {date}, par Baku.',
+    workflow: 'Workflow {name}',
+    files: 'Fichiers générés',
+    todos: 'Étapes à faire à la main',
+    none: 'Aucune.',
+    persistedTitle: 'Instances en cours',
+    persisted:
+      'Les instances WF3 déjà persistées (SqlWorkflowPersistenceService) ne peuvent pas passer au nouveau code : laissez l’ancien hôte terminer celles en cours, et démarrez les nouvelles avec le code converti (les deux cohabitent le temps de la transition).',
+  },
 };

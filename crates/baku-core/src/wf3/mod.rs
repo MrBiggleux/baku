@@ -7,4 +7,4 @@ pub mod model;
 pub mod reader;
 
 pub use model::*;
-pub use reader::{read, READER_DLL, READ_TIMEOUT};
+pub use reader::{convert, read, CONVERT_TIMEOUT, READER_DLL, READ_TIMEOUT};
