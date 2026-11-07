@@ -34,6 +34,7 @@ import {
   Package,
   Palette,
   Play,
+  FileCode2,
 } from 'lucide-react';
 import type { Translate } from '../../i18n';
 import { attachFolder, detachFolder } from '../../lib/attachActions';
@@ -50,6 +51,8 @@ import {
   putInClipboard,
   revealEntry,
   revealLabel,
+  isWorkspaceFile,
+  openAsWorkspace,
 } from '../../lib/fileActions';
 import { dirOf, isEvaluable, type ExplorerRow } from '../../lib/explorerTree';
 import { markedId } from '../../lib/locations';
@@ -310,6 +313,12 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
           onClick: () => void migrateSolution(tabId),
         },
         editable(tabId) && '-',
+        // The solution's folder alone: front-end work without the solution's projects.
+        {
+          label: t('explorer.menu.openAsFolder'),
+          icon: <FolderOpen size={ICON} />,
+          onClick: () => openAsWorkspace(tabId, ''),
+        },
         {
           label: t('explorer.menu.openInTerminal'),
           icon: <SquareTerminal size={ICON} />,
@@ -448,6 +457,16 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             useEditors.getState().open(tabId, path, { pin: true, focus: true });
           },
         },
+        // A solution or a project found in a folder: opened as a workspace of its own.
+        ...(isWorkspaceFile(path)
+          ? [
+              {
+                label: t('explorer.menu.openAsWorkspace'),
+                icon: <FileCode2 size={ICON} />,
+                onClick: () => openAsWorkspace(tabId, path),
+              },
+            ]
+          : []),
         ...diagramMenuItems(tabId, row, t),
         // npm packages of a package.json, in the window of the NuGet manager.
         ...(path === 'package.json' || path.endsWith('/package.json')

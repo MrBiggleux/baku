@@ -65,7 +65,8 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Click **Open folder** to work on any folder, or **Open solution or project** to pick a `.sln`, `.slnx` or `.csproj` file. Both buttons are on the start page and in the title bar.',
+            'Click **Open folder** to work on any folder, or **Open solution or project** to pick a `.sln`, `.slnx` or `.csproj` file. Both buttons are on the start page, in the title bar and in the explorer of an empty tab. A folder suits a front-end only application (Angular, React…): no solution is evaluated.',
+            'An open solution can also be opened as a plain folder: **Open the folder alone (without the solution)**, in the solution’s menu in the explorer or in the palette. The other way round, in a folder, **Open as a workspace** (menu of a `.sln`, `.slnx` or `.csproj`) opens that solution or project.',
             'The workspace opens in its own [tab](#tabs): its name, its path and useful shortcuts are shown in the centre.',
             'The **status bar**, at the bottom, shows the kind of workspace (folder, solution, project), its name, the number of projects and the build configuration.',
           ],

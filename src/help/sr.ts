@@ -65,7 +65,8 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Kliknite na **Otvori fasciklu** da biste radili na bilo kojoj fascikli, ili na **Otvori rešenje ili projekat** da biste izabrali fajl `.sln`, `.slnx` ili `.csproj`. Oba dugmeta su na početnoj stranici i na naslovnoj traci.',
+            'Kliknite na **Otvori fasciklu** da biste radili na bilo kojoj fascikli, ili na **Otvori rešenje ili projekat** da biste izabrali fajl `.sln`, `.slnx` ili `.csproj`. Oba dugmeta su na početnoj stranici, na naslovnoj traci i u istraživaču prazne kartice. Fascikla odgovara aplikaciji koja je samo front-end (Angular, React…): nijedno rešenje se ne evaluira.',
+            'Otvoreno rešenje može da se otvori i kao obična fascikla: **Otvori samo fasciklu (bez rešenja)**, u meniju rešenja u istraživaču ili u paleti. Obrnuto, u fascikli, **Otvori kao radni prostor** (meni fajla `.sln`, `.slnx` ili `.csproj`) otvara to rešenje ili projekat.',
             'Radni prostor se otvara u sopstvenoj [kartici](#tabs): u sredini se prikazuju njegovo ime, putanja i korisne prečice.',
             '**Statusna traka**, na dnu, prikazuje vrstu radnog prostora (fascikla, rešenje, projekat), njegovo ime, broj projekata i konfiguraciju builda.',
           ],

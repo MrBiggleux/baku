@@ -36,6 +36,7 @@ import {
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
+import { openAsWorkspace } from './fileActions';
 import { attachFolder } from './attachActions';
 import { useAiSettings } from '../store/aiSettings';
 import { activeSketch, useBoards } from '../store/boards';
@@ -105,6 +106,18 @@ export function registerShellCommands(): () => void {
       group: workspace,
       icon: icon(FileCode2),
       run: () => openWorkspaceWithDialog('solution'),
+    },
+    {
+      id: 'workspace.openAsFolder',
+      label: (t) => t('explorer.menu.openAsFolder'),
+      group: workspace,
+      icon: icon(FolderOpen),
+      // A solution or a project open: its folder alone, in a workspace of its own.
+      enabled: () => {
+        const kind = activeWorkspace()?.kind;
+        return !!kind && kind !== 'folder';
+      },
+      run: () => openAsWorkspace(useWorkspace.getState().activeId, ''),
     },
     {
       id: 'workspace.attachFolder',

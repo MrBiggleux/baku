@@ -134,6 +134,16 @@ export const demoBackend: Backend = {
       DEMO_FILES[generated.workspace.root] = generated.files;
       workspace = generated.workspace;
     }
+    // The folder of a demo solution, opened alone (its files, no solution).
+    const solution = workspace ? null : DEMO_WORKSPACES.find((w) => w.root === path);
+    if (solution)
+      workspace = {
+        ...solution,
+        kind: 'folder',
+        name: path.split('/').pop() ?? path,
+        path,
+        solution: { nodes: [], configurations: [] },
+      };
     if (!workspace) throw { code: 'not-found', subject: path };
     return structuredClone({ ...workspace, attached: demoAttached()[path] ?? [] });
   },

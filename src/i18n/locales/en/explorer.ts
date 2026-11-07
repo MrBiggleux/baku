@@ -72,6 +72,8 @@ export const explorer: Messages['explorer'] = {
     copyRelativePath: 'Copy relative path',
     copyName: 'Copy name',
     properties: 'Properties',
+    openAsFolder: 'Open the folder alone (without the solution)',
+    openAsWorkspace: 'Open as a workspace',
     openFilesView: 'Open in the Files view',
     sortAsFile: 'Solution file order',
   },

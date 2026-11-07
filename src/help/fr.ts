@@ -66,7 +66,8 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Cliquez sur **Ouvrir un dossier** pour travailler sur un dossier quelconque, ou sur **Ouvrir une solution ou un projet** pour choisir un fichier `.sln`, `.slnx` ou `.csproj`. Les deux boutons sont sur la page d’accueil et dans la barre de titre.',
+            'Cliquez sur **Ouvrir un dossier** pour travailler sur un dossier quelconque, ou sur **Ouvrir une solution ou un projet** pour choisir un fichier `.sln`, `.slnx` ou `.csproj`. Les deux boutons sont sur la page d’accueil, dans la barre de titre et dans l’explorateur d’un onglet vide. Un dossier convient à une application seulement front-end (Angular, React…) : aucune solution n’est évaluée.',
+            'Une solution déjà ouverte peut aussi l’être comme simple dossier : **Ouvrir le dossier seul (sans la solution)**, au menu de la solution dans l’explorateur ou dans la palette. À l’inverse, dans un dossier, **Ouvrir comme espace de travail** (menu d’un `.sln`, `.slnx` ou `.csproj`) ouvre cette solution ou ce projet.',
             'L’espace de travail s’ouvre dans son propre [onglet](#tabs) : son nom, son chemin et les raccourcis utiles s’affichent au centre.',
             'La **barre d’état**, en bas, rappelle le type d’espace (dossier, solution, projet), son nom, le nombre de projets et la configuration de build.',
           ],
