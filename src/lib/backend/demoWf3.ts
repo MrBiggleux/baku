@@ -19,6 +19,7 @@ import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
 import type { Wf3ReadResult } from '../wf3/types';
 import read from './demoWf3.json';
 import converted from './demoWf3Convert.json';
+import convertedCoreWf from './demoWf3ConvertCoreWf.json';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -104,13 +105,13 @@ export async function demoWf3Read(project: string): Promise<Wf3ReadResult> {
 
 /**
  * The conversion of the demo (WF-M2): the real output of `Baku.Wf3 convert` on the corpus
- * (demoWf3Convert.json, renamed like demoWf3.json), for the chosen workflows, moved to the folder
+ * for each target (demoWf3Convert.json, demoWf3ConvertCoreWf.json, renamed like demoWf3.json), for the chosen workflows, moved to the folder
  * and name the dialog asked for.
  */
 export async function demoWf3Convert(request: Wf3ConvertRequest): Promise<Wf3Conversion> {
   await sleep(700);
-  const generated = converted as Wf3Conversion;
-  if (request.target !== 'csharp' || !request.project.endsWith(WF3_PROJECT))
+  const generated = (request.target === 'corewf' ? convertedCoreWf : converted) as Wf3Conversion;
+  if (!request.project.endsWith(WF3_PROJECT))
     return { ...generated, target: request.target, files: [], workflows: [] };
   const defaultDir = generated.project.path.replace(/\/[^/]*$/, '');
   const defaultName = defaultDir.slice(defaultDir.lastIndexOf('/') + 1);

@@ -2085,6 +2085,21 @@ scenarios['wf3-converted'] = async () => {
   await page.close();
 };
 
+// WF3 conversion to CoreWF (ADR 0020, issue #95): the state machine ApprovalWorkflow, whose
+// recommended target (CoreWF) is preselected; the preview of its activities (StateMachine built
+// in C#) with the package added to the project.
+scenarios['wf3-corewf'] = async () => {
+  const page = await session('dark');
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'ApprovalWorkflow' }).click();
+  await page.locator('.wf3-doc').getByRole('button', { name: 'Convertir…' }).click();
+  await page.getByRole('button', { name: 'Générer l’aperçu' }).click();
+  await page.locator('.wf3-diff .monaco-diff-editor').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1200);
+  await shot(page, 'wf3-corewf');
+  await page.close();
+};
+
 // Structured logs (issue #57): the API run as a task with the JSON console of ASP.NET Core, its
 // Output channel in the structured view, filtered on the failed request (its TraceId), the
 // exception expanded with its own frames clickable and the framework frames folded.
