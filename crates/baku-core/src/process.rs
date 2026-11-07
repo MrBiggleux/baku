@@ -679,29 +679,74 @@ pub fn new_process_group(command: &mut Command) {
 
 /// Program to start. On Windows, `npm`, `pnpm`, `yarn` or `ng` are `.cmd` scripts that
 /// `CreateProcess` does not find by name: the `PATH` is searched with the `PATHEXT` extensions.
-/// Elsewhere the name is left to the system.
+/// A name found nowhere on the `PATH` is then looked for where Settings › Prerequisites finds
+/// tools (`~/.dotnet/tools` for `t4` or `dotnet-ef`, Node's folder…): installed after Baku
+/// started, or by an installer that changed a `PATH` Baku did not inherit.
 pub fn resolve_program(program: &str) -> PathBuf {
-    if !cfg!(windows) || Path::new(program).extension().is_some() || program.contains(['/', '\\']) {
+    resolve_in(
+        program,
+        std::env::var_os("PATH"),
+        &crate::prerequisites::usual_folders(),
+    )
+}
+
+fn resolve_in(program: &str, path: Option<std::ffi::OsString>, extra: &[PathBuf]) -> PathBuf {
+    if Path::new(program).extension().is_some() || program.contains(['/', '\\']) {
         return PathBuf::from(program);
     }
-    let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
-    let Some(path) = std::env::var_os("PATH") else {
-        return PathBuf::from(program);
+    let extensions: Vec<String> = if cfg!(windows) {
+        std::env::var("PATHEXT")
+            .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(str::to_ascii_lowercase)
+            .collect()
+    } else {
+        vec![String::new()]
     };
-    for dir in std::env::split_paths(&path) {
-        for extension in extensions.split(';').filter(|e| !e.is_empty()) {
-            let candidate = dir.join(format!("{program}{}", extension.to_ascii_lowercase()));
-            if candidate.is_file() {
-                return candidate;
-            }
-        }
+    let find = |dirs: &mut dyn Iterator<Item = PathBuf>| {
+        dirs.flat_map(|dir| {
+            extensions
+                .iter()
+                .map(move |extension| dir.join(format!("{program}{extension}")))
+        })
+        .find(|candidate| candidate.is_file())
+    };
+    let on_path = path
+        .as_ref()
+        .and_then(|path| find(&mut std::env::split_paths(path)));
+    match on_path {
+        // Elsewhere than on Windows, a name on the `PATH` is left to the system.
+        Some(found) if cfg!(windows) => found,
+        Some(_) => PathBuf::from(program),
+        None => find(&mut extra.iter().cloned()).unwrap_or_else(|| PathBuf::from(program)),
     }
-    PathBuf::from(program)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_a_tool_outside_the_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let tools = temp.path().join(".dotnet").join("tools");
+        std::fs::create_dir_all(&tools).unwrap();
+        let name = if cfg!(windows) { "t4.exe" } else { "t4" };
+        std::fs::write(tools.join(name), b"").unwrap();
+        let empty = temp.path().join("bin");
+        std::fs::create_dir_all(&empty).unwrap();
+        let path = Some(std::env::join_paths([&empty]).unwrap());
+        // Not on the PATH: found in the tools folder (dotnet-t4 installed after Baku started).
+        assert_eq!(
+            resolve_in("t4", path.clone(), std::slice::from_ref(&tools)),
+            tools.join(name)
+        );
+        // Found nowhere: the name, for the system's own error.
+        assert_eq!(resolve_in("nope", path, &[tools]), PathBuf::from("nope"));
+        // A path or an extension is taken as it is.
+        assert_eq!(resolve_in("./run.sh", None, &[]), PathBuf::from("./run.sh"));
+    }
 
     fn collect() -> (Processes, mpsc::Receiver<ProcessEvent>) {
         let (tx, rx) = mpsc::channel();

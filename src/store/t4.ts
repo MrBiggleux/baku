@@ -19,6 +19,7 @@ import { reportT4Errors } from '../lib/t4Errors';
 import { joinPath } from '../lib/tasks';
 import { useDotnet } from './dotnet';
 import { useOutput } from './output';
+import { useSettingsDialog } from './settingsDialog';
 import { notify } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -106,8 +107,12 @@ export async function transform(
       })
       .then((failure) => {
         if (!failure) return;
+        // dotnet-t4 found neither on the PATH nor in `~/.dotnet/tools`: where to install it.
         if (isEngineError(failure) && failure.code === 'not-found')
-          notify.warning(t('t4.failed', { file: name }), t('t4.toolMissing'));
+          notify.action(t('t4.failed', { file: name }), t('t4.toolMissing'), {
+            label: t('t4.installTool'),
+            run: () => useSettingsDialog.getState().show('prerequisites'),
+          });
         else notify.error(t('t4.failed', { file: name }), failure);
         resolve(false);
       });

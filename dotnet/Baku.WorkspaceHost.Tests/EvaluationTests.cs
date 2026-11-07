@@ -13,6 +13,48 @@ public class EvaluationTests
     }
 
     [Fact]
+    public async Task Reports_an_unresolved_sdk_rather_than_its_side_effects()
+    {
+        using var workspace = new TempWorkspace();
+        workspace.Write("Contoso.slnx", "<Solution />");
+        workspace.Write("src/A/A.csproj", """
+            <Project Sdk="Contoso.Missing.Sdk/1.0.0">
+              <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>
+            </Project>
+            """);
+        var project = (await EvaluateAsync(workspace, new EvaluateParams("src/A/A.csproj")))[0];
+        Assert.NotNull(project.Error);
+        Assert.Contains("Contoso.Missing.Sdk", project.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Evaluates_again_when_a_package_parses_an_empty_sdk_version()
+    {
+        // coverlet.collector and Microsoft.CodeCoverage parse `$(NETCoreSdkVersion)` without a
+        // guard: a project where the SDK did not set it failed with `[System.Version]::Parse('')`.
+        using var workspace = new TempWorkspace();
+        workspace.Write("Contoso.slnx", "<Solution />");
+        workspace.Write("tests/A.Tests/coverage.targets", """
+            <Project>
+              <PropertyGroup>
+                <_SdkVersion>$(NETCoreSdkVersion)</_SdkVersion>
+                <_Target Condition="'$([System.Version]::Parse($(_SdkVersion)).CompareTo($([System.Version]::Parse(6.0.100))))' &gt;= '0'">New</_Target>
+              </PropertyGroup>
+            </Project>
+            """);
+        workspace.Write("tests/A.Tests/A.Tests.csproj", """
+            <Project>
+              <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+              <ItemGroup><PackageReference Include="coverlet.collector" Version="6.0.4" /></ItemGroup>
+              <Import Project="coverage.targets" />
+            </Project>
+            """);
+        var project = (await EvaluateAsync(workspace, new EvaluateParams("tests/A.Tests/A.Tests.csproj")))[0];
+        Assert.Null(project.Error);
+        Assert.Contains(project.PackageReferences!, p => p.Name == "coverlet.collector");
+    }
+
+    [Fact]
     public async Task Evaluates_a_multi_targeted_project_with_central_package_management()
     {
         using var workspace = Fixture.Create();
