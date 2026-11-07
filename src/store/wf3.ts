@@ -6,6 +6,7 @@
 // the record of the workspace (`.baku/wf3/migration.json`). Only this store is on the start-up
 // path (palette command); the panel, the workflow view and the dialog load on first use.
 import { create } from 'zustand';
+import { useWf3Dialog } from './wf3Dialog';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import { createFiles } from '../lib/fileActions';
@@ -163,7 +164,10 @@ export const useWf3 = create<Wf3State>()((set, get) => {
     },
     dialog: null,
     dialogLoaded: false,
-    openConvert: (dialog) => set({ dialog, dialogLoaded: true }),
+    openConvert: (dialog) => {
+      useWf3Dialog.setState({ loaded: true });
+      set({ dialog, dialogLoaded: true });
+    },
     closeConvert: () => set({ dialog: null }),
     async loadRecord(tabId) {
       const workspace = workspaceOf(tabId);
