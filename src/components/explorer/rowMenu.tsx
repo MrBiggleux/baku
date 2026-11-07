@@ -33,6 +33,7 @@ import {
   Unlink,
   Package,
   Palette,
+  Play,
 } from 'lucide-react';
 import type { Translate } from '../../i18n';
 import { attachFolder, detachFolder } from '../../lib/attachActions';
@@ -456,6 +457,16 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
                 icon: <Package size={ICON} />,
                 onClick: () =>
                   useNpmPackages.getState().open({ tabId, project: path, view: 'installed' }),
+              },
+            ]
+          : []),
+        // T4 templates: Visual Studio's "Run Custom Tool".
+        ...(/\.tt$/i.test(path)
+          ? [
+              {
+                label: t('t4.runTool'),
+                icon: <Play size={ICON} />,
+                onClick: () => void import('../../store/t4').then((m) => m.transform(tabId, path)),
               },
             ]
           : []),

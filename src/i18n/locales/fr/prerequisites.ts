@@ -32,6 +32,7 @@ export const prerequisites = {
     pnpm: 'Projets dont les dépendances sont gérées par pnpm (pnpm-lock.yaml)',
     yarn: 'Projets dont les dépendances sont gérées par Yarn (yarn.lock)',
     git: 'Historique, état des fichiers et passage de relais à Gitsune',
+    'dotnet-t4': 'Générer les modèles T4 (.tt) à l’enregistrement et avant la génération',
     'dotnet-ef': 'Migrations et mise à jour de la base (gestionnaire Entity Framework)',
     docker: 'Conteneurs et bases de données des applications .NET Aspire',
     'arduino-cli': 'Vérifier et téléverser les croquis Arduino (installé par Baku)',

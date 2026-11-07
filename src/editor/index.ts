@@ -76,6 +76,8 @@ import './scratch';
 import './angularjs';
 // Sass and Less imports: Go to definition on @use / @forward / @import (editor/styles.ts).
 import './styles';
+// T4 text templates: directives, snippets, problems (editor/t4.ts).
+import './t4';
 // React snippets in .tsx / .jsx (editor/reactSnippets.ts).
 import './reactSnippets';
 // Markdown: lists, tables, pasted images, link completion, diagnostics (issue #74).
@@ -307,6 +309,8 @@ export async function saveDocument(
   // Sass and Less sheets listed in a compilerconfig.json (Web Compiler): compiled on save.
   if (/\.(scss|sass|less)$|(^|\/)compilerconfig\.json$/i.test(path))
     void import('../store/styleCompile').then((m) => m.compileOnSave(tabId, root, path));
+  // T4 templates: generated on save, as Visual Studio's custom tool (store/t4.ts).
+  if (/\.tt$/i.test(path)) void import('../store/t4').then((m) => m.transformOnSave(tabId, path));
 }
 
 // ── Indentation, line ends and encoding (issue #63) ────────────────────────────────────────

@@ -331,6 +331,34 @@ export function registerShellCommands(): () => void {
       run: () => useLayout.getState().show('preview'),
     },
     {
+      id: 't4.transform',
+      label: (t) => t('t4.transform'),
+      group: (t) => t('t4.group'),
+      icon: icon(FileCode2),
+      enabled: () => {
+        const { activeId } = useWorkspace.getState();
+        return /\.tt$/i.test(useEditors.getState().tabs[activeId]?.active ?? '');
+      },
+      run: async () => {
+        const { activeId } = useWorkspace.getState();
+        const active = useEditors.getState().tabs[activeId]?.active;
+        if (!active) return;
+        const { transform } = await import('../store/t4');
+        await transform(activeId, active);
+      },
+    },
+    {
+      id: 't4.transformAll',
+      label: (t) => t('t4.transformAll'),
+      group: (t) => t('t4.group'),
+      icon: icon(FileCode2),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { transformAll } = await import('../store/t4');
+        await transformAll(useWorkspace.getState().activeId);
+      },
+    },
+    {
       id: 'styles.compileAll',
       label: (t) => t('styles.compileAll'),
       group: (t) => t('styles.group'),

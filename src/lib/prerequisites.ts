@@ -140,6 +140,21 @@ export const PREREQUISITES: readonly PrerequisiteDef[] = [
     docs: 'https://learn.microsoft.com/ef/core/cli/dotnet',
   },
   {
+    id: 'dotnet-t4',
+    name: 'dotnet-t4 (T4)',
+    install: everywhere({
+      kind: 'run',
+      program: 'dotnet',
+      args: ['tool', 'install', '--global', 'dotnet-t4'],
+    }),
+    update: everywhere({
+      kind: 'run',
+      program: 'dotnet',
+      args: ['tool', 'update', '--global', 'dotnet-t4'],
+    }),
+    docs: 'https://github.com/mono/t4',
+  },
+  {
     id: 'docker',
     name: 'Docker',
     install: {

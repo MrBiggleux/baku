@@ -33,6 +33,7 @@ export const prerequisites: Messages['prerequisites'] = {
     pnpm: 'Projects whose dependencies pnpm manages (pnpm-lock.yaml)',
     yarn: 'Projects whose dependencies Yarn manages (yarn.lock)',
     git: 'History, file states and the hand-off to Gitsune',
+    'dotnet-t4': 'Generate the T4 templates (.tt) on save and before the build',
     'dotnet-ef': 'Migrations and database updates (Entity Framework manager)',
     docker: 'Containers and databases of .NET Aspire applications',
     'arduino-cli': 'Verify and upload Arduino sketches (installed by Baku)',

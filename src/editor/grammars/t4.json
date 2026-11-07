@@ -1,0 +1,179 @@
+{
+  "$comment": "T4 text templates, written for Baku (MIT, as Baku): directives, control blocks with C# inside, the rest as text.",
+  "name": "T4",
+  "scopeName": "source.t4",
+  "patterns": [
+    {
+      "match": "\\\\<#",
+      "name": "constant.character.escape.t4"
+    },
+    {
+      "include": "#directive"
+    },
+    {
+      "include": "#feature"
+    },
+    {
+      "include": "#expression"
+    },
+    {
+      "include": "#standard"
+    }
+  ],
+  "repository": {
+    "directive": {
+      "begin": "(<#@)\\s*([A-Za-z]\\w*)?",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.begin.t4 keyword.control.directive.t4"
+        },
+        "2": {
+          "name": "keyword.control.directive.t4"
+        }
+      },
+      "end": "#>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.t4 keyword.control.directive.t4"
+        }
+      },
+      "name": "meta.directive.t4",
+      "patterns": [
+        {
+          "match": "([A-Za-z]\\w*)\\s*(=)\\s*(\"[^\"]*\")",
+          "captures": {
+            "1": {
+              "name": "entity.other.attribute-name.t4"
+            },
+            "2": {
+              "name": "keyword.operator.assignment.t4"
+            },
+            "3": {
+              "name": "string.quoted.double.t4"
+            }
+          }
+        }
+      ]
+    },
+    "feature": {
+      "begin": "<#\\+",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.begin.t4 keyword.control.t4"
+        }
+      },
+      "end": "#>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.t4 keyword.control.t4"
+        }
+      },
+      "name": "meta.embedded.block.feature.t4",
+      "contentName": "source.cs",
+      "patterns": [
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "expression": {
+      "begin": "<#=",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.begin.t4 keyword.control.t4"
+        }
+      },
+      "end": "#>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.t4 keyword.control.t4"
+        }
+      },
+      "name": "meta.embedded.expression.t4",
+      "contentName": "source.cs",
+      "patterns": [
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "standard": {
+      "begin": "<#",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.begin.t4 keyword.control.t4"
+        }
+      },
+      "end": "#>",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.t4 keyword.control.t4"
+        }
+      },
+      "name": "meta.embedded.block.t4",
+      "contentName": "source.cs",
+      "patterns": [
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "code": {
+      "patterns": [
+        {
+          "match": "//.*?(?=#>|$)",
+          "name": "comment.line.double-slash.cs"
+        },
+        {
+          "begin": "/\\*",
+          "end": "\\*/|(?=#>)",
+          "name": "comment.block.cs"
+        },
+        {
+          "match": "@\"(?:[^\"]|\"\")*\"",
+          "name": "string.quoted.double.cs"
+        },
+        {
+          "match": "\\$?\"(?:[^\"\\\\\\n]|\\\\.)*\"",
+          "name": "string.quoted.double.cs"
+        },
+        {
+          "match": "'(?:[^'\\\\\\n]|\\\\.)'",
+          "name": "string.quoted.single.cs"
+        },
+        {
+          "match": "\\b(?:if|else|for|foreach|while|do|switch|case|default|break|continue|return|yield|try|catch|finally|throw|using|lock|in|await)\\b",
+          "name": "keyword.control.cs"
+        },
+        {
+          "match": "\\b(?:var|new|this|base|typeof|nameof|is|as|ref|out|params|static|public|private|protected|internal|readonly|const|class|struct|record|interface|enum|void|partial|override|virtual|abstract|sealed|async|get|set|where|select|from|orderby|group|into|let|join)\\b",
+          "name": "keyword.other.cs"
+        },
+        {
+          "match": "\\b(?:true|false|null)\\b",
+          "name": "constant.language.cs"
+        },
+        {
+          "match": "\\b(?:string|int|long|bool|double|float|decimal|object|char|byte|short|uint|ulong|dynamic)\\b",
+          "name": "keyword.type.cs"
+        },
+        {
+          "match": "\\b\\d[\\d_]*(?:\\.\\d+)?[fFdDmMuUlL]?\\b",
+          "name": "constant.numeric.cs"
+        },
+        {
+          "match": "\\b[A-Z]\\w*(?=\\s*[<(.\\s])",
+          "name": "entity.name.type.cs"
+        },
+        {
+          "match": "\\b\\w+(?=\\s*\\()",
+          "name": "entity.name.function.cs"
+        },
+        {
+          "match": "[-+*/%=!<>&|^~?:]+",
+          "name": "keyword.operator.cs"
+        }
+      ]
+    }
+  }
+}

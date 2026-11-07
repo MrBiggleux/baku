@@ -54,6 +54,8 @@ export const HELP_TOPICS = [
   'logSources',
   'build',
   'netfx',
+  // T4 text templates (t4.ts).
+  't4',
   // IIS Express, configuration transforms, AngularJS navigation (legacy.ts).
   'legacy',
   'debug',
@@ -128,6 +130,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   logSources: 'use',
   build: 'use',
   netfx: 'use',
+  t4: 'use',
   legacy: 'use',
   debug: 'use',
   stack: 'use',

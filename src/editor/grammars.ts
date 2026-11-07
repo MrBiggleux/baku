@@ -35,6 +35,8 @@ export const GRAMMARS: Record<string, Loader> = {
   'source.sass': () => import('tm-grammars/grammars/sass.json'),
   'source.rust': () => import('tm-grammars/grammars/rust.json'),
   'source.cmake': () => import('tm-grammars/grammars/cmake.json'),
+  // T4 text templates: Baku's own grammar (src/editor/grammars/t4.json, MIT as Baku).
+  'source.t4': () => import('./grammars/t4.json'),
   'source.json': () => import('tm-grammars/grammars/json.json'),
   'source.json.comments': () => import('tm-grammars/grammars/jsonc.json'),
   'text.xml': () => import('tm-grammars/grammars/xml.json'),

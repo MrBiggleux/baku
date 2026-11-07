@@ -34,6 +34,7 @@ export const prerequisites: Messages['prerequisites'] = {
     pnpm: 'Projekti čije zavisnosti vodi pnpm (pnpm-lock.yaml)',
     yarn: 'Projekti čije zavisnosti vodi Yarn (yarn.lock)',
     git: 'Istorija, stanje datoteka i predaja Gitsune-u',
+    'dotnet-t4': 'Generisanje T4 šablona (.tt) pri čuvanju i pre izgradnje',
     'dotnet-ef': 'Migracije i ažuriranje baze (Entity Framework menadžer)',
     docker: 'Kontejneri i baze podataka .NET Aspire aplikacija',
     'arduino-cli': 'Provera i otpremanje Arduino skica (instalira Baku)',

@@ -273,6 +273,7 @@ export const demoBackend: Backend = {
         version: '9.0.10',
         path: '/home/dev/.dotnet/tools/dotnet-ef',
       },
+      { id: 'dotnet-t4', found: false },
       { id: 'iis-express', found: false },
       { id: 'cargo', found: true, version: '1.91.0', path: '/home/dev/.cargo/bin/cargo' },
       { id: 'cmake', found: false },

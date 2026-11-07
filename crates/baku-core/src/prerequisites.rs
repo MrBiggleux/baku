@@ -250,6 +250,8 @@ pub fn check() -> Vec<Probe> {
         Box::new(|extra| probe("git", "git", &["--version"], extra)),
         Box::new(|extra| probe("docker", "docker", &["--version"], extra)),
         Box::new(|extra| probe("dotnet-ef", "dotnet-ef", &["--version"], extra)),
+        // T4 text templates: dotnet-t4's `t4` (its version is in its help).
+        Box::new(|extra| probe("dotnet-t4", "t4", &["--help"], extra)),
         Box::new(|_| match iis_express() {
             Some(path) => Probe {
                 id: "iis-express".into(),
@@ -383,6 +385,7 @@ mod tests {
                 "git",
                 "docker",
                 "dotnet-ef",
+                "dotnet-t4",
                 "iis-express",
                 "cargo",
                 "cmake",

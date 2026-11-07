@@ -166,7 +166,9 @@ describe('TextMate grammars', () => {
     // MIT twice (TheRealSyler/vscode-sass-indented, from atom/language-sass): tm-grammars'
     // NOTICE holds both MIT texts, which its SPDX detection reports as NOASSERTION.
     const mitTwice = new Set(['source.sass']);
-    for (const scope of Object.keys(GRAMMARS)) {
+    // Baku's own grammars (src/editor/grammars/), under Baku's licence.
+    const own = new Set(['source.t4']);
+    for (const scope of Object.keys(GRAMMARS).filter((s) => !own.has(s))) {
       const grammar = meta.get(scope);
       expect(grammar, scope).toBeDefined();
       if (textMateBundles.has(scope)) expect(grammar?.source).toMatch(/github\.com\/textmate\//);

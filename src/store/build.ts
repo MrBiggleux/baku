@@ -108,6 +108,18 @@ export const useBuild = create<BuildState>()((set, get) => {
         diagnostics: [],
         result: null,
       }));
+      // T4 templates declared with Visual Studio's custom tool: generated first (a failure
+      // stops the build, its errors in the Error List).
+      if (action !== 'clean') {
+        const t4 = await import('./t4').then((m) => m.beforeBuild(tabId));
+        if (t4.diagnostics.length) update(tabId, () => ({ diagnostics: t4.diagnostics }));
+        if (!t4.ok) {
+          update(tabId, () => ({ running: null }));
+          notify.error(t('t4.buildStopped'));
+          return;
+        }
+        for (const d of t4.diagnostics) seen.add(d.key);
+      }
       // .NET Framework projects: the compile check (issue #37, said in the label) or Visual
       // Studio's MSBuild (issue #69, which needs no .NET SDK).
       const check = await compileCheckFor(tabId, target, workspace.path);

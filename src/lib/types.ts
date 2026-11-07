@@ -1309,6 +1309,7 @@ export interface PrerequisiteProbe {
     | 'git'
     | 'docker'
     | 'dotnet-ef'
+    | 'dotnet-t4'
     | 'iis-express'
     | 'wsl'
     // Planned support (ADR 0020).

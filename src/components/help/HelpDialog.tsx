@@ -100,6 +100,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   languages: FileCog,
   styles: Paintbrush,
   native: Cog,
+  t4: FileCode2,
   diagrams: Network,
   patterns: Shapes,
   markdown: FileText,

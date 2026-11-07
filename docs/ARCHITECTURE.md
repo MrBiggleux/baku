@@ -2218,6 +2218,18 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   installed versions by `lib/npm/semver.ts`. Edits run the project's package manager (from
   `packageManager` or the lock file, `lib/npm/packages.ts`) in the Output panel.
 
+## T4 text templates
+
+- **Editor**: Baku's own grammar (`src/editor/grammars/t4.json`: directives, the three kinds of
+  blocks with a one-line C# subset, since a C# block opened in one `<# … #>` may close in
+  another); `lib/t4.ts` (pure, tested) reads blocks and directives, finds the problems and the
+  context of the cursor; `editor/t4.ts` registers completion, hover and markers.
+- **Generation**: `store/t4.ts` runs dotnet-t4 (the local tool of `.config/dotnet-tools.json`,
+  else the global `t4`) on save (`saveDocument`), by command, and before a .NET build for the
+  templates declared with `TextTemplatingFileGenerator` / `TextTemplatingFilePreprocessor`
+  (`store/build.ts`: a failure stops the build, its errors in the Error List). dotnet-t4 reports
+  errors on a temporary copy: only the file name is kept (`parseT4Error`).
+
 ## Rust and C/C++ (ADR 0020)
 
 - **Servers**: rust-analyzer (key `rust`) and clangd (key `cpp`, for C and C++; `.ino` stays

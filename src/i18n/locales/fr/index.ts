@@ -35,6 +35,7 @@ import { scratch } from './scratch';
 import { search } from './search';
 import { stack } from './stack';
 import { styles } from './styles';
+import { t4 } from './t4';
 import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
@@ -82,6 +83,7 @@ export const fr = {
   search,
   stack,
   styles,
+  t4,
   settings,
   shell,
   tasks,
