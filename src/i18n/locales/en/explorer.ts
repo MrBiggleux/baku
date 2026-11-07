@@ -91,7 +91,10 @@ export const explorer: Messages['explorer'] = {
     location: 'In {folder}',
     root: 'the workspace root',
     namespace: 'Namespace: {namespace}',
-    angularFolder: 'Creates the folder {folder} with the .ts, .html and .scss files.',
+    angularFolder: 'Creates the folder {folder} with the .ts, .html and .{style} files.',
+    reactFolder:
+      'Creates the folder {folder} with the .tsx component, its CSS module and its test.',
+    style: 'Style sheet',
     sketchFolder: 'Creates the folder {folder} with {folder}.ino and sketch.yaml.',
     create: 'Create',
     templates: {

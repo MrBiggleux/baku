@@ -1365,18 +1365,49 @@ export interface NpmSearchHit {
   keywords: string[];
 }
 
-export interface NpmPackage {
+/** The registries and `.npmrc` files of a folder (`baku_core::npm::sources`). */
+export interface NpmSources {
+  registry: string;
+  scopes: Record<string, string>;
+  /** Registries with a token (never the token). */
+  authenticated: string[];
+  files: string[];
+}
+
+/** Versions of a package: newest first, dist-tags, deprecated ones with their message. */
+export interface NpmVersions {
   name: string;
-  /** Newest first. */
   versions: string[];
   distTags: Record<string, string>;
-  /** Deprecated versions and their message. */
   deprecated: Record<string, string>;
+  registry: string;
+  error?: string;
+}
+
+/** One version of a package. */
+export interface NpmVersionDetails {
+  name: string;
+  version: string;
   description?: string;
   license?: string;
   homepage?: string;
   repository?: string;
+  author?: string;
+  maintainers: string[];
+  keywords: string[];
+  deprecated?: string;
   dependencies: Record<string, string>;
   peerDependencies: Record<string, string>;
+  optionalDependencies: Record<string, string>;
+  /** `engines.node`. */
+  node?: string;
   registry: string;
+}
+
+/** A known vulnerability (the registry's advisories, as `npm audit`). */
+export interface NpmAdvisory {
+  title: string;
+  severity: 'low' | 'moderate' | 'high' | 'critical';
+  vulnerableVersions: string;
+  url?: string;
 }

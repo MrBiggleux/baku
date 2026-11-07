@@ -18,6 +18,7 @@ import {
   type PreviewFramework,
 } from '../lib/preview/harness';
 import { onDisk } from '../lib/locations';
+import { joinPath as relativePath, parseCompilerConfig, stylesheetLinks } from '../lib/styles';
 import { joinPath } from '../lib/tasks';
 import { useOutput } from './output';
 import { useWorkspace } from './workspace';
@@ -164,8 +165,15 @@ export const usePreview = create<PreviewState>()((set, get) => {
         .catch(() => [] as string[]);
       if (!angular.length) throw { code: 'preview-no-angularjs', subject: file };
       const scripts = await moduleScripts(tabId, definition.module, web);
+      const styles = await siteStyles(root, web);
       return {
-        files: angularJsHarness({ component: definition, angular: angular[0], scripts, base: web }),
+        files: angularJsHarness({
+          component: definition,
+          angular: angular[0],
+          scripts,
+          base: web,
+          styles,
+        }),
         base: '',
         program: 'npx',
         args: [
@@ -187,9 +195,15 @@ export const usePreview = create<PreviewState>()((set, get) => {
     if (project === null) throw { code: 'preview-no-project', subject: file };
     const rel = (path: string) => (project ? `${project}/${path}` : path);
     const has = (path: string) => exists(root, rel(path));
+    // Global sheets: CSS, and Sass / Less when their compiler is installed (Vite compiles them).
+    const sass =
+      (await has('node_modules/sass/package.json')) ||
+      (await has('node_modules/sass-embedded/package.json'));
+    const less = await has('node_modules/less/package.json');
     const styles: string[] = [];
-    for (const style of ['src/index.css', 'src/styles.css', 'src/styles.scss', 'src/global.css'])
-      if (await has(style)) styles.push(style);
+    for (const name of ['src/index', 'src/styles', 'src/global'])
+      for (const ext of ['css', ...(sass ? ['scss', 'sass'] : []), ...(less ? ['less'] : [])])
+        if (await has(`${name}.${ext}`)) styles.push(`${name}.${ext}`);
     if (state.framework === 'angular') {
       if (!(await has('node_modules/@analogjs/vite-plugin-angular/package.json')))
         throw { code: 'preview-no-analog', subject: project || workspace.name };
@@ -198,7 +212,7 @@ export const usePreview = create<PreviewState>()((set, get) => {
         files: angularHarness({
           file: within(project, file),
           exportName: component.exportName,
-          styles: styles.filter((s) => !s.endsWith('.scss')),
+          styles,
           tsconfig: joinPath(root, rel(tsconfig)),
         }),
         base: project,
@@ -251,6 +265,34 @@ export const usePreview = create<PreviewState>()((set, get) => {
       page: '',
       serving: `react:${project}`,
     };
+  }
+
+  /**
+   * The style sheets of an AngularJS site: those its page links (`index.html`, else the MVC
+   * layout), a Sass / Less source replaced by the CSS its compilerconfig.json gives (Web
+   * Compiler: compiled on save by Baku, store/styleCompile.ts), and the other compiled sheets.
+   */
+  async function siteStyles(root: string, web: string): Promise<string[]> {
+    const compiled = parseCompilerConfig(
+      (await readText(root, relativePath(web, 'compilerconfig.json'))) ?? '[]',
+      relativePath(web, 'compilerconfig.json'),
+    );
+    let linked: string[] = [];
+    for (const page of ['index.html', 'Views/Shared/_Layout.cshtml', 'Default.aspx']) {
+      const path = relativePath(web, page);
+      const html = await readText(root, path);
+      if (html !== null) {
+        linked = stylesheetLinks(html, path, web);
+        break;
+      }
+    }
+    const sheets = [
+      ...linked.map((s) => compiled.find((e) => e.input === s)?.output ?? s),
+      ...compiled.map((e) => e.output),
+    ].filter((s, i, all) => /\.css$/i.test(s) && all.indexOf(s) === i);
+    const found: string[] = [];
+    for (const sheet of sheets) if (await exists(root, sheet)) found.push(sheet);
+    return found;
   }
 
   /** The scripts registering things in an AngularJS module (its definition first). */

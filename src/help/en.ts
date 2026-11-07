@@ -19,6 +19,7 @@ import { en as aspire } from './aspire';
 import { en as scratch } from './scratch';
 import { en as stack } from './stack';
 import { en as npm } from './npm';
+import { en as styles } from './styles';
 import { en as legacy } from './legacy';
 import { en as preview } from './preview';
 import { en as prerequisites } from './prerequisites';
@@ -208,7 +209,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**New file…**: a name and a template: C# class, interface, record, enum or struct (namespace of the project and folder, file-scoped from C# 10), Razor view, TypeScript file, standalone Angular component (its folder with `.ts`, `.html` and `.scss`), JSON, Markdown or empty file. It opens in the editor.',
+            '**New file…**: a name and a template: C# class, interface, record, enum or struct (namespace of the project and folder, file-scoped from C# 10), Razor view, TypeScript file, standalone Angular component (its folder with `.ts`, `.html` and the style sheet of angular.json: CSS, SCSS, Sass or Less, [Sass and Less](#styles)), JSON, Markdown or empty file. It opens in the editor.',
             '**New folder**, then type its name.',
             '**Rename** ({key:renameFile}) in place: **Enter** confirms, **Escape** cancels; a name refused by a system or already taken is flagged. Renaming a C# file does not rename its class yet.',
             '**Delete** ({key:deleteFile}) moves to the system trash, after a confirmation. If it is unavailable, Baku offers a permanent delete, with a second warning.',
@@ -447,7 +448,7 @@ export const en: HelpContent = {
             '**Save**: {key:save}; a dot on the tab shows a modified file.',
             '**Close** the tab: {key:closeTab}, its cross or a middle click; Baku asks for confirmation for a modified file.',
             '**Right click** on a tab: close, close others, close all, copy path.',
-            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, JSON, XML (projects), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http and .env files; the language of a file is changed from the status bar ([editor groups](#groups)).',
+            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, Sass, Less, JSON, XML (projects), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http and .env files; the language of a file is changed from the status bar ([editor groups](#groups)).',
             'A very large file opens read-only, without highlighting, to stay fluid.',
           ],
         },
@@ -1169,6 +1170,7 @@ export const en: HelpContent = {
     scratch,
     stack,
     npm,
+    styles,
     legacy,
     preview,
     prerequisites,

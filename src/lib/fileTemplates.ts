@@ -3,6 +3,7 @@
 // view, TypeScript, standalone Angular component, React component (with its CSS module and its
 // test), hook and context, AngularJS component, JSON, Markdown, empty file. Pure, tested; the
 // dialog (components/explorer/NewFileDialog.tsx) writes the planned files through the engine.
+import type { StyleLanguage } from './styles';
 import type { ProjectKind, SolutionNode } from './types';
 
 export type TemplateId =
@@ -158,7 +159,13 @@ function csharpType(kind: string, name: string, context: CSharpContext): string 
  * Files created by a template for a typed name. The first one is opened in the editor. An
  * Angular component goes in its own folder, as `ng generate component` does.
  */
-export function planFiles(id: TemplateId, typed: string, csharp: CSharpContext): PlannedFile[] {
+export function planFiles(
+  id: TemplateId,
+  typed: string,
+  csharp: CSharpContext,
+  /** Angular: the style language of the component (angular.json's schematics, lib/styles.ts). */
+  style: StyleLanguage = 'scss',
+): PlannedFile[] {
   const base = baseNameOf(id, typed);
   const { extension, csharp: isCSharp } = templateOf(id);
   const file = `${base}${extension}`;
@@ -181,11 +188,11 @@ export function planFiles(id: TemplateId, typed: string, csharp: CSharpContext):
             `import { Component } from '@angular/core';\n\n@Component({\n` +
             `  selector: '${selector}',\n  standalone: true,\n  imports: [],\n` +
             `  templateUrl: './${kebab}.component.html',\n` +
-            `  styleUrl: './${kebab}.component.scss',\n})\n` +
+            `  styleUrl: './${kebab}.component.${style}',\n})\n` +
             `export class ${className} {}\n`,
         },
         { path: `${stem}.html`, text: `<p>${kebab} works!</p>\n` },
-        { path: `${stem}.scss`, text: '' },
+        { path: `${stem}.${style}`, text: '' },
       ];
     }
     case 'react': {

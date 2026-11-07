@@ -2207,12 +2207,31 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   timeout, in parallel; install commands per system run in the Output panel or copied when they
   need administrator rights; the tools the workspace needs first. Rust and C/C++ are detected
   ahead of ADR 0020.
-- **npm packages** (`baku_core::npm`: `.npmrc` registries, scoped registries and tokens, search,
-  abbreviated metadata; `lib/npm/packages.ts`, `store/npm.ts`, `components/npm/NpmManager.tsx`):
-  modelled on the NuGet manager; the package manager from `packageManager` or the lock file;
-  its own commands in the Output panel.
+- **npm packages** in the window of the NuGet manager: `store/nuget.ts` is a factory
+  (`createPackageStore(adapter)`); the window reads its store from a React context, so the same
+  views, filter chips (updates by kind, vulnerabilities by severity, deprecations), Update all,
+  Consolidate and Export serve both. The npm adapter (`store/npmPackages.ts`) answers the
+  `nuget/*` methods from the workspace's `package.json` files (installed version read in
+  node_modules, written range kept) and `baku_core::npm`: `.npmrc` registries, scoped registries
+  and tokens; search; abbreviated metadata (versions and deprecation messages); the registry's
+  bulk advisories (`-/npm/v1/security/advisories/bulk`, the source of `npm audit`) matched to the
+  installed versions by `lib/npm/semver.ts`. Edits run the project's package manager (from
+  `packageManager` or the lock file, `lib/npm/packages.ts`) in the Output panel.
 
 ## Classic ASP.NET, AngularJS and React
+
+- **Sass and Less** (`lib/styles.ts`, pure and tested): `.sass` highlighted with tm-grammars'
+  grammar (SCSS and Less also go to the CSS server). `editor/styles.ts` answers "Go to
+  definition" on `@use` / `@forward` / `@import` (partials, `_index`, `~package` and bare
+  packages of node_modules, angular.json's `stylePreprocessorOptions.includePaths`), the first
+  candidate that reads. New Angular components take angular.json's component style
+  (`schematics`, else `inlineStyleLanguage`). Sites without a CLI (AngularJS, ASP.NET MVC):
+  `store/styleCompile.ts` reads Web Compiler's `compilerconfig.json` files and, after a save
+  (`saveDocument`, loaded by `import()`), runs `npx sass` / `npx lessc` for the entry saved (or
+  the entries of the same family for a partial) in the Output panel; commands compile them all
+  and add a sheet. The AngularJS preview links the page's sheets, a source replaced by its
+  compiled CSS; React and Angular previews import global Sass / Less sheets when `sass` / `less`
+  is installed.
 
 - **IIS Express** (audit B2): a legacy web project run with Ctrl+F5 is built, then served by
   `iisexpress.exe /path: /port:` at its `IISUrl` (`lib/debug/iisExpress.ts`, `store/run.ts`).

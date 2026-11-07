@@ -132,11 +132,17 @@ export interface NugetInstalled {
   file?: string;
   /** Only for these frameworks (conditioned reference). */
   frameworks?: string[];
+  /** npm: the range written in package.json (`^18.2.0`); `version` is the installed one. */
+  range?: string;
+  /** npm: `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies`. */
+  kind?: string;
 }
 
 export interface NugetProject {
   /** As requested (absolute). */
   path: string;
+  /** Shown instead of the file's name (npm: the package.json's `name`). */
+  name?: string;
   style: NugetProjectStyle;
   targetFrameworks: string[];
   packages: NugetInstalled[];
@@ -152,6 +158,8 @@ export interface NugetOperation {
   action: NugetAction;
   id: string;
   version?: string;
+  /** npm: where an installed package goes (`devDependencies`…). */
+  kind?: string;
 }
 
 export type NugetNoteCode =

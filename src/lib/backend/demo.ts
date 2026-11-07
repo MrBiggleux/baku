@@ -247,8 +247,10 @@ export const demoBackend: Backend = {
   historyList: demoHistory.list,
   historyRead: demoHistory.read,
   npmSearch: demoNpm.search,
-  npmPackage: demoNpm.package,
-  npmLatest: demoNpm.latest,
+  npmSources: demoNpm.sources,
+  npmMetadata: demoNpm.metadata,
+  npmVersion: demoNpm.version,
+  npmAdvisories: demoNpm.advisories,
   prerequisites: async () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     return [

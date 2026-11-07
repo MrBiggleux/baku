@@ -762,6 +762,8 @@ const PACKAGE_JSON = `{
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
+    "axios": "^0.27.2",
+    "lodash": "^4.17.20",
     "rxjs": "~7.8.0",
     "tslib": "^2.8.0"
   },
@@ -771,6 +773,7 @@ const PACKAGE_JSON = `{
     "@angular/build": "^20.3.0",
     "@angular/cli": "^20.3.0",
     "jsdom": "^27.0.0",
+    "request": "^2.88.0",
     "typescript": "~5.9.0",
     "vitest": "^3.2.4"
   }

@@ -31,6 +31,8 @@ import {
   SquareTerminal,
   Trash2,
   Unlink,
+  Package,
+  Palette,
 } from 'lucide-react';
 import type { Translate } from '../../i18n';
 import { attachFolder, detachFolder } from '../../lib/attachActions';
@@ -63,6 +65,7 @@ import { useEditors } from '../../store/editors';
 import { recordNavigation } from '../../store/navigationHistory';
 import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
+import { useNpmPackages } from '../../store/npmPackages';
 import { usePatterns } from '../../store/patterns';
 import { useProjectDialogs } from '../../store/projectDialogs';
 import { nugetMenuItems } from '../nuget/nugetMenu';
@@ -445,6 +448,30 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
           },
         },
         ...diagramMenuItems(tabId, row, t),
+        // npm packages of a package.json, in the window of the NuGet manager.
+        ...(path === 'package.json' || path.endsWith('/package.json')
+          ? [
+              {
+                label: t('npm.menu'),
+                icon: <Package size={ICON} />,
+                onClick: () =>
+                  useNpmPackages.getState().open({ tabId, project: path, view: 'installed' }),
+              },
+            ]
+          : []),
+        // Sass and Less sheets: compiled by a compilerconfig.json (Web Compiler).
+        ...(/\.(scss|sass|less)$/i.test(path)
+          ? [
+              {
+                label: t('styles.add'),
+                icon: <Palette size={ICON} />,
+                onClick: () =>
+                  void import('../../store/styleCompile').then((m) =>
+                    m.addToCompilation(tabId, path),
+                  ),
+              },
+            ]
+          : []),
         '-',
         ...editing(row, path),
         '-',

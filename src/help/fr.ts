@@ -19,6 +19,7 @@ import { fr as aspire } from './aspire';
 import { fr as scratch } from './scratch';
 import { fr as stack } from './stack';
 import { fr as npm } from './npm';
+import { fr as styles } from './styles';
 import { fr as legacy } from './legacy';
 import { fr as preview } from './preview';
 import { fr as prerequisites } from './prerequisites';
@@ -209,7 +210,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Nouveau fichier…** : un nom et un modèle : classe, interface, record, énumération ou structure C# (espace de noms du projet et du dossier, à portée de fichier dès C# 10), vue Razor, fichier TypeScript, composant Angular autonome (son dossier avec `.ts`, `.html` et `.scss`), JSON, Markdown ou fichier vide. Il s’ouvre dans l’éditeur.',
+            '**Nouveau fichier…** : un nom et un modèle : classe, interface, record, énumération ou structure C# (espace de noms du projet et du dossier, à portée de fichier dès C# 10), vue Razor, fichier TypeScript, composant Angular autonome (son dossier avec `.ts`, `.html` et la feuille de style d’angular.json : CSS, SCSS, Sass ou Less, [Sass et Less](#styles)), JSON, Markdown ou fichier vide. Il s’ouvre dans l’éditeur.',
             '**Nouveau dossier**, puis tapez son nom.',
             '**Renommer** ({key:renameFile}) sur place : **Entrée** valide, **Échap** annule ; un nom refusé par un système ou déjà pris est signalé. Renommer un fichier C# ne renomme pas encore sa classe.',
             '**Supprimer** ({key:deleteFile}) met à la corbeille du système, après confirmation. Si elle n’est pas disponible, Baku propose une suppression définitive, avec un second avertissement.',
@@ -450,7 +451,7 @@ export const fr: HelpContent = {
             '**Enregistrer** : {key:save} ; un point sur l’onglet signale un fichier modifié.',
             '**Fermer** l’onglet : {key:closeTab}, la croix ou un clic du milieu ; Baku demande confirmation pour un fichier modifié.',
             '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer, copier le chemin.',
-            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
+            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, Sass, Less, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
             'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
           ],
         },
@@ -1188,6 +1189,7 @@ export const fr: HelpContent = {
     scratch,
     stack,
     npm,
+    styles,
     legacy,
     preview,
     prerequisites,

@@ -307,55 +307,334 @@ fn encode(name: &str) -> String {
 
 /// Search of the default registry of a folder.
 pub fn search(folder: &Path, query: &str, size: usize) -> Result<Vec<NpmSearchHit>, Error> {
+    search_from(folder, query, size, 0)
+}
+
+/// Search of the default registry of a folder, from a result (`from`, paging).
+pub fn search_from(
+    folder: &Path,
+    query: &str,
+    size: usize,
+    from: usize,
+) -> Result<Vec<NpmSearchHit>, Error> {
     let config = config_for(folder);
     let registry = config
         .registry
         .clone()
         .unwrap_or_else(|| DEFAULT_REGISTRY.to_owned());
     let url = format!(
-        "{registry}-/v1/search?text={}&size={}",
+        "{registry}-/v1/search?text={}&size={}&from={from}",
         url_encode(query),
         size.clamp(1, 250)
     );
     Ok(parse_search(&get_json(&config, &url, "application/json")?))
 }
 
-/// A package's versions and the details of its latest version.
-pub fn package(folder: &Path, name: &str) -> Result<NpmPackage, Error> {
-    let config = config_for(folder);
-    let registry = config.registry_of(name);
-    let url = format!("{registry}{}", encode(name));
-    let json = get_json(&config, &url, "application/json")?;
-    parse_package(&json, &registry)
-        .ok_or_else(|| Error::new(ErrorCode::InvalidData).subject(name.to_owned()))
+/// What the `.npmrc` files of a folder say: the default registry, the scoped ones, which have
+/// a token (never the token itself), and the files read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpmSources {
+    pub registry: String,
+    pub scopes: BTreeMap<String, String>,
+    /// Registries (URL) with a token.
+    pub authenticated: Vec<String>,
+    pub files: Vec<String>,
 }
 
-/// The `latest` dist-tag of each package (abbreviated metadata, in parallel); missing ones left out.
-pub fn latest(folder: &Path, names: &[String]) -> BTreeMap<String, String> {
+/// The `.npmrc` files that apply to a folder and what they say.
+pub fn sources(folder: &Path) -> NpmSources {
     let config = config_for(folder);
-    let mut out = BTreeMap::new();
+    let mut files = Vec::new();
+    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
+        let file = PathBuf::from(home).join(".npmrc");
+        if file.is_file() {
+            files.push(file.display().to_string());
+        }
+    }
+    for dir in folder.ancestors() {
+        let file = dir.join(".npmrc");
+        if file.is_file() && !files.contains(&file.display().to_string()) {
+            files.push(file.display().to_string());
+        }
+    }
+    let registry = config
+        .registry
+        .clone()
+        .unwrap_or_else(|| DEFAULT_REGISTRY.to_owned());
+    let authenticated = std::iter::once(registry.clone())
+        .chain(config.scopes.values().cloned())
+        .filter(|url| config.token_for(url).is_some())
+        .collect();
+    NpmSources {
+        registry,
+        scopes: config.scopes.clone(),
+        authenticated,
+        files,
+    }
+}
+
+/// Versions of a package (abbreviated metadata): newest first, dist-tags, deprecated ones.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpmVersions {
+    pub name: String,
+    pub versions: Vec<String>,
+    pub dist_tags: BTreeMap<String, String>,
+    pub deprecated: BTreeMap<String, String>,
+    pub registry: String,
+    /// Why the registry did not answer (`not-found`, a network error).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// The versions of each package, in parallel (eight at a time).
+pub fn metadata(folder: &Path, names: &[String]) -> Vec<NpmVersions> {
+    let config = config_for(folder);
+    let mut out = Vec::new();
     for chunk in names.chunks(8) {
-        let found: Vec<Option<(String, String)>> = std::thread::scope(|scope| {
+        let found: Vec<NpmVersions> = std::thread::scope(|scope| {
             chunk
                 .iter()
                 .map(|name| {
                     let config = &config;
                     scope.spawn(move || {
-                        let url = format!("{}{}", config.registry_of(name), encode(name));
-                        let json =
-                            get_json(config, &url, "application/vnd.npm.install-v1+json").ok()?;
-                        let version = json.pointer("/dist-tags/latest")?.as_str()?.to_owned();
-                        Some((name.clone(), version))
+                        let registry = config.registry_of(name);
+                        let url = format!("{registry}{}", encode(name));
+                        match get_json(config, &url, "application/vnd.npm.install-v1+json") {
+                            Ok(json) => match parse_package(&json, &registry) {
+                                Some(p) => NpmVersions {
+                                    name: name.clone(),
+                                    versions: p.versions,
+                                    dist_tags: p.dist_tags,
+                                    deprecated: p.deprecated,
+                                    registry,
+                                    error: None,
+                                },
+                                None => NpmVersions::failed(name, registry, "invalid-data".into()),
+                            },
+                            Err(e) => NpmVersions::failed(
+                                name,
+                                registry,
+                                if e.code == ErrorCode::NotFound {
+                                    "not-found".into()
+                                } else {
+                                    e.detail.clone().unwrap_or_else(|| format!("{:?}", e.code))
+                                },
+                            ),
+                        }
                     })
                 })
                 .collect::<Vec<_>>()
                 .into_iter()
-                .map(|h| h.join().ok().flatten())
+                .filter_map(|h| h.join().ok())
                 .collect()
         });
-        out.extend(found.into_iter().flatten());
+        out.extend(found);
     }
     out
+}
+
+impl NpmVersions {
+    fn failed(name: &str, registry: String, error: String) -> Self {
+        Self {
+            name: name.to_owned(),
+            versions: Vec::new(),
+            dist_tags: BTreeMap::new(),
+            deprecated: BTreeMap::new(),
+            registry,
+            error: Some(error),
+        }
+    }
+}
+
+/// The details of one version of a package (its own document).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpmVersionDetails {
+    pub name: String,
+    pub version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    pub maintainers: Vec<String>,
+    pub keywords: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deprecated: Option<String>,
+    pub dependencies: BTreeMap<String, String>,
+    pub peer_dependencies: BTreeMap<String, String>,
+    pub optional_dependencies: BTreeMap<String, String>,
+    /// `engines.node`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node: Option<String>,
+    pub registry: String,
+}
+
+/// Reads a version document.
+pub fn parse_version_details(json: &Value, registry: &str) -> Option<NpmVersionDetails> {
+    let text = |key: &str| json.get(key).and_then(Value::as_str).map(str::to_owned);
+    let person = |value: &Value| {
+        value
+            .as_str()
+            .map(str::to_owned)
+            .or_else(|| value.get("name").and_then(Value::as_str).map(str::to_owned))
+    };
+    Some(NpmVersionDetails {
+        name: text("name")?,
+        version: text("version")?,
+        description: text("description"),
+        license: json.get("license").and_then(|l| {
+            l.as_str()
+                .map(str::to_owned)
+                .or_else(|| l.get("type")?.as_str().map(str::to_owned))
+        }),
+        homepage: text("homepage"),
+        repository: json
+            .get("repository")
+            .and_then(|r| {
+                r.as_str()
+                    .map(str::to_owned)
+                    .or_else(|| r.get("url")?.as_str().map(str::to_owned))
+            })
+            .map(|url| {
+                url.trim_start_matches("git+")
+                    .trim_end_matches(".git")
+                    .to_owned()
+            }),
+        author: json.get("author").and_then(person),
+        maintainers: json
+            .get("maintainers")
+            .and_then(Value::as_array)
+            .map(|m| m.iter().filter_map(person).collect())
+            .unwrap_or_default(),
+        keywords: json
+            .get("keywords")
+            .and_then(Value::as_array)
+            .map(|k| {
+                k.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        deprecated: text("deprecated").filter(|d| !d.is_empty()),
+        dependencies: strings(json.get("dependencies")),
+        peer_dependencies: strings(json.get("peerDependencies")),
+        optional_dependencies: strings(json.get("optionalDependencies")),
+        node: json
+            .pointer("/engines/node")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        registry: registry.to_owned(),
+    })
+}
+
+/// The details of one version.
+pub fn version_details(
+    folder: &Path,
+    name: &str,
+    version: &str,
+) -> Result<NpmVersionDetails, Error> {
+    let config = config_for(folder);
+    let registry = config.registry_of(name);
+    let url = format!("{registry}{}/{}", encode(name), url_encode(version));
+    let json = get_json(&config, &url, "application/json")?;
+    parse_version_details(&json, &registry)
+        .ok_or_else(|| Error::new(ErrorCode::InvalidData).subject(name.to_owned()))
+}
+
+/// A known vulnerability of a package (the registry's advisories, as `npm audit`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NpmAdvisory {
+    pub title: String,
+    /// `low`, `moderate`, `high`, `critical`.
+    pub severity: String,
+    /// The semver range of the vulnerable versions (`<4.17.21`).
+    pub vulnerable_versions: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// Reads the answer of `-/npm/v1/security/advisories/bulk`.
+pub fn parse_advisories(json: &Value) -> BTreeMap<String, Vec<NpmAdvisory>> {
+    json.as_object()
+        .map(|o| {
+            o.iter()
+                .map(|(name, list)| {
+                    let advisories = list
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|v| {
+                                    Some(NpmAdvisory {
+                                        title: v.get("title")?.as_str()?.to_owned(),
+                                        severity: v.get("severity")?.as_str()?.to_owned(),
+                                        vulnerable_versions: v
+                                            .get("vulnerable_versions")?
+                                            .as_str()?
+                                            .to_owned(),
+                                        url: v
+                                            .get("url")
+                                            .and_then(Value::as_str)
+                                            .map(str::to_owned),
+                                    })
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    (name.clone(), advisories)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The advisories of the given packages and versions (`npm audit`'s bulk endpoint of the
+/// default registry); none when the registry has no such endpoint.
+pub fn advisories(
+    folder: &Path,
+    packages: &BTreeMap<String, Vec<String>>,
+) -> Result<BTreeMap<String, Vec<NpmAdvisory>>, Error> {
+    if packages.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let config = config_for(folder);
+    let registry = config
+        .registry
+        .clone()
+        .unwrap_or_else(|| DEFAULT_REGISTRY.to_owned());
+    let url = format!("{registry}-/npm/v1/security/advisories/bulk");
+    let host = url.split('/').nth(2).unwrap_or(&url).to_owned();
+    let mut request = client()?
+        .post(&url)
+        .header("Content-Type", "application/json")
+        .body(serde_json::to_vec(packages).map_err(|e| Error::new(ErrorCode::Internal).detail(e))?);
+    if let Some(token) = config.token_for(&url) {
+        request = request.bearer_auth(token);
+    }
+    let response = request.send().map_err(|e| {
+        Error::new(ErrorCode::Network)
+            .subject(host.clone())
+            .detail(e)
+    })?;
+    if !response.status().is_success() {
+        // A private registry without the endpoint: nothing known.
+        return Ok(BTreeMap::new());
+    }
+    let bytes = response
+        .bytes()
+        .map_err(|e| Error::new(ErrorCode::Network).subject(host).detail(e))?;
+    let json: Value =
+        serde_json::from_slice(&bytes).map_err(|e| Error::new(ErrorCode::InvalidData).detail(e))?;
+    Ok(parse_advisories(&json))
 }
 
 fn url_encode(text: &str) -> String {
@@ -433,6 +712,31 @@ mod tests {
             Some("^1.0.0")
         );
         assert!(package.deprecated.contains_key("1.0.0"));
+    }
+
+    #[test]
+    fn reads_versions_details_and_advisories() {
+        let details = parse_version_details(
+            &json!({ "name": "lodash", "version": "4.17.20", "license": "MIT",
+                     "author": { "name": "John-David Dalton" }, "maintainers": [{ "name": "jdalton" }],
+                     "repository": "git+https://github.com/lodash/lodash.git",
+                     "engines": { "node": ">=4" }, "deprecated": "" }),
+            DEFAULT_REGISTRY,
+        )
+        .unwrap();
+        assert_eq!(details.author.as_deref(), Some("John-David Dalton"));
+        assert_eq!(
+            details.repository.as_deref(),
+            Some("https://github.com/lodash/lodash")
+        );
+        assert_eq!(details.node.as_deref(), Some(">=4"));
+        assert_eq!(details.deprecated, None);
+        let advisories = parse_advisories(
+            &json!({ "lodash": [ { "id": 1, "title": "Prototype Pollution",
+            "severity": "high", "vulnerable_versions": "<4.17.21", "url": "https://github.com/advisories/GHSA-x" } ] }),
+        );
+        assert_eq!(advisories["lodash"][0].vulnerable_versions, "<4.17.21");
+        assert_eq!(advisories["lodash"][0].severity, "high");
     }
 
     #[test]

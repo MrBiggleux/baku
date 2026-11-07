@@ -20,7 +20,17 @@ import {
   ShieldAlert,
   TriangleAlert,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { useLocale, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { askConfirm } from '../../lib/confirm';
@@ -49,20 +59,25 @@ import {
   type UpdateKind,
 } from '../../lib/nuget/packages';
 import { debouncedSearch, newRequestId } from '../../lib/nuget/search';
+import {
+  DEPENDENCY_KINDS as NPM_KINDS,
+  type DependencyKind as NpmKind,
+} from '../../lib/npm/packages';
 import type {
   NugetAction,
   NugetDetails,
+  NugetOperation,
   NugetProject,
   NugetSearchResult,
 } from '../../lib/nuget/types';
 import {
-  nugetCall,
-  nugetContext,
   nugetErrorText,
   useNuget,
+  type PackageStore,
   type NugetTarget,
   type NugetView,
 } from '../../store/nuget';
+import { useNpmPackages } from '../../store/npmPackages';
 import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
 import { Select } from '../Select';
@@ -79,19 +94,34 @@ const projectName = (path: string) =>
     .pop()!
     .replace(/\.\w+proj$/, '');
 
+/** The store of the window shown (NuGet, or npm / pnpm / Yarn / Bun: store/npmPackages.ts). */
+const PackagesContext = createContext<PackageStore>(useNuget);
+
 export default function NuGetManager() {
-  const target = useNuget((s) => s.window);
+  return <PackageManager store={useNuget} />;
+}
+
+/** The same window for the npm packages of the workspace's package.json files. */
+export function NpmPackageManager() {
+  return <PackageManager store={useNpmPackages} />;
+}
+
+function PackageManager({ store: useStore }: { store: PackageStore }) {
+  const target = useStore((s) => s.window);
   // The last target stays shown during the closing animation.
   const [shown, setShown] = useState<NugetTarget | null>(target);
   if (target && target !== shown) setShown(target);
   if (!shown) return null;
-  // React tip: a new key (another tab, or "show in the manager" on another package) starts afresh.
+  // React tip: a new key (another tab, or "show in the manager" on another package) starts afresh;
+  // the context gives every part of the window its store.
   return (
-    <ManagerWindow
-      key={`${shown.tabId}\n${shown.packageId ?? ''}`}
-      target={shown}
-      open={!!target}
-    />
+    <PackagesContext.Provider value={useStore}>
+      <ManagerWindow
+        key={`${shown.tabId}\n${shown.packageId ?? ''}`}
+        target={shown}
+        open={!!target}
+      />
+    </PackagesContext.Provider>
   );
 }
 
@@ -123,6 +153,8 @@ const UPDATE_KINDS: UpdateKind[] = ['major', 'minor', 'patch'];
 
 function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean }) {
   const t = useT();
+  const useNuget = useContext(PackagesContext);
+  const npm = useNuget.getState().ecosystem === 'npm';
   const { tabId, view } = target;
   const workspace = useWorkspace((s) => s.tabs.find((tab) => tab.id === tabId)?.workspace);
   const state = useNuget((s) => s.tabs[tabId]) ?? useNuget.getState().of(tabId);
@@ -188,9 +220,9 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
     () =>
       debouncedSearch<NugetSearchResult>({
         delay: 300,
-        cancelRequest: (id) => void backend.nugetCancel(id).catch(() => {}),
+        cancelRequest: (id) => useNuget.getState().cancel(id),
       }),
-    [],
+    [useNuget],
   );
   useEffect(() => {
     return () => searcher.cancel();
@@ -203,9 +235,8 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
     searcher.search(
       key,
       (requestId) =>
-        nugetCall(
+        useNuget.getState().call(
           tabId,
-          workspace,
           'nuget/search',
           {
             root,
@@ -300,13 +331,14 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
   ];
   const evaluable = projects;
   const scopeOptions = [
-    { value: '', label: t('nuget.scope.solution') },
+    { value: '', label: t(npm ? 'npm.allProjects' : 'nuget.scope.solution') },
     '-' as const,
     ...evaluable.map((p) => ({
       value: relativeProject(root, p.path),
-      label: projectName(p.path),
-      hint:
-        p.style === 'packagesConfig'
+      label: p.name ?? projectName(p.path),
+      hint: npm
+        ? relativeProject(root, p.path)
+        : p.style === 'packagesConfig'
           ? 'packages.config'
           : p.style === 'central'
             ? 'CPM'
@@ -323,13 +355,22 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
         hint: s.hasCredentials ? t('nuget.sources.authenticated') : undefined,
       })),
   ];
-  const scopeName = target.project ? projectName(target.project) : (workspace?.name ?? '');
+  const searchLabel =
+    view !== 'browse'
+      ? t('nuget.search.filter')
+      : npm
+        ? t('npm.search')
+        : t('nuget.search.placeholder');
+  const scopeName = target.project
+    ? (projects.find((p) => relativeProject(root, p.path) === target.project)?.name ??
+      projectName(target.project))
+    : (workspace?.name ?? '');
 
   return (
     <Modal
       open={open}
       onClose={close}
-      title={t('nuget.title', { name: scopeName })}
+      title={t(npm ? 'npm.title' : 'nuget.title', { name: scopeName })}
       icon={<Package size={18} />}
       width={1120}
       resizable="nuget"
@@ -359,12 +400,8 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
             type="search"
             data-autofocus
             value={query}
-            placeholder={
-              view === 'browse' ? t('nuget.search.placeholder') : t('nuget.search.filter')
-            }
-            aria-label={
-              view === 'browse' ? t('nuget.search.placeholder') : t('nuget.search.filter')
-            }
+            placeholder={searchLabel}
+            aria-label={searchLabel}
             onChange={(e) => {
               setQuery(e.target.value);
               setPages(1);
@@ -380,7 +417,8 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
           />
           <span>{t('nuget.prerelease')}</span>
         </label>
-        {view === 'browse' && (
+        {/* npm searches the registry of the workspace's .npmrc (its scopes cannot search). */}
+        {view === 'browse' && !npm && (
           <Select
             value={source}
             aria-label={t('nuget.sources.label')}
@@ -443,7 +481,7 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
           }
         >
           <Download size={14} />
-          {t('nuget.restore.action')}
+          {t(npm ? 'npm.install' : 'nuget.restore.action')}
         </button>
       </div>
 
@@ -475,7 +513,13 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
         ))}
 
       {view !== 'browse' && (
-        <FilterChips filters={filters} counts={counts} shown={items.length} onChange={setFilters} />
+        <FilterChips
+          filters={filters}
+          counts={counts}
+          shown={items.length}
+          onChange={setFilters}
+          frameworks={!npm}
+        />
       )}
       <div className="nuget-body">
         <PackageList
@@ -526,7 +570,7 @@ function ManagerWindow({ target, open }: { target: NugetTarget; open: boolean })
         projects={projects}
         metadata={state.metadata}
       />
-      {state.sources && (
+      {state.sources && state.sources.configFiles.length > 0 && (
         <p className="nuget-footer faint">
           {t('nuget.configFiles', {
             files: state.sources.configFiles.map((f) => relativeProject(root, f)).join(' · '),
@@ -557,11 +601,14 @@ function FilterChips({
   counts,
   shown,
   onChange,
+  frameworks = true,
 }: {
   filters: RowFilters;
   counts: FilterCounts;
   shown: number;
   onChange: (filters: RowFilters) => void;
+  /** NuGet: the chip of the versions the target frameworks cannot use (none for npm). */
+  frameworks?: boolean;
 }) {
   const t = useT();
   const chip = (
@@ -635,7 +682,7 @@ function FilterChips({
       )}
       {chip('deprecated', t('nuget.filters.deprecated'))}
       {chip('prerelease', t('nuget.filters.prerelease'))}
-      {chip('latestIncompatible', t('nuget.filters.latestIncompatible'))}
+      {frameworks && chip('latestIncompatible', t('nuget.filters.latestIncompatible'))}
       <span className="grow" />
       <span className="faint">
         {t('nuget.filters.shown', { shown: String(shown), total: String(counts.total) })}
@@ -865,6 +912,8 @@ function PackageDetails({
 }) {
   const t = useT();
   const locale = useLocale();
+  const useNuget = useContext(PackagesContext);
+  const npm = useNuget.getState().ecosystem === 'npm';
   const key = id.toLowerCase();
   const meta = useNuget((s) => s.tabs[tabId]?.metadata[key]);
   const prerelease = useNuget((s) => s.prerelease);
@@ -902,30 +951,36 @@ function PackageDetails({
   // Versions of a package not installed (Browse): asked once.
   useEffect(() => {
     if (meta) return;
-    const context = nugetContext(tabId);
+    const context = useNuget.getState().context(tabId);
     if (!context) return;
     let cancelled = false;
-    nugetCall(tabId, context.workspace, 'nuget/metadata', {
-      root: context.root,
-      packages: [{ id, versions: [] }],
-    }).then(
-      (result) => {
-        if (cancelled) return;
-        const found = result.packages[0];
-        if (found)
-          useNuget.setState((s) => ({
-            tabs: {
-              ...s.tabs,
-              [tabId]: { ...s.tabs[tabId], metadata: { ...s.tabs[tabId]?.metadata, [key]: found } },
-            },
-          }));
-      },
-      () => {},
-    );
+    void useNuget
+      .getState()
+      .call(tabId, 'nuget/metadata', {
+        root: context.root,
+        packages: [{ id, versions: [] }],
+      })
+      .then(
+        (result) => {
+          if (cancelled) return;
+          const found = result.packages[0];
+          if (found)
+            useNuget.setState((s) => ({
+              tabs: {
+                ...s.tabs,
+                [tabId]: {
+                  ...s.tabs[tabId],
+                  metadata: { ...s.tabs[tabId]?.metadata, [key]: found },
+                },
+              },
+            }));
+        },
+        () => {},
+      );
     return () => {
       cancelled = true;
     };
-  }, [meta, tabId, id, key]);
+  }, [meta, tabId, id, key, useNuget]);
 
   const frameworks = useMemo(
     () => [
@@ -936,42 +991,50 @@ function PackageDetails({
     [projects, chosen],
   );
   // Details of the chosen version, a moment after the selection settles (arrow keys).
-  const cacheKey = `${key}@${current}|${frameworks.join(';')}`;
+  const cacheKey = `${npm ? 'npm:' : ''}${key}@${current}|${frameworks.join(';')}`;
   const cached = detailsCache.get(cacheKey);
   useEffect(() => {
     if (!current || detailsCache.has(cacheKey)) return;
-    const context = nugetContext(tabId);
+    const context = useNuget.getState().context(tabId);
     if (!context) return;
     let cancelled = false;
     let requestId = 0;
     const timer = setTimeout(() => {
       requestId = newRequestId();
-      nugetCall(
-        tabId,
-        context.workspace,
-        'nuget/details',
-        { root: context.root, id, version: current, targetFrameworks: frameworks },
-        requestId,
-      ).then(
-        (found) => {
-          detailsCache.set(cacheKey, found);
-          if (!cancelled) {
-            setDetails(found);
-            setDetailsError(null);
-          }
-        },
-        (error: unknown) => !cancelled && setDetailsError(nugetErrorText(error)),
-      );
+      void useNuget
+        .getState()
+        .call(
+          tabId,
+          'nuget/details',
+          { root: context.root, id, version: current, targetFrameworks: frameworks },
+          requestId,
+        )
+        .then(
+          (found) => {
+            detailsCache.set(cacheKey, found);
+            if (!cancelled) {
+              setDetails(found);
+              setDetailsError(null);
+            }
+          },
+          (error: unknown) => !cancelled && setDetailsError(nugetErrorText(error)),
+        );
     }, 150);
     return () => {
       cancelled = true;
       clearTimeout(timer);
-      if (requestId) void backend.nugetCancel(requestId).catch(() => {});
+      if (requestId) useNuget.getState().cancel(requestId);
     };
-  }, [tabId, id, current, frameworks, cacheKey]);
+  }, [tabId, id, current, frameworks, cacheKey, useNuget]);
 
+  // npm: the section of package.json a new package goes to (an update keeps its own).
+  const [installKind, setInstallKind] = useState<string>('dependencies');
+  const withKind = (operations: NugetOperation[]) =>
+    npm
+      ? operations.map((o) => (o.action === 'install' ? { ...o, kind: installKind } : o))
+      : operations;
   const run = async (action: NugetAction) => {
-    const operations = operationsFor(action, id, current, projects, chosen);
+    const operations = withKind(operationsFor(action, id, current, projects, chosen));
     if (!operations.length) return;
     if (action === 'uninstall') {
       const ok = await askConfirm({
@@ -1068,10 +1131,15 @@ function PackageDetails({
                   }
                 />
                 <span className="ellipsis" title={relativeProject(root, p.path)}>
-                  {projectName(p.path)}
+                  {p.name ?? projectName(p.path)}
                 </span>
-                <span className="faint mono">{p.targetFrameworks.join(', ')}</span>
+                <span className="faint mono">
+                  {npm ? (pkg?.range ?? '') : p.targetFrameworks.join(', ')}
+                </span>
                 <span className="grow" />
+                {npm && pkg?.kind && pkg.kind !== 'dependencies' && (
+                  <span className="nuget-chip">{t(`npm.kinds.${pkg.kind as NpmKind}`)}</span>
+                )}
                 {p.style !== 'packageReference' && (
                   <span className="nuget-chip">
                     {p.style === 'central' ? t('nuget.style.central') : 'packages.config'}
@@ -1085,6 +1153,17 @@ function PackageDetails({
         </fieldset>
       )}
 
+      {npm && installs > 0 && (
+        <div className="nuget-version">
+          <span className="field-label">{t('npm.installKind')}</span>
+          <Select
+            value={installKind}
+            aria-label={t('npm.installKind')}
+            options={NPM_KINDS.map((k) => ({ value: k, label: t(`npm.kinds.${k}`) }))}
+            onChange={setInstallKind}
+          />
+        </div>
+      )}
       <div className="nuget-actions">
         {implicitOnly ? (
           <span className="faint">{t('nuget.implicit')}</span>
@@ -1129,11 +1208,13 @@ function PackageDetails({
               key={c.targetFramework}
               className={`nuget-chip ${c.compatible === false ? 'bad' : c.compatible ? 'good' : ''}`}
               data-tip={
-                c.compatible === undefined
-                  ? t('nuget.compatUnknown')
-                  : c.compatible
-                    ? t('nuget.compatVia', { group: c.nearest ?? '' })
-                    : t('nuget.compatNone')
+                npm
+                  ? t('npm.engine')
+                  : c.compatible === undefined
+                    ? t('nuget.compatUnknown')
+                    : c.compatible
+                      ? t('nuget.compatVia', { group: c.nearest ?? '' })
+                      : t('nuget.compatNone')
               }
             >
               {c.targetFramework} {c.compatible === false ? '✕' : c.compatible ? '✓' : '?'}
@@ -1255,14 +1336,24 @@ function PackageDetails({
           </dl>
           <details className="nuget-deps" open={shown.dependencyGroups.length <= 3}>
             <summary>
-              {t('nuget.dependencies', { count: String(shown.dependencyGroups.length) })}
+              {npm
+                ? t('npm.dependencies', {
+                    count: String(
+                      shown.dependencyGroups.reduce((n, g) => n + g.dependencies.length, 0),
+                    ),
+                  })
+                : t('nuget.dependencies', { count: String(shown.dependencyGroups.length) })}
             </summary>
             {shown.dependencyGroups.length === 0 ? (
               <p className="faint">{t('nuget.noDependencies')}</p>
             ) : (
               shown.dependencyGroups.map((g) => (
                 <div key={g.targetFramework} className="nuget-dep-group">
-                  <span className="mono strong">{g.targetFramework}</span>
+                  <span className="mono strong">
+                    {npm && (NPM_KINDS as string[]).includes(g.targetFramework)
+                      ? t(`npm.kinds.${g.targetFramework as NpmKind}`)
+                      : g.targetFramework}
+                  </span>
                   {g.dependencies.length === 0 ? (
                     <span className="faint">{t('nuget.noDependencies')}</span>
                   ) : (

@@ -379,6 +379,8 @@ export function angularJsHarness(options: {
   scripts: string[];
   /** The web project's folder (its templates' base), relative to the workspace root. */
   base: string;
+  /** The site's style sheets (CSS, or the CSS compiled from Sass / Less), relative to the root. */
+  styles?: string[];
 }): HarnessFile[] {
   const folder = '.baku/preview/angularjs';
   const { component } = options;
@@ -404,8 +406,11 @@ angular.module(${JSON.stringify(component.module)}).controller('BakuPreviewContr
 }]);
 </script>`,
   ].join('\n');
+  const links = (options.styles ?? [])
+    .map((s) => `\n<link rel="stylesheet" href="/${s}" />`)
+    .join('');
   const html = PAGE('Baku preview', body, scripts)
-    .replace('<head>', `<head>\n<base href="/${options.base ? `${options.base}/` : ''}" />`)
+    .replace('<head>', `<head>\n<base href="/${options.base ? `${options.base}/` : ''}" />${links}`)
     .replace('<body>', `<body ng-app=${JSON.stringify(component.module)}>`);
   return [
     { path: `${folder}/index.html`, text: html },

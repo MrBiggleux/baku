@@ -87,6 +87,8 @@ export const LANGUAGES: readonly LanguageDef[] = [
   { id: 'css', name: 'CSS', scope: 'source.css', family: 'c', extensions: ['css'] },
   { id: 'scss', name: 'SCSS', scope: 'source.css.scss', family: 'c', extensions: ['scss'] },
   { id: 'less', name: 'Less', scope: 'source.css.less', family: 'c', extensions: ['less'] },
+  // Sass's indented syntax: highlighted, no language server (the CSS server reads SCSS and Less).
+  { id: 'sass', name: 'Sass', scope: 'source.sass', family: 'c', extensions: ['sass'] },
   { id: 'json', name: 'JSON', scope: 'source.json', family: 'json', extensions: ['json'] },
   {
     // JSON with comments: what tsconfig, VS Code and .NET configuration files accept.

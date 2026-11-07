@@ -30,6 +30,7 @@ import {
   Package,
   Bug,
   Database,
+  Palette,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
@@ -50,7 +51,7 @@ import { useUpdates } from '../store/updates';
 import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
 import { useEditors } from '../store/editors';
-import { useNpm } from '../store/npm';
+import { useNpmPackages } from '../store/npmPackages';
 import { useWorkspace } from '../store/workspace';
 import type { BuildAction } from './types';
 import { backend } from './backend';
@@ -330,6 +331,34 @@ export function registerShellCommands(): () => void {
       run: () => useLayout.getState().show('preview'),
     },
     {
+      id: 'styles.compileAll',
+      label: (t) => t('styles.compileAll'),
+      group: (t) => t('styles.group'),
+      icon: icon(Palette),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { compileAll } = await import('../store/styleCompile');
+        await compileAll(useWorkspace.getState().activeId);
+      },
+    },
+    {
+      id: 'styles.add',
+      label: (t) => t('styles.addCommand'),
+      group: (t) => t('styles.group'),
+      icon: icon(Palette),
+      enabled: () => {
+        const { activeId } = useWorkspace.getState();
+        return /\.(scss|sass|less)$/i.test(useEditors.getState().tabs[activeId]?.active ?? '');
+      },
+      run: async () => {
+        const { activeId } = useWorkspace.getState();
+        const active = useEditors.getState().tabs[activeId]?.active;
+        if (!active) return;
+        const { addToCompilation } = await import('../store/styleCompile');
+        await addToCompilation(activeId, active);
+      },
+    },
+    {
       id: 'npm.manage',
       label: (t) => t('npm.command'),
       group: (t) => t('npm.group'),
@@ -338,9 +367,11 @@ export function registerShellCommands(): () => void {
       run: () => {
         const { activeId } = useWorkspace.getState();
         const active = useEditors.getState().tabs[activeId]?.active ?? undefined;
-        void useNpm
-          .getState()
-          .open(activeId, active?.endsWith('package.json') ? active : undefined);
+        useNpmPackages.getState().open({
+          tabId: activeId,
+          view: 'installed',
+          project: active?.endsWith('package.json') ? active : undefined,
+        });
       },
     },
     {

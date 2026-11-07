@@ -95,7 +95,9 @@ export const explorer: Messages['explorer'] = {
     location: 'U {folder}',
     root: 'korenu radnog prostora',
     namespace: 'Imenski prostor: {namespace}',
-    angularFolder: 'Pravi fasciklu {folder} sa fajlovima .ts, .html i .scss.',
+    angularFolder: 'Pravi fasciklu {folder} sa fajlovima .ts, .html i .{style}.',
+    reactFolder: 'Pravi fasciklu {folder} sa .tsx komponentom, njenim CSS modulom i testom.',
+    style: 'Stilski list',
     sketchFolder: 'Pravi fasciklu {folder} sa {folder}.ino i sketch.yaml.',
     create: 'Napravi',
     templates: {

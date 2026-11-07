@@ -74,6 +74,8 @@ import './outline';
 import './scratch';
 // AngularJS (1.x) navigation in templates and scripts (editor/angularjs.ts).
 import './angularjs';
+// Sass and Less imports: Go to definition on @use / @forward / @import (editor/styles.ts).
+import './styles';
 // React snippets in .tsx / .jsx (editor/reactSnippets.ts).
 import './reactSnippets';
 // Markdown: lists, tables, pasted images, link completion, diagnostics (issue #74).
@@ -302,6 +304,9 @@ export async function saveDocument(
   useEditors.getState().setDirty(tabId, path, dirty);
   documentSaved(entry.model);
   formatChanged(entry);
+  // Sass and Less sheets listed in a compilerconfig.json (Web Compiler): compiled on save.
+  if (/\.(scss|sass|less)$|(^|\/)compilerconfig\.json$/i.test(path))
+    void import('../store/styleCompile').then((m) => m.compileOnSave(tabId, root, path));
 }
 
 // ── Indentation, line ends and encoding (issue #63) ────────────────────────────────────────

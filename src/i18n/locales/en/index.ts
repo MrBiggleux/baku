@@ -35,6 +35,7 @@ import { retarget } from './retarget';
 import { scratch } from './scratch';
 import { search } from './search';
 import { stack } from './stack';
+import { styles } from './styles';
 import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
@@ -80,6 +81,7 @@ export const en: Messages = {
   scratch,
   search,
   stack,
+  styles,
   settings,
   shell,
   tasks,

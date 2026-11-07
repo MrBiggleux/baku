@@ -19,6 +19,7 @@ import { sr as aspire } from './aspire';
 import { sr as scratch } from './scratch';
 import { sr as stack } from './stack';
 import { sr as npm } from './npm';
+import { sr as styles } from './styles';
 import { sr as legacy } from './legacy';
 import { sr as preview } from './preview';
 import { sr as prerequisites } from './prerequisites';
@@ -207,7 +208,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Novi fajl…**: ime i šablon: C# klasa, interfejs, record, enumeracija ili struktura (imenski prostor projekta i fascikle, na nivou fajla od C# 10), Razor prikaz, TypeScript fajl, samostalna Angular komponenta (njena fascikla sa `.ts`, `.html` i `.scss`), JSON, Markdown ili prazan fajl. Otvara se u editoru.',
+            '**Novi fajl…**: ime i šablon: C# klasa, interfejs, record, enumeracija ili struktura (imenski prostor projekta i fascikle, na nivou fajla od C# 10), Razor prikaz, TypeScript fajl, samostalna Angular komponenta (njena fascikla sa `.ts`, `.html` i stilskim listom iz angular.json: CSS, SCSS, Sass ili Less, [Sass i Less](#styles)), JSON, Markdown ili prazan fajl. Otvara se u editoru.',
             '**Nova fascikla**, zatim otkucajte njeno ime.',
             '**Preimenuj** ({key:renameFile}) na licu mesta: **Enter** potvrđuje, **Escape** otkazuje; ime koje sistem odbija ili koje je zauzeto je označeno. Preimenovanje C# fajla još ne preimenuje njegovu klasu.',
             '**Obriši** ({key:deleteFile}) premešta u sistemsku kantu za otpatke, posle potvrde. Ako nije dostupna, Baku nudi trajno brisanje, uz drugo upozorenje.',
@@ -446,7 +447,7 @@ export const sr: HelpContent = {
             '**Sačuvaj**: {key:save}; tačka na kartici označava izmenjen fajl.',
             '**Zatvori** karticu: {key:closeTab}, krstić ili srednji klik; Baku traži potvrdu za izmenjen fajl.',
             '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve, kopiraj putanju.',
-            'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, JSON, XML (projekti), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http i .env fajlovi; jezik fajla se menja iz statusne trake ([grupe editora](#groups)).',
+            'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, Sass, Less, JSON, XML (projekti), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http i .env fajlovi; jezik fajla se menja iz statusne trake ([grupe editora](#groups)).',
             'Veoma veliki fajl se otvara samo za čitanje, bez isticanja, da bi ostao brz.',
           ],
         },
@@ -1168,6 +1169,7 @@ export const sr: HelpContent = {
     scratch,
     stack,
     npm,
+    styles,
     legacy,
     preview,
     prerequisites,

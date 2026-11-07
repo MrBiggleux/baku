@@ -97,7 +97,9 @@ export const explorer = {
     location: 'Dans {folder}',
     root: 'la racine de l’espace de travail',
     namespace: 'Espace de noms : {namespace}',
-    angularFolder: 'Crée le dossier {folder} avec les fichiers .ts, .html et .scss.',
+    angularFolder: 'Crée le dossier {folder} avec les fichiers .ts, .html et .{style}.',
+    reactFolder: 'Crée le dossier {folder} avec le composant .tsx, son module CSS et son test.',
+    style: 'Feuille de style',
     sketchFolder: 'Crée le dossier {folder} avec {folder}.ino et sketch.yaml.',
     create: 'Créer',
     templates: {

@@ -32,6 +32,7 @@ export const GRAMMARS: Record<string, Loader> = {
   'source.css': () => import('tm-grammars/grammars/css.json'),
   'source.css.scss': () => import('tm-grammars/grammars/scss.json'),
   'source.css.less': () => import('tm-grammars/grammars/less.json'),
+  'source.sass': () => import('tm-grammars/grammars/sass.json'),
   'source.json': () => import('tm-grammars/grammars/json.json'),
   'source.json.comments': () => import('tm-grammars/grammars/jsonc.json'),
   'text.xml': () => import('tm-grammars/grammars/xml.json'),

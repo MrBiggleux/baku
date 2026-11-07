@@ -287,41 +287,86 @@ pub async fn prerequisites_check() -> Result<Vec<baku_core::prerequisites::Probe
         .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))
 }
 
-/// npm package manager: a search of the folder's registry (`.npmrc`).
+fn npm_blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, baku_core::Error> + Send + 'static,
+) -> tauri::async_runtime::JoinHandle<Result<T, baku_core::Error>> {
+    tauri::async_runtime::spawn_blocking(f)
+}
+
+fn joined<T>(
+    result: Result<Result<T, baku_core::Error>, tauri::Error>,
+) -> Result<T, baku_core::Error> {
+    result.map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// npm packages: a search of the folder's registry (`.npmrc`), `size` results from `from`.
 #[tauri::command]
 pub async fn npm_search(
     folder: String,
     query: String,
+    size: Option<usize>,
+    from: Option<usize>,
 ) -> Result<Vec<baku_core::npm::NpmSearchHit>, baku_core::Error> {
-    tauri::async_runtime::spawn_blocking(move || {
-        baku_core::npm::search(std::path::Path::new(&folder), &query, 40)
-    })
-    .await
-    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+    joined(
+        npm_blocking(move || {
+            baku_core::npm::search_from(
+                std::path::Path::new(&folder),
+                &query,
+                size.unwrap_or(30),
+                from.unwrap_or(0),
+            )
+        })
+        .await,
+    )
 }
 
-/// npm package manager: a package's versions and details.
+/// npm packages: the registries and `.npmrc` files of a folder (tokens never answered).
 #[tauri::command]
-pub async fn npm_package(
-    folder: String,
-    name: String,
-) -> Result<baku_core::npm::NpmPackage, baku_core::Error> {
-    tauri::async_runtime::spawn_blocking(move || {
-        baku_core::npm::package(std::path::Path::new(&folder), &name)
-    })
-    .await
-    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+pub async fn npm_sources(folder: String) -> Result<baku_core::npm::NpmSources, baku_core::Error> {
+    joined(npm_blocking(move || Ok(baku_core::npm::sources(std::path::Path::new(&folder)))).await)
 }
 
-/// npm package manager: the `latest` version of each package (the Updates tab).
+/// npm packages: versions, dist-tags and deprecations of each package.
 #[tauri::command]
-pub async fn npm_latest(
+pub async fn npm_metadata(
     folder: String,
     names: Vec<String>,
-) -> Result<std::collections::BTreeMap<String, String>, baku_core::Error> {
-    tauri::async_runtime::spawn_blocking(move || {
-        baku_core::npm::latest(std::path::Path::new(&folder), &names)
-    })
-    .await
-    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))
+) -> Result<Vec<baku_core::npm::NpmVersions>, baku_core::Error> {
+    joined(
+        npm_blocking(move || {
+            Ok(baku_core::npm::metadata(
+                std::path::Path::new(&folder),
+                &names,
+            ))
+        })
+        .await,
+    )
+}
+
+/// npm packages: the details of one version.
+#[tauri::command]
+pub async fn npm_version(
+    folder: String,
+    name: String,
+    version: String,
+) -> Result<baku_core::npm::NpmVersionDetails, baku_core::Error> {
+    joined(
+        npm_blocking(move || {
+            baku_core::npm::version_details(std::path::Path::new(&folder), &name, &version)
+        })
+        .await,
+    )
+}
+
+/// npm packages: known vulnerabilities of the given versions (as `npm audit`).
+#[tauri::command]
+pub async fn npm_advisories(
+    folder: String,
+    packages: std::collections::BTreeMap<String, Vec<String>>,
+) -> Result<std::collections::BTreeMap<String, Vec<baku_core::npm::NpmAdvisory>>, baku_core::Error>
+{
+    joined(
+        npm_blocking(move || baku_core::npm::advisories(std::path::Path::new(&folder), &packages))
+            .await,
+    )
 }

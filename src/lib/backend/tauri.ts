@@ -12,8 +12,11 @@ import type {
   ProbeResult,
 } from '../ef/types';
 import type {
-  NpmPackage,
+  NpmAdvisory,
   NpmSearchHit,
+  NpmSources,
+  NpmVersionDetails,
+  NpmVersions,
   PrerequisiteProbe,
   ScratchEvent,
   ScratchInfo,
@@ -157,9 +160,14 @@ export const tauriBackend: Backend = {
   historyList: (root, path) => invoke<HistoryEntry[]>('history_list', { root, path }),
   historyRead: (root, path, id) => invoke<string>('history_read', { root, path, id }),
   prerequisites: () => invoke<PrerequisiteProbe[]>('prerequisites_check'),
-  npmSearch: (folder, query) => invoke<NpmSearchHit[]>('npm_search', { folder, query }),
-  npmPackage: (folder, name) => invoke<NpmPackage>('npm_package', { folder, name }),
-  npmLatest: (folder, names) => invoke<Record<string, string>>('npm_latest', { folder, names }),
+  npmSearch: (folder, query, size, from) =>
+    invoke<NpmSearchHit[]>('npm_search', { folder, query, size, from }),
+  npmSources: (folder) => invoke<NpmSources>('npm_sources', { folder }),
+  npmMetadata: (folder, names) => invoke<NpmVersions[]>('npm_metadata', { folder, names }),
+  npmVersion: (folder, name, version) =>
+    invoke<NpmVersionDetails>('npm_version', { folder, name, version }),
+  npmAdvisories: (folder, packages) =>
+    invoke<Record<string, NpmAdvisory[]>>('npm_advisories', { folder, packages }),
   scratchStart: (id, spec) => invoke<ScratchInfo>('scratch_start', { id, spec }),
   scratchRequest: <T>(id: string, method: string, params: Record<string, unknown>) =>
     invoke<T>('scratch_request', { id, method, params }),

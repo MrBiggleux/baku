@@ -163,10 +163,14 @@ describe('TextMate grammars', () => {
     // MIT, or the permissive notice of the TextMate bundles (YAML, TOML), which tm-grammars
     // leaves unspecified.
     const textMateBundles = new Set(['source.yaml', 'source.toml']);
+    // MIT twice (TheRealSyler/vscode-sass-indented, from atom/language-sass): tm-grammars'
+    // NOTICE holds both MIT texts, which its SPDX detection reports as NOASSERTION.
+    const mitTwice = new Set(['source.sass']);
     for (const scope of Object.keys(GRAMMARS)) {
       const grammar = meta.get(scope);
       expect(grammar, scope).toBeDefined();
       if (textMateBundles.has(scope)) expect(grammar?.source).toMatch(/github\.com\/textmate\//);
+      else if (mitTwice.has(scope)) expect(grammar?.source).toMatch(/TheRealSyler\/vscode-sass/);
       else expect(grammar?.license, scope).toBe('MIT');
     }
   });

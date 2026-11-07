@@ -34,6 +34,8 @@ export const HELP_TOPICS = [
   'outline',
   // HTML, CSS, JSON, formatters and exclusions (issue #72, languages.ts).
   'languages',
+  // Sass and Less: imports, Angular's component style, Web Compiler (styles.ts).
+  'styles',
   'diagrams',
   // Live component preview, React templates and snippets (preview.ts).
   'preview',
@@ -110,6 +112,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   decompiled: 'use',
   outline: 'use',
   languages: 'use',
+  styles: 'use',
   diagrams: 'use',
   preview: 'use',
   patterns: 'use',

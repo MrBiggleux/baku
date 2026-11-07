@@ -10,8 +10,11 @@ import type {
   ProbeResult,
 } from '../ef/types';
 import type {
-  NpmPackage,
+  NpmAdvisory,
   NpmSearchHit,
+  NpmSources,
+  NpmVersionDetails,
+  NpmVersions,
   PrerequisiteProbe,
   ScratchEvent,
   ScratchInfo,
@@ -240,12 +243,19 @@ export interface Backend {
   /** Versions of a file, the most recent first. */
   historyList(root: string, path: string): Promise<HistoryEntry[]>;
   historyRead(root: string, path: string, id: string): Promise<string>;
-  /** npm package manager: a search of the registry of a folder (its `.npmrc`). */
-  npmSearch(folder: string, query: string): Promise<NpmSearchHit[]>;
-  /** npm package manager: a package's versions and the details of its latest version. */
-  npmPackage(folder: string, name: string): Promise<NpmPackage>;
-  /** npm package manager: the `latest` version of each package (missing ones left out). */
-  npmLatest(folder: string, names: string[]): Promise<Record<string, string>>;
+  /** npm packages: a search of the registry of a folder (its `.npmrc`), from a result. */
+  npmSearch(folder: string, query: string, size?: number, from?: number): Promise<NpmSearchHit[]>;
+  /** npm packages: the registries and `.npmrc` files of a folder. */
+  npmSources(folder: string): Promise<NpmSources>;
+  /** npm packages: versions, dist-tags and deprecations of each package. */
+  npmMetadata(folder: string, names: string[]): Promise<NpmVersions[]>;
+  /** npm packages: the details of one version. */
+  npmVersion(folder: string, name: string, version: string): Promise<NpmVersionDetails>;
+  /** npm packages: known vulnerabilities of versions (`npm audit`'s advisories), by package. */
+  npmAdvisories(
+    folder: string,
+    packages: Record<string, string[]>,
+  ): Promise<Record<string, NpmAdvisory[]>>;
   /** The tools Baku and the projects need, found or not (Settings › Prerequisites). */
   prerequisites(): Promise<PrerequisiteProbe[]>;
   /** C# scratches and the SQL console: starts a kernel (replacing the one of this id). */
