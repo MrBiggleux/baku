@@ -15,6 +15,7 @@ import {
   type DeclaredTemplate,
   type T4Error,
 } from '../lib/t4';
+import { reportT4Errors } from '../lib/t4Errors';
 import { joinPath } from '../lib/tasks';
 import { useDotnet } from './dotnet';
 import { useOutput } from './output';
@@ -111,7 +112,7 @@ export async function transform(
         resolve(false);
       });
   });
-  void import('../editor/t4').then((m) => m.showTransformErrors(tabId, path, errors));
+  reportT4Errors(tabId, path, errors);
   return { ok, errors };
 }
 

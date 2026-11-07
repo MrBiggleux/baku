@@ -109,16 +109,21 @@ pub fn linked_projects(root: &Path, manifests: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 /// The arguments of clangd: background index, clang-tidy's checks of the project's
-/// `.clang-tidy`, no header inserted on completion, and the compile commands when found.
+/// `.clang-tidy`, no header inserted on completion, and the compile commands when found
+/// (precompiled headers on disk: clangd's default, the smallest footprint).
 pub fn clangd_args(compile_commands: Option<&Path>) -> Vec<String> {
     let mut args = vec![
         "--background-index".into(),
         "--clang-tidy".into(),
         "--header-insertion=never".into(),
         "--completion-style=detailed".into(),
-        "--pch-storage=memory".into(),
         "--log=error".into(),
     ];
+    // Low footprint: precompiled headers stay on disk (clangd's default), and glibc gives the
+    // memory of closed files back to the system.
+    if cfg!(target_os = "linux") {
+        args.push("--malloc-trim".into());
+    }
     if let Some(dir) = compile_commands {
         args.push(format!("--compile-commands-dir={}", dir.display()));
     }

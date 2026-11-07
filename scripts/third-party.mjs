@@ -40,10 +40,14 @@ function licenseOf(pkg, dir) {
   return 'UNKNOWN';
 }
 
+/** Dependencies replaced at build time, never shipped (vite.config.ts aliases: Mermaid's ELK). */
+const NOT_SHIPPED = new Set(['elkjs']);
+
 /** Production packages: package.json's dependencies, then theirs (nearest node_modules first). */
 function npmPackages() {
   const found = new Map();
   const visit = (name, from) => {
+    if (NOT_SHIPPED.has(name)) return;
     let dir = from;
     for (;;) {
       const candidate = join(dir, 'node_modules', name, 'package.json');

@@ -101,7 +101,19 @@ for (const [chunk, code] of chunks)
     console.error(`check-bundle: "${chunk}" holds a Monaco language table (lazy chunk expected).`);
     problems++;
   }
+// Start-up budget (performance audit 2026-11-07): the JavaScript the entry chunk loads
+// statically. 1.53 MB then (2.21 MB before the audit: the terminal, the Markdown preview,
+// Mermaid's core and two unused languages had slipped into it); a feature that grows it past
+// the budget belongs in a lazy chunk.
+const STARTUP_BUDGET = 1_700_000;
+const startupBytes = [...startup].reduce((n, chunk) => n + Buffer.byteLength(chunks.get(chunk)), 0);
+if (startupBytes > STARTUP_BUDGET) {
+  console.error(
+    `check-bundle: start-up loads ${(startupBytes / 1e6).toFixed(2)} MB of JavaScript (budget ${(STARTUP_BUDGET / 1e6).toFixed(2)} MB): ${[...startup].join(', ')}`,
+  );
+  problems++;
+}
 if (problems) process.exit(1);
 console.log(
-  'check-bundle: engine split is correct, the editor, the Markdown preview and Mermaid are out of the start-up path, TextMate only in its worker',
+  `check-bundle: engine split is correct, the editor, the Markdown preview and Mermaid are out of the start-up path, TextMate only in its worker; start-up ${(startupBytes / 1e6).toFixed(2)} MB of ${(STARTUP_BUDGET / 1e6).toFixed(2)} MB`,
 );

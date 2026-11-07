@@ -26,15 +26,21 @@ export type MessageKey = Paths<typeof fr>;
 export type { Params } from './engine';
 export { LANGUAGES, systemLanguage, type Language } from './languages';
 
-export const { translate, t, useT, useLocale, currentLocale, languageInfo } = createI18n({
-  reference: fr,
-  languages: LANGUAGES,
-  getLanguage: () => useSettings.getState().language,
-  // React tip: a narrow selector (one field): the component only re-renders when the language
-  // changes, not on every other setting.
-  useLanguage: () => useSettings((s) => s.language),
-});
+export const { translate, t, useT, useLocale, currentLocale, languageInfo, loadLanguage } =
+  createI18n({
+    reference: fr,
+    languages: LANGUAGES,
+    getLanguage: () => useSettings.getState().language,
+    // React tip: a narrow selector (one field): the component only re-renders when the language
+    // changes, not on every other setting.
+    useLanguage: () => useSettings((s) => s.language),
+  });
 
 export type Translate = typeof t;
+
+// Another language picked in the settings: its texts loaded (the components re-render then).
+useSettings.subscribe((state, previous) => {
+  if (state.language !== previous.language) void loadLanguage(state.language);
+});
 
 export { describeError, isEngineError, type EngineError } from './errors';

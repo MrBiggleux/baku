@@ -22,6 +22,12 @@ const host = process.env.TAURI_DEV_HOST;
 const ENGINE_DEPENDENCIES =
   /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts|globs\.ts)|i18n[\\/]errors\.ts)/;
 
+// Modules shared by lazy views that import a lazy library (xterm.js, markdown-it, Mermaid): out
+// of the "app" chunk, which takes the dependencies of what it captures, else the terminal, the
+// Markdown preview and Mermaid's core were loaded at start-up (performance audit 2026-11-07).
+const LAZY_LIBRARY_USERS =
+  /[\\/]src[\\/](components[\\/]terminal[\\/](sessions|xtermTheme)|markdown[\\/](render|rules|diagramTheme|mermaid\w*)|plugins[\\/]ui[\\/]markdownHtml)\.ts/;
+
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in
  * node_modules, nested copies included), `/` separators.
@@ -150,7 +156,10 @@ export default defineConfig({
             },
             {
               name: 'app',
-              test: (id: string) => /[\\/]src[\\/]/.test(id) && !ENGINE_DEPENDENCIES.test(id),
+              test: (id: string) =>
+                /[\\/]src[\\/]/.test(id) &&
+                !ENGINE_DEPENDENCIES.test(id) &&
+                !LAZY_LIBRARY_USERS.test(id),
               minShareCount: 2,
               priority: 1,
             },
@@ -161,6 +170,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs', 'packages/*/src/**/*.test.ts'],
+    setupFiles: ['src/test-setup.ts'],
     // Palettes read by lib/themes.test.ts (contrast) and token colours of the Markdown preview
     // (markdown/markdown.test.ts); other styles are ignored.
     css: { include: /(themes|markdown)\.css/ },

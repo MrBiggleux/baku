@@ -12,6 +12,7 @@ import {
   type T4Directive,
   type T4Error,
 } from '../lib/t4';
+import { onT4Errors } from '../lib/t4Errors';
 import { monaco } from './monaco';
 
 const LANGUAGE = 't4';
@@ -204,8 +205,8 @@ monaco.editor.onDidCreateModel(watch);
 monaco.editor.onDidChangeModelLanguage(({ model }) => watch(model));
 monaco.editor.getModels().forEach(watch);
 
-/** The errors of the last transformation of a template (none: cleared). */
-export function showTransformErrors(tabId: string, path: string, errors: readonly T4Error[]) {
+/** The errors of the last transformation of a template (none: cleared), as markers. */
+function showTransformErrors(tabId: string, path: string, errors: readonly T4Error[]) {
   const model = monaco.editor.getModel(
     monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` }),
   );
@@ -225,3 +226,4 @@ export function showTransformErrors(tabId: string, path: string, errors: readonl
     })),
   );
 }
+onT4Errors(showTransformErrors);
