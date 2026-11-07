@@ -58,12 +58,13 @@ export const wf3: Messages['wf3'] = {
     bind: 'binding',
     handler: 'handler',
     'code-condition': 'condition (code)',
+    'rule-set': 'rule set',
     'rule-condition': 'condition (rule)',
     type: 'type',
   },
   chaining: {
     none: 'no chaining',
-    sequential: 'sequential chaining',
+    'update-only': 'chaining on explicit updates',
     full: 'full chaining',
   },
   rule: {

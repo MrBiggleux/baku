@@ -1053,6 +1053,23 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   `crates/baku-core/tests/netfx_wf3.rs` compile-checks the corpus `examples/wf3` for real
   (ignored by default); results and the CoreWF 6.0.3 check in
   [spikes/corewf.md](spikes/corewf.md).
+- **WF3 reader** (`dotnet/Baku.Wf3`, ADR 0020 W2–W4, WF-M1; published by
+  `scripts/dotnet-build.mjs` into `resources/dotnet/wf3/`, next to the EF probe): net8.0 with
+  `RollForward=Major`, run as `dotnet Baku.Wf3.dll read --project <file> --output <file>` (exit
+  0 once the file is written, problems inside; 2 for bad arguments; `--format-version` prints
+  1). Unlike the EF probe it never loads nor runs the user's code (W3), so it works on every OS:
+  the project XML is read as written (`Compile`, `.xoml` / `.rules` items of any type,
+  `HintPath`s, `ProjectReference`s followed transitively for their sources), C# is parsed by
+  Roslyn without compiling (`Microsoft.CodeAnalysis.CSharp`, syntax only, types matched by
+  name), referenced assemblies by `System.Reflection.Metadata`. Readers: `CodeReader` (the
+  designer's `InitializeComponent`: `new` activities, properties, handlers, code and rule
+  conditions, `ActivityBind`s, parameter bindings, `Activities.Add`), `XomlReader` (elements,
+  attributes, `{ActivityBind}`, property elements, line information), `RulesReader` with
+  `CodeDomPrinter` (CodeDOM → C#, unknown nodes as `/* unsupported: … */`); `Analysis` adds
+  the findings (W8), the complexity and the recommended target (W1), each rule documented in
+  its code. Shape: `Model.cs` ↔ `wf3/model.rs` ↔ `lib/wf3/types.ts`; tests in
+  `dotnet/Baku.Wf3.Tests` (the corpus, the printer, an assembly-only custom activity compiled
+  by Roslyn in the test, the JSON shape).
 - **Visual Studio's MSBuild** (issue #69): the .NET SDK's MSBuild sets `VSToolsPath` to its own
   folder, where Visual Studio's targets do not exist, so `dotnet build` fails with `MSB4019`
   on legacy projects. On Windows, `dotnet/netfx/msbuild.rs` finds `MSBuild.exe` with

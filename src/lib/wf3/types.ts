@@ -125,9 +125,10 @@ export interface Wf3Property {
   /**
    * `literal`; `bind` (`ActivityBind`: `value` is `Name.Path`); `handler` (an event handler
    * method of the class); `code-condition` (a method); `rule-condition` (a condition of the
-   * `.rules` file, by name); `type` (a type, e.g. `InterfaceType`).
+   * `.rules` file, by name); `rule-set` (a rule set of
+   * the `.rules` file, by name, for a `Policy`); `type` (a type, e.g. `InterfaceType`).
    */
-  kind: 'literal' | 'bind' | 'handler' | 'code-condition' | 'rule-condition' | 'type';
+  kind: 'literal' | 'bind' | 'handler' | 'code-condition' | 'rule-condition' | 'rule-set' | 'type';
 }
 
 export interface Wf3Location {
@@ -147,7 +148,8 @@ export interface Wf3Field {
 
 export interface Wf3RuleSet {
   name: string;
-  chaining: 'none' | 'sequential' | 'full';
+  /** `ChainingBehavior` of WF3: `None`, `UpdateOnly` (explicit `Update` actions), `Full`. */
+  chaining: 'none' | 'update-only' | 'full';
   rules: Wf3Rule[];
 }
 
@@ -159,7 +161,7 @@ export interface Wf3Rule {
   reevaluation: 'always' | 'never';
   /** The condition printed as C# (`this.Order.Total > 1000m`). */
   condition: string;
-  /** Statements printed as C#. */
+  /** Statements printed as C#, each ending with `;`. */
   then: string[];
   else: string[];
 }

@@ -74,12 +74,13 @@ export const wf3: Messages['wf3'] = {
     bind: 'vezivanje',
     handler: 'rukovalac',
     'code-condition': 'uslov (kod)',
+    'rule-set': 'skup pravila',
     'rule-condition': 'uslov (pravilo)',
     type: 'tip',
   },
   chaining: {
     none: 'bez ulančavanja',
-    sequential: 'sekvencijalno ulančavanje',
+    'update-only': 'ulančavanje na eksplicitna ažuriranja',
     full: 'potpuno ulančavanje',
   },
   rule: {

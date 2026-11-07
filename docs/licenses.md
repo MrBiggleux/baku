@@ -132,6 +132,21 @@ read from the nuspecs on nuget.org (2026-11-02).
 | System.Security.Cryptography.Pkcs 8.0.1, System.Security.Cryptography.ProtectedData 8.0.0    | Package signatures, encrypted passwords of `nuget.config` (Windows) | MIT                                        | ✅     | Dependencies of NuGet.Packaging / NuGet.Configuration                                          |
 | `trustedroots/codesignctl.pem`, `timestampctl.pem` of the .NET SDK that builds Baku          | Root certificates to verify signed packages on Linux and macOS      | MIT (dotnet/sdk)                           | ✅     | Copied from the SDK at build time (`dotnet/NuGetPlugin.targets`), as `dotnet` itself uses them |
 
+### WF3 reader (ADR 0020, `dotnet/Baku.Wf3`)
+
+Pinned in `dotnet/Directory.Packages.props`, published with `Baku.Wf3` into its `wf3/` folder
+(`scripts/dotnet-build.mjs`). Versions and licences read from the nuspecs on nuget.org
+(2026-11-07); the rows list what the published folder holds. Roslyn's other netstandard2.0
+dependencies (System.Memory, System.Buffers, System.Text.Encoding.CodePages…) are part of
+net8.0 and are not copied.
+
+| Component                                                                  | Use                                                                   | Licence                             | Status | Notes                                                                                                           |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------- |
+| Microsoft.CodeAnalysis.CSharp 5.9.0 (2026-08-17, dotnet/roslyn `35d9211`)  | Parsing of the C# of WF3 projects (syntax only, no compilation)       | MIT (`<license type="expression">`) | ✅     | Microsoft; `requireLicenseAcceptance`. `lib/netstandard2.0` (the package has net10.0 and netstandard2.0 builds) |
+| Microsoft.CodeAnalysis.Common 5.9.0 (`Microsoft.CodeAnalysis.dll`)         | Dependency of Microsoft.CodeAnalysis.CSharp, same version             | MIT                                 | ✅     | Microsoft; `requireLicenseAcceptance`                                                                           |
+| System.Reflection.Metadata 10.0.14 (2026-10-25, dotnet/dotnet `0427b9a`)   | Custom activities of referenced assemblies, read without loading them | MIT                                 | ✅     | Never `Assembly.Load` (decision W3). Also required (10.0.1 or later) by Roslyn                                  |
+| System.Collections.Immutable 10.0.14 (2026-10-25, dotnet/dotnet `0427b9a`) | Dependency of System.Reflection.Metadata and Roslyn                   | MIT                                 | ✅     |                                                                                                                 |
+
 ## Build and tests only (never shipped)
 
 | -------------------------------------------------- | ------------------------------------- | ---------- | ------ | ----------------------------------------------------------------------------------------------------- |
@@ -139,6 +154,7 @@ read from the nuspecs on nuget.org (2026-11-02).
 | xunit 2.9.3, xunit.runner.visualstudio 3.1.5 | Tests of the sidecar | Apache-2.0 | ✅ | |
 | Microsoft.NET.Test.Sdk 18.0.1 | Tests of the sidecar | MIT | ✅ | |
 | Microsoft.EntityFrameworkCore.Sqlite 8.0.32 (with its dependencies: EF Core, Microsoft.Data.Sqlite, SQLitePCLRaw 2.1.13) | Tests of the EF probe (`dotnet/Baku.EfProbe.Tests`): a model built in memory | MIT (SQLitePCLRaw: Apache-2.0; SQLite: public domain) | ✅ | The probe itself references no EF package (reflection) |
+| Microsoft.CodeAnalysis.Analyzers 5.9.0-1.26328.17 | Analyzers pulled by Roslyn 5.9.0 while building `Baku.Wf3` | MIT | ✅ | `developmentDependency`: nothing of it is published |
 
 The sidecar's JSON-RPC layer is hand-written (no StreamJsonRpc, Newtonsoft.Json or MessagePack).
 
@@ -236,15 +252,14 @@ read from GitHub, crates.io, PyPI and the projects' licence files on 2026-11-04.
 
 Components of [ADR 0020](adr/0020-wf3-migration.md) (accepted 2026-11-06). None is used: each
 row moves to its section above, with the exact pinned version re-checked, when the milestone
-that needs it starts. Versions and licences were read from nuget.org on 2026-11-06.
+that needs it starts. Versions and licences were read from nuget.org on 2026-11-06. Roslyn and
+System.Reflection.Metadata moved to "WF3 reader" above with WF-M1.
 
-| Component                                           | Use (ADR, milestone)                                                      | Licence                | Status | Notes                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------- | ------ | ----------------------------------------------------------------------------------- |
-| Microsoft.CodeAnalysis.CSharp 5.9.0                 | Parsing and generation of C# in `Baku.Wf3` (0020; WF-M1)                  | MIT                    | ✅     | Bundled with `Baku.Wf3`                                                             |
-| System.Reflection.Metadata 10.0.14                  | Custom activities without source, read without loading them (0020; WF-M1) | MIT                    | ✅     | Bundled with `Baku.Wf3`                                                             |
-| UiPath.Workflow (CoreWF) 6.0.3 (net6.0)             | Target of the conversion to WF4 on modern .NET (0020; WF-M3)              | MIT                    | ✅     | Never bundled: a `PackageReference` in the user's converted project; spike in WF-M0 |
-| Elsa Workflows 3.9.0                                | Considered as a conversion target (0020, W1)                              | MIT                    | ✅     | Not used                                                                            |
-| Windows Workflow Foundation 3 (`System.Workflow.*`) | Read statically only (0020)                                               | .NET Framework licence | ⛔     | Never bundled nor run; compiled against the MIT reference assemblies already listed |
+| Component                                           | Use (ADR, milestone)                                         | Licence                | Status | Notes                                                                               |
+| --------------------------------------------------- | ------------------------------------------------------------ | ---------------------- | ------ | ----------------------------------------------------------------------------------- |
+| UiPath.Workflow (CoreWF) 6.0.3 (net6.0)             | Target of the conversion to WF4 on modern .NET (0020; WF-M3) | MIT                    | ✅     | Never bundled: a `PackageReference` in the user's converted project; spike in WF-M0 |
+| Elsa Workflows 3.9.0                                | Considered as a conversion target (0020, W1)                 | MIT                    | ✅     | Not used                                                                            |
+| Windows Workflow Foundation 3 (`System.Workflow.*`) | Read statically only (0020)                                  | .NET Framework licence | ⛔     | Never bundled nor run; compiled against the MIT reference assemblies already listed |
 
 ## Excluded
 

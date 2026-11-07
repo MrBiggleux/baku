@@ -57,12 +57,13 @@ export const wf3 = {
     bind: 'liaison',
     handler: 'gestionnaire',
     'code-condition': 'condition (code)',
+    'rule-set': 'jeu de règles',
     'rule-condition': 'condition (règle)',
     type: 'type',
   },
   chaining: {
     none: 'sans chaînage',
-    sequential: 'chaînage séquentiel',
+    'update-only': 'chaînage par mises à jour explicites',
     full: 'chaînage complet',
   },
   rule: {
