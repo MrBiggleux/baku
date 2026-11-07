@@ -21,6 +21,7 @@
 | [0017](0017-endpoint-tester.md)              | Endpoint tester: Kodama's engine in the kit                       | Accepted (2026-11-03; part 2)        |
 | [0018](0018-ef-manager.md)                   | Entity Framework manager                                          | Accepted (2026-11-03; part 2)        |
 | [0019](0019-embedded-boards.md)              | Boards of the Arduino ecosystem: sketches, serial, USB, debugging | Accepted (2026-11-04; part 3)        |
+| [0020](0020-wf3-migration.md)                | Windows Workflow Foundation 3 migration assistant                 | Accepted (2026-11-06)                |
 
 A proposed decision is not implemented before it is accepted.
 
@@ -31,3 +32,6 @@ part of ADR 0012.
 
 ADR 0019 records the nine decisions of the [embedded boards plan](../embedded-plan.md)
 (section 9, part 3), accepted by the author on 2026-11-04.
+
+ADR 0020 records the nine decisions (W1 to W9) of the Windows Workflow Foundation 3 migration
+assistant, accepted by the author on 2026-11-06.

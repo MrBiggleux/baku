@@ -14,6 +14,60 @@
     "sr": "Uspeh ili neuspeh kao vrednost umesto izuzetaka, sa Match za obradu oba slučaja."
   },
   "keywords": "result either error success failure railway functional",
+  "guide": {
+    "intent": {
+      "en": "Returns success or failure as a value, with a typed error (code and message), so expected failures such as validation errors or \"not found\" are handled explicitly instead of thrown as exceptions.",
+      "fr": "Renvoie le succès ou l’échec comme une valeur, avec une erreur typée (code et message), pour traiter explicitement les échecs attendus comme les erreurs de validation ou « introuvable » au lieu de lever des exceptions.",
+      "sr": "Vraća uspeh ili neuspeh kao vrednost, sa tipiziranom greškom (kod i poruka), pa se očekivani neuspesi poput grešaka provere ili „nije pronađeno“ obrađuju eksplicitno umesto bacanja izuzetaka."
+    },
+    "useWhen": [
+      {
+        "en": "An operation can fail in expected, business ways (invalid input, insufficient stock, payment declined)",
+        "fr": "Une opération peut échouer de façon attendue, métier (saisie invalide, stock insuffisant, paiement refusé)",
+        "sr": "Operacija može da ne uspe na očekivan, poslovni način (neispravan unos, nedovoljno zaliha, odbijeno plaćanje)"
+      },
+      {
+        "en": "Callers must be forced to handle the failure case, with Match",
+        "fr": "Les appelants doivent être obligés de traiter le cas d’échec, avec Match",
+        "sr": "Pozivaoci moraju biti primorani da obrade slučaj neuspeha, preko Match"
+      },
+      {
+        "en": "Errors need a stable code to map to HTTP status codes or translated messages",
+        "fr": "Les erreurs ont besoin d’un code stable pour être traduites en codes HTTP ou en messages localisés",
+        "sr": "Greškama treba stabilan kod da bi se mapirale na HTTP status kodove ili prevedene poruke"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Truly exceptional failures (lost database connection, bugs): let exceptions propagate",
+        "fr": "Les échecs vraiment exceptionnels (connexion à la base perdue, bugs) : laissez les exceptions remonter",
+        "sr": "Zaista izuzetni neuspesi (izgubljena veza sa bazom, bagovi): pustite izuzetke da se propagiraju"
+      },
+      {
+        "en": "The project already uses a library such as FluentResults or ErrorOr: stay consistent with it",
+        "fr": "Le projet utilise déjà une bibliothèque comme FluentResults ou ErrorOr : restez cohérent avec elle",
+        "sr": "Projekat već koristi biblioteku poput FluentResults ili ErrorOr: ostanite dosledni njoj"
+      }
+    ],
+    "example": {
+      "en": "PayInvoice returns Result<Receipt>: a Receipt on success or an Error(\"invoice.already-paid\", …) on failure; implicit conversions let you return either directly, and the controller uses Match to answer 200 or 400.",
+      "fr": "PayInvoice renvoie Result<Receipt> : un Receipt en cas de succès ou une Error(\"invoice.already-paid\", …) en cas d’échec ; les conversions implicites permettent de renvoyer l’un ou l’autre directement, et le contrôleur utilise Match pour répondre 200 ou 400.",
+      "sr": "PayInvoice vraća Result<Receipt>: Receipt kod uspeha ili Error(\"invoice.already-paid\", …) kod neuspeha; implicitne konverzije dozvoljavaju da se direktno vrati bilo koje, a kontroler koristi Match da odgovori sa 200 ili 400."
+    },
+    "pitfalls": [
+      {
+        "en": "Reading Value without checking IsSuccess: it throws on a failure",
+        "fr": "Lire Value sans vérifier IsSuccess : cela lève une exception en cas d’échec",
+        "sr": "Čitanje Value bez provere IsSuccess: baca izuzetak kod neuspeha"
+      },
+      {
+        "en": "Wrapping every method in a Result, even those that cannot fail, which adds noise",
+        "fr": "Envelopper chaque méthode dans un Result, même celles qui ne peuvent pas échouer, ce qui ajoute du bruit",
+        "sr": "Umotavanje svake metode u Result, čak i onih koje ne mogu da ne uspeju, što samo dodaje šum"
+      }
+    ],
+    "related": ["csharp.cqrs-handler", "csharp.chain-of-responsibility", "csharp.specification"]
+  },
   "diagram": "classDiagram\n  class {{name}} {\n    +bool IsSuccess\n    +{{error}} Error\n    +Success()$ {{name}}\n    +Failure({{error}} error)$ {{name}}\n  }\n  class {{name}}OfT[\"{{name}}~T~\"] {\n    +T Value\n    +Match(onSuccess, onFailure) TOut\n  }\n  {{name}} <|-- {{name}}OfT\n  {{name}} --> {{error}}",
   "parameters": [
     {

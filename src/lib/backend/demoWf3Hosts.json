@@ -1,0 +1,179 @@
+{
+  "formatVersion": 1,
+  "usages": [
+    {
+      "kind": "config",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/App.config",
+      "line": 16,
+      "column": 3,
+      "code": "<WorkflowRuntime Name=\"Tailspin.Intranet\">",
+      "detail": "WorkflowRuntime"
+    },
+    {
+      "kind": "config",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/App.config",
+      "line": 18,
+      "column": 7,
+      "code": "<add type=\"System.Workflow.Runtime.Hosting.DefaultWorkflowSchedulerService, System.Workflow.Runtime, Version=3.0.00000.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35\"",
+      "detail": "System.Workflow.Runtime.Hosting.DefaultWorkflowSchedulerService"
+    },
+    {
+      "kind": "local-service-event",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/OrderService.cs",
+      "line": 28,
+      "column": 19,
+      "code": "Raise(OrderApproved, instanceId, orderId, comment);",
+      "detail": "IOrderService.OrderApproved"
+    },
+    {
+      "kind": "local-service-event",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/OrderService.cs",
+      "line": 33,
+      "column": 19,
+      "code": "Raise(OrderRejected, instanceId, orderId, comment);",
+      "detail": "IOrderService.OrderRejected"
+    },
+    {
+      "kind": "local-service-event",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/OrderService.cs",
+      "line": 38,
+      "column": 19,
+      "code": "Raise(OrderCancelled, instanceId, orderId, null);",
+      "detail": "IOrderService.OrderCancelled"
+    },
+    {
+      "kind": "stop-runtime",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 24,
+      "column": 13,
+      "code": "using (WorkflowRuntime runtime = new WorkflowRuntime(\"WorkflowRuntime\"))",
+      "detail": "using"
+    },
+    {
+      "kind": "runtime",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 24,
+      "column": 46,
+      "code": "using (WorkflowRuntime runtime = new WorkflowRuntime(\"WorkflowRuntime\"))",
+      "detail": "WorkflowRuntime"
+    },
+    {
+      "kind": "sql-persistence",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 26,
+      "column": 36,
+      "code": "runtime.AddService(new SqlWorkflowPersistenceService(",
+      "detail": "WorkflowStore"
+    },
+    {
+      "kind": "sql-tracking",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 28,
+      "column": 36,
+      "code": "runtime.AddService(new SqlTrackingService(store.ConnectionString));",
+      "detail": "WorkflowStore"
+    },
+    {
+      "kind": "external-data-exchange",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 30,
+      "column": 56,
+      "code": "ExternalDataExchangeService exchange = new ExternalDataExchangeService();",
+      "detail": "ExternalDataExchangeService"
+    },
+    {
+      "kind": "external-data-exchange",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 33,
+      "column": 26,
+      "code": "exchange.AddService(orders);",
+      "detail": "IOrderService"
+    },
+    {
+      "kind": "runtime-event",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 36,
+      "column": 17,
+      "code": "runtime.WorkflowCompleted += delegate(object sender, WorkflowCompletedEventArgs e)",
+      "detail": "WorkflowCompleted"
+    },
+    {
+      "kind": "runtime-event",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 43,
+      "column": 17,
+      "code": "runtime.WorkflowTerminated += delegate(object sender, WorkflowTerminatedEventArgs e)",
+      "detail": "WorkflowTerminated"
+    },
+    {
+      "kind": "start-runtime",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 48,
+      "column": 25,
+      "code": "runtime.StartRuntime();"
+    },
+    {
+      "kind": "create-workflow",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 54,
+      "column": 53,
+      "code": "WorkflowInstance instance = runtime.CreateWorkflow(typeof(OrderWorkflow), order);",
+      "workflow": "Tailspin.Intranet.Workflows.OrderWorkflow"
+    },
+    {
+      "kind": "start-instance",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 55,
+      "column": 26,
+      "code": "instance.Start();"
+    },
+    {
+      "kind": "create-workflow",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 62,
+      "column": 25,
+      "code": "runtime.CreateWorkflow(typeof(ShippingWorkflow), shipment).Start();",
+      "workflow": "Tailspin.Intranet.Workflows.ShippingWorkflow"
+    },
+    {
+      "kind": "start-instance",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 62,
+      "column": 76,
+      "code": "runtime.CreateWorkflow(typeof(ShippingWorkflow), shipment).Start();"
+    },
+    {
+      "kind": "stop-runtime",
+      "project": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Tailspin.Intranet.Workflows.csproj",
+      "file": "/demo/tailspin-intranet/src/Tailspin.Intranet.Workflows/Host/Program.cs",
+      "line": 65,
+      "column": 25,
+      "code": "runtime.StopRuntime();"
+    }
+  ],
+  "persistence": {
+    "persistence": true,
+    "tracking": true,
+    "connectionStrings": ["WorkflowStore"]
+  },
+  "problems": [],
+  "durationMs": 480
+}

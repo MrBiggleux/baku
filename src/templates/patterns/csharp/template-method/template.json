@@ -14,6 +14,65 @@
     "sr": "Osnovna klasa određuje korake algoritma; podklase ih popunjavaju."
   },
   "keywords": "template method hook abstract steps algorithm",
+  "guide": {
+    "intent": {
+      "en": "Fixes the order of the steps of an algorithm in a base class and lets subclasses write the steps that vary, so no variant can break the overall flow.",
+      "fr": "Fixe l’ordre des étapes d’un algorithme dans une classe de base et laisse les sous-classes écrire celles qui varient, si bien qu’aucune variante ne peut casser le déroulement général.",
+      "sr": "Određuje redosled koraka algoritma u osnovnoj klasi i pušta podklase da napišu korake koji se razlikuju, pa nijedna varijanta ne može da naruši opšti tok."
+    },
+    "useWhen": [
+      {
+        "en": "Exports, imports or reports follow the same steps (read, transform, write) with format-specific details",
+        "fr": "Des exports, imports ou rapports suivent les mêmes étapes (lire, transformer, écrire) avec des détails propres au format",
+        "sr": "Izvozi, uvozi ili izveštaji prate iste korake (čitanje, transformacija, upis) sa detaljima specifičnim za format"
+      },
+      {
+        "en": "Several classes copy the same sequence and differ only in a few steps",
+        "fr": "Plusieurs classes recopient la même séquence et ne diffèrent que par quelques étapes",
+        "sr": "Više klasa kopira isti niz koraka i razlikuje se samo u nekoliko njih"
+      },
+      {
+        "en": "A process must always run in order (open, validate, process, close), with hooks for the parts that vary",
+        "fr": "Un traitement doit toujours s’exécuter dans l’ordre (ouvrir, valider, traiter, fermer), avec des points d’extension pour les parties qui varient",
+        "sr": "Obrada mora uvek da se izvrši po redu (otvaranje, validacija, obrada, zatvaranje), sa tačkama proširenja za delove koji se razlikuju"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "The variation must be chosen, swapped or combined at run time: prefer composition with a Strategy",
+        "fr": "La variation doit être choisie, changée ou combinée à l’exécution : préférez la composition avec une Stratégie",
+        "sr": "Varijacija mora da se bira, menja ili kombinuje u toku izvršavanja: radije koristite kompoziciju sa Strategijom"
+      },
+      {
+        "en": "Only one step varies: pass a delegate (`Func<T>`) or an interface instead of subclassing",
+        "fr": "Une seule étape varie : passez un délégué (`Func<T>`) ou une interface plutôt que d’hériter",
+        "sr": "Menja se samo jedan korak: prosledite delegat (`Func<T>`) ili interfejs umesto nasleđivanja"
+      }
+    ],
+    "example": {
+      "en": "A DataExporter runs Read, Transform and Write in that order; CsvDataExporter and JsonDataExporter only fill in the steps. Baku generates the abstract base, whose `Run()` calls each protected abstract step, and one sealed class per variant with every step to complete.",
+      "fr": "Un DataExporter exécute Read, Transform puis Write ; CsvDataExporter et JsonDataExporter ne font que remplir les étapes. Baku génère la base abstraite, dont `Run()` appelle chaque étape abstraite protégée, et une classe scellée par variante avec toutes les étapes à compléter.",
+      "sr": "DataExporter izvršava Read, Transform pa Write; CsvDataExporter i JsonDataExporter samo popunjavaju korake. Baku generiše apstraktnu osnovnu klasu, čiji `Run()` poziva svaki zaštićeni apstraktni korak, i po jednu zapečaćenu klasu za varijantu sa svim koracima za dopunu."
+    },
+    "pitfalls": [
+      {
+        "en": "Making the template method itself virtual, which lets a subclass change the order of the steps",
+        "fr": "Rendre la méthode patron elle-même virtuelle, ce qui permet à une sous-classe de changer l’ordre des étapes",
+        "sr": "Učiniti samu šablonsku metodu virtuelnom, pa podklasa može da promeni redosled koraka"
+      },
+      {
+        "en": "Too many abstract steps: give optional ones an empty virtual default",
+        "fr": "Trop d’étapes abstraites : donnez aux étapes facultatives une implémentation virtuelle vide par défaut",
+        "sr": "Previše apstraktnih koraka: opcionim koracima dajte praznu virtuelnu podrazumevanu implementaciju"
+      },
+      {
+        "en": "Deep inheritance trees: keep one level and move shared code into helpers",
+        "fr": "Des arbres d’héritage profonds : gardez un seul niveau et déplacez le code commun dans des helpers",
+        "sr": "Duboka stabla nasleđivanja: zadržite jedan nivo i premestite zajednički kod u pomoćne klase"
+      }
+    ],
+    "related": ["csharp.strategy", "csharp.factory-method", "csharp.chain-of-responsibility"]
+  },
   "diagram": "classDiagram\n  class {{name}} {\n    <<abstract>>\n    +Run() void\n{{#each steps}}\n    #{{this}}()* void\n{{/each}}\n  }\n{{#each variants}}\n  {{name}} <|-- {{this}}{{name}}\n{{/each}}",
   "parameters": [
     {

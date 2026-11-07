@@ -14,6 +14,60 @@
     "sr": "Klasa podešavanja vezana za odeljak konfiguracije, proverena pri pokretanju, čita se kroz IOptions<T>."
   },
   "keywords": "options configuration settings ioptions validation appsettings",
+  "guide": {
+    "intent": {
+      "en": "Binds a section of appsettings.json (or environment variables) to a typed settings class, validated at start-up, so the app fails fast on missing configuration instead of reading strings everywhere.",
+      "fr": "Lie une section d’appsettings.json (ou des variables d’environnement) à une classe de réglages typée, validée au démarrage : l’application échoue tout de suite si la configuration manque, au lieu de lire des chaînes partout.",
+      "sr": "Vezuje odeljak appsettings.json (ili promenljive okruženja) za tipiziranu klasu podešavanja, proverenu pri pokretanju, pa aplikacija odmah pada ako konfiguracija nedostaje umesto da svuda čita stringove."
+    },
+    "useWhen": [
+      {
+        "en": "A service needs settings (SMTP host, API URL, timeouts, feature flags) from configuration",
+        "fr": "Un service a besoin de réglages (hôte SMTP, URL d’API, délais, feature flags) venant de la configuration",
+        "sr": "Servisu trebaju podešavanja (SMTP host, URL API-ja, vremenska ograničenja, feature flagovi) iz konfiguracije"
+      },
+      {
+        "en": "Missing or invalid settings should stop the app at start-up, not fail later in production",
+        "fr": "Des réglages absents ou invalides doivent arrêter l’application au démarrage, pas échouer plus tard en production",
+        "sr": "Nedostajuća ili neispravna podešavanja treba da zaustave aplikaciju pri pokretanju, a ne da kasnije puknu u produkciji"
+      },
+      {
+        "en": "Settings differ per environment (development, staging, production)",
+        "fr": "Les réglages changent selon l’environnement (développement, recette, production)",
+        "sr": "Podešavanja se razlikuju po okruženju (razvoj, testiranje, produkcija)"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Storing secrets in appsettings.json: use user secrets, environment variables or a key vault, then bind them the same way",
+        "fr": "Stocker des secrets dans appsettings.json : utilisez les user secrets, des variables d’environnement ou un coffre de clés, puis liez-les de la même façon",
+        "sr": "Čuvanje tajni u appsettings.json: koristite user secrets, promenljive okruženja ili trezor ključeva, pa ih vežite na isti način"
+      },
+      {
+        "en": "A value that never changes between environments: a constant is simpler",
+        "fr": "Une valeur qui ne change jamais d’un environnement à l’autre : une constante est plus simple",
+        "sr": "Vrednost koja se nikad ne menja između okruženja: konstanta je jednostavnija"
+      }
+    ],
+    "example": {
+      "en": "SmtpOptions bound to the \"Smtp\" section with required Host and UserName, checked by data annotations or an IValidateOptions<T> class and ValidateOnStart, then injected as IOptions<SmtpOptions> into the email sender.",
+      "fr": "SmtpOptions lié à la section « Smtp » avec Host et UserName obligatoires, vérifiés par annotations de données ou une classe IValidateOptions<T> et ValidateOnStart, puis injecté comme IOptions<SmtpOptions> dans l’expéditeur d’e-mails.",
+      "sr": "SmtpOptions vezan za odeljak „Smtp“ sa obaveznim Host i UserName, proveren anotacijama podataka ili klasom IValidateOptions<T> i ValidateOnStart, pa ubačen kao IOptions<SmtpOptions> u servis za slanje mejlova."
+    },
+    "pitfalls": [
+      {
+        "en": "Using IOptions<T> when settings must reload while running: use IOptionsMonitor<T> (or IOptionsSnapshot<T> per request)",
+        "fr": "Utiliser IOptions<T> alors que les réglages doivent se recharger à chaud : prenez IOptionsMonitor<T> (ou IOptionsSnapshot<T> par requête)",
+        "sr": "Korišćenje IOptions<T> kada podešavanja moraju da se osvežavaju u radu: koristite IOptionsMonitor<T> (ili IOptionsSnapshot<T> po zahtevu)"
+      },
+      {
+        "en": "A section name that does not match appsettings.json, leaving every value empty",
+        "fr": "Un nom de section qui ne correspond pas à appsettings.json, laissant toutes les valeurs vides",
+        "sr": "Naziv odeljka koji ne odgovara appsettings.json, pa sve vrednosti ostaju prazne"
+      }
+    ],
+    "related": ["csharp.background-worker", "csharp.singleton"]
+  },
   "diagram": "classDiagram\n  class {{name}}Options {\n    +string SectionName$\n{{#each properties}}\n    +string {{this}}\n{{/each}}\n  }\n{{#if validation == \"validator\"}}\n  class {{name}}OptionsValidator\n  {{name}}OptionsValidator ..> {{name}}Options : validates\n{{/if}}\n  class IOptions {\n    <<interface>>\n  }\n  IOptions --> {{name}}Options : Value",
   "parameters": [
     {

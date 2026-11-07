@@ -18,6 +18,17 @@
          System.Security.Cryptography packages (MIT). -->
     <PackageVersion Include="NuGet.Protocol" Version="7.9.0" />
     <PackageVersion Include="NuGet.Credentials" Version="7.9.0" />
+    <!-- WF3 reader (ADR 0020, MIT), published with Baku.Wf3 into `wf3/`: Roslyn parses the C#
+         of the workflow projects (syntax only, no compilation), System.Reflection.Metadata reads
+         custom activities of referenced assemblies without loading them. -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+    <PackageVersion Include="System.Reflection.Metadata" Version="10.0.14" />
+    <!-- Tests of the CoreWF target of the WF3 conversion only (ADR 0020, WF-M3; MIT), never
+         shipped: the converted project references UiPath.Workflow 6.0.3, whose runtime
+         (System.Activities, System.Xaml) is this package. The tests take the runtime alone:
+         UiPath.Workflow itself pins Roslyn 4.0.1 exactly, which conflicts with Baku.Wf3's
+         Roslyn (NU1107), and the generated code uses none of its expression compilers. -->
+    <PackageVersion Include="UiPath.Workflow.Runtime" Version="6.0.3" />
     <!-- Tests only, never shipped (MIT, Apache-2.0). -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />

@@ -14,6 +14,60 @@
     "sr": "Pojedinačne stavke i grupe stavki tretira na isti način, kao stablo."
   },
   "keywords": "composite tree hierarchy part whole",
+  "guide": {
+    "intent": {
+      "en": "Represents a tree of items where a group behaves like a single item, so code can total, render or walk the whole hierarchy with one call.",
+      "fr": "Représente un arbre d’éléments où un groupe se comporte comme un élément seul, pour totaliser, afficher ou parcourir toute la hiérarchie en un appel.",
+      "sr": "Predstavlja stablo stavki u kom se grupa ponaša kao pojedinačna stavka, pa kod jednim pozivom sabira, prikazuje ili obilazi celu hijerarhiju."
+    },
+    "useWhen": [
+      {
+        "en": "Data is a hierarchy: folders and files, categories and products, menus and submenus, an org chart",
+        "fr": "Les données forment une hiérarchie : dossiers et fichiers, catégories et produits, menus et sous-menus, organigramme",
+        "sr": "Podaci čine hijerarhiju: fascikle i fajlovi, kategorije i proizvodi, meniji i podmeniji, organizaciona šema"
+      },
+      {
+        "en": "Computing a total over nested items: order bundles, bill of materials, disk usage, permissions",
+        "fr": "Calculer un total sur des éléments imbriqués : lots de commande, nomenclature, espace disque, droits",
+        "sr": "Računanje zbira nad ugnežđenim stavkama: paketi porudžbina, sastavnica, zauzeće diska, dozvole"
+      },
+      {
+        "en": "Clients should not care whether they hold one item or a group",
+        "fr": "Le code appelant n’a pas à savoir s’il tient un élément seul ou un groupe",
+        "sr": "Kod koji poziva ne treba da zna da li drži jednu stavku ili grupu"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "The structure is a flat list: a collection and LINQ are enough",
+        "fr": "La structure est une liste plate : une collection et LINQ suffisent",
+        "sr": "Struktura je ravna lista: kolekcija i LINQ su dovoljni"
+      },
+      {
+        "en": "Leaves and groups share almost no operations, so the common base class is forced",
+        "fr": "Feuilles et groupes n’ont presque aucune opération commune, la classe de base commune est forcée",
+        "sr": "Listovi i grupe nemaju skoro nijednu zajedničku operaciju, pa je zajednička osnovna klasa nametnuta"
+      }
+    ],
+    "example": {
+      "en": "Computing a folder’s size: `FolderItem.Size()` sums its children, `FileItem.Size()` returns its own; Baku generates the abstract component, the leaf and the group with `Add` and `Remove`.",
+      "fr": "Calcul de la taille d’un dossier : `FolderItem.Size()` additionne ses enfants, `FileItem.Size()` renvoie la sienne ; Baku génère le composant abstrait, la feuille et le groupe avec `Add` et `Remove`.",
+      "sr": "Računanje veličine fascikle: `FolderItem.Size()` sabira svoju decu, `FileItem.Size()` vraća svoju; Baku generiše apstraktnu komponentu, list i grupu sa `Add` i `Remove`."
+    },
+    "pitfalls": [
+      {
+        "en": "Cycles (a group added to itself or to a child), which make recursion never end",
+        "fr": "Des cycles (un groupe ajouté à lui-même ou à un enfant), qui rendent la récursion infinie",
+        "sr": "Ciklusi (grupa dodata samoj sebi ili detetu), zbog kojih rekurzija nikada ne staje"
+      },
+      {
+        "en": "Deep trees recomputed on every call: cache totals when the tree is large",
+        "fr": "Des arbres profonds recalculés à chaque appel : mettez les totaux en cache si l’arbre est grand",
+        "sr": "Duboka stabla koja se preračunavaju pri svakom pozivu: keširajte zbirove kada je stablo veliko"
+      }
+    ],
+    "related": ["csharp.decorator", "csharp.builder", "csharp.specification"]
+  },
   "diagram": "classDiagram\n  class {{component}} {\n    <<abstract>>\n    +string Name\n    +Size() long\n  }\n  {{component}} <|-- {{leaf}}\n  {{component}} <|-- {{composite}}\n  {{composite}} o-- {{component}} : children",
   "parameters": [
     {

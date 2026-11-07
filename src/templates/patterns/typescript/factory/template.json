@@ -14,6 +14,65 @@
     "sr": "Pravi pravu implementaciju interfejsa prema vrsti, na jednom mestu."
   },
   "keywords": "factory creation kind constructor map",
+  "guide": {
+    "intent": {
+      "en": "Creates the right implementation of an interface from a kind (a string key) in one place, so callers never write `new` or a switch themselves.",
+      "fr": "Crée la bonne implémentation d’une interface selon une sorte (une clé texte), à un seul endroit, pour que les appelants n’écrivent jamais eux-mêmes `new` ni de switch.",
+      "sr": "Pravi pravu implementaciju interfejsa prema vrsti (tekstualnom ključu) na jednom mestu, tako da pozivaoci nikad sami ne pišu `new` ili switch."
+    },
+    "useWhen": [
+      {
+        "en": "Choose an implementation from configuration or user input (email, SMS, push notifications)",
+        "fr": "Choisir une implémentation selon la configuration ou une saisie (notifications e-mail, SMS, push)",
+        "sr": "Izabrati implementaciju prema konfiguraciji ili unosu korisnika (obaveštenja e-poštom, SMS-om, push)"
+      },
+      {
+        "en": "Several places would otherwise repeat the same switch on a type",
+        "fr": "Sinon, plusieurs endroits répéteraient le même switch sur un type",
+        "sr": "Inače bi se isti switch po tipu ponavljao na više mesta"
+      },
+      {
+        "en": "Add a new kind by adding one class and one entry",
+        "fr": "Ajouter une nouvelle sorte en ajoutant une classe et une entrée",
+        "sr": "Dodati novu vrstu dodavanjem jedne klase i jednog unosa"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Only one implementation exists: call its constructor",
+        "fr": "Il n’existe qu’une implémentation : appelez son constructeur",
+        "sr": "Postoji samo jedna implementacija: pozovite njen konstruktor"
+      },
+      {
+        "en": "You pick an algorithm per call by key: a strategy registry fits better",
+        "fr": "Vous choisissez un algorithme à chaque appel par clé : un registre de stratégies convient mieux",
+        "sr": "Birate algoritam po ključu pri svakom pozivu: registar strategija bolje odgovara"
+      },
+      {
+        "en": "In Angular, the providers of dependency injection may already do it",
+        "fr": "En Angular, les providers de l’injection de dépendances le font peut-être déjà",
+        "sr": "U Angular-u to možda već rade provideri ubacivanja zavisnosti"
+      }
+    ],
+    "example": {
+      "en": "Sending notifications: `NotifierFactory.create('sms')` returns an `SmsNotifier`; the generated code has a `NotifierKind` union type and a typed map of creators, so a missing kind is a compile error.",
+      "fr": "Envoi de notifications : `NotifierFactory.create('sms')` renvoie un `SmsNotifier` ; le code généré a un type union `NotifierKind` et une table typée de créateurs, si bien qu’une sorte oubliée est une erreur de compilation.",
+      "sr": "Slanje obaveštenja: `NotifierFactory.create('sms')` vraća `SmsNotifier`; generisani kod ima unijski tip `NotifierKind` i tipiziranu mapu kreatora, pa je izostavljena vrsta greška pri kompajliranju."
+    },
+    "pitfalls": [
+      {
+        "en": "Filling the factory with configuration and business rules",
+        "fr": "Remplir la fabrique de configuration et de règles métier",
+        "sr": "Punjenje fabrike konfiguracijom i poslovnim pravilima"
+      },
+      {
+        "en": "Using plain strings for kinds without a union type, losing compile-time checks",
+        "fr": "Utiliser de simples chaînes pour les sortes sans type union, et perdre les vérifications à la compilation",
+        "sr": "Korišćenje običnih stringova za vrste bez unijskog tipa, čime se gube provere pri kompajliranju"
+      }
+    ],
+    "related": ["typescript.strategy", "typescript.adapter", "typescript.decorator"]
+  },
   "diagram": "classDiagram\n  class {{name}} {\n    <<interface>>\n    +send(message string) void\n  }\n  class {{name}}Factory {\n    +create(kind) {{name}}\n  }\n{{#each kinds}}\n  {{name}} <|.. {{this}}{{name}}\n  {{name}}Factory ..> {{this}}{{name}} : creates\n{{/each}}",
   "parameters": [
     {

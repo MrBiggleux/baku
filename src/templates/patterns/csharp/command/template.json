@@ -14,6 +14,65 @@
     "sr": "Radnje kao objekti koje pozivalac izvršava, poništava i ponavlja."
   },
   "keywords": "command undo redo history action invoker",
+  "guide": {
+    "intent": {
+      "en": "Turns each action into an object that can be run, stored and taken back, so an invoker can keep a history for undo and redo, queue actions or replay them.",
+      "fr": "Transforme chaque action en objet que l’on peut exécuter, garder et annuler, pour qu’un invocateur tienne un historique d’annulation et de rétablissement, mette des actions en file ou les rejoue.",
+      "sr": "Pretvara svaku radnju u objekat koji može da se izvrši, sačuva i poništi, pa pozivalac vodi istoriju za poništavanje i ponavljanje, stavlja radnje u red ili ih ponovo izvršava."
+    },
+    "useWhen": [
+      {
+        "en": "An editor or a form needs undo and redo (Ctrl+Z, Ctrl+Y)",
+        "fr": "Un éditeur ou un formulaire a besoin d’annuler et de rétablir (Ctrl+Z, Ctrl+Y)",
+        "sr": "Uređivaču ili formi treba poništavanje i ponavljanje (Ctrl+Z, Ctrl+Y)"
+      },
+      {
+        "en": "Menu items, toolbar buttons and keyboard shortcuts trigger the same actions",
+        "fr": "Des éléments de menu, des boutons de barre d’outils et des raccourcis clavier déclenchent les mêmes actions",
+        "sr": "Stavke menija, dugmad na traci s alatkama i prečice na tastaturi pokreću iste radnje"
+      },
+      {
+        "en": "Actions must be logged, queued, scheduled or replayed later (macros, audit trail)",
+        "fr": "Des actions doivent être journalisées, mises en file, planifiées ou rejouées plus tard (macros, piste d’audit)",
+        "sr": "Radnje treba beležiti, stavljati u red, zakazivati ili kasnije ponovo izvršavati (makroi, revizioni trag)"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Write operations of a web API with no undo: a CQRS command handler is the usual shape",
+        "fr": "Les écritures d’une API web sans annulation : un handler de commande CQRS est la forme habituelle",
+        "sr": "Upisi u veb API-ju bez poništavanja: CQRS rukovalac komandi je uobičajen oblik"
+      },
+      {
+        "en": "A single callback with no history: pass an `Action` or a `Func<Task>`",
+        "fr": "Un simple callback sans historique : passez une `Action` ou un `Func<Task>`",
+        "sr": "Jedan callback bez istorije: prosledite `Action` ili `Func<Task>`"
+      }
+    ],
+    "example": {
+      "en": "A text editor where InsertText and DeleteText act on a TextDocument: `EditorHistory.Run` executes a command, `Undo` and `Redo` move it between two stacks. Each generated command saves the text before acting, so that `Undo` restores it.",
+      "fr": "Un éditeur de texte où InsertText et DeleteText agissent sur un TextDocument : `EditorHistory.Run` exécute une commande, `Undo` et `Redo` la font passer d’une pile à l’autre. Chaque commande générée garde le texte d’avant, que `Undo` restaure.",
+      "sr": "Uređivač teksta u kome InsertText i DeleteText menjaju TextDocument: `EditorHistory.Run` izvršava komandu, a `Undo` i `Redo` je prebacuju između dva steka. Svaka generisana komanda čuva tekst pre izmene, a `Undo` ga vraća."
+    },
+    "pitfalls": [
+      {
+        "en": "Commands that do not save enough state in `Execute` to undo exactly what they did",
+        "fr": "Des commandes qui ne gardent pas assez d’état dans `Execute` pour annuler exactement ce qu’elles ont fait",
+        "sr": "Komande koje u `Execute` ne sačuvaju dovoljno stanja da tačno ponište ono što su uradile"
+      },
+      {
+        "en": "Changing the receiver outside the history, which makes the undo stack wrong",
+        "fr": "Modifier le récepteur en dehors de l’historique, ce qui fausse la pile d’annulation",
+        "sr": "Menjanje primaoca mimo istorije, pa stek poništavanja više nije tačan"
+      },
+      {
+        "en": "An unbounded history in long sessions: cap the number of commands kept",
+        "fr": "Un historique sans limite sur de longues sessions : plafonnez le nombre de commandes gardées",
+        "sr": "Neograničena istorija u dugim sesijama: ograničite broj sačuvanih komandi"
+      }
+    ],
+    "related": ["csharp.cqrs-handler", "csharp.mediator", "csharp.composite"]
+  },
   "diagram": "classDiagram\n  class I{{name}}Command {\n    <<interface>>\n    +Execute() void\n    +Undo() void\n  }\n  class {{name}}History {\n    +Run(I{{name}}Command command) void\n    +Undo() bool\n    +Redo() bool\n  }\n  {{name}}History o-- I{{name}}Command\n{{#each commands}}\n  I{{name}}Command <|.. {{this}}Command\n  {{this}}Command --> {{receiver}}\n{{/each}}",
   "parameters": [
     {

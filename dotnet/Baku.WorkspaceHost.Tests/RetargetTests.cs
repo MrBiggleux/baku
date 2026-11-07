@@ -271,9 +271,55 @@ public class RetargetTests
             [new RetargetChange("src/Shop.Api/Shop.Api.csproj", ["net10.0"])], GlobalJsonVersion: "latest"), workspace.Root, default));
     }
 
+    /// <summary>A Windows Workflow Foundation 3 project of Visual Studio 2008 (ADR 0020): read
+    /// although its <c>Workflow.Targets</c> is missing, flagged as a workflow project, and
+    /// retargeted from v3.5 to v4.8 (its import of the WF 3.5 targets left as it is).</summary>
+    [Fact]
+    public async Task Retargets_a_workflow_foundation_3_project_from_v35()
+    {
+        using var workspace = new TempWorkspace();
+        const string workflow = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <Project ToolsVersion="3.5" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+              <PropertyGroup>
+                <ProjectTypeGuids>{14822709-B5A1-4724-98CA-57A101D1B079};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+                <OutputType>Library</OutputType>
+                <TargetFrameworkVersion>v3.5</TargetFrameworkVersion>
+              </PropertyGroup>
+              <ItemGroup>
+                <Compile Include="Order.cs" />
+                <EmbeddedResource Include="Order.rules" />
+              </ItemGroup>
+              <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+              <Import Project="$(MSBuildExtensionsPath)\Microsoft\Windows Workflow Foundation\v3.5\Workflow.Targets" />
+            </Project>
+            """;
+        workspace.Write("wf/Flows.csproj", workflow);
+        workspace.Write("host/Host.csproj", LegacyProject.Replace("""<Reference Include="System" />""", """<Reference Include="System.Workflow.Runtime, Version=3.0.0.0" />""", StringComparison.Ordinal));
+        workspace.Write("legacy/Legacy.csproj", LegacyProject);
+
+        var result = await Retarget.ReadAsync(new FrameworksParams(["wf/Flows.csproj", "host/Host.csproj", "legacy/Legacy.csproj"]), workspace.Root, default);
+        var byPath = result.Projects.ToDictionary(p => p.Path);
+        var flows = byPath["wf/Flows.csproj"];
+        Assert.Null(flows.Error);
+        Assert.Null(flows.Problem);
+        Assert.Equal(["net35"], flows.Frameworks);
+        Assert.True(flows.Workflow);
+        Assert.True(byPath["host/Host.csproj"].Workflow);
+        Assert.False(byPath["legacy/Legacy.csproj"].Workflow);
+        // Sent to the UI in camelCase.
+        Assert.True(JsonSerializer.SerializeToElement(flows, Protocol.JsonRpcServer.Json).GetProperty("workflow").GetBoolean());
+
+        await Retarget.ApplyAsync(new RetargetParams([new RetargetChange("wf/Flows.csproj", ["net48"])]), workspace.Root, default);
+        Assert.Equal(
+            workflow.Replace("<TargetFrameworkVersion>v3.5<", "<TargetFrameworkVersion>v4.8<", StringComparison.Ordinal),
+            Read(workspace, "wf/Flows.csproj"));
+    }
+
     [Fact]
     public void Converts_framework_versions()
     {
+        Assert.Equal("net35", Retarget.ShortName("v3.5"));
         Assert.Equal("net472", Retarget.ShortName("v4.7.2"));
         Assert.Equal("net48", Retarget.ShortName("v4.8"));
         Assert.Null(Retarget.ShortName("v8.0x"));

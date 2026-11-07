@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost) and the Entity Framework probe
-// (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`) into the application
+// Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost), the Entity Framework probe
+// (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`) and the WF3 reader (dotnet/Baku.Wf3, ADR 0020,
+// into `wf3/`) into the application
 // resources (src-tauri/resources/dotnet, not tracked by git), framework-dependent: Tauri
 // bundles it with Baku, and `tauri dev` finds it there. Without a .NET SDK, warns and goes on:
 // Baku works without the host (no MSBuild evaluation in the explorer). Tauri runs it before
@@ -40,13 +41,17 @@ const dll = `${output}/Baku.WorkspaceHost.dll`;
 const plugin = `${output}/nuget/Baku.WorkspaceHost.NuGet.dll`;
 const probeSource = 'dotnet/Baku.EfProbe';
 const probe = `${output}/efprobe/Baku.EfProbe.dll`;
+const wf3Source = 'dotnet/Baku.Wf3';
+const wf3 = `${output}/wf3/Baku.Wf3.dll`;
 if (
   process.argv.includes('--if-missing') &&
   existsSync(dll) &&
   existsSync(plugin) &&
   existsSync(probe) &&
+  existsSync(wf3) &&
   statSync(dll).mtimeMs >= Math.max(newestSource(source), newestSource(`${source}.NuGet`)) &&
-  statSync(probe).mtimeMs >= newestSource(probeSource)
+  statSync(probe).mtimeMs >= newestSource(probeSource) &&
+  statSync(wf3).mtimeMs >= newestSource(wf3Source)
 )
   process.exit(0);
 
@@ -93,4 +98,7 @@ if (host.status !== 0) process.exit(host.status ?? 1);
 // The probe runs with the application's own runtime and EF assemblies (`dotnet exec`): in its
 // own folder, so that nothing of the host's is mistaken for the application's.
 const efProbe = publishTo(probeSource, `${output}/efprobe`);
-process.exit(efProbe.status ?? 1);
+if (efProbe.status !== 0) process.exit(efProbe.status ?? 1);
+// The WF3 reader brings Roslyn: in its own folder, so that its assemblies never meet the host's.
+const wf3Reader = publishTo(wf3Source, `${output}/wf3`);
+process.exit(wf3Reader.status ?? 1);

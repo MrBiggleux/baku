@@ -43,6 +43,37 @@ describe('built-in pattern templates', async () => {
     }
   });
 
+  it('have a guide in the three languages, related to templates of their language', () => {
+    const ids = new Set(templates.map((t) => t.manifest.id));
+    for (const { manifest } of templates) {
+      const guide = manifest.guide;
+      expect(guide, manifest.id).toBeTruthy();
+      if (!guide) continue;
+      expect(guide.useWhen.length, manifest.id).toBeGreaterThanOrEqual(2);
+      expect(guide.useWhen.length, manifest.id).toBeLessThanOrEqual(4);
+      expect(guide.avoidWhen.length, manifest.id).toBeLessThanOrEqual(3);
+      expect(guide.pitfalls?.length ?? 0, manifest.id).toBeLessThanOrEqual(3);
+      const texts = [
+        guide.intent,
+        guide.example,
+        ...guide.useWhen,
+        ...guide.avoidWhen,
+        ...(guide.pitfalls ?? []),
+      ];
+      for (const text of texts) {
+        expect(typeof text, manifest.id).toBe('object');
+        expect(Object.keys(text as object).sort(), manifest.id).toEqual(['en', 'fr', 'sr']);
+        for (const value of Object.values(text as object))
+          expect((value as string).length, `${manifest.id}: ${value}`).toBeLessThanOrEqual(300);
+      }
+      for (const id of guide.related ?? []) {
+        expect(ids.has(id), `${manifest.id} → ${id}`).toBe(true);
+        expect(id.split('.')[0], `${manifest.id} → ${id}`).toBe(manifest.language);
+        expect(id, manifest.id).not.toBe(manifest.id);
+      }
+    }
+  });
+
   it('generate C# in every context and variant', () => {
     for (const template of templates.filter((t) => t.manifest.language === 'csharp'))
       for (const context of csharpContexts('Contoso.Shop.Patterns'))

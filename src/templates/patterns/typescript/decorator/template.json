@@ -14,6 +14,60 @@
     "sr": "Obavija objekat da bi mu dodao ponašanje, dekorateri se slažu jedan na drugi."
   },
   "keywords": "decorator wrapper composition stack",
+  "guide": {
+    "intent": {
+      "en": "Adds behaviour (compression, encryption, caching, logging) to an object by wrapping it behind the same interface, so wrappers stack in any order.",
+      "fr": "Ajoute un comportement (compression, chiffrement, cache, logs) à un objet en l’enveloppant derrière la même interface, les enveloppes s’empilant dans n’importe quel ordre.",
+      "sr": "Dodaje ponašanje (kompresija, šifrovanje, keširanje, logovanje) objektu tako što ga obavija istim interfejsom, pa se omotači slažu bilo kojim redom."
+    },
+    "useWhen": [
+      {
+        "en": "Add caching, logging, retry or encryption to a service without changing it",
+        "fr": "Ajouter du cache, des logs, du retry ou du chiffrement à un service sans le modifier",
+        "sr": "Dodati keširanje, logovanje, ponovni pokušaj ili šifrovanje servisu bez njegovog menjanja"
+      },
+      {
+        "en": "Combine optional features at runtime (compress, then encrypt)",
+        "fr": "Combiner des fonctionnalités optionnelles à l’exécution (compresser, puis chiffrer)",
+        "sr": "Kombinovati opcione mogućnosti u toku izvršavanja (kompresuj, pa šifruj)"
+      },
+      {
+        "en": "Avoid a subclass for every combination of features",
+        "fr": "Éviter une sous-classe pour chaque combinaison de fonctionnalités",
+        "sr": "Izbeći podklasu za svaku kombinaciju mogućnosti"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Every HTTP call needs it: in Angular, use an interceptor",
+        "fr": "Tous les appels HTTP en ont besoin : en Angular, utilisez un intercepteur",
+        "sr": "Treba za sve HTTP pozive: u Angular-u koristite presretač"
+      },
+      {
+        "en": "A single fixed behaviour is added for good: change the class itself",
+        "fr": "Un seul comportement fixe ajouté pour de bon : modifiez directement la classe",
+        "sr": "Dodaje se jedno stalno ponašanje: promenite samu klasu"
+      }
+    ],
+    "example": {
+      "en": "Saving reports: wrap a `DataSource` in `CompressionDataSource`, then in `EncryptionDataSource`; the generated abstract `DataSourceDecorator` forwards `read` and `write` to the inner object, each decorator overrides what it changes.",
+      "fr": "Enregistrer des rapports : enveloppez une `DataSource` dans `CompressionDataSource`, puis dans `EncryptionDataSource` ; le `DataSourceDecorator` abstrait généré transmet `read` et `write` à l’objet interne, chaque décorateur redéfinit ce qu’il change.",
+      "sr": "Čuvanje izveštaja: obavijte `DataSource` u `CompressionDataSource`, pa u `EncryptionDataSource`; generisani apstraktni `DataSourceDecorator` prosleđuje `read` i `write` unutrašnjem objektu, a svaki dekorater menja samo svoj deo."
+    },
+    "pitfalls": [
+      {
+        "en": "Stacking in the wrong order (encrypting before compressing makes compression useless)",
+        "fr": "Empiler dans le mauvais ordre (chiffrer avant de compresser rend la compression inutile)",
+        "sr": "Slaganje pogrešnim redom (šifrovanje pre kompresije čini kompresiju beskorisnom)"
+      },
+      {
+        "en": "Confusing it with TypeScript `@decorators`, which annotate classes at definition time",
+        "fr": "Le confondre avec les `@decorators` TypeScript, qui annotent les classes à leur définition",
+        "sr": "Mešanje sa TypeScript `@decorators`, koji označavaju klase pri definiciji"
+      }
+    ],
+    "related": ["typescript.adapter", "typescript.strategy", "typescript.angular-interceptors"]
+  },
   "diagram": "classDiagram\n  class {{name}} {\n    <<interface>>\n    +read() string\n    +write(data string) void\n  }\n  class {{name}}Decorator {\n    <<abstract>>\n  }\n  {{name}} <|.. {{name}}Decorator\n  {{name}}Decorator o-- {{name}} : inner\n{{#each decorators}}\n  {{name}}Decorator <|-- {{this}}{{name}}\n{{/each}}",
   "parameters": [
     {

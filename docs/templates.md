@@ -8,6 +8,35 @@ add their own in the same format.
 
 ![The catalogue, the Strategy pattern and its diagram](screenshots/patterns.png)
 
+## Guide and advisor
+
+Each pattern has a **Guide** tab (issue #97), next to **Settings**: what it is for, when to use
+it, when to avoid it (with the simpler alternative), an example in an application's vocabulary,
+common pitfalls, and related patterns (links that select them). The search also reads the
+guides.
+
+![The Guide tab of the Strategy](screenshots/patterns-guide.png)
+
+**What do you want to do?**, above the catalogue, takes a need in plain words ("accept several
+payment methods", "undo and redo") and suggests up to three patterns of the language shown:
+
+- **AI on** (Settings › AI, [AI.md](AI.md)): one request with a `suggest_patterns` tool. Sent:
+  the need, the catalogue of the language (ids, titles, descriptions, guides, parameters, in
+  English) and the project facts (C# version, nullable, Angular version). **No code, no path.**
+  Each suggestion has its reason and values for the parameters it names; unknown templates,
+  unknown parameters and values that do not fit (an identifier with a space, a choice that does
+  not exist) are dropped. The advice ("what to do next") is shown under the suggestions.
+- **AI off**, not ready (no key, no model), or the request fails: **local suggestions** from
+  the guides (words of the need, accents folded, matched against the titles, keywords, guides
+  and descriptions, in the UI language and in English); nothing is sent.
+
+Picking a suggestion selects its template and fills in its parameters; the template is marked
+in the list. With AI on and a need typed, the preview offers **Then ask the AI assistant to adapt
+the code to my need** (ticked): after the creation, the AI panel opens with the need and the
+created files as context chips, and the model proposes edits as usual.
+
+![Suggestions of the AI for a payment need, the Strategy picked](screenshots/patterns-advisor.png)
+
 ## Where templates come from
 
 | Source    | Folder                                                                          | Shown as     |
@@ -77,6 +106,7 @@ Texts of a plugin's `template.json` may be `%key%` of its locales.
 | `category`             | `creational`, `structural`, `behavioural` or `architecture` (the groups of the catalogue).                                                                                                 |
 | `title`, `description` | A text, or `{ "en", "fr", "sr" }` (English is the fallback).                                                                                                                               |
 | `keywords`             | Extra words for the search.                                                                                                                                                                |
+| `guide`                | When to use the pattern (below): the **Guide** tab, the search and the advisor read it.                                                                                                    |
 | `diagram`              | Mermaid source (`classDiagram`, `stateDiagram-v2`, `flowchart`…), rendered with the values typed: the preview of the structure.                                                            |
 | `folder`               | Suggested sub-folder (`{{name\|kebab}}` for an Angular component); the user can change or empty it.                                                                                        |
 | `indent`               | Spaces per level in the template files: 4 for C#, 2 for TypeScript by default (see "Style").                                                                                               |
@@ -87,6 +117,26 @@ Texts of a plugin's `template.json` may be `%key%` of its locales.
 | `packages`             | NuGet or npm packages the code needs (`id`, `version`, `when`), shown in the dialog.                                                                                                       |
 
 Unknown fields are refused, never ignored. A template folder holds at most 64 files of 256 KiB.
+
+### Guide
+
+```json
+"guide": {
+  "intent": { "en": "Puts interchangeable ways of doing the same job behind one interface…", "fr": "…", "sr": "…" },
+  "useWhen": [{ "en": "Several payment providers do the same job differently", "fr": "…", "sr": "…" }],
+  "avoidWhen": [{ "en": "Only one implementation: a plain method is enough", "fr": "…", "sr": "…" }],
+  "example": { "en": "Checkout pays by card, PayPal or bank transfer…", "fr": "…", "sr": "…" },
+  "pitfalls": [{ "en": "Two strategies with the same key", "fr": "…", "sr": "…" }],
+  "related": ["csharp.state", "csharp.options"]
+}
+```
+
+`intent` and `example` are texts, `useWhen` and `avoidWhen` lists of at least one text,
+`pitfalls` an optional list, `related` optional template ids. Texts may hold `` `code` ``.
+Built-in templates have a guide in the three languages, with two to four uses, at most three
+cases to avoid and three pitfalls, texts of 300 characters at most, and related ids of their own
+language (checked by `catalogue.test.ts`). Write uses with the words a developer would type to
+describe a need: the local suggestions match them.
 
 ### Parameters
 
@@ -182,7 +232,10 @@ Small cases need no dialog: `singleton`, `strategy`, `factory`, `builder`, `deco
 - `src/lib/templates/engine.test.ts`: the engine, names, project facts, generation, manifests,
   registration sites and edits, loading of folders; `src/lib/editorconfig.test.ts`: `.editorconfig`
   (shared with the editor, issue #63).
-- `src/lib/templates/catalogue.test.ts`: every built-in manifest is valid and translated; every
+- `src/lib/templates/advisor.test.ts`: the advisor (stems, local suggestions, the prompt, the
+  checks of the AI's answer, the guide's validation), and typical needs found without AI among
+  the built-ins.
+- `src/lib/templates/catalogue.test.ts`: every built-in manifest is valid and translated, with its guide; every
   template, in every variant (defaults, each boolean flipped, each other choice), generates in a
   C# 12 / nullable / file-scoped context and a C# 9 / block / no-nullable / classes context; the
   TypeScript output of plain TypeScript and Angular 20, 18, 15 and 14 workspaces type-checks with

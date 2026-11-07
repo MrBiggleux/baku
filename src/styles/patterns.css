@@ -139,6 +139,7 @@
 }
 .pattern-diagram {
   position: relative;
+  flex: none;
   display: flex;
   justify-content: center;
   margin: 0;
@@ -283,4 +284,286 @@
   .pattern-badge {
     border-color: CanvasText;
   }
+}
+
+/* ── Advisor and guide (issue #97) ─────────────────────────────────────────── */
+
+.pattern-advisor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%);
+}
+.pattern-advisor-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+.pattern-advisor-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pattern-advisor-need {
+  flex: 1;
+  min-height: 40px;
+  max-height: 120px;
+  resize: vertical;
+  font: inherit;
+}
+.pattern-advisor-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pattern-advisor-buttons .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pattern-advisor-help,
+.pattern-advisor-status,
+.pattern-advisor-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+}
+.pattern-suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pattern-suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.pattern-suggestion:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.pattern-suggestion:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pattern-suggestion.picked {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.pattern-suggestion-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pattern-suggestion-title {
+  flex: 1;
+  font-weight: 600;
+}
+.pattern-suggestion-reason {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.pattern-suggestion-filled {
+  font-size: 11px;
+}
+.pattern-advice {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.pattern-advice p {
+  margin: 4px 0 0;
+  white-space: pre-line;
+}
+.pattern-badge.suggested {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pattern-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.pattern-tab {
+  position: relative;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.pattern-tab:hover {
+  color: var(--text);
+}
+.pattern-tab.selected {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.pattern-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+.pattern-tab-line {
+  position: absolute;
+  right: 8px;
+  bottom: -1px;
+  left: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.pattern-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pattern-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pattern-guide h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+.pattern-guide-intent {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pattern-guide-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.pattern-guide-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pattern-guide-list li {
+  display: flex;
+  gap: 8px;
+  line-height: 1.45;
+}
+.pattern-guide-icon {
+  flex: none;
+  padding-top: 2px;
+}
+.pattern-guide-list.use .pattern-guide-icon {
+  color: var(--ok);
+}
+.pattern-guide-list.avoid .pattern-guide-icon {
+  color: var(--error);
+}
+.pattern-guide-list.pitfall .pattern-guide-icon {
+  color: var(--warn);
+}
+.pattern-guide-example {
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.pattern-guide-example p {
+  margin: 0;
+  line-height: 1.5;
+}
+.pattern-guide-related ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pattern-related {
+  padding: 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pattern-related:hover,
+.pattern-related:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.pattern-related:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pattern-implement {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pattern-guide-none {
+  margin: 0;
+}
+
+/* "Reduce motion" (or animations off): no lift on hover. */
+[data-motion='off'] .pattern-suggestion {
+  transition: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pattern-suggestion {
+    transition: none;
+    transform: none;
+  }
+}
+
+.pattern-guide code,
+.pattern-suggestion-reason code,
+.pattern-advice code {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+  font-family: var(--font-code);
+  font-size: 0.92em;
 }

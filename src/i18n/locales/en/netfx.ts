@@ -33,5 +33,9 @@ export const netfx: Messages['netfx'] = {
     BAKU005: 'The NuGet references of the project could not be read: restore the solution.',
     BAKU006:
       'T4 templates are not transformed by the compile check (TransformOnBuild): the generated files are compiled as they are.',
+    BAKU007:
+      'XOML workflow not compiled: it needs the WF compiler of the .NET Framework. Its code-beside (.xoml.cs) is compiled alone.',
+    BAKU008:
+      'Skipped: Windows Workflow Foundation project importing Workflow.Targets from the .NET Framework folder ($(MSBuildToolsPath)), which the .NET SDK cannot replace. Build it with Visual Studio’s MSBuild (Windows).',
   },
 };

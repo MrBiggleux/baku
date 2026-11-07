@@ -339,7 +339,8 @@ internal static partial class MsBuildRetarget
             config,
             NonEmpty(lang?.EvaluatedValue),
             langExplicit,
-            NonEmpty(project.GetPropertyValue("Nullable")));
+            NonEmpty(project.GetPropertyValue("Nullable")),
+            Workflow: IsWorkflow(project));
         return new Described(facts, full, files);
     }
 
@@ -377,6 +378,26 @@ internal static partial class MsBuildRetarget
 
     [GeneratedRegex(@"^\$\(([A-Za-z_][\w.-]*)\)$", RegexOptions.CultureInvariant)]
     private static partial Regex Reference();
+
+    /// <summary>Windows Workflow Foundation 3 project (ADR 0020), as the Rust core detects it
+    /// (<c>baku_core::dotnet::wf3</c>): its type GUID, a <c>System.Workflow.*</c> or
+    /// <c>System.WorkflowServices</c> reference, or a <c>.xoml</c> / <c>.rules</c> item. Its
+    /// retargeting to .NET Framework 4.x gets a note: <c>System.Workflow.*</c> is obsolete there.</summary>
+    internal static bool IsWorkflow(Project project)
+    {
+        if (project.GetPropertyValue("ProjectTypeGuids").Contains("14822709-B5A1-4724-98CA-57A101D1B079", StringComparison.OrdinalIgnoreCase))
+            return true;
+        foreach (var reference in project.GetItems("Reference"))
+        {
+            var name = reference.EvaluatedInclude.Split(',')[0].Trim();
+            if (name.StartsWith("System.Workflow.", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("System.WorkflowServices", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return project.Items.Any(i =>
+            i.EvaluatedInclude.EndsWith(".xoml", StringComparison.OrdinalIgnoreCase)
+            || i.EvaluatedInclude.EndsWith(".rules", StringComparison.OrdinalIgnoreCase));
+    }
 
     private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -525,7 +546,8 @@ internal sealed record ProjectFrameworks(
     string? LangVersion = null,
     bool LangVersionExplicit = false,
     string? Nullable = null,
-    string? Error = null);
+    string? Error = null,
+    bool Workflow = false);
 
 internal sealed record GlobalJsonInfo(string Path, string? Version, string? RollForward);
 

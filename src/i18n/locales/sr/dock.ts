@@ -11,6 +11,7 @@ export const dock: Messages['dock'] = {
     tasks: 'Zadaci',
     tests: 'Testovi',
     ef: 'Entity Framework',
+    wf3: 'WF3 tokovi rada',
     boards: 'Ploče',
     coverage: 'Pokrivenost',
     variables: 'Promenljive',

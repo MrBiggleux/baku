@@ -2,9 +2,11 @@
  * Demo engine: a legacy .NET Framework 4.8 solution (issue #37), compile-checked outside Windows
  * (demoNetfx.ts): an ASP.NET MVC 5 application with one error, a library with packages.config,
  * a resource library, an SDK-style net48 library, a legacy WPF tool and an SSDT database project
- * (skipped). Fictitious names only.
+ * (skipped), and a Windows Workflow Foundation 3 library (ADR 0020, demoWf3.ts). Fictitious
+ * names only.
  */
 import type { CompileCheck, EvaluatedProject, NetfxBuild, Workspace } from '../types';
+import { WF3_CONTENTS, WF3_COUNTS, WF3_PROJECT } from './demoWf3';
 
 export const NETFX_ROOT = '/demo/tailspin-intranet';
 
@@ -14,9 +16,10 @@ const RESOURCES = 'src/Tailspin.Intranet.Resources/Tailspin.Intranet.Resources.c
 const CONTRACTS = 'src/Tailspin.Intranet.Contracts/Tailspin.Intranet.Contracts.csproj';
 const ADMIN = 'tools/Tailspin.Intranet.Admin/Tailspin.Intranet.Admin.csproj';
 const DATABASE = 'db/Tailspin.Intranet.Database/Tailspin.Intranet.Database.sqlproj';
+const WORKFLOWS = WF3_PROJECT;
 
 /** Projects in build order. */
-export const NETFX_PROJECTS = [CONTRACTS, RESOURCES, CORE, WEB, ADMIN, DATABASE];
+export const NETFX_PROJECTS = [CONTRACTS, RESOURCES, CORE, WEB, ADMIN, DATABASE, WORKFLOWS];
 
 export const NETFX_WORKSPACE: Workspace = {
   kind: 'sln',
@@ -30,7 +33,7 @@ export const NETFX_WORKSPACE: Workspace = {
       {
         type: 'folder',
         name: 'src',
-        children: [WEB, CORE, RESOURCES, CONTRACTS].map((path) => ({
+        children: [WEB, CORE, RESOURCES, CONTRACTS, WORKFLOWS].map((path) => ({
           type: 'project' as const,
           name: path.split('/')[1],
           path,
@@ -80,6 +83,7 @@ export const NETFX_FILES = [
   'tools/Tailspin.Intranet.Admin/MainWindow.xaml.cs',
   DATABASE,
   'db/Tailspin.Intranet.Database/Tables/Report.sql',
+  ...Object.keys(WF3_CONTENTS),
 ].map((path) => ({ path }));
 
 /** The file of the demo error, at its line and column. */
@@ -104,9 +108,10 @@ export function netfxCheckOf(target: string, netfx: NetfxBuild = 'auto'): Compil
       path: `${NETFX_ROOT}/${path}`,
       name,
       legacy: path !== CONTRACTS,
-      frameworks: path === DATABASE ? [] : ['net48'],
+      frameworks: path === DATABASE ? [] : path === WORKFLOWS ? ['net35'] : ['net48'],
       netfx: path !== DATABASE,
       ...(path === DATABASE ? { skipped: 'ssdt' as const } : {}),
+      ...(path === WORKFLOWS ? { wf3: WF3_COUNTS } : {}),
     };
   });
   const projects = target.endsWith('.sln') ? all : all.filter((p) => p.path === target);
@@ -180,6 +185,20 @@ export function netfxEvaluations(): Record<string, EvaluatedProject> {
         ],
       }),
       project(RESOURCES),
+      project(WORKFLOWS, {
+        targetFramework: 'net35',
+        targetFrameworks: ['net35'],
+        langVersion: '3',
+        projectTypeGuids:
+          '{14822709-b5a1-4724-98ca-57a101d1b079};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}',
+        assemblyReferences: [
+          { include: 'System', com: false, inProject: true },
+          { include: 'System.Workflow.Activities', com: false, inProject: true },
+          { include: 'System.Workflow.ComponentModel', com: false, inProject: true },
+          { include: 'System.Workflow.Runtime', com: false, inProject: true },
+        ],
+        items: { compile: 9, none: 0, content: 1 },
+      }),
       project(CONTRACTS, { sdk: 'Microsoft.NET.Sdk', langVersion: 'latest' }),
       project(ADMIN, {
         outputType: 'WinExe',
@@ -372,6 +391,7 @@ EndGlobal
 
 /** Contents of the demo files that are opened (the others are empty). */
 export const NETFX_CONTENTS: Record<string, string> = {
+  ...WF3_CONTENTS,
   '.editorconfig': NETFX_EDITORCONFIG,
   'README.md':
     '# Tailspin.Intranet\n\nIntranet of Tailspin Toys: ASP.NET MVC 5 on .NET Framework 4.8.\n\nOn macOS and Linux, Baku compile-checks it with the .NET SDK alone.\n',

@@ -141,6 +141,13 @@ pub enum ErrorCode {
     EfToolMissing,
     /// A `dotnet ef` / `ef6` command failed; `subject` is the command, `detail` its errors.
     EfCommandFailed,
+    // Windows Workflow Foundation 3 migration assistant (ADR 0020).
+    /// The WF3 reader is not installed with Baku (`npm run dotnet:build` in development);
+    /// `subject` is the expected path.
+    Wf3ReaderMissing,
+    /// The WF3 reader failed before writing its result; `subject` is the project, `detail` its
+    /// last messages.
+    Wf3ReadFailed,
     /// A coded error of the Bestiaire kit, kept as the kit names it (camelCase:
     /// `tokenRejected`, `projectNotFound`…) and translated by the UI with the kit's codes
     /// (`connectorErrors`, `analysisErrors`). Serialised as the bare code.

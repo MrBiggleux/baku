@@ -275,6 +275,11 @@ impl RpcClient {
         timeout: Duration,
         cancel: Option<&AtomicBool>,
     ) -> Result<Value, RpcError> {
+        // Cancelled before it is sent: never sent. Otherwise a fast answer could arrive before
+        // the first check below and win over the cancellation.
+        if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            return Err(RpcError::Cancelled);
+        }
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (sender, receiver) = mpsc::channel();
         self.pending
@@ -471,6 +476,31 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         panic!("no $/cancelRequest sent");
+    }
+
+    #[test]
+    fn a_request_cancelled_before_it_is_sent_is_never_sent() {
+        let (client, seen) = fake_server();
+        let cancelled = AtomicBool::new(true);
+        // `echo` is answered at once: the cancellation must still win, every time.
+        for _ in 0..20 {
+            assert_eq!(
+                client.request_with("echo", json!({}), Duration::from_secs(5), Some(&cancelled)),
+                Err(RpcError::Cancelled)
+            );
+        }
+        assert!(seen.lock().unwrap().iter().all(|m| m["method"] != "echo"));
+        // Not cancelled: answered.
+        let open = AtomicBool::new(false);
+        assert_eq!(
+            client.request_with(
+                "echo",
+                json!({ "a": 1 }),
+                Duration::from_secs(5),
+                Some(&open)
+            ),
+            Ok(json!({ "a": 1 }))
+        );
     }
 
     #[test]

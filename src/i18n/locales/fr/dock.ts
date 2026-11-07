@@ -10,6 +10,7 @@ export const dock = {
     tasks: 'Tâches',
     tests: 'Tests',
     ef: 'Entity Framework',
+    wf3: 'Workflows WF3',
     boards: 'Cartes',
     coverage: 'Couverture',
     variables: 'Variables',

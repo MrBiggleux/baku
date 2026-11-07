@@ -50,6 +50,7 @@ import {
   TableProperties,
   type LucideIcon,
   Radio,
+  Workflow,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
@@ -101,6 +102,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   logSources: Radio,
   build: Hammer,
   netfx: ScanSearch,
+  wf3: Workflow,
   debug: Bug,
   tests: FlaskConical,
   coverage: ChartPie,

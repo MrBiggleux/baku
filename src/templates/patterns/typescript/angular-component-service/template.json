@@ -15,6 +15,60 @@
     "sr": "Komponenta i servis iz kog čita podatke, po pravilima prostora (standalone, imena fajlova, signali)."
   },
   "keywords": "angular component service standalone signals template",
+  "guide": {
+    "intent": {
+      "en": "Separates what a screen shows from where its data comes from: the component renders, an injectable service loads and holds the data.",
+      "fr": "Sépare ce qu’affiche un écran de l’origine de ses données : le composant affiche, un service injectable charge et garde les données.",
+      "sr": "Razdvaja ono što ekran prikazuje od toga odakle dolaze podaci: komponenta prikazuje, a servis koji se ubacuje učitava i čuva podatke."
+    },
+    "useWhen": [
+      {
+        "en": "Add a new page or list (orders, users, products) to an Angular app",
+        "fr": "Ajouter une nouvelle page ou liste (commandes, utilisateurs, produits) à une application Angular",
+        "sr": "Dodati novu stranicu ili listu (porudžbine, korisnici, proizvodi) u Angular aplikaciju"
+      },
+      {
+        "en": "Keep HTTP calls and data loading out of components so they stay easy to test",
+        "fr": "Sortir les appels HTTP et le chargement des données des composants pour qu’ils restent faciles à tester",
+        "sr": "Izmestiti HTTP pozive i učitavanje podataka iz komponenti da bi ostale lake za testiranje"
+      },
+      {
+        "en": "Follow the workspace conventions (standalone, signals, `inject()`, file suffixes) without having to remember them",
+        "fr": "Suivre les conventions de l’espace (standalone, signaux, `inject()`, suffixes de fichiers) sans avoir à s’en souvenir",
+        "sr": "Pratiti pravila prostora (standalone, signali, `inject()`, sufiksi fajlova) bez potrebe da ih pamtite"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Several components share and change the same state: use a store service",
+        "fr": "Plusieurs composants partagent et modifient le même état : utilisez un service de magasin",
+        "sr": "Više komponenti deli i menja isto stanje: koristite servis skladišta"
+      },
+      {
+        "en": "A purely presentational component with inputs and outputs needs no service",
+        "fr": "Un composant purement visuel, avec des entrées et des sorties, n’a pas besoin de service",
+        "sr": "Čisto prikazna komponenta sa ulazima i izlazima ne treba servis"
+      }
+    ],
+    "example": {
+      "en": "An `OrderList` screen: the generated component lists the items with `@for` (`*ngFor` before Angular 17) and calls `load()`; `OrderListData` keeps them in a signal (a BehaviorSubject without signals), ready to be filled from HttpClient.",
+      "fr": "Un écran `OrderList` : le composant généré liste les éléments avec `@for` (`*ngFor` avant Angular 17) et appelle `load()` ; `OrderListData` les garde dans un signal (un BehaviorSubject sans signaux), prêt à être rempli via HttpClient.",
+      "sr": "Ekran `OrderList`: generisana komponenta prikazuje stavke sa `@for` (`*ngFor` pre Angular 17) i poziva `load()`; `OrderListData` ih čuva u signalu (BehaviorSubject bez signala), spreman da se popuni preko HttpClient-a."
+    },
+    "pitfalls": [
+      {
+        "en": "Subscribing in the component without unsubscribing (prefer signals or the async pipe)",
+        "fr": "S’abonner dans le composant sans se désabonner (préférez les signaux ou le pipe async)",
+        "sr": "Pretplata u komponenti bez odjave (bolje koristite signale ili async pipe)"
+      },
+      {
+        "en": "Letting the component change the service’s list directly instead of calling its methods",
+        "fr": "Laisser le composant modifier directement la liste du service au lieu d’appeler ses méthodes",
+        "sr": "Dozvoliti komponenti da direktno menja listu servisa umesto da poziva njegove metode"
+      }
+    ],
+    "related": ["typescript.angular-store", "typescript.facade", "typescript.angular-interceptors"]
+  },
   "diagram": "classDiagram\n  class {{name}}{{componentType}} {\n    <<component>>\n    {{prefix}}-{{name|kebab}}\n  }\n  class {{name}}Data{{serviceType}} {\n    <<injectable>>\n    +load() void\n  }\n  {{name}}{{componentType}} --> {{name}}Data{{serviceType}} : inject",
   "parameters": [
     {

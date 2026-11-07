@@ -79,6 +79,8 @@ export const errors: Messages['errors'] = {
   'ef-probe-failed': 'Entity Framework sonda nije uspela.',
   'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',
   'ef-command-failed': '{subject} nije uspelo.',
+  'wf3-reader-missing': 'Čitač WF3 tokova rada nije instaliran uz Baku ({subject}).',
+  'wf3-read-failed': 'Čitanje tokova rada projekta {subject} nije uspelo.',
   efUnsupported: {
     netfx:
       '{subject} radi na .NET Framework-u: njegov model se čita samo na Windows-u. Dijagram klasa u međuvremenu prikazuje entitete.',
@@ -145,5 +147,7 @@ export const errors: Messages['errors'] = {
     'ef-probe-failed': 'Entity Framework sonda nije uspela.',
     'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',
     'ef-command-failed': 'Entity Framework komanda nije uspela.',
+    'wf3-reader-missing': 'Čitač WF3 tokova rada nije instaliran uz Baku.',
+    'wf3-read-failed': 'Čitanje tokova rada nije uspelo.',
   },
 };

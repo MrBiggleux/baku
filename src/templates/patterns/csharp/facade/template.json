@@ -14,6 +14,60 @@
     "sr": "Jedna jednostavna ulazna tačka iznad više servisa koji rade zajedno."
   },
   "keywords": "facade subsystem service orchestration",
+  "guide": {
+    "intent": {
+      "en": "Offers one simple entry point that runs several services in the right order, so callers no longer coordinate them themselves.",
+      "fr": "Offre un point d’entrée simple qui exécute plusieurs services dans le bon ordre, pour que les appelants n’aient plus à les coordonner.",
+      "sr": "Pruža jednu jednostavnu ulaznu tačku koja izvršava više servisa pravim redom, pa pozivaoci više ne moraju sami da ih usklađuju."
+    },
+    "useWhen": [
+      {
+        "en": "A use case spans several services: checkout runs inventory, payment and shipping",
+        "fr": "Un cas d’utilisation touche plusieurs services : la validation de commande enchaîne stock, paiement et livraison",
+        "sr": "Slučaj upotrebe obuhvata više servisa: završetak kupovine pokreće zalihe, plaćanje i isporuku"
+      },
+      {
+        "en": "Controllers or UI code repeat the same sequence of calls in several places",
+        "fr": "Les contrôleurs ou l’interface répètent la même suite d’appels à plusieurs endroits",
+        "sr": "Kontroleri ili UI kod ponavljaju isti niz poziva na više mesta"
+      },
+      {
+        "en": "Hiding a complex subsystem or library behind a small API for the rest of the app",
+        "fr": "Cacher un sous-système ou une bibliothèque complexe derrière une petite API pour le reste de l’application",
+        "sr": "Skrivanje složenog podsistema ili biblioteke iza malog API-ja za ostatak aplikacije"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Only one service is involved: call it directly, or use an Adapter to change its interface",
+        "fr": "Un seul service est en jeu : appelez-le directement, ou utilisez un adaptateur pour changer son interface",
+        "sr": "U pitanju je samo jedan servis: pozovite ga direktno ili koristite adapter da mu promenite interfejs"
+      },
+      {
+        "en": "The steps must be undone on failure or run over time: use a command handler or a background worker",
+        "fr": "Les étapes doivent être annulées en cas d’échec ou s’exécuter dans la durée : utilisez un handler de commande ou un worker en arrière-plan",
+        "sr": "Koraci moraju da se ponište pri grešci ili da se izvršavaju tokom vremena: koristite handler komande ili pozadinski worker"
+      }
+    ],
+    "example": {
+      "en": "Placing an order: `CheckoutFacade.Run()` calls the inventory, payment and shipping services in order; Baku generates one interface and service per step and registers them all in dependency injection.",
+      "fr": "Passer une commande : `CheckoutFacade.Run()` appelle dans l’ordre les services de stock, de paiement et de livraison ; Baku génère une interface et un service par étape et les enregistre tous dans l’injection de dépendances.",
+      "sr": "Kreiranje porudžbine: `CheckoutFacade.Run()` redom poziva servise zaliha, plaćanja i isporuke; Baku generiše po jedan interfejs i servis za svaki korak i sve ih registruje u injekciji zavisnosti."
+    },
+    "pitfalls": [
+      {
+        "en": "A facade that grows into a god class with every use case of the app",
+        "fr": "Une façade qui devient une classe fourre-tout avec tous les cas d’utilisation de l’application",
+        "sr": "Fasada koja preraste u „božansku” klasu sa svim slučajevima upotrebe aplikacije"
+      },
+      {
+        "en": "Forgetting what happens when a middle step fails (payment taken, shipping not created)",
+        "fr": "Oublier ce qui se passe quand une étape intermédiaire échoue (paiement encaissé, livraison non créée)",
+        "sr": "Zanemarivanje šta se dešava kada srednji korak ne uspe (plaćanje naplaćeno, isporuka nije napravljena)"
+      }
+    ],
+    "related": ["csharp.adapter", "csharp.mediator", "csharp.cqrs-handler", "csharp.result"]
+  },
   "diagram": "classDiagram\n  class {{facade}}Facade {\n    +Run() void\n  }\n{{#each subsystems}}\n  class I{{this}}Service {\n    <<interface>>\n  }\n  {{facade}}Facade --> I{{this}}Service\n  I{{this}}Service <|.. {{this}}Service\n{{/each}}",
   "parameters": [
     {

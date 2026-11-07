@@ -7,7 +7,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Créer les fichiers d’un patron (Stratégie, Décorateur, Dépôt…) en C# ou en TypeScript / Angular, selon les conventions du projet.',
   keywords:
-    'patron conception design pattern modèle template singleton fabrique factory monteur builder adaptateur décorateur façade proxy composite stratégie observateur commande état chaîne médiateur dépôt repository unit of work spécification cqrs mediatr options résultat worker angular signaux intercepteur snippet extrait injection dépendances',
+    'patron conception design pattern modèle template singleton fabrique factory monteur builder adaptateur décorateur façade proxy composite stratégie observateur commande état chaîne médiateur dépôt repository unit of work spécification cqrs mediatr options résultat worker angular signaux intercepteur snippet extrait injection dépendances guide conseiller suggestion besoin ia',
   blocks: [
     {
       type: 'p',
@@ -20,6 +20,19 @@ export const fr: HelpTopicContent = {
         'Remplissez ses paramètres : noms, rôles, liste des stratégies ou des états (séparés par des virgules), options. Un sous-dossier est possible.',
         '**Aperçu** montre chaque fichier généré, que vous pouvez écarter ; un fichier qui existe déjà n’est jamais remplacé.',
         '**Créer** écrit les fichiers et ouvre le premier.',
+      ],
+    },
+    { type: 'h', text: 'Guide et conseiller' },
+    {
+      type: 'p',
+      text: 'L’onglet **Guide** explique chaque patron : à quoi il sert, quand l’utiliser, quand l’éviter (et quoi prendre à la place), un exemple, les pièges courants et les patrons liés, cliquables. L’onglet **Paramètres** garde les réglages de génération.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Que voulez-vous faire ?**, en haut de la fenêtre : décrivez votre besoin (« accepter plusieurs moyens de paiement », « annuler et rétablir »), puis Entrée ou **Suggérer**. Jusqu’à trois patrons sont proposés, avec la raison ; un clic sélectionne le patron et pré-remplit ses paramètres.',
+        'Avec l’IA activée (Réglages › IA), la demande part au fournisseur choisi : le besoin, le catalogue des patrons et les conventions du projet, **jamais votre code**. Sans IA, les suggestions viennent des guides et rien n’est envoyé.',
+        'Dans l’aperçu, **Ensuite, demander à l’assistant IA d’adapter le code à mon besoin** ouvre le panneau IA après la création, avec le besoin et les fichiers créés : l’assistant propose les modifications, que vous relisez avant de les appliquer.',
       ],
     },
     { type: 'h', text: 'Le code suit le projet' },
@@ -58,7 +71,7 @@ export const en: HelpTopicContent = {
   summary:
     'Create the files of a pattern (Strategy, Decorator, Repository…) in C# or TypeScript / Angular, with the conventions of the project.',
   keywords:
-    'design pattern template singleton factory builder adapter decorator facade proxy composite strategy observer command state chain mediator repository unit of work specification cqrs mediatr options result worker angular signals interceptor snippet live template dependency injection',
+    'design pattern template singleton factory builder adapter decorator facade proxy composite strategy observer command state chain mediator repository unit of work specification cqrs mediatr options result worker angular signals interceptor snippet live template dependency injection guide advisor suggestion need ai',
   blocks: [
     {
       type: 'p',
@@ -71,6 +84,19 @@ export const en: HelpTopicContent = {
         'Fill in its parameters: names, roles, the list of strategies or states (separated by commas), options. A sub-folder is possible.',
         '**Preview** shows each generated file, which you can leave out; a file that already exists is never replaced.',
         '**Create** writes the files and opens the first one.',
+      ],
+    },
+    { type: 'h', text: 'Guide and advisor' },
+    {
+      type: 'p',
+      text: 'The **Guide** tab explains each pattern: what it is for, when to use it, when to avoid it (and what to use instead), an example, common pitfalls and related patterns, which you can click. The **Settings** tab keeps the generation settings.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**What do you want to do?**, at the top of the window: describe your need ("accept several payment methods", "undo and redo"), then Enter or **Suggest**. Up to three patterns are suggested, with the reason; a click selects the pattern and fills in its settings.',
+        'With AI on (Settings › AI), the request goes to the chosen provider: the need, the catalogue of patterns and the conventions of the project, **never your code**. Without AI, the suggestions come from the guides and nothing is sent.',
+        'In the preview, **Then ask the AI assistant to adapt the code to my need** opens the AI panel after the creation, with the need and the created files: the assistant proposes edits, which you review before applying them.',
       ],
     },
     { type: 'h', text: 'The code follows the project' },
@@ -109,7 +135,7 @@ export const sr: HelpTopicContent = {
   summary:
     'Pravljenje fajlova jednog obrasca (Strategija, Dekorater, Repozitorijum…) u C# ili TypeScript / Angular, po pravilima projekta.',
   keywords:
-    'obrazac dizajna design pattern šablon singleton fabrika graditelj adapter dekorater fasada zastupnik proxy kompozit strategija posmatrač komanda stanje lanac posrednik repozitorijum unit of work specifikacija cqrs mediatr opcije rezultat radnik angular signali presretač isečak ubrizgavanje zavisnosti',
+    'obrazac dizajna design pattern šablon singleton fabrika graditelj adapter dekorater fasada zastupnik proxy kompozit strategija posmatrač komanda stanje lanac posrednik repozitorijum unit of work specifikacija cqrs mediatr opcije rezultat radnik angular signali presretač isečak ubrizgavanje zavisnosti vodič savetnik predlog potreba ai',
   blocks: [
     {
       type: 'p',
@@ -122,6 +148,19 @@ export const sr: HelpTopicContent = {
         'Popunite parametre: imena, uloge, spisak strategija ili stanja (odvojenih zarezima), opcije. Moguća je i podfascikla.',
         '**Pregled** prikazuje svaki napravljeni fajl, koji možete izostaviti; fajl koji već postoji nikada se ne zamenjuje.',
         '**Napravi** upisuje fajlove i otvara prvi.',
+      ],
+    },
+    { type: 'h', text: 'Vodič i savetnik' },
+    {
+      type: 'p',
+      text: 'Kartica **Vodič** objašnjava svaki obrazac: čemu služi, kada ga koristiti, kada ga izbegavati (i šta uzeti umesto njega), primer, česte greške i povezane obrasce, na koje se može kliknuti. Kartica **Parametri** čuva podešavanja generisanja.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Šta želite da uradite?**, na vrhu prozora: opišite potrebu („prihvatiti više načina plaćanja”, „poništi i ponovi”), pa Enter ili **Predloži**. Predlaže se do tri obrasca, sa razlogom; klik bira obrazac i popunjava njegove parametre.',
+        'Kada je AI uključen (Podešavanja › AI), zahtev ide izabranom provajderu: potreba, katalog obrazaca i konvencije projekta, **nikada vaš kod**. Bez AI, predlozi dolaze iz vodiča i ništa se ne šalje.',
+        'U pregledu, **Zatim zatražiti od AI asistenta da prilagodi kod mojoj potrebi** otvara AI panel posle kreiranja, sa potrebom i kreiranim fajlovima: asistent predlaže izmene, koje pregledate pre primene.',
       ],
     },
     { type: 'h', text: 'Kod prati projekat' },

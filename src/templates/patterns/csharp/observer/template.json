@@ -14,6 +14,70 @@
     "sr": "Objekti dobijaju obaveštenje kada se drugi promeni: C# događaji ili pretplate IObservable<T>."
   },
   "keywords": "observer event publish subscribe iobservable notification",
+  "guide": {
+    "intent": {
+      "en": "Lets objects be told when another one changes, without the source knowing who listens: subscribers react to notifications and can come and go at run time.",
+      "fr": "Permet à des objets d’être prévenus quand un autre change, sans que la source sache qui écoute : les abonnés réagissent aux notifications et peuvent s’abonner ou se désabonner à l’exécution.",
+      "sr": "Omogućava da objekti budu obavešteni kada se drugi promeni, a da izvor ne zna ko sluša: pretplatnici reaguju na obaveštenja i mogu da se pretplate ili odjave u toku izvršavanja."
+    },
+    "useWhen": [
+      {
+        "en": "Several parts of the app must react to a change (price updated, order shipped, user signed in)",
+        "fr": "Plusieurs parties de l’application doivent réagir à un changement (prix mis à jour, commande expédiée, utilisateur connecté)",
+        "sr": "Više delova aplikacije mora da reaguje na promenu (ažurirana cena, poslata porudžbina, prijavljen korisnik)"
+      },
+      {
+        "en": "The UI must refresh when a model or a live data feed changes",
+        "fr": "L’interface doit se rafraîchir quand un modèle ou un flux de données en direct change",
+        "sr": "Korisnički interfejs mora da se osveži kada se promeni model ili tok podataka uživo"
+      },
+      {
+        "en": "Notify, log or update a cache after something happens, without coupling the source to those concerns",
+        "fr": "Notifier, journaliser ou mettre à jour un cache après un événement, sans coupler la source à ces sujets",
+        "sr": "Obavestiti, zabeležiti ili ažurirati keš posle nekog događaja, bez vezivanja izvora za te poslove"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Notifications must survive a restart or cross processes: use a message queue or an outbox, not in-memory events",
+        "fr": "Les notifications doivent survivre à un redémarrage ou traverser des processus : utilisez une file de messages ou un outbox, pas des événements en mémoire",
+        "sr": "Obaveštenja moraju da prežive ponovno pokretanje ili da pređu između procesa: koristite red poruka ili outbox, a ne događaje u memoriji"
+      },
+      {
+        "en": "A single known receiver: call it directly",
+        "fr": "Un seul destinataire connu : appelez-le directement",
+        "sr": "Jedan poznat primalac: pozovite ga direktno"
+      },
+      {
+        "en": "Listeners must coordinate with each other: a Mediator keeps those rules in one place",
+        "fr": "Les abonnés doivent se coordonner entre eux : un Médiateur garde ces règles au même endroit",
+        "sr": "Slušaoci moraju međusobno da se usklade: Posrednik drži ta pravila na jednom mestu"
+      }
+    ],
+    "example": {
+      "en": "A PriceTicker publishes PriceChanged to dashboards and alert rules. Baku generates either a C# `event` with its EventArgs (subscribe with `+=`), or an `IObservable<T>` subject with thread-safe subscriptions that stop on `Dispose`, plus an observer to fill in.",
+      "fr": "Un PriceTicker publie PriceChanged vers des tableaux de bord et des règles d’alerte. Baku génère soit un `event` C# avec ses EventArgs (abonnement par `+=`), soit un sujet `IObservable<T>` aux abonnements thread-safe qui s’arrêtent au `Dispose`, plus un observateur à compléter.",
+      "sr": "PriceTicker objavljuje PriceChanged kontrolnim tablama i pravilima za upozorenja. Baku generiše ili C# `event` sa njegovim EventArgs (pretplata sa `+=`), ili `IObservable<T>` subjekat sa thread-safe pretplatama koje prestaju na `Dispose`, uz posmatrača za dopunu."
+    },
+    "pitfalls": [
+      {
+        "en": "Forgetting to unsubscribe (`-=` or `Dispose`): the source keeps the listener alive and memory leaks",
+        "fr": "Oublier de se désabonner (`-=` ou `Dispose`) : la source garde l’abonné en vie et la mémoire fuit",
+        "sr": "Zaboraviti odjavu (`-=` ili `Dispose`): izvor drži slušaoca živim i memorija curi"
+      },
+      {
+        "en": "A slow or throwing handler blocks or breaks the publisher: keep handlers short and catch their errors",
+        "fr": "Un handler lent ou qui lève une exception bloque ou casse l’émetteur : gardez les handlers courts et interceptez leurs erreurs",
+        "sr": "Spor rukovalac ili onaj koji baca izuzetak blokira ili ruši izvor: neka rukovaoci budu kratki i hvatajte njihove greške"
+      },
+      {
+        "en": "Relying on the order in which subscribers are notified",
+        "fr": "Compter sur l’ordre dans lequel les abonnés sont prévenus",
+        "sr": "Oslanjanje na redosled kojim se pretplatnici obaveštavaju"
+      }
+    ],
+    "related": ["csharp.mediator", "csharp.background-worker", "csharp.cqrs-handler"]
+  },
   "diagram": "classDiagram\n{{#if flavour == \"events\"}}\n  class {{subject}} {\n    +event {{change}}\n    +Publish(string value) void\n  }\n  class {{change}}EventArgs\n  {{subject}} ..> {{change}}EventArgs : raises\n{{else}}\n  class IObservable {\n    <<interface>>\n  }\n  class IObserver {\n    <<interface>>\n  }\n  IObservable <|.. {{subject}} : of {{change}}\n  {{subject}} o-- IObserver : observers\n  IObserver <|.. {{change}}Observer\n{{/if}}",
   "parameters": [
     {

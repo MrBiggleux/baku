@@ -14,6 +14,55 @@
     "sr": "Jedna deljena instanca, napravljena pri prvoj upotrebi, bezbedna između niti zahvaljujući Lazy<T>."
   },
   "keywords": "lazy instance static thread-safe",
+  "guide": {
+    "intent": {
+      "en": "Guarantees a single, shared instance of a class, created lazily on first use and safe across threads.",
+      "fr": "Garantit une seule instance partagée d’une classe, créée au premier usage et sûre entre threads.",
+      "sr": "Garantuje jednu deljenu instancu klase, napravljenu pri prvoj upotrebi i bezbednu između niti."
+    },
+    "useWhen": [
+      {
+        "en": "A costly shared resource must exist once: an in-memory cache, a lookup table, loaded configuration",
+        "fr": "Une ressource partagée coûteuse ne doit exister qu’une fois : un cache en mémoire, une table de référence, une configuration chargée",
+        "sr": "Skup deljeni resurs mora postojati samo jednom: keš u memoriji, tabela šifarnika, učitana konfiguracija"
+      },
+      {
+        "en": "Code without dependency injection (a library, a tool, legacy code) needs one global access point",
+        "fr": "Du code sans injection de dépendances (bibliothèque, outil, code existant) a besoin d’un point d’accès global unique",
+        "sr": "Kod bez injekcije zavisnosti (biblioteka, alat, stari kod) treba jednu globalnu pristupnu tačku"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "The app uses dependency injection: register an ordinary class with `AddSingleton` instead",
+        "fr": "L’application utilise l’injection de dépendances : enregistrez plutôt une classe ordinaire avec `AddSingleton`",
+        "sr": "Aplikacija koristi injekciju zavisnosti: umesto toga registrujte običnu klasu sa `AddSingleton`"
+      },
+      {
+        "en": "The object holds per-user or per-request state: it must be scoped, not global",
+        "fr": "L’objet garde un état par utilisateur ou par requête : il doit être scoped, pas global",
+        "sr": "Objekat čuva stanje po korisniku ili po zahtevu: mora biti scoped, a ne globalan"
+      }
+    ],
+    "example": {
+      "en": "A `SettingsCache` that loads reference data once and serves it everywhere through `SettingsCache.Instance`; Baku generates a sealed class with a private constructor and `Lazy<T>`.",
+      "fr": "Un `SettingsCache` qui charge les données de référence une fois et les sert partout via `SettingsCache.Instance` ; Baku génère une classe sealed avec un constructeur privé et `Lazy<T>`.",
+      "sr": "`SettingsCache` koji jednom učitava referentne podatke i svuda ih služi preko `SettingsCache.Instance`; Baku generiše sealed klasu sa privatnim konstruktorom i `Lazy<T>`."
+    },
+    "pitfalls": [
+      {
+        "en": "Hidden global state that makes unit tests depend on each other and hard to mock",
+        "fr": "Un état global caché qui rend les tests unitaires dépendants les uns des autres et difficiles à simuler",
+        "sr": "Skriveno globalno stanje zbog kog jedinični testovi zavise jedan od drugog i teško se lažiraju (mock)"
+      },
+      {
+        "en": "Mutable members that are not thread-safe, even though the creation is",
+        "fr": "Des membres modifiables qui ne sont pas thread-safe, même si la création l’est",
+        "sr": "Promenljivi članovi koji nisu bezbedni za niti, iako pravljenje jeste"
+      }
+    ],
+    "related": ["csharp.options", "csharp.proxy", "csharp.abstract-factory"]
+  },
   "diagram": "classDiagram\n  class {{name}} {\n    -Lazy~{{name}}~ LazyInstance$\n    -{{name}}()\n    +{{name}} Instance$\n  }",
   "parameters": [
     {

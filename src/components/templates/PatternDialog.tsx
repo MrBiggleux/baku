@@ -1,8 +1,12 @@
 // "New from pattern" (issue #55): the catalogue of the design pattern templates (built-in,
-// plugins', user's, workspace's), grouped by category with a diagram of each, its parameters,
-// then a preview of the generated files and of the dependency injection registration (applied
-// only when ticked), and the creation. Loaded on the first opening (PatternHost.tsx).
-import { AlertTriangle, ChevronDown, ChevronRight, Shapes } from 'lucide-react';
+// plugins', user's, workspace's), grouped by category with a diagram of each, its guide (issue
+// #97: when to use it, when not) and its parameters, then a preview of the generated files and
+// of the dependency injection registration (applied only when ticked), and the creation. Above
+// the catalogue, "What do you want to do?" suggests patterns for a need (PatternAdvisor.tsx);
+// after the creation, the AI assistant can be asked to adapt the code to that need. Loaded on
+// the first opening (PatternHost.tsx).
+import { motion } from 'motion/react';
+import { AlertTriangle, ChevronDown, ChevronRight, Shapes, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useThemeKind } from '../../hooks/useTheme';
 import { useT, type Translate } from '../../i18n';
@@ -23,7 +27,9 @@ import {
   type Generation,
   type ParameterInput,
 } from '../../lib/templates/generate';
-import { CATEGORIES, textIn, type TemplateLanguage } from '../../lib/templates/manifest';
+import { implementPrompt, MAX_NEED, type Suggestion } from '../../lib/templates/advisor';
+import { chipId } from '../../lib/ai/context';
+import { CATEGORIES, guideText, textIn, type TemplateLanguage } from '../../lib/templates/manifest';
 import { registrationEdit, type RegistrationSite } from '../../lib/templates/registration';
 import type { RegisteredTemplate, TemplateProblem } from '../../lib/templates/registry';
 import {
@@ -35,7 +41,10 @@ import {
   type FolderFacts,
 } from '../../lib/templates/workspace';
 import { useDotnet } from '../../store/dotnet';
+import { useAiSettings } from '../../store/aiSettings';
 import { useEditors } from '../../store/editors';
+import { useLayout } from '../../store/layout';
+import { usePatternAdvisor } from '../../store/patternAdvisor';
 import { usePatterns, type PatternTarget } from '../../store/patterns';
 import { useSettings } from '../../store/settings';
 import { notify } from '../../store/toasts';
@@ -43,7 +52,9 @@ import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
 import { Select } from '../Select';
 import { Field, Segmented, Spinner, Switch } from '../ui';
+import { PatternAdvisor } from './PatternAdvisor';
 import { PatternDiagram } from './PatternDiagram';
+import { PatternGuide } from './PatternGuide';
 import '../../styles/editor.css';
 import '../../styles/patterns.css';
 
@@ -71,6 +82,7 @@ export default function PatternDialog() {
 }
 
 type Step = 'configure' | 'preview' | 'creating';
+type Tab = 'guide' | 'settings';
 
 /** Why a template cannot be used in this folder (`null`: it can). */
 function unavailable(template: RegisteredTemplate, facts: FolderFacts, t: Translate) {
@@ -123,9 +135,21 @@ function PatternForm({ target }: { target: PatternTarget }) {
   const [siteIndex, setSiteIndex] = useState(0);
   const [register, setRegister] = useState(false);
   const [siteFile, setSiteFile] = useState<{ path: string; text: string } | null>(null);
+  const [tab, setTab] = useState<Tab>('guide');
+  const [implement, setImplement] = useState(true);
+  const aiEnabled = useAiSettings((s) => s.enabled);
+  const need = usePatternAdvisor((s) => s.need);
+  const suggestions = usePatternAdvisor((s) => s.advice?.suggestions);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const createRef = useRef<HTMLButtonElement>(null);
+
+  // Every opening starts with an empty need.
+  useEffect(() => {
+    const { reset } = usePatternAdvisor.getState();
+    reset();
+    return reset;
+  }, []);
 
   // The catalogue and the facts of the folder, once per opening.
   useEffect(() => {
@@ -158,7 +182,7 @@ function PatternForm({ target }: { target: PatternTarget }) {
       .filter((tp) => {
         const m = tp.manifest;
         const haystack = fold(
-          `${textIn(m.title, language)} ${textIn(m.description, language)} ${m.keywords ?? ''} ${m.id}`,
+          `${textIn(m.title, language)} ${textIn(m.description, language)} ${m.keywords ?? ''} ${m.id} ${guideText(m.guide, language)}`,
         );
         return words.every((w) => haystack.includes(w));
       })
@@ -276,6 +300,7 @@ function PatternForm({ target }: { target: PatternTarget }) {
   );
 
   const kept = files.filter((f) => !excluded.has(locationOf(f.path)));
+  const askAi = aiEnabled && implement && !!need.trim();
   const reason = selected && facts ? unavailable(selected, facts, t) : null;
   const ready = !!plan?.generation && !plan.problems.length && !reason && files.length > 0;
 
@@ -285,6 +310,31 @@ function PatternForm({ target }: { target: PatternTarget }) {
     if (step === 'preview') createRef.current?.focus();
     else if (loadedAll) searchRef.current?.focus();
   }, [step, loadedAll]);
+
+  /** A suggestion of the advisor: its template is selected, the parameters it named filled in. */
+  const pick = (suggestion: Suggestion) => {
+    setSelectedId(suggestion.id);
+    setQuery('');
+    if (Object.keys(suggestion.inputs).length)
+      setInputs((all) => ({
+        ...all,
+        [suggestion.id]: { ...all[suggestion.id], ...suggestion.inputs },
+      }));
+    listRef.current
+      ?.querySelector(`[data-template="${CSS.escape(suggestion.id)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  };
+  const suggested = new Set((suggestions ?? []).map((s) => s.id));
+
+  // Keyboard of the tab bar: arrows move between the two tabs.
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End')
+      return;
+    e.preventDefault();
+    const next: Tab = tab === 'guide' ? 'settings' : 'guide';
+    setTab(e.key === 'Home' ? 'guide' : e.key === 'End' ? 'settings' : next);
+    (e.currentTarget.querySelector(`[data-tab="${next}"]`) as HTMLElement | null)?.focus();
+  };
 
   const setInput = (id: string, value: string | boolean) => {
     if (!manifest) return;
@@ -315,6 +365,25 @@ function PatternForm({ target }: { target: PatternTarget }) {
     if (ok) {
       notify.success(t('patterns.created', { count: kept.length }), displayPath(plan.dir));
       usePatterns.getState().close();
+      if (askAi && manifest) {
+        // The AI assistant goes on from the need, with the created files as context chips
+        // (its store and panel load here, never at start-up).
+        const paths = kept.map((f) => locationOf(f.path));
+        const { useAiChat } = await import('../../store/aiChat');
+        useLayout.getState().show('ai');
+        void useAiChat.getState().send(
+          target.tabId,
+          implementPrompt(
+            t('patterns.advisor.implementIntro', {
+              title: textIn(manifest.title, language),
+              need: need.trim().slice(0, MAX_NEED),
+            }),
+            paths,
+            t('patterns.advisor.implementAsk'),
+          ),
+          paths.map((path) => ({ id: chipId('file', path), kind: 'file', path, manual: true })),
+        );
+      }
     } else setStep('preview');
   };
 
@@ -381,6 +450,18 @@ function PatternForm({ target }: { target: PatternTarget }) {
     );
 
   const packages = plan?.generation?.packages ?? [];
+  // What the advisor tells the AI about the project (no code, no path).
+  const advisorFacts =
+    lang === 'csharp'
+      ? `C# ${facts.csharp.langVersion}${facts.csharp.nullable ? ', nullable enabled' : ''}${facts.csharp.recordsAllowed ? ', records allowed' : ''}`
+      : facts.angular
+        ? `TypeScript, Angular ${facts.angular.version}${facts.angular.standalone ? ', standalone components' : ', NgModules'}`
+        : 'TypeScript, no Angular';
+  const templatesShown = ofLanguage.map((tp) => tp.manifest);
+  const titleOf = (id: string) => {
+    const found = ofLanguage.find((tp) => tp.manifest.id === id);
+    return found ? textIn(found.manifest.title, language) : null;
+  };
   // The switch is shown for the templates that write records when they can.
   const usesRecords =
     !!selected && Object.values(selected.files).some((f) => f.includes('records'));
@@ -388,6 +469,15 @@ function PatternForm({ target }: { target: PatternTarget }) {
 
   return (
     <div className="pattern-form">
+      {step === 'configure' && (
+        <PatternAdvisor
+          templates={templatesShown}
+          facts={advisorFacts}
+          language={language}
+          picked={selected?.manifest.id ?? null}
+          onPick={pick}
+        />
+      )}
       {step === 'configure' ? (
         <div className="pattern-columns">
           <div className="pattern-catalogue">
@@ -468,6 +558,15 @@ function PatternForm({ target }: { target: PatternTarget }) {
                             <span className="pattern-badge">{t('patterns.angular')}</span>
                           )}
                           {source && <span className="pattern-badge source">{source}</span>}
+                          {suggested.has(id) && (
+                            <span
+                              className="pattern-badge suggested"
+                              aria-label={t('patterns.advisor.suggested')}
+                              data-tip={t('patterns.advisor.suggested')}
+                            >
+                              <Sparkles size={11} aria-hidden />
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -513,106 +612,161 @@ function PatternForm({ target }: { target: PatternTarget }) {
                   label={t('patterns.diagram', { name: textIn(manifest.title, language) })}
                 />
               )}
-              <p className="pattern-where faint">
-                {t('patterns.where', {
-                  folder: displayPath(plan.dir) || t('patterns.root'),
-                })}
-              </p>
-              <ul className="pattern-facts" aria-label={t('patterns.facts.title')}>
-                {factChips.map((chip) => (
-                  <li key={chip}>{chip}</li>
+              <div
+                className="pattern-tabs"
+                role="tablist"
+                aria-label={t('patterns.tabs.label')}
+                onKeyDown={onTabKey}
+              >
+                {(['guide', 'settings'] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    id={`pattern-tab-${id}`}
+                    data-tab={id}
+                    aria-selected={tab === id}
+                    aria-controls={`pattern-panel-${id}`}
+                    tabIndex={tab === id ? 0 : -1}
+                    className={`pattern-tab${tab === id ? ' selected' : ''}`}
+                    onClick={() => setTab(id)}
+                  >
+                    {t(`patterns.tabs.${id}`)}
+                    {/* React tip: `layoutId` slides the same underline from one tab to the other. */}
+                    {tab === id && (
+                      <motion.span layoutId="pattern-tab-line" className="pattern-tab-line" />
+                    )}
+                  </button>
                 ))}
-              </ul>
-              {packages.length > 0 && (
-                <p className="pattern-packages faint">
-                  {t('patterns.packages', { list: packages.map((p) => p.id).join(', ') })}
-                </p>
-              )}
-              <fieldset className="pattern-parameters">
-                <legend>{t('patterns.parameters')}</legend>
-                {visibleParameters(manifest, templateInputs, plan.values).map((p) => {
-                  const title = textIn(p.title, language);
-                  const problem = plan.problems.find((x) => x.id === p.id)?.problem;
-                  const help = problem ? (
-                    <span className="pattern-error" role="alert">
-                      {t(`patterns.problems.${problem}`)}
-                    </span>
-                  ) : p.type === 'list' ? (
-                    `${textIn(p.description, language)} ${t('patterns.listHelp')}`.trim()
-                  ) : (
-                    textIn(p.description, language) || undefined
-                  );
-                  const value = templateInputs[p.id];
-                  if (p.type === 'boolean')
-                    return (
-                      <div key={p.id} className="pattern-switch">
-                        <Switch
-                          on={value === true}
-                          label={title}
-                          onChange={(on) => setInput(p.id, on)}
-                        />
-                        <span aria-hidden>{title}</span>
-                      </div>
-                    );
-                  if (p.type === 'choice') {
-                    const options = p.options!.map((o) => ({
-                      value: o.value,
-                      label: textIn(o.title, language),
-                    }));
-                    return (
-                      <div key={p.id} className="field">
-                        <span className="field-label">{title}</span>
-                        {options.length <= 3 ? (
-                          <Segmented
-                            aria-label={title}
-                            value={String(value)}
-                            options={options}
-                            onChange={(v) => setInput(p.id, v)}
+              </div>
+              {tab === 'guide' ? (
+                <div
+                  role="tabpanel"
+                  id="pattern-panel-guide"
+                  aria-labelledby="pattern-tab-guide"
+                  className="pattern-panel"
+                >
+                  <PatternGuide
+                    manifest={manifest}
+                    language={language}
+                    titleOf={titleOf}
+                    onSelect={(id) => {
+                      setQuery('');
+                      setSelectedId(id);
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  role="tabpanel"
+                  id="pattern-panel-settings"
+                  aria-labelledby="pattern-tab-settings"
+                  className="pattern-panel"
+                >
+                  <p className="pattern-where faint">
+                    {t('patterns.where', {
+                      folder: displayPath(plan.dir) || t('patterns.root'),
+                    })}
+                  </p>
+                  <ul className="pattern-facts" aria-label={t('patterns.facts.title')}>
+                    {factChips.map((chip) => (
+                      <li key={chip}>{chip}</li>
+                    ))}
+                  </ul>
+                  {packages.length > 0 && (
+                    <p className="pattern-packages faint">
+                      {t('patterns.packages', { list: packages.map((p) => p.id).join(', ') })}
+                    </p>
+                  )}
+                  <fieldset className="pattern-parameters">
+                    <legend>{t('patterns.parameters')}</legend>
+                    {visibleParameters(manifest, templateInputs, plan.values).map((p) => {
+                      const title = textIn(p.title, language);
+                      const problem = plan.problems.find((x) => x.id === p.id)?.problem;
+                      const help = problem ? (
+                        <span className="pattern-error" role="alert">
+                          {t(`patterns.problems.${problem}`)}
+                        </span>
+                      ) : p.type === 'list' ? (
+                        `${textIn(p.description, language)} ${t('patterns.listHelp')}`.trim()
+                      ) : (
+                        textIn(p.description, language) || undefined
+                      );
+                      const value = templateInputs[p.id];
+                      if (p.type === 'boolean')
+                        return (
+                          <div key={p.id} className="pattern-switch">
+                            <Switch
+                              on={value === true}
+                              label={title}
+                              onChange={(on) => setInput(p.id, on)}
+                            />
+                            <span aria-hidden>{title}</span>
+                          </div>
+                        );
+                      if (p.type === 'choice') {
+                        const options = p.options!.map((o) => ({
+                          value: o.value,
+                          label: textIn(o.title, language),
+                        }));
+                        return (
+                          <div key={p.id} className="field">
+                            <span className="field-label">{title}</span>
+                            {options.length <= 3 ? (
+                              <Segmented
+                                aria-label={title}
+                                value={String(value)}
+                                options={options}
+                                onChange={(v) => setInput(p.id, v)}
+                              />
+                            ) : (
+                              <Select
+                                aria-label={title}
+                                value={String(value)}
+                                options={options}
+                                onChange={(v) => setInput(p.id, v)}
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+                      return (
+                        <Field key={p.id} label={title} help={help}>
+                          <input
+                            className="input mono"
+                            value={String(value ?? '')}
+                            spellCheck={false}
+                            aria-invalid={!!problem}
+                            onChange={(e) => setInput(p.id, e.target.value)}
                           />
-                        ) : (
-                          <Select
-                            aria-label={title}
-                            value={String(value)}
-                            options={options}
-                            onChange={(v) => setInput(p.id, v)}
+                        </Field>
+                      );
+                    })}
+                    {manifest.language === 'csharp' &&
+                      facts.csharp.recordsAllowed &&
+                      usesRecords && (
+                        <div className="pattern-switch">
+                          <Switch
+                            on={records}
+                            label={t('patterns.facts.records')}
+                            onChange={setRecords}
                           />
-                        )}
-                      </div>
-                    );
-                  }
-                  return (
-                    <Field key={p.id} label={title} help={help}>
+                          <span aria-hidden>{t('patterns.facts.records')}</span>
+                        </div>
+                      )}
+                    <Field label={t('patterns.folder')} help={t('patterns.folderHelp')}>
                       <input
                         className="input mono"
-                        value={String(value ?? '')}
+                        value={plan.subfolder}
                         spellCheck={false}
-                        aria-invalid={!!problem}
-                        onChange={(e) => setInput(p.id, e.target.value)}
+                        onChange={(e) =>
+                          setFolders((all) => ({ ...all, [manifest.id]: e.target.value }))
+                        }
                       />
                     </Field>
-                  );
-                })}
-                {manifest.language === 'csharp' && facts.csharp.recordsAllowed && usesRecords && (
-                  <div className="pattern-switch">
-                    <Switch
-                      on={records}
-                      label={t('patterns.facts.records')}
-                      onChange={setRecords}
-                    />
-                    <span aria-hidden>{t('patterns.facts.records')}</span>
-                  </div>
-                )}
-                <Field label={t('patterns.folder')} help={t('patterns.folderHelp')}>
-                  <input
-                    className="input mono"
-                    value={plan.subfolder}
-                    spellCheck={false}
-                    onChange={(e) =>
-                      setFolders((all) => ({ ...all, [manifest.id]: e.target.value }))
-                    }
-                  />
-                </Field>
-              </fieldset>
+                  </fieldset>
+                </div>
+              )}
               {plan.error && (
                 <p className="pattern-error" role="alert">
                   {t('patterns.templateError', { message: plan.error })}
@@ -687,6 +841,17 @@ function PatternForm({ target }: { target: PatternTarget }) {
                 </>
               )}
             </section>
+          )}
+          {aiEnabled && need.trim() && (
+            <label className="rename-file-label pattern-tick pattern-implement">
+              <input
+                type="checkbox"
+                checked={implement}
+                disabled={step === 'creating'}
+                onChange={(e) => setImplement(e.target.checked)}
+              />
+              <Sparkles size={14} aria-hidden /> {t('patterns.advisor.implement')}
+            </label>
           )}
         </PreviewStep>
       )}

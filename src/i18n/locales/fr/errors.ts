@@ -80,6 +80,8 @@ export const errors = {
   'ef-probe-failed': 'La sonde Entity Framework a échoué.',
   'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',
   'ef-command-failed': '{subject} a échoué.',
+  'wf3-reader-missing': 'Le lecteur de workflows WF3 n’est pas installé avec Baku ({subject}).',
+  'wf3-read-failed': 'La lecture des workflows de {subject} a échoué.',
   /** Raisons d’un modèle illisible ici (`ef-unsupported`, détail codé). */
   efUnsupported: {
     netfx:
@@ -156,5 +158,7 @@ export const errors = {
     'ef-probe-failed': 'La sonde Entity Framework a échoué.',
     'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',
     'ef-command-failed': 'La commande Entity Framework a échoué.',
+    'wf3-reader-missing': 'Le lecteur de workflows WF3 n’est pas installé avec Baku.',
+    'wf3-read-failed': 'La lecture des workflows a échoué.',
   },
 };

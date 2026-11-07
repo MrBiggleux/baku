@@ -1,0 +1,24 @@
+<SequentialWorkflowActivity x:Class="Contoso.Orders.Shipping.ShippingWorkflow" x:Name="ShippingWorkflow" xmlns:ns0="clr-namespace:Contoso.Orders.Activities;Assembly=Contoso.Orders.Activities, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/workflow">
+	<CodeActivity x:Name="packItems" ExecuteCode="PackItems" />
+	<IfElseActivity x:Name="chooseCarrier">
+		<IfElseBranchActivity x:Name="expressBranch">
+			<IfElseBranchActivity.Condition>
+				<CodeCondition Condition="IsExpress" />
+			</IfElseBranchActivity.Condition>
+			<CodeActivity x:Name="bookExpress" ExecuteCode="BookExpress" />
+		</IfElseBranchActivity>
+		<IfElseBranchActivity x:Name="standardBranch">
+			<CodeActivity x:Name="bookStandard" ExecuteCode="BookStandard" />
+		</IfElseBranchActivity>
+	</IfElseActivity>
+	<WhileActivity x:Name="waitForPickup">
+		<WhileActivity.Condition>
+			<CodeCondition Condition="NotPickedUp" />
+		</WhileActivity.Condition>
+		<SequenceActivity x:Name="pollCarrier">
+			<DelayActivity TimeoutDuration="00:15:00" x:Name="pollInterval" />
+			<CodeActivity x:Name="checkPickup" ExecuteCode="CheckPickup" />
+		</SequenceActivity>
+	</WhileActivity>
+	<ns0:AuditActivity x:Name="auditShipped" Message="Shipped" OrderId="{ActivityBind ShippingWorkflow,Path=OrderId}" />
+</SequentialWorkflowActivity>

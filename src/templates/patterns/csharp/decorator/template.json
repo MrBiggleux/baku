@@ -14,6 +14,65 @@
     "sr": "Dodaje ponašanje (ovde: dnevnik i trajanje) oko servisa bez njegove izmene; registruje se ispred njega."
   },
   "keywords": "decorator wrapper logging cross-cutting dependency injection",
+  "guide": {
+    "intent": {
+      "en": "Adds behaviour such as logging, timing, retry, caching or validation around a service without changing it, by wrapping it in a class with the same interface.",
+      "fr": "Ajoute un comportement (journalisation, mesure de durée, retry, cache, validation) autour d’un service sans le modifier, en l’enveloppant dans une classe de même interface.",
+      "sr": "Dodaje ponašanje poput logovanja, merenja trajanja, ponovnog pokušaja (retry), keširanja ili validacije oko servisa bez njegove izmene, umotavajući ga u klasu istog interfejsa."
+    },
+    "useWhen": [
+      {
+        "en": "Cross-cutting concerns (logging, metrics, retry, authorization checks) must stay out of business code",
+        "fr": "Les préoccupations transverses (journalisation, métriques, retry, contrôles d’autorisation) doivent rester hors du code métier",
+        "sr": "Poprečne brige (logovanje, metrike, retry, provere ovlašćenja) moraju ostati van poslovnog koda"
+      },
+      {
+        "en": "Adding behaviour to a service you cannot or do not want to modify",
+        "fr": "Ajouter un comportement à un service qu’on ne peut pas ou ne veut pas modifier",
+        "sr": "Dodavanje ponašanja servisu koji ne možete ili ne želite da menjate"
+      },
+      {
+        "en": "Stacking optional behaviours chosen by configuration or environment",
+        "fr": "Empiler des comportements optionnels choisis par la configuration ou l’environnement",
+        "sr": "Slaganje opcionih ponašanja izabranih konfiguracijom ili okruženjem"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "The behaviour applies to every request of a pipeline: an ASP.NET Core middleware or a MediatR behaviour fits better",
+        "fr": "Le comportement s’applique à toutes les requêtes d’un pipeline : un middleware ASP.NET Core ou un behaviour MediatR convient mieux",
+        "sr": "Ponašanje važi za svaki zahtev u cevovodu: bolje odgovara ASP.NET Core middleware ili MediatR behaviour"
+      },
+      {
+        "en": "The interface has many methods, each of which the decorator must forward",
+        "fr": "L’interface a beaucoup de méthodes, que le décorateur doit toutes relayer",
+        "sr": "Interfejs ima mnogo metoda koje dekorater mora sve da prosledi"
+      }
+    ],
+    "example": {
+      "en": "Logging how long each `OrderService.Handle` call takes: Baku generates `LoggingOrderService` with `ILogger` and a `Stopwatch`, and registers it as `IOrderService` in front of the real service.",
+      "fr": "Journaliser la durée de chaque appel à `OrderService.Handle` : Baku génère `LoggingOrderService` avec `ILogger` et un `Stopwatch`, et l’enregistre comme `IOrderService` devant le vrai service.",
+      "sr": "Beleženje trajanja svakog poziva `OrderService.Handle`: Baku generiše `LoggingOrderService` sa `ILogger` i `Stopwatch`, i registruje ga kao `IOrderService` ispred pravog servisa."
+    },
+    "pitfalls": [
+      {
+        "en": "Registering the decorator so that it resolves itself as its inner service, causing a loop",
+        "fr": "Enregistrer le décorateur de sorte qu’il se résolve lui-même comme service interne, ce qui crée une boucle",
+        "sr": "Registracija dekoratera tako da sam sebe razrešava kao unutrašnji servis, što pravi petlju"
+      },
+      {
+        "en": "Order of stacked decorators matters: a cache outside a retry does not behave like one inside",
+        "fr": "L’ordre des décorateurs empilés compte : un cache autour d’un retry ne se comporte pas comme un cache à l’intérieur",
+        "sr": "Redosled složenih dekoratera je bitan: keš spolja oko retry-ja ne ponaša se kao keš unutra"
+      }
+    ],
+    "related": [
+      "csharp.proxy",
+      "csharp.chain-of-responsibility",
+      "csharp.adapter",
+      "csharp.mediator"
+    ]
+  },
   "diagram": "classDiagram\n  class I{{service}} {\n    <<interface>>\n    +Handle(string request) string\n  }\n  I{{service}} <|.. {{service}}\n  I{{service}} <|.. {{decorator}}{{service}}\n  {{decorator}}{{service}} o-- I{{service}} : inner",
   "parameters": [
     {

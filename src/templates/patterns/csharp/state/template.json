@@ -14,6 +14,70 @@
     "sr": "Objekat menja ponašanje prema stanju; svako stanje je klasa koja zna sledeće."
   },
   "keywords": "state machine transition workflow status",
+  "guide": {
+    "intent": {
+      "en": "Moves behaviour that depends on a status into one class per state, so an object behaves differently as its state changes and each state decides the allowed transitions.",
+      "fr": "Place le comportement qui dépend d’un statut dans une classe par état : l’objet se comporte différemment selon son état, et chaque état décide des transitions permises.",
+      "sr": "Prebacuje ponašanje koje zavisi od statusa u po jednu klasu za svako stanje, pa se objekat ponaša drugačije kako mu se stanje menja, a svako stanje odlučuje o dozvoljenim prelazima."
+    },
+    "useWhen": [
+      {
+        "en": "An order, invoice or ticket goes through statuses (draft, submitted, paid, shipped)",
+        "fr": "Une commande, une facture ou un ticket passe par des statuts (brouillon, soumis, payé, expédié)",
+        "sr": "Porudžbina, faktura ili tiket prolazi kroz statuse (nacrt, podneto, plaćeno, poslato)"
+      },
+      {
+        "en": "The same `switch` on a status is repeated in many methods",
+        "fr": "Le même `switch` sur un statut se répète dans de nombreuses méthodes",
+        "sr": "Isti `switch` po statusu ponavlja se u mnogim metodama"
+      },
+      {
+        "en": "Some actions must be forbidden in some states (no edit once shipped)",
+        "fr": "Certaines actions doivent être interdites dans certains états (plus de modification une fois expédiée)",
+        "sr": "Neke radnje moraju biti zabranjene u nekim stanjima (bez izmena posle slanja)"
+      }
+    ],
+    "avoidWhen": [
+      {
+        "en": "Two or three statuses with little behaviour: an enum and a `switch` stay simpler",
+        "fr": "Deux ou trois statuts avec peu de comportement : une enum et un `switch` restent plus simples",
+        "sr": "Dva ili tri statusa sa malo ponašanja: enum i `switch` su jednostavniji"
+      },
+      {
+        "en": "Long-running workflows that wait for days and must survive restarts: persist the status and use a workflow engine or a background job",
+        "fr": "Des workflows de longue durée qui attendent des jours et doivent survivre aux redémarrages : persistez le statut et utilisez un moteur de workflow ou un job en arrière-plan",
+        "sr": "Dugotrajni tokovi rada koji čekaju danima i moraju da prežive ponovna pokretanja: sačuvajte status i koristite mehanizam za tokove rada ili pozadinski posao"
+      },
+      {
+        "en": "The algorithm is chosen from outside and does not change by itself: that is a Strategy",
+        "fr": "L’algorithme est choisi de l’extérieur et ne change pas tout seul : c’est une Stratégie",
+        "sr": "Algoritam se bira spolja i ne menja se sam od sebe: to je Strategija"
+      }
+    ],
+    "example": {
+      "en": "An Order moves from Draft to Submitted to Shipped. Baku generates the `IOrderState` interface, one class per state whose `Next` calls `TransitionTo` with the following state, and an Order that starts in Draft and delegates `Next()` to its current state.",
+      "fr": "Une commande (Order) passe de Draft à Submitted puis à Shipped. Baku génère l’interface `IOrderState`, une classe par état dont `Next` appelle `TransitionTo` avec l’état suivant, et un Order qui démarre en Draft et délègue `Next()` à son état courant.",
+      "sr": "Porudžbina (Order) prelazi iz Draft u Submitted pa u Shipped. Baku generiše interfejs `IOrderState`, klasu po stanju čiji `Next` poziva `TransitionTo` sa sledećim stanjem i Order koji počinje u Draft i prepušta `Next()` trenutnom stanju."
+    },
+    "pitfalls": [
+      {
+        "en": "Saving state objects as they are: store a status value in the database and rebuild the state object when loading",
+        "fr": "Enregistrer les objets état tels quels : stockez une valeur de statut en base et reconstruisez l’objet état au chargement",
+        "sr": "Čuvanje objekata stanja onakvih kakvi jesu: u bazu upišite vrednost statusa i ponovo napravite objekat stanja pri učitavanju"
+      },
+      {
+        "en": "Callers that set the state themselves: transitions belong in the states",
+        "fr": "Des appelants qui changent l’état eux-mêmes : les transitions appartiennent aux états",
+        "sr": "Pozivaoci koji sami menjaju stanje: prelazi pripadaju stanjima"
+      },
+      {
+        "en": "No answer for an action not allowed in the current state: throw or return a clear result",
+        "fr": "Aucune réponse prévue pour une action interdite dans l’état courant : levez une exception ou renvoyez un résultat clair",
+        "sr": "Nema odgovora za radnju koja nije dozvoljena u trenutnom stanju: bacite izuzetak ili vratite jasan rezultat"
+      }
+    ],
+    "related": ["csharp.strategy", "csharp.result", "csharp.command"]
+  },
   "diagram": "stateDiagram-v2\n  [*] --> {{states|first}}\n{{#each states}}\n{{#if @next}}\n  {{this}} --> {{@next}} : Next()\n{{else}}\n  {{this}} --> [*]\n{{/if}}\n{{/each}}",
   "parameters": [
     {

@@ -14,6 +14,7 @@ pub mod nuget;
 pub mod retarget;
 pub mod rpc;
 pub mod templates;
+pub mod wf3;
 
 use serde::{Deserialize, Serialize};
 

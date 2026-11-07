@@ -1916,6 +1916,7 @@ async function openStrategy(page) {
   await page.getByRole('menuitem', { name: 'Nouveau à partir d’un patron…' }).click();
   await page.locator('.pattern-option').first().waitFor({ timeout: 15000 });
   await page.locator('.pattern-option', { hasText: 'Stratégie (avec un résolveur)' }).click();
+  await page.getByRole('tab', { name: 'Paramètres' }).click();
   await page.getByRole('textbox', { name: 'Sous-dossier' }).fill('Payments');
   await page.locator('.pattern-diagram[data-state="drawn"]').waitFor({ timeout: 20000 });
   await page.waitForTimeout(500);
@@ -1937,6 +1938,185 @@ scenarios['patterns-preview'] = async () => {
   await page.locator('.pattern-registration').scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   await shot(page, 'patterns-preview');
+  await page.close();
+};
+
+// Guide and advisor of the patterns (issue #97): the Guide tab of the Strategy; then, AI on (the
+// simulated provider), "What do you want to do?" with a payment need, the suggestions, and the
+// first one picked (its settings filled in); and the local suggestions with AI off (light).
+scenarios['patterns-guide'] = async () => {
+  const page = await session('dark');
+  await openStrategy(page);
+  await page.getByRole('tab', { name: 'Guide' }).click();
+  await page.waitForTimeout(400);
+  await shot(page, 'patterns-guide');
+  await page.close();
+};
+
+async function openPatterns(page) {
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(400);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  await item('src').click();
+  await item('Contoso.Shop.Domain').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Nouveau à partir d’un patron…' }).click();
+  await page.locator('.pattern-option').first().waitFor({ timeout: 15000 });
+}
+
+scenarios['patterns-advisor'] = async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'dark',
+    locale: 'fr-FR',
+  });
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('baku.shots.seeded')) return;
+    sessionStorage.setItem('baku.shots.seeded', '1');
+    const state = {
+      enabled: true,
+      provider: 'anthropic',
+      models: { anthropic: 'claude-sonnet-5-5' },
+    };
+    localStorage.setItem('baku.ai.settings', JSON.stringify({ state, version: 1 }));
+  });
+  await page.goto(url);
+  await page.waitForTimeout(800);
+  await openPatterns(page);
+  await page
+    .getByRole('textbox', { name: 'Que voulez-vous faire ?' })
+    .fill(
+      'Accepter plusieurs moyens de paiement (carte, PayPal, Twint) et en ajouter de nouveaux sans toucher au code existant',
+    );
+  await page.getByRole('button', { name: 'Suggérer' }).click();
+  await page.locator('.pattern-suggestion').first().waitFor({ timeout: 15000 });
+  await page.locator('.pattern-suggestion').first().click();
+  await page.locator('.pattern-diagram[data-state="drawn"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  await shot(page, 'patterns-advisor');
+  await page.close();
+};
+
+scenarios['patterns-advisor-local'] = async () => {
+  const page = await session('light');
+  await openPatterns(page);
+  await page
+    .getByRole('textbox', { name: 'Que voulez-vous faire ?' })
+    .fill('Annuler et rétablir les actions de l’utilisateur');
+  await page.getByRole('textbox', { name: 'Que voulez-vous faire ?' }).press('Enter');
+  await page.locator('.pattern-suggestion').first().waitFor({ timeout: 15000 });
+  await page.locator('.pattern-suggestion').first().click();
+  await page.locator('.pattern-diagram[data-state="drawn"]').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  await shot(page, 'patterns-advisor-local');
+  await page.close();
+};
+
+// WF3 migration assistant (ADR 0020, issue #93): Tailspin.Intranet with its Windows Workflow
+// Foundation 3 library; the WF3 panel (from the palette) lists its workflows read by Baku.Wf3,
+// then the state machine opens with its activity tree, a state selected; and the sequential
+// workflow scrolled to its rules (light).
+async function openWf3(page) {
+  await page.getByText('Tailspin.Intranet').first().click();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>Workflows WF3');
+  await page.locator('.palette [role="option"]', { hasText: 'Workflows WF3' }).last().click();
+  await page.locator('.wf3-row').first().waitFor({ timeout: 15000 });
+}
+
+scenarios.wf3 = async () => {
+  const page = await session('dark');
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'ApprovalWorkflow' }).click();
+  await page.locator('.wf3-tree').waitFor();
+  await page.locator('.wf3-tree').focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.locator('.wf3-doc').evaluate((el) => el.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  await shot(page, 'wf3');
+  await page.close();
+};
+
+scenarios['wf3-rules'] = async () => {
+  const page = await session('light');
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'OrderWorkflow' }).click();
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.waitForTimeout(300);
+  await page.locator('.wf3-ruleset').first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await shot(page, 'wf3-rules');
+  await page.close();
+};
+
+// WF3 conversion to plain C# (ADR 0020, issue #94): OrderWorkflow converted from its view, the
+// preview with the original class on the left and its TODO(wf3) lines; then, the project
+// created, the workflow view with its conversion and the steps left (light).
+async function previewConversion(page) {
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'OrderWorkflow' }).click();
+  await page.locator('.wf3-doc').getByRole('button', { name: 'Convertir…' }).click();
+  await page.getByRole('button', { name: 'Générer l’aperçu' }).click();
+  await page.locator('.wf3-diff .monaco-diff-editor').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1200);
+}
+
+scenarios['wf3-convert'] = async () => {
+  const page = await session('dark');
+  await previewConversion(page);
+  await shot(page, 'wf3-convert');
+  await page.close();
+};
+
+scenarios['wf3-converted'] = async () => {
+  const page = await session('light');
+  await previewConversion(page);
+  await page.getByRole('button', { name: /Créer le projet/ }).click();
+  await page.waitForTimeout(2500);
+  await page
+    .getByRole('tab', { name: /^OrderWorkflow$/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.locator('.wf3-converted summary').click();
+  await page.waitForTimeout(500);
+  await shot(page, 'wf3-converted');
+  await page.close();
+};
+
+// WF3 conversion to CoreWF (ADR 0020, issue #95): the state machine ApprovalWorkflow, whose
+// recommended target (CoreWF) is preselected; the preview of its activities (StateMachine built
+// in C#) with the package added to the project.
+scenarios['wf3-corewf'] = async () => {
+  const page = await session('dark');
+  await openWf3(page);
+  await page.locator('.wf3-row', { hasText: 'ApprovalWorkflow' }).click();
+  await page.locator('.wf3-doc').getByRole('button', { name: 'Convertir…' }).click();
+  await page.getByRole('button', { name: 'Générer l’aperçu' }).click();
+  await page.locator('.wf3-diff .monaco-diff-editor').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1200);
+  await shot(page, 'wf3-corewf');
+  await page.close();
+};
+
+// WF3 migration report (ADR 0020, issue #96): the workflows of the solution and the host code
+// of its console host (runtime, SQL persistence and tracking, local service events,
+// configuration), each with what replaces it for CoreWF.
+scenarios['wf3-report'] = async () => {
+  const page = await session('dark');
+  await openWf3(page);
+  await page.getByRole('button', { name: 'Rapport de migration' }).click();
+  await page.locator('.wf3-host-usages li').first().waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Replier la zone' }).last().click();
+  await page.waitForTimeout(600);
+  await shot(page, 'wf3-report');
+  // The export: WF3-MIGRATION.md written at the root and opened.
+  await page.getByRole('button', { name: 'Exporter en Markdown' }).click();
+  await page
+    .getByRole('tab', { name: /WF3-MIGRATION\.md/ })
+    .first()
+    .waitFor({ timeout: 10000 });
   await page.close();
 };
 

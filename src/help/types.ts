@@ -48,6 +48,8 @@ export const HELP_TOPICS = [
   'logSources',
   'build',
   'netfx',
+  // Windows Workflow Foundation 3: detection, compile check, retargeting (ADR 0020, wf3.ts).
+  'wf3',
   'debug',
   'tests',
   // Code coverage of the test runs (issue #77, coverage.ts).
@@ -105,6 +107,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   logSources: 'use',
   build: 'use',
   netfx: 'use',
+  wf3: 'use',
   debug: 'use',
   tests: 'use',
   coverage: 'use',

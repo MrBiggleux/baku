@@ -8,6 +8,7 @@ import {
   FlaskConical,
   ChartPie,
   Database,
+  Workflow,
   Layers,
   SquareChevronRight,
   Variable,
@@ -67,6 +68,8 @@ const DebugConsolePanel = lazyPanel(() =>
 
 // Entity Framework panel (ADR 0018), loaded when first shown.
 const EfPanel = lazyPanel(() => import('../ef/EfPanel'));
+// WF3 migration assistant (ADR 0020), loaded when first shown.
+const Wf3Panel = lazyPanel(() => import('../wf3/Wf3Panel'));
 // Boards manager (ADR 0019), loaded when first shown.
 const BoardsPanel = lazyPanel(() => import('../boards/BoardsPanel'));
 // Coverage panel (issue #77), loaded when first shown.
@@ -121,6 +124,7 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   tests: { titleKey: 'dock.panels.tests', icon: FlaskConical, component: TestsPanel },
   coverage: { titleKey: 'dock.panels.coverage', icon: ChartPie, component: CoveragePanel },
   ef: { titleKey: 'dock.panels.ef', icon: Database, component: EfPanel },
+  wf3: { titleKey: 'dock.panels.wf3', icon: Workflow, component: Wf3Panel },
   boards: { titleKey: 'dock.panels.boards', icon: Cpu, component: BoardsPanel },
   variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
   watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },

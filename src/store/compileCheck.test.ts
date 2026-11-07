@@ -31,7 +31,11 @@ describe('compile check', () => {
 
   it('has a demo solution compile-checked with its SSDT project skipped', () => {
     const check = netfxCheckOf(NETFX_WORKSPACE.path)!;
-    expect(check.projects.filter((p) => p.netfx && !p.skipped)).toHaveLength(5);
+    // The five .NET Framework 4.8 projects and the WF3 library (ADR 0020).
+    expect(check.projects.filter((p) => p.netfx && !p.skipped)).toHaveLength(6);
+    expect(check.projects.filter((p) => p.wf3).map((p) => p.name)).toEqual([
+      'Tailspin.Intranet.Workflows',
+    ]);
     expect(check.projects.find((p) => p.skipped)?.skipped).toBe('ssdt');
     expect(netfxCheckOf('/demo/contoso-shop/Contoso.Shop.sln')).toBeNull();
     const web = `${NETFX_WORKSPACE.root}/src/Tailspin.Intranet.Web/Tailspin.Intranet.Web.csproj`;
@@ -54,6 +58,22 @@ describe('compile check', () => {
       useSettings.setState({ language });
       const t4 = localizeNote(note('BAKU006', 'T4 templates are not transformed…'));
       expect(t4?.message).toBe(translate(language, 'netfx.codes.BAKU006'));
+    }
+  });
+
+  it('translates the Windows Workflow Foundation 3 notes (ADR 0020) in every language', () => {
+    for (const language of ['fr', 'en', 'sr'] as const) {
+      useSettings.setState({ language });
+      for (const code of ['BAKU007', 'BAKU008'] as const) {
+        const localized = localizeNote({
+          ...note(code, 'XOML workflows not compiled…'),
+          file: 'Ship.xoml',
+        });
+        expect(localized?.message).toBe(translate(language, `netfx.codes.${code}`));
+        expect(localized?.message).not.toBe(`netfx.codes.${code}`);
+        // The note keeps its location: the XOML file in the Error List.
+        expect(localized?.file).toBe('Ship.xoml');
+      }
     }
   });
 });
