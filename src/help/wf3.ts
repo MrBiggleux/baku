@@ -1,5 +1,5 @@
 // Help topic of Windows Workflow Foundation 3 (ADR 0020, WF-M0: detection, compile check,
-// retargeting), in the three languages (same blocks, checked by help.test.ts), used by fr.ts,
+// retargeting; WF-M1: the panel and the workflow view), in the three languages (same blocks, checked by help.test.ts), used by fr.ts,
 // en.ts and sr.ts. Later milestones (the WF3 panel, the conversions) extend it.
 import type { HelpTopicContent } from './types';
 
@@ -31,6 +31,18 @@ export const fr: HelpTopicContent = {
         'Les workflows **XOML ne sont pas compilés** : ils demandent le compilateur WF du .NET Framework. Chacun a une note `BAKU007` dans la liste d’erreurs ; son code-beside (`.xoml.cs`) est compilé seul, si bien qu’un code-beside qui utilise une activité nommée du XOML signale une erreur.',
         'Un projet qui importe `$(MSBuildToolsPath)\\Workflow.Targets` (Visual Studio 2010 et suivants) sans condition est ignoré avec un avertissement `BAKU008` : ce fichier n’existe qu’avec le .NET Framework et rien ne peut le remplacer.',
         'Une solution de Visual Studio 2008 (format 10.00), que le MSBuild des SDK .NET récents ne lit plus, est compilée projet par projet.',
+      ],
+    },
+    { type: 'h', text: 'Panneau et vue d’un workflow' },
+    {
+      type: 'p',
+      text: 'Le panneau **Workflows WF3** (palette {key:commandPalette} : « Afficher le panneau : Workflows WF3 ») liste les projets WF3 et leurs workflows, lus **sans rien compiler ni exécuter** : sources C# analysées par Roslyn, XOML et `.rules` lus comme XML, activités sans source lues dans les métadonnées de leur assembly. Pour chaque workflow : son type, sa source, sa **complexité** (1 à 5), la **cible recommandée** (C# simple, ou CoreWF pour une machine à états, une longue attente ou des services locaux) et le nombre de points à traiter.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Un clic ouvre la **vue du workflow** dans un onglet : son arbre d’activités (flèches pour se déplacer, ← → pour replier ou déplier, Entrée pour aller à la source), les propriétés de l’activité choisie (valeurs, liaisons, gestionnaires, conditions), ses données, ses règles réécrites en C#, ses conditions déclaratives et ses activités personnalisées.',
+        '**Points à traiter** : ce que la conversion ne pourra pas faire seule (`Execute` d’une activité personnalisée, services locaux, longues attentes, chaînage complet des règles, activités sans équivalent). Rien n’est deviné : chaque point dit pourquoi.',
       ],
     },
     { type: 'h', text: 'Passer au .NET Framework 4.8' },
@@ -75,6 +87,18 @@ export const en: HelpTopicContent = {
         'A Visual Studio 2008 solution (format 10.00), which the MSBuild of recent .NET SDKs no longer reads, is compiled project by project.',
       ],
     },
+    { type: 'h', text: 'Panel and workflow view' },
+    {
+      type: 'p',
+      text: 'The **WF3 workflows** panel (palette {key:commandPalette}: “Show panel: WF3 workflows”) lists the WF3 projects and their workflows, read **without compiling or running anything**: C# sources parsed by Roslyn, XOML and `.rules` read as XML, activities without source read from the metadata of their assembly. For each workflow: its kind, its source, its **complexity** (1 to 5), the **recommended target** (plain C#, or CoreWF for a state machine, a long wait or local services) and the number of items to handle.',
+    },
+    {
+      type: 'list',
+      items: [
+        'A click opens the **workflow view** in a tab: its activity tree (arrows to move, ← → to fold or unfold, Enter to go to the source), the properties of the chosen activity (values, bindings, handlers, conditions), its data, its rules rewritten as C#, its declarative conditions and its custom activities.',
+        '**Items to handle**: what the conversion will not do alone (`Execute` of a custom activity, local services, long waits, full chaining of rules, activities without equivalent). Nothing is guessed: each item says why.',
+      ],
+    },
     { type: 'h', text: 'Move to .NET Framework 4.8' },
     {
       type: 'p',
@@ -115,6 +139,18 @@ export const sr: HelpTopicContent = {
         '**XOML tokovi rada se ne kompajliraju**: traže WF kompajler .NET Frameworka. Svaki dobija napomenu `BAKU007` u listi grešaka; njegov code-beside (`.xoml.cs`) kompajlira se sam, pa code-beside koji koristi imenovanu aktivnost iz XOML-a prijavljuje grešku.',
         'Projekat koji bez uslova uvozi `$(MSBuildToolsPath)\\Workflow.Targets` (Visual Studio 2010 i kasniji) preskače se uz upozorenje `BAKU008`: taj fajl postoji samo uz .NET Framework i ništa ne može da ga zameni.',
         'Rešenje Visual Studija 2008 (format 10.00), koje MSBuild novijih .NET SDK-ova više ne čita, kompajlira se projekat po projekat.',
+      ],
+    },
+    { type: 'h', text: 'Panel i prikaz toka rada' },
+    {
+      type: 'p',
+      text: 'Panel **WF3 tokovi rada** (paleta {key:commandPalette}: „Prikaži panel: WF3 tokovi rada”) prikazuje WF3 projekte i njihove tokove rada, pročitane **bez kompajliranja i pokretanja**: C# izvorni kod analizira Roslyn, XOML i `.rules` se čitaju kao XML, aktivnosti bez izvornog koda iz metapodataka sklopa. Za svaki tok rada: vrsta, izvor, **složenost** (1 do 5), **preporučeni cilj** (običan C#, ili CoreWF za mašinu stanja, dugo čekanje ili lokalne servise) i broj stavki za obradu.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Klik otvara **prikaz toka rada** u kartici: stablo aktivnosti (strelice za kretanje, ← → za skupljanje ili širenje, Enter za izvor), svojstva izabrane aktivnosti (vrednosti, vezivanja, rukovaoci, uslovi), podatke, pravila prepisana u C#, deklarativne uslove i prilagođene aktivnosti.',
+        '**Stavke za obradu**: ono što konverzija neće uraditi sama (`Execute` prilagođene aktivnosti, lokalni servisi, duga čekanja, potpuno ulančavanje pravila, aktivnosti bez ekvivalenta). Ništa se ne pogađa: svaka stavka kaže zašto.',
       ],
     },
     { type: 'h', text: 'Prelazak na .NET Framework 4.8' },

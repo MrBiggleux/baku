@@ -9,6 +9,7 @@ import type {
   ProbeRequest,
   ProbeResult,
 } from '../ef/types';
+import type { Wf3ReadResult } from '../wf3/types';
 import type {
   AppInfo,
   AttachedFolder,
@@ -451,6 +452,9 @@ export interface Backend {
   /** Diagram positions of a context (`.baku/ef/<Context>.diagram.json`), `null` before any. */
   efDiagramRead(root: string, context: string): Promise<EfDiagramPositions | null>;
   efDiagramWrite(root: string, positions: EfDiagramPositions): Promise<void>;
+  /* WF3 migration assistant (ADR 0020, `src-tauri/src/wf3.rs`). */
+  /** The workflows of a WF3 project (absolute path), read statically by `Baku.Wf3`. */
+  wf3Read(project: string): Promise<Wf3ReadResult>;
   /* Language servers (issues #24–#26, `src-tauri/src/lsp.rs`), driven by src/editor/lsp.ts. */
   /**
    * Opens a document in the server of its language for a main tab; the server is started on
