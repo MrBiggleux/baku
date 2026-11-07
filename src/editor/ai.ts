@@ -7,7 +7,7 @@ import { lineChanges } from '../lib/rename';
 import { registerEditorPort, type AiEditorPort, type EditorMarker } from '../lib/ai/editorPort';
 import { useEditors } from '../store/editors';
 import { useRename } from '../store/rename';
-import { applyTheme, codeFontFamily } from './index';
+import { applyTheme, codeFontFamily, onDocumentChange } from './index';
 import { detectLanguage } from './languages';
 import { diagramPort, uriOf, type Doc } from './lsp';
 import { monaco } from './monaco';
@@ -55,6 +55,7 @@ export const aiEditorPort: AiEditorPort = {
   documentText(tabId, path) {
     return openModel(tabId, path)?.getValue();
   },
+  onDocumentChange: (tabId, path, listener) => onDocumentChange(tabId, path, listener),
   markers(tabId, path) {
     const markers = path
       ? monaco.editor.getModelMarkers({ resource: uriOf(tabId, path) })

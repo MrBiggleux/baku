@@ -17,6 +17,7 @@ mod dotnet_host;
 mod git;
 // Local history of the files (versions kept at each save).
 mod history;
+mod scratch;
 // Project formatters and exclusions (issue #72).
 mod languages;
 // Structured logs and log files (issue #57).
@@ -81,6 +82,7 @@ pub fn run() {
         .manage(search::Searches::default())
         // .NET workspace hosts, one per main tab (dotnet_host.rs).
         .manage(dotnet_host::DotnetHosts::default())
+        .manage(scratch::Scratches::default())
         // NuGet manager (issue #35): cancellation flags of its requests (nuget.rs).
         .manage(nuget::NugetRequests::default())
         // File watchers, one per main tab (watch.rs).
@@ -130,6 +132,13 @@ pub fn run() {
             commands::files_list,
             commands::import_sources,
             commands::launch_paths_take,
+            commands::prerequisites_check,
+            commands::npm_search,
+            commands::npm_package,
+            commands::npm_latest,
+            scratch::scratch_start,
+            scratch::scratch_request,
+            scratch::scratch_stop,
             history::history_record,
             history::history_list,
             history::history_read,

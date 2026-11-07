@@ -29,7 +29,16 @@ export interface LanguageDef {
 export const PLAIN_TEXT: LanguageDef = { id: 'plaintext', name: '', family: 'text' };
 
 export const LANGUAGES: readonly LanguageDef[] = [
-  { id: 'csharp', name: 'C#', scope: 'source.cs', family: 'c', extensions: ['cs', 'csx'] },
+  { id: 'csharp', name: 'C#', scope: 'source.cs', family: 'c', extensions: ['cs'] },
+  // C# scratches (`.csx`): C#'s grammar, served by the scratch host (editor/scratch.ts), not by
+  // the language server (a script outside every project).
+  {
+    id: 'csharp-scratch',
+    name: 'C# scratch',
+    scope: 'source.cs',
+    family: 'c',
+    extensions: ['csx'],
+  },
   {
     id: 'razor',
     name: 'Razor',

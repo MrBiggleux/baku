@@ -16,6 +16,12 @@ import { sr as ef } from './ef';
 import { sr as boards } from './boards';
 import { sr as migrate } from './migrate';
 import { sr as aspire } from './aspire';
+import { sr as scratch } from './scratch';
+import { sr as stack } from './stack';
+import { sr as npm } from './npm';
+import { sr as legacy } from './legacy';
+import { sr as preview } from './preview';
+import { sr as prerequisites } from './prerequisites';
 import { sr as whitespace } from './whitespace';
 
 /** Example of `.baku/launch.json` (debug topic; the same in every language). */
@@ -1159,6 +1165,12 @@ export const sr: HelpContent = {
     ef,
     boards,
     aspire,
+    scratch,
+    stack,
+    npm,
+    legacy,
+    preview,
+    prerequisites,
     integrations,
     git,
     groups,

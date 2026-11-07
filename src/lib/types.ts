@@ -1241,3 +1241,142 @@ export interface GeneratedFiles {
   written: string[];
   reason?: string;
 }
+
+/** A tool Baku or the projects need (`baku_core::prerequisites`). */
+export interface PrerequisiteProbe {
+  id:
+    | 'dotnet'
+    | 'node'
+    | 'npm'
+    | 'yarn'
+    | 'pnpm'
+    | 'git'
+    | 'docker'
+    | 'dotnet-ef'
+    | 'iis-express'
+    | 'wsl'
+    // Planned support (ADR 0020).
+    | 'cargo'
+    | 'cmake'
+    | 'cpp';
+  found: boolean;
+  version?: string;
+  path?: string;
+  /** The installed .NET SDKs. */
+  versions?: string[];
+}
+
+/* C# scratches and the SQL console (`baku_core::scratch`, dotnet/Baku.Scratch). */
+
+/** What a kernel runs in: a built application (its assembly), or nothing (the runtime alone). */
+export interface ScratchSpec {
+  app?: string | null;
+  /** The project's folder (its appsettings). */
+  workingDir: string;
+}
+
+/** A kernel's `initialize` answer: what its scratches see. */
+export interface ScratchInfo {
+  /** `.NET 9.0.1`. */
+  runtime: string;
+  /** Name of the application, `null` without one. */
+  app: string | null;
+  efVersion?: string | null;
+  contexts: { name: string; fullName: string }[];
+  /** Names of `ConnectionStrings` in the application's appsettings. */
+  connections: string[];
+  /** Namespaces imported in its scratches. */
+  usings: string[];
+  /** Why the DbContexts could not be listed. */
+  contextError?: string | null;
+}
+
+/** A value shown by `.Dump()` or a result set (dotnet/Baku.Scratch/Dumper.cs). */
+export type DumpNode =
+  | { k: 'null' }
+  | { k: 's'; t: string; v: string }
+  | { k: 'o'; t: string; props: { n: string; v: DumpNode }[] }
+  | {
+      k: 'l';
+      t: string;
+      count: number;
+      more?: boolean;
+      sql?: string;
+      cols?: string[];
+      colTypes?: string[];
+      rows?: DumpNode[][];
+      items?: DumpNode[];
+    }
+  | { k: 'x'; t: string; message: string; stack: string }
+  | { k: 'cycle' | 'deep'; t: string };
+
+/** An event of a kernel (`baku://scratch`). */
+export type ScratchEvent =
+  | { kernel: string; event: 'dump'; run: number; title?: string; node: DumpNode }
+  | { kernel: string; event: 'console'; run: number; text: string; stderr: boolean }
+  | { kernel: string; event: 'exit' };
+
+export interface ScratchDiagnostic {
+  severity: 'error' | 'warning';
+  id: string;
+  message: string;
+  /** 1-based, 0: not in the user's code. */
+  line: number;
+  column: number;
+  endLine: number;
+  endColumn: number;
+}
+
+/** Answer of `run`. */
+export interface ScratchRunResult {
+  /** Compiled (it may still have failed while running). */
+  success: boolean;
+  /** Ended by an exception (dumped). */
+  failed?: boolean;
+  diagnostics?: ScratchDiagnostic[];
+  compileMs?: number;
+  durationMs?: number;
+}
+
+/** Answer of `sql`. */
+export interface SqlRunResult {
+  resultSets: number;
+  recordsAffected: number;
+  provider: string;
+  database: string;
+  durationMs: number;
+}
+
+export interface ScratchCompletion {
+  label: string;
+  kind: string;
+  detail?: string;
+  overloads: number;
+}
+
+/* npm package manager (`baku_core::npm`). */
+
+export interface NpmSearchHit {
+  name: string;
+  version: string;
+  description?: string;
+  publisher?: string;
+  date?: string;
+  keywords: string[];
+}
+
+export interface NpmPackage {
+  name: string;
+  /** Newest first. */
+  versions: string[];
+  distTags: Record<string, string>;
+  /** Deprecated versions and their message. */
+  deprecated: Record<string, string>;
+  description?: string;
+  license?: string;
+  homepage?: string;
+  repository?: string;
+  dependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+  registry: string;
+}

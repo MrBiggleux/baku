@@ -52,6 +52,10 @@ import {
   type LucideIcon,
   Radio,
   Boxes,
+  Braces,
+  History,
+  Eye,
+  PackageCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import {
@@ -110,6 +114,12 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   ef: Database,
   boards: Cpu,
   aspire: Boxes,
+  scratch: Braces,
+  stack: Bug,
+  npm: Package,
+  legacy: History,
+  preview: Eye,
+  prerequisites: PackageCheck,
   integrations: Plug,
   git: GitBranch,
   plugins: Puzzle,

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost) and the Entity Framework probe
-// (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`) into the application
+// Publishes the .NET workspace host (dotnet/Baku.WorkspaceHost), the Entity Framework probe
+// (dotnet/Baku.EfProbe, ADR 0018, into `efprobe/`) and the C# scratch host with its compiler
+// (dotnet/Baku.Scratch and Baku.Scratch.Compiler, into `scratch/`) into the application
 // resources (src-tauri/resources/dotnet, not tracked by git), framework-dependent: Tauri
 // bundles it with Baku, and `tauri dev` finds it there. Without a .NET SDK, warns and goes on:
 // Baku works without the host (no MSBuild evaluation in the explorer). Tauri runs it before
@@ -40,11 +41,16 @@ const dll = `${output}/Baku.WorkspaceHost.dll`;
 const plugin = `${output}/nuget/Baku.WorkspaceHost.NuGet.dll`;
 const probeSource = 'dotnet/Baku.EfProbe';
 const probe = `${output}/efprobe/Baku.EfProbe.dll`;
+const scratchSource = 'dotnet/Baku.Scratch';
+const scratch = `${output}/scratch/Baku.Scratch.Compiler.dll`;
 if (
   process.argv.includes('--if-missing') &&
   existsSync(dll) &&
   existsSync(plugin) &&
   existsSync(probe) &&
+  existsSync(scratch) &&
+  statSync(scratch).mtimeMs >=
+    Math.max(newestSource(scratchSource), newestSource(`${scratchSource}.Compiler`)) &&
   statSync(dll).mtimeMs >= Math.max(newestSource(source), newestSource(`${source}.NuGet`)) &&
   statSync(probe).mtimeMs >= newestSource(probeSource)
 )
@@ -93,4 +99,10 @@ if (host.status !== 0) process.exit(host.status ?? 1);
 // The probe runs with the application's own runtime and EF assemblies (`dotnet exec`): in its
 // own folder, so that nothing of the host's is mistaken for the application's.
 const efProbe = publishTo(probeSource, `${output}/efprobe`);
-process.exit(efProbe.status ?? 1);
+if (efProbe.status !== 0) process.exit(efProbe.status ?? 1);
+// The scratch host runs like the probe, in the application's context; its compiler (Roslyn) is
+// published next to it and loaded in its own assembly load context.
+const scratchHost = publishTo(scratchSource, `${output}/scratch`);
+if (scratchHost.status !== 0) process.exit(scratchHost.status ?? 1);
+const compiler = publishTo(`${scratchSource}.Compiler`, `${output}/scratch`);
+process.exit(compiler.status ?? 1);

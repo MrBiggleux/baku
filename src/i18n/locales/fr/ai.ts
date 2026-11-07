@@ -177,12 +177,21 @@ export const ai = {
       tip: 'Rédige un message de commit d’après git diff, à coller dans Gitsune',
       command: 'IA : rédiger le message de commit',
     },
+    stack: {
+      label: 'Expliquer une exception',
+      short: 'Exception',
+      tip: 'Explique une pile d’appels collée : la cause dans votre code et la correction',
+      command: 'IA : expliquer une pile d’appels',
+    },
     output: {
       label: 'Expliquer la sortie',
       short: 'Sortie',
       tip: 'Explique le canal affiché dans la Sortie : la cause d’un échec et sa correction',
       command: 'IA : expliquer la sortie',
     },
+  },
+  stack: {
+    shown: 'Pourquoi cette exception ? {error}',
   },
   output: {
     button: 'Expliquer',

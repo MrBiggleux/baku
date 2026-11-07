@@ -137,6 +137,20 @@ export const editor: Messages['editor'] = {
     failed: '“{title}” could not be applied',
   },
   /** Hidden symbols and indentation (issue #63). */
+  reactSnippets: {
+    rfc: 'React function component',
+    us: 'useState: state',
+    ue: 'useEffect: effect and cleanup',
+    um: 'useMemo: memoised value',
+    ucb: 'useCallback: stable function',
+    ur: 'useRef: reference',
+    uctx: 'useContext: context',
+  },
+  transform: {
+    command: 'Preview the configuration transformation',
+    title: 'Transformation: {file}',
+    after: 'After {file}',
+  },
   history: {
     command: 'Local history of the file',
     menu: 'Local history…',

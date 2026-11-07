@@ -38,6 +38,8 @@ export interface AiEditorPort {
   selection(tabId: string): EditorSelection | null;
   /** Text of an open document (unsaved edits included); `undefined` when not open. */
   documentText(tabId: string, path: string): string | undefined;
+  /** Calls `listener` at each change of an open document; returns the function that stops. */
+  onDocumentChange(tabId: string, path: string, listener: () => void): () => void;
   /** Language-server diagnostics of a tab's documents (one file, or all). */
   markers(tabId: string, path?: string): EditorMarker[];
   /**

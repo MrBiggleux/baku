@@ -149,6 +149,20 @@ export const editor: Messages['editor'] = {
     failed: '„{title}“ nije moguće primeniti',
   },
   /** Skriveni simboli i uvlačenje (issue #63). */
+  reactSnippets: {
+    rfc: 'React funkcijska komponenta',
+    us: 'useState: stanje',
+    ue: 'useEffect: efekat i čišćenje',
+    um: 'useMemo: zapamćena vrednost',
+    ucb: 'useCallback: stabilna funkcija',
+    ur: 'useRef: referenca',
+    uctx: 'useContext: kontekst',
+  },
+  transform: {
+    command: 'Pregled transformacije konfiguracije',
+    title: 'Transformacija: {file}',
+    after: 'Posle {file}',
+  },
   history: {
     command: 'Lokalna istorija datoteke',
     menu: 'Lokalna istorija…',

@@ -12,6 +12,7 @@ export const settings: Messages['settings'] = {
     plugins: 'Plugins',
     logs: 'Logs',
     ai: 'AI',
+    prerequisites: 'Prerequisites',
     about: 'About',
   },
   workspaces: 'Workspaces',

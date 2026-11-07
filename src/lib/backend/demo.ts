@@ -42,6 +42,8 @@ import { demoTests } from './demoTests';
 import { demoEf } from './demoEf';
 import { demoPlugins } from './demoPlugins';
 import { demoAi } from './demoAi';
+import { demoNpm } from './demoNpm';
+import { demoScratch } from './demoScratch';
 import './demoAspire';
 import { demoGit } from './demoGit';
 import { demoExcluded, demoLanguages } from './demoLanguages';
@@ -244,6 +246,45 @@ export const demoBackend: Backend = {
   historyRecord: demoHistory.record,
   historyList: demoHistory.list,
   historyRead: demoHistory.read,
+  npmSearch: demoNpm.search,
+  npmPackage: demoNpm.package,
+  npmLatest: demoNpm.latest,
+  prerequisites: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return [
+      {
+        id: 'dotnet',
+        found: true,
+        version: '9.0.306',
+        path: '/usr/share/dotnet/dotnet',
+        versions: ['8.0.415', '9.0.306'],
+      },
+      { id: 'node', found: true, version: '22.11.0', path: '/usr/bin/node' },
+      { id: 'npm', found: true, version: '10.9.0', path: '/usr/bin/npm' },
+      { id: 'yarn', found: false },
+      { id: 'pnpm', found: true, version: '9.12.3', path: '/home/dev/.local/share/pnpm/pnpm' },
+      { id: 'git', found: true, version: '2.47.1', path: '/usr/bin/git' },
+      { id: 'docker', found: false },
+      {
+        id: 'dotnet-ef',
+        found: true,
+        version: '9.0.10',
+        path: '/home/dev/.dotnet/tools/dotnet-ef',
+      },
+      { id: 'iis-express', found: false },
+      { id: 'cargo', found: true, version: '1.91.0', path: '/home/dev/.cargo/bin/cargo' },
+      { id: 'cmake', found: false },
+      { id: 'cpp', found: true, version: '14.2.0', path: '/usr/bin/g++' },
+      { id: 'wsl', found: false },
+    ];
+  },
+  scratchStart: demoScratch.start,
+  scratchRequest: demoScratch.request,
+  scratchStop: demoScratch.stop,
+  onScratchEvent: (listener) => {
+    const stop = demoScratch.onEvent(listener);
+    return () => void stop();
+  },
   onOpenRequest: () => () => {},
   readFile: async (root, path) => {
     checkInside(path);

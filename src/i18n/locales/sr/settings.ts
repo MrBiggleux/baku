@@ -12,6 +12,7 @@ export const settings: Messages['settings'] = {
     plugins: 'Dodaci',
     logs: 'Logovi',
     ai: 'AI',
+    prerequisites: 'Preduslovi',
     about: 'O programu',
   },
   workspaces: 'Radni prostori',

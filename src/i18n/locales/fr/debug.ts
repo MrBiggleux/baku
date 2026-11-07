@@ -273,9 +273,13 @@ export const debug = {
     unknown: '.NET',
   },
   blocked: 'Baku ne peut pas démarrer {name}',
+  iisExpress: {
+    missing:
+      'IIS Express n’est pas installé : installez-le depuis Réglages › Prérequis, puis relancez (Ctrl+F5).',
+  },
   blockers: {
     'needs-windows': 'Exige Windows et IIS Express',
-    'iis-express': 'IIS Express : pas encore lancé par Baku',
+    'iis-express': 'IIS Express : Ctrl+F5 l’exécute (le débogueur ne suit pas le .NET Framework)',
     unsupported: 'Pas lancé par Baku',
   },
   attach: {

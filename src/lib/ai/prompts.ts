@@ -44,6 +44,8 @@ export function actionPrompt(action: ChatAction, extra: { diagnostic?: string } 
       return 'Write unit tests for the selected code (or the current file), in the test project and framework the workspace already uses (look at existing tests first). Cover the normal cases and the edge cases, then propose them as an edit.';
     case 'output':
       return 'Explain this output of the Output panel.';
+    case 'stack':
+      return 'Explain this exception and its stack trace.';
     case 'commit':
       return 'Write a commit message for these changes, in the Conventional Commits format (type(scope): subject, 72 characters at most, imperative), then a blank line and a short body if useful. Answer with the message only, in English, without a code block.';
   }

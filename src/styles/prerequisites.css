@@ -1,0 +1,122 @@
+/* Settings › Prerequisites (components/settings/PrerequisitesSettings.tsx). Theme variables only. */
+
+.prerequisites-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.prerequisites-head p {
+  flex: 1;
+  margin: 0;
+}
+.prerequisites-list,
+.prerequisites-tools {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prerequisite {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  animation: prerequisite-in 200ms ease-out both;
+}
+@keyframes prerequisite-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+[data-motion='off'] .prerequisite {
+  animation: none;
+}
+.prerequisite-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--text-faint);
+}
+.state-ok .prerequisite-icon {
+  color: var(--ok);
+}
+.state-old .prerequisite-icon {
+  color: var(--warn);
+}
+.state-missing .prerequisite-icon {
+  color: var(--text-muted);
+}
+.state-missing {
+  border-style: dashed;
+}
+.prerequisite-main {
+  flex: 1;
+  min-width: 0;
+}
+.prerequisite-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.prerequisite-version {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.prerequisite-needed {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+}
+.prerequisite-purpose {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.prerequisite-path {
+  overflow: hidden;
+  font: 11px/1.5 var(--font-code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prerequisite-command {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font: 11px/1.5 var(--font-code);
+  word-break: break-all;
+}
+.prerequisite-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.prerequisite-actions .btn {
+  gap: 5px;
+}
+.prerequisites-subtitle {
+  margin: 18px 0 4px;
+  font-size: 13px;
+}
+.prerequisites-tools li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 12px;
+}
+.prerequisites-tools .ok {
+  color: var(--ok);
+}
+.prerequisites-tools .grow-text {
+  margin-left: auto;
+}

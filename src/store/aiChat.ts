@@ -55,6 +55,7 @@ import {
 import { withIssueKey } from '../lib/ai/commitKey';
 import { actionPrompt, commitPrompt, outputPrompt, systemPrompt } from '../lib/ai/prompts';
 import { outputDigest } from '../lib/ai/outputDigest';
+import { stackPrompt, type ResolvedFrame } from '../lib/stackTrace';
 import { MAX_DOCUMENT, type SpecReview } from '../lib/ai/specReview';
 import { runTool, TOOLS, type Place, type ToolDiagnostic, type ToolEnv } from '../lib/ai/tools';
 import { onDisk, onDiskAll, workspaceRoots } from '../lib/locations';
@@ -112,7 +113,7 @@ interface AiChatState {
     text: string,
     chips: ContextChip[],
     action?: ChatAction,
-    /** The Output channel explained (`output` action): its key. */
+    /** What the action is about: the Output channel's key (`output`), the trace (`stack`). */
     channel?: string,
   ): Promise<void>;
   /** Stops the turn (the text received is kept, pending confirmations are declined). */
@@ -422,7 +423,14 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         const budget = Math.floor(inputBudget(settings.provider) * CONTEXT_SHARE);
         let sent: string;
         let shownAs = '';
-        if (action === 'output') {
+        if (action === 'stack') {
+          const { trace, frames } = JSON.parse(channelKey ?? '{}') as {
+            trace: string;
+            frames: ResolvedFrame[];
+          };
+          sent = [stackPrompt(redact(trace), frames, osName()), text].filter(Boolean).join('\n\n');
+          shownAs = t('ai.stack.shown', { error: trace.trim().split('\n')[0].slice(0, 120) });
+        } else if (action === 'output') {
           const output = useOutput.getState().tabs[tabId];
           const channel = output?.channels.find((c) => c.key === (channelKey ?? output.active));
           if (!channel?.lines.length) throw { code: 'not-found', subject: t('output.channel') };
@@ -452,7 +460,10 @@ export const useAiChat = create<AiChatState>()((set, get) => {
           sent = withContext(context.text, [prompt, text].filter(Boolean).join('\n\n'));
         }
         const shown = text || shownAs || t(`ai.actions.${action ?? 'explain'}.label`);
-        const sentChips = action === 'commit' || action === 'output' ? [] : chips.map(sentChip);
+        const sentChips =
+          action === 'commit' || action === 'output' || action === 'stack'
+            ? []
+            : chips.map(sentChip);
         setConversation(tabId, (c) => addUserTurn(c, shown, sent, sentChips, action));
         update(tabId, () => ({ manual: [], dismissed: [] }));
         await runTurns(tabId, workspace);
@@ -1143,6 +1154,10 @@ export function chipsOf(tabId: string) {
 /** Runs a quick action (panel, palette) with the composer's chips; the panel comes forward. */
 export function runAction(tabId: string, action: ChatAction, text = '') {
   if (action === 'output') return explainOutput(tabId);
+  if (action === 'stack') {
+    void import('./stackTrace').then((m) => m.useStackTrace.getState().show());
+    return Promise.resolve();
+  }
   useLayout.getState().show('ai');
   return useAiChat.getState().send(tabId, text, chipsOf(tabId), action);
 }
@@ -1155,6 +1170,12 @@ export function runAction(tabId: string, action: ChatAction, text = '') {
 export function explainOutput(tabId: string, channel?: string) {
   useLayout.getState().show('ai');
   return useAiChat.getState().send(tabId, '', [], 'output', channel);
+}
+
+/** Explains a pasted exception and its trace (the stack trace dialog), its frames found in the workspace. */
+export function explainStack(tabId: string, trace: string, frames: ResolvedFrame[]) {
+  useLayout.getState().show('ai');
+  return useAiChat.getState().send(tabId, '', [], 'stack', JSON.stringify({ trace, frames }));
 }
 
 /** The proposal under review in the diff window. */

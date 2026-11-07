@@ -136,6 +136,9 @@ export const dotnet: Messages['dotnet'] = {
     migrate: 'Convert',
     migrated: '{name} created',
     created: 'Project {name} created',
+    frontend: {
+      channel: 'Creating {name} (Vite)',
+    },
     failed: {
       remove: 'Could not remove {name}',
       trash: 'Could not move {name} to the trash',

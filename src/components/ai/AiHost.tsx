@@ -5,6 +5,7 @@ import {
   FlaskConical,
   GitCommitHorizontal,
   Lightbulb,
+  Bug,
   MessageSquarePlus,
   Sparkles,
   Wrench,
@@ -23,6 +24,7 @@ const ICONS: Record<ChatAction, typeof Wrench> = {
   tests: FlaskConical,
   commit: GitCommitHorizontal,
   output: Sparkles,
+  stack: Bug,
 };
 
 const activeTab = () => {

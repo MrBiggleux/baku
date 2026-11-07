@@ -2166,6 +2166,73 @@ Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit
   its database, a parameter, a container, the API with two replicas, the Angular app),
   `demoAspire.ts` (its run's output); the API's process is among the demo processes.
 
+## C# scratches and the SQL console
+
+- **Host** (`dotnet/Baku.Scratch`, net8.0, roll-forward): run alone, or like the EF probe with an
+  application's deps file and runtime configuration (`dotnet exec --depsfile … --runtimeconfig …
+Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees the
+  application's assemblies (the trusted platform assemblies), its namespaces (imported), its
+  DbContexts (found and created by the EF probe's `Contexts.cs`, linked) and its appsettings'
+  connection strings. Protocol: JSON lines; `run` and `sql` one at a time, `complete`,
+  `diagnose`, `hover` beside them; `dump` and `console` events during a run (the scratch's
+  console is captured, stdout belongs to the protocol). A run is stopped by ending the process.
+- **Compiler** (`dotnet/Baku.Scratch.Compiler`, Roslyn 5.0): loaded in its own assembly load
+  context from the host's folder (an application's own Roslyn, EF Core Design's, stays in the
+  default one), called by reflection with JSON strings. A scratch is a C# script compilation
+  (top-level statements and await, the trailing expression as its value) with a `db` prologue
+  (`#line 1` keeps the user's lines), emitted and run in a collectible load context
+  (`Submission#0.<Factory>`). Completion through `SemanticModel.LookupSymbols` (members after a
+  dot, extension methods included), quick info with the XML documentation next to each
+  assembly. `.Dump()` (`Dumper`): grids of sequences of objects, tables of objects, nested
+  values, an EF query's `ToQueryString`, bounded (1 000 rows, depth 6, 60 000 nodes).
+- **SQL console** (`Sql.cs`): the DbContext's connection (`GetDbConnection`, EF6's
+  `Database.Connection`), or a provider factory of the application (SqlClient, Npgsql, SQLite,
+  MySQL) with a connection string of its appsettings; each result set a grid of 5 000 rows.
+- **Engine** (`baku_core::scratch`, `src-tauri/src/scratch.rs`): one kernel per scratch
+  document, `scratch_start` / `scratch_request` / `scratch_stop`, events `baku://scratch`.
+- **UI**: `.csx` is the language `csharp-scratch` (C#'s grammar, no language server);
+  `editor/scratch.ts` (completion, hover, live diagnostics, Ctrl+Enter), `store/scratch.ts`
+  (choices per workspace, the project built when the kernel starts, a later build restarts it),
+  `components/scratch/` (Scratch panel, `DumpView`). Tests: `dotnet/Baku.Scratch.Tests` (runs,
+  compile errors, completion, an EF Core query with its SQL, the SQL console on SQLite).
+
+## Stack trace analysis, prerequisites, npm packages
+
+- **Stack traces** (`lib/stackTrace.ts`, `store/stackTrace.ts`, `StackTraceDialog`): the log
+  viewer's frame parsing, frames of the user's code without location kept; build-machine paths
+  matched to the workspace by their longest common end ("Go to file" index), frames without a
+  file by `Type.cs` and the method's declaration; "Explain with AI" (`aiChat` action `stack`).
+- **Prerequisites** (`baku_core::prerequisites`, `prerequisites_check`; `lib/prerequisites.ts`,
+  Settings › Prerequisites): tools found on the PATH and their usual folders, `--version` with a
+  timeout, in parallel; install commands per system run in the Output panel or copied when they
+  need administrator rights; the tools the workspace needs first. Rust and C/C++ are detected
+  ahead of ADR 0020.
+- **npm packages** (`baku_core::npm`: `.npmrc` registries, scoped registries and tokens, search,
+  abbreviated metadata; `lib/npm/packages.ts`, `store/npm.ts`, `components/npm/NpmManager.tsx`):
+  modelled on the NuGet manager; the package manager from `packageManager` or the lock file;
+  its own commands in the Output panel.
+
+## Classic ASP.NET, AngularJS and React
+
+- **IIS Express** (audit B2): a legacy web project run with Ctrl+F5 is built, then served by
+  `iisexpress.exe /path: /port:` at its `IISUrl` (`lib/debug/iisExpress.ts`, `store/run.ts`).
+- **Configuration transforms** (`lib/xdt.ts`: a small XML tree keeping the text, XDT
+  transforms and Match / Condition locators; `TransformPreviewDialog`): `Web.Release.config`
+  applied to `Web.config` in Monaco's diff editor.
+- **AngularJS navigation** (`lib/angularjs.ts`, `editor/angularjs.ts`): registrations found by
+  one search, cached 30 s; definitions from templates and scripts.
+- **React**: file templates (component with CSS module and test, hook, context), snippets
+  (`editor/reactSnippets.ts`), "New project" React + Vite (`lib/frontendTemplates.ts`: `npm
+create vite`, `npm install`, an `.esproj` added to the solution).
+- **Live component preview** (`lib/preview/harness.ts`, `store/preview.ts`,
+  `components/preview/PreviewPanel.tsx`): a page written in the project
+  (`node_modules/.baku-preview/react|angular`, `.baku/preview/angularjs` for AngularJS) and
+  served by the project's own Vite (React: its config; Angular: Analog's plugin, the component
+  created by `createComponent` and `setInput`; AngularJS: angular.js and the module's scripts
+  with a `<base>` at the web project). Props as JSON sent by `postMessage` (no reload), `"action"`
+  values reported, errors shown; Vite's hot reload applies the saved file. The CSP allows frames
+  of `localhost`. Checked against a real Vite + React project during development.
+
 ## File nesting and .NET resource editors (issues #61, #62)
 
 - **Nesting** (`src/lib/nesting/`): rules in Visual Studio's `.filenesting.json` format

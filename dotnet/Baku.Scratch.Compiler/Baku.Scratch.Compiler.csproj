@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The C# compiler side of the scratch host (Baku.Scratch): compiles a scratch as a C# script
+       (top-level statements, top-level await, a trailing expression as its value), reports its
+       diagnostics, completions and quick info. Loaded by the host in an isolated assembly load
+       context with its own Roslyn; its API takes and returns strings and byte arrays only, so no
+       Roslyn type crosses the boundary. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Baku.Scratch.Compiler</AssemblyName>
+    <RootNamespace>Baku.Scratch.Compiler</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Baku.Scratch.Tests" />
+  </ItemGroup>
+</Project>

@@ -142,6 +142,20 @@ export const editor = {
   },
   /** Symboles masqués et indentation (issue #63). */
   /** Historique local des fichiers : une version à chaque enregistrement. */
+  reactSnippets: {
+    rfc: 'Composant fonction React',
+    us: 'useState : état',
+    ue: 'useEffect : effet et nettoyage',
+    um: 'useMemo : valeur mémorisée',
+    ucb: 'useCallback : fonction stable',
+    ur: 'useRef : référence',
+    uctx: 'useContext : contexte',
+  },
+  transform: {
+    command: 'Aperçu de la transformation de configuration',
+    title: 'Transformation : {file}',
+    after: 'Après {file}',
+  },
   history: {
     command: 'Historique local du fichier',
     menu: 'Historique local…',

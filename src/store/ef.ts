@@ -125,6 +125,12 @@ async function buildAndWait(tabId: string, project: string): Promise<boolean> {
 }
 
 /** The built assembly of a project (`TargetPath`), from its MSBuild evaluation when known. */
+/** The built assembly of a project of the tab (the scratches' application, store/scratch.ts). */
+export async function projectAssembly(tabId: string, project: string): Promise<string> {
+  const workspace = workspaceOf(tabId);
+  return workspace ? (await assemblyOf(tabId, workspace, project)).path : '';
+}
+
 async function assemblyOf(tabId: string, workspace: Workspace, project: string) {
   const configuration = buildConfiguration(
     configurationOf(useBuild.getState().tabs[tabId], workspace),

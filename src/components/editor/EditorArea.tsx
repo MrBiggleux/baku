@@ -58,6 +58,8 @@ import {
   type TextFormatStatus,
 } from '../../store/editors';
 import { useLocalHistory } from '../../store/localHistory';
+import { useTransformPreview } from '../../store/transformPreview';
+import { transformBase } from '../../lib/xdt';
 import { useLanguagePicker } from '../../store/languageOverrides';
 import { isLogPath, useLogView, type LogFileMode } from '../../store/logView';
 import { isMarkdownPath, useMarkdownView, type MarkdownMode } from '../../store/markdownView';
@@ -288,6 +290,19 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
         run: () => {
           const path = current().active;
           if (path) useLocalHistory.getState().show({ tabId, root, path });
+        },
+      },
+      {
+        // Preview of a Web.Release.config / App.Debug.config (lib/xdt.ts).
+        id: 'editor.previewTransform',
+        label: (tr) => tr('editor.transform.command'),
+        group,
+        enabled: () => hasActive() && transformBase(current().active ?? '') !== null,
+        run: () => {
+          const transform = current().active;
+          const base = transform && transformBase(transform);
+          if (transform && base)
+            useTransformPreview.getState().show({ tabId, root, transform, base });
         },
       },
       {

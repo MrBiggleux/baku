@@ -9,6 +9,7 @@
  * match limit, results in batches, cancellation. Only depends on types and on the demo data
  * (engine split, vite.config.ts).
  */
+import { NETFX_CONTENTS, NETFX_ROOT } from './demoNetfxData';
 import type { FileMatches, LineMatch, SearchOptions, SearchUpdate } from '../types';
 import { DEMO_FILES } from './demoData';
 import { demoExcluded } from './demoLanguages';
@@ -141,7 +142,9 @@ export function demoContent(root: string, path: string): string {
       ? SAMPLES[path]
       : root === '/demo/contoso-ui'
         ? UI_CONTENTS[path]
-        : undefined;
+        : root === NETFX_ROOT
+          ? NETFX_CONTENTS[path]
+          : undefined;
   if (sample !== undefined) return sample;
   const name = path.split('/').pop() ?? path;
   const comment = /\.(md|txt)$/.test(name) ? `<!-- ${name} -->` : `// ${name}`;

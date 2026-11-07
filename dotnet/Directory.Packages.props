@@ -18,6 +18,11 @@
          System.Security.Cryptography packages (MIT). -->
     <PackageVersion Include="NuGet.Protocol" Version="7.9.0" />
     <PackageVersion Include="NuGet.Credentials" Version="7.9.0" />
+    <!-- C# scratch (Baku.Scratch.Compiler): the C# compiler, loaded in its own assembly load
+         context so that an application's own Roslyn (EF Core Design brings one) never clashes
+         (MIT). Brings Microsoft.CodeAnalysis.Common, System.Collections.Immutable and
+         System.Reflection.Metadata 9.0 (MIT). -->
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <!-- Tests only, never shipped (MIT, Apache-2.0). -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />

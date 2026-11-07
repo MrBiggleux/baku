@@ -1,0 +1,244 @@
+/* Live component preview (components/preview/PreviewPanel.tsx). Theme variables only; the
+   page itself is the application's, drawn on the background chosen. */
+
+.preview-panel {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.preview-toolbar,
+.preview-devices {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+}
+.preview-toolbar {
+  border-bottom: 1px solid var(--border);
+}
+.preview-toolbar .btn {
+  gap: 5px;
+}
+.preview-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  --fw: var(--ft-cyan);
+  background: color-mix(in srgb, var(--fw) 18%, transparent);
+  color: var(--fw);
+}
+.preview-badge.fw-angular,
+.preview-badge.fw-angularjs {
+  --fw: var(--ft-red);
+}
+.preview-toolbar .select.preview-component {
+  width: auto;
+  max-width: 180px;
+  height: 24px;
+  font-size: 12px;
+}
+.preview-width {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.preview-error,
+.preview-page-errors {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 8px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--error) 50%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--error) 9%, transparent);
+  font-size: 12px;
+}
+.preview-page-errors {
+  flex-direction: column;
+  list-style: none;
+  font-family: var(--font-code);
+}
+.preview-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-height: 160px;
+  margin: 0 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: auto;
+}
+/* Neutral backgrounds for the application's page: the frame stays transparent over them. */
+.preview-stage.bg-light {
+  background: var(--ansi-bright-white);
+}
+.preview-stage.bg-dark {
+  background: var(--ansi-black);
+}
+.preview-stage.bg-checker {
+  background-color: var(--bg-elev);
+  background-image:
+    linear-gradient(45deg, var(--bg-hover) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--bg-hover) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--bg-hover) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--bg-hover) 75%);
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+  background-size: 16px 16px;
+}
+.preview-device {
+  display: flex;
+  flex: 1;
+  max-width: 100%;
+  min-height: 100%;
+  transition: width 220ms ease;
+}
+.preview-device[style] {
+  flex: none;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+[data-motion='off'] .preview-device {
+  transition: none;
+}
+.preview-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+}
+.preview-starting,
+.preview-idle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: auto;
+  max-width: 360px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+.preview-bottom {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 8px;
+  max-height: 40%;
+  padding: 8px;
+}
+.preview-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.preview-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  font-weight: 400;
+  text-transform: none;
+}
+.preview-props {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.preview-props-text {
+  flex: 1;
+  min-height: 90px;
+  font: 12px/1.45 var(--font-code);
+  resize: vertical;
+}
+.preview-props-text.invalid {
+  border-color: var(--error);
+}
+.preview-json-error {
+  color: var(--error);
+  font-size: 11px;
+}
+.preview-hint {
+  margin-top: 2px;
+  font-size: 11px;
+}
+.preview-actions {
+  min-height: 0;
+  overflow: auto;
+  font-size: 12px;
+}
+.preview-action-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.preview-action-list li {
+  display: flex;
+  gap: 6px;
+  padding: 2px 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: preview-in 180ms ease-out;
+}
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+[data-motion='off'] .preview-action-list li {
+  animation: none;
+}
+
+.preview-clear {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 400;
+  text-transform: none;
+  cursor: pointer;
+}
+.preview-clear:hover,
+.preview-clear:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+/* A narrow panel (beside the editor): props above the actions. */
+@container (max-width: 460px) {
+  .preview-bottom {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 50%;
+  }
+}

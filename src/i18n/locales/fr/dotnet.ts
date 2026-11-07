@@ -137,6 +137,9 @@ export const dotnet = {
     migrate: 'Convertir',
     migrated: '{name} créé',
     created: 'Projet {name} créé',
+    frontend: {
+      channel: 'Création de {name} (Vite)',
+    },
     failed: {
       remove: 'Impossible de retirer {name}',
       trash: 'Impossible de mettre {name} à la corbeille',

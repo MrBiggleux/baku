@@ -25,6 +25,11 @@ import {
   Upload,
   X,
   Boxes,
+  Braces,
+  Eye,
+  Package,
+  Bug,
+  Database,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
@@ -44,6 +49,8 @@ import { importVscodeWorkspace } from '../store/vscodeImport';
 import { useUpdates } from '../store/updates';
 import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
+import { useEditors } from '../store/editors';
+import { useNpm } from '../store/npm';
 import { useWorkspace } from '../store/workspace';
 import type { BuildAction } from './types';
 import { backend } from './backend';
@@ -74,6 +81,11 @@ const PANEL_SHORTCUTS: Partial<Record<PanelId, ShortcutId>> = {
 };
 
 /** Registers the shell commands; returns the function that unregisters them. */
+const activeWorkspace = () => {
+  const { tabs, activeId } = useWorkspace.getState();
+  return tabs.find((tab) => tab.id === activeId)?.workspace ?? null;
+};
+
 export function registerShellCommands(): () => void {
   const workspace = (t: Translate) => t('shell.groups.workspace');
   const view = (t: Translate) => t('shell.groups.view');
@@ -308,6 +320,72 @@ export function registerShellCommands(): () => void {
       icon: icon(Cpu),
       enabled: () => hasSketch() && !boardsOf().status?.installed,
       run: () => void useBoards.getState().install(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'preview.show',
+      label: (t) => t('preview.command'),
+      group: (t) => t('preview.group'),
+      icon: icon(Eye),
+      enabled: () => !!activeWorkspace(),
+      run: () => useLayout.getState().show('preview'),
+    },
+    {
+      id: 'npm.manage',
+      label: (t) => t('npm.command'),
+      group: (t) => t('npm.group'),
+      icon: icon(Package),
+      enabled: () => !!activeWorkspace(),
+      run: () => {
+        const { activeId } = useWorkspace.getState();
+        const active = useEditors.getState().tabs[activeId]?.active ?? undefined;
+        void useNpm
+          .getState()
+          .open(activeId, active?.endsWith('package.json') ? active : undefined);
+      },
+    },
+    {
+      id: 'stack.analyze',
+      label: (t) => t('stack.command'),
+      group: (t) => t('stack.group'),
+      icon: icon(Bug),
+      run: async () => {
+        const { useStackTrace } = await import('../store/stackTrace');
+        const { looksLikeStackTrace } = await import('./stackTrace');
+        // A trace in the clipboard is analysed at once.
+        const clip = await navigator.clipboard.readText().catch(() => '');
+        useStackTrace.getState().show(looksLikeStackTrace(clip) ? clip : undefined);
+      },
+    },
+    {
+      id: 'scratch.newCsharp',
+      label: (t) => t('scratch.commands.newCsharp'),
+      group: (t) => t('scratch.group'),
+      icon: icon(Braces),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { newScratch } = await import('../store/scratch');
+        const workspace = activeWorkspace();
+        if (workspace) void newScratch(useWorkspace.getState().activeId, workspace.root, 'csharp');
+      },
+    },
+    {
+      id: 'scratch.newSql',
+      label: (t) => t('scratch.commands.newSql'),
+      group: (t) => t('scratch.group'),
+      icon: icon(Database),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { newScratch } = await import('../store/scratch');
+        const workspace = activeWorkspace();
+        if (workspace) void newScratch(useWorkspace.getState().activeId, workspace.root, 'sql');
+      },
+    },
+    {
+      id: 'scratch.show',
+      label: (t) => t('scratch.commands.show'),
+      group: (t) => t('scratch.group'),
+      icon: icon(Braces),
+      run: () => useLayout.getState().show('scratch'),
     },
     {
       id: 'aspire.show',

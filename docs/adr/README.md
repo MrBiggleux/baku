@@ -21,6 +21,7 @@
 | [0017](0017-endpoint-tester.md)              | Endpoint tester: Kodama's engine in the kit                       | Accepted (2026-11-03; part 2)        |
 | [0018](0018-ef-manager.md)                   | Entity Framework manager                                          | Accepted (2026-11-03; part 2)        |
 | [0019](0019-embedded-boards.md)              | Boards of the Arduino ecosystem: sketches, serial, USB, debugging | Accepted (2026-11-04; part 3)        |
+| [0020](0020-rust-and-cpp.md)                 | Rust and C/C++ projects                                           | Proposed (2026-11-07)                |
 
 A proposed decision is not implemented before it is accepted.
 

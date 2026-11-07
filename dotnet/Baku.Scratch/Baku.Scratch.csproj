@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- C# scratch host of Baku (LINQPad-like scratches and the SQL console). Run alone
+       for a scratch without a project, or like the EF probe in the context of a built
+       application (dotnet exec with its deps file and runtime configuration), so the
+       scratch sees the application's types, packages, configuration and DbContexts. The C#
+       compiler is Baku.Scratch.Compiler, published into the same folder and loaded in its own
+       assembly load context. Protocol: JSON lines on stdin / stdout (Program.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Baku.Scratch</AssemblyName>
+    <RootNamespace>Baku.Scratch</RootNamespace>
+    <UseAppHost>false</UseAppHost>
+    <SelfContained>false</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Newest runtime when run alone (no application). -->
+    <RollForward>LatestMajor</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Creating the DbContexts as the EF tools do: the EF probe's code, shared (not copied). -->
+    <Compile Include="..\Baku.EfProbe\Contexts.cs" Link="EfProbe\Contexts.cs" />
+    <Compile Include="..\Baku.EfProbe\Meta.cs" Link="EfProbe\Meta.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Baku.Scratch.Tests" />
+  </ItemGroup>
+</Project>

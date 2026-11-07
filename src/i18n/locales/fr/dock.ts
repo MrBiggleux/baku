@@ -10,6 +10,8 @@ export const dock = {
     tasks: 'Tâches',
     tests: 'Tests',
     ef: 'Entity Framework',
+    scratch: 'Scratch',
+    preview: 'Aperçu',
     aspire: 'Aspire',
     boards: 'Cartes',
     coverage: 'Couverture',

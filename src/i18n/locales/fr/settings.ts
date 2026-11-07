@@ -11,6 +11,7 @@ export const settings = {
     plugins: 'Plugins',
     logs: 'Logs',
     ai: 'IA',
+    prerequisites: 'Prérequis',
     about: 'À propos',
   },
   workspaces: 'Espaces de travail',

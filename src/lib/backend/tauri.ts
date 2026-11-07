@@ -12,6 +12,11 @@ import type {
   ProbeResult,
 } from '../ef/types';
 import type {
+  NpmPackage,
+  NpmSearchHit,
+  PrerequisiteProbe,
+  ScratchEvent,
+  ScratchInfo,
   AppInfo,
   FileReplacements,
   ReplaceApplied,
@@ -151,6 +156,18 @@ export const tauriBackend: Backend = {
     invoke<HistoryEntry | null>('history_record', { root, path, text, label }),
   historyList: (root, path) => invoke<HistoryEntry[]>('history_list', { root, path }),
   historyRead: (root, path, id) => invoke<string>('history_read', { root, path, id }),
+  prerequisites: () => invoke<PrerequisiteProbe[]>('prerequisites_check'),
+  npmSearch: (folder, query) => invoke<NpmSearchHit[]>('npm_search', { folder, query }),
+  npmPackage: (folder, name) => invoke<NpmPackage>('npm_package', { folder, name }),
+  npmLatest: (folder, names) => invoke<Record<string, string>>('npm_latest', { folder, names }),
+  scratchStart: (id, spec) => invoke<ScratchInfo>('scratch_start', { id, spec }),
+  scratchRequest: <T>(id: string, method: string, params: Record<string, unknown>) =>
+    invoke<T>('scratch_request', { id, method, params }),
+  scratchStop: (id) => invoke<void>('scratch_stop', { id }),
+  onScratchEvent: (listener) => {
+    const stop = listen<ScratchEvent>('baku://scratch', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
   onOpenRequest: (listener) => {
     const stop = listen('baku://open', () => listener());
     return () => void stop.then((unlisten) => unlisten());

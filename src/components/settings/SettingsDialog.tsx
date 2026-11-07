@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  PackageCheck,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -60,6 +61,8 @@ import { Segmented, Setting, Switch } from '../ui';
 import { UpdateSettings } from '../updates/UpdateSettings';
 import { PluginsSettings } from '../../plugins/ui/PluginsSettings';
 
+// Settings › Prerequisites: loaded when the section is opened.
+const PrerequisitesSettings = lazy(() => import('./PrerequisitesSettings'));
 // Settings › AI (issue #58), with the kit's catalogue: loaded when the section is opened.
 const AiSettings = lazy(() => import('../ai/aiEntry').then((m) => ({ default: m.AiSettings })));
 
@@ -73,6 +76,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'plugins', icon: <Puzzle size={16} /> },
   { id: 'logs', icon: <Radio size={16} /> },
   { id: 'ai', icon: <Sparkles size={16} /> },
+  { id: 'prerequisites', icon: <PackageCheck size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
 
@@ -130,6 +134,11 @@ export default function SettingsDialog() {
               {section === 'ai' && (
                 <Suspense fallback={null}>
                   <AiSettings />
+                </Suspense>
+              )}
+              {section === 'prerequisites' && (
+                <Suspense fallback={null}>
+                  <PrerequisitesSettings />
                 </Suspense>
               )}
               {section === 'about' && <About />}

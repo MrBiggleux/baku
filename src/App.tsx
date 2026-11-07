@@ -29,6 +29,9 @@ import { useSettings } from './store/settings';
 import { useSettingsDialog } from './store/settingsDialog';
 import { useSettingsImport } from './store/settingsImport';
 import { startAspireWatch } from './store/aspireWatch';
+import { useStackTrace } from './store/stackTrace';
+import { useNpm } from './store/npm';
+import { useTransformPreview } from './store/transformPreview';
 import { startLaunchPaths } from './store/launchPaths';
 import { useLocalHistory } from './store/localHistory';
 import { useActiveTab } from './store/workspace';
@@ -65,6 +68,9 @@ const LaunchConfigDialog = lazy(() => import('./components/debug/LaunchConfigDia
 const ImportSettingsDialog = lazy(() => import('./components/settings/ImportSettingsDialog'));
 // Local history of a file: loaded when it is first opened.
 const LocalHistoryDialog = lazy(() => import('./components/editor/LocalHistoryDialog'));
+const StackTraceDialog = lazy(() => import('./components/stack/StackTraceDialog'));
+const NpmManager = lazy(() => import('./components/npm/NpmManager'));
+const TransformPreviewDialog = lazy(() => import('./components/editor/TransformPreviewDialog'));
 const HelpDialog = lazy(() =>
   import('./components/help/HelpDialog').then((m) => ({ default: m.HelpDialog })),
 );
@@ -89,6 +95,9 @@ export function App() {
   const editingLaunch = useLaunchConfigs((s) => s.editing !== null);
   const importingSettings = useSettingsImport((s) => s.open);
   const showingHistory = useLocalHistory((s) => s.target !== null);
+  const showingStack = useStackTrace((s) => s.open);
+  const showingNpm = useNpm((s) => s.window !== null);
+  const showingTransform = useTransformPreview((s) => s.target !== null);
 
   // React tip: the effect returns the unregister function, called when the shell unmounts.
   useEffect(registerShellCommands, []);
@@ -181,6 +190,21 @@ export function App() {
       {showingHistory && (
         <Suspense fallback={null}>
           <LocalHistoryDialog />
+        </Suspense>
+      )}
+      {showingTransform && (
+        <Suspense fallback={null}>
+          <TransformPreviewDialog />
+        </Suspense>
+      )}
+      {showingNpm && (
+        <Suspense fallback={null}>
+          <NpmManager />
+        </Suspense>
+      )}
+      {showingStack && (
+        <Suspense fallback={null}>
+          <StackTraceDialog />
         </Suspense>
       )}
       {importingSettings && (

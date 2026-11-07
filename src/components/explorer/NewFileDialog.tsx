@@ -35,6 +35,10 @@ const SAMPLE: Record<TemplateId, string> = {
   razor: 'a.cshtml',
   typescript: 'a.ts',
   angular: 'a.component.ts',
+  react: 'a.tsx',
+  reactHook: 'a.ts',
+  reactContext: 'a.tsx',
+  angularjs: 'a.js',
   json: 'a.json',
   markdown: 'a.md',
   sketch: 'a.ino',
@@ -144,7 +148,7 @@ function NewFileForm({ target }: { target: NewFileTarget }) {
             <span className="new-file-error" role="alert">
               {t(`explorer.nameErrors.${shownError}`, { name: created })}
             </span>
-          ) : template === 'angular' && name.trim() ? (
+          ) : (template === 'angular' || template === 'react') && name.trim() ? (
             t('explorer.newFile.angularFolder', { folder: created })
           ) : template === 'sketch' && name.trim() ? (
             t('explorer.newFile.sketchFolder', { folder: files[0].path.split('/')[0] })

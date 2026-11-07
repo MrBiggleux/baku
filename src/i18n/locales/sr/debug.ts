@@ -277,9 +277,13 @@ export const debug: Messages['debug'] = {
     unknown: '.NET',
   },
   blocked: 'Baku ne može da pokrene {name}',
+  iisExpress: {
+    missing:
+      'IIS Express nije instaliran: instalirajte ga iz Podešavanja › Preduslovi, pa ponovo pokrenite (Ctrl+F5).',
+  },
   blockers: {
     'needs-windows': 'Zahteva Windows i IIS Express',
-    'iis-express': 'IIS Express: Baku ga još ne pokreće',
+    'iis-express': 'IIS Express: Ctrl+F5 ga pokreće (debager ne prati .NET Framework)',
     unsupported: 'Baku ga ne pokreće',
   },
   attach: {

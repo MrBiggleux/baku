@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   angularNames,
+  reactNames,
   baseNameOf,
   csharpIdentifier,
   namespaceFor,
@@ -126,5 +127,29 @@ describe('file templates', () => {
     ]);
     expect(files[0].text).toContain('void setup()');
     expect(planFiles('sketch', '', fileScoped)[0].path).toBe('Sketch/Sketch.ino');
+  });
+
+  it('plans React and AngularJS files', () => {
+    const csharp = { namespace: '', fileScoped: true };
+    expect(reactNames('order-list')).toEqual({
+      kebab: 'order-list',
+      component: 'OrderList',
+      camel: 'orderList',
+    });
+    expect(planFiles('react', 'order list', csharp).map((f) => f.path)).toEqual([
+      'OrderList/OrderList.tsx',
+      'OrderList/OrderList.module.css',
+      'OrderList/OrderList.test.tsx',
+    ]);
+    expect(planFiles('react', 'OrderList', csharp)[0].text).toContain(
+      "export function OrderList({ title = 'OrderList' }: OrderListProps)",
+    );
+    expect(planFiles('reactHook', 'useCart', csharp)[0].path).toBe('useCart.ts');
+    expect(planFiles('reactContext', 'CartContext', csharp)[0].text).toContain(
+      'export function CartProvider',
+    );
+    const angularjs = planFiles('angularjs', 'report-list', csharp);
+    expect(angularjs.map((f) => f.path)).toEqual(['report-list.component.js', 'report-list.html']);
+    expect(angularjs[0].text).toContain(".component('reportList', {");
   });
 });

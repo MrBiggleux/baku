@@ -10,6 +10,12 @@ import type {
   ProbeResult,
 } from '../ef/types';
 import type {
+  NpmPackage,
+  NpmSearchHit,
+  PrerequisiteProbe,
+  ScratchEvent,
+  ScratchInfo,
+  ScratchSpec,
   AppInfo,
   AttachedFolder,
   ImportSource,
@@ -234,6 +240,26 @@ export interface Backend {
   /** Versions of a file, the most recent first. */
   historyList(root: string, path: string): Promise<HistoryEntry[]>;
   historyRead(root: string, path: string, id: string): Promise<string>;
+  /** npm package manager: a search of the registry of a folder (its `.npmrc`). */
+  npmSearch(folder: string, query: string): Promise<NpmSearchHit[]>;
+  /** npm package manager: a package's versions and the details of its latest version. */
+  npmPackage(folder: string, name: string): Promise<NpmPackage>;
+  /** npm package manager: the `latest` version of each package (missing ones left out). */
+  npmLatest(folder: string, names: string[]): Promise<Record<string, string>>;
+  /** The tools Baku and the projects need, found or not (Settings › Prerequisites). */
+  prerequisites(): Promise<PrerequisiteProbe[]>;
+  /** C# scratches and the SQL console: starts a kernel (replacing the one of this id). */
+  scratchStart(id: string, spec: ScratchSpec): Promise<ScratchInfo>;
+  /** A request to a kernel: `run`, `sql`, `diagnose`, `complete`, `hover`. */
+  scratchRequest<T = unknown>(
+    id: string,
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<T>;
+  /** Stops a kernel (and its run). */
+  scratchStop(id: string): Promise<void>;
+  /** Dumps and console output of the kernels' runs, and their end. */
+  onScratchEvent(listener: (event: ScratchEvent) => void): () => void;
   /**
    * Saves a text file of the workspace (atomic write); the encoding of the existing file is kept,
    * unless `encoding` is given (issue #63: "Save with encoding", `.editorconfig` `charset`).

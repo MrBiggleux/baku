@@ -175,12 +175,21 @@ export const ai: Messages['ai'] = {
       tip: 'Writes a commit message from git diff, to paste in Gitsune',
       command: 'AI: write the commit message',
     },
+    stack: {
+      label: 'Explain an exception',
+      short: 'Exception',
+      tip: 'Explains a pasted stack trace: the cause in your code and the fix',
+      command: 'AI: explain a stack trace',
+    },
     output: {
       label: 'Explain the output',
       short: 'Output',
       tip: 'Explains the channel shown in the Output panel: why a run failed and how to fix it',
       command: 'AI: explain the output',
     },
+  },
+  stack: {
+    shown: 'Why this exception? {error}',
   },
   output: {
     button: 'Explain',

@@ -23,7 +23,9 @@ import {
   startupOf,
   startupProjects,
 } from '../lib/debug/launch';
+import { iisExpressSpec, iisUrlOf } from '../lib/debug/iisExpress';
 import { RUN_CHANNEL, runSpec } from '../lib/debug/run';
+import { joinPath } from '../lib/tasks';
 import type { ProcessSpec, Workspace } from '../lib/types';
 import { useBuild } from './build';
 import { buildAndWait, dotnetConfig, useDebug } from './debug';
@@ -129,6 +131,26 @@ export const useRun = create<RunState>()((set, get) => {
     if (browser) openWhenServing(tabId, key, browser);
   }
 
+  /** A legacy ASP.NET project served by IIS Express at its `IISUrl`, the browser opened on it. */
+  async function runIisExpress(tabId: string, workspace: Workspace, project: string, name: string) {
+    const [text, tools] = await Promise.all([
+      backend
+        .readFile(workspace.root, project)
+        .then((f) => f.text)
+        .catch(() => ''),
+      backend.prerequisites().catch(() => []),
+    ]);
+    const executable = tools.find((tool) => tool.id === 'iis-express')?.path;
+    if (!executable) {
+      notify.info(t('debug.blocked', { name }), t('debug.iisExpress.missing'));
+      return;
+    }
+    const url = iisUrlOf(text) ?? 'http://localhost:8080/';
+    const folder = joinPath(workspace.root, project).replace(/[\\/][^\\/]*$/, '');
+    const key = await start(tabId, name, iisExpressSpec(executable, folder, url));
+    openWhenServing(tabId, key, url);
+  }
+
   /** Builds projects one after the other; false when one failed or was cancelled. */
   /**
    * Builds projects one after the other; false when one was cancelled, or failed and the user
@@ -172,6 +194,15 @@ export const useRun = create<RunState>()((set, get) => {
           return;
         }
         const blocker = startupBlocker(project, onWindows());
+        // A legacy ASP.NET application: built, then served by IIS Express (audit B2).
+        if (blocker === 'iis-express') {
+          put(tabId, { key: building, name: project.name, status: 'building' });
+          const built = await build(tabId, building, [{ path: project.path }]);
+          if (!alive(tabId, building)) return;
+          drop(tabId, building);
+          if (built) await runIisExpress(tabId, workspace, project.path, project.name);
+          return;
+        }
         if (blocker) {
           notify.info(t('debug.blocked', { name: project.name }), t(`debug.blockers.${blocker}`));
           return;

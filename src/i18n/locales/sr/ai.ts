@@ -178,12 +178,21 @@ export const ai: Messages['ai'] = {
       tip: 'Piše poruku komita iz git diff, za lepljenje u Gitsune',
       command: 'AI: napiši poruku komita',
     },
+    stack: {
+      label: 'Objasni izuzetak',
+      short: 'Izuzetak',
+      tip: 'Objašnjava nalepljeni stek poziva: uzrok u vašem kodu i ispravku',
+      command: 'AI: objasni stek poziva',
+    },
     output: {
       label: 'Objasni izlaz',
       short: 'Izlaz',
       tip: 'Objašnjava kanal prikazan u panelu Izlaz: zašto pokretanje nije uspelo i kako to ispraviti',
       command: 'AI: objasni izlaz',
     },
+  },
+  stack: {
+    shown: 'Zašto ovaj izuzetak? {error}',
   },
   output: {
     button: 'Objasni',

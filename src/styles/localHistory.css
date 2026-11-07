@@ -107,3 +107,27 @@
     border-right: none;
   }
 }
+
+/* Preview of a configuration transformation (TransformPreviewDialog.tsx). */
+.transform-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 64vh;
+  min-height: 300px;
+}
+.transform-diff {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.transform-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--warn);
+  font-size: 12px;
+}

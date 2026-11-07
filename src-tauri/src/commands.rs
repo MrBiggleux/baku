@@ -277,3 +277,51 @@ pub async fn templates_user_dir(app: tauri::AppHandle) -> Result<String, baku_co
     })
     .await
 }
+
+/// The tools Baku and the projects need, found or not (Settings › Prerequisites).
+#[tauri::command]
+pub async fn prerequisites_check() -> Result<Vec<baku_core::prerequisites::Probe>, baku_core::Error>
+{
+    tauri::async_runtime::spawn_blocking(baku_core::prerequisites::check)
+        .await
+        .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))
+}
+
+/// npm package manager: a search of the folder's registry (`.npmrc`).
+#[tauri::command]
+pub async fn npm_search(
+    folder: String,
+    query: String,
+) -> Result<Vec<baku_core::npm::NpmSearchHit>, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::npm::search(std::path::Path::new(&folder), &query, 40)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// npm package manager: a package's versions and details.
+#[tauri::command]
+pub async fn npm_package(
+    folder: String,
+    name: String,
+) -> Result<baku_core::npm::NpmPackage, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::npm::package(std::path::Path::new(&folder), &name)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// npm package manager: the `latest` version of each package (the Updates tab).
+#[tauri::command]
+pub async fn npm_latest(
+    folder: String,
+    names: Vec<String>,
+) -> Result<std::collections::BTreeMap<String, String>, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::npm::latest(std::path::Path::new(&folder), &names)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))
+}

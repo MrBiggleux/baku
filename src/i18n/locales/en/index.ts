@@ -20,6 +20,7 @@ import { help } from './help';
 import { imports } from './imports';
 import { languages } from './languages';
 import { logs } from './logs';
+import { npm } from './npm';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
 import { outline } from './outline';
@@ -28,8 +29,12 @@ import { patterns } from './patterns';
 import { plugins } from './plugins';
 import { references } from './references';
 import { resx } from './resx';
+import { prerequisites } from './prerequisites';
+import { preview } from './preview';
 import { retarget } from './retarget';
+import { scratch } from './scratch';
 import { search } from './search';
+import { stack } from './stack';
 import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
@@ -60,6 +65,7 @@ export const en: Messages = {
   imports,
   languages,
   logs,
+  npm,
   nuget,
   netfx,
   outline,
@@ -68,8 +74,12 @@ export const en: Messages = {
   plugins,
   references,
   resx,
+  prerequisites,
+  preview,
   retarget,
+  scratch,
   search,
+  stack,
   settings,
   shell,
   tasks,

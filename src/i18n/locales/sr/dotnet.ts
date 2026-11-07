@@ -137,6 +137,9 @@ export const dotnet: Messages['dotnet'] = {
     migrate: 'Pretvori',
     migrated: '{name} je napravljen',
     created: 'Projekat {name} je napravljen',
+    frontend: {
+      channel: 'Kreiranje {name} (Vite)',
+    },
     failed: {
       remove: 'Nije moguće ukloniti {name}',
       trash: 'Nije moguće premestiti {name} u kantu',

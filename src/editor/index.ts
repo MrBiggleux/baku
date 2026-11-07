@@ -70,6 +70,12 @@ import './snippets';
 import './ai';
 // Structural outlines of JSON and XML documents (Outline panel, issue #70).
 import './outline';
+// C# scratches and SQL queries: kernel services and Ctrl+Enter (editor/scratch.ts).
+import './scratch';
+// AngularJS (1.x) navigation in templates and scripts (editor/angularjs.ts).
+import './angularjs';
+// React snippets in .tsx / .jsx (editor/reactSnippets.ts).
+import './reactSnippets';
 // Markdown: lists, tables, pasted images, link completion, diagnostics (issue #74).
 import { installMarkdownEditing } from './markdown';
 import { monaco } from './monaco';

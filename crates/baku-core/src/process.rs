@@ -168,7 +168,15 @@ impl Processes {
             decoder(spec.profile.as_deref())?,
             decoder(spec.profile.as_deref())?,
         ];
-        let cwd = Path::new(&spec.cwd);
+        // No folder (an install from Settings › Prerequisites, no workspace open): the home folder.
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir);
+        let cwd = if spec.cwd.is_empty() {
+            home.as_path()
+        } else {
+            Path::new(&spec.cwd)
+        };
         if !cwd.is_dir() {
             return Err(Error::new(ErrorCode::NotFound).subject(&spec.cwd));
         }

@@ -63,6 +63,15 @@ export const NETFX_FILES = [
   'src/Tailspin.Intranet.Web/Global.asax',
   'src/Tailspin.Intranet.Web/Global.asax.cs',
   'src/Tailspin.Intranet.Web/Web.config',
+  // Configuration transforms (the preview) and the AngularJS front end (its navigation).
+  'src/Tailspin.Intranet.Web/Web.Debug.config',
+  'src/Tailspin.Intranet.Web/Web.Release.config',
+  'src/Tailspin.Intranet.Web/Scripts/app/app.module.js',
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/reports.controller.js',
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/reports.html',
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/report-list.component.js',
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/report-list.html',
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/report.service.js',
   'src/Tailspin.Intranet.Web/Controllers/HomeController.cs',
   'src/Tailspin.Intranet.Web/Views/Home/Index.cshtml',
   CORE,
@@ -232,6 +241,17 @@ const WEB_CSPROJ = `<?xml version="1.0" encoding="utf-8"?>
   </PropertyGroup>
   <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />
   <Import Project="$(VSToolsPath)\\WebApplications\\Microsoft.WebApplication.targets" Condition="'$(VSToolsPath)' != ''" />
+  <ProjectExtensions>
+    <VisualStudio>
+      <FlavorProperties GUID="{349c5851-65df-11da-9384-00065b846f21}">
+        <WebProjectProperties>
+          <UseIIS>True</UseIIS>
+          <DevelopmentServerPort>51834</DevelopmentServerPort>
+          <IISUrl>http://localhost:51834/</IISUrl>
+        </WebProjectProperties>
+      </FlavorProperties>
+    </VisualStudio>
+  </ProjectExtensions>
 </Project>
 `;
 
@@ -401,11 +421,101 @@ namespace Tailspin.Intranet.Web
 `,
   'src/Tailspin.Intranet.Web/Web.config': `<?xml version="1.0" encoding="utf-8"?>
 <configuration>
+  <appSettings>
+    <add key="Environment" value="Development" />
+    <add key="Reports.PageSize" value="25" />
+    <add key="Feature.NewDashboard" value="true" />
+  </appSettings>
+  <connectionStrings>
+    <add name="Intranet" connectionString="Server=(localdb)\\MSSQLLocalDB;Database=Intranet;Integrated Security=True" providerName="System.Data.SqlClient" />
+  </connectionStrings>
   <system.web>
     <compilation debug="true" targetFramework="4.8" />
     <httpRuntime targetFramework="4.8" />
+    <customErrors mode="Off" />
   </system.web>
 </configuration>
+`,
+  'src/Tailspin.Intranet.Web/Web.Debug.config': `<?xml version="1.0" encoding="utf-8"?>
+<configuration xmlns:xdt="http://schemas.microsoft.com/XML-Document-Transform">
+</configuration>
+`,
+  'src/Tailspin.Intranet.Web/Web.Release.config': `<?xml version="1.0" encoding="utf-8"?>
+<configuration xmlns:xdt="http://schemas.microsoft.com/XML-Document-Transform">
+  <appSettings>
+    <add key="Environment" value="Production" xdt:Transform="SetAttributes" xdt:Locator="Match(key)" />
+    <add key="Feature.NewDashboard" xdt:Transform="Remove" xdt:Locator="Match(key)" />
+    <add key="Telemetry.Enabled" value="true" xdt:Transform="Insert" />
+  </appSettings>
+  <connectionStrings>
+    <add name="Intranet" connectionString="Server=sql-prod-01;Database=Intranet;Integrated Security=True" xdt:Transform="SetAttributes(connectionString)" xdt:Locator="Match(name)" />
+  </connectionStrings>
+  <system.web>
+    <compilation xdt:Transform="RemoveAttributes(debug)" />
+    <customErrors mode="RemoteOnly" defaultRedirect="~/Error" xdt:Transform="Replace" />
+  </system.web>
+</configuration>
+`,
+  'src/Tailspin.Intranet.Web/Scripts/app/app.module.js': `(function () {
+    'use strict';
+
+    angular.module('intranet', ['ngRoute'])
+        .config(['$routeProvider', function ($routeProvider) {
+            $routeProvider.when('/reports', {
+                templateUrl: 'Scripts/app/reports/reports.html',
+                controller: 'ReportsController',
+                controllerAs: 'vm'
+            });
+        }]);
+})();
+`,
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/reports.controller.js': `(function () {
+    'use strict';
+
+    angular.module('intranet').controller('ReportsController', ReportsController);
+
+    ReportsController.$inject = ['reportService'];
+
+    function ReportsController(reportService) {
+        var vm = this;
+        vm.reports = [];
+        reportService.list().then(function (reports) { vm.reports = reports; });
+    }
+})();
+`,
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/reports.html': `<section ng-controller="ReportsController as vm">
+    <h2>Reports</h2>
+    <report-list reports="vm.reports" on-open="vm.open(report)"></report-list>
+    <p>{{ vm.reports.length | number }} reports</p>
+</section>
+`,
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/report-list.component.js': `(function () {
+    'use strict';
+
+    angular.module('intranet').component('reportList', {
+        templateUrl: 'Scripts/app/reports/report-list.html',
+        bindings: { reports: '<', onOpen: '&' },
+        controller: function () { }
+    });
+})();
+`,
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/report-list.html': `<ul class="reports">
+    <li ng-repeat="report in $ctrl.reports" ng-click="$ctrl.onOpen({ report: report })">
+        {{ report.title }} — {{ report.createdAt | date:'shortDate' }}
+    </li>
+</ul>
+`,
+  'src/Tailspin.Intranet.Web/Scripts/app/reports/report.service.js': `(function () {
+    'use strict';
+
+    angular.module('intranet').factory('reportService', ['$http', function ($http) {
+        return {
+            list: function () {
+                return $http.get('/api/reports').then(function (r) { return r.data; });
+            }
+        };
+    }]);
+})();
 `,
   'src/Tailspin.Intranet.Web/Views/Home/Index.cshtml':
     '@model IEnumerable<Tailspin.Intranet.Contracts.ReportRequest>\n<h1>@Tailspin.Intranet.Resources.Strings.Welcome</h1>\n',

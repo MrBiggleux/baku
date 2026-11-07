@@ -15,6 +15,8 @@ export type SettingsSection =
   | 'logs'
   // AI chat (issue #58): providers, keys, models.
   | 'ai'
+  // The tools Baku and the projects need: found, missing, installed from here.
+  | 'prerequisites'
   | 'about';
 
 interface SettingsDialogState {

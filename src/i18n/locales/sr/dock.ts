@@ -11,6 +11,8 @@ export const dock: Messages['dock'] = {
     tasks: 'Zadaci',
     tests: 'Testovi',
     ef: 'Entity Framework',
+    scratch: 'Scratch',
+    preview: 'Pregled',
     aspire: 'Aspire',
     boards: 'Ploče',
     coverage: 'Pokrivenost',

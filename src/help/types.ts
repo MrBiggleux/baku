@@ -18,6 +18,8 @@ export const HELP_TOPICS = [
   // .resx and .settings editors, effective configuration of appsettings (issue #62, resources.ts).
   'resources',
   'nuget',
+  // npm, pnpm, Yarn and Bun packages (npm.ts).
+  'npm',
   'retarget',
   'editor',
   // Editor groups, pinned tabs, language mode, minimap, restored editors (issue #71,
@@ -33,6 +35,8 @@ export const HELP_TOPICS = [
   // HTML, CSS, JSON, formatters and exclusions (issue #72, languages.ts).
   'languages',
   'diagrams',
+  // Live component preview, React templates and snippets (preview.ts).
+  'preview',
   // Design pattern templates (issue #55, patterns.ts).
   'patterns',
   'markdown',
@@ -48,12 +52,18 @@ export const HELP_TOPICS = [
   'logSources',
   'build',
   'netfx',
+  // IIS Express, configuration transforms, AngularJS navigation (legacy.ts).
+  'legacy',
   'debug',
+  // Stack trace analysis (stack.ts).
+  'stack',
   'tests',
   // Code coverage of the test runs (issue #77, coverage.ts).
   'coverage',
   // Entity Framework manager (ADR 0018, ef.ts).
   'ef',
+  // C# scratches and the SQL console (scratch.ts).
+  'scratch',
   // Boards of the Arduino ecosystem (ADR 0019, boards.ts).
   'boards',
   // .NET Aspire: the AppHost's resources, its dashboard, attaching to a service (aspire.ts).
@@ -71,6 +81,8 @@ export const HELP_TOPICS = [
   'appearance',
   // Settings, shortcuts, launch configurations and tasks of another IDE (migrate.ts).
   'migrate',
+  // The tools Baku and the projects need (prerequisites.ts).
+  'prerequisites',
   'shortcuts',
   'releases',
 ] as const;
@@ -89,6 +101,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   projects: 'use',
   resources: 'use',
   nuget: 'use',
+  npm: 'use',
   retarget: 'use',
   editor: 'use',
   groups: 'use',
@@ -98,6 +111,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   outline: 'use',
   languages: 'use',
   diagrams: 'use',
+  preview: 'use',
   patterns: 'use',
   markdown: 'use',
   search: 'use',
@@ -109,10 +123,13 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   logSources: 'use',
   build: 'use',
   netfx: 'use',
+  legacy: 'use',
   debug: 'use',
+  stack: 'use',
   tests: 'use',
   coverage: 'use',
   ef: 'use',
+  scratch: 'use',
   boards: 'use',
   aspire: 'use',
   integrations: 'use',
@@ -123,6 +140,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   commands: 'use',
   appearance: 'configure',
   migrate: 'configure',
+  prerequisites: 'configure',
   shortcuts: 'reference',
   releases: 'reference',
 };

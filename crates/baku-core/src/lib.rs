@@ -38,10 +38,13 @@ pub mod lsp;
 // File nesting of the explorer: `DependentUpon` and `.filenesting.json` (issue #61).
 pub mod nesting;
 pub mod node;
+pub mod npm;
 // Plugins: manifests, permissions, registry, native sides, services (ADR 0010, issue #53).
 pub mod plugins;
+pub mod prerequisites;
 pub mod process;
 pub mod replace;
+pub mod scratch;
 pub mod search;
 // Environment of the login shell for an app started from the Finder / Dock (macOS, Linux).
 pub mod shell_env;
