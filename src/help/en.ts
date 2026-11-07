@@ -1407,6 +1407,10 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
+          text: '**Licences and components** (Settings › About): the components Baku bundles, downloads or uses on the machine, and the npm libraries and Rust crates it is built from, each with its licence, filtered by licence.',
+        },
+        {
+          type: 'p',
           text: '**Updates**: Baku checks at start-up, then regularly, whether a new version is published on the Bestiaire website. A badge then appears in the title bar: a click shows the version and its notes, and offers to download and install it. The installer is checked (SHA-256 fingerprint, and signature when available) before it runs.',
         },
         { type: 'releases' },

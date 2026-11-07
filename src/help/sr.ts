@@ -1406,6 +1406,10 @@ export const sr: HelpContent = {
         },
         {
           type: 'p',
+          text: '**Licence i komponente** (Podešavanja › O programu): komponente koje Baku sadrži, preuzima ili koristi sa računara, i npm biblioteke i Rust krejtovi od kojih je napravljen, svaki sa svojom licencom, sa filterom po licenci.',
+        },
+        {
+          type: 'p',
           text: '**Ažuriranja**: Baku pri pokretanju, a zatim redovno, proverava da li je nova verzija objavljena na sajtu Bestiaire. Tada se u naslovnoj traci pojavljuje značka: klik prikazuje verziju i njene beleške i nudi preuzimanje i instalaciju. Instalacioni program se proverava (SHA-256 otisak, i potpis kada je dostupan) pre pokretanja.',
         },
         { type: 'releases' },

@@ -23,6 +23,7 @@ import {
   Sparkles,
   Sun,
   PackageCheck,
+  Scale,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -608,11 +609,15 @@ function AccessibilitySection() {
   );
 }
 
+// Licences and components: loaded when first opened.
+const LicensesDialog = lazy(() => import('./LicensesDialog'));
+
 /* ── About ───────────────────────────────────────────────────────────────── */
 
 function About() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [licenses, setLicenses] = useState(false);
   useEffect(() => {
     void backend.appInfo().then(setInfo);
   }, []);
@@ -624,6 +629,14 @@ function About() {
       {info && <p className="faint">{t('common.version', { version: info.version })}</p>}
       <p className="faint">{t('settings.aboutLicence')}</p>
       <p className="faint">{t('settings.aboutIcons')}</p>
+      <button type="button" className="btn small" onClick={() => setLicenses(true)}>
+        <Scale size={14} aria-hidden /> {t('settings.licenses.open')}
+      </button>
+      {licenses && (
+        <Suspense fallback={null}>
+          <LicensesDialog open onClose={() => setLicenses(false)} />
+        </Suspense>
+      )}
       <UpdateSettings />
     </div>
   );

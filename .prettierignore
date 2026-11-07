@@ -10,3 +10,5 @@ docs/specification.md
 vendor
 # Bundles of the built-in plugins (npm run plugins:build)
 src-tauri/resources/plugins/*/main.js
+# Inventory of the third-party libraries (npm run licenses)
+src/lib/thirdParty.generated.json
