@@ -23,9 +23,9 @@ export const prerequisites: Messages['prerequisites'] = {
     'Language servers and debuggers: Baku downloads and checks them itself on first use.',
   toolInstalled: 'downloaded',
   toolLater: 'downloaded on first use ({size})',
-  planned: 'Planned support: Rust and C/C++',
+  planned: 'Rust and C/C++',
   plannedHint:
-    'Baku already detects them; their support (Cargo and CMake projects, rust-analyzer, clangd, CodeLLDB) is planned (ADR 0020).',
+    'Cargo and CMake projects in the Tasks panel, the machine’s rust-analyzer and clangd for the editor (ADR 0020). Debugging (CodeLLDB) comes next.',
   purpose: {
     dotnet: 'Build, run and debug .NET projects; C# scratches, Entity Framework, templates',
     node: 'JavaScript and TypeScript projects (Angular, React, AngularJS), web language servers',
@@ -37,9 +37,11 @@ export const prerequisites: Messages['prerequisites'] = {
     docker: 'Containers and databases of .NET Aspire applications',
     'arduino-cli': 'Verify and upload Arduino sketches (installed by Baku)',
     'iis-express': 'Run classic ASP.NET applications (MVC 5, Web Forms)',
-    cargo: 'Rust projects: cargo, rust-analyzer (planned support)',
-    cmake: 'C/C++ CMake projects (planned support)',
-    cpp: 'C/C++ compiler: Clang, GCC or MSVC (planned support)',
+    cargo: 'Rust projects: build, test, run (cargo)',
+    cmake: 'C/C++ CMake projects: configure, build, test',
+    cpp: 'C/C++ compiler: Clang, GCC or MSVC',
+    'rust-analyzer': 'Rust completion, navigation and diagnostics (rustup component)',
+    clangd: 'C/C++ completion, navigation and diagnostics (LLVM)',
     wsl: 'Run projects in a Linux distribution on Windows',
   },
 };

@@ -825,6 +825,62 @@ export type PackageManager = 'npm' | 'pnpm' | 'yarn';
 export type * from './tests/types';
 
 /** The scripts of one `package.json` (`tasks_discover`). */
+/** A Cargo workspace (`baku_core::cargo`, ADR 0020). */
+export interface CargoWorkspace {
+  /** Its root `Cargo.toml`, relative to the workspace. */
+  manifest: string;
+  /** Its folder (`''`: the root), where cargo runs. */
+  dir: string;
+  packages: CargoPackage[];
+}
+
+export interface CargoPackage {
+  name: string;
+  version: string;
+  manifest: string;
+  edition: string;
+  targets: CargoTarget[];
+  dependencies: CargoDependency[];
+}
+
+export interface CargoTarget {
+  name: string;
+  /** `bin`, `lib`, `example`, `test`, `bench`, `build-script`, `proc-macro`… */
+  kind: string;
+  src: string;
+}
+
+export interface CargoDependency {
+  name: string;
+  req: string;
+  kind?: 'dev' | 'build';
+  optional?: boolean;
+  local?: boolean;
+}
+
+/** A CMake source folder and its visible presets (`baku_core::cmake`). */
+export interface CmakeProject {
+  dir: string;
+  name?: string;
+  configure: CmakePreset[];
+  build: CmakePreset[];
+  test: CmakePreset[];
+}
+
+export interface CmakePreset {
+  name: string;
+  displayName?: string;
+  configurePreset?: string;
+}
+
+/** Rust and C/C++ projects of a workspace (Tasks panel). */
+export interface NativeProjects {
+  cargo: CargoWorkspace[];
+  /** `Cargo.toml` files found but unreadable (`native-tool-missing`: no cargo). */
+  cargoError?: unknown;
+  cmake: CmakeProject[];
+}
+
 export interface PackageTasks {
   /** The `package.json`, relative to the root, `/` separators. */
   path: string;
@@ -1258,7 +1314,9 @@ export interface PrerequisiteProbe {
     // Planned support (ADR 0020).
     | 'cargo'
     | 'cmake'
-    | 'cpp';
+    | 'cpp'
+    | 'rust-analyzer'
+    | 'clangd';
   found: boolean;
   version?: string;
   path?: string;

@@ -21,9 +21,9 @@ export const prerequisites = {
     'Serveurs de langage et débogueurs : Baku les télécharge et les vérifie lui-même à la première utilisation.',
   toolInstalled: 'téléchargé',
   toolLater: 'téléchargé à la première utilisation ({size})',
-  planned: 'Prise en charge prévue : Rust et C/C++',
+  planned: 'Rust et C/C++',
   plannedHint:
-    'Baku les détecte déjà ; leur prise en charge (projets Cargo et CMake, rust-analyzer, clangd, CodeLLDB) est planifiée (ADR 0020).',
+    'Projets Cargo et CMake dans le panneau Tâches, rust-analyzer et clangd de la machine pour l’éditeur (ADR 0020). Le débogage (CodeLLDB) viendra ensuite.',
   purpose: {
     dotnet:
       'Générer, exécuter et déboguer les projets .NET ; scratches C#, Entity Framework, modèles',
@@ -36,9 +36,11 @@ export const prerequisites = {
     docker: 'Conteneurs et bases de données des applications .NET Aspire',
     'arduino-cli': 'Vérifier et téléverser les croquis Arduino (installé par Baku)',
     'iis-express': 'Exécuter les applications ASP.NET classiques (MVC 5, Web Forms)',
-    cargo: 'Projets Rust : cargo, rust-analyzer (prise en charge prévue)',
-    cmake: 'Projets C/C++ CMake (prise en charge prévue)',
-    cpp: 'Compilateur C/C++ : Clang, GCC ou MSVC (prise en charge prévue)',
+    cargo: 'Projets Rust : générer, tester, exécuter (cargo)',
+    cmake: 'Projets C/C++ CMake : configurer, générer, tester',
+    cpp: 'Compilateur C/C++ : Clang, GCC ou MSVC',
+    'rust-analyzer': 'Complétion, navigation et diagnostics Rust (composant rustup)',
+    clangd: 'Complétion, navigation et diagnostics C/C++ (LLVM)',
     wsl: 'Exécuter des projets dans une distribution Linux sous Windows',
   },
 };

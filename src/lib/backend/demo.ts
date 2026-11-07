@@ -277,6 +277,8 @@ export const demoBackend: Backend = {
       { id: 'cargo', found: true, version: '1.91.0', path: '/home/dev/.cargo/bin/cargo' },
       { id: 'cmake', found: false },
       { id: 'cpp', found: true, version: '14.2.0', path: '/usr/bin/g++' },
+      { id: 'rust-analyzer', found: false },
+      { id: 'clangd', found: true, version: '18.1.3', path: '/usr/bin/clangd' },
       { id: 'wsl', found: false },
     ];
   },
@@ -387,6 +389,7 @@ export const demoBackend: Backend = {
   locateLoginu: async () => null,
   openInLoginu: async () => {},
   discoverTasks: demoProcess.discover,
+  nativeProjects: async () => ({ cargo: [], cmake: [] }),
   readCustomTasks: demoProcess.readCustom,
   writeCustomTasks: demoProcess.writeCustom,
   // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).

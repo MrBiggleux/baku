@@ -15,7 +15,8 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub struct Probe {
     /// `dotnet`, `node`, `npm`, `yarn`, `pnpm`, `git`, `docker`, `dotnet-ef`, `iis-express`, `wsl`;
-    /// planned support (ADR 0020): `cargo`, `cmake`, `cpp` (clang, gcc or MSVC's cl).
+    /// Rust and C/C++ (ADR 0020): `cargo`, `cmake`, `cpp` (clang, gcc or MSVC's cl),
+    /// `rust-analyzer`, `clangd`.
     pub id: String,
     pub found: bool,
     /// Its version (`9.0.100`), when it gave one.
@@ -99,7 +100,7 @@ pub fn which(name: &str, extra: &[PathBuf]) -> Option<PathBuf> {
 }
 
 /// Runs `program args` and returns its output (stdout, else stderr) within the timeout.
-fn output(program: &Path, args: &[&str]) -> Option<String> {
+pub(crate) fn output(program: &Path, args: &[&str]) -> Option<String> {
     let mut command = Command::new(program);
     command
         .args(args)
@@ -154,7 +155,7 @@ fn probe(id: &str, name: &str, args: &[&str], extra: &[PathBuf]) -> Probe {
 
 /// Folders where the tools are installed without being on the `PATH` (a GUI app on macOS
 /// starts without the shell's `PATH`).
-fn usual_folders() -> Vec<PathBuf> {
+pub(crate) fn usual_folders() -> Vec<PathBuf> {
     let mut folders = Vec::new();
     let home =
         std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
@@ -170,6 +171,9 @@ fn usual_folders() -> Vec<PathBuf> {
                         .join("bin"),
                 );
                 folders.push(dir.join("dotnet"));
+                // Rust and C/C++ (ADR 0020): LLVM's and CMake's installers.
+                folders.push(dir.join("LLVM").join("bin"));
+                folders.push(dir.join("CMake").join("bin"));
             }
         }
         if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
@@ -182,6 +186,9 @@ fn usual_folders() -> Vec<PathBuf> {
                 "/usr/local/bin",
                 "/usr/bin",
                 "/usr/share/dotnet",
+                // Homebrew's LLVM (clangd) is keg-only: not linked into bin.
+                "/opt/homebrew/opt/llvm/bin",
+                "/usr/local/opt/llvm/bin",
             ]
             .map(PathBuf::from),
         );
@@ -189,6 +196,7 @@ fn usual_folders() -> Vec<PathBuf> {
     if let Some(home) = home {
         folders.push(home.join(".dotnet").join("tools"));
         folders.push(home.join(".dotnet"));
+        folders.push(home.join(".cargo").join("bin"));
     }
     folders
 }
@@ -203,6 +211,20 @@ pub fn iis_express() -> Option<PathBuf> {
         .filter_map(|var| std::env::var_os(var).map(PathBuf::from))
         .map(|dir| dir.join("IIS Express").join("iisexpress.exe"))
         .find(|p| p.is_file())
+}
+
+/// A tool found at `path` (or not), asked its version.
+fn found_at(id: &str, path: Option<PathBuf>) -> Probe {
+    match path {
+        Some(path) => Probe {
+            id: id.into(),
+            found: true,
+            version: output(&path, &["--version"]).and_then(|t| parse_version(&t)),
+            path: Some(path.display().to_string()),
+            versions: Vec::new(),
+        },
+        None => Probe::missing(id),
+    }
 }
 
 /// A probe of one tool, given the usual folders.
@@ -287,6 +309,9 @@ pub fn check() -> Vec<Probe> {
                 _ => found,
             }
         }),
+        // Language servers of Rust and C/C++ (ADR 0020), found as Baku starts them.
+        Box::new(|_| found_at("rust-analyzer", crate::native::rust_analyzer().ok())),
+        Box::new(|_| found_at("clangd", crate::native::clangd().ok())),
         Box::new(|extra| {
             if cfg!(windows) {
                 probe("wsl", "wsl", &["--version"], extra)
@@ -362,6 +387,8 @@ mod tests {
                 "cargo",
                 "cmake",
                 "cpp",
+                "rust-analyzer",
+                "clangd",
                 "wsl"
             ]
         );

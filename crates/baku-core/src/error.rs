@@ -85,6 +85,10 @@ pub enum ErrorCode {
     ArduinoCliMissing,
     /// arduino-cli failed (ADR 0019); `subject` is the command, `detail` its error.
     ArduinoCliFailed,
+    // Rust and C/C++ (ADR 0020).
+    /// A tool of the machine is missing: `cargo`, `rust-analyzer` (the rustup component),
+    /// `clangd`, `cmake`; `subject` is its id. Settings › Prerequisites installs it.
+    NativeToolMissing,
     // Log sources (issue #60).
     /// Loginu's .NET companion (`loginu-dotnet`) was not found; `subject` is the program.
     CompanionMissing,

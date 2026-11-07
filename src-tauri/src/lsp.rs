@@ -11,8 +11,8 @@ use std::time::Instant;
 
 use baku_core::lsp::schemas::SchemaStore;
 use baku_core::lsp::{
-    angular, roslyn, typescript, web, EventSink, LspEvent, LspManager, ServerState, StartRequest,
-    Starter, TextChange,
+    angular, native, roslyn, typescript, web, EventSink, LspEvent, LspManager, ServerState,
+    StartRequest, Starter, TextChange,
 };
 use baku_core::node::NodeInstall;
 use baku_core::tools::{InstallProgress, Manifest, ToolSpec, ToolStatus, ToolStore};
@@ -95,6 +95,9 @@ impl LanguageServers {
                 ("csharp".to_owned(), roslyn_starter(app.clone())),
                 ("typescript".to_owned(), typescript_starter(app.clone())),
                 ("angular".to_owned(), angular_starter(app.clone())),
+                // Rust and C/C++ (ADR 0020): the machine's rust-analyzer and clangd.
+                (native::RUST.to_owned(), rust_starter()),
+                (native::CPP.to_owned(), clangd_starter()),
             ]);
             // HTML, CSS and JSON (issue #72).
             let web = web::LANGUAGES
@@ -251,6 +254,40 @@ fn typescript_starter(app: AppHandle) -> Starter {
             &cli,
             &tsserver,
             &request.root,
+        ))
+    })
+}
+
+/// Rust: the toolchain's rust-analyzer (rustup component), with the Cargo workspaces it would
+/// not find alone (`cargo metadata`, no build script run).
+fn rust_starter() -> Starter {
+    Arc::new(move |request, _sink| {
+        let program = baku_core::native::rust_analyzer()?;
+        let manifests: Vec<PathBuf> = baku_core::cargo::discover(&request.root)
+            .unwrap_or_default()
+            .iter()
+            .map(|w| request.root.join(&w.manifest))
+            .collect();
+        let linked = native::linked_projects(&request.root, &manifests);
+        Ok(native::rust_config(&program, &request.root, &linked, false))
+    })
+}
+
+/// C and C++: the machine's clangd, with the newest `compile_commands.json` of the workspace's
+/// build folders (or of its CMake projects' build folders).
+fn clangd_starter() -> Starter {
+    Arc::new(move |request, _sink| {
+        let program = baku_core::native::clangd()?;
+        let commands = baku_core::native::compile_commands_dir(&request.root).or_else(|| {
+            baku_core::cmake::discover(&request.root)
+                .unwrap_or_default()
+                .iter()
+                .find_map(|p| baku_core::native::compile_commands_dir(&request.root.join(&p.dir)))
+        });
+        Ok(native::clangd_config(
+            &program,
+            &request.root,
+            commands.as_deref(),
         ))
     })
 }

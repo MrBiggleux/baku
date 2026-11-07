@@ -26,7 +26,7 @@ export interface PrerequisiteDef {
   install: Partial<Record<Platform, InstallStep>>;
   update?: Partial<Record<Platform, InstallStep>>;
   docs: string;
-  /** Planned support (ADR 0020): listed apart, never "needed by this project". */
+  /** Rust and C/C++ (ADR 0020): listed apart, never "needed by this project". */
   planned?: boolean;
 }
 
@@ -204,6 +204,29 @@ export const PREREQUISITES: readonly PrerequisiteDef[] = [
       linux: sudo('sudo apt-get install -y build-essential clang'),
     },
     docs: 'https://clang.llvm.org/get_started.html',
+  },
+  {
+    // rustup's component, matched to the toolchain (ADR 0020: nothing downloaded by Baku).
+    id: 'rust-analyzer',
+    name: 'rust-analyzer',
+    planned: true,
+    install: everywhere({
+      kind: 'run',
+      program: 'rustup',
+      args: ['component', 'add', 'rust-analyzer'],
+    }),
+    docs: 'https://rust-analyzer.github.io/book/rust_analyzer_binary.html',
+  },
+  {
+    id: 'clangd',
+    name: 'clangd',
+    planned: true,
+    install: {
+      windows: winget('LLVM.LLVM'),
+      macos: brew('llvm'),
+      linux: sudo('sudo apt-get install -y clangd'),
+    },
+    docs: 'https://clangd.llvm.org/installation',
   },
 ];
 

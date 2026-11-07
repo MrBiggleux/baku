@@ -68,6 +68,8 @@ export const HELP_TOPICS = [
   'scratch',
   // Boards of the Arduino ecosystem (ADR 0019, boards.ts).
   'boards',
+  // Rust and C/C++: rust-analyzer, clangd, cargo and CMake tasks (ADR 0020, native.ts).
+  'native',
   // .NET Aspire: the AppHost's resources, its dashboard, attaching to a service (aspire.ts).
   'aspire',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
@@ -134,6 +136,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   ef: 'use',
   scratch: 'use',
   boards: 'use',
+  native: 'use',
   aspire: 'use',
   integrations: 'use',
   git: 'use',

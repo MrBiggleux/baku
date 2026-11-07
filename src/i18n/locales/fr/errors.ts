@@ -56,6 +56,9 @@ export const errors = {
   'arduino-cli-missing':
     'Arduino CLI n’est pas encore installé : installez-le depuis la barre de titre.',
   'arduino-cli-failed': 'La commande Arduino CLI « {subject} » a échoué.',
+  // Rust and C/C++ (ADR 0020).
+  'native-tool-missing':
+    '{subject} est introuvable sur cette machine : installez-le depuis Réglages › Prérequis.',
   // Log sources (issue #60).
   'companion-missing':
     'Compagnon .NET de Loginu introuvable ({subject}) : installez Loginu, ou réglez son chemin dans Réglages › Logs.',
@@ -134,6 +137,7 @@ export const errors = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI n’est pas encore installé.',
     'arduino-cli-failed': 'Une commande Arduino CLI a échoué.',
+    'native-tool-missing': 'Outil Rust ou C/C++ introuvable : voir Réglages › Prérequis.',
     // Log sources (issue #60).
     'companion-missing': 'Compagnon .NET de Loginu introuvable.',
     'companion-failed': 'Le compagnon .NET a échoué.',

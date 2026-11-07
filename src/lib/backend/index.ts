@@ -68,6 +68,7 @@ import type {
   SqlLaunchRequest,
   LspEvent,
   LspTextChange,
+  NativeProjects,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -444,6 +445,8 @@ export interface Backend {
   openInLoginu(root: string, path: string): Promise<void>;
   /** Scripts of every `package.json` of a workspace (root first, `node_modules` skipped). */
   discoverTasks(root: string): Promise<PackageTasks[]>;
+  /** Cargo workspaces and CMake projects of a workspace (ADR 0020). */
+  nativeProjects(root: string): Promise<NativeProjects>;
   /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */
   readCustomTasks(root: string): Promise<CustomTask[]>;
   writeCustomTasks(root: string, tasks: CustomTask[]): Promise<void>;

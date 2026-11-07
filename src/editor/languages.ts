@@ -206,6 +206,16 @@ export const LANGUAGES: readonly LanguageDef[] = [
   },
   { id: 'c', name: 'C', scope: 'source.c', family: 'c', extensions: ['c'] },
   { id: 'arduino', name: 'Arduino', scope: 'source.cpp', family: 'c', extensions: ['ino', 'pde'] },
+  // Rust and CMake (ADR 0020): rust-analyzer and clangd serve them (editor/lsp.ts).
+  { id: 'rust', name: 'Rust', scope: 'source.rust', family: 'c', extensions: ['rs'] },
+  {
+    id: 'cmake',
+    name: 'CMake',
+    scope: 'source.cmake',
+    family: 'hash',
+    extensions: ['cmake'],
+    filenames: ['cmakelists.txt'],
+  },
 ];
 
 const BY_NAME = new Map<string, LanguageDef>();

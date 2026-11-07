@@ -2218,6 +2218,24 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   installed versions by `lib/npm/semver.ts`. Edits run the project's package manager (from
   `packageManager` or the lock file, `lib/npm/packages.ts`) in the Output panel.
 
+## Rust and C/C++ (ADR 0020)
+
+- **Servers**: rust-analyzer (key `rust`) and clangd (key `cpp`, for C and C++; `.ino` stays
+  with arduino-cli) are the machine's (`baku_core::native`: `rustup which rust-analyzer`,
+  LLVM's and Visual Studio's folders, `xcrun`), configured in `lsp/native.rs`: deep Cargo
+  workspaces as `linkedProjects`, clangd's `--compile-commands-dir` from the newest
+  `compile_commands.json` of the usual build folders. Integration test:
+  `crates/baku-core/tests/native_servers.rs` (ignored, needs the tools).
+- **Projects**: `native_projects` reads the Cargo workspaces (`baku_core::cargo`:
+  `cargo metadata --no-deps --offline`) and the CMake projects (`baku_core::cmake`: the
+  top-level `CMakeLists.txt` with a `project()`, presets with their `include`s);
+  `lib/nativeTasks.ts` turns them into tasks of the Tasks panel (`store/tasks.ts runNative`, a
+  build whose diagnostics go to the Error List through `reportBuild`).
+- **Output**: the `cargo` profile of `baku_core::process` decodes cargo's JSON messages
+  (`--message-format=json-diagnostic-rendered-ansi`) into rustc's rendered lines, the first
+  carrying the primary span; CMake builds use the kit's `gcc` profile (MSBuild's on Windows,
+  which reads MSVC's messages).
+
 ## Classic ASP.NET, AngularJS and React
 
 - **Sass and Less** (`lib/styles.ts`, pure and tested): `.sass` highlighted with tm-grammars'

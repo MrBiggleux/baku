@@ -6,6 +6,8 @@
 // Boards of the Arduino ecosystem: sketches, arduino-cli, serial ports, Verify / Upload (ADR 0019).
 pub mod arduino;
 pub mod browsers;
+pub mod cargo;
+pub mod cmake;
 pub mod dap;
 // Project dependency diagram: project files read without MSBuild (issue #54).
 pub mod diagrams;
@@ -36,6 +38,7 @@ pub mod logs_view;
 pub mod loginu;
 pub mod lsp;
 // File nesting of the explorer: `DependentUpon` and `.filenesting.json` (issue #61).
+pub mod native;
 pub mod nesting;
 pub mod node;
 pub mod npm;

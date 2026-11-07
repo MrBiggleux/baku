@@ -165,8 +165,8 @@ impl Processes {
     /// the sink. A missing program or folder is `not-found` (subject: the program or folder).
     pub fn start(&self, owner: &str, spec: ProcessSpec) -> Result<String, Error> {
         let decoders = [
-            decoder(spec.profile.as_deref())?,
-            decoder(spec.profile.as_deref())?,
+            decoder(spec.profile.as_deref(), false)?,
+            decoder(spec.profile.as_deref(), true)?,
         ];
         // No folder (an install from Settings › Prerequisites, no workspace open): the home folder.
         let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
@@ -341,8 +341,29 @@ impl Processes {
 
 /// Decoder of a profile of the kit (build profiles first, then the log formats), raw text
 /// otherwise; ANSI sequences are removed before parsing and their colours kept.
-fn decoder(profile: Option<&str>) -> Result<Decoder, Error> {
-    let id = profile.unwrap_or("raw");
+///
+/// `cargo` is Baku's own (ADR 0020): its standard output carries cargo's JSON messages
+/// (`--message-format=json-diagnostic-rendered-ansi`), shown as rustc renders them, with the
+/// primary location of each diagnostic (`crate::cargo`); its standard error (cargo's own
+/// `Compiling…`, `error: could not compile…`) is read with the kit's `gcc` profile.
+fn decoder(profile: Option<&str>, stderr: bool) -> Result<Decoder, Error> {
+    let cargo = profile == Some("cargo");
+    let id = match profile {
+        Some("cargo") if stderr => "gcc",
+        Some("cargo") => "raw",
+        Some(id) => id,
+        None => "raw",
+    };
+    let raw = || -> Result<LineDecoder, Error> {
+        let profile = builtin_profiles()
+            .into_iter()
+            .find(|p| p.id == "raw")
+            .ok_or_else(|| Error::new(ErrorCode::Internal).detail("no raw profile"))?;
+        Ok(LineDecoder::new(&profile.parser)
+            .map_err(|e| Error::new(ErrorCode::InvalidPattern).detail(format!("{e:?}")))?
+            .with_ansi(true))
+    };
+    let rendered = if cargo && !stderr { Some(raw()?) } else { None };
     let profile = build_profiles()
         .into_iter()
         .chain(builtin_profiles())
@@ -354,6 +375,7 @@ fn decoder(profile: Option<&str>) -> Result<Decoder, Error> {
         .with_ansi(true);
     let column = |name: &str| decoder.column_index(name);
     Ok(Decoder {
+        rendered,
         columns: Columns {
             level: column("level"),
             file: column("file"),
@@ -380,9 +402,37 @@ struct Columns {
 struct Decoder {
     decoder: LineDecoder,
     columns: Columns,
+    /// `cargo` profile: decodes the text rustc renders (its colours kept).
+    rendered: Option<LineDecoder>,
 }
 
 impl Decoder {
+    /// Entries of complete lines of a stream.
+    fn push(&mut self, data: &[u8], stderr: bool) -> Vec<OutputEntry> {
+        let entries = self.decoder.push(data);
+        self.entries(&entries, stderr)
+    }
+
+    /// Entries of the incomplete line left.
+    fn flush(&mut self, stderr: bool) -> Vec<OutputEntry> {
+        let entries = self.decoder.flush();
+        self.entries(&entries, stderr)
+    }
+
+    fn entries(&mut self, entries: &[Entry], stderr: bool) -> Vec<OutputEntry> {
+        let mut out = Vec::with_capacity(entries.len());
+        for entry in entries {
+            match (
+                self.rendered.as_mut(),
+                crate::cargo::decode_message(entry.raw()),
+            ) {
+                (Some(rendered), Some(message)) => out.extend(cargo_entries(rendered, message)),
+                _ => out.push(self.convert(entry, stderr)),
+            }
+        }
+        out
+    }
+
     fn convert(&self, entry: &Entry, stderr: bool) -> OutputEntry {
         let field = |column: Option<usize>| {
             column
@@ -414,6 +464,53 @@ impl Decoder {
     }
 }
 
+/// The lines of a cargo message: rustc's rendered text, the first line carrying the
+/// diagnostic (level, primary location, code: `rustc` when it has none, for the Error List).
+fn cargo_entries(
+    rendered: &mut LineDecoder,
+    message: crate::cargo::CargoMessage,
+) -> Vec<OutputEntry> {
+    let crate::cargo::CargoMessage::Diagnostic {
+        rendered: text,
+        level,
+        code,
+        message,
+        file,
+        line,
+        column,
+    } = message
+    else {
+        return Vec::new();
+    };
+    let mut lines = rendered.push(text.as_bytes());
+    lines.extend(rendered.flush());
+    let level = bestiaire_logparse::level::normalize(&level).map(str::to_owned);
+    let diagnostic = matches!(level.as_deref(), Some("ERROR" | "WARN"));
+    lines
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            let text = entry.raw();
+            let mut out = OutputEntry {
+                text: text.to_owned(),
+                ansi: ansi::utf16_spans(text, entry.ansi()),
+                ..OutputEntry::default()
+            };
+            if index == 0 {
+                out.level = level.clone();
+                if diagnostic && file.is_some() {
+                    out.file = file.clone();
+                    out.line = line;
+                    out.column = column;
+                    out.code = Some(code.clone().unwrap_or_else(|| "rustc".into()));
+                    out.message = Some(message.clone());
+                }
+            }
+            out
+        })
+        .collect()
+}
+
 /// Decodes text written by a program Baku does not run itself (the program being debugged, whose
 /// output the debug adapter forwards): the same entries as a process's output, one decoder per
 /// stream so that stdout and stderr are never mixed inside a line.
@@ -425,23 +522,20 @@ impl OutputDecoder {
     /// Decoder of a profile of the kit (`dotnet-build`…), raw text otherwise.
     pub fn new(profile: Option<&str>) -> Result<Self, Error> {
         Ok(Self {
-            decoders: [decoder(profile)?, decoder(profile)?],
+            decoders: [decoder(profile, false)?, decoder(profile, true)?],
         })
     }
 
     /// Entries of the complete lines of `text` (an incomplete last line waits for the rest).
     pub fn push(&mut self, text: &str, stderr: bool) -> Vec<OutputEntry> {
-        let decoder = &mut self.decoders[stderr as usize];
-        let entries = decoder.decoder.push(text.as_bytes());
-        entries.iter().map(|e| decoder.convert(e, stderr)).collect()
+        self.decoders[stderr as usize].push(text.as_bytes(), stderr)
     }
 
     /// Entries of the incomplete lines left (end of the program).
     pub fn flush(&mut self) -> Vec<OutputEntry> {
         let mut out = Vec::new();
         for (index, decoder) in self.decoders.iter_mut().enumerate() {
-            let entries = decoder.decoder.flush();
-            out.extend(entries.iter().map(|e| decoder.convert(e, index == 1)));
+            out.extend(decoder.flush(index == 1));
         }
         out
     }
@@ -518,19 +612,16 @@ fn emit_loop(
         match received {
             Ok(Chunk::Data(stream, data)) => {
                 let index = (stream == Stream::Err) as usize;
-                let decoder = &mut decoders[index];
-                let entries = decoder.decoder.push(&data);
+                let entries = decoders[index].push(&data, index == 1);
                 if !entries.is_empty() {
                     first_pending.get_or_insert_with(Instant::now);
-                    pending.extend(entries.iter().map(|e| decoder.convert(e, index == 1)));
+                    pending.extend(entries);
                 }
             }
             Ok(Chunk::Eof(stream)) => {
                 let index = (stream == Stream::Err) as usize;
                 open[index] = false;
-                let decoder = &mut decoders[index];
-                let entries = decoder.decoder.flush();
-                pending.extend(entries.iter().map(|e| decoder.convert(e, index == 1)));
+                pending.extend(decoders[index].flush(index == 1));
                 first_pending.get_or_insert_with(Instant::now);
             }
             Ok(Chunk::Exit(code)) => {
@@ -551,8 +642,7 @@ fn emit_loop(
     }
     for (index, decoder) in decoders.iter_mut().enumerate() {
         if open[index] {
-            let entries = decoder.decoder.flush();
-            pending.extend(entries.iter().map(|e| decoder.convert(e, index == 1)));
+            pending.extend(decoder.flush(index == 1));
         }
     }
     flush(&mut pending);
@@ -784,18 +874,55 @@ mod tests {
 
     #[test]
     fn decodes_raw_text_without_a_profile() {
-        let mut decoder = decoder(None).unwrap();
+        let mut decoder = decoder(None, false).unwrap();
         let entries = decoder.decoder.push(b"\x1b[1mhello\x1b[0m world\n");
         let entry = decoder.convert(&entries[0], false);
         assert_eq!(entry.text, "hello world");
         assert!(entry.ansi[0].style.bold);
         assert_eq!(entry.level, None);
         assert!(entry.file.is_none());
-        let mut npm = super::decoder(Some("npm")).unwrap();
+        let mut npm = super::decoder(Some("npm"), true).unwrap();
         let entries = npm.decoder.push(b"npm ERR! missing script: start\n");
         assert_eq!(
             npm.convert(&entries[0], true).level.as_deref(),
             Some("ERROR")
         );
+    }
+
+    #[test]
+    fn decodes_cargo_messages_into_rendered_lines() {
+        let mut out = decoder(Some("cargo"), false).unwrap();
+        let message = serde_json::json!({
+            "reason": "compiler-message",
+            "message": {
+                "rendered": "\u{1b}[1;33mwarning\u{1b}[0m: unused variable: `x`\n --> src/main.rs:2:9\n\n",
+                "level": "warning", "message": "unused variable: `x`",
+                "code": { "code": "unused_variables" },
+                "spans": [{ "file_name": "src/main.rs", "line_start": 2, "column_start": 9, "is_primary": true }],
+            },
+        });
+        let mut input = message.to_string().into_bytes();
+        input.extend_from_slice(b"\n{\"reason\":\"compiler-artifact\"}\nHello, world!\n");
+        let entries = out.push(&input, false);
+        let texts: Vec<&str> = entries.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            [
+                "warning: unused variable: `x`",
+                " --> src/main.rs:2:9",
+                "",
+                "Hello, world!"
+            ]
+        );
+        assert_eq!(entries[0].level.as_deref(), Some("WARN"));
+        assert_eq!(entries[0].file.as_deref(), Some("src/main.rs"));
+        assert_eq!((entries[0].line, entries[0].column), (Some(2), Some(9)));
+        assert_eq!(entries[0].code.as_deref(), Some("unused_variables"));
+        assert!(!entries[0].ansi.is_empty());
+        assert!(entries[1].file.is_none());
+        // cargo's own messages on stderr: the kit's gcc profile.
+        let mut err = decoder(Some("cargo"), true).unwrap();
+        let entries = err.push(b"error: could not compile `ws` (bin \"ws\")\n", true);
+        assert_eq!(entries[0].level.as_deref(), Some("ERROR"));
     }
 }

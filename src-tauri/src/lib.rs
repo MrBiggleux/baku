@@ -202,6 +202,7 @@ pub fn run() {
             process::process_restart,
             process::process_stop_tab,
             process::tasks_discover,
+            process::native_projects,
             process::tasks_custom_read,
             process::tasks_custom_write,
             process::dotnet_build,

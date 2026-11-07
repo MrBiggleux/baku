@@ -20,6 +20,7 @@ import { fr as scratch } from './scratch';
 import { fr as stack } from './stack';
 import { fr as npm } from './npm';
 import { fr as styles } from './styles';
+import { fr as native } from './native';
 import { fr as legacy } from './legacy';
 import { fr as preview } from './preview';
 import { fr as prerequisites } from './prerequisites';
@@ -1185,6 +1186,7 @@ export const fr: HelpContent = {
     coverage,
     ef,
     boards,
+    native,
     aspire,
     scratch,
     stack,

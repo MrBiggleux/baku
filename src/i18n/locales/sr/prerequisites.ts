@@ -23,9 +23,9 @@ export const prerequisites: Messages['prerequisites'] = {
     'Jezički serveri i debageri: Baku ih sam preuzima i proverava pri prvoj upotrebi.',
   toolInstalled: 'preuzeto',
   toolLater: 'preuzima se pri prvoj upotrebi ({size})',
-  planned: 'Planirana podrška: Rust i C/C++',
+  planned: 'Rust i C/C++',
   plannedHint:
-    'Baku ih već prepoznaje; njihova podrška (Cargo i CMake projekti, rust-analyzer, clangd, CodeLLDB) je planirana (ADR 0020).',
+    'Cargo i CMake projekti u panelu Zadaci, rust-analyzer i clangd sa računara za editor (ADR 0020). Debagovanje (CodeLLDB) dolazi sledeće.',
   purpose: {
     dotnet:
       'Build, pokretanje i otklanjanje grešaka .NET projekata; C# scratch-evi, Entity Framework, šabloni',
@@ -38,9 +38,11 @@ export const prerequisites: Messages['prerequisites'] = {
     docker: 'Kontejneri i baze podataka .NET Aspire aplikacija',
     'arduino-cli': 'Provera i otpremanje Arduino skica (instalira Baku)',
     'iis-express': 'Pokretanje klasičnih ASP.NET aplikacija (MVC 5, Web Forms)',
-    cargo: 'Rust projekti: cargo, rust-analyzer (planirana podrška)',
-    cmake: 'C/C++ CMake projekti (planirana podrška)',
-    cpp: 'C/C++ kompajler: Clang, GCC ili MSVC (planirana podrška)',
+    cargo: 'Rust projekti: izgradnja, testovi, pokretanje (cargo)',
+    cmake: 'C/C++ CMake projekti: konfiguracija, izgradnja, testovi',
+    cpp: 'C/C++ kompajler: Clang, GCC ili MSVC',
+    'rust-analyzer': 'Rust dopuna, navigacija i dijagnostika (rustup komponenta)',
+    clangd: 'C/C++ dopuna, navigacija i dijagnostika (LLVM)',
     wsl: 'Pokretanje projekata u Linux distribuciji na Windows-u',
   },
 };

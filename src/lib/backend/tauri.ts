@@ -55,6 +55,7 @@ import type {
   DotnetProcessInfo,
   CompanionSession,
   LspEvent,
+  NativeProjects,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -312,6 +313,7 @@ export const tauriBackend: Backend = {
   locateLoginu: () => invoke<string | null>('loginu_locate'),
   openInLoginu: (root, path) => invoke<void>('loginu_open', { root, path }),
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
+  nativeProjects: (root) => invoke<NativeProjects>('native_projects', { root }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
   dotnetBuild: (tabId, target, action, configuration, netfx, options) =>

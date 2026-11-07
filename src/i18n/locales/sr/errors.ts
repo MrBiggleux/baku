@@ -53,6 +53,9 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI još nije instaliran: instalirajte ga iz naslovne trake.',
   'arduino-cli-failed': 'Arduino CLI komanda „{subject}“ nije uspela.',
+  // Rust and C/C++ (ADR 0020).
+  'native-tool-missing':
+    '{subject} nije pronađen na ovom računaru: instalirajte ga iz Podešavanja › Preduslovi.',
   // Log sources (issue #60).
   'companion-missing':
     'Loginuov .NET pratilac nije pronađen ({subject}): instalirajte Loginu ili podesite njegovu putanju u Podešavanja › Logovi.',
@@ -123,6 +126,8 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI još nije instaliran.',
     'arduino-cli-failed': 'Arduino CLI komanda nije uspela.',
+    'native-tool-missing':
+      'Rust ili C/C++ alat nije pronađen: pogledajte Podešavanja › Preduslovi.',
     // Log sources (issue #60).
     'companion-missing': 'Loginuov .NET pratilac nije pronađen.',
     'companion-failed': '.NET pratilac nije uspeo.',

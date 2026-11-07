@@ -8,8 +8,12 @@ import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import { displayPath, locate, workspaceRoots } from '../lib/locations';
+import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
+import { cargoGroups, cmakeGroups, type NativeGroup, type NativeTask } from '../lib/nativeTasks';
+import { isWindows } from '../lib/shortcuts';
 import { customKey, customSpec, scriptKey, scriptSpec } from '../lib/tasks';
 import type { CustomTask, PackageTasks } from '../lib/types';
+import { reportBuild } from './build';
 import { onFilesChanged } from './fsWatch';
 import { useOutput } from './output';
 import { notify } from './toasts';
@@ -20,11 +24,23 @@ export interface TabTasks {
   root: string | null;
   packages: readonly PackageTasks[];
   custom: readonly CustomTask[];
+  /** Cargo workspaces and CMake projects (ADR 0020). */
+  native: readonly NativeGroup[];
+  /** `Cargo.toml` files that could not be read (no cargo on the machine). */
+  nativeError: unknown;
   loading: boolean;
   error: unknown;
 }
 
-const EMPTY: TabTasks = { root: null, packages: [], custom: [], loading: false, error: null };
+const EMPTY: TabTasks = {
+  root: null,
+  packages: [],
+  custom: [],
+  native: [],
+  nativeError: null,
+  loading: false,
+  error: null,
+};
 
 interface TasksState {
   tabs: Record<string, TabTasks>;
@@ -34,6 +50,8 @@ interface TasksState {
   saveCustom(tabId: string, tasks: CustomTask[]): Promise<boolean>;
   runScript(tabId: string, pkg: PackageTasks, script: string): void;
   runCustom(tabId: string, task: CustomTask): void;
+  /** A cargo or CMake task: a build whose diagnostics go to the Error List. */
+  runNative(tabId: string, task: NativeTask): void;
 }
 
 const workspaceOf = (tabId: string) =>
@@ -88,18 +106,27 @@ export const useTasks = create<TasksState>()((set, get) => {
         root,
         loading: true,
         // Another workspace in the tab: the old lists go.
-        ...(s.root !== root ? { packages: [], custom: [] } : {}),
+        ...(s.root !== root ? { packages: [], custom: [], native: [] } : {}),
       }));
       // Each list on its own: an unreadable tasks.json does not hide the npm scripts.
-      const [packages, custom] = await Promise.allSettled([
+      const [packages, custom, native] = await Promise.allSettled([
         discoverAll(workspace),
         backend.readCustomTasks(workspace.root),
+        backend.nativeProjects(workspace.root),
       ]);
       if (generations.get(tabId) !== generation) return;
       update(tabId, (s) => ({
         loading: false,
         packages: packages.status === 'fulfilled' ? packages.value : s.packages,
         custom: custom.status === 'fulfilled' ? custom.value : s.custom,
+        native:
+          native.status === 'fulfilled'
+            ? [
+                ...cargoGroups(workspace.root, native.value.cargo),
+                ...cmakeGroups(workspace.root, native.value.cmake, isWindows),
+              ]
+            : s.native,
+        nativeError: native.status === 'fulfilled' ? (native.value.cargoError ?? null) : null,
         error:
           packages.status === 'rejected'
             ? packages.reason
@@ -134,6 +161,46 @@ export const useTasks = create<TasksState>()((set, get) => {
       if (!root) return;
       void start(tabId, customKey(task), task.name, customSpec(root, task));
     },
+    runNative(tabId, task) {
+      const workspace = workspaceOf(tabId);
+      if (!workspace) return;
+      const seen = new Set<string>();
+      const diagnostics: Diagnostic[] = [];
+      reportBuild(tabId, { diagnostics: [], result: null });
+      void useOutput
+        .getState()
+        .run({
+          tabId,
+          key: task.key,
+          kind: 'build',
+          label: task.name,
+          cwd: task.spec.cwd,
+          start: () => backend.startProcess(tabId, task.spec),
+          onEntries(entries) {
+            for (const entry of entries) {
+              // gcc gives errors no code (warnings have their `-W` flag): the severity stands in.
+              const coded =
+                entry.file && entry.level
+                  ? { ...entry, code: entry.code ?? entry.level.toLowerCase() }
+                  : entry;
+              const diagnostic = toDiagnostic(
+                coded,
+                workspace.root,
+                task.spec.cwd,
+                workspace.attached,
+              );
+              if (diagnostic && !seen.has(diagnostic.key)) {
+                seen.add(diagnostic.key);
+                diagnostics.push(diagnostic);
+              }
+            }
+            reportBuild(tabId, { diagnostics: [...diagnostics] });
+          },
+        })
+        .then((error) => {
+          if (error) notify.error(t('output.startFailed', { name: task.name }), error);
+        });
+    },
   };
 });
 
@@ -163,7 +230,9 @@ onFilesChanged((tabId, _root, files) => {
   if (
     files === null ||
     files.some(
-      (f) => f === 'package.json' || f.endsWith('/package.json') || f === '.baku/tasks.json',
+      (f) =>
+        f === '.baku/tasks.json' ||
+        /(^|\/)(package\.json|Cargo\.toml|CMakeLists\.txt|CMake(User)?Presets\.json)$/.test(f),
     )
   )
     void useTasks.getState().load(tabId, true);

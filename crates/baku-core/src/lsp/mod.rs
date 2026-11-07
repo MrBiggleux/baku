@@ -14,6 +14,7 @@
 //!   next to the TypeScript server (server keys `angular`, `angular@<folder>`);
 //! - `decompiled`: the documents of compiled assemblies Roslyn LS answers (decompiled C#,
 //!   metadata, embedded sources), read-only outside the workspace (issue #78);
+//! - `native`: rust-analyzer (`rust`) and clangd (`cpp`), the machine's (ADR 0020);
 //! - `web`: the HTML, CSS (SCSS, Less) and JSON servers of `vscode-langservers-extracted`
 //!   (server keys `html`, `css`, `json`), with the JSON schemas of `schemas` (SchemaStore).
 //!
@@ -24,6 +25,7 @@
 pub mod angular;
 pub mod decompiled;
 mod manager;
+pub mod native;
 pub mod roslyn;
 pub mod schemas;
 mod server;

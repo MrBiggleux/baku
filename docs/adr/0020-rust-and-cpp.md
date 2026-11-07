@@ -1,7 +1,7 @@
 # 0020. Rust and C/C++ projects
 
-- Status: **proposed** (2026-11-07, asked by the author; to be accepted before any code beyond
-  the groundwork below)
+- Status: **accepted** (2026-11-07, asked by the author), amended the same day by what the first
+  implementation found (see "Amendments" below); R1 and C1 started
 - Specification: §2 (languages), §6 (build, run, debug, tests), §12 (roadmap)
 - Related: [ADR 0003](0003-language-servers-on-demand.md) (tools downloaded on first use),
   [ADR 0007](0007-external-runtimes.md) (runtimes of the machine), [ADR 0019](0019-embedded-boards.md)
@@ -11,8 +11,8 @@
 
 Baku is a .NET and web IDE. Its users also keep Rust tools (Baku's own core is Rust: Tauri) and
 C/C++ code (native libraries called through P/Invoke, Arduino sketches, CMake projects next to
-a .NET solution). Today Baku highlights Rust, C and C++ (TextMate grammars) and nothing more;
-ADR 0019 already brings clangd for the sketches.
+a .NET solution). Before this ADR Baku highlighted C and C++ only (Rust had no grammar);
+ADR 0019 planned clangd for the sketches.
 
 ## Decision
 
@@ -61,13 +61,34 @@ Settings › Prerequisites detects `cargo` (with `rustup`), CMake and a C/C++ co
 install commands (rustup, winget, Homebrew, apt), so the machine is ready when the milestones
 land.
 
+## Amendments (2026-11-07, first implementation)
+
+- **The machine's servers, not pinned downloads.** GitHub's release downloads cannot be checked
+  from the build environment, and both servers are better taken from the machine anyway:
+  rustup installs rust-analyzer **matched to the toolchain** (`rustup component add
+rust-analyzer`, found with `rustup which rust-analyzer`, since rustup's proxy exists even when
+  the component is missing), and clangd comes with LLVM (winget `LLVM.LLVM`, Homebrew `llvm`,
+  apt `clangd`, Xcode's `xcrun --find clangd`, Visual Studio's "C++ Clang tools"). ADR 0007
+  applies as for the SDKs; Settings › Prerequisites installs them. A pinned download stays
+  possible later for machines without them.
+- **cargo's JSON messages are decoded by Baku**, not by a kit profile: the `cargo` output
+  profile of `baku_core::process` shows rustc's rendered text (colours kept) and gives the Error
+  List the exact primary span of each diagnostic (`crate::cargo::decode_message`); cargo's own
+  stderr is read with the kit's `gcc` profile.
+- **Explorer**: the Cargo packages and their dependencies in the Solution view come after the
+  tasks (R1 continues); `cargo metadata` is already read (`native_projects`, with `--offline`
+  and `--no-deps`: nothing of the project runs).
+- **Workspace trust**: rust-analyzer runs build scripts and proc macros, like every Rust
+  editor; this falls under the workspace trust decision that the security review of
+  2026-11-07 asks for (opening a repository runs its code for TypeScript and MSBuild too).
+
 ## Milestones
 
 | Milestone | Content                                                                                  |
 | --------- | ---------------------------------------------------------------------------------------- |
-| R1        | Cargo workspaces in the explorer, rust-analyzer, cargo tasks and Error List              |
+| R1        | Cargo workspaces in the explorer, rust-analyzer ✅, cargo tasks and Error List ✅        |
 | R2        | Tests panel for Rust, CodeLLDB (Run / Debug lenses, breakpoints)                         |
-| C1        | CMake file API and presets, clangd with compile_commands.json, cmake / ctest tasks       |
+| C1        | CMake file API, presets ✅, clangd with compile_commands.json ✅, cmake / ctest tasks ✅ |
 | C2        | CodeLLDB for C/C++, ctest in the Tests panel, a C++ library debugged from a .NET program |
 
 ## Alternatives rejected
@@ -78,8 +99,9 @@ land.
 - **GDB through its MI interface**: LLDB through CodeLLDB covers the three systems with one
   adapter and DAP.
 
-## Licences (to list in docs/licenses.md before use)
+## Licences (listed in docs/licenses.md)
 
-- rust-analyzer (MIT OR Apache-2.0), downloaded on first use.
-- clangd (Apache-2.0 WITH LLVM-exception), already planned by ADR 0019.
+- rust-analyzer (MIT OR Apache-2.0), the machine's (rustup component).
+- clangd (Apache-2.0 WITH LLVM-exception), the machine's.
+- TextMate grammars of Rust (microsoft/vscode, MIT) and CMake (twxs/vs.language.cmake, MIT).
 - CodeLLDB (MIT; LLVM's LLDB, Apache-2.0 WITH LLVM-exception), downloaded on first use.
