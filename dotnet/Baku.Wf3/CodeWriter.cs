@@ -91,6 +91,23 @@ internal sealed class CodeWriter
         return this;
     }
 
+    /// <summary>The lines of another writer at the current level, `prefix` before its first line (`Then = `).</summary>
+    public CodeWriter Append(CodeWriter other, string prefix)
+    {
+        var start = lines.Count;
+        Append(other);
+        if (lines.Count > start)
+            lines[start] = Indent + prefix + lines[start].TrimStart(' ');
+        return this;
+    }
+
+    /// <summary>`text` at the end of the last line (`,` after an item, `;` after an expression).</summary>
+    public CodeWriter Suffix(string text)
+    {
+        lines[^1] += text;
+        return this;
+    }
+
     /// <summary>The lines of another writer one level deeper (a `case` section).</summary>
     public CodeWriter Indented(CodeWriter other)
     {

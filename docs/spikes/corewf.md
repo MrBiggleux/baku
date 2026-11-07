@@ -144,6 +144,37 @@ Findings:
   in the report: they come into the user's project.
 - Check `net8.0` again on a machine with the .NET 8 runtime.
 
+## Done in WF-M3
+
+On 2026-11-07, same machine (.NET SDK 10.0.403, runtime 10.0.14 only).
+
+- `Baku.Wf3 convert` with `target: "corewf"` generates the activities in C# as above (one
+  `NativeActivity` bookmark per external event, local services as extensions), a host with
+  `WorkflowApplication` and a `FileInstanceStore` (one XML file per instance).
+- The store does the handshake the spike skipped: `CreateWorkflowOwnerCommand` binds an owner,
+  `LoadWorkflowCommand` and the first `SaveWorkflowCommand` bind the lock with a new version
+  (`BindAcquiredLock`), a later save checks it (`InstanceLockLostException`), `UnlockInstance`
+  and `CompleteInstance` release it (the completed file is deleted), `DeleteWorkflowOwnerCommand`
+  releases what the owner still holds. **`Unloaded` now fires** after
+  `PersistableIdleAction.Unload`, and another `WorkflowApplication` (another host and store on the
+  same folder) loads and resumes the instance; while it is loaded elsewhere, the load fails with
+  `InstanceLockedException`.
+- Type names: `XmlConvert.EncodeLocalName` of the full name (generic names hold backquotes and
+  brackets) and the assembly's simple name; `XElement.CreateWriter` cannot take
+  `DataContractSerializer`'s base64, so values go through a stream. The timer's due time is the
+  write-only `TimerExpirationTime` value of `DurableTimerExtension`: the store keeps it, the host
+  wakes an unloaded instance when its `Delay` is due (and after a restart, `WakeTimers`).
+- `WorkflowApplication` refuses calls from its own event handlers (`ResumeBookmark` from `Idle`):
+  the host yields first; reading `WorkflowApplication.Id` before `Load` makes `Load` throw.
+- `UiPath.Workflow` and `UiPath.Workflow.Runtime` are **unlisted** on nuget.org (every version):
+  they restore by exact version. `UiPath.Workflow` pins Roslyn 4.0.1 exactly, so Baku's tests use
+  `UiPath.Workflow.Runtime` alone (the generated code needs only `System.Activities`).
+- `net8.0`: the generated project builds for it; it still has **not run on a .NET 8 runtime**
+  (none on the machine): the smoke run used `DOTNET_ROLL_FORWARD=Major` on 10.0.14, and Baku's
+  tests (net8.0, rolled forward) run on 10.0.14 too.
+- The store's own tests are Baku's (`CoreWfConversionTests`), not generated into the user's
+  project.
+
 ## Not covered
 
 - Running the WF3 originals (needs the .NET Framework on Windows; Baku never runs them).

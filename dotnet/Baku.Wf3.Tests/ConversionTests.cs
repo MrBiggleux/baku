@@ -352,11 +352,12 @@ public sealed class ConversionTests(ITestOutputHelper output)
             var corewf = Request(ProjectPath("Contoso.Orders.Shipping"));
             corewf.Target = Wf3Target.Corewf;
             File.WriteAllText(request, JsonSerializer.Serialize(corewf, Json.Options));
-            Assert.Equal(3, Program.Main(["convert", "--request", request, "--output", result]));
+            Assert.Equal(0, Program.Main(["convert", "--request", request, "--output", result]));
             using (var document = JsonDocument.Parse(File.ReadAllText(result)))
             {
                 Assert.Equal("corewf", document.RootElement.GetProperty("target").GetString());
-                Assert.Equal(0, document.RootElement.GetProperty("files").GetArrayLength());
+                Assert.Contains(document.RootElement.GetProperty("files").EnumerateArray(),
+                    f => f.GetProperty("path").GetString()!.EndsWith("ShippingWorkflowHost.cs", StringComparison.Ordinal));
             }
 
             File.WriteAllText(request, JsonSerializer.Serialize(Request(ProjectPath("Contoso.Orders.Shipping"), "Contoso.Orders.Shipping.Missing"), Json.Options));

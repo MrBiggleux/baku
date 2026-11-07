@@ -93,6 +93,21 @@ fn reads_the_xoml_workflow_of_the_corpus() {
 #[test]
 #[ignore = "needs a .NET runtime and the published Baku.Wf3"]
 fn converts_the_corpus_to_plain_csharp() {
+    converts_the_corpus("csharp", "public async Task RunAsync(");
+}
+
+#[test]
+#[ignore = "needs a .NET runtime and the published Baku.Wf3"]
+fn converts_the_corpus_to_corewf() {
+    let conversion = converts_the_corpus("corewf", "public sealed class OrderWorkflow : Activity");
+    assert!(conversion.project.text.contains("UiPath.Workflow"));
+    assert!(conversion
+        .files
+        .iter()
+        .any(|f| f.path.ends_with("FileInstanceStore.cs")));
+}
+
+fn converts_the_corpus(target: &str, shape: &str) -> wf3::Wf3Conversion {
     let dotnet = locate().expect("a .NET installation");
     let reader = std::env::var_os("BAKU_WF3_READER")
         .map(PathBuf::from)
@@ -101,14 +116,14 @@ fn converts_the_corpus_to_plain_csharp() {
                 .join("src-tauri/resources/dotnet/wf3")
                 .join(wf3::READER_DLL)
         });
-    let temp = std::env::temp_dir().join(format!("baku-wf3-convert-{}", std::process::id()));
+    let temp = std::env::temp_dir().join(format!("baku-wf3-{target}-{}", std::process::id()));
     let request = wf3::Wf3ConvertRequest {
         project: repo()
             .join("examples/wf3/Contoso.Orders.Workflows/Contoso.Orders.Workflows.csproj")
             .display()
             .to_string(),
         workflows: vec![],
-        target: "csharp".into(),
+        target: target.into(),
         output: wf3::Wf3ConvertOutput {
             name: "Contoso.Orders.Modern".into(),
             directory: temp.join("Contoso.Orders.Modern").display().to_string(),
@@ -127,7 +142,7 @@ fn converts_the_corpus_to_plain_csharp() {
         .iter()
         .find(|f| f.path.ends_with("OrderWorkflow.cs"))
         .expect("OrderWorkflow.cs");
-    assert!(order.text.contains("public async Task RunAsync("));
+    assert!(order.text.contains(shape), "{}", order.text);
     for workflow in &conversion.workflows {
         for todo in &workflow.todos {
             let file = conversion
@@ -148,4 +163,5 @@ fn converts_the_corpus_to_plain_csharp() {
             );
         }
     }
+    conversion
 }

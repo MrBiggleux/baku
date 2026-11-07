@@ -1070,8 +1070,8 @@ Authoring guide, manifest and API reference: [plugins.md](plugins.md).
   its code. Shape: `Model.cs` ↔ `wf3/model.rs` ↔ `lib/wf3/types.ts`; tests in
   `dotnet/Baku.Wf3.Tests` (the corpus, the printer, an assembly-only custom activity compiled
   by Roslyn in the test, the JSON shape).
-- **WF3 conversion** (ADR 0020 W1, W6–W8, WF-M2): `dotnet Baku.Wf3.dll convert --request <file>
---output <file>` (exit 3 for `corewf` until WF-M3). The request and the result are
+- **WF3 conversion** (ADR 0020 W1, W6–W8, WF-M2 and WF-M3): `dotnet Baku.Wf3.dll convert --request <file>
+--output <file>`, target `csharp` or `corewf`. The request and the result are
   `lib/wf3/conversion.ts` ↔ `wf3/model.rs` ↔ `Conversion.cs`; the engine (`baku_core::wf3::
 convert`, command `wf3_convert`) writes nothing. `Converter` and `WorkflowConverter` turn each
   workflow into a class with `RunAsync` (the activity mapping of the ADR), its rules into
@@ -1082,6 +1082,21 @@ convert`, command `wf3_convert`) writes nothing. `Converter` and `WorkflowConver
   (`lib/wf3/convert.ts`), adds the project to the solution, updates `.baku/wf3/migration.json`
   and builds the project. Tests: the corpus and a synthetic XOML project, compiled by Roslyn
   in `Baku.Wf3.Tests`; `crates/baku-core/tests/wf3_read.rs` (ignored) converts the corpus.
+  **CoreWF target** (WF-M3, `WorkflowConverter.CoreWf.cs`, `CoreWfSupport.cs`): the same
+  planning, handlers, rules, support types and TODO tracking, but the class becomes
+  `<Name>Data` (its fields, handlers and rules, `[Serializable]`, members the activities call
+  made `internal`) and the activity tree a CoreWF `Activity` built in C# (`<Name>.cs`:
+  `Implementation` returns `Sequence` / `If` / `While` / `Pick` / `Parallel` / `ForEach` /
+  `TryCatch` / `StateMachine`…, lambdas on the data through `LambdaValue`, no expression
+  compiler); external events are bookmarks (`WaitForEvent<TData, TArgs>`, names in
+  `<Name>.Events.cs`), local services are workflow extensions (`CallService<TService, TData>`),
+  custom activities become `CodeActivity` stubs. `<Name>Host.cs` derives the shared
+  `WorkflowHost<TData>` (`WorkflowApplication` per instance: `Start`, `ResumeAsync`, `Raise…Async`,
+  unload on persistable idle, wake of due `Delay`s); `FileInstanceStore.cs` is an `InstanceStore`
+  with one XML file per instance (`DataContractSerializer` with type names, owner and lock
+  handshake, `Unloaded` fires). The csproj references `UiPath.Workflow` 6.0.3. The tests compile
+  the output against `UiPath.Workflow.Runtime` and run it in a collectible `AssemblyLoadContext`
+  (both corpus paths, the state machine, a persistence round trip).
 - **Visual Studio's MSBuild** (issue #69): the .NET SDK's MSBuild sets `VSToolsPath` to its own
   folder, where Visual Studio's targets do not exist, so `dotnet build` fails with `MSB4019`
   on legacy projects. On Windows, `dotnet/netfx/msbuild.rs` finds `MSBuild.exe` with

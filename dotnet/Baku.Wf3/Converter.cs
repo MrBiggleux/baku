@@ -1,7 +1,8 @@
-// `Baku.Wf3 convert` (ADR 0020, WF-M2): the workflows of a WF3 project as plain C# (decisions W1,
-// W6 to W8) in a new SDK-style project. The project is read with the reader (same model), plus
-// the parsed sources for the bodies of handlers and the types the workflows use. Nothing is
-// written here: the result lists the files, the UI previews and writes them.
+// `Baku.Wf3 convert` (ADR 0020, WF-M2 and WF-M3): the workflows of a WF3 project as plain C# or as
+// CoreWF activities (decisions W1, W6 to W8) in a new SDK-style project. The project is read with
+// the reader (same model), plus the parsed sources for the bodies of handlers and the types the
+// workflows use. Nothing is written here: the result lists the files, the UI previews and writes
+// them.
 using System.Security;
 using System.Text;
 
@@ -15,6 +16,13 @@ internal sealed class ConversionContext
     public required TypeIndex Index { get; init; }
     public required Types Types { get; init; }
     public required NamespaceStripper Stripper { get; init; }
+    public required Wf3Target Target { get; init; }
+
+    /// <summary>The CoreWF target (WF-M3): activities built in C#, a host, an instance store.</summary>
+    public bool CoreWf => Target == Wf3Target.Corewf;
+
+    /// <summary>CoreWF: the classes generated for custom activities, by full name of the WF3 type.</summary>
+    public Dictionary<string, string> CustomActivities { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Names of the classes generated (never copied from the sources).</summary>
     public HashSet<string> GeneratedTypes { get; } = new(StringComparer.Ordinal) { "WorkflowEvent" };
@@ -43,8 +51,11 @@ internal sealed class ConversionContext
     }
 
     /// <summary>First line of every generated file.</summary>
-    public static string Header(string originalFile) =>
-        $"// Converted from {originalFile} by Baku (Windows Workflow Foundation 3 → C#).";
+    public string Header(string originalFile) =>
+        $"// Converted from {originalFile} by Baku (Windows Workflow Foundation 3 → {TargetName}).";
+
+    /// <summary>The target as the headers name it.</summary>
+    public string TargetName => CoreWf ? "CoreWF" : "C#";
 
     /// <summary>A `using` of the old code the new project keeps: not WF3, not implicit, not a namespace of the old projects.</summary>
     public bool KeepUsing(string name) =>
@@ -64,15 +75,8 @@ internal static class Converter
         var result = new Wf3Conversion
         {
             Target = request.Target,
-            Project = new Wf3ProjectText(Path.Combine(directory, output.Name + ".csproj"), ProjectText(output)),
+            Project = new Wf3ProjectText(Path.Combine(directory, output.Name + ".csproj"), ProjectText(output, request.Target)),
         };
-        if (request.Target != Wf3Target.Csharp)
-        {
-            problems.Add("The CoreWF target is not available yet (WF-M3).");
-            result.Project = result.Project with { Text = "" };
-            result.DurationMs = started.ElapsedMilliseconds;
-            return result;
-        }
 
         var read = Reader.ReadProject(request.Project);
         problems.AddRange(read.Result.Problems.Select(p => $"{p.File}: {p.Message}"));
@@ -92,6 +96,7 @@ internal static class Converter
             Index = index,
             Types = new Types(read.Sources, new Assemblies()),
             Stripper = new NamespaceStripper(index.Namespaces),
+            Target = request.Target,
         };
         foreach (var workflow in read.Result.Workflows)
         {
@@ -101,8 +106,12 @@ internal static class Converter
         foreach (var workflow in workflows)
         {
             context.GeneratedTypes.Add(workflow.Name + "Events");
-            context.GeneratedTypes.Add(workflow.Name + "State");
+            context.GeneratedTypes.Add(workflow.Name + (context.CoreWf ? "Data" : "State"));
+            if (context.CoreWf)
+                context.GeneratedTypes.Add(workflow.Name + "Host");
         }
+        if (context.CoreWf)
+            context.GeneratedTypes.UnionWith(CoreWfSupport.Types);
 
         var support = new SupportTypes(context);
         var converted = new List<(Wf3ConvertedWorkflow Workflow, List<Wf3GeneratedFile> Files)>();
@@ -129,7 +138,18 @@ internal static class Converter
             result.Workflows.Add(workflow);
         }
         result.Files.AddRange(support.Files);
-        if (context.UsesWorkflowEvent)
+        if (context.CoreWf)
+        {
+            // Shared by every workflow; the TODO of the store goes with the first one.
+            foreach (var (fileName, text) in CoreWfSupport.Files(output.RootNamespace))
+            {
+                var path = context.PathOf(context.FileName(fileName));
+                result.Files.Add(new Wf3GeneratedFile { Path = path, Text = text, Kind = Wf3FileKind.Support });
+                if (result.Workflows.Count > 0)
+                    result.Workflows[0].Todos.AddRange(CoreWfSupport.Todos(text, path));
+            }
+        }
+        else if (context.UsesWorkflowEvent)
         {
             result.Files.Add(new Wf3GeneratedFile
             {
@@ -142,18 +162,28 @@ internal static class Converter
         return result;
     }
 
-    /// <summary>The new SDK-style project: plain C#, no package (decision W1).</summary>
-    internal static string ProjectText(Wf3ConvertOutput output)
+    /// <summary>The new SDK-style project: plain C# with no package, or CoreWF (decision W1).</summary>
+    internal static string ProjectText(Wf3ConvertOutput output, Wf3Target target = Wf3Target.Csharp)
     {
         var text = new StringBuilder();
         text.Append("<Project Sdk=\"Microsoft.NET.Sdk\">\n\n");
-        text.Append("  <!-- Workflows converted from Windows Workflow Foundation 3 by Baku: plain C#, no workflow engine. -->\n");
+        text.Append(target == Wf3Target.Corewf
+            ? "  <!-- Workflows converted from Windows Workflow Foundation 3 by Baku: CoreWF, Windows Workflow Foundation 4 on .NET. -->\n"
+            : "  <!-- Workflows converted from Windows Workflow Foundation 3 by Baku: plain C#, no workflow engine. -->\n");
         text.Append("  <PropertyGroup>\n");
         text.Append("    <TargetFramework>").Append(SecurityElement.Escape(output.TargetFramework)).Append("</TargetFramework>\n");
         text.Append("    <Nullable>enable</Nullable>\n");
         text.Append("    <ImplicitUsings>enable</ImplicitUsings>\n");
         text.Append("    <RootNamespace>").Append(SecurityElement.Escape(output.RootNamespace)).Append("</RootNamespace>\n");
         text.Append("  </PropertyGroup>\n\n");
+        if (target == Wf3Target.Corewf)
+        {
+            text.Append("  <ItemGroup>\n");
+            text.Append("    <!-- CoreWF (MIT). It brings Roslyn 4.0.1 and Power Fx 0.2.1-preview, its compilers of expressions written as\n");
+            text.Append("         text (these workflows use C# lambdas instead), Nito.AsyncEx, ReflectionMagic and System.CodeDom. -->\n");
+            text.Append("    <PackageReference Include=\"UiPath.Workflow\" Version=\"6.0.3\" />\n");
+            text.Append("  </ItemGroup>\n\n");
+        }
         text.Append("</Project>\n");
         return text.ToString();
     }

@@ -1,8 +1,10 @@
 // One workflow as plain C# (decisions W1, W7, W8): `<Name>.cs` (the class: its state, a
 // constructor taking its local services, `RunAsync` translating the activity tree, the handlers),
 // `<Name>.Rules.cs` (rule sets and declarative conditions as methods) and `<Name>.Events.cs` (the
-// events it waits for). Every manual step is a `// TODO(wf3): …` comment, also returned with its
-// line. This part plans the names and writes the files; the activities are in
+// events it waits for). For CoreWF (WF-M3), the class becomes `<Name>Data` (its state, handlers
+// and rules, serialisable) and the activity tree CoreWF activities built in C#
+// (WorkflowConverter.CoreWf.cs). Every manual step is a `// TODO(wf3): …` comment, also returned
+// with its line. This part plans the names and writes the files; the activities are in
 // WorkflowConverter.Activities.cs, the copied members in WorkflowConverter.Members.cs.
 using System.Globalization;
 using Microsoft.CodeAnalysis;
@@ -75,6 +77,12 @@ internal sealed partial class WorkflowConverter
     /// <summary>State machine: the state whose case is being written.</summary>
     private string? currentState;
     private readonly string mainFile;
+    /// <summary>The CoreWF target: the class keeps the data, the activities are built apart.</summary>
+    private readonly bool coreWf;
+    /// <summary>The generated class holding the members: the workflow (C#) or its data (CoreWF).</summary>
+    private readonly string className;
+    /// <summary>CoreWF: members the activities use (handlers, bound members), made internal when private.</summary>
+    private readonly HashSet<string> exposed = new(StringComparer.Ordinal);
 
     public WorkflowConverter(ConversionContext context, Wf3Workflow workflow)
     {
@@ -87,7 +95,10 @@ internal sealed partial class WorkflowConverter
         activityNames = workflow.Root.Descendants().Skip(1).Select(a => a.Name).ToHashSet(StringComparer.Ordinal);
         stateMachine = workflow.Kind == Wf3WorkflowKind.StateMachine;
         mainFile = workflow.Source == Wf3Source.Xoml ? workflow.File : workflow.CodeFile ?? workflow.File;
+        coreWf = context.CoreWf;
+        className = coreWf ? workflow.Name + "Data" : workflow.Name;
         members.Add(workflow.Name);
+        members.Add(className);
         foreach (var member in parts.SelectMany(p => p.Members))
         {
             foreach (var name in MemberNames(member))
@@ -111,6 +122,8 @@ internal sealed partial class WorkflowConverter
         PlanServicesAndEvents();
         PlanRules();
         PlanHandlers();
+        if (coreWf)
+            return ConvertCoreWf();
         if (stateMachine)
         {
             stateEnum = workflow.Name + "State";
@@ -286,9 +299,9 @@ internal sealed partial class WorkflowConverter
 
     private CodeWriter WorkflowFile()
     {
-        var run = RunAsync();
+        var run = coreWf ? null : RunAsync();
         var w = new CodeWriter();
-        w.Line(ConversionContext.Header(Path.GetFileName(mainFile)));
+        w.Line(context.Header(Path.GetFileName(coreWf ? DataSource : mainFile)));
         var fileUsings = FileUsings();
         if (fileUsings.Count > 0)
             w.Line();
@@ -297,7 +310,7 @@ internal sealed partial class WorkflowConverter
         w.Line();
         w.Line($"namespace {context.Output.RootNamespace};");
         w.Line();
-        if (stateMachine)
+        if (stateMachine && !coreWf)
         {
             w.Line($"/// <summary>The states of <see cref=\"{workflow.Name}\"/> (its <c>StateActivity</c>s).</summary>");
             w.Open($"public enum {stateEnum}");
@@ -307,17 +320,28 @@ internal sealed partial class WorkflowConverter
             w.Line();
         }
         var main = parts.FirstOrDefault(p => p.SyntaxTree.FilePath == mainFile) ?? parts.FirstOrDefault();
-        if (main is not null)
+        if (coreWf)
+        {
+            w.Line("/// <summary>");
+            w.Line($"/// The data of <see cref=\"{workflow.Name}\"/>: the fields, properties, handlers and rules of the WF3 class. CoreWF");
+            w.Line("/// saves it with the instance (serialised with its fields), the activities call its methods.");
+            w.Line("/// </summary>");
+            w.Line("[Serializable]");
+        }
+        else if (main is not null)
+        {
             w.Lines(CodeText.CommentLines(main));
+        }
         var bases = parts.SelectMany(p => p.BaseList?.Types ?? [])
             .Select(t => t.Type.ToString())
             .Where(t => context.Types.WorkflowBase(t, cls, 0) is null && !Catalog.IsWorkflowBase(t))
             .Select(context.Stripper.Type)
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        w.Open($"public sealed partial class {workflow.Name}{(bases.Count > 0 ? " : " + string.Join(", ", bases) : "")}");
-        HostTodo(w);
-        if (stateMachine)
+        w.Open($"public sealed partial class {className}{(bases.Count > 0 ? " : " + string.Join(", ", bases) : "")}");
+        if (!coreWf)
+            HostTodo(w);
+        if (stateMachine && !coreWf)
         {
             w.Todo("persistence",
                 $"A state machine waits for events, often for days: WF3 kept {workflow.Name} in its persistence store between "
@@ -340,9 +364,11 @@ internal sealed partial class WorkflowConverter
         return w;
     }
 
-    /// <summary>The injected services, then the events object.</summary>
+    /// <summary>The injected services, then the events object (none for CoreWF: the host has them).</summary>
     private List<(string Type, string Field)> Dependencies()
     {
+        if (coreWf)
+            return [];
         var list = services.Values.Select(s => (s.Type, s.Field)).ToList();
         if (events.Count > 0)
             list.Add((workflow.Name + "Events", eventsField));
@@ -401,7 +427,7 @@ internal sealed partial class WorkflowConverter
     {
         var name = workflow.Name + "Events";
         var w = new CodeWriter();
-        w.Line(ConversionContext.Header(Path.GetFileName(mainFile)));
+        w.Line(context.Header(Path.GetFileName(mainFile)));
         w.Line();
         w.Line($"namespace {context.Output.RootNamespace};");
         w.Line();
@@ -441,12 +467,12 @@ internal sealed partial class WorkflowConverter
     {
         var w = new CodeWriter();
         var rulesName = Path.GetFileName(workflow.RulesFile!);
-        w.Line(ConversionContext.Header(rulesName));
+        w.Line(context.Header(rulesName));
         w.Line();
         w.Line($"namespace {context.Output.RootNamespace};");
         w.Line();
         w.Line($"/// <summary>The rules of {rulesName}: declarative conditions and rule sets (<c>Policy</c>) as methods.</summary>");
-        w.Open($"partial class {workflow.Name}");
+        w.Open($"partial class {className}");
         var first = true;
         foreach (var condition in workflow.Conditions)
         {
@@ -457,7 +483,7 @@ internal sealed partial class WorkflowConverter
             w.Line($"/// <summary>Condition <c>{condition.Name}</c>.</summary>");
             if (condition.Expression.Contains("/* unsupported", StringComparison.Ordinal))
             {
-                w.Open($"private bool {method}()");
+                w.Open($"{RuleAccess} bool {method}()");
                 w.Todo("unsupported-activity", $"The condition {condition.Name} uses CodeDOM Baku cannot print: rewrite it from {rulesName}.", null, condition.Name);
                 w.Line($"// return {condition.Expression};");
                 w.Line($"throw new NotImplementedException(\"Condition {condition.Name}: see the TODO.\");");
@@ -465,7 +491,7 @@ internal sealed partial class WorkflowConverter
             }
             else
             {
-                w.Line($"private bool {method}() => {condition.Expression};");
+                w.Line($"{RuleAccess} bool {method}() => {condition.Expression};");
             }
         }
         foreach (var ruleSet in workflow.RuleSets)
@@ -485,7 +511,7 @@ internal sealed partial class WorkflowConverter
         w.Line($"/// Rule set <c>{ruleSet.Name}</c> (chaining: {Json.Kebab(ruleSet.Chaining)}): its rules by priority, highest first (WF3");
         w.Line("/// ran rules of the same priority by name).");
         w.Line("/// </summary>");
-        w.Open($"private void {ruleSetMethods[ruleSet.Name]}()");
+        w.Open($"{RuleAccess} void {ruleSetMethods[ruleSet.Name]}()");
         var policy = workflow.Root.Descendants().FirstOrDefault(a => a.Kind == Wf3ActivityKind.Policy && a.Property("RuleSetReference") == ruleSet.Name);
         var chaining = workflow.Findings.FirstOrDefault(f => f.Code == Wf3FindingCode.ForwardChaining && f.Detail?.StartsWith(ruleSet.Name + ":", StringComparison.Ordinal) == true);
         if (chaining is not null)
@@ -554,6 +580,9 @@ internal sealed partial class WorkflowConverter
                 w.Line(action);
         }
     }
+
+    /// <summary>Rule methods: called by the activities for CoreWF, so not private.</summary>
+    private string RuleAccess => coreWf ? "internal" : "private";
 
     /// <summary>A blank line unless there is one already.</summary>
     private static void Blank(CodeWriter w)

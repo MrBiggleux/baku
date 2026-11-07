@@ -179,7 +179,7 @@ internal sealed partial class SupportTypes(ConversionContext context)
         }
 
         var w = new CodeWriter();
-        w.Line(ConversionContext.Header(Path.GetFileName(first.File)));
+        w.Line(context.Header(Path.GetFileName(first.File)));
         var usings = parts.SelectMany(p => p.Usings).Distinct(StringComparer.Ordinal).Where(context.KeepUsing).ToList();
         if (usings.Count > 0)
             w.Line();
@@ -230,10 +230,14 @@ internal sealed partial class SupportTypes(ConversionContext context)
                 });
             declaration = cls;
             instanceTodo = $"{part.Name} derived from ExternalDataEventArgs (WF3): it now derives from EventArgs and keeps only "
-                + "InstanceId, the workflow instance the event is for; the host uses it to raise the event on that instance's "
-                + "events object." + (dropped ? " The other arguments given to ExternalDataEventArgs (work item, identity) are dropped." : "");
+                + "InstanceId, the workflow instance the event is for; the host uses it to raise the event on "
+                + (context.CoreWf ? "that instance (the Raise…Async methods of the workflow's host)." : "that instance's events object.")
+                + (dropped ? " The other arguments given to ExternalDataEventArgs (work item, identity) are dropped." : "");
         }
-        var lines = CodeText.LinesOf(declaration, part.Declaration).Where(l => !WorkflowAttribute().IsMatch(l)).ToList();
+        // CoreWF serialises what an instance holds when it is saved: `[Serializable]` stays.
+        var lines = CodeText.LinesOf(declaration, part.Declaration)
+            .Where(l => !WorkflowAttribute().IsMatch(l) || (context.CoreWf && SerializableAttribute().IsMatch(l)))
+            .ToList();
         if (instanceTodo is not null)
         {
             var open = lines.FindIndex(l => l == "{");
@@ -261,4 +265,7 @@ internal sealed partial class SupportTypes(ConversionContext context)
     /// <summary>A line holding only WF3's attributes (and `[Serializable]`, there for WF3's persistence).</summary>
     [GeneratedRegex(@"^\s*(\[\s*((System\.)?(Workflow\.Activities\.)?(ExternalDataExchange|Serializable|CorrelationParameter|CorrelationInitializer|CorrelationAlias)(Attribute)?(\([^)]*\))?\s*,?\s*)+\]\s*)+$")]
     private static partial Regex WorkflowAttribute();
+
+    [GeneratedRegex(@"^\s*\[\s*(System\.)?Serializable(Attribute)?\s*\]\s*$")]
+    private static partial Regex SerializableAttribute();
 }

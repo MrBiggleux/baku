@@ -2,7 +2,7 @@
 // temp folder: Replicator, Throw, Terminate, FaultHandlers, a transaction scope and Suspend (not
 // converted), a local service call with a return value, a handler using WF3, a condition setting
 // its result in several places, rules with forward chaining, Halt, Update and an inactive rule.
-// The generated code must compile too.
+// The generated code must compile too, for both targets.
 namespace Baku.Wf3.Tests;
 
 public sealed class ConversionProjectTests : IDisposable
@@ -222,13 +222,15 @@ public sealed class ConversionProjectTests : IDisposable
         </Project>
         """;
 
-    private Wf3Conversion Convert()
+    private Wf3Conversion Convert(Wf3Target target = Wf3Target.Csharp)
     {
         File.WriteAllText(Path.Combine(dir, "Acme.Flows.csproj"), Project);
         File.WriteAllText(Path.Combine(dir, "BatchWorkflow.xoml"), Xoml);
         File.WriteAllText(Path.Combine(dir, "BatchWorkflow.xoml.cs"), CodeBeside);
         File.WriteAllText(Path.Combine(dir, "BatchWorkflow.rules"), Rules);
-        var conversion = Converter.Convert(ConversionTests.Request(Path.Combine(dir, "Acme.Flows.csproj")), out var problems);
+        var request = ConversionTests.Request(Path.Combine(dir, "Acme.Flows.csproj"));
+        request.Target = target;
+        var conversion = Converter.Convert(request, out var problems);
         Assert.Empty(problems);
         return conversion;
     }
@@ -305,5 +307,57 @@ public sealed class ConversionProjectTests : IDisposable
         Assert.DoesNotContain("ExternalDataExchange", service, StringComparison.Ordinal);
 
         Assert.Empty(ConversionTests.Compile(conversion.Files).Errors);
+    }
+
+    [Fact]
+    public void Other_activities_as_corewf()
+    {
+        var conversion = Convert(Wf3Target.Corewf);
+        Assert.Equal(
+            ["BatchWorkflow.cs", "BatchWorkflowData.cs", "BatchWorkflow.Rules.cs", "BatchWorkflowHost.cs", "IStock.cs",
+             "WorkflowActivities.cs", "WorkflowHost.cs", "FileInstanceStore.cs"],
+            conversion.Files.Select(f => Path.GetFileName(f.Path)));
+        var text = conversion.Files[0].Text;
+        foreach (var expected in new[]
+        {
+            // The fault handlers of the workflow: a TryCatch around its activities.
+            "        return new TryCatch\n        {\n            DisplayName = \"BatchWorkflow\",\n            Try = new Sequence\n",
+            "                new Catch<ArgumentException>\n                {\n                    Action = new ActivityAction<ArgumentException>\n"
+                + "                    {\n                        Handler = Code(\"logFault\", data => data.LogFault()),\n",
+            "new ForEach<object>\n",
+            "Values = Value<IEnumerable<object>>(data => data.Items.Cast<object>()),",
+            "Handler = Code(\"handleItem\", data => data.HandleItem()),",
+            "Duration = TimeSpan.FromSeconds(1),",
+            // A local service call with a return value.
+            "Call<IStock>(\"lookup\", (stockService, data) => data.Stock = stockService.Count(data.Sku)),",
+            "Code(\"scoring\", data => data.Scoring()),",
+            "Condition = When(data => data.IsTooLow()),",
+            "Exception = Value<Exception>(data => new ArgumentException()),",
+            "Else = new If\n",
+            "Condition = When(data => data.IsTooHigh()),",
+            "Then = new TerminateWorkflow\n",
+            "Reason = \"Too many items\",",
+            "Code(\"save\", data => data.Save()),",
+        })
+        {
+            Assert.Contains(expected, text, StringComparison.Ordinal);
+        }
+        var data = conversion.Files[1].Text;
+        Assert.Contains("    public string Sku { get; set; }\n", data, StringComparison.Ordinal);
+        Assert.Contains("    internal bool IsTooLow()\n    {\n        bool result = false;\n", data, StringComparison.Ordinal);
+        // A private field only the rules read stays private.
+        Assert.Contains("    private int handled;\n", data, StringComparison.Ordinal);
+        Assert.Contains("    internal bool IsTooHigh() => this.handled > 1000;\n", conversion.Files[2].Text, StringComparison.Ordinal);
+        Assert.Contains("    public BatchWorkflowHost(IStock stockService, InstanceStore? store = null)\n", conversion.Files[3].Text, StringComparison.Ordinal);
+
+        var todos = conversion.Workflows[0].Todos;
+        Assert.Equal(
+            ["unsupported-activity", "transaction", "handler-body", "forward-chaining", "host", "local-service", "persistence"],
+            todos.Select(t => t.Code));
+        Assert.Equal(["pause", "transaction", "save", "scoring"], todos.Take(4).Select(t => t.Activity));
+        foreach (var todo in todos)
+            Assert.StartsWith("// TODO(wf3): ", conversion.Files.Single(f => f.Path == todo.File).Text.Split('\n')[todo.Line - 1].TrimStart(), StringComparison.Ordinal);
+
+        Assert.Empty(CoreWfConversionTests.CompileErrors(conversion.Files));
     }
 }

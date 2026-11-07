@@ -1,7 +1,9 @@
 // The members of the workflow class copied into the generated one: its state (fields,
 // properties; dependency properties become auto-properties), its constructor (with the local
 // services), its handlers (rewritten: no `sender`, conditions return their result, events take
-// their arguments) and other methods. A member using WF3 is commented out with a TODO.
+// their arguments) and other methods. A member using WF3 is commented out with a TODO. For CoreWF
+// the class is the workflow's data: no services, no RunAsync, and the members the activities use
+// are internal.
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -10,7 +12,7 @@ namespace Baku.Wf3;
 
 internal sealed partial class WorkflowConverter
 {
-    private void WriteMembers(CodeWriter w, CodeWriter run)
+    private void WriteMembers(CodeWriter w, CodeWriter? run)
     {
         var all = parts.SelectMany(p => p.Members).ToList();
         var originalConstructor = all.OfType<ConstructorDeclarationSyntax>()
@@ -39,7 +41,7 @@ internal sealed partial class WorkflowConverter
                 Separate(false);
                 w.Append(constructor);
             }
-            if (stateMachine)
+            if (stateMachine && !coreWf)
             {
                 Separate(false);
                 var initial = workflow.Root.Property("InitialStateName") ?? LeafStates().FirstOrDefault()?.Name;
@@ -50,7 +52,7 @@ internal sealed partial class WorkflowConverter
         void RunSlot()
         {
             ConstructorSlot(null);
-            if (runWritten)
+            if (runWritten || run is null)
                 return;
             runWritten = true;
             Separate(false);
@@ -97,7 +99,7 @@ internal sealed partial class WorkflowConverter
                         ConstructorSlot(null);
                     Separate(false);
                     w.Lines(CodeText.CommentLines(property));
-                    w.Line($"{property.Modifiers} {context.Stripper.Type(property.Type.ToString())} {property.Identifier.Text} {{ get; set; }}");
+                    w.Line($"{Expose(property).Modifiers} {context.Stripper.Type(property.Type.ToString())} {property.Identifier.Text} {{ get; set; }}");
                     break;
                 default:
                     if (originalConstructor is null)
@@ -120,7 +122,7 @@ internal sealed partial class WorkflowConverter
             .ToList() ?? [];
         if (dependencies.Count == 0 && statements.Count == 0)
             return false;
-        foreach (var service in services.Values)
+        foreach (var service in services.Values.Where(_ => !coreWf))
         {
             w.Todo("local-service",
                 $"{service.Type} was a local service of WF3 (added to its ExternalDataExchangeService): pass the host's implementation here."
@@ -129,7 +131,7 @@ internal sealed partial class WorkflowConverter
         }
         if (original is not null)
             w.Lines(CodeText.CommentLines(original));
-        w.Open($"public {workflow.Name}({string.Join(", ", dependencies.Select(d => $"{d.Type} {d.Field}"))})");
+        w.Open($"public {className}({string.Join(", ", dependencies.Select(d => $"{d.Type} {d.Field}"))})");
         foreach (var (_, field) in dependencies)
             w.Line($"this.{field} = {field};");
         foreach (var statement in statements)
@@ -160,7 +162,7 @@ internal sealed partial class WorkflowConverter
     {
         var uses = CodeText.WorkflowUses(member, activityNames);
         if (uses.Count == 0)
-            w.Lines(CodeText.LinesOf(context.Stripper.Strip(member), member));
+            w.Lines(CodeText.LinesOf(context.Stripper.Strip(Expose(member)), member));
         else
             CommentOut(w, member, member, what, $"it uses Windows Workflow Foundation 3 ({string.Join(", ", uses)})");
     }
@@ -193,10 +195,10 @@ internal sealed partial class WorkflowConverter
         var uses = CodeText.WorkflowUses((SyntaxNode?)method.Body ?? method.ExpressionBody, activityNames);
         if (uses.Count == 0)
         {
-            w.Lines(CodeText.LinesOf(context.Stripper.Strip(method), method));
+            w.Lines(CodeText.LinesOf(context.Stripper.Strip(Expose(method)), method));
             return;
         }
-        BrokenBody(w, method, method, $"{method.Identifier.Text} uses Windows Workflow Foundation 3 ({string.Join(", ", uses)})", null);
+        BrokenBody(w, Expose(method), method, $"{method.Identifier.Text} uses Windows Workflow Foundation 3 ({string.Join(", ", uses)})", null);
     }
 
     /// <summary>The signature of `modified`, then a body made of a TODO, the original body as comments and a `throw`.</summary>
@@ -310,7 +312,7 @@ internal sealed partial class WorkflowConverter
             HandlerRole.Invoked when handler.PassesArgument => $"{handler.Args} {e}",
             _ => "",
         };
-        var modified = method.WithParameterList(SyntaxFactory.ParseParameterList($"({parameters})").WithTriviaFrom(method.ParameterList));
+        var modified = Expose(method).WithParameterList(SyntaxFactory.ParseParameterList($"({parameters})").WithTriviaFrom(method.ParameterList));
         if (handler.Role == HandlerRole.Condition)
             modified = modified.WithReturnType(SyntaxFactory.ParseTypeName("bool").WithTriviaFrom(method.ReturnType));
         var activity = workflow.Root.Descendants().FirstOrDefault(a => a.Properties.Any(p => p.Value == handler.Method && p.Kind is Wf3PropertyKind.Handler or Wf3PropertyKind.CodeCondition))?.Name;
@@ -324,5 +326,26 @@ internal sealed partial class WorkflowConverter
         else if (handler.ConditionExpression is not null)
             modified = modified.WithExpressionBody(method.ExpressionBody!.WithExpression(SyntaxFactory.ParseExpression(handler.ConditionExpression).WithTriviaFrom(method.ExpressionBody.Expression)));
         w.Lines(CodeText.LinesOf(context.Stripper.Strip(modified), method));
+    }
+
+    /// <summary>
+    /// CoreWF: a private member the activities use (a handler, a bound field) made internal, since the activities
+    /// are another class. Unchanged otherwise.
+    /// </summary>
+    private T Expose<T>(T member)
+        where T : MemberDeclarationSyntax
+    {
+        if (!coreWf || !MemberNames(member).Any(exposed.Contains))
+            return member;
+        var modifiers = member.Modifiers;
+        if (modifiers.Any(m => m.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.InternalKeyword or SyntaxKind.ProtectedKeyword))
+            return member;
+        var internalKeyword = SyntaxFactory.Token(SyntaxKind.InternalKeyword);
+        if (modifiers.FirstOrDefault(m => m.IsKind(SyntaxKind.PrivateKeyword)) is { RawKind: not 0 } privateKeyword)
+            return (T)member.WithModifiers(modifiers.Replace(privateKeyword, internalKeyword.WithTriviaFrom(privateKeyword)));
+        // No modifier: `internal` takes the leading trivia (comments, indentation) of the member.
+        var trivia = member.GetLeadingTrivia();
+        var bare = member.WithoutLeadingTrivia();
+        return (T)bare.WithModifiers(bare.Modifiers.Insert(0, internalKeyword.WithTrailingTrivia(SyntaxFactory.Space))).WithLeadingTrivia(trivia);
     }
 }

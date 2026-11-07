@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Tests of the WF3 reader: the corpus of examples/wf3 (WF-M0), the CodeDOM printer, a custom
-       activity read from an assembly compiled by Roslyn in the test, the JSON shape. -->
+  <!-- Tests of the WF3 reader and converter: the corpus of examples/wf3 (WF-M0), the CodeDOM
+       printer, a custom activity read from an assembly compiled by Roslyn in the test, the JSON
+       shape, the generated code compiled (both targets) and run (CoreWF). -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -12,6 +13,9 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <!-- CoreWF's runtime: the converted workflows of the `corewf` target are compiled and run
+         against it (see Directory.Packages.props). -->
+    <PackageReference Include="UiPath.Workflow.Runtime" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Baku.Wf3\Baku.Wf3.csproj" />

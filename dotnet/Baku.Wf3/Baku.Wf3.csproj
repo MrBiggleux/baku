@@ -2,7 +2,7 @@
   <!-- WF3 reader and converter of Baku (ADR 0020, decisions W2 to W8): reads one Windows Workflow
        Foundation 3 project statically (project XML as written, C# parsed by Roslyn, XOML, `.rules`,
        referenced assemblies through System.Reflection.Metadata) and writes its `Wf3Model` to a
-       file, or converts its workflows to plain C# (the files of a new project, in the result). It
+       file, or converts its workflows to plain C# or CoreWF (the files of a new project, in the result). It
        never loads nor runs the user's assemblies (W3), so it runs on any OS. Launched as
        `dotnet Baku.Wf3.dll read` or `convert` with an output file (see Program.cs); net8.0 rolled forward to
        any newer major runtime (users may only have .NET 9 or 10). Published by

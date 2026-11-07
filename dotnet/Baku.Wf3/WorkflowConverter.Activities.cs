@@ -503,15 +503,28 @@ internal sealed partial class WorkflowConverter
     private string? ValueOf(CodeWriter w, Wf3Activity activity, string name, string? type) =>
         activity.Properties.FirstOrDefault(p => p.Name == name) is { } property ? Binding(w, activity, property, type) : null;
 
-    /// <summary>`Workflow.Path` (an `ActivityBind` to the workflow itself) as `Path`; null for a bind to another activity.</summary>
+    /// <summary>
+    /// `Workflow.Path` (an `ActivityBind` to the workflow itself) as `Path` (`data.Path` for CoreWF, in a lambda
+    /// on the workflow's data); null for a bind to another activity.
+    /// </summary>
     private string? BindExpression(string bind)
+    {
+        var path = BindPath(bind);
+        if (path is null)
+            return null;
+        if (coreWf)
+            return path.Length == 0 ? "data" : "data." + path;
+        return path.Length == 0 ? "this" : path;
+    }
+
+    /// <summary>The path of a bind to the workflow itself (empty for the workflow), null for a bind to another activity.</summary>
+    private string? BindPath(string bind)
     {
         var dot = bind.IndexOf('.', StringComparison.Ordinal);
         var name = dot < 0 ? bind : bind[..dot];
-        var path = dot < 0 ? "" : bind[(dot + 1)..];
         if (name != workflow.Root.Name && name != workflow.Name)
             return null;
-        return path.Length == 0 ? "this" : path;
+        return dot < 0 ? "" : bind[(dot + 1)..];
     }
 
     /// <summary>A condition of an activity (`Condition`, `UntilCondition`) as an expression; null when there is none.</summary>

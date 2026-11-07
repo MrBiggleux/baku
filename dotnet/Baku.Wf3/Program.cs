@@ -1,4 +1,4 @@
-// WF3 reader and converter of Baku (ADR 0020, WF-M1 and WF-M2). Baku runs:
+// WF3 reader and converter of Baku (ADR 0020, WF-M1 to WF-M3). Baku runs:
 //
 //   dotnet Baku.Wf3.dll read --project <project file> --output <result.json>
 //   dotnet Baku.Wf3.dll convert --request <request.json> --output <result.json>
@@ -11,9 +11,9 @@
 //
 // `convert` reads a `Wf3ConvertRequest` and writes the `Wf3Conversion` (Conversion.cs,
 // `src/lib/wf3/conversion.ts`): the files of the new project, nothing written but the result.
-// Exit code 0 once the result is written (problems reading the project go to stderr); 2 for bad
-// arguments, an invalid request or a workflow not in the project; 3 for the `corewf` target (not
-// available yet: the result has no files); 1 when the output file cannot be written.
+// Exit code 0 once the result is written (problems reading the project go to stderr), for both
+// targets (`csharp`, `corewf`); 2 for bad arguments, an invalid request or a workflow not in the
+// project; 1 when the output file cannot be written.
 namespace Baku.Wf3;
 
 internal static class Program
@@ -88,9 +88,7 @@ internal static class Program
         var conversion = Converter.Convert(request, out var problems);
         foreach (var problem in problems)
             Console.Error.WriteLine($"Baku.Wf3: {problem}");
-        var code = request.Target != Wf3Target.Csharp ? 3
-            : request.Workflows.Any(name => !conversion.Workflows.Any(w => w.FullName == name)) ? 2
-            : 0;
+        var code = request.Workflows.Any(name => !conversion.Workflows.Any(w => w.FullName == name)) ? 2 : 0;
         return Write(output, ConversionJson.Serialize(conversion), code);
     }
 
