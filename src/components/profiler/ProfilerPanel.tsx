@@ -29,7 +29,7 @@ import {
   X,
   CirclePlay,
 } from 'lucide-react';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useState } from 'react';
 import { describeError, useLocale, useT } from '../../i18n';
 import {
   compareSnapshots,
@@ -49,7 +49,7 @@ import {
   trendPerMinute,
   type KeyCounter,
 } from '../../lib/profiler';
-import type { CounterSeries, HeapSnapshot } from '../../lib/types';
+import type { CounterSeries, GpuSample, HeapSnapshot } from '../../lib/types';
 import { useAiSettings } from '../../store/aiSettings';
 import { onProfiledRun, takeProfiledRun } from '../../lib/profilerQueue';
 import { useProfiler, type ProfilerView } from '../../store/profiler';
@@ -198,6 +198,7 @@ export default function ProfilerPanel(_: PanelProps) {
 function CountersView() {
   const t = useT();
   const read = useProfiler((s) => s.counters?.read ?? null);
+  const gpu = useProfiler((s) => s.gpu);
   if (!read)
     return (
       <div className="profiler-loading">
@@ -214,8 +215,12 @@ function CountersView() {
   return (
     <div className="profiler-cards">
       {read.ended && <p className="faint profiler-ended">{t('profiler.ended')}</p>}
-      {cards.map((series) => (
-        <CounterCard key={series.name} series={series} />
+      {cards.map((series, index) => (
+        <Fragment key={series.name}>
+          <CounterCard series={series} />
+          {/* The GPU next to the CPU. */}
+          {index === 0 && gpu && <GpuCard last={gpu.last} points={gpu.points} />}
+        </Fragment>
       ))}
       <MetricsSection series={metricSeries(read.series)} />
     </div>
@@ -279,6 +284,41 @@ function MetricsSection({ series }: { series: CounterSeries[] }) {
     </section>
   );
 }
+
+/** The GPU's load: the process's own (Windows) or the whole GPU's, with its memory if known. */
+const GpuCard = memo(function GpuCard({
+  last,
+  points,
+}: {
+  last: GpuSample;
+  points: [number, number][];
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const title = t(last.perProcess ? 'profiler.gpu.process' : 'profiler.gpu.device');
+  return (
+    <section
+      className="profiler-card"
+      aria-label={title}
+      data-tip={t(`profiler.gpu.sources.${last.source}`)}
+    >
+      <span className="profiler-card-title">{title}</span>
+      <span className="profiler-card-value">
+        {last.percent.toLocaleString(locale, { maximumFractionDigits: 1 })} %
+      </span>
+      {last.memoryMb !== undefined && (
+        <span className="profiler-metric-tags">
+          {t('profiler.gpu.memory', {
+            value: last.memoryMb.toLocaleString(locale, { maximumFractionDigits: 0 }),
+          })}
+        </span>
+      )}
+      <svg className="profiler-spark" viewBox="0 0 160 34" preserveAspectRatio="none" aria-hidden>
+        <path d={sparkline(points.slice(-120), 160, 34)} className="percent" />
+      </svg>
+    </section>
+  );
+});
 
 const MetricCard = memo(function MetricCard({ series }: { series: CounterSeries }) {
   const t = useT();

@@ -77,6 +77,7 @@ import type {
   CpuStatus,
   CpuProfile,
   HeapSnapshot,
+  GpuSample,
   AssemblyInfo,
   AssemblyMember,
   DecompileLanguage,
@@ -467,6 +468,8 @@ export interface Backend {
   diagCpuStart(pid: number): Promise<{ id: string }>;
   diagCpuStatus(id: string): Promise<CpuStatus>;
   diagCpuStop(id: string): Promise<CpuProfile>;
+  /** The GPU's load for a process (`null`: no source on this machine). */
+  diagGpu(pid: number): Promise<GpuSample | null>;
   /** A GC heap snapshot of a process (a full GC in it). */
   diagGcdump(pid: number): Promise<HeapSnapshot>;
   /** The newest build output of each project (`projects` relative to `root`), for the explorer. */

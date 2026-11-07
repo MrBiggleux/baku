@@ -8,6 +8,7 @@ import type {
   CpuProfile,
   CpuStatus,
   DiagProcess,
+  GpuSample,
   HeapSnapshot,
 } from '../types';
 
@@ -266,5 +267,17 @@ export async function gcdump(pid: number): Promise<HeapSnapshot> {
     objects: types.reduce((sum, t) => sum + t.count, 0),
     sampled: false,
     types,
+  };
+}
+
+/** The API renders charts server-side (a GPU in use); the worker uses none. */
+export async function gpu(pid: number): Promise<GpuSample | null> {
+  if (pid !== API) return null;
+  const t = Date.now() / 1000;
+  return {
+    percent: Math.max(0, 14 + Math.sin(t / 4) * 9 + (Math.floor(t) % 13 === 0 ? 30 : 0)),
+    perProcess: true,
+    memoryMb: 182,
+    source: 'windows',
   };
 }

@@ -11,7 +11,14 @@ import {
   memorySummary,
   trendPerMinute,
 } from '../lib/profiler';
-import type { CounterRead, CpuProfile, CpuStatus, DiagProcess, HeapSnapshot } from '../lib/types';
+import type {
+  CounterRead,
+  CpuProfile,
+  CpuStatus,
+  DiagProcess,
+  GpuSample,
+  HeapSnapshot,
+} from '../lib/types';
 import { useLayout } from './layout';
 import { useRun } from './run';
 import { notify } from './toasts';
@@ -38,6 +45,8 @@ interface ProfilerState {
   select(pid: number | null): Promise<void>;
   startCpu(): Promise<void>;
   stopCpu(): Promise<void>;
+  /** The GPU's load of the process followed (`null`: no source on this machine). */
+  gpu: { last: GpuSample; points: [number, number][] } | null;
   /** `System.Diagnostics.Metrics` meters followed with the counters (kept between sessions). */
   meters: string[];
   /** Changes the meters; the process followed is followed again with them. */
@@ -68,6 +77,7 @@ function storedMeters(): string[] {
 }
 
 let countersTimer: ReturnType<typeof setInterval> | null = null;
+let gpuTimer: ReturnType<typeof setInterval> | null = null;
 let cpuTimer: ReturnType<typeof setInterval> | null = null;
 
 const clear = (timer: ReturnType<typeof setInterval> | null) => {
@@ -89,6 +99,7 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   chosen: [],
   waitingRun: null,
   meters: storedMeters(),
+  gpu: null,
   async setMeters(meters) {
     const unique = [...new Set(meters.map((m) => m.trim()).filter(Boolean))];
     set({ meters: unique });
@@ -119,9 +130,10 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   async select(pid) {
     const { counters, cpu } = get();
     countersTimer = clear(countersTimer);
+    gpuTimer = clear(gpuTimer);
     if (counters) void backend.diagCountersStop(counters.id).catch(() => {});
     if (cpu) await get().stopCpu();
-    set({ pid, counters: null, profile: null, chosen: [] });
+    set({ pid, counters: null, profile: null, chosen: [], gpu: null });
     if (pid === null) return;
     try {
       const { id } = await backend.diagCountersStart(pid, get().meters);
@@ -139,6 +151,26 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
       };
       void poll();
       countersTimer = setInterval(() => void poll(), 1000);
+      // The GPU every two seconds, while there is a source (none: no card, no more calls).
+      const gpuPoll = async () => {
+        const sample = await backend.diagGpu(pid).catch(() => null);
+        if (get().pid !== pid) return;
+        if (!sample) {
+          gpuTimer = clear(gpuTimer);
+          return;
+        }
+        set((s) => ({
+          gpu: {
+            last: sample,
+            points: [
+              ...(s.gpu?.points ?? []),
+              [Date.now() / 1000, sample.percent] as [number, number],
+            ].slice(-150),
+          },
+        }));
+      };
+      void gpuPoll();
+      gpuTimer = setInterval(() => void gpuPoll(), 2000);
     } catch (error) {
       notify.error(t('profiler.attachFailed'), error);
     }

@@ -44,6 +44,19 @@ export const profiler = {
     'threadpool-queue-length': 'File du pool de threads',
     'monitor-lock-contention-count': 'Contentions de verrous',
   },
+  gpu: {
+    process: 'GPU (processus)',
+    device: 'GPU (carte)',
+    memory: 'Mémoire GPU : {value} MB',
+    sources: {
+      windows:
+        'Compteurs « GPU Engine » de Windows : la charge du moteur le plus occupé du processus',
+      nvidia:
+        'nvidia-smi : la charge de toute la carte (et la mémoire du processus s’il calcule sur elle)',
+      amd: 'amdgpu (gpu_busy_percent) : la charge de toute la carte',
+      macos: 'ioreg (IOAccelerator) : la charge de tout le GPU',
+    },
+  },
   metrics: {
     title: 'Métriques (.NET 8 ou plus récent)',
     add: 'Ajouter un meter (System.Diagnostics.Metrics)',

@@ -45,6 +45,17 @@ export const profiler: Messages['profiler'] = {
     'threadpool-queue-length': 'Red bazena niti',
     'monitor-lock-contention-count': 'Sukobi oko brava',
   },
+  gpu: {
+    process: 'GPU (proces)',
+    device: 'GPU (kartica)',
+    memory: 'GPU memorija: {value} MB',
+    sources: {
+      windows: 'Windows „GPU Engine” brojači: opterećenje najzauzetijeg motora procesa',
+      nvidia: 'nvidia-smi: opterećenje cele kartice (i memorija procesa ako računa na njoj)',
+      amd: 'amdgpu (gpu_busy_percent): opterećenje cele kartice',
+      macos: 'ioreg (IOAccelerator): opterećenje celog GPU-a',
+    },
+  },
   metrics: {
     title: 'Metrike (.NET 8 ili noviji)',
     add: 'Dodaj meter (System.Diagnostics.Metrics)',

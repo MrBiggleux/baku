@@ -148,3 +148,12 @@ pub async fn diagnostics_gcdump(app: tauri::AppHandle, pid: u32) -> Result<Value
     )
     .await
 }
+
+/// The GPU's load for a process (best effort per system, `baku_core::gpu`); `None` without a
+/// source on this machine.
+#[tauri::command]
+pub async fn diagnostics_gpu(pid: u32) -> Result<Option<baku_core::gpu::GpuSample>, Error> {
+    tauri::async_runtime::spawn_blocking(move || baku_core::gpu::sample(pid))
+        .await
+        .map_err(|e| Error::new(ErrorCode::Internal).detail(e))
+}

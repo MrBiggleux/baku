@@ -411,6 +411,7 @@ export const demoBackend: Backend = {
   diagCpuStart: (pid) => import('./demoDiagnostics').then((m) => m.cpuStart(pid)),
   diagCpuStatus: (id) => import('./demoDiagnostics').then((m) => m.cpuStatus(id)),
   diagCpuStop: (id) => import('./demoDiagnostics').then((m) => m.cpuStop(id)),
+  diagGpu: (pid) => import('./demoDiagnostics').then((m) => m.gpu(pid)),
   diagGcdump: (pid) => import('./demoDiagnostics').then((m) => m.gcdump(pid)),
   assemblyOutputs: (root) => import('./demoAssemblies').then((m) => m.outputs(root)),
   assemblyLoad: (path) => import('./demoAssemblies').then((m) => m.load(path)),

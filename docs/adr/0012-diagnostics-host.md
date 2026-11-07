@@ -122,8 +122,11 @@ First slice, cross-platform, for .NET Core 3.0+ processes; architecture in
   command line holds its assembly (`findStartedProcess`), new processes first.
 - **Metrics**: the meters chosen in the panel (`System.Diagnostics.Metrics`, .NET 8+) go with
   the counter session; each series keeps its tags, a histogram plots its 95th percentile.
+- **GPU load**, best effort (`baku_core::gpu`): the process's own on Windows ("GPU Engine"
+  counters through `typeperf`), the whole card's with `nvidia-smi`, amdgpu's sysfs or macOS's
+  `ioreg`; no card without a source.
 - Not yet: Node and browser
-  profiles through js-debug, listing unsupported processes with their reason, and GPU load (no portable source).
+  profiles through js-debug, and listing unsupported processes with their reason.
 
 ## Licences
 

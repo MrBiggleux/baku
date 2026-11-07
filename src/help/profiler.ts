@@ -29,7 +29,7 @@ export const fr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Chaque instantané déclenche un GC complet dans le processus : évitez-le en production. Le profilage ne s’applique pas aux applications .NET Framework ni à un processus lancé avec `DOTNET_EnableDiagnostics=0`. La charge du processeur graphique n’est pas mesurée.',
+      text: 'Chaque instantané déclenche un GC complet dans le processus : évitez-le en production. Le profilage ne s’applique pas aux applications .NET Framework ni à un processus lancé avec `DOTNET_EnableDiagnostics=0`. La carte **GPU** apparaît quand le système la fournit : la charge du processus sous Windows, celle de toute la carte sous Linux (NVIDIA, AMD) et macOS.',
     },
   ],
 };
@@ -60,7 +60,7 @@ export const en: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Each snapshot triggers a full GC in the process: avoid it in production. Profiling does not apply to .NET Framework applications nor to a process started with `DOTNET_EnableDiagnostics=0`. The graphics processor’s load is not measured.',
+      text: 'Each snapshot triggers a full GC in the process: avoid it in production. Profiling does not apply to .NET Framework applications nor to a process started with `DOTNET_EnableDiagnostics=0`. The **GPU** card appears when the system provides it: the process’s load on Windows, the whole card’s on Linux (NVIDIA, AMD) and macOS.',
     },
   ],
 };
@@ -91,7 +91,7 @@ export const sr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Svaki snimak pokreće potpuni GC u procesu: izbegavajte ga u produkciji. Profilisanje ne važi za .NET Framework aplikacije niti za proces pokrenut sa `DOTNET_EnableDiagnostics=0`. Opterećenje grafičkog procesora se ne meri.',
+      text: 'Svaki snimak pokreće potpuni GC u procesu: izbegavajte ga u produkciji. Profilisanje ne važi za .NET Framework aplikacije niti za proces pokrenut sa `DOTNET_EnableDiagnostics=0`. Kartica **GPU** se pojavljuje kada je sistem obezbeđuje: opterećenje procesa na Windowsu, cele kartice na Linuxu (NVIDIA, AMD) i macOS-u.',
     },
   ],
 };

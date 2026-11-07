@@ -877,6 +877,14 @@ export interface CpuProfile {
   error?: DiagError;
 }
 
+/** The GPU's load (`baku_core::gpu`): the process's own on Windows, else the whole GPU's. */
+export interface GpuSample {
+  percent: number;
+  perProcess: boolean;
+  memoryMb?: number;
+  source: 'windows' | 'nvidia' | 'amd' | 'macos';
+}
+
 /** A GC heap snapshot: the heaviest types first. */
 export interface HeapSnapshot {
   path: string;

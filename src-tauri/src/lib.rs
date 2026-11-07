@@ -181,6 +181,7 @@ pub fn run() {
             diagnostics::diagnostics_cpu_status,
             diagnostics::diagnostics_cpu_stop,
             diagnostics::diagnostics_gcdump,
+            diagnostics::diagnostics_gpu,
             history::history_record,
             history::history_list,
             history::history_read,

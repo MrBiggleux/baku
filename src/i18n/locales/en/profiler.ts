@@ -45,6 +45,17 @@ export const profiler: Messages['profiler'] = {
     'threadpool-queue-length': 'Thread pool queue',
     'monitor-lock-contention-count': 'Lock contentions',
   },
+  gpu: {
+    process: 'GPU (process)',
+    device: 'GPU (device)',
+    memory: 'GPU memory: {value} MB',
+    sources: {
+      windows: 'Windows “GPU Engine” counters: the load of the process’s busiest engine',
+      nvidia: 'nvidia-smi: the whole card’s load (and the process’s memory if it computes on it)',
+      amd: 'amdgpu (gpu_busy_percent): the whole card’s load',
+      macos: 'ioreg (IOAccelerator): the whole GPU’s load',
+    },
+  },
   metrics: {
     title: 'Metrics (.NET 8 or newer)',
     add: 'Add a meter (System.Diagnostics.Metrics)',
