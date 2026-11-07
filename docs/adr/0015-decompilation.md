@@ -51,23 +51,24 @@ belongs to no workspace. Differences from the decision above:
   `AssemblyLoadContext`: its System.Reflection.Metadata and System.Collections.Immutable 9.0
   requirements are met by the host's newer copies (TraceEvent's), and the CLR loads it only on
   the first decompilation. A plugin context stays the way out if a version conflict appears.
-- Methods `assembly/load` (name, version, framework, references, types), `assembly/members`
-  and `assembly/decompile` (a type or a member, C# or IL); `assembly/search` and `project/save`
-  are not done: the panel filters the loaded types itself.
+- Methods `assembly/load` (name, version, framework, references, types), `assembly/members`,
+  `assembly/decompile` (a type or a member, C# or IL), `assembly/search` (members by name,
+  the panel filters the types itself) and `assembly/saveProject` (`WholeProjectDecompiler`,
+  into an empty folder; framework references written as plain `<Reference>`).
 - The documents reuse the read-only `decompiled:` documents of P2-M1: the host writes Roslyn's
   header (`#region Assembly …`), Baku writes the text into `<app cache>/decompiled` (a folder
   `decompiled.rs` now reads too), so the banner, the badge and SourceLink work the same way.
 - References resolve with the decompiler's own `UniversalAssemblyResolver` (the assembly's
-  folder, the installed runtimes); the .NET Framework reference assemblies of #37 are not used
-  yet, so a .NET Framework assembly decompiled on Linux or macOS may show a few unresolved
-  types.
+  folder, the installed runtimes) and, for a .NET Framework assembly, the reference assemblies
+  NuGet restored (`microsoft.netframework.referenceassemblies.net4x`, as the compile check of
+  #37 uses): resolved on Linux and macOS too.
 - **Decompiled debugger frames**: the debug session keeps netcoredbg's `module` events (id →
   file); a .NET frame without source asks `assembly/frame` with the frame's name
   (`System.Linq.Enumerable.SelectListIterator<int, int>.Fill()`): the host finds the type and
   the method (a lambda's closure or a state machine: the method that holds it), decompiles the
   type and gives the method's line from the syntax tree (`CreateWriterThatSetsLocationsInAST`).
   Overloads are not told apart (netcoredbg writes no parameters): the first one is shown.
-- Not yet: breakpoints in decompiled code (the spike), saving a decompiled project.
+- Not yet: breakpoints in decompiled code (the spike).
 
 ## Alternatives rejected
 

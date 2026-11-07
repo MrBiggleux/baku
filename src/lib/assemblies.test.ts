@@ -100,6 +100,20 @@ describe('assembly explorer tree', () => {
     expect(typeMatches(type('Shop.Pricing.Calculator'), 'pricing')).toBe(false);
   });
 
+  it('lists the members the search found under their assembly, their type as detail', () => {
+    const hit = {
+      path: PATH,
+      type: type('Shop.Pricing.Calculator'),
+      member: member(7, 'Compute', 'method'),
+    };
+    const rows = buildRows([entry], new Set(), {}, 'compute', [hit]);
+    expect(rows.at(-1)).toMatchObject({ kind: 'member', depth: 1, detail: 'Calculator' });
+    // Without a filter, the search's results are not shown.
+    expect(buildRows([entry], new Set(), {}, '', [hit]).some((r) => r.kind === 'member')).toBe(
+      false,
+    );
+  });
+
   it('shows a loading or failed assembly', () => {
     const rows = buildRows(
       [{ path: '/x.dll', state: 'failed', error: { code: 'x' } }],

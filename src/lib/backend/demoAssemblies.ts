@@ -8,6 +8,7 @@ import type {
   AssemblyType,
   DecompileLanguage,
   FrameDocument,
+  AssemblySearchHit,
 } from '../types';
 import { registerDemoDocument } from './demoDecompiled';
 
@@ -489,4 +490,44 @@ export async function frame(path: string, frameName: string): Promise<FrameDocum
   const lines = text.split('\n');
   const at = lines.findIndex((l) => new RegExp(`\\b${method}\\s*\\(`).test(l));
   return { path: file, type: fullName, member: method, line: at >= 0 ? at + 1 : null };
+}
+
+/** Members of the demo assemblies whose name contains the query. */
+export async function search(paths: string[], query: string): Promise<AssemblySearchHit[]> {
+  await sleep(150);
+  const q = query.trim().toLowerCase();
+  if (q.length < 2) return [];
+  const hits: AssemblySearchHit[] = [];
+  for (const path of paths) {
+    const found = ASSEMBLIES[path];
+    if (!found) continue;
+    for (const type of found.types) {
+      const list = await members(path, type.fullName);
+      for (const member of list)
+        if (member.name.toLowerCase().includes(q))
+          hits.push({
+            path,
+            type: {
+              fullName: type.fullName,
+              namespace: type.namespace,
+              name: type.name,
+              kind: type.kind,
+              visibility: type.visibility ?? 'public',
+            },
+            member,
+          });
+    }
+  }
+  return hits.slice(0, 200);
+}
+
+/** The demo has no file system to write a project to: the path it would have. */
+export async function saveProject(path: string, directory: string): Promise<string> {
+  await sleep(600);
+  const name =
+    path
+      .split('/')
+      .pop()
+      ?.replace(/\.(dll|exe)$/, '') ?? 'Assembly';
+  return `${directory}/${name}.csproj`;
 }

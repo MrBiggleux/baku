@@ -321,6 +321,8 @@ pub fn run() {
             decompiler::decompiler_members,
             decompiler::decompiler_open,
             decompiler::decompiler_frame,
+            decompiler::decompiler_search,
+            decompiler::decompiler_save_project,
             languages::format_detect,
             languages::format_prettier,
             languages::format_dotnet,

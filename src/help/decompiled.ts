@@ -34,10 +34,11 @@ export const fr: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        'L’arbre montre les espaces de noms, les types (types imbriqués sous le leur) et, en dépliant un type, ses membres avec leur signature. Le champ du haut filtre les types par nom (avec un point : par nom complet).',
+        'L’arbre montre les espaces de noms, les types (types imbriqués sous le leur) et, en dépliant un type, ses membres avec leur signature. Le champ du haut filtre les types par nom (avec un point : par nom complet) et cherche aussi les **membres** de tous les assemblys ouverts (méthodes, propriétés, champs…), affichés avec leur type.',
         'Un clic sur un type ou un membre l’ouvre décompilé dans un onglet en lecture seule ; **C#** ou **IL** en haut du panneau choisit le langage, et le menu contextuel propose les deux.',
         'Clavier : flèches pour parcourir, → et ← pour déplier et replier, Entrée pour ouvrir, Suppr pour retirer un assembly, Maj+F10 pour le menu.',
         'Après une nouvelle génération, **Relire l’assembly** (menu de l’assembly) prend la nouvelle version.',
+        '**Enregistrer comme projet…** (menu de l’assembly) écrit un `.csproj` et un fichier par type dans un dossier vide, que Baku propose d’ouvrir. Les références au .NET Framework sont résolues aussi sous macOS et Linux, avec les assemblys de référence que NuGet a restaurés.',
         '**En débogage** : dans la [Pile des appels](#debug), cochez **Code externe** ; un cadre du framework ou d’un paquet NuGet porte le badge **décompilé**, et un clic ouvre sa méthode décompilée, à sa ligne (une lambda ou une méthode `async` : la méthode qui la contient). Les points d’arrêt n’y sont pas encore possibles.',
       ],
     },
@@ -90,10 +91,11 @@ export const en: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        'The tree shows the namespaces, the types (nested types under theirs) and, when a type is expanded, its members with their signature. The field at the top filters the types by name (with a dot: by full name).',
+        'The tree shows the namespaces, the types (nested types under theirs) and, when a type is expanded, its members with their signature. The field at the top filters the types by name (with a dot: by full name) and also searches the **members** of every open assembly (methods, properties, fields…), shown with their type.',
         'A click on a type or a member opens it decompiled in a read-only tab; **C#** or **IL** at the top of the panel picks the language, and the context menu offers both.',
         'Keyboard: arrows to move, → and ← to expand and collapse, Enter to open, Delete to remove an assembly, Shift+F10 for the menu.',
         'After a new build, **Read the assembly again** (menu of the assembly) takes the new version.',
+        '**Save as a project…** (menu of the assembly) writes a `.csproj` and a file per type into an empty folder, which Baku offers to open. References to the .NET Framework are resolved on macOS and Linux too, with the reference assemblies NuGet restored.',
         '**While debugging**: in the [Call Stack](#debug), tick **External code**; a frame of the framework or of a NuGet package carries the **decompiled** badge, and a click opens its method decompiled, at its line (a lambda or an `async` method: the method that holds it). Breakpoints are not possible there yet.',
       ],
     },
@@ -146,10 +148,11 @@ export const sr: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        'Stablo prikazuje imenske prostore, tipove (ugnežđeni tipovi ispod svog) i, kada se tip proširi, njegove članove sa potpisom. Polje na vrhu filtrira tipove po imenu (sa tačkom: po punom imenu).',
+        'Stablo prikazuje imenske prostore, tipove (ugnežđeni tipovi ispod svog) i, kada se tip proširi, njegove članove sa potpisom. Polje na vrhu filtrira tipove po imenu (sa tačkom: po punom imenu) i pretražuje i **članove** svih otvorenih sklopova (metode, svojstva, polja…), prikazane sa njihovim tipom.',
         'Klik na tip ili člana otvara ga dekompilovanog u kartici samo za čitanje; **C#** ili **IL** na vrhu panela bira jezik, a kontekstni meni nudi oba.',
         'Tastatura: strelice za kretanje, → i ← za proširivanje i skupljanje, Enter za otvaranje, Delete za uklanjanje sklopa, Shift+F10 za meni.',
         'Posle nove izgradnje, **Ponovo pročitaj sklop** (meni sklopa) uzima novu verziju.',
+        '**Sačuvaj kao projekat…** (meni sklopa) upisuje `.csproj` i po jedan fajl za svaki tip u praznu fasciklu, koju Baku nudi da otvori. Reference na .NET Framework se razrešavaju i na macOS-u i Linuxu, pomoću referentnih sklopova koje je NuGet vratio.',
         '**Tokom debagovanja**: u [Steku poziva](#debug) označite **Spoljni kod**; okvir framework-a ili NuGet paketa nosi oznaku **dekompilovano**, a klik otvara njegovu dekompilovanu metodu, na njenoj liniji (lambda ili `async` metoda: metoda koja je sadrži). Tačke prekida tamo još nisu moguće.',
       ],
     },

@@ -11,8 +11,13 @@ import { decompileAccepted } from '../lib/decompileNotice';
 import { declarationOf, decompiledLocation } from '../lib/decompiled';
 import { openLocation } from '../lib/navigation';
 import { allProjects } from '../lib/solutionEdit';
-import type { AssemblyMember, AssemblyType, DecompileLanguage } from '../lib/types';
-import { notify } from './toasts';
+import type {
+  AssemblyMember,
+  AssemblySearchHit,
+  AssemblyType,
+  DecompileLanguage,
+} from '../lib/types';
+import { notify, useToasts } from './toasts';
 import { useWorkspace } from './workspace';
 
 interface AssembliesState {
@@ -24,6 +29,9 @@ interface AssembliesState {
   members: Record<string, MembersEntry>;
   expanded: string[];
   filter: string;
+  /** Members the search found for the filter (types are filtered by the tree itself). */
+  hits: AssemblySearchHit[];
+  searching: boolean;
   /** Key of the selected row. */
   selected: string | null;
   setFilter(filter: string): void;
@@ -34,6 +42,8 @@ interface AssembliesState {
   /** Adds assemblies (already there: selected), loads and expands them. */
   add(paths: string[]): Promise<void>;
   remove(path: string): void;
+  /** Decompiles an assembly as a project into a folder the user picks, then offers to open it. */
+  saveProject(path: string): Promise<void>;
   /** Reads an assembly again (rebuilt). */
   reload(path: string): Promise<void>;
   /** Asks for assemblies with the system dialog. */
@@ -50,6 +60,9 @@ interface AssembliesState {
     language?: DecompileLanguage,
   ): Promise<void>;
 }
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+let searchGeneration = 0;
 
 export const useAssemblies = create<AssembliesState>()(
   persist(
@@ -76,6 +89,19 @@ export const useAssemblies = create<AssembliesState>()(
         }
       }
 
+      async function search(query: string) {
+        const generation = ++searchGeneration;
+        const paths = get().paths.filter((p) => get().entries[p]?.state === 'loaded');
+        if (!paths.length) return;
+        set({ searching: true });
+        try {
+          const hits = await backend.assemblySearch(paths, query);
+          if (generation === searchGeneration) set({ hits, searching: false });
+        } catch {
+          if (generation === searchGeneration) set({ hits: [], searching: false });
+        }
+      }
+
       /** Forgets what was read of an assembly (its types' members, expanded nodes). */
       const forget = (path: string) =>
         set((s) => {
@@ -93,8 +119,21 @@ export const useAssemblies = create<AssembliesState>()(
         members: {},
         expanded: [],
         filter: '',
+        hits: [],
+        searching: false,
         selected: null,
-        setFilter: (filter) => set({ filter }),
+        setFilter(filter) {
+          set({ filter });
+          // The members too, once typing pauses (the host reads every loaded assembly).
+          if (searchTimer) clearTimeout(searchTimer);
+          const query = filter.trim();
+          if (query.length < 2) {
+            searchGeneration++;
+            set({ hits: [], searching: false });
+            return;
+          }
+          searchTimer = setTimeout(() => void search(query), 300);
+        },
         setLanguage: (language) => set({ language }),
         select: (selected) => set({ selected }),
 
@@ -124,6 +163,31 @@ export const useAssemblies = create<AssembliesState>()(
               selected: s.selected?.startsWith(path) ? null : s.selected,
             };
           });
+        },
+
+        async saveProject(path) {
+          const directory = await backend.pickWorkspace('folder');
+          if (!directory) return;
+          if (!(await decompileAccepted('assemblies.notice'))) return;
+          const name = path.split(/[\\/]/).pop() ?? path;
+          const progress = notify.info(t('assemblies.saving', { name }));
+          try {
+            const project = await backend.assemblySaveProject(path, directory);
+            useToasts.getState().dismiss(progress);
+            notify.action(t('assemblies.saved', { name }), project, {
+              label: t('assemblies.openProject'),
+              run: () => void useWorkspace.getState().open(project),
+            });
+          } catch (error) {
+            useToasts.getState().dismiss(progress);
+            const coded = error as { subject?: string; detail?: string } | null;
+            if (coded?.subject === 'folderNotEmpty')
+              notify.warning(
+                t('assemblies.saveFailed', { name }),
+                t('assemblies.errors.folderNotEmpty', { detail: coded.detail ?? directory }),
+              );
+            else notify.error(t('assemblies.saveFailed', { name }), error);
+          }
         },
 
         async reload(path) {

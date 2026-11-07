@@ -953,6 +953,13 @@ export interface FrameDocument {
   line?: number | null;
 }
 
+/** A member found by `assemblySearch`, with its assembly and type. */
+export interface AssemblySearchHit {
+  path: string;
+  type: AssemblyType;
+  member: AssemblyMember;
+}
+
 /** C# or IL. */
 export type DecompileLanguage = 'csharp' | 'il';
 

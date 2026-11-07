@@ -64,6 +64,16 @@ internal static class DiagnosticsMethods
             var request = Parse<TypeMembers>(parameters);
             return decompiler.Members(request.Path, request.Type);
         }),
+        ["assembly/search"] = (parameters, _) => Task.Run<object?>(() =>
+        {
+            var request = Parse<SearchRequest>(parameters);
+            return decompiler.Search(request.Paths, request.Query, Math.Clamp(request.Limit, 1, 1000));
+        }),
+        ["assembly/saveProject"] = (parameters, _) => Task.Run<object?>(() =>
+        {
+            var request = Parse<SaveProjectRequest>(parameters);
+            return new { project = decompiler.SaveProject(request.Path, request.Directory) };
+        }),
         ["assembly/frame"] = (parameters, _) => Task.Run<object?>(() =>
         {
             var request = Parse<FrameRequest>(parameters);

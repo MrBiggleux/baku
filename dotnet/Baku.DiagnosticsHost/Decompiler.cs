@@ -323,7 +323,7 @@ internal sealed class Decompiler
         try
         {
             var file = new ICSharpCode.Decompiler.Metadata.PEFile(path, PEStreamOptions.PrefetchEntireImage);
-            var resolver = new UniversalAssemblyResolver(path, false, file.DetectTargetFrameworkId());
+            var resolver = Resolver(path, file);
             decompiler = new CSharpDecompiler(file, resolver, new DecompilerSettings
             {
                 ThrowOnAssemblyResolveErrors = false,
@@ -341,6 +341,119 @@ internal sealed class Decompiler
             while (cache.Count > MaxCached) cache.RemoveAt(cache.Count - 1);
         }
         return decompiler;
+    }
+
+    /// <summary>
+    /// The decompiler's resolver for an assembly: its folder and the installed runtimes; for a
+    /// .NET Framework assembly, also the reference assemblies NuGet restored
+    /// (<c>microsoft.netframework.referenceassemblies.net4x</c>, what Baku's compile check uses):
+    /// no GAC on Linux and macOS, and on Windows a machine without the targeting pack.
+    /// </summary>
+    private static UniversalAssemblyResolver Resolver(string path, MetadataFile file)
+    {
+        var framework = file.DetectTargetFrameworkId();
+        var resolver = new UniversalAssemblyResolver(path, false, framework);
+        foreach (var folder in ReferenceAssemblyFolders(framework))
+            resolver.AddSearchDirectory(folder);
+        return resolver;
+    }
+
+    /// <summary><c>.NETFramework,Version=v4.7.2</c> → the restored reference assemblies of that version, else the nearest newer one.</summary>
+    internal static IEnumerable<string> ReferenceAssemblyFolders(string framework)
+    {
+        if (!framework.StartsWith(".NETFramework", StringComparison.Ordinal)) yield break;
+        var version = framework.Split("Version=v", 2) is [_, var v] && System.Version.TryParse(v, out var parsed) ? parsed : new System.Version(4, 8);
+        var packages = Environment.GetEnvironmentVariable("NUGET_PACKAGES") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
+        if (!Directory.Exists(packages)) yield break;
+        var candidates = Directory.EnumerateDirectories(packages, "microsoft.netframework.referenceassemblies.net4*")
+            .SelectMany(Directory.EnumerateDirectories)
+            .SelectMany(package => Directory.Exists(Path.Combine(package, "build", ".NETFramework"))
+                ? Directory.EnumerateDirectories(Path.Combine(package, "build", ".NETFramework"), "v4*")
+                : [])
+            .Select(folder => (folder, version: System.Version.TryParse(Path.GetFileName(folder)[1..], out var found) ? found : null))
+            .Where(c => c.version is not null && c.version >= version)
+            .OrderBy(c => c.version)
+            .ToList();
+        if (candidates.Count == 0) yield break;
+        var best = candidates[0].folder;
+        yield return best;
+        if (Directory.Exists(Path.Combine(best, "Facades"))) yield return Path.Combine(best, "Facades");
+    }
+
+    /// <summary>
+    /// Types and members of assemblies whose name contains the query (case-insensitive), the
+    /// compiler's own left out; at most <paramref name="limit"/> results.
+    /// </summary>
+    public IReadOnlyList<SearchHit> Search(IReadOnlyList<string> paths, string query, int limit)
+    {
+        var hits = new List<SearchHit>();
+        if (query.Trim().Length < 2) return hits;
+        var ambience = new CSharpAmbience
+        {
+            ConversionFlags = ConversionFlags.ShowParameterList | ConversionFlags.ShowReturnType
+                | ConversionFlags.ShowTypeParameterList | ConversionFlags.ShowParameterModifiers,
+        };
+        foreach (var path in paths)
+        {
+            CSharpDecompiler decompiler;
+            try
+            {
+                decompiler = For(path);
+            }
+            catch (RpcException)
+            {
+                continue;
+            }
+            foreach (var type in decompiler.TypeSystem.MainModule.TypeDefinitions)
+            {
+                if (IsCompilerGenerated(type)) continue;
+                foreach (var member in type.Members)
+                {
+                    if (member.IsCompilerGenerated() && member.SymbolKind != SymbolKind.Constructor) continue;
+                    if (member is IMethod { IsAccessor: true }) continue;
+                    if (!member.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+                    hits.Add(new SearchHit(
+                        path,
+                        new TypeInfo(type.ReflectionName, type.Namespace, DisplayName(type), Kind(type), Visibility(type.Accessibility), type.DeclaringTypeDefinition?.ReflectionName),
+                        new MemberInfo(MetadataTokens.GetToken(member.MetadataToken), member.Name, ambience.ConvertSymbol(member), MemberKind(member), Visibility(member.Accessibility), member.IsStatic)));
+                    if (hits.Count >= limit) return hits;
+                }
+            }
+        }
+        return hits;
+    }
+
+    /// <summary>
+    /// The assembly decompiled as a project (ICSharpCode's <c>WholeProjectDecompiler</c>): a
+    /// <c>.csproj</c> and a file per type, folders per namespace, into an empty folder or a new
+    /// one; answers the project file.
+    /// </summary>
+    public string SaveProject(string path, string directory)
+    {
+        var decompiler = For(path);
+        var file = decompiler.TypeSystem.MainModule.MetadataFile;
+        if (Directory.Exists(directory) && Directory.EnumerateFileSystemEntries(directory).Any())
+            throw Error("folderNotEmpty", directory);
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var resolver = Resolver(path, file);
+            var project = new ICSharpCode.Decompiler.CSharp.ProjectDecompiler.WholeProjectDecompiler(
+                new DecompilerSettings { ThrowOnAssemblyResolveErrors = false, ShowXmlDocumentation = true },
+                resolver,
+                projectWriter: null,
+                assemblyReferenceClassifier: new FrameworkReferences(resolver),
+                debugInfoProvider: null);
+            project.DecompileProject(file, directory, CancellationToken.None);
+        }
+        catch (Exception e) when (e is not RpcException and not OperationCanceledException)
+        {
+            throw Error("decompileFailed", Path.GetFileName(path), e.Message);
+        }
+        return Directory.EnumerateFiles(directory, "*.csproj").FirstOrDefault()
+            ?? throw Error("decompileFailed", Path.GetFileName(path), "no project written");
     }
 
     private static ITypeDefinition Type(CSharpDecompiler decompiler, string typeName) =>
@@ -406,8 +519,25 @@ internal sealed class Decompiler
         new(DiagnosticsMethods.DiagnosticsError, $"{code}: {subject}", new { code, subject, detail });
 }
 
+/// <summary>
+/// A reference resolved in the .NET Framework reference assemblies is the framework's (a plain
+/// <c>&lt;Reference Include="System.Data" /&gt;</c>), not a file of the NuGet cache to point at.
+/// </summary>
+internal sealed class FrameworkReferences(UniversalAssemblyResolver resolver) : AssemblyReferenceClassifier
+{
+    public override bool IsGacAssembly(IAssemblyReference reference) =>
+        base.IsGacAssembly(reference)
+        || resolver.FindAssemblyFile(reference) is { } file
+            && file.Replace('\\', '/').Contains("/microsoft.netframework.referenceassemblies", StringComparison.OrdinalIgnoreCase);
+}
+
 internal sealed record AssemblyLoad(string Path);
 internal sealed record FrameRequest(string Path, string Frame);
+internal sealed record SearchRequest(IReadOnlyList<string> Paths, string Query, int Limit = 200);
+internal sealed record SaveProjectRequest(string Path, string Directory);
+
+/// <summary>A member found by <c>assembly/search</c>, with its assembly and type.</summary>
+internal sealed record SearchHit(string Path, TypeInfo Type, MemberInfo Member);
 
 /// <summary>A frame's type decompiled: its text (with the header), the type, the method found and its line.</summary>
 internal sealed record FrameDocument(string Text, string Type, string? Member, int? Line);

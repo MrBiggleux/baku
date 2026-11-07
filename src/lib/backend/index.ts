@@ -81,6 +81,7 @@ import type {
   AssemblyMember,
   DecompileLanguage,
   FrameDocument,
+  AssemblySearchHit,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -473,6 +474,10 @@ export interface Backend {
   assemblyLoad(path: string): Promise<AssemblyInfo>;
   /** Members of a type of an assembly (its reflection name). */
   assemblyMembers(path: string, typeName: string): Promise<AssemblyMember[]>;
+  /** Members of the assemblies whose name contains `query` (200 at most). */
+  assemblySearch(paths: string[], query: string): Promise<AssemblySearchHit[]>;
+  /** An assembly decompiled as a project into an empty or new folder; answers the `.csproj`. */
+  assemblySaveProject(path: string, directory: string): Promise<string>;
   /**
    * A debugger frame without source (ADR 0015): the type of its method decompiled to C#, from
    * the frame's name as the debugger writes it (`System.Linq.Enumerable.ToList<int>()`).

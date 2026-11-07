@@ -67,6 +67,7 @@ import type {
   AssemblyInfo,
   AssemblyMember,
   FrameDocument,
+  AssemblySearchHit,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -337,6 +338,10 @@ export const tauriBackend: Backend = {
   assemblyLoad: (path) => invoke<AssemblyInfo>('decompiler_load', { path }),
   assemblyMembers: (path, typeName) =>
     invoke<AssemblyMember[]>('decompiler_members', { path, typeName }),
+  assemblySearch: (paths, query) =>
+    invoke<AssemblySearchHit[]>('decompiler_search', { paths, query }),
+  assemblySaveProject: (path, directory) =>
+    invoke<string>('decompiler_save_project', { path, directory }),
   assemblyFrame: (path, frame) => invoke<FrameDocument>('decompiler_frame', { path, frame }),
   assemblyDecompile: (path, typeName, language, member) =>
     invoke<string>('decompiler_open', {

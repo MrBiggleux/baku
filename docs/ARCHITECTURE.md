@@ -2373,8 +2373,11 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
 - **Host**: the diagnostics host (ADR 0012, one per Baku) references ICSharpCode.Decompiler;
   `Decompiler.cs` keeps one `CSharpDecompiler` per assembly file (the eight last used, dropped
   when the file changes) and answers `assembly/load` (types without the compiler's own),
-  `assembly/members` (signatures by `CSharpAmbience`) and `assembly/decompile` (C# by the
-  decompiler, IL by `ReflectionDisassembler`), with Roslyn's `#region Assembly …` header.
+  `assembly/members` (signatures by `CSharpAmbience`), `assembly/decompile` (C# by the
+  decompiler, IL by `ReflectionDisassembler`), with Roslyn's `#region Assembly …` header,
+  `assembly/search` (members by name, 200 at most) and `assembly/saveProject`
+  (`WholeProjectDecompiler`; `FrameworkReferences` writes the framework's references as plain
+  `<Reference>`). .NET Framework assemblies resolve against NuGet's reference assemblies.
   Errors are coded (`notAnAssembly`, `typeNotFound`, `memberNotFound`, `decompileFailed`) and
   arrive as `diagnostics-failed` with that subject.
 - **Rust**: `src-tauri/src/decompiler.rs` (`decompiler_outputs`, `_load`, `_members`, `_open`);

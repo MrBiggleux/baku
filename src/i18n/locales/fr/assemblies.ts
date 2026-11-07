@@ -13,10 +13,12 @@ export const assemblies = {
   emptyHint:
     'Ouvrez un .dll ou un .exe .NET (y compris .NET Framework), ou ajoutez les sorties de génération de la solution : ses types et leurs membres se décompilent en C# ou en IL, en lecture seule.',
   loading: 'Lecture…',
-  noMatch: 'Aucun type ne correspond au filtre.',
+  noMatch: 'Aucun type ni membre ne correspond au filtre.',
+  searching: 'Recherche des membres…',
   globalNamespace: '(espace de noms global)',
   tree: 'Assemblys, types et membres',
   menu: {
+    saveProject: 'Enregistrer comme projet…',
     decompile: 'Décompiler en C#',
     il: 'Afficher l’IL',
     reload: 'Relire l’assembly',
@@ -29,9 +31,15 @@ export const assemblies = {
   copied: 'Copié',
   notice:
     'Baku décompile cet assembly avec ICSharpCode.Decompiler, sur votre machine. La licence d’un assembly tiers peut interdire sa décompilation : vous êtes responsable d’en avoir le droit. Ce message ne s’affiche qu’une fois.',
+  saving: 'Décompilation de {name} en projet…',
+  saved: '{name} décompilé en projet',
+  openProject: 'Ouvrir le projet',
+  saveFailed: 'Impossible d’enregistrer {name} comme projet',
   loadFailed: 'Impossible de lire l’assembly',
   decompileFailed: 'La décompilation a échoué',
   errors: {
+    folderNotEmpty:
+      'Le dossier choisi n’est pas vide ({detail}) : choisissez un dossier vide ou nouveau.',
     notAnAssembly: 'Ce fichier n’est pas un assembly .NET ({detail}).',
     typeNotFound: 'Le type {detail} n’existe plus dans l’assembly : relisez-le.',
     memberNotFound: 'Ce membre n’existe plus dans l’assembly : relisez-le.',

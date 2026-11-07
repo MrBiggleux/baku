@@ -208,6 +208,43 @@ fn decompiles_an_assembly_with_the_real_host() {
         .unwrap()
         .contains(".method public hidebysig static"));
 
+    // Search: the members of the assemblies by name.
+    let hits = host
+        .call(
+            "assembly/search",
+            json!({ "paths": [path], "query": "read" }),
+            timeout,
+        )
+        .expect("search");
+    assert!(hits
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|h| h["member"]["name"] == "Read" && h["type"]["fullName"] == type_name));
+
+    // The assembly as a project, into an empty folder; a folder with files is refused.
+    let folder = tempfile::tempdir().unwrap();
+    let saved = host
+        .call(
+            "assembly/saveProject",
+            json!({ "path": path, "directory": folder.path().join("out") }),
+            Duration::from_secs(120),
+        )
+        .expect("project");
+    let project = Path::new(saved["project"].as_str().unwrap());
+    assert_eq!(project.extension().and_then(|e| e.to_str()), Some("csproj"));
+    assert!(std::fs::read_to_string(project)
+        .unwrap()
+        .contains("<Project Sdk=\"Microsoft.NET.Sdk\">"));
+    let refused = host
+        .call(
+            "assembly/saveProject",
+            json!({ "path": path, "directory": folder.path().join("out") }),
+            timeout,
+        )
+        .expect_err("not empty");
+    assert_eq!(refused.subject.as_deref(), Some("folderNotEmpty"));
+
     // A debugger frame without source: the type decompiled, the line of its method.
     let frame = host
         .call(

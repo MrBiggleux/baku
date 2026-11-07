@@ -11,6 +11,7 @@ import {
   Component,
   Copy,
   FileCode2,
+  FolderDown,
   FolderOpen,
   Hammer,
   Hash,
@@ -85,6 +86,7 @@ function errorText(t: Translate, error: unknown): string {
     case 'typeNotFound':
     case 'memberNotFound':
     case 'decompileFailed':
+    case 'folderNotEmpty':
       return t(`assemblies.errors.${code}`, { detail });
     default:
       return t('assemblies.errors.other', { detail: e.code ?? String(error) });
@@ -101,6 +103,8 @@ export default function AssembliesPanel() {
   const filter = useAssemblies((s) => s.filter);
   const language = useAssemblies((s) => s.language);
   const selected = useAssemblies((s) => s.selected);
+  const hits = useAssemblies((s) => s.hits);
+  const searching = useAssemblies((s) => s.searching);
   const hasWorkspace = useWorkspace(
     (s) => !!s.tabs.find((tab) => tab.id === s.activeId)?.workspace?.solution.nodes.length,
   );
@@ -122,8 +126,8 @@ export default function AssembliesPanel() {
 
   const rows = useMemo(() => {
     const list = paths.map((path) => entries[path] ?? { path, state: 'loading' as const });
-    return buildRows(list, new Set(expandedList), members, filter);
-  }, [paths, entries, members, expandedList, filter]);
+    return buildRows(list, new Set(expandedList), members, filter, hits);
+  }, [paths, entries, members, expandedList, filter, hits]);
   const selectedIndex = rows.findIndex((r) => r.key === selected);
 
   const scroller = useRef<HTMLDivElement>(null);
@@ -265,7 +269,12 @@ export default function AssembliesPanel() {
           aria-activedescendant={selectedIndex >= 0 ? `asm-row-${selectedIndex}` : undefined}
           onKeyDown={onKeyDown}
         >
-          {filter && !rows.some((r) => r.kind === 'type') && (
+          {filter && searching && (
+            <p className="faint assemblies-nomatch" role="status">
+              <Loader2 size={13} className="spin" aria-hidden /> {t('assemblies.searching')}
+            </p>
+          )}
+          {filter && !searching && !rows.some((r) => r.kind === 'type' || r.kind === 'member') && (
             <p className="faint assemblies-nomatch">{t('assemblies.noMatch')}</p>
           )}
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
@@ -298,6 +307,11 @@ function rowMenu(t: Translate, row: AssemblyRow): MenuItem[] {
     case 'assembly': {
       const info = row.entry.state === 'loaded' ? row.entry.info : null;
       return [
+        info && {
+          label: t('assemblies.menu.saveProject'),
+          icon: <FolderDown size={14} />,
+          onClick: () => void s.saveProject(row.entry.path),
+        },
         {
           label: t('assemblies.menu.reload'),
           icon: <RefreshCw size={14} />,
@@ -407,6 +421,7 @@ const Row = memo(function Row({ id, index, row, top, selected, onActivate, onTog
       const Icon = MEMBER_ICONS[row.member.kind];
       icon = <Icon size={14} className={`asm-icon member-${row.member.kind}`} />;
       label = row.member.signature;
+      detail = row.detail;
       dim = row.member.visibility === 'private' || row.member.visibility === 'internal';
       break;
     }

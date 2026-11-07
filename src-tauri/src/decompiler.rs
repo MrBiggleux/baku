@@ -47,6 +47,43 @@ pub async fn decompiler_load(app: tauri::AppHandle, path: String) -> Result<Valu
     call(app, "assembly/load", json!({ "path": path }), TIMEOUT).await
 }
 
+/// Members of the assemblies whose name contains `query` (200 at most).
+#[tauri::command]
+pub async fn decompiler_search(
+    app: tauri::AppHandle,
+    paths: Vec<String>,
+    query: String,
+) -> Result<Value, Error> {
+    call(
+        app,
+        "assembly/search",
+        json!({ "paths": paths, "query": query, "limit": 200 }),
+        TIMEOUT,
+    )
+    .await
+}
+
+/// The assembly decompiled as a project into `directory` (empty or new); answers the `.csproj`.
+#[tauri::command]
+pub async fn decompiler_save_project(
+    app: tauri::AppHandle,
+    path: String,
+    directory: String,
+) -> Result<String, Error> {
+    let answer = call(
+        app,
+        "assembly/saveProject",
+        json!({ "path": path, "directory": directory }),
+        Duration::from_secs(600),
+    )
+    .await?;
+    answer
+        .get("project")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| internal("no project"))
+}
+
 /// Members of a type (its reflection name).
 #[tauri::command]
 pub async fn decompiler_members(

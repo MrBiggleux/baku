@@ -415,6 +415,9 @@ export const demoBackend: Backend = {
   assemblyLoad: (path) => import('./demoAssemblies').then((m) => m.load(path)),
   assemblyMembers: (path, typeName) =>
     import('./demoAssemblies').then((m) => m.members(path, typeName)),
+  assemblySearch: (paths, query) => import('./demoAssemblies').then((m) => m.search(paths, query)),
+  assemblySaveProject: (path, directory) =>
+    import('./demoAssemblies').then((m) => m.saveProject(path, directory)),
   assemblyFrame: (path, frame) => import('./demoAssemblies').then((m) => m.frame(path, frame)),
   assemblyDecompile: (path, typeName, language, member) =>
     import('./demoAssemblies').then((m) => m.decompile(path, typeName, language, member)),

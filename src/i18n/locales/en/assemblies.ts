@@ -15,10 +15,12 @@ export const assemblies: Messages['assemblies'] = {
   emptyHint:
     'Open a .NET .dll or .exe (.NET Framework too), or add the solution’s build outputs: their types and members decompile to C# or IL, read-only.',
   loading: 'Reading…',
-  noMatch: 'No type matches the filter.',
+  noMatch: 'No type or member matches the filter.',
+  searching: 'Searching the members…',
   globalNamespace: '(global namespace)',
   tree: 'Assemblies, types and members',
   menu: {
+    saveProject: 'Save as a project…',
     decompile: 'Decompile to C#',
     il: 'Show the IL',
     reload: 'Read the assembly again',
@@ -31,9 +33,14 @@ export const assemblies: Messages['assemblies'] = {
   copied: 'Copied',
   notice:
     'Baku decompiles this assembly with ICSharpCode.Decompiler, on your machine. The licence of a third-party assembly may forbid decompiling it: you are responsible for having the right to. This message is shown once.',
+  saving: 'Decompiling {name} as a project…',
+  saved: '{name} decompiled as a project',
+  openProject: 'Open the project',
+  saveFailed: '{name} cannot be saved as a project',
   loadFailed: 'The assembly cannot be read',
   decompileFailed: 'Decompilation failed',
   errors: {
+    folderNotEmpty: 'The folder chosen is not empty ({detail}): choose an empty or new folder.',
     notAnAssembly: 'This file is not a .NET assembly ({detail}).',
     typeNotFound: 'The type {detail} is no longer in the assembly: read it again.',
     memberNotFound: 'This member is no longer in the assembly: read it again.',

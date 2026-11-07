@@ -15,10 +15,12 @@ export const assemblies: Messages['assemblies'] = {
   emptyHint:
     'Otvorite .NET .dll ili .exe (i .NET Framework), ili dodajte izlaze izgradnje rešenja: njihovi tipovi i članovi se dekompiluju u C# ili IL, samo za čitanje.',
   loading: 'Čitanje…',
-  noMatch: 'Nijedan tip ne odgovara filteru.',
+  noMatch: 'Nijedan tip ni član ne odgovara filteru.',
+  searching: 'Pretraga članova…',
   globalNamespace: '(globalni imenski prostor)',
   tree: 'Sklopovi, tipovi i članovi',
   menu: {
+    saveProject: 'Sačuvaj kao projekat…',
     decompile: 'Dekompiluj u C#',
     il: 'Prikaži IL',
     reload: 'Ponovo pročitaj sklop',
@@ -31,9 +33,14 @@ export const assemblies: Messages['assemblies'] = {
   copied: 'Kopirano',
   notice:
     'Baku dekompiluje ovaj sklop pomoću ICSharpCode.Decompiler, na vašem računaru. Licenca sklopa treće strane može da zabrani njegovu dekompilaciju: vi ste odgovorni da imate to pravo. Ova poruka se prikazuje samo jednom.',
+  saving: 'Dekompilovanje {name} u projekat…',
+  saved: '{name} dekompilovan u projekat',
+  openProject: 'Otvori projekat',
+  saveFailed: '{name} ne može da se sačuva kao projekat',
   loadFailed: 'Sklop ne može da se pročita',
   decompileFailed: 'Dekompilacija nije uspela',
   errors: {
+    folderNotEmpty: 'Izabrana fascikla nije prazna ({detail}): izaberite praznu ili novu fasciklu.',
     notAnAssembly: 'Ovaj fajl nije .NET sklop ({detail}).',
     typeNotFound: 'Tip {detail} više ne postoji u sklopu: pročitajte ga ponovo.',
     memberNotFound: 'Ovaj član više ne postoji u sklopu: pročitajte ga ponovo.',

@@ -1,7 +1,7 @@
 // Assembly explorer (ADR 0015, P2-M8): the rows of its tree, built from the assemblies loaded,
 // the nodes expanded and the filter. Pure, tested (assemblies.test.ts); the panel virtualises
 // the rows (components/assemblies/AssembliesPanel.tsx).
-import type { AssemblyInfo, AssemblyMember, AssemblyType } from './types';
+import type { AssemblyInfo, AssemblyMember, AssemblySearchHit, AssemblyType } from './types';
 
 /** An assembly of the list: loaded, loading, or failed (its error, translated by the panel). */
 export type AssemblyEntry =
@@ -35,6 +35,8 @@ export type AssemblyRow =
       path: string;
       type: AssemblyType;
       member: AssemblyMember;
+      /** A member found by the search: its type's name. */
+      detail?: string;
     }
   | { kind: 'status'; key: string; depth: number; state: 'loading' | 'failed'; error?: unknown };
 
@@ -83,14 +85,16 @@ export function sortMembers(members: readonly AssemblyMember[]): AssemblyMember[
 
 /**
  * The visible rows. With a filter, each assembly lists its matching types flat (namespace as
- * detail), the members of an expanded type still shown; without, assembly › namespace › type
- * (nested types under theirs) › members.
+ * detail), the members of an expanded type still shown, then the members the search found
+ * (`hits`, their type as detail); without, assembly › namespace › type (nested types under
+ * theirs) › members.
  */
 export function buildRows(
   entries: readonly AssemblyEntry[],
   expanded: ReadonlySet<string>,
   members: Readonly<Record<string, MembersEntry>>,
   filter: string,
+  hits: readonly AssemblySearchHit[] = [],
 ): AssemblyRow[] {
   const rows: AssemblyRow[] = [];
   const filtering = filter.trim() !== '';
@@ -150,6 +154,17 @@ export function buildRows(
         });
         if (isOpen) memberRows(path, type, 2);
       }
+      for (const hit of hits)
+        if (hit.path === path)
+          rows.push({
+            kind: 'member',
+            key: `${typeKey(path, hit.type.fullName)}\u0000hit\u0000${hit.member.token}`,
+            depth: 1,
+            path,
+            type: hit.type,
+            member: hit.member,
+            detail: hit.type.name,
+          });
       continue;
     }
     const nested = new Map<string, AssemblyType[]>();
