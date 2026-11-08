@@ -87,3 +87,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Debugging symbols generated (ADR 0015). */
+.asm-symbols {
+  display: inline-flex;
+  flex: none;
+  margin-left: 6px;
+  color: var(--ok);
+}

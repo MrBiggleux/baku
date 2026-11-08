@@ -85,6 +85,11 @@ impl DiagnosticsHost {
         Ok(host)
     }
 
+    /// Process id of the host (left out of the processes the profiler lists).
+    pub fn pid(&self) -> Option<u32> {
+        self.child.lock().ok().map(|child| child.pid())
+    }
+
     pub fn is_running(&self) -> bool {
         !self.client.is_closed()
             && self

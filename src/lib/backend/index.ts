@@ -73,6 +73,7 @@ import type {
   LspTextChange,
   NativeProjects,
   DiagProcess,
+  DiagUnsupported,
   CounterRead,
   CpuStatus,
   CpuProfile,
@@ -81,8 +82,10 @@ import type {
   AssemblyInfo,
   AssemblyMember,
   DecompileLanguage,
+  DecompiledFile,
   FrameDocument,
   AssemblySearchHit,
+  AssemblySymbols,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -461,6 +464,8 @@ export interface Backend {
   discoverTasks(root: string): Promise<PackageTasks[]>;
   /* Profiling (ADR 0012): the diagnostics host, started on first use. */
   diagProcesses(): Promise<DiagProcess[]>;
+  /** The .NET processes not in `supported` (the profilable ones), each with why it is not. */
+  diagUnsupported(supported: number[]): Promise<DiagUnsupported[]>;
   /** Counters of a process: `System.Runtime`, and the `System.Diagnostics.Metrics` meters named. */
   diagCountersStart(pid: number, meters?: string[]): Promise<{ id: string }>;
   diagCountersRead(id: string): Promise<CounterRead>;
@@ -489,14 +494,23 @@ export interface Backend {
   assemblyFrame(path: string, frame: string): Promise<FrameDocument>;
   /**
    * Decompiles a type, or one of its members, to C# or IL; answers the absolute path of the
-   * read-only document written (opened as a `decompiled:` location).
+   * read-only document written (opened as a `decompiled:` location). In C#, an assembly with
+   * generated symbols answers their source of the type, with the member's line.
    */
   assemblyDecompile(
     path: string,
     typeName: string,
     language: DecompileLanguage,
     member?: { token: number; name: string },
-  ): Promise<string>;
+  ): Promise<DecompiledFile>;
+  /**
+   * Generates debugging symbols for an assembly without its own (ADR 0015): a PDB written next
+   * to it, its sources in Baku's cache (`diagnostics-failed` with `noDebugDirectory`,
+   * `symbolsExist` or `notWritable` as subject).
+   */
+  assemblySymbols(path: string): Promise<AssemblySymbols>;
+  /** Removes the symbols generated for an assembly (its PDB only while it is Baku's). */
+  assemblySymbolsRemove(path: string): Promise<void>;
   /** Cargo workspaces and CMake projects of a workspace (ADR 0021). */
   nativeProjects(root: string): Promise<NativeProjects>;
   /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */

@@ -297,10 +297,14 @@ function dap<T>(sessionId: string, command: string, args: unknown = {}): Promise
 export const canDecompile = (session: DebugSession, frame: DapStackFrame) =>
   session.type === 'dotnet' && !frame.source?.path && frame.moduleId !== undefined;
 
-/** Location of a frame in the workspace of a tab (`null`: outside, or no source). */
+/**
+ * Location of a frame in the workspace of a tab (`null`: outside, or no source); a source of
+ * generated symbols (ADR 0015) is a read-only `decompiled:` document.
+ */
 export function frameLocation(workspace: Workspace | null | undefined, frame: DapStackFrame) {
   const path = frame.source?.path;
   if (!workspace || !path) return null;
+  if (frame.source?.origin === 'decompiled') return decompiledLocation(path);
   return toWorkspacePath(workspace.root, workspace.root, path, workspace.attached);
 }
 

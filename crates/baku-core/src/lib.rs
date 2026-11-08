@@ -50,6 +50,7 @@ pub mod npm;
 pub mod plugins;
 pub mod prerequisites;
 pub mod process;
+pub mod profiler_processes;
 pub mod replace;
 pub mod scratch;
 pub mod search;
@@ -58,6 +59,7 @@ pub mod shell_env;
 pub mod shells;
 // Original sources of decompiled documents, downloaded by SourceLink (issue #78).
 pub mod sourcelink;
+pub mod symbols;
 pub mod tasks;
 // Unit tests of the workspace: discovery, run commands, reports (issue #45).
 pub mod testing;

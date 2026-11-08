@@ -129,7 +129,13 @@ First slice, cross-platform, for .NET Core 3.0+ processes; architecture in
   `startProfile` / `stopProfile`; the session keeps the file of `profileStarted`, and
   `baku_core::js_profile` folds the `.cpuprofile` (the kit's reader) into the shape of a .NET
   profile. Checked against a real Node program (`tests/js_debug.rs`).
-- Not yet: listing unsupported processes with their reason.
+- **Unsupported processes** (decision 5): `baku_core::profiler_processes` lists the .NET
+  processes of the machine (`dap::processes`, the CoreCLR confirmed by the modules on Linux and
+  Windows) that the host's list lacks, Baku's host apart, each with why: .NET Framework,
+  another user, `DOTNET_EnableDiagnostics=0` (Linux reads `/proc/<pid>/environ`), another mount
+  namespace (a container), another `TMPDIR`, else no port found. The picker shows them greyed
+  under "Not supported"; the empty panel explains each. Checked against a real process started
+  with diagnostics closed (`tests/diagnostics_host.rs`).
 
 ## Licences
 

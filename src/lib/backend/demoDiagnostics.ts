@@ -8,6 +8,7 @@ import type {
   CpuProfile,
   CpuStatus,
   DiagProcess,
+  DiagUnsupported,
   GpuSample,
   HeapSnapshot,
 } from '../types';
@@ -24,6 +25,25 @@ export async function processes(): Promise<DiagProcess[]> {
     },
     { pid: WORKER, name: 'Contoso.Shop.Worker', commandLine: 'dotnet Contoso.Shop.Worker.dll' },
   ];
+}
+
+/** The demo's .NET processes the profiler cannot follow: one of each kind of reason shown. */
+export async function unsupported(supported: number[]): Promise<DiagUnsupported[]> {
+  const seen: DiagUnsupported[] = [
+    {
+      pid: 6120,
+      name: 'Tailspin.Intranet.Jobs',
+      commandLine: 'C:\\Services\\Tailspin\\Tailspin.Intranet.Jobs.exe',
+      reason: 'netfx',
+    },
+    {
+      pid: 7344,
+      name: 'Fabrikam.Ingest',
+      commandLine: 'dotnet Fabrikam.Ingest.dll',
+      reason: 'diagnostics-disabled',
+    },
+  ];
+  return seen.filter((p) => !supported.includes(p.pid));
 }
 
 const sessions = new Map<string, { pid: number; started: number; meters?: string[] }>();

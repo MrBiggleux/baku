@@ -17,6 +17,32 @@ export const profiler = {
   noProcess: 'Aucun processus .NET en cours',
   noProcessHint:
     'Lancez votre application (F5 ou exécution sans débogage), puis actualisez la liste.',
+  unsupported: {
+    group: 'Non pris en charge',
+    title: 'Processus .NET vus mais non profilables',
+    reasons: {
+      netfx: '.NET Framework',
+      'other-user': 'autre utilisateur',
+      'diagnostics-disabled': 'diagnostics désactivés',
+      container: 'conteneur',
+      'other-tmpdir': 'autre TMPDIR',
+      unreachable: 'port introuvable',
+    },
+    explain: {
+      netfx:
+        'Processus .NET Framework : il n’a pas d’EventPipe, et l’échantillonner demanderait ETW avec des droits d’administrateur (hors du périmètre du profileur).',
+      'other-user':
+        'Lancé par un autre utilisateur : son port de diagnostic ne s’ouvre pas à Baku. Lancez-le avec votre compte.',
+      'diagnostics-disabled':
+        'Lancé avec DOTNET_EnableDiagnostics=0 : son port de diagnostic est fermé. Relancez-le sans cette variable.',
+      container:
+        'Dans un conteneur ou un bac à sable : son port de diagnostic est dans un autre /tmp que celui de Baku.',
+      'other-tmpdir':
+        'Lancé avec un autre TMPDIR ({detail}) : son port de diagnostic est dans ce dossier. Lancez Baku avec le même TMPDIR.',
+      unreachable:
+        'Aucun port de diagnostic trouvé : le processus démarre encore, ou c’est un .NET Core antérieur à 3.0.',
+    },
+  },
   refresh: 'Actualiser la liste des processus',
   view: 'Vue du profileur',
   views: { counters: 'Compteurs', cpu: 'CPU', memory: 'Mémoire' },

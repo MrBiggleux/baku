@@ -2362,6 +2362,11 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   table, snapshot types and comparison). `lib/profiler.ts` is pure and tested: formats, trend
   per minute, snapshot comparison and leak suspects (application types first), hot spots, and
   the summaries sent to the AI. Flame colours are the `--flame-*` variables of `themes.css`.
+- **Unsupported processes**: `baku_core::profiler_processes::unsupported` (command
+  `diagnostics_unsupported`, the host's pid left out) gives the .NET processes missing from
+  the host's list with a reason (`netfx`, `other-user`, `diagnostics-disabled`, `container`,
+  `other-tmpdir`, `unreachable`); `store/profiler.ts` reads them after the list, the picker
+  greys them, `UnsupportedList` explains them.
 - **AI**: "Analyse with AI" calls `explainProfile` (`store/aiChat.ts`, chat action `profile`):
   the summary (top lists only, redacted) is wrapped as data in `profilePrompt`, and the
   assistant searches the workspace and proposes the fix with `propose_edit`.
@@ -2397,9 +2402,23 @@ cache>/decompiled/<assembly>-<hash>/<namespace>/<type>.cs|.il`), which `decompil
   without source when the user picks it (or at a stop once the notice is accepted, never a
   dialog at a pause), and the Call Stack marks such frames **decompiled**. The notice is shared
   (`lib/decompileNotice.ts`).
+- **Breakpoints in decompiled code**: host `assembly/symbols` writes a portable PDB of the
+  decompiled assembly (`PortablePdbWriter`, sources embedded) next to it, under the name of its
+  CodeView entry (netcoredbg looks nowhere else), then extracts the sources into `<app
+cache>/decompiled/symbols/<assembly>-<hash>/` with `symbols.json` (assembly, PDB size and
+  time, top-level type → document). A PDB is Baku's only while the manifest matches it: one of
+  the build is never overwritten (`symbolsExist`) nor removed. `baku_core::symbols` reads the
+  manifests; `SymbolMap` (in `Runtime`, loaded by `debug.rs` for .NET sessions) sends a
+  breakpoint of an extracted file under its document name (`Shop.Lib/Pricing.cs`) and turns the
+  frames of `stackTrace` back into the extracted file, `source.origin = "decompiled"`, which
+  `frameLocation` opens as a `decompiled:` document. `decompiler_load` reports the symbols,
+  `decompiler_open` opens a type in its generated source (a member at its first sequence point,
+  host `assembly/symbolLine`), and `read_in` marks those documents `debuggable` (the banner;
+  `editor/debug.ts` refuses a breakpoint in any other decompiled document, with the hint).
 - **Demo**: `lib/backend/demoAssemblies.ts`: Contoso.Shop's API and domain, their types and
   members, C# and IL documents registered with `demoDecompiled.ts`; framework frames of the
-  demo debugger (`demoDebug.ts`) carry modules and decompile to plausible types.
+  demo debugger (`demoDebug.ts`) carry modules and decompile to plausible types; symbols are
+  kept in memory.
 
 ## Classic ASP.NET, AngularJS and React
 

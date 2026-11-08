@@ -6,6 +6,8 @@ import {
   Binary,
   Box,
   Braces,
+  Bug,
+  BugOff,
   ChevronRight,
   CircleX,
   Component,
@@ -312,6 +314,17 @@ function rowMenu(t: Translate, row: AssemblyRow): MenuItem[] {
           icon: <FolderDown size={14} />,
           onClick: () => void s.saveProject(row.entry.path),
         },
+        // Breakpoints in its decompiled code (ADR 0015).
+        info && {
+          label: t('assemblies.menu.symbols'),
+          icon: <Bug size={14} />,
+          onClick: () => void s.generateSymbols(row.entry.path),
+        },
+        info?.symbols && {
+          label: t('assemblies.menu.removeSymbols'),
+          icon: <BugOff size={14} />,
+          onClick: () => void s.removeSymbols(row.entry.path),
+        },
         {
           label: t('assemblies.menu.reload'),
           icon: <RefreshCw size={14} />,
@@ -485,6 +498,11 @@ const Row = memo(function Row({ id, index, row, top, selected, onActivate, onTog
         {label}
       </span>
       {detail && <span className="tree-detail">{detail}</span>}
+      {row.kind === 'assembly' && row.entry.state === 'loaded' && row.entry.info.symbols && (
+        <span className="asm-symbols" title={t('assemblies.symbols.badge')}>
+          <Bug size={12} aria-label={t('assemblies.symbols.badge')} />
+        </span>
+      )}
     </div>
   );
 });

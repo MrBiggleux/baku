@@ -10,7 +10,8 @@ namespace Baku.DiagnosticsHost;
 /// <c>counters/read</c>, <c>counters/stop</c>; <c>cpu/start</c>, <c>cpu/status</c>,
 /// <c>cpu/stop</c>; <c>gcdump/collect</c> and <c>gcdump/read</c>; the assembly explorer's
 /// <c>assembly/load</c>, <c>assembly/members</c>, <c>assembly/decompile</c> and, for a debugger
-/// frame without source, <c>assembly/frame</c> (ADR 0015). Sessions are polled by Baku
+/// frame without source, <c>assembly/frame</c>, and debugging symbols, <c>assembly/symbols</c> and
+/// <c>assembly/symbolLine</c> (ADR 0015). Sessions are polled by Baku
 /// (no notification): a counter session keeps the last points of each series, a CPU session
 /// the folded stacks of its windows. Errors of the kit come as <see cref="DiagnosticsError"/>
 /// (code, subject, detail), never translated here.
@@ -78,6 +79,16 @@ internal static class DiagnosticsMethods
         {
             var request = Parse<FrameRequest>(parameters);
             return decompiler.Frame(request.Path, request.Frame);
+        }),
+        ["assembly/symbols"] = (parameters, _) => Task.Run<object?>(() =>
+        {
+            var request = Parse<SymbolsRequest>(parameters);
+            return decompiler.Symbols(request.Path, request.Folder);
+        }),
+        ["assembly/symbolLine"] = (parameters, _) => Task.Run<object?>(() =>
+        {
+            var request = Parse<SymbolLineRequest>(parameters);
+            return new { line = decompiler.SymbolLine(request.Path, request.Pdb, request.Token) };
         }),
         ["assembly/decompile"] = (parameters, _) => Task.Run<object?>(() =>
         {

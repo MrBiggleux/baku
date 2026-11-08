@@ -174,6 +174,8 @@ fn prepare(
         };
         let runtime = Runtime {
             dotnet,
+            // Breakpoints and frames in the sources of generated symbols (ADR 0015).
+            symbols: baku_core::symbols::all(&crate::decompiler::explorer_folder(app)),
             ..Default::default()
         };
         return Ok((command, runtime));

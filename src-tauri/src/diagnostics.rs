@@ -30,6 +30,14 @@ impl Diagnostics {
         Ok(started)
     }
 
+    /// Process id of the running host, if any.
+    fn running_pid(&self) -> Option<u32> {
+        let host = self.host.lock().unwrap_or_else(|e| e.into_inner());
+        host.as_ref()
+            .filter(|h| h.is_running())
+            .and_then(|h| h.pid())
+    }
+
     /// Stops the host (Baku exits).
     pub fn stop(&self) {
         if let Some(host) = self.host.lock().unwrap_or_else(|e| e.into_inner()).take() {
@@ -147,6 +155,25 @@ pub async fn diagnostics_gcdump(app: tauri::AppHandle, pid: u32) -> Result<Value
         Duration::from_secs(120),
     )
     .await
+}
+
+/// The .NET processes the profiler cannot follow (not in `supported`, the host's list), each
+/// with why (`baku_core::profiler_processes`).
+#[tauri::command]
+pub async fn diagnostics_unsupported(
+    app: tauri::AppHandle,
+    supported: Vec<u32>,
+) -> Result<Vec<baku_core::profiler_processes::UnsupportedProcess>, Error> {
+    let hidden = app
+        .state::<Diagnostics>()
+        .running_pid()
+        .into_iter()
+        .collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        baku_core::profiler_processes::unsupported(&supported.into_iter().collect(), &hidden)
+    })
+    .await
+    .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
 }
 
 /// The GPU's load for a process (best effort per system, `baku_core::gpu`); `None` without a

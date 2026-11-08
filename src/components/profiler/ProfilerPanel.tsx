@@ -49,14 +49,14 @@ import {
   trendPerMinute,
   type KeyCounter,
 } from '../../lib/profiler';
-import type { CounterSeries, GpuSample, HeapSnapshot } from '../../lib/types';
+import type { CounterSeries, DiagUnsupported, GpuSample, HeapSnapshot } from '../../lib/types';
 import { useAiSettings } from '../../store/aiSettings';
 import { onProfiledRun, takeProfiledRun } from '../../lib/profilerQueue';
 import { useProfiler, type ProfilerView } from '../../store/profiler';
 import { useDebugSession } from '../../store/debug';
 import { useWorkspace } from '../../store/workspace';
 import type { PanelProps } from '../dock/panels';
-import { Combobox, Select } from '../Select';
+import { Combobox, Select, type SelectItem } from '../Select';
 import { Empty, Segmented, Spinner } from '../ui';
 import '../../../vendor/bestiaire/packages/log-render/src/flame.css';
 import '../../styles/profiler.css';
@@ -65,6 +65,7 @@ export default function ProfilerPanel(_: PanelProps) {
   const t = useT();
   const view = useProfiler((s) => s.view);
   const processes = useProfiler((s) => s.processes);
+  const unsupported = useProfiler((s) => s.unsupported);
   const loading = useProfiler((s) => s.loading);
   const error = useProfiler((s) => s.error);
   const pid = useProfiler((s) => s.pid);
@@ -105,11 +106,23 @@ export default function ProfilerPanel(_: PanelProps) {
     </button>
   );
 
-  const options = (processes ?? []).map((p) => ({
+  const options: SelectItem<string>[] = (processes ?? []).map((p) => ({
     value: String(p.pid),
     label: p.name,
     hint: `pid ${p.pid}`,
   }));
+  // The .NET processes seen but not profilable: listed, greyed, with why (ADR 0012).
+  if (unsupported.length)
+    options.push(
+      '-',
+      `#${t('profiler.unsupported.group')}`,
+      ...unsupported.map((p) => ({
+        value: `unsupported:${p.pid}`,
+        label: p.name,
+        hint: `${t(`profiler.unsupported.reasons.${p.reason}`)} · pid ${p.pid}`,
+        disabled: true,
+      })),
+    );
   return (
     <div className="profiler">
       <div className="profiler-toolbar" role="toolbar" aria-label={t('profiler.title')}>
@@ -185,10 +198,12 @@ export default function ProfilerPanel(_: PanelProps) {
         <Empty icon={<Activity size={28} />} title={t('profiler.noProcess')}>
           <p className="faint">{t('profiler.noProcessHint')}</p>
           {canRun && waitingRun === null && runButton}
+          <UnsupportedList processes={unsupported} />
         </Empty>
       ) : pid === null ? (
         <Empty icon={<Activity size={28} />} title={t('profiler.chooseProcess')}>
           <p className="faint">{t('profiler.chooseHint')}</p>
+          <UnsupportedList processes={unsupported} />
         </Empty>
       ) : view === 'counters' ? (
         <CountersView />
@@ -771,5 +786,31 @@ function Comparison({ before, after }: { before: HeapSnapshot; after: HeapSnapsh
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * The .NET processes the profiler sees but cannot follow, each with why and what to do
+ * (React tip: a component returning `null` renders nothing, so callers need no condition).
+ */
+function UnsupportedList({ processes }: { processes: DiagUnsupported[] }) {
+  const t = useT();
+  if (!processes.length) return null;
+  return (
+    <section className="profiler-unsupported" aria-label={t('profiler.unsupported.title')}>
+      <h4>{t('profiler.unsupported.title')}</h4>
+      <ul>
+        {processes.map((p) => (
+          <li key={p.pid} title={p.commandLine}>
+            <span className="profiler-unsupported-name">
+              {p.name} <span className="faint">pid {p.pid}</span>
+            </span>
+            <span className="faint">
+              {t(`profiler.unsupported.explain.${p.reason}`, { detail: p.detail ?? '' })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

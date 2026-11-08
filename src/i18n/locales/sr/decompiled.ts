@@ -15,6 +15,8 @@ export const decompiled: Messages['decompiled'] = {
     'source-link':
       'Izvorni kod asemblija {assembly}, preuzet sa {host} (SourceLink), samo za čitanje.',
   },
+  debuggable:
+    'Simboli za otklanjanje grešaka koje je generisao Baku: tačke prekida postavljene ovde zaustavljaju debager.',
   unknownAssembly: 'asemblija',
   decompiler: 'Roslynovog dekompajlera',
   original: 'Izvorni kod',

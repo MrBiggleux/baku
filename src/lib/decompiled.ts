@@ -46,6 +46,8 @@ export interface DocumentOrigin {
   typeName?: string;
   /** Address of a SourceLink document. */
   url?: string;
+  /** A source of the symbols Baku generated for its assembly: the debugger stops in it. */
+  debuggable?: boolean;
 }
 
 /** A read-only document of an assembly, as the engine reads it. */

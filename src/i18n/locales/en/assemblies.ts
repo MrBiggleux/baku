@@ -21,6 +21,8 @@ export const assemblies: Messages['assemblies'] = {
   tree: 'Assemblies, types and members',
   menu: {
     saveProject: 'Save as a project…',
+    symbols: 'Generate debugging symbols',
+    removeSymbols: 'Remove debugging symbols',
     decompile: 'Decompile to C#',
     il: 'Show the IL',
     reload: 'Read the assembly again',
@@ -39,6 +41,25 @@ export const assemblies: Messages['assemblies'] = {
   saveFailed: '{name} cannot be saved as a project',
   loadFailed: 'The assembly cannot be read',
   decompileFailed: 'Decompilation failed',
+  symbols: {
+    badge: 'Debugging symbols generated: the debugger stops in its decompiled code',
+    generating: 'Generating the debugging symbols of {name}…',
+    generated: 'Debugging symbols of {name} generated ({count} files)',
+    generatedDetail:
+      'Debug sessions started from now on stop at breakpoints set in its decompiled code. PDB: {pdb}',
+    removed: 'Debugging symbols of {name} removed',
+    failed: 'Cannot generate the debugging symbols of {name}',
+    removeFailed: 'Cannot remove the debugging symbols of {name}',
+    errors: {
+      noDebugDirectory:
+        '{detail} names no PDB (no CodeView entry): the debugger would not look for symbols.',
+      symbolsExist:
+        'A PDB of the build is already there ({detail}): Baku does not replace it. It already gives the symbols; its original source opens through SourceLink when the PDB names it.',
+      notWritable:
+        'The assembly’s folder is read-only ({detail}): the PDB must be written next to it, the only place the debugger looks for it.',
+    },
+    hint: 'To stop in this code, generate its assembly’s debugging symbols: assembly explorer › right-click the assembly › Generate debugging symbols.',
+  },
   errors: {
     folderNotEmpty: 'The folder chosen is not empty ({detail}): choose an empty or new folder.',
     notAnAssembly: 'This file is not a .NET assembly ({detail}).',

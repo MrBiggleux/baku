@@ -94,7 +94,7 @@ const FrameLine = memo(function FrameLine({
           {file}:{frame.line}
         </span>
       )}
-      {decompilable && (
+      {(decompilable || frame.source?.origin === 'decompiled') && (
         <span className="frame-place frame-decompiled">{t('debug.stack.decompiled')}</span>
       )}
     </div>

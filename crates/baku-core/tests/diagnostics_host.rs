@@ -133,6 +133,56 @@ fn lists_processes_and_follows_counters_with_the_real_host() {
 }
 
 /// The assembly explorer (ADR 0015): the host decompiles one of its own assemblies.
+/// A .NET process with its diagnostics closed is not in the host's list: Baku lists it with
+/// why (ADR 0012, decision 5). Linux reads its environment; elsewhere the reason is generic.
+#[test]
+fn lists_a_process_without_diagnostics_with_why() {
+    let Some(dotnet) = locate().filter(|d| !d.sdks.is_empty()) else {
+        eprintln!("skipped: no .NET SDK installed");
+        return;
+    };
+    let dll = build_host(&dotnet);
+    let host = DiagnosticsHost::start(&dotnet, &dll).expect("host starts");
+    let mut target = Command::new(&dotnet.executable)
+        .arg(&dll)
+        .env("DOTNET_EnableDiagnostics", "0")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("target starts");
+    let pid = target.id();
+    std::thread::sleep(Duration::from_secs(2));
+    let supported: std::collections::HashSet<u32> = host
+        .call("processes/list", json!({}), Duration::from_secs(30))
+        .expect("processes")
+        .as_array()
+        .expect("an array")
+        .iter()
+        .filter_map(|p| p["pid"].as_u64().map(|p| p as u32))
+        .collect();
+    assert!(!supported.contains(&pid), "its diagnostics are closed");
+    let hidden = host.pid().into_iter().collect();
+    let unsupported =
+        baku_core::profiler_processes::unsupported(&supported, &hidden).expect("processes");
+    let _ = target.kill();
+    let _ = target.wait();
+    assert!(
+        unsupported.iter().all(|p| Some(p.pid) != host.pid()),
+        "the host is left out"
+    );
+    let found = unsupported
+        .iter()
+        .find(|p| p.pid == pid)
+        .unwrap_or_else(|| panic!("the target is listed: {unsupported:?}"));
+    if cfg!(target_os = "linux") {
+        assert_eq!(
+            found.reason,
+            baku_core::profiler_processes::Reason::DiagnosticsDisabled
+        );
+    }
+}
+
 #[test]
 fn decompiles_an_assembly_with_the_real_host() {
     let Some(dotnet) = locate().filter(|d| !d.sdks.is_empty()) else {

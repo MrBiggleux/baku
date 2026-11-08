@@ -14,6 +14,7 @@ import { allProjects } from '../lib/solutionEdit';
 import type {
   AssemblyMember,
   AssemblySearchHit,
+  AssemblySymbols,
   AssemblyType,
   DecompileLanguage,
 } from '../lib/types';
@@ -44,6 +45,13 @@ interface AssembliesState {
   remove(path: string): void;
   /** Decompiles an assembly as a project into a folder the user picks, then offers to open it. */
   saveProject(path: string): Promise<void>;
+  /**
+   * Generates debugging symbols for an assembly without its own (ADR 0015): the debug sessions
+   * started afterwards stop at breakpoints set in its decompiled code.
+   */
+  generateSymbols(path: string): Promise<void>;
+  /** Removes the symbols generated for an assembly. */
+  removeSymbols(path: string): Promise<void>;
   /** Reads an assembly again (rebuilt). */
   reload(path: string): Promise<void>;
   /** Asks for assemblies with the system dialog. */
@@ -100,6 +108,17 @@ export const useAssemblies = create<AssembliesState>()(
         } catch {
           if (generation === searchGeneration) set({ hits: [], searching: false });
         }
+      }
+
+      /** The symbols of a loaded assembly changed (generated or removed). */
+      function setSymbols(path: string, symbols: AssemblySymbols | undefined) {
+        set((s) => {
+          const entry = s.entries[path];
+          if (entry?.state !== 'loaded') return {};
+          const info = { ...entry.info, symbols };
+          if (!symbols) delete info.symbols;
+          return { entries: { ...s.entries, [path]: { ...entry, info } } };
+        });
       }
 
       /** Forgets what was read of an assembly (its types' members, expanded nodes). */
@@ -190,6 +209,44 @@ export const useAssemblies = create<AssembliesState>()(
           }
         },
 
+        async generateSymbols(path) {
+          if (!(await decompileAccepted('assemblies.notice'))) return;
+          const name = path.split(/[\\/]/).pop() ?? path;
+          const progress = notify.info(t('assemblies.symbols.generating', { name }));
+          try {
+            const symbols = await backend.assemblySymbols(path);
+            useToasts.getState().dismiss(progress);
+            setSymbols(path, symbols);
+            notify.success(
+              t('assemblies.symbols.generated', { name, count: String(symbols.documents) }),
+              t('assemblies.symbols.generatedDetail', { pdb: symbols.pdb }),
+            );
+          } catch (error) {
+            useToasts.getState().dismiss(progress);
+            const coded = error as { subject?: string; detail?: string } | null;
+            const subject = coded?.subject ?? '';
+            if (['noDebugDirectory', 'symbolsExist', 'notWritable'].includes(subject))
+              notify.warning(
+                t('assemblies.symbols.failed', { name }),
+                t(`assemblies.symbols.errors.${subject as 'notWritable'}`, {
+                  detail: coded?.detail ?? name,
+                }),
+              );
+            else notify.error(t('assemblies.symbols.failed', { name }), error);
+          }
+        },
+
+        async removeSymbols(path) {
+          const name = path.split(/[\\/]/).pop() ?? path;
+          try {
+            await backend.assemblySymbolsRemove(path);
+            setSymbols(path, undefined);
+            notify.info(t('assemblies.symbols.removed', { name }));
+          } catch (error) {
+            notify.error(t('assemblies.symbols.removeFailed', { name }), error);
+          }
+        },
+
         async reload(path) {
           forget(path);
           set((s) => ({ expanded: [...s.expanded, path] }));
@@ -237,10 +294,12 @@ export const useAssemblies = create<AssembliesState>()(
               language,
               member && { token: member.token, name: member.name },
             );
-            const location = decompiledLocation(file);
-            // The declaration of the type in C#; IL starts with it.
-            if (language === 'csharp' && !member) {
-              const document = await backend.decompiled.read(file);
+            const location = decompiledLocation(file.path);
+            // The member's line in the sources of generated symbols; else the declaration of
+            // the type in C# (a member decompiled alone starts with it), IL from its start.
+            if (file.line) openLocation(tabId, location, file.line, 1);
+            else if (language === 'csharp') {
+              const document = await backend.decompiled.read(file.path);
               const at = declarationOf(document.text, type.fullName.split('+').pop());
               openLocation(tabId, location, at.line, at.column);
             } else openLocation(tabId, location, 1, 1);

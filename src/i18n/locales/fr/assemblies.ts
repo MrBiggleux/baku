@@ -19,6 +19,8 @@ export const assemblies = {
   tree: 'Assemblys, types et membres',
   menu: {
     saveProject: 'Enregistrer comme projet…',
+    symbols: 'Générer les symboles de débogage',
+    removeSymbols: 'Supprimer les symboles de débogage',
     decompile: 'Décompiler en C#',
     il: 'Afficher l’IL',
     reload: 'Relire l’assembly',
@@ -37,6 +39,25 @@ export const assemblies = {
   saveFailed: 'Impossible d’enregistrer {name} comme projet',
   loadFailed: 'Impossible de lire l’assembly',
   decompileFailed: 'La décompilation a échoué',
+  symbols: {
+    badge: 'Symboles de débogage générés : le débogueur s’arrête dans son code décompilé',
+    generating: 'Génération des symboles de débogage de {name}…',
+    generated: 'Symboles de débogage de {name} générés ({count} fichiers)',
+    generatedDetail:
+      'Les sessions de débogage démarrées maintenant s’arrêtent aux points d’arrêt posés dans son code décompilé. PDB : {pdb}',
+    removed: 'Symboles de débogage de {name} supprimés',
+    failed: 'Impossible de générer les symboles de débogage de {name}',
+    removeFailed: 'Impossible de supprimer les symboles de débogage de {name}',
+    errors: {
+      noDebugDirectory:
+        '{detail} ne nomme aucun PDB (pas d’entrée CodeView) : le débogueur n’y chercherait pas de symboles.',
+      symbolsExist:
+        'Un PDB de la génération est déjà là ({detail}) : Baku ne le remplace pas. Il donne déjà les symboles ; sa source d’origine s’ouvre par SourceLink quand le PDB la nomme.',
+      notWritable:
+        'Le dossier de l’assembly est en lecture seule ({detail}) : le PDB doit être écrit à côté de lui, seul endroit où le débogueur le cherche.',
+    },
+    hint: 'Pour s’arrêter dans ce code, générez les symboles de débogage de son assembly : explorateur d’assemblys › clic droit sur l’assembly › Générer les symboles de débogage.',
+  },
   errors: {
     folderNotEmpty:
       'Le dossier choisi n’est pas vide ({detail}) : choisissez un dossier vide ou nouveau.',

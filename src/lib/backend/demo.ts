@@ -404,6 +404,7 @@ export const demoBackend: Backend = {
   nativeProjects: async () => ({ cargo: [], cmake: [] }),
   // Profiling: a simulated .NET application with a memory leak (demoDiagnostics.ts).
   diagProcesses: () => import('./demoDiagnostics').then((m) => m.processes()),
+  diagUnsupported: (supported) => import('./demoDiagnostics').then((m) => m.unsupported(supported)),
   diagCountersStart: (pid, meters) =>
     import('./demoDiagnostics').then((m) => m.countersStart(pid, meters)),
   diagCountersRead: (id) => import('./demoDiagnostics').then((m) => m.countersRead(id)),
@@ -421,6 +422,8 @@ export const demoBackend: Backend = {
   assemblySaveProject: (path, directory) =>
     import('./demoAssemblies').then((m) => m.saveProject(path, directory)),
   assemblyFrame: (path, frame) => import('./demoAssemblies').then((m) => m.frame(path, frame)),
+  assemblySymbols: (path) => import('./demoAssemblies').then((m) => m.symbols(path)),
+  assemblySymbolsRemove: (path) => import('./demoAssemblies').then((m) => m.removeSymbols(path)),
   assemblyDecompile: (path, typeName, language, member) =>
     import('./demoAssemblies').then((m) => m.decompile(path, typeName, language, member)),
   readCustomTasks: demoProcess.readCustom,

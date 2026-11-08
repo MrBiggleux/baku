@@ -18,6 +18,32 @@ export const profiler: Messages['profiler'] = {
     '.NET applications running on this machine (debugging, run without debugging, a terminal) appear in the list; .NET Core 3.0 or newer.',
   noProcess: 'No .NET process running',
   noProcessHint: 'Start your application (F5 or run without debugging), then refresh the list.',
+  unsupported: {
+    group: 'Not supported',
+    title: '.NET processes seen but not profilable',
+    reasons: {
+      netfx: '.NET Framework',
+      'other-user': 'another user',
+      'diagnostics-disabled': 'diagnostics disabled',
+      container: 'container',
+      'other-tmpdir': 'another TMPDIR',
+      unreachable: 'no port found',
+    },
+    explain: {
+      netfx:
+        '.NET Framework process: it has no EventPipe, and sampling it would need ETW with administrator rights (outside the profiler’s scope).',
+      'other-user':
+        'Started by another user: its diagnostics port does not open to Baku. Start it with your account.',
+      'diagnostics-disabled':
+        'Started with DOTNET_EnableDiagnostics=0: its diagnostics port is closed. Start it again without that variable.',
+      container:
+        'In a container or a sandbox: its diagnostics port is in another /tmp than Baku’s.',
+      'other-tmpdir':
+        'Started with another TMPDIR ({detail}): its diagnostics port is in that folder. Start Baku with the same TMPDIR.',
+      unreachable:
+        'No diagnostics port found: the process is still starting, or it is a .NET Core older than 3.0.',
+    },
+  },
   refresh: 'Refresh the list of processes',
   view: 'Profiler view',
   views: { counters: 'Counters', cpu: 'CPU', memory: 'Memory' },

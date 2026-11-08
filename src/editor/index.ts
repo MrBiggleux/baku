@@ -58,7 +58,7 @@ import { applySaveRules, formatBeforeSave } from './formatting';
 // Whitespace, indentation and `.editorconfig` (issue #63).
 import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';
 import './whitespace';
-import { installDebugGutter } from './debug';
+import { installDebugGutter, setDebuggable } from './debug';
 import { installTestLenses } from './tests';
 import { installCoverage } from './coverage';
 import { installGit } from './git';
@@ -254,6 +254,8 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       applyRules(entry);
       // The tab of a document of an assembly shows where it comes from (its badge).
       if (origin?.kind) useEditors.getState().setOrigin(tabId, path, origin.kind);
+      // Decompiled code the debugger stops in: a source of generated symbols (ADR 0015).
+      if (origin) setDebuggable(tabId, path, !!origin.debuggable);
       // `.editorconfig` read (once per folder) without holding the opening back; none outside
       // the workspace.
       if (!origin)

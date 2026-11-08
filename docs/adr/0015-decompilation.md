@@ -68,7 +68,29 @@ belongs to no workspace. Differences from the decision above:
   the method (a lambda's closure or a state machine: the method that holds it), decompiles the
   type and gives the method's line from the syntax tree (`CreateWriterThatSetsLocationsInAST`).
   Overloads are not told apart (netcoredbg writes no parameters): the first one is shown.
-- Not yet: breakpoints in decompiled code (the spike).
+- **Breakpoints in decompiled code** (the spike, then the feature, 2026-11-08): see below.
+
+## Breakpoints in decompiled code (2026-11-08)
+
+The spike answered open decision 3. A library built in Release, its PDB deleted: the portable
+PDB ICSharpCode.Decompiler writes (`PortablePdbWriter`, sources embedded, one document per
+top-level type named `Namespace/Type.cs`) lets netcoredbg 3.2 stop at a line of the decompiled
+C#, with the locals, the stack and stepping. What netcoredbg does (read in its `ManagedPart`):
+
+- it opens a PDB **only next to the assembly**, under the file name of the assembly's CodeView
+  entry (or embedded in it); there is no symbol search path, so Baku writes the PDB there, and
+  an assembly without a CodeView entry, or in a read-only folder, cannot be given symbols;
+- it resolves a breakpoint by comparing the PDB's **document name** with the requested path (a
+  file name alone also matches); an absolute path of a copy of the sources stays pending.
+
+Hence the design: the host generates the PDB next to the assembly and extracts its sources into
+Baku's cache with a manifest; a debug session translates both ways (an extracted file ↔ its
+document name), so the UI only knows files, and the explorer opens an assembly with symbols in
+those sources, whose lines are the PDB's. A PDB of the build is never replaced or removed
+(manifest: path, size, time). Limits, said in the help: symbols generated after a module loaded
+are not seen by the running session; optimised code may hide locals; the shared framework is
+usually in a read-only folder. Tested end to end (`tests/decompiled_breakpoints.rs`, real host
+and netcoredbg).
 
 ## Alternatives rejected
 

@@ -832,6 +832,20 @@ export interface DiagProcess {
   commandLine: string;
 }
 
+/** Why a .NET process cannot be profiled (`baku_core::profiler_processes`). */
+export type DiagUnsupportedReason =
+  'netfx' | 'other-user' | 'diagnostics-disabled' | 'container' | 'other-tmpdir' | 'unreachable';
+
+/** A .NET process the profiler sees but cannot follow, with why (ADR 0012). */
+export interface DiagUnsupported {
+  pid: number;
+  name: string;
+  commandLine: string;
+  reason: DiagUnsupportedReason;
+  /** The process's `TMPDIR` (`other-tmpdir`). */
+  detail?: string;
+}
+
 /** An error of a diagnostics session (the kit's code: `processNotFound`, `attachFailed`…). */
 export interface DiagError {
   code: string;
@@ -912,6 +926,37 @@ export interface AssemblyInfo {
   /** `System.Runtime, Version=8.0.0.0`. */
   references: string[];
   types: AssemblyType[];
+  /** The debugging symbols Baku generated for it, while their PDB is still Baku's. */
+  symbols?: AssemblySymbols;
+}
+
+/**
+ * Debugging symbols Baku generated for an assembly without its own (ADR 0015): a PDB of the
+ * decompiled assembly written next to it, its C# sources in Baku's cache. The debug sessions
+ * started afterwards stop at breakpoints set in those sources.
+ */
+export interface AssemblySymbols {
+  /** Path of the assembly. */
+  assembly: string;
+  name: string;
+  version: string;
+  /** The PDB written next to the assembly. */
+  pdb: string;
+  pdbSize: number;
+  /** Last write of the PDB (ms since the epoch). */
+  pdbWritten: number;
+  /** `ICSharpCode.Decompiler 11.2.0.10050`. */
+  decompiler: string;
+  /** Number of source files. */
+  documents: number;
+  /** Folder of the sources. */
+  folder: string;
+}
+
+/** A decompiled document written: its absolute path, and the member's line when known. */
+export interface DecompiledFile {
+  path: string;
+  line?: number | null;
 }
 
 export type AssemblyTypeKind =
@@ -1318,6 +1363,8 @@ export interface ProcessInfo {
 export interface DapSource {
   name?: string;
   path?: string;
+  /** `decompiled`: a source of the symbols Baku generated (ADR 0015), outside the workspace. */
+  origin?: string;
 }
 
 /** DAP `StackFrame` (frame ids start at 0 with netcoredbg). */

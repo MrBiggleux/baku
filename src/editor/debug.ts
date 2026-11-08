@@ -9,8 +9,10 @@
 import { t } from '../i18n';
 import { breakpointAt, breakpointLabel, lookOf, type Breakpoint } from '../lib/debug/breakpoints';
 import { openMenu } from '../lib/contextMenu';
+import { isDecompiled } from '../lib/decompiled';
 import { breakpointsOf, useBreakpoints } from '../store/breakpoints';
 import { focusedOf, frameLocation, useDebug } from '../store/debug';
+import { notify } from '../store/toasts';
 import { useWorkspace } from '../store/workspace';
 import { monaco } from './monaco';
 
@@ -182,11 +184,32 @@ monaco.editor.onDidCreateModel((model) => {
   });
 });
 
+/**
+ * Documents of assemblies the debugger stops in (sources of generated symbols, ADR 0015), by
+ * `<tab id>\0<location>`; the other decompiled documents take no breakpoint.
+ */
+const debuggable = new Set<string>();
+
+/** Whether a loaded document of an assembly is a source of generated symbols. */
+export function setDebuggable(tabId: string, path: string, value: boolean) {
+  const key = `${tabId}\0${path}`;
+  if (value) debuggable.add(key);
+  else debuggable.delete(key);
+}
+
 /** Toggles the breakpoint of a line of a model. */
 function toggle(model: Model, line: number) {
   const doc = docOf(model);
   const workspace = doc && workspaceOf(doc.tabId);
-  if (doc && workspace) useBreakpoints.getState().toggle(workspace.path, doc.path, line);
+  if (!doc || !workspace) return;
+  const adding = !breakpointAt(breakpointsOf(workspace.path).breakpoints, doc.path, line);
+  // Decompiled code without generated symbols: the debugger could never stop there (its
+  // lines are not the PDB's), so it tells how to get them instead.
+  if (adding && isDecompiled(doc.path) && !debuggable.has(`${doc.tabId}\0${doc.path}`)) {
+    notify.info(t('assemblies.symbols.hint'));
+    return;
+  }
+  useBreakpoints.getState().toggle(workspace.path, doc.path, line);
 }
 
 /** Menu of the glyph margin of a line: add, edit, disable or remove its breakpoint. */

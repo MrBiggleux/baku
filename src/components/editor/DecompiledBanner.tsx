@@ -3,7 +3,7 @@
 // embedded in the PDB, or downloaded by SourceLink), read-only; and, for decompiled code, the
 // original source by SourceLink. A download needs the user's consent each time unless they turned
 // it on in the settings (opt-in, decision 12); the engine only fetches from well-known hosts.
-import { FileCode2 } from 'lucide-react';
+import { Bug, FileCode2 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -40,9 +40,15 @@ export function DecompiledBanner({
     decompiler: origin.decompiler || t('decompiled.decompiler'),
     host,
   });
-  // The original of decompiled code or of its metadata, when the PDB may say where it is.
+  // The original of decompiled code or of its metadata, when the PDB may say where it is (not
+  // the one Baku generated: it names no original).
   const { assembly: name, file, typeName } = origin;
-  const canFetch = (kind === 'decompiled' || kind === 'metadata') && !!name && !!file && !!typeName;
+  const canFetch =
+    (kind === 'decompiled' || kind === 'metadata') &&
+    !origin.debuggable &&
+    !!name &&
+    !!file &&
+    !!typeName;
 
   const openOriginal = async () => {
     if (!name || !file || !typeName || busy) return;
@@ -85,7 +91,15 @@ export function DecompiledBanner({
 
   return (
     <div className="editor-banner editor-decompiled" role="status">
-      <span className="grow">{text}</span>
+      <span className="grow">
+        {text}
+        {origin.debuggable && (
+          <span className="decompiled-debuggable">
+            <Bug size={13} aria-hidden />
+            {t('decompiled.debuggable')}
+          </span>
+        )}
+      </span>
       {busy && <span className="faint">{busy}</span>}
       {canFetch && (
         <button

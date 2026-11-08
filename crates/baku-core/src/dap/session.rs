@@ -19,6 +19,7 @@ use super::{
     FunctionBreakpoint, OutputSink, Runtime, SourceBreakpoint, SourceBreakpoints,
 };
 use crate::process::{self, ExitInfo, OutputDecoder, OutputEntry, ProcessEvent};
+use crate::symbols::SymbolMap;
 use crate::{Error, ErrorCode};
 
 /// `initialize` answered (netcoredbg: a few milliseconds).
@@ -259,6 +260,8 @@ struct Plan {
     exception_options: Vec<ExceptionFilterOption>,
     /// The adapter may ask for child sessions (`startDebugging`: js-debug).
     children: bool,
+    /// Generated symbols whose paths are translated (.NET, ADR 0015).
+    symbols: SymbolMap,
 }
 
 impl Plan {
@@ -285,6 +288,11 @@ impl Plan {
             exception_filters: config.exception_filters.clone(),
             exception_options: config.exception_filter_options.clone(),
             children: config.kind.is_js(),
+            symbols: if config.kind.is_js() {
+                SymbolMap::default()
+            } else {
+                SymbolMap::new(runtime.symbols.clone())
+            },
         }
     }
 }
@@ -378,6 +386,9 @@ pub struct DebugSession {
     modules: Mutex<HashMap<String, String>>,
     /// File of the CPU profile js-debug records (`profileStarted` event), ADR 0012.
     profile_file: Mutex<Option<String>>,
+    /// Generated symbols (ADR 0015): their sources are known to the adapter by the PDB's
+    /// document names, to the UI by the extracted files.
+    symbols: SymbolMap,
     started: Instant,
     debug: DebugSink,
     output: OutputSink,
@@ -656,6 +667,7 @@ impl DebugSession {
             exit_code: Mutex::new(None),
             modules: Mutex::default(),
             profile_file: Mutex::default(),
+            symbols: plan.symbols.clone(),
             started: Instant::now(),
             debug: hooks.debug,
             output: hooks.output,
@@ -797,6 +809,7 @@ impl DebugSession {
             exception_filters: filters,
             exception_options: options,
             children: true,
+            symbols: SymbolMap::default(),
         };
         let id = super::next_session_id();
         let report = |error: &dyn std::fmt::Display| {
@@ -901,15 +914,36 @@ impl DebugSession {
                 flag(&self.capabilities, "supportsExceptionFilterOptions"),
             )
         } else {
-            arguments
+            self.to_adapter(arguments)
         };
         let pending = self
             .client
             .send(command, arguments)
             .map_err(|e| self.fail(command, e))?;
-        self.client
+        let mut answer = self
+            .client
             .wait(pending, REQUEST_TIMEOUT, cancel)
-            .map_err(|e| self.fail(command, e))
+            .map_err(|e| self.fail(command, e))?;
+        if command == "stackTrace" {
+            self.symbols.frames(&mut answer, &lock(&self.modules));
+        }
+        Ok(answer)
+    }
+
+    /// A request's `source.path` that is an extracted file of generated symbols, under the
+    /// name the adapter knows (`gotoTargets` of "set next statement"…).
+    fn to_adapter(&self, mut arguments: Value) -> Value {
+        if self.symbols.is_empty() {
+            return arguments;
+        }
+        let document = arguments
+            .pointer("/source/path")
+            .and_then(Value::as_str)
+            .and_then(|path| self.symbols.to_adapter(path));
+        if let Some(document) = document {
+            arguments["source"]["path"] = Value::String(document);
+        }
+        arguments
     }
 
     /// Replaces the breakpoints of a file (absolute path); returns the adapter's answer
@@ -959,10 +993,15 @@ impl DebugSession {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        // An extracted file of generated symbols: the PDB's document name (ADR 0015).
+        let adapter_path = self
+            .symbols
+            .to_adapter(path)
+            .unwrap_or_else(|| path.to_owned());
         let answer = self.request(
             "setBreakpoints",
             json!({
-                "source": { "name": name, "path": path },
+                "source": { "name": name, "path": adapter_path },
                 "breakpoints": sent,
                 "lines": breakpoints.iter().map(|b| b.line).collect::<Vec<_>>(),
             }),
@@ -1028,13 +1067,14 @@ impl DebugSession {
         let Some(thread_id) = thread_id else {
             return Decision::Stop;
         };
-        let Ok(trace) = self.client.request(
+        let Ok(mut trace) = self.client.request(
             "stackTrace",
             json!({ "threadId": thread_id, "startFrame": 0, "levels": 1 }),
             CONFIGURATION_TIMEOUT,
         ) else {
             return Decision::Stop;
         };
+        self.symbols.frames(&mut trace, &lock(&self.modules));
         let Some(frame) = trace.pointer("/stackFrames/0") else {
             return Decision::Stop;
         };

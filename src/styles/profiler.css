@@ -242,3 +242,31 @@
   background: var(--bg-elev);
   font: 11.5px var(--font-code);
 }
+/* .NET processes seen but not profilable, with why (ADR 0012). */
+.profiler-unsupported {
+  max-width: 640px;
+  margin-top: 18px;
+  text-align: left;
+}
+.profiler-unsupported h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.profiler-unsupported ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profiler-unsupported li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.profiler-unsupported-name {
+  font-weight: 600;
+}

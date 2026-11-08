@@ -18,6 +18,32 @@ export const profiler: Messages['profiler'] = {
     '.NET aplikacije pokrenute na ovom računaru (otklanjanje grešaka, pokretanje bez otklanjanja grešaka, terminal) pojavljuju se na listi; .NET Core 3.0 ili noviji.',
   noProcess: 'Nema pokrenutog .NET procesa',
   noProcessHint: 'Pokrenite aplikaciju (F5 ili pokretanje bez debagovanja), pa osvežite listu.',
+  unsupported: {
+    group: 'Nije podržano',
+    title: '.NET procesi koji se vide ali se ne mogu profilisati',
+    reasons: {
+      netfx: '.NET Framework',
+      'other-user': 'drugi korisnik',
+      'diagnostics-disabled': 'dijagnostika isključena',
+      container: 'kontejner',
+      'other-tmpdir': 'drugi TMPDIR',
+      unreachable: 'port nije pronađen',
+    },
+    explain: {
+      netfx:
+        '.NET Framework proces: nema EventPipe, a njegovo uzorkovanje bi zahtevalo ETW sa administratorskim pravima (van opsega profilera).',
+      'other-user':
+        'Pokrenuo ga je drugi korisnik: njegov dijagnostički port se ne otvara za Baku. Pokrenite ga svojim nalogom.',
+      'diagnostics-disabled':
+        'Pokrenut sa DOTNET_EnableDiagnostics=0: njegov dijagnostički port je zatvoren. Pokrenite ga ponovo bez te promenljive.',
+      container:
+        'U kontejneru ili sandboksu: njegov dijagnostički port je u drugom /tmp, a ne u Baku-ovom.',
+      'other-tmpdir':
+        'Pokrenut sa drugim TMPDIR ({detail}): njegov dijagnostički port je u toj fascikli. Pokrenite Baku sa istim TMPDIR.',
+      unreachable:
+        'Dijagnostički port nije pronađen: proces se još pokreće, ili je to .NET Core stariji od 3.0.',
+    },
+  },
   refresh: 'Osveži listu procesa',
   view: 'Prikaz profilera',
   views: { counters: 'Brojači', cpu: 'Procesor', memory: 'Memorija' },

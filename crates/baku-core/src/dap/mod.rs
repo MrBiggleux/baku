@@ -101,6 +101,9 @@ pub struct Runtime {
     pub node: Option<PathBuf>,
     /// Chrome or Edge, for a browser launch.
     pub browser: Option<PathBuf>,
+    /// Symbols Baku generated for assemblies (ADR 0015): .NET sessions translate the paths of
+    /// their sources.
+    pub symbols: Vec<crate::symbols::SymbolSet>,
 }
 
 /// Arguments of netcoredbg: speak DAP on stdio.

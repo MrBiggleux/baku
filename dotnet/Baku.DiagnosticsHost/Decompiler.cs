@@ -456,6 +456,175 @@ internal sealed class Decompiler
             ?? throw Error("decompileFailed", Path.GetFileName(path), "no project written");
     }
 
+    /// <summary>Name of the manifest of a folder of generated symbols.</summary>
+    public const string ManifestName = "symbols.json";
+
+    private static readonly Guid EmbeddedSource = new("0e8a571b-6926-466e-b4ad-8ab04611f5fe");
+
+    /// <summary>
+    /// Debugging symbols for an assembly without its own (ADR 0015): a portable PDB of the
+    /// assembly decompiled to C# (ICSharpCode's <c>PortablePdbWriter</c>, sources embedded),
+    /// written next to the assembly under the name its CodeView entry gives (the only place
+    /// netcoredbg looks for it), and its sources extracted into <paramref name="folder"/> with
+    /// a manifest (<c>symbols.json</c>) that Baku's engine reads to translate the debugger's
+    /// paths. Refused when the assembly names no PDB (<c>noDebugDirectory</c>), when a PDB Baku
+    /// did not write is there (<c>symbolsExist</c>), or when its folder is read-only
+    /// (<c>notWritable</c>).
+    /// </summary>
+    public SymbolsManifest Symbols(string path, string folder)
+    {
+        var module = For(path).TypeSystem.MainModule;
+        if (module.MetadataFile is not ICSharpCode.Decompiler.Metadata.PEFile file)
+            throw Error("notAnAssembly", path);
+        var codeView = file.Reader.ReadDebugDirectory().FirstOrDefault(e => e.Type == DebugDirectoryEntryType.CodeView);
+        if (codeView.DataSize == 0) throw Error("noDebugDirectory", Path.GetFileName(path));
+        var pdbName = file.Reader.ReadCodeViewDebugDirectoryData(codeView).Path.Replace('\\', '/').Split('/')[^1];
+        var full = Path.GetFullPath(path);
+        var pdb = Path.Combine(Path.GetDirectoryName(full)!, pdbName);
+        var manifestPath = Path.Combine(folder, ManifestName);
+        if (File.Exists(pdb) && !WrittenByBaku(pdb, manifestPath)) throw Error("symbolsExist", pdb);
+        var settings = new DecompilerSettings { ThrowOnAssemblyResolveErrors = false, RemoveDeadCode = false };
+        var temporary = pdb + ".baku-tmp";
+        try
+        {
+            var decompiler = new CSharpDecompiler(file, Resolver(path, file), settings);
+            using (var stream = File.Create(temporary))
+                new ICSharpCode.Decompiler.DebugInfo.PortablePdbWriter().WritePdb(file, decompiler, settings, stream);
+            File.Move(temporary, pdb, overwrite: true);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            TryDelete(temporary);
+            throw Error("notWritable", Path.GetDirectoryName(pdb)!);
+        }
+        catch (Exception e) when (e is not RpcException and not OperationCanceledException)
+        {
+            TryDelete(temporary);
+            throw Error("decompileFailed", Path.GetFileName(path), e.Message);
+        }
+
+        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        Directory.CreateDirectory(folder);
+        var types = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var documents = 0;
+        using (var provider = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(pdb)))
+        {
+            var reader = provider.GetMetadataReader();
+            foreach (var handle in reader.CustomDebugInformation)
+            {
+                var information = reader.GetCustomDebugInformation(handle);
+                if (information.Parent.Kind != HandleKind.Document || reader.GetGuid(information.Kind) != EmbeddedSource)
+                    continue;
+                var name = reader.GetString(reader.GetDocument((DocumentHandle)information.Parent).Name);
+                if (SafeJoin(folder, name) is not { } target) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.WriteAllBytes(target, EmbeddedText(reader.GetBlobBytes(information.Value)));
+                documents++;
+            }
+            // The document of each top-level type, from its methods' sequence points (a type
+            // without code has none: the explorer decompiles it as usual).
+            var metadata = file.Metadata;
+            foreach (var handle in reader.MethodDebugInformation)
+            {
+                var debug = reader.GetMethodDebugInformation(handle);
+                if (debug.Document.IsNil) continue;
+                var type = metadata.GetMethodDefinition(handle.ToDefinitionHandle()).GetDeclaringType();
+                for (var outer = metadata.GetTypeDefinition(type).GetDeclaringType(); !outer.IsNil; outer = metadata.GetTypeDefinition(type).GetDeclaringType())
+                    type = outer;
+                types.TryAdd(type.GetFullTypeName(metadata).ReflectionName, reader.GetString(reader.GetDocument(debug.Document).Name));
+            }
+        }
+        var written = new FileInfo(pdb);
+        var manifest = new SymbolsManifest(
+            full,
+            module.AssemblyName,
+            module.AssemblyVersion.ToString(),
+            pdb,
+            written.Length,
+            new DateTimeOffset(written.LastWriteTimeUtc).ToUnixTimeMilliseconds(),
+            $"ICSharpCode.Decompiler {Version}",
+            documents,
+            types);
+        File.WriteAllText(manifestPath, System.Text.Json.JsonSerializer.Serialize(manifest, JsonRpcServer.Json));
+        return manifest;
+    }
+
+    /// <summary>
+    /// Line of a member in the generated sources: the first sequence point of a method (of a
+    /// property's or an event's first accessor); none for a field or a member without code.
+    /// </summary>
+    public int? SymbolLine(string path, string pdb, int token)
+    {
+        var metadata = For(path).TypeSystem.MainModule.MetadataFile.Metadata;
+        var handle = MetadataTokens.EntityHandle(token);
+        MethodDefinitionHandle method = handle.Kind switch
+        {
+            HandleKind.MethodDefinition => (MethodDefinitionHandle)handle,
+            HandleKind.PropertyDefinition => metadata.GetPropertyDefinition((PropertyDefinitionHandle)handle).GetAccessors() is var p
+                ? (p.Getter.IsNil ? p.Setter : p.Getter) : default,
+            HandleKind.EventDefinition => metadata.GetEventDefinition((EventDefinitionHandle)handle).GetAccessors().Adder,
+            _ => default,
+        };
+        if (method.IsNil || !File.Exists(pdb)) return null;
+        using var provider = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(pdb));
+        var reader = provider.GetMetadataReader();
+        var row = MetadataTokens.GetRowNumber(method);
+        if (row > reader.MethodDebugInformation.Count) return null;
+        foreach (var point in reader.GetMethodDebugInformation(method).GetSequencePoints())
+            if (!point.IsHidden) return point.StartLine;
+        return null;
+    }
+
+    /// <summary>A PDB this host wrote: the one its manifest names, unchanged since (size, time).</summary>
+    private static bool WrittenByBaku(string pdb, string manifestPath)
+    {
+        try
+        {
+            var manifest = System.Text.Json.JsonSerializer.Deserialize<SymbolsManifest>(File.ReadAllText(manifestPath), JsonRpcServer.Json);
+            var file = new FileInfo(pdb);
+            return manifest is not null
+                && string.Equals(Path.GetFullPath(manifest.Pdb), Path.GetFullPath(pdb), StringComparison.OrdinalIgnoreCase)
+                && manifest.PdbSize == file.Length
+                && Math.Abs(manifest.PdbWritten - new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds()) <= 2000;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A document's name joined to the folder, refused when it would leave it.</summary>
+    private static string? SafeJoin(string folder, string name)
+    {
+        var relative = name.Replace('\\', '/');
+        if (Path.IsPathRooted(relative) || relative.Split('/').Any(part => part is "" or "." or ".."))
+            return null;
+        return Path.Combine(folder, relative);
+    }
+
+    /// <summary>An embedded source blob: a 32-bit uncompressed size (0: stored as is), then deflate.</summary>
+    private static byte[] EmbeddedText(byte[] blob)
+    {
+        var size = BitConverter.ToInt32(blob, 0);
+        if (size == 0) return blob[4..];
+        using var deflate = new System.IO.Compression.DeflateStream(new MemoryStream(blob, 4, blob.Length - 4), System.IO.Compression.CompressionMode.Decompress);
+        var text = new MemoryStream(size);
+        deflate.CopyTo(text);
+        return text.ToArray();
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Left behind: the next generation overwrites it.
+        }
+    }
+
     private static ITypeDefinition Type(CSharpDecompiler decompiler, string typeName) =>
         decompiler.TypeSystem.MainModule.GetTypeDefinition(new FullTypeName(typeName))
         ?? throw Error("typeNotFound", typeName);
@@ -542,6 +711,24 @@ internal sealed record SearchHit(string Path, TypeInfo Type, MemberInfo Member);
 /// <summary>A frame's type decompiled: its text (with the header), the type, the method found and its line.</summary>
 internal sealed record FrameDocument(string Text, string Type, string? Member, int? Line);
 internal sealed record TypeMembers(string Path, string Type);
+internal sealed record SymbolsRequest(string Path, string Folder);
+internal sealed record SymbolLineRequest(string Path, string Pdb, int Token);
+
+/// <summary>
+/// Symbols generated for an assembly (<c>symbols.json</c> of their folder): the assembly, the
+/// PDB written next to it (size and time, to tell it from one rebuilt since), and the document
+/// of each top-level type that has code (reflection name → name in the PDB).
+/// </summary>
+internal sealed record SymbolsManifest(
+    string Assembly,
+    string Name,
+    string Version,
+    string Pdb,
+    long PdbSize,
+    long PdbWritten,
+    string Decompiler,
+    int Documents,
+    IReadOnlyDictionary<string, string> Types);
 internal sealed record DecompileRequest(string Path, string Type, int? Member, string Language = "csharp");
 
 internal sealed record AssemblyInfo(

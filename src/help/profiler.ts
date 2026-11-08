@@ -29,7 +29,7 @@ export const fr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Chaque instantané déclenche un GC complet dans le processus : évitez-le en production. Le profilage ne s’applique pas aux applications .NET Framework ni à un processus lancé avec `DOTNET_EnableDiagnostics=0`. La carte **GPU** apparaît quand le système la fournit : la charge du processus sous Windows, celle de toute la carte sous Linux (NVIDIA, AMD) et macOS.',
+      text: 'Chaque instantané déclenche un GC complet dans le processus : évitez-le en production. Le profilage ne s’applique pas aux applications .NET Framework ni à un processus lancé avec `DOTNET_EnableDiagnostics=0` : la liste les montre grisés sous **Non pris en charge**, avec la raison (aussi un processus d’un autre utilisateur, dans un conteneur ou avec un autre `TMPDIR`), et le panneau explique quoi faire tant qu’aucun processus n’est choisi. La carte **GPU** apparaît quand le système la fournit : la charge du processus sous Windows, celle de toute la carte sous Linux (NVIDIA, AMD) et macOS.',
     },
   ],
 };
@@ -60,7 +60,7 @@ export const en: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Each snapshot triggers a full GC in the process: avoid it in production. Profiling does not apply to .NET Framework applications nor to a process started with `DOTNET_EnableDiagnostics=0`. The **GPU** card appears when the system provides it: the process’s load on Windows, the whole card’s on Linux (NVIDIA, AMD) and macOS.',
+      text: 'Each snapshot triggers a full GC in the process: avoid it in production. Profiling does not apply to .NET Framework applications nor to a process started with `DOTNET_EnableDiagnostics=0`: the list shows them greyed under **Not supported**, with the reason (also a process of another user, in a container or with another `TMPDIR`), and the panel explains what to do while no process is chosen. The **GPU** card appears when the system provides it: the process’s load on Windows, the whole card’s on Linux (NVIDIA, AMD) and macOS.',
     },
   ],
 };
@@ -91,7 +91,7 @@ export const sr: HelpTopicContent = {
     },
     {
       type: 'tip',
-      text: 'Svaki snimak pokreće potpuni GC u procesu: izbegavajte ga u produkciji. Profilisanje ne važi za .NET Framework aplikacije niti za proces pokrenut sa `DOTNET_EnableDiagnostics=0`. Kartica **GPU** se pojavljuje kada je sistem obezbeđuje: opterećenje procesa na Windowsu, cele kartice na Linuxu (NVIDIA, AMD) i macOS-u.',
+      text: 'Svaki snimak pokreće potpuni GC u procesu: izbegavajte ga u produkciji. Profilisanje ne važi za .NET Framework aplikacije niti za proces pokrenut sa `DOTNET_EnableDiagnostics=0`: lista ih prikazuje zasivljene pod **Nije podržano**, sa razlogom (takođe proces drugog korisnika, u kontejneru ili sa drugim `TMPDIR`), a panel objašnjava šta da uradite dok nijedan proces nije izabran. Kartica **GPU** se pojavljuje kada je sistem obezbeđuje: opterećenje procesa na Windowsu, cele kartice na Linuxu (NVIDIA, AMD) i macOS-u.',
     },
   ],
 };

@@ -16,6 +16,7 @@ import type {
   CpuProfile,
   CpuStatus,
   DiagProcess,
+  DiagUnsupported,
   GpuSample,
   HeapSnapshot,
 } from '../lib/types';
@@ -29,6 +30,8 @@ const MAX_SNAPSHOTS = 10;
 interface ProfilerState {
   view: ProfilerView;
   processes: DiagProcess[] | null;
+  /** The .NET processes seen but not profilable, with why (ADR 0012, decision 5). */
+  unsupported: DiagUnsupported[];
   loading: boolean;
   /** Error of the host or of the list (no .NET, host missing…). */
   error: unknown;
@@ -92,6 +95,7 @@ const clear = (timer: ReturnType<typeof setInterval> | null) => {
 export const useProfiler = create<ProfilerState>()((set, get) => ({
   view: 'counters',
   processes: null,
+  unsupported: [],
   loading: false,
   error: null,
   pid: null,
@@ -148,6 +152,11 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
     try {
       const processes = await backend.diagProcesses();
       set({ processes, loading: false });
+      // Off the critical path: the picker shows them once read (a failure shows none).
+      void backend
+        .diagUnsupported(processes.map((p) => p.pid))
+        .catch(() => [] as DiagUnsupported[])
+        .then((unsupported) => set({ unsupported }));
       const { pid } = get();
       // The followed process ended: its counters stop; one process alone is chosen.
       if (pid !== null && !processes.some((p) => p.pid === pid)) await get().select(null);

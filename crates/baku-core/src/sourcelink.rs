@@ -276,6 +276,7 @@ impl From<CachedOrigin> for Origin {
             decompiler: None,
             type_name: c.type_name,
             url: Some(c.url),
+            debuggable: false,
         }
     }
 }

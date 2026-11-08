@@ -60,12 +60,15 @@ import type {
   LspEvent,
   NativeProjects,
   DiagProcess,
+  DiagUnsupported,
   CounterRead,
   CpuStatus,
   CpuProfile,
   HeapSnapshot,
   GpuSample,
   AssemblyInfo,
+  AssemblySymbols,
+  DecompiledFile,
   AssemblyMember,
   FrameDocument,
   AssemblySearchHit,
@@ -328,6 +331,8 @@ export const tauriBackend: Backend = {
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   nativeProjects: (root) => invoke<NativeProjects>('native_projects', { root }),
   diagProcesses: () => invoke<DiagProcess[]>('diagnostics_processes'),
+  diagUnsupported: (supported) =>
+    invoke<DiagUnsupported[]>('diagnostics_unsupported', { supported }),
   diagCountersStart: (pid, meters) =>
     invoke<{ id: string }>('diagnostics_counters_start', { pid, meters: meters ?? null }),
   diagCountersRead: (id) => invoke<CounterRead>('diagnostics_counters_read', { id }),
@@ -346,8 +351,10 @@ export const tauriBackend: Backend = {
   assemblySaveProject: (path, directory) =>
     invoke<string>('decompiler_save_project', { path, directory }),
   assemblyFrame: (path, frame) => invoke<FrameDocument>('decompiler_frame', { path, frame }),
+  assemblySymbols: (path) => invoke<AssemblySymbols>('decompiler_symbols', { path }),
+  assemblySymbolsRemove: (path) => invoke<void>('decompiler_symbols_remove', { path }),
   assemblyDecompile: (path, typeName, language, member) =>
-    invoke<string>('decompiler_open', {
+    invoke<DecompiledFile>('decompiler_open', {
       path,
       typeName,
       language,
