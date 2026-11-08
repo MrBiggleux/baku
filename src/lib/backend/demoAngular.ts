@@ -80,7 +80,19 @@ const PRODUCT = [
   ['price', 'number'],
   ['stock', 'number'],
 ];
-const PIPES = ['async', 'currency', 'date', 'json', 'keyvalue', 'lowercase', 'percent', 'slice'];
+// `translate`: ngx-translate's pipe, which the Contoso shop's front-end uses.
+const PIPES = [
+  'async',
+  'currency',
+  'date',
+  'json',
+  'keyvalue',
+  'lowercase',
+  'number',
+  'percent',
+  'slice',
+  'translate',
+];
 const BLOCKS = ['if', 'for', 'switch', 'defer', 'let'];
 const ELEMENTS = ['contoso-product-list', 'router-outlet', 'ng-container', 'ng-template'];
 const KNOWN = new Set(

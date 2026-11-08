@@ -5,6 +5,8 @@ import { useSettings } from '../store/settings';
 import { describeError, LANGUAGES, t, translate, type Translate } from './index';
 import { BLOCKED_CATEGORIES } from '@bestiaire/connectors';
 import { fr } from './locales/fr';
+// The editor's texts, which the editor loads itself.
+import './editorTexts';
 
 /** Every key of a translation object (leaves: texts and plurals). */
 function keys(node: unknown, prefix = ''): string[] {

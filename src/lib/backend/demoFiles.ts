@@ -255,6 +255,39 @@ public interface IOrderRepository
 `;
 
 // Regular expressions in the code (the editor explains, checks and completes them).
+const NIGHTLY_REPORT_CS = `using Hangfire;
+using Npgsql;
+
+namespace Contoso.Shop.Infrastructure.Jobs;
+
+/// <summary>Sends the sales report of the day before (Hangfire recurring job).</summary>
+public sealed class NightlyReport(ILogger<NightlyReport> logger)
+{
+    // Reporting database (PostgreSQL); hover a key for its meaning, a typo is underlined.
+    private const string ReportingDb =
+        "Host=reports.contoso.local;Port=5432;Database=reporting;Username=report;Password=Sup3rS3cret!;SSL Mode=Require;Timout=30";
+
+    public static void Register() =>
+        RecurringJob.AddOrUpdate<NightlyReport>("nightly-report", job => job.RunAsync(), "30 2 * * 1-6");
+
+    public async Task RunAsync()
+    {
+        await using var connection = new NpgsqlConnection(ReportingDb);
+        await connection.OpenAsync();
+        var day = DateTime.Today.AddDays(-1);
+        var (total, lines) = await SalesOf(connection, day);
+        logger.LogInformation("Report of {Day:dddd d MMMM} sent: {Total:C} in {Lines:N0} lines", day, total, lines);
+        var file = $"sales-{day:yyyy-MM-dd}.csv";
+        var title = $"Sales of {day:dd/mm/yyyy}";
+        var share = (total / 1250m).ToString("P1");
+        // Reports before this date (Unix seconds) are archived.
+        var archivedBefore = DateTimeOffset.FromUnixTimeSeconds(1767225600);
+    }
+
+    private static Task<(decimal Total, int Lines)> SalesOf(NpgsqlConnection connection, DateTime day) =>
+        Task.FromResult((1234.56m, 42));
+}
+`;
 const SKU_RULES_CS = `using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 
@@ -726,6 +759,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '0 3 * * 1' # dependency audit on Mondays
 
 jobs:
   api:
@@ -915,18 +950,21 @@ body {
 }
 `;
 
-const APP_COMPONENT_TS = `import { Component, signal } from '@angular/core';
+const APP_COMPONENT_TS = `import { DatePipe } from '@angular/common';
+import { Component, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
 import { OrdersComponent } from './orders/orders.component';
 
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, OrdersComponent],
+  imports: [RouterOutlet, RouterLink, OrdersComponent, DatePipe, TranslatePipe],
   templateUrl: './app.component.html',
 })
 export class AppComponent {
   protected readonly title = signal('Contoso Shop');
   protected readonly menuOpen = signal(false);
+  protected readonly today = new Date();
 
   toggleMenu(): void {
     this.menuOpen.update((open) => !open);
@@ -938,11 +976,12 @@ const APP_COMPONENT_HTML = `<header class="toolbar">
   <button type="button" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     Menu
   </button>
-  <h1>{{ title() }}</h1>
+  <h1>{{ 'HOME.TITLE' | translate }}</h1>
   <nav>
-    <a routerLink="/orders" routerLinkActive="active">Orders</a>
-    <a routerLink="/products">Products</a>
+    <a routerLink="/orders" routerLinkActive="active">{{ 'MENU.ORDERS' | translate }}</a>
+    <a routerLink="/products">{{ 'MENU.PRODUCTS' | translate }}</a>
   </nav>
+  <small>{{ 'HOME.TODAY' | translate }} {{ today | date: 'dd/MM/YYYY' }}</small>
 </header>
 
 @if (menuOpen()) {
@@ -1360,6 +1399,7 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/Contoso.Shop.Api/Controllers/CheckoutController.cs': CHECKOUT_CONTROLLER_CS,
     'src/Contoso.Shop.Domain/Products/Product.cs': PRODUCT_CS,
     'src/Contoso.Shop.Domain/Products/SkuRules.cs': SKU_RULES_CS,
+    'src/Contoso.Shop.Infrastructure/Jobs/NightlyReport.cs': NIGHTLY_REPORT_CS,
     'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj': INFRASTRUCTURE_CSPROJ,
     'src/Contoso.Shop.Infrastructure/ShopDbContext.cs': DB_CONTEXT_CS,
     'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs': MIGRATION_CS,
@@ -1371,6 +1411,27 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/shop-web/src/styles.scss': STYLES_SCSS,
     'src/shop-web/src/app/app.component.ts': APP_COMPONENT_TS,
     'src/shop-web/src/app/app.component.html': APP_COMPONENT_HTML,
+    'src/shop-web/src/assets/i18n/fr.json': `{
+  "HOME": {
+    "TITLE": "Boutique Contoso",
+    "TODAY": "Aujourd’hui :"
+  },
+  "MENU": {
+    "ORDERS": "Commandes",
+    "PRODUCTS": "Produits"
+  }
+}
+`,
+    'src/shop-web/src/assets/i18n/en.json': `{
+  "HOME": {
+    "TITLE": "Contoso shop",
+    "TODAY": "Today:"
+  },
+  "MENU": {
+    "ORDERS": "Orders"
+  }
+}
+`,
     'src/shop-web/src/app/orders/orders.component.ts': ORDERS_COMPONENT_TS,
     'src/shop-web/src/app/orders/orders.service.ts': ORDERS_SERVICE_TS,
     'src/shop-web/proxy.conf.js': PROXY_CONF_JS,

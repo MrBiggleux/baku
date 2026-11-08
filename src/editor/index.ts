@@ -50,6 +50,8 @@ import {
 import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
+// The French texts of the typing aids, loaded with the editor (i18n/editorTexts.ts).
+import '../i18n/editorTexts';
 // Code actions and formatting (issue #50): providers registered with the bridge's.
 import './codeActions';
 // "Show class diagram" and "Show usages diagram" in the editor menu (issue #54).
@@ -62,6 +64,13 @@ import './regex';
 import './config';
 // Package versions in project files and package.json: updates, advisories, completion.
 import './packages';
+// Typing aids: connection strings, cron expressions, date and number formats, translation
+// keys, and the values (timestamps, JWT, GUID, Base64) explained on hover.
+import './connectionStrings';
+import './cron';
+import './formats';
+import './translations';
+import './values';
 import { applySaveRules, formatBeforeSave } from './formatting';
 // Whitespace, indentation and `.editorconfig` (issue #63).
 import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';

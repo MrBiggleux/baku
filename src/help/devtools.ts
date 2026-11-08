@@ -9,7 +9,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Une boîte à outils locale : JSON, XML, comparaison, hachage, GUID, couleurs, encodages, JWT, horodatages, expressions régulières.',
   keywords:
-    'outils boîte à outils devtoys json xml formater valider minifier xpath comparer diff hachage hash md5 sha256 crc checksum hmac guid uuid couleur color picker pipette contraste wcag base64 url html jwt jeton timestamp unix ticks regex expression régulière casse camelcase hexadécimal binaire appsettings configuration clé section chaîne de connexion nuget npm paquet version mise à jour vulnérabilité dépréciée',
+    'outils boîte à outils devtoys json xml formater valider minifier xpath comparer diff hachage hash md5 sha256 crc checksum hmac guid uuid couleur color picker pipette contraste wcag base64 url html jwt jeton timestamp unix ticks regex expression régulière casse camelcase hexadécimal binaire appsettings configuration clé section chaîne de connexion nuget npm paquet version mise à jour vulnérabilité dépréciée chaîne de connexion connectionstring sql server postgresql mysql sqlite oracle cron planification hangfire quartz timertrigger format date nombre tostring pipe angular traduction translate i18n ngx-translate timestamp ticks jwt base64',
   blocks: [
     {
       type: 'p',
@@ -75,6 +75,17 @@ export const fr: HelpTopicContent = {
         '**Complétion** : le nom d’un paquet (recherche dans les sources) et ses versions, de la plus récente à la plus ancienne.',
       ],
     },
+    { type: 'h', text: 'Chaînes de connexion, cron, formats et traductions' },
+    {
+      type: 'list',
+      items: [
+        '**Chaînes de connexion** (C#, appsettings, web.config) : le survol explique chaque clé pour le fournisseur (SQL Server, PostgreSQL, MySQL, SQLite, Oracle), connu par l’appel (`UseNpgsql`, `new SqlConnection`…) ou deviné d’après les clés ; mot de passe masqué. Une clé que le fournisseur refuse ou une valeur illisible est soulignée, un mot de passe en clair signalé. Après `;` ou `=`, la complétion propose les clés et leurs valeurs.',
+        '**Expressions cron** (Azure Functions `[TimerTrigger]`, Hangfire, Quartz, Cronos, NestJS, GitHub Actions, Kubernetes) : le survol dit en clair quand elles se déclenchent, champ par champ, avec les cinq prochaines exécutions (en UTC quand le planificateur travaille en UTC). Une erreur est soulignée dans son champ.',
+        '**Formats de date et de nombre** : `ToString("…")`, `ParseExact`, les trous `{x:N2}` des chaînes interpolées et composites (`string.Format`, journaux), les pipes `date`, `number`, `currency` et `percent` d’Angular. Le survol montre le résultat dans la langue de Baku et explique chaque spécificateur ; `mm` écrit pour le mois, `YYYY` ou `hh` sans AM/PM sont soulignés ; la complétion propose les formats courants avec leur aperçu.',
+        '**Clés de traduction** (ngx-translate, Transloco, angular-translate) : `\'CLÉ\' | translate`, `translate="…"`, `translate.instant(…)`, `$translate(…)` sont complétées segment par segment depuis les fichiers `<langue>.json` du projet (`assets/i18n`…). Le survol montre le texte dans chaque langue, **Aller à la définition** ouvre la clé ; une clé absente est signalée, comme une traduction manquante dans une langue.',
+        '**Valeurs** : survolez un horodatage Unix ou des ticks .NET (sa date), un JWT (ses claims et son expiration), un GUID (sa version, la date d’un v7), une chaîne Base64 (son texte) ou un littéral `0x…` (ses autres bases).',
+      ],
+    },
     { type: 'h', text: 'Depuis l’éditeur et l’explorateur' },
     {
       type: 'list',
@@ -93,7 +104,7 @@ export const en: HelpTopicContent = {
   summary:
     'A local toolbox: JSON, XML, compare, hash, GUID, colours, encodings, JWT, timestamps, regular expressions.',
   keywords:
-    'tools toolbox devtoys json xml format validate minify xpath compare diff hash md5 sha256 crc checksum hmac guid uuid colour color picker eyedropper contrast wcag base64 url html jwt token timestamp unix ticks regex regular expression case camelcase hexadecimal binary appsettings configuration key section connection string nuget npm package version update vulnerability deprecated',
+    'tools toolbox devtoys json xml format validate minify xpath compare diff hash md5 sha256 crc checksum hmac guid uuid colour color picker eyedropper contrast wcag base64 url html jwt token timestamp unix ticks regex regular expression case camelcase hexadecimal binary appsettings configuration key section connection string nuget npm package version update vulnerability deprecated connection string sql server postgresql mysql sqlite oracle cron schedule hangfire quartz timertrigger format date number tostring pipe angular translation translate i18n ngx-translate timestamp ticks jwt base64',
   blocks: [
     {
       type: 'p',
@@ -159,6 +170,17 @@ export const en: HelpTopicContent = {
         '**Completion**: a package’s name (searched in the sources) and its versions, newest first.',
       ],
     },
+    { type: 'h', text: 'Connection strings, cron, formats and translations' },
+    {
+      type: 'list',
+      items: [
+        '**Connection strings** (C#, appsettings, web.config): the hover explains each key for the provider (SQL Server, PostgreSQL, MySQL, SQLite, Oracle), known from the call (`UseNpgsql`, `new SqlConnection`…) or guessed from the keys; password masked. A key the provider refuses or an unreadable value is underlined, a password in clear text reported. After `;` or `=`, completion offers the keys and their values.',
+        '**Cron expressions** (Azure Functions `[TimerTrigger]`, Hangfire, Quartz, Cronos, NestJS, GitHub Actions, Kubernetes): the hover says in plain words when they fire, field by field, with the next five runs (in UTC when the scheduler works in UTC). A fault is underlined in its field.',
+        '**Date and number formats**: `ToString("…")`, `ParseExact`, the `{x:N2}` holes of interpolated and composite strings (`string.Format`, logs), Angular’s `date`, `number`, `currency` and `percent` pipes. The hover shows the result in Baku’s language and explains each specifier; `mm` written for the month, `YYYY` or `hh` without AM/PM are underlined; completion offers the usual formats with their preview.',
+        '**Translation keys** (ngx-translate, Transloco, angular-translate): `\'KEY\' | translate`, `translate="…"`, `translate.instant(…)`, `$translate(…)` are completed segment by segment from the project’s `<language>.json` files (`assets/i18n`…). The hover shows the text in each language, **Go to definition** opens the key; a missing key is reported, as is a translation missing in one language.',
+        '**Values**: hover a Unix timestamp or .NET ticks (its date), a JWT (its claims and expiry), a GUID (its version, the date of a v7), a Base64 string (its text) or a `0x…` literal (its other bases).',
+      ],
+    },
     { type: 'h', text: 'From the editor and the explorer' },
     {
       type: 'list',
@@ -177,7 +199,7 @@ export const sr: HelpTopicContent = {
   summary:
     'Lokalna kutija s alatima: JSON, XML, poređenje, heš, GUID, boje, kodiranja, JWT, vremenske oznake, regularni izrazi.',
   keywords:
-    'alati kutija devtoys json xml formatiraj proveri sažmi xpath uporedi diff heš hash md5 sha256 crc kontrolni zbir hmac guid uuid boja pipeta kontrast wcag base64 url html jwt token timestamp unix tikovi regex regularni izraz slova camelcase heksadecimalni binarni appsettings konfiguracija ključ sekcija niska za povezivanje nuget npm paket verzija ažuriranje ranjivost zastarela',
+    'alati kutija devtoys json xml formatiraj proveri sažmi xpath uporedi diff heš hash md5 sha256 crc kontrolni zbir hmac guid uuid boja pipeta kontrast wcag base64 url html jwt token timestamp unix tikovi regex regularni izraz slova camelcase heksadecimalni binarni appsettings konfiguracija ključ sekcija niska za povezivanje nuget npm paket verzija ažuriranje ranjivost zastarela niska za povezivanje connection string sql server postgresql mysql sqlite oracle cron raspored hangfire quartz timertrigger format datum broj tostring cev angular prevod translate i18n ngx-translate timestamp tikovi jwt base64',
   blocks: [
     {
       type: 'p',
@@ -241,6 +263,17 @@ export const sr: HelpTopicContent = {
         '**Lebdenje**: poslednja stabilna i probna verzija, verzija koju bira npm opseg, ranjivosti sa vezom ka svakom upozorenju, razlog zastarevanja i paket zamene, veza **Ažuriraj**.',
         '**Brze radnje** (sijalica): ažuriraj paket ili sve pakete datoteke.',
         '**Dopunjavanje**: ime paketa (pretraga u izvorima) i njegove verzije, od najnovije.',
+      ],
+    },
+    { type: 'h', text: 'Niske za povezivanje, cron, formati i prevodi' },
+    {
+      type: 'list',
+      items: [
+        '**Niske za povezivanje** (C#, appsettings, web.config): lebdenje objašnjava svaki ključ za dobavljača (SQL Server, PostgreSQL, MySQL, SQLite, Oracle), poznatog iz poziva (`UseNpgsql`, `new SqlConnection`…) ili zaključenog iz ključeva; lozinka je skrivena. Ključ koji dobavljač odbija ili nečitljiva vrednost su podvučeni, lozinka u čistom tekstu označena. Posle `;` ili `=`, dopunjavanje nudi ključeve i njihove vrednosti.',
+        '**Cron izrazi** (Azure Functions `[TimerTrigger]`, Hangfire, Quartz, Cronos, NestJS, GitHub Actions, Kubernetes): lebdenje jasnim rečima kaže kada se pokreću, polje po polje, sa narednih pet pokretanja (u UTC kada planer radi u UTC). Greška je podvučena u svom polju.',
+        '**Formati datuma i brojeva**: `ToString("…")`, `ParseExact`, rupe `{x:N2}` interpoliranih i složenih niski (`string.Format`, logovi), Angular cevi `date`, `number`, `currency` i `percent`. Lebdenje prikazuje rezultat na jeziku Bakua i objašnjava svaki specifikator; `mm` napisano za mesec, `YYYY` ili `hh` bez AM/PM su podvučeni; dopunjavanje nudi uobičajene formate sa pregledom.',
+        '**Ključevi prevoda** (ngx-translate, Transloco, angular-translate): `\'KLJUČ\' | translate`, `translate="…"`, `translate.instant(…)`, `$translate(…)` se dopunjuju segment po segment iz datoteka `<jezik>.json` projekta (`assets/i18n`…). Lebdenje prikazuje tekst na svakom jeziku, **Idi na definiciju** otvara ključ; ključ koji nedostaje je označen, kao i prevod koji nedostaje na nekom jeziku.',
+        '**Vrednosti**: lebdite iznad Unix vremenske oznake ili .NET tikova (datum), JWT-a (tvrdnje i istek), GUID-a (verzija, datum v7), Base64 niske (tekst) ili literala `0x…` (druge osnove).',
       ],
     },
     { type: 'h', text: 'Iz editora i istraživača' },

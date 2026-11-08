@@ -178,7 +178,7 @@ const JS_KEYWORDS_BEFORE_REGEX = new Set([
 ]);
 
 /** String, template and regex literals of TypeScript / JavaScript. */
-function scriptLiterals(text: string): Literal[] {
+export function scriptLiterals(text: string): Literal[] {
   const out: Literal[] = [];
   let i = 0;
   while (i < text.length) {
@@ -349,7 +349,10 @@ export function enclosingCall(text: string, at: number): { name: string; open: n
     else if (c === '(' || c === '[') {
       if (depth === 0) {
         if (c === '[') return null;
-        const name = /([\w$.]+)\s*$/.exec(text.slice(Math.max(0, k - 120), k))?.[1];
+        // A generic call keeps its name: `AddOrUpdate<Job>(…)`.
+        const name = /([\w$.]+)(?:\s*<[^<>()]*(?:<[^<>()]*>[^<>()]*)*>)?\s*$/.exec(
+          text.slice(Math.max(0, k - 120), k),
+        )?.[1];
         return name ? { name, open: k } : null;
       }
       depth--;

@@ -2243,6 +2243,28 @@ Help topic `migrate`. Nothing is written in the other IDE's files; Baku keeps it
   the session, 800 ms after the last edit; hints at the end of the line (`pkg-hint*` classes),
   markers (owner `baku-packages`), hover, quick fixes ("Update to…", every package of the file),
   completion of names and versions.
+- **Typing aids** (`lib/assist/`, `editor/assistShared.ts` and one editor module each): pure
+  logic tested apart, the editor modules only find the strings (`codeStrings`: C#, script and
+  JSON literals decoded with their offset map, `plainString` for YAML values and attributes) and
+  turn the answers into hovers, markers and completions.
+  - `connection.ts` / `editor/connectionStrings.ts`: ADO.NET connection strings in C# literals,
+    JSON values and web.config `connectionString`; the provider from the call (`UseNpgsql`,
+    `new SqlConnection`), `providerName` or the keys; keys checked against each provider's list
+    (owner `baku-connection-strings`, clear passwords reported).
+  - `cron.ts` / `editor/cron.ts`: 5-field, 6-field (seconds first: NCRONTAB, Cronos) and Quartz
+    expressions; described as data (`describeCron`) that the editor turns into phrases; next runs
+    computed day by day over five years, in UTC for the schedulers that work in UTC.
+  - `formats.ts` / `editor/formats.ts`: .NET date and numeric formats (standard and custom,
+    sections, digit placement) and Angular pipes previewed in the UI's culture (names and
+    separators from Intl, .NET's patterns for fr-FR, en-GB, en-US, sr-Latn-RS); the slips
+    (`mm` for the month, `YYYY`, `hh` without AM/PM) as markers (owner `baku-formats`).
+  - `translations.ts` / `editor/translations.ts`: ngx-translate, Transloco and angular-translate
+    keys in templates and scripts, the `<lang>.json` files of the usual folders of the project
+    (nearest package.json), cached until the file watcher reports a change.
+  - `values.ts` / `editor/values.ts`: hover of timestamps, ticks, JWT, GUID, Base64 and `0x…`
+    literals in any document, decoded with the toolbox (`lib/devtools`).
+    Monaco hides completion items of kind `Text` (Baku sets `suggest.showWords: false`): the aids
+    use other kinds.
 
 ## AI chat panel (issue #58)
 
