@@ -39,10 +39,12 @@ type DetailTab = 'timeline' | 'sql' | 'http' | 'exceptions' | 'logs';
 
 const LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'critical'] as const;
 
-export function RequestsView() {
+/** `canRun`: the tab has a startup project to run traced. */
+export function RequestsView({ canRun }: { canRun: boolean }) {
   const t = useT();
   const requests = useProfiler((s) => s.requests);
   const selected = useProfiler((s) => s.selectedRequest);
+  const pid = useProfiler((s) => s.pid);
   const [filter, setFilter] = useState('');
   const list = useMemo(
     () => filterRequests(requests?.list ?? [], filter).reverse(),
@@ -60,7 +62,23 @@ export function RequestsView() {
   const store = useProfiler.getState();
   const current = list.find((r) => r.seq === selected) ?? null;
 
-  if (!requests) return <Spinner size={16} />;
+  if (!requests)
+    return pid !== null ? (
+      <Spinner size={16} />
+    ) : (
+      <Empty icon={<Globe size={28} />} title={t('profiler.requests.traceTitle')}>
+        <p className="faint">{t('profiler.requests.traceHint')}</p>
+        {canRun && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void store.traceRun(useWorkspace.getState().activeId)}
+          >
+            <Play size={14} aria-hidden /> {t('profiler.requests.traceRun')}
+          </button>
+        )}
+      </Empty>
+    );
   if (requests.error != null && !requests.list.length)
     return (
       <p className="profiler-error" role="alert">
@@ -89,6 +107,11 @@ export function RequestsView() {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
+        {requests.source === 'traced' && requests.name && (
+          <span className="req-badge">
+            {t('profiler.requests.traced', { name: requests.name })}
+          </span>
+        )}
         <span className={`requests-live${requests.paused ? ' paused' : ''}`} role="status">
           {requests.paused
             ? t('profiler.requests.paused')

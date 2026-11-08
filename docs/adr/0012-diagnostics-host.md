@@ -163,8 +163,36 @@ application: one EventPipe session of the diagnostics host (`Requests.cs`, `requ
   `request`). End to end: `tests/requests.rs` (real host, real application).
 - **Limits**: SQL parameter values are not given (EF Core: `EnableSensitiveDataLogging` only);
   ASP.NET Core only (.NET Core 3.0+, the activities need .NET 5+); requests running when the
-  session starts may be missed. **.NET Framework** has no EventPipe: its requests need a CLR
-  profiler loaded at the process start (`COR_PROFILER`), as Prefix does; studied separately.
+  session starts may be missed. **.NET Framework** has no EventPipe: see below.
+
+## Requests of .NET Framework applications (2026-11-08)
+
+A .NET Framework process has no EventPipe; Prefix traces it with a CLR profiler loaded at the
+process start (`COR_PROFILER`), which rewrites the IL of ASP.NET and ADO.NET. Writing one is out
+of reach; **OpenTelemetry .NET Automatic Instrumentation** (Apache-2.0, v1.19.1) is such a
+profiler, maintained, and exports OTLP, which Baku already receives.
+
+- **Traced run** (Requests view, no process chosen): the startup project runs as "Run without
+  debugging" does, IIS Express included, with the instrumentation's environment
+  (`baku_core::otel_requests::instrumentation_env`, as its `instrument.sh`: `COR_*` and
+  `CORECLR_*` profilers, the startup hook, the OTLP endpoint, a short export delay,
+  `OTEL_DOTNET_AUTO_SQLCLIENT_NETFX_ILREWRITE_ENABLED` for the text of plain SqlClient commands
+  on the .NET Framework). The instrumentation is a tool of `tools.json` (pinned, SHA-256 of the
+  release's checksums), downloaded on the first traced run; nothing is installed machine-wide.
+- **Reception**: `Ingest::trace_port`, the user's OTLP reception when it listens, else Baku's
+  own on a free loopback port. The kit writes spans and logs as JSON lines of `otel-<service>`;
+  `otel_requests::Requests` assembles them: a `server` span is a request, the spans below it
+  its SQL (the outermost database span of nested ones: EF Core's holds the ADO.NET one) and
+  outgoing calls, recorded exceptions and the logs of those spans. Same shape as the host's
+  requests, so the view is the same (commands `traced_*`).
+- **Providers**: the instrumentation's `ADONET` rewrites `DbCommand` itself: any ADO.NET
+  provider is traced (SQL Server, Oracle, PostgreSQL, MySQL, SQLite), with EF 6, EF Core or
+  plain ADO.NET. Checked end to end on Linux with .NET 8 (`tests/otel_requests.rs`: EF Core's
+  commands counted once, a plain SQLite command as ADO.NET). The .NET Framework's own profiler
+  path (`COR_*`, IIS Express) needs Windows, to be checked there.
+- **Limits**: exceptions caught by the code are not seen (only those recorded on spans), nor
+  `ILogger` logs on the .NET Framework (log4net and NLog are); full IIS would need machine-wide
+  settings (not done); an application already running cannot be traced.
 
 ## Licences
 

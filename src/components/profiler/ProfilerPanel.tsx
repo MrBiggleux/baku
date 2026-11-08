@@ -68,6 +68,7 @@ export default function ProfilerPanel(_: PanelProps) {
   const view = useProfiler((s) => s.view);
   const processes = useProfiler((s) => s.processes);
   const unsupported = useProfiler((s) => s.unsupported);
+  const traced = useProfiler((s) => s.requests?.source === 'traced');
   const loading = useProfiler((s) => s.loading);
   const error = useProfiler((s) => s.error);
   const pid = useProfiler((s) => s.pid);
@@ -204,6 +205,9 @@ export default function ProfilerPanel(_: PanelProps) {
         // A JavaScript session to profile (js-debug), or its profile: the CPU view, without a
         // .NET process chosen.
         <CpuView />
+      ) : view === 'requests' && (pid === null || traced) ? (
+        // Without a process: a run traced by OpenTelemetry (.NET Framework), or its requests.
+        <RequestsView canRun={canRun} />
       ) : processes !== null && !processes.length ? (
         <Empty icon={<Activity size={28} />} title={t('profiler.noProcess')}>
           <p className="faint">{t('profiler.noProcessHint')}</p>
@@ -220,7 +224,7 @@ export default function ProfilerPanel(_: PanelProps) {
       ) : view === 'cpu' ? (
         <CpuView />
       ) : view === 'requests' ? (
-        <RequestsView />
+        <RequestsView canRun={canRun} />
       ) : (
         <MemoryView />
       )}

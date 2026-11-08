@@ -36,6 +36,10 @@ export const fr: HelpTopicContent = {
         'Les valeurs des paramètres SQL n’apparaissent pas (EF Core ne les donne qu’avec `EnableSensitiveDataLogging`). Les requêtes en cours au moment où le suivi démarre peuvent manquer.',
       ],
     },
+    {
+      type: 'p',
+      text: '**.NET Framework** (IIS Express compris) : sans processus choisi, **Lancer avec suivi des requêtes** lance le projet de démarrage avec l’instrumentation automatique d’OpenTelemetry (licence Apache 2.0, environ 20 Mo téléchargés au premier usage, jamais installée sur la machine), comme Prefix lance l’application avec son profileur. Son SQL vient de n’importe quel fournisseur ADO.NET : SQL Server, Oracle, PostgreSQL, MySQL, SQLite, EF 6 ou non. Les exceptions interceptées par le code n’y apparaissent pas (seules celles enregistrées), ni les logs `ILogger` (log4net et NLog oui). Le suivi d’une application déjà lancée n’est pas possible : le profileur du CLR se charge au démarrage.',
+    },
     { type: 'h', text: 'Analyse par l’IA' },
     {
       type: 'p',
@@ -81,6 +85,10 @@ export const en: HelpTopicContent = {
         'SQL parameter values are not shown (EF Core gives them only with `EnableSensitiveDataLogging`). Requests running when tracing starts may be missing.',
       ],
     },
+    {
+      type: 'p',
+      text: '**.NET Framework** (IIS Express included): with no process chosen, **Run with request tracing** starts the startup project with OpenTelemetry’s automatic instrumentation (Apache 2.0 licence, about 20 MB downloaded on first use, never installed on the machine), as Prefix starts the application with its profiler. Its SQL comes from any ADO.NET provider: SQL Server, Oracle, PostgreSQL, MySQL, SQLite, EF 6 or not. Exceptions the code catches do not show (only recorded ones), nor `ILogger` logs (log4net and NLog do). An application already running cannot be traced: the CLR profiler loads at start-up.',
+    },
     { type: 'h', text: 'AI analysis' },
     {
       type: 'p',
@@ -125,6 +133,10 @@ export const sr: HelpTopicContent = {
         '**Analiziraj pomoću AI** šalje zahtev (SQL, pozive, izuzetke, upozorenja) asistentu, koji traži kod krajnje tačke i predlaže ispravke.',
         'Vrednosti SQL parametara se ne prikazuju (EF Core ih daje samo uz `EnableSensitiveDataLogging`). Zahtevi u toku kada praćenje počne mogu nedostajati.',
       ],
+    },
+    {
+      type: 'p',
+      text: '**.NET Framework** (uključujući IIS Express): bez izabranog procesa, **Pokreni sa praćenjem zahteva** pokreće početni projekat sa automatskom OpenTelemetry instrumentacijom (licenca Apache 2.0, oko 20 MB preuzeto pri prvoj upotrebi, nikada instalirano na računar), kao što Prefix pokreće aplikaciju sa svojim profilerom. Njen SQL dolazi od bilo kog ADO.NET dobavljača: SQL Server, Oracle, PostgreSQL, MySQL, SQLite, sa EF 6 ili bez. Izuzeci koje kod uhvati se ne prikazuju (samo zabeleženi), niti `ILogger` logovi (log4net i NLog da). Već pokrenuta aplikacija ne može da se prati: CLR profiler se učitava pri pokretanju.',
     },
     { type: 'h', text: 'Analiza veštačkom inteligencijom' },
     {

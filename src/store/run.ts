@@ -49,10 +49,18 @@ export interface RunEntry {
 
 const NO_RUNS: readonly RunEntry[] = [];
 
+export interface RunOptions {
+  traceEnv?: (name: string) => Promise<Record<string, string>>;
+}
+
 interface RunState {
   tabs: Record<string, readonly RunEntry[]>;
-  /** Runs what F5 would debug, without the debugger. */
-  run(tabId: string): Promise<void>;
+  /**
+   * Runs what F5 would debug, without the debugger. `traceEnv`: the startup project is traced
+   * (the profiler's requests, ADR 0012): called with its name, it gives the variables added to
+   * its environment (IIS Express included).
+   */
+  run(tabId: string, options?: RunOptions): Promise<void>;
   /** Stops every program the tab runs (and a build started for them). */
   stop(tabId: string): void;
 }
@@ -135,7 +143,13 @@ export const useRun = create<RunState>()((set, get) => {
   }
 
   /** A legacy ASP.NET project served by IIS Express at its `IISUrl`, the browser opened on it. */
-  async function runIisExpress(tabId: string, workspace: Workspace, project: string, name: string) {
+  async function runIisExpress(
+    tabId: string,
+    workspace: Workspace,
+    project: string,
+    name: string,
+    env?: Record<string, string>,
+  ) {
     const [text, tools] = await Promise.all([
       backend
         .readFile(workspace.root, project)
@@ -150,7 +164,8 @@ export const useRun = create<RunState>()((set, get) => {
     }
     const url = iisUrlOf(text) ?? 'http://localhost:8080/';
     const folder = joinPath(workspace.root, project).replace(/[\\/][^\\/]*$/, '');
-    const key = await start(tabId, name, iisExpressSpec(executable, folder, url));
+    const spec = iisExpressSpec(executable, folder, url);
+    const key = await start(tabId, name, env ? { ...spec, env: { ...spec.env, ...env } } : spec);
     openWhenServing(tabId, key, url);
   }
 
@@ -180,7 +195,7 @@ export const useRun = create<RunState>()((set, get) => {
   return {
     tabs: {},
 
-    async run(tabId) {
+    async run(tabId, options = {}) {
       const workspace = tabOf(tabId)?.workspace;
       if (!workspace) return;
       const choice = useDebug.getState().choices[workspace.path];
@@ -203,7 +218,9 @@ export const useRun = create<RunState>()((set, get) => {
           const built = await build(tabId, building, [{ path: project.path }]);
           if (!alive(tabId, building)) return;
           drop(tabId, building);
-          if (built) await runIisExpress(tabId, workspace, project.path, project.name);
+          if (!built) return;
+          const env = await options.traceEnv?.(project.name);
+          await runIisExpress(tabId, workspace, project.path, project.name, env);
           return;
         }
         if (blocker) {
@@ -217,7 +234,16 @@ export const useRun = create<RunState>()((set, get) => {
         drop(tabId, building);
         if (!built) return;
         try {
-          await runDotnet(tabId, workspace, project.path, project.name, choice?.profile, framework);
+          const env = await options.traceEnv?.(project.name);
+          await runDotnet(
+            tabId,
+            workspace,
+            project.path,
+            project.name,
+            choice?.profile,
+            framework,
+            env ? { env } : {},
+          );
         } catch (error) {
           notify.error(t('debug.run.failed'), error);
         }

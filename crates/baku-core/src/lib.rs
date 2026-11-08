@@ -46,6 +46,7 @@ pub mod native;
 pub mod nesting;
 pub mod node;
 pub mod npm;
+pub mod otel_requests;
 // Plugins: manifests, permissions, registry, native sides, services (ADR 0010, issue #53).
 pub mod plugins;
 pub mod prerequisites;

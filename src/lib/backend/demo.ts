@@ -407,6 +407,11 @@ export const demoBackend: Backend = {
   diagRequestsStart: (pid) => import('./demoRequests').then((m) => m.start(pid)),
   diagRequestsRead: (id, since) => import('./demoRequests').then((m) => m.read(id, since)),
   diagRequestsStop: (id) => import('./demoRequests').then((m) => m.stop(id)),
+  // The demo traces nothing for real: the same simulated requests, as if exported.
+  tracedEnv: async () => ({}),
+  tracedStart: () => import('./demoRequests').then((m) => m.start(0)),
+  tracedRead: (id, since) => import('./demoRequests').then((m) => m.read(id, since)),
+  tracedStop: (id) => import('./demoRequests').then((m) => m.stop(id)),
   diagUnsupported: (supported) => import('./demoDiagnostics').then((m) => m.unsupported(supported)),
   diagCountersStart: (pid, meters) =>
     import('./demoDiagnostics').then((m) => m.countersStart(pid, meters)),

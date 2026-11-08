@@ -24,7 +24,7 @@ import type {
 import { appendRequests, requestSummary } from '../lib/requests';
 import { useLayout } from './layout';
 import { useRun } from './run';
-import { notify } from './toasts';
+import { notify, useToasts } from './toasts';
 
 export type ProfilerView = 'counters' | 'cpu' | 'memory' | 'requests';
 const MAX_SNAPSHOTS = 10;
@@ -76,10 +76,24 @@ interface ProfilerState {
    * The requests of the process followed (ASP.NET Core), traced since the view was opened;
    * `paused`: the list stays as it is (the host keeps tracing, it catches up on resume).
    */
-  requests: { id: string; list: TracedRequest[]; error: unknown; paused: boolean } | null;
+  requests: {
+    id: string;
+    /** `eventpipe`: the process followed; `traced`: a run under OpenTelemetry (.NET Framework). */
+    source: 'eventpipe' | 'traced';
+    /** The program of a traced run. */
+    name?: string;
+    list: TracedRequest[];
+    error: unknown;
+    paused: boolean;
+  } | null;
   /** `seq` of the request shown. */
   selectedRequest: number | null;
   startRequests(): Promise<void>;
+  /**
+   * Runs the startup project traced by OpenTelemetry's automatic instrumentation (the way to
+   * see the requests of a .NET Framework application, IIS Express included), and follows them.
+   */
+  traceRun(tabId: string): Promise<void>;
   pauseRequests(paused: boolean): void;
   clearRequests(): void;
   selectRequest(seq: number | null): void;
@@ -104,6 +118,48 @@ let cpuTimer: ReturnType<typeof setInterval> | null = null;
 let requestsTimer: ReturnType<typeof setInterval> | null = null;
 /** `seq` of the last request read (the list may have been cleared since). */
 let requestsSince = 0;
+
+/** Polls a requests session every second (the process followed, or a traced run). */
+function followRequests(id: string, source: 'eventpipe' | 'traced', name?: string) {
+  const get = useProfiler.getState;
+  const set = useProfiler.setState;
+  const stopping = get().requests;
+  if (stopping?.id && stopping.id !== id) stopRequests(stopping);
+  requestsTimer = clear(requestsTimer);
+  requestsSince = 0;
+  useProfiler.setState({
+    requests: { id, source, name, list: [], error: null, paused: false },
+    selectedRequest: null,
+  });
+  const read = source === 'traced' ? backend.tracedRead : backend.diagRequestsRead;
+  const poll = async () => {
+    const current = get().requests;
+    if (!current || current.id !== id || current.paused) return;
+    try {
+      const answer = await read(id, requestsSince);
+      const now = get().requests;
+      if (!now || now.id !== id) return;
+      requestsSince = answer.requests.at(-1)?.seq ?? requestsSince;
+      const list = appendRequests(now.list, answer.requests);
+      if (list !== now.list || answer.error)
+        set({ requests: { ...now, list, error: answer.error } });
+      if (answer.ended || answer.error) requestsTimer = clear(requestsTimer);
+    } catch (error) {
+      requestsTimer = clear(requestsTimer);
+      const now = get().requests;
+      if (now?.id === id) set({ requests: { ...now, error } });
+    }
+  };
+  void poll();
+  requestsTimer = setInterval(() => void poll(), 1000);
+}
+
+/** Ends a requests session on its side. */
+function stopRequests(requests: { id: string; source: 'eventpipe' | 'traced' }) {
+  if (!requests.id) return;
+  const stop = requests.source === 'traced' ? backend.tracedStop : backend.diagRequestsStop;
+  void stop(requests.id).catch(() => {});
+}
 
 const clear = (timer: ReturnType<typeof setInterval> | null) => {
   if (timer) clearInterval(timer);
@@ -173,38 +229,39 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   async startRequests() {
     const pid = get().pid;
     if (pid === null) return;
-    requestsTimer = clear(requestsTimer);
-    requestsSince = 0;
     try {
       const { id } = await backend.diagRequestsStart(pid);
       if (get().pid !== pid) {
         void backend.diagRequestsStop(id).catch(() => {});
         return;
       }
-      set({ requests: { id, list: [], error: null, paused: false }, selectedRequest: null });
-      const poll = async () => {
-        const current = get().requests;
-        if (!current || current.id !== id || current.paused) return;
-        try {
-          const read = await backend.diagRequestsRead(id, requestsSince);
-          const now = get().requests;
-          if (!now || now.id !== id) return;
-          requestsSince = read.requests.at(-1)?.seq ?? requestsSince;
-          const list = appendRequests(now.list, read.requests);
-          if (list !== now.list || read.error)
-            set({ requests: { ...now, list, error: read.error } });
-          if (read.ended || read.error) requestsTimer = clear(requestsTimer);
-        } catch (error) {
-          requestsTimer = clear(requestsTimer);
-          const now = get().requests;
-          if (now?.id === id) set({ requests: { ...now, error } });
-        }
-      };
-      void poll();
-      requestsTimer = setInterval(() => void poll(), 1000);
+      followRequests(id, 'eventpipe');
     } catch (error) {
-      set({ requests: { id: '', list: [], error, paused: false } });
+      set({ requests: { id: '', source: 'eventpipe', list: [], error, paused: false } });
     }
+  },
+  async traceRun(tabId) {
+    await get().select(null);
+    set({ view: 'requests' });
+    const progress = notify.info(t('profiler.requests.preparing'));
+    await useRun.getState().run(tabId, {
+      async traceEnv(name) {
+        try {
+          const env = await backend.tracedEnv(name);
+          const { id } = await backend.tracedStart(name);
+          followRequests(id, 'traced', name);
+          return env;
+        } catch (error) {
+          notify.error(t('profiler.requests.traceFailed'), error);
+          return {};
+        } finally {
+          useToasts.getState().dismiss(progress);
+        }
+      },
+    });
+    useToasts.getState().dismiss(progress);
+    // The run shows its output: the requests come back to the front once it started.
+    if (get().requests?.source === 'traced') useLayout.getState().show('profiler');
   },
   pauseRequests(paused) {
     const current = get().requests;
@@ -252,7 +309,7 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
     gpuTimer = clear(gpuTimer);
     requestsTimer = clear(requestsTimer);
     if (counters) void backend.diagCountersStop(counters.id).catch(() => {});
-    if (requests?.id) void backend.diagRequestsStop(requests.id).catch(() => {});
+    if (requests) stopRequests(requests);
     if (cpu) await get().stopCpu();
     set({
       pid,

@@ -19,6 +19,14 @@ export const profiler: Messages['profiler'] = {
   noProcess: 'No .NET process running',
   noProcessHint: 'Start your application (F5 or run without debugging), then refresh the list.',
   requests: {
+    preparing:
+      'Preparing request tracing (OpenTelemetry instrumentation, about 20 MB on first use)…',
+    traceFailed: 'Request tracing could not be prepared: the program runs without it.',
+    traceTitle: 'Trace the requests of the startup project',
+    traceHint:
+      'Choose an ASP.NET Core process to follow it directly. For a .NET Framework application (IIS Express included), Baku starts it with OpenTelemetry’s automatic instrumentation: SQL of any ADO.NET provider (SQL Server, Oracle, PostgreSQL, SQLite…), HTTP calls, recorded exceptions and logs.',
+    traceRun: 'Run with request tracing',
+    traced: 'Traced run: {name}',
     filter: 'Filter (method, path, status)',
     live: '{count} requests, live',
     paused: 'Paused: the list stays as it is',
@@ -69,7 +77,7 @@ export const profiler: Messages['profiler'] = {
     },
     explain: {
       netfx:
-        '.NET Framework process: it has no EventPipe, and sampling it would need ETW with administrator rights (outside the profiler’s scope).',
+        '.NET Framework process: it has no EventPipe, and sampling it would need ETW with administrator rights (outside the profiler’s scope). Its requests can be traced though: Requests view › Run with request tracing.',
       'other-user':
         'Started by another user: its diagnostics port does not open to Baku. Start it with your account.',
       'diagnostics-disabled':

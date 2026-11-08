@@ -470,6 +470,15 @@ export interface Backend {
   /** The requests finished since `since` (their `seq`). */
   diagRequestsRead(id: string, since: number): Promise<RequestsRead>;
   diagRequestsStop(id: string): Promise<void>;
+  /**
+   * The environment of a run traced by OpenTelemetry's automatic instrumentation as `service`
+   * (.NET Framework applications, ADR 0012): the instrumentation downloaded on first use.
+   */
+  tracedEnv(service: string): Promise<Record<string, string>>;
+  /** Follows the requests a traced run exports as `service`. */
+  tracedStart(service: string): Promise<{ id: string }>;
+  tracedRead(id: string, since: number): Promise<RequestsRead>;
+  tracedStop(id: string): Promise<void>;
   /** The .NET processes not in `supported` (the profilable ones), each with why it is not. */
   diagUnsupported(supported: number[]): Promise<DiagUnsupported[]>;
   /** Counters of a process: `System.Runtime`, and the `System.Diagnostics.Metrics` meters named. */

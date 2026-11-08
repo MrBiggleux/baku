@@ -335,6 +335,10 @@ export const tauriBackend: Backend = {
   diagRequestsStart: (pid) => invoke<{ id: string }>('diagnostics_requests_start', { pid }),
   diagRequestsRead: (id, since) => invoke<RequestsRead>('diagnostics_requests_read', { id, since }),
   diagRequestsStop: (id) => invoke<void>('diagnostics_requests_stop', { id }),
+  tracedEnv: (service) => invoke<Record<string, string>>('traced_env', { service }),
+  tracedStart: (service) => invoke<{ id: string }>('traced_start', { service }),
+  tracedRead: (id, since) => invoke<RequestsRead>('traced_read', { id, since }),
+  tracedStop: (id) => invoke<void>('traced_stop', { id }),
   diagUnsupported: (supported) =>
     invoke<DiagUnsupported[]>('diagnostics_unsupported', { supported }),
   diagCountersStart: (pid, meters) =>

@@ -18,6 +18,14 @@ export const profiler = {
   noProcessHint:
     'Lancez votre application (F5 ou exécution sans débogage), puis actualisez la liste.',
   requests: {
+    preparing:
+      'Préparation du suivi des requêtes (instrumentation OpenTelemetry, environ 20 Mo au premier usage)…',
+    traceFailed: 'Le suivi des requêtes n’a pas pu être préparé : le programme est lancé sans.',
+    traceTitle: 'Suivre les requêtes du projet de démarrage',
+    traceHint:
+      'Choisissez un processus ASP.NET Core pour le suivre directement. Pour une application .NET Framework (IIS Express compris), Baku la lance avec l’instrumentation automatique d’OpenTelemetry : SQL de tout fournisseur ADO.NET (SQL Server, Oracle, PostgreSQL, SQLite…), appels HTTP, exceptions enregistrées et logs.',
+    traceRun: 'Lancer avec suivi des requêtes',
+    traced: 'Lancement suivi : {name}',
     filter: 'Filtrer (méthode, chemin, statut)',
     live: '{count} requêtes, en direct',
     paused: 'En pause : la liste ne bouge plus',
@@ -69,7 +77,7 @@ export const profiler = {
     },
     explain: {
       netfx:
-        'Processus .NET Framework : il n’a pas d’EventPipe, et l’échantillonner demanderait ETW avec des droits d’administrateur (hors du périmètre du profileur).',
+        'Processus .NET Framework : il n’a pas d’EventPipe, et l’échantillonner demanderait ETW avec des droits d’administrateur (hors du périmètre du profileur). Ses requêtes, elles, se suivent : vue Requêtes › Lancer avec suivi des requêtes.',
       'other-user':
         'Lancé par un autre utilisateur : son port de diagnostic ne s’ouvre pas à Baku. Lancez-le avec votre compte.',
       'diagnostics-disabled':

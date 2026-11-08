@@ -35,6 +35,7 @@ mod retarget;
 mod search;
 mod terminal;
 mod testing;
+mod traced;
 // Entity Framework manager (ADR 0018).
 mod ef;
 mod updater;
@@ -141,6 +142,7 @@ pub fn run() {
             // Network reception and .NET companion (issue #60): nothing listens until the
             // settings say so.
             app.manage(baku_core::logs_ingest::Ingest::default());
+            app.manage(traced::TracedRuns::default());
             app.manage(baku_core::logs_dotnet::Companions::default());
             // Local history of the files: a version at each save (history.rs).
             app.manage(history::state(app.handle()));
@@ -186,6 +188,10 @@ pub fn run() {
             diagnostics::diagnostics_requests_start,
             diagnostics::diagnostics_requests_read,
             diagnostics::diagnostics_requests_stop,
+            traced::traced_env,
+            traced::traced_start,
+            traced::traced_read,
+            traced::traced_stop,
             history::history_record,
             history::history_list,
             history::history_read,

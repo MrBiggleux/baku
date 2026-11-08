@@ -2373,6 +2373,12 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   `store/profiler.ts` (session started when the view opens, polled every second, paused,
   cleared), `lib/requests.ts` (N+1, flags, timeline, filter, AI summary), `RequestsView.tsx`.
   Demo: `lib/backend/demoRequests.ts`.
+- **Traced runs** (.NET Framework requests): `src-tauri/src/traced.rs` (`traced_env`: the
+  OpenTelemetry instrumentation of `tools.json` installed, `Ingest::trace_port`,
+  `otel_requests::instrumentation_env`; `traced_start` / `_read` / `_stop`: `Requests` over the
+  stream `otel-<service>`), `store/run.ts` (`run(tabId, { traceEnv })`: the variables added to
+  the startup project, IIS Express included), `store/profiler.ts` (`traceRun`, one poll for both
+  sources).
 - **AI**: "Analyse with AI" calls `explainProfile` (`store/aiChat.ts`, chat action `profile`):
   the summary (top lists only, redacted) is wrapped as data in `profilePrompt`, and the
   assistant searches the workspace and proposes the fix with `propose_edit`.

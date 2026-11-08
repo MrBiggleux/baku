@@ -19,6 +19,14 @@ export const profiler: Messages['profiler'] = {
   noProcess: 'Nema pokrenutog .NET procesa',
   noProcessHint: 'Pokrenite aplikaciju (F5 ili pokretanje bez debagovanja), pa osvežite listu.',
   requests: {
+    preparing:
+      'Priprema praćenja zahteva (OpenTelemetry instrumentacija, oko 20 MB pri prvoj upotrebi)…',
+    traceFailed: 'Praćenje zahteva nije moglo da se pripremi: program se pokreće bez njega.',
+    traceTitle: 'Pratite zahteve početnog projekta',
+    traceHint:
+      'Izaberite ASP.NET Core proces da biste ga direktno pratili. Za .NET Framework aplikaciju (uključujući IIS Express), Baku je pokreće sa automatskom OpenTelemetry instrumentacijom: SQL bilo kog ADO.NET dobavljača (SQL Server, Oracle, PostgreSQL, SQLite…), HTTP pozivi, zabeleženi izuzeci i logovi.',
+    traceRun: 'Pokreni sa praćenjem zahteva',
+    traced: 'Praćeno pokretanje: {name}',
     filter: 'Filtriraj (metoda, putanja, status)',
     live: '{count} zahteva, uživo',
     paused: 'Pauzirano: lista se ne menja',
@@ -69,7 +77,7 @@ export const profiler: Messages['profiler'] = {
     },
     explain: {
       netfx:
-        '.NET Framework proces: nema EventPipe, a njegovo uzorkovanje bi zahtevalo ETW sa administratorskim pravima (van opsega profilera).',
+        '.NET Framework proces: nema EventPipe, a njegovo uzorkovanje bi zahtevalo ETW sa administratorskim pravima (van opsega profilera). Njegovi zahtevi se ipak mogu pratiti: prikaz Zahtevi › Pokreni sa praćenjem zahteva.',
       'other-user':
         'Pokrenuo ga je drugi korisnik: njegov dijagnostički port se ne otvara za Baku. Pokrenite ga svojim nalogom.',
       'diagnostics-disabled':
