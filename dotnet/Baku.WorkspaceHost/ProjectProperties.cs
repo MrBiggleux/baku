@@ -41,6 +41,9 @@ internal static partial class ProjectProperties
         "IncludeSymbols", "SymbolPackageFormat",
         // Signing.
         "SignAssembly", "AssemblyOriginatorKeyFile", "DelaySign", "PublicSign",
+        // Web (legacy ASP.NET projects; the address in ProjectExtensions, WebProjectSettings.cs).
+        "ProjectTypeGuids", "IISUrl", "UseIIS", "DevelopmentServerPort", "UseIISExpress", "IISExpressSSLPort",
+        "Use64BitIISExpress", "IISExpressAnonymousAuthentication", "IISExpressWindowsAuthentication",
     ];
 
     /// <summary>Properties that usually differ by configuration: read for each one.</summary>
@@ -168,6 +171,14 @@ internal static class MsBuildProperties
             var properties = new List<PropertyInfo>();
             foreach (var name in names)
             {
+                if (WebProjectSettings.Names.Contains(name))
+                {
+                    var setting = WebProjectSettings.Read(full, name);
+                    properties.Add(setting is { } found
+                        ? new PropertyInfo(name, found.Value.Length == 0 ? null : found.Value, found.Value, new PropertyOrigin("project", full, found.Line, null), null)
+                        : new PropertyInfo(name, null, null, new PropertyOrigin("none"), null));
+                    continue;
+                }
                 var value = Describe(project, name, sdk);
                 IReadOnlyDictionary<string, PropertyValue>? byConfiguration = null;
                 if (ProjectProperties.PerConfiguration.Contains(name) && perConfiguration.Count > 0)
@@ -399,7 +410,13 @@ internal static class MsBuildProperties
                     if (string.IsNullOrWhiteSpace(change.Name) || !IsPropertyName(change.Name))
                         throw new RpcException(RpcErrorCodes.InvalidParams, $"invalid property name: {change.Name}");
                     string file;
-                    if (change.File is not null)
+                    if (WebProjectSettings.Names.Contains(change.Name))
+                    {
+                        if (change.Configuration is not null)
+                            throw new RpcException(RpcErrorCodes.InvalidParams, $"{change.Name} is not per configuration");
+                        file = full;
+                    }
+                    else if (change.File is not null)
                     {
                         file = Path.GetFullPath(change.File);
                         if (!allowed.Contains(file))
@@ -463,7 +480,12 @@ internal static class MsBuildProperties
                     Rename(Root(file), counterpart, change.Name);
             }
             foreach (var (change, file) in targets)
-                SetProperty(Root(file), change.Name, change.Value, change.Configuration);
+            {
+                if (WebProjectSettings.Names.Contains(change.Name))
+                    WebProjectSettings.Write(Root(file), change.Name, change.Value);
+                else
+                    SetProperty(Root(file), change.Name, change.Value, change.Configuration);
+            }
             var directory = Path.GetDirectoryName(full)!;
             foreach (var reference in request.RemoveReferences ?? [])
                 RemoveReference(Root(full), directory, reference);

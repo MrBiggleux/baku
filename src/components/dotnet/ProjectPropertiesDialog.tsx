@@ -27,14 +27,22 @@ import {
   projectEdit,
   propertyOf,
   referenceCandidates,
-  SECTIONS,
+  sectionsOf,
   setValue,
   splitList,
   valueKey,
   type ConfigurationScope,
+  type FieldSection,
   type PropertyField,
   type PropertySection,
 } from '../../lib/projectProperties';
+import {
+  LAUNCH_SETTINGS,
+  launchProblems,
+  parseLaunchSettings,
+  serializeLaunchSettings,
+  type LaunchDraft,
+} from '../../lib/launchSettings';
 import { allProjects } from '../../lib/solutionEdit';
 import type { ProjectProperties, PropertyValue, Workspace } from '../../lib/types';
 import { useDotnet } from '../../store/dotnet';
@@ -47,6 +55,37 @@ import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
 import { Combobox, Select } from '../Select';
 import { Segmented, Spinner, Switch } from '../ui';
+import { IisSettingsEditor, LaunchProfilesEditor } from './LaunchProfilesEditor';
+
+/** `Properties/launchSettings.json` of the project, as read and as edited. */
+interface LaunchState {
+  /** Relative to the workspace root. */
+  path: string;
+  exists: boolean;
+  /** The draft as first written (unchanged: nothing to save). */
+  initial: string;
+  draft: LaunchDraft;
+  /** Not JSON: shown, not edited. */
+  invalid: string | null;
+}
+
+async function readLaunch(root: string, path: string): Promise<LaunchState> {
+  try {
+    const { text } = await backend.readFile(root, path);
+    const draft = parseLaunchSettings(text);
+    return { path, exists: true, initial: serializeLaunchSettings(draft), draft, invalid: null };
+  } catch (error) {
+    const missing = (error as { code?: string })?.code === 'not-found';
+    const draft = parseLaunchSettings(null);
+    return {
+      path,
+      exists: !missing,
+      initial: serializeLaunchSettings(draft),
+      draft,
+      invalid: missing ? null : errorText(error),
+    };
+  }
+}
 
 const nameOfProject = (path: string) => baseName(path).replace(/\.\w+proj$/, '');
 
@@ -74,6 +113,7 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
   const [section, setSection] = useState<PropertySection>('application');
   const [scope, setScope] = useState<ConfigurationScope>('all');
   const [busy, setBusy] = useState(false);
+  const [launch, setLaunch] = useState<LaunchState | null>(null);
   const name = nameOfProject(project);
 
   const accept = (loaded: ProjectProperties) => {
@@ -100,30 +140,77 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabId, workspace?.path, project]);
 
+  // The launch profiles of SDK projects (Debug and Web sections), read once the properties are.
+  const launchFile =
+    props?.sdkStyle && workspace
+      ? insideRoot(workspace.root, `${props.path.replace(/[\\/][^\\/]*$/, '')}/${LAUNCH_SETTINGS}`)
+      : null;
+  useEffect(() => {
+    if (!launchFile || !workspace) return;
+    let cancelled = false;
+    void readLaunch(workspace.root, launchFile).then((state) => !cancelled && setLaunch(state));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [launchFile, workspace?.root]);
+
   const edit = useMemo(
     () => (props ? projectEdit(props, initial, values, references, inProject) : null),
     [props, initial, values, references, inProject],
   );
+  // React tip: derived values (is the draft changed? what is wrong in it?) are computed while
+  // rendering, memoised, rather than kept in a state that would have to follow the draft.
+  const launchText = useMemo(
+    () => (launch && !launch.invalid ? serializeLaunchSettings(launch.draft) : null),
+    [launch],
+  );
+  const launchChanged = !!launch && launchText !== null && launchText !== launch.initial;
+  const problems = useMemo(() => (launch ? launchProblems(launch.draft) : []), [launch]);
+  const dirty = !!edit || launchChanged;
+  const sections = useMemo(() => (props ? sectionsOf(props) : []), [props]);
   const close = () => useProjectDialogs.getState().close();
 
   const save = async (andClose: boolean) => {
     if (!props || !workspace || busy) return;
-    if (!edit) {
+    if (!dirty) {
       if (andClose) close();
       return;
     }
+    if (launchChanged && problems.length) {
+      // The profiles to fix are shown (Web: the SSL port).
+      setSection(problems.some((p) => p.kind !== 'ssl-port') ? 'debug' : 'web');
+      notify.error(t('dotnet.properties.launch.fixFirst'));
+      return;
+    }
     setBusy(true);
-    const result = await attempt(t('dotnet.properties.saveFailed', { name }), () =>
-      backend.setProjectProperties(tabId, workspace.path, project, edit),
-    );
-    setBusy(false);
-    if (!result) return;
-    accept(result.properties);
-    notify.flash(t('dotnet.properties.saved', { name }));
-    // Re-evaluation: frameworks and dependencies of the explorer follow; the Error List keeps
-    // the last build's results.
-    useDotnet.getState().evaluate(tabId, workspace, true);
-    if (andClose) close();
+    try {
+      if (edit) {
+        const result = await attempt(t('dotnet.properties.saveFailed', { name }), () =>
+          backend.setProjectProperties(tabId, workspace.path, project, edit),
+        );
+        if (!result) return;
+        accept(result.properties);
+        // Re-evaluation: frameworks and dependencies of the explorer follow; the Error List
+        // keeps the last build's results.
+        useDotnet.getState().evaluate(tabId, workspace, true);
+      }
+      if (launch && launchChanged && launchText !== null) {
+        try {
+          // A project without the file: created with its Properties folder.
+          if (launch.exists) await backend.writeFile(workspace.root, launch.path, launchText);
+          else await backend.createFile(workspace.root, launch.path, launchText);
+        } catch (error) {
+          notify.error(t('dotnet.properties.launch.saveFailed'), error);
+          return;
+        }
+        setLaunch({ ...launch, exists: true, initial: launchText });
+      }
+      notify.flash(t('dotnet.properties.saved', { name }));
+      if (andClose) close();
+    } finally {
+      setBusy(false);
+    }
   };
 
   /** Opens a file of the workspace in the editor (after asking to drop unsaved changes). */
@@ -131,7 +218,7 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
     const relative = workspace ? insideRoot(workspace.root, file) : null;
     if (!relative) return;
     if (
-      edit &&
+      dirty &&
       !(await askConfirm({
         title: t('dotnet.properties.discardTitle', { name }),
         confirmLabel: t('dotnet.properties.discard'),
@@ -165,7 +252,7 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
   /** The solution's retargeting (issue #36), this project ticked (after asking to drop changes). */
   const retarget = async () => {
     if (
-      edit &&
+      dirty &&
       !(await askConfirm({
         title: t('dotnet.properties.discardTitle', { name }),
         confirmLabel: t('dotnet.properties.discard'),
@@ -209,7 +296,7 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
           <button
             type="button"
             className="btn"
-            disabled={!edit || busy}
+            disabled={!dirty || busy}
             onClick={() => void save(false)}
           >
             {t('dotnet.properties.apply')}
@@ -230,7 +317,7 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
         <Select
           value={project}
           aria-label={t('dotnet.properties.project')}
-          disabled={!!edit || busy}
+          disabled={dirty || busy}
           options={projects.map((p) => ({ value: p.path, label: p.name, hint: p.path }))}
           onChange={(path) => useProjectDialogs.getState().openProperties({ tabId, project: path })}
         />
@@ -254,7 +341,7 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
         </div>
       ) : (
         <div className="props-main">
-          <SectionTabs section={section} onChange={setSection} t={t} />
+          <SectionTabs sections={sections} section={section} onChange={setSection} t={t} />
           <div
             className="props-panel"
             role="tabpanel"
@@ -269,6 +356,32 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
                 references={references}
                 onChange={setReferences}
               />
+            ) : section === 'debug' || (section === 'web' && props.sdkStyle) ? (
+              !launch ? (
+                <div className="props-loading">
+                  <Spinner />
+                </div>
+              ) : section === 'debug' ? (
+                <LaunchProfilesEditor
+                  draft={launch.draft}
+                  problems={problems}
+                  invalid={launch.invalid}
+                  onChange={(draft) => setLaunch({ ...launch, draft })}
+                  onOpenFile={
+                    launch.exists && workspace
+                      ? () => void openFile(`${workspace.root}/${launch.path}`)
+                      : null
+                  }
+                  t={t}
+                />
+              ) : (
+                <IisSettingsEditor
+                  iis={launch.draft.iis}
+                  portError={problems.some((p) => p.kind === 'ssl-port')}
+                  onChange={(iis) => setLaunch({ ...launch, draft: { ...launch.draft, iis } })}
+                  t={t}
+                />
+              )
             ) : (
               <>
                 {section === 'build' && (
@@ -315,7 +428,10 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
                 {section === 'signing' && (
                   <p className="props-note faint">{t('dotnet.properties.signingNote')}</p>
                 )}
-                {FIELDS[section].map((field, index, list) => (
+                {section === 'web' && (
+                  <p className="props-note faint">{t('dotnet.properties.webNote')}</p>
+                )}
+                {FIELDS[section as FieldSection].map((field, index, list) => (
                   <Fragment key={field.name}>
                     {field.group && field.group !== list[index - 1]?.group && (
                       <h4 className="props-group">
@@ -368,10 +484,12 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
 
 /** Vertical tabs of the sections (↑ ↓ move, as a tab list). */
 function SectionTabs({
+  sections,
   section,
   onChange,
   t,
 }: {
+  sections: readonly PropertySection[];
   section: PropertySection;
   onChange: (s: PropertySection) => void;
   t: Translate;
@@ -380,7 +498,7 @@ function SectionTabs({
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step) return;
     e.preventDefault();
-    const next = SECTIONS[(SECTIONS.indexOf(section) + step + SECTIONS.length) % SECTIONS.length];
+    const next = sections[(sections.indexOf(section) + step + sections.length) % sections.length];
     onChange(next);
     e.currentTarget.querySelector<HTMLElement>(`#props-tab-${next}`)?.focus();
   };
@@ -392,7 +510,7 @@ function SectionTabs({
       aria-label={t('dotnet.properties.sectionsLabel')}
       onKeyDown={onKeyDown}
     >
-      {SECTIONS.map((s) => (
+      {sections.map((s) => (
         <button
           key={s}
           id={`props-tab-${s}`}

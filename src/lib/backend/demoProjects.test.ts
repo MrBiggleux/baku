@@ -14,6 +14,33 @@ const ROOT = '/demo/contoso-shop';
 const DOMAIN = 'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj';
 
 describe('demo properties and solution editing', () => {
+  it('reads and writes the IIS Express address of a legacy web project', async () => {
+    const solution = '/demo/tailspin-intranet/Tailspin.Intranet.sln';
+    const web = 'src/Tailspin.Intranet.Web/Tailspin.Intranet.Web.csproj';
+    const props = await demoProjectProperties(solution, web);
+    const by = (name: string) => props.properties.find((p) => p.name === name)!;
+    expect(by('IISUrl')).toMatchObject({
+      value: 'http://localhost:51834/',
+      origin: { kind: 'project' },
+    });
+    expect(by('ProjectTypeGuids').value).toContain('349c5851');
+    await demoSetProjectProperties(solution, web, {
+      changes: [
+        { name: 'IISUrl', value: 'https://localhost:44310/' },
+        { name: 'DevelopmentServerVPath', value: '/' },
+        { name: 'UseIIS', value: null },
+      ],
+      addReferences: [],
+      removeReferences: [],
+    });
+    const text = (await demoContent('/demo/tailspin-intranet', web))!;
+    expect(text).toContain('<IISUrl>https://localhost:44310/</IISUrl>');
+    expect(text).toContain(
+      '<DevelopmentServerVPath>/</DevelopmentServerVPath>\n        </WebProjectProperties>',
+    );
+    expect(text).not.toContain('<UseIIS>');
+  });
+
   it('reads origins and writes the demo files as the host would', async () => {
     const props = await demoProjectProperties(SHOP, DOMAIN);
     const by = (name: string) => props.properties.find((p) => p.name === name)!;

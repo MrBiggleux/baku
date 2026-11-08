@@ -497,3 +497,125 @@ button.origin-badge:hover {
   margin-right: 4px;
   vertical-align: -2px;
 }
+
+/* Debug section: launch profiles of launchSettings.json (LaunchProfilesEditor.tsx). */
+.lprof-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.lprof {
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.lprof-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+}
+.lprof-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+.lprof-item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.lprof-item:hover {
+  background: var(--bg-hover);
+}
+.lprof-item.selected {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+.lprof-item.wrong .lprof-name {
+  text-decoration: underline wavy var(--error);
+}
+.lprof-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lprof-icon {
+  grid-row: span 2;
+  color: var(--accent);
+}
+.lprof-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.lprof-command {
+  font-size: 11px;
+}
+.lprof-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lprof-actions .btn svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.lprof-actions .btn[aria-label] svg {
+  margin-right: 0;
+}
+.lprof-form {
+  min-width: 0;
+}
+.lprof-form .props-row,
+.props-panel > .lprof-row {
+  grid-template-columns: minmax(130px, 190px) minmax(0, 1fr);
+}
+.lprof-env {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.lprof-env .props-group {
+  align-self: stretch;
+}
+.lprof-env-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 4px 6px;
+  align-self: stretch;
+}
+.lprof-env-row {
+  display: contents;
+}
+.lprof-env-row .input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.empty .lprof-actions {
+  justify-content: center;
+  margin-top: 10px;
+}

@@ -94,7 +94,57 @@ const NAMES = [
   'AssemblyOriginatorKeyFile',
   'DelaySign',
   'PublicSign',
+  'ProjectTypeGuids',
+  'IISUrl',
+  'UseIIS',
+  'DevelopmentServerPort',
+  'UseIISExpress',
+  'IISExpressSSLPort',
+  'Use64BitIISExpress',
+  'IISExpressAnonymousAuthentication',
+  'IISExpressWindowsAuthentication',
 ];
+
+/** Settings of `WebProjectProperties` (ProjectExtensions), as the host's WebProjectSettings.cs. */
+const WEB_SETTINGS = new Set([
+  'IISUrl',
+  'UseIIS',
+  'DevelopmentServerPort',
+  'AutoAssignPort',
+  'DevelopmentServerVPath',
+]);
+const WEB_BLOCK = /(<WebProjectProperties>)([\s\S]*?)(\n[ \t]*<\/WebProjectProperties>)/;
+
+function webSetting(text: string, name: string): { raw: string; line: number } | null {
+  const block = WEB_BLOCK.exec(text);
+  if (!block) return null;
+  const match = new RegExp(`<${name}>([^<]*)</${name}>`).exec(block[2]);
+  if (!match) return null;
+  const at = block.index + block[1].length + match.index;
+  return { raw: unescape(match[1]), line: lineAt(text, at) };
+}
+
+function setWebSetting(text: string, name: string, value: string | null): string {
+  const block = WEB_BLOCK.exec(text);
+  if (!block) return text;
+  const element = new RegExp(`\\n[ \\t]*<${name}>[^<]*</${name}>`);
+  let body = block[2];
+  if (element.test(body))
+    body =
+      value === null
+        ? body.replace(element, '')
+        : body.replace(
+            new RegExp(`<${name}>[^<]*</${name}>`),
+            `<${name}>${escape(value)}</${name}>`,
+          );
+  else if (value !== null) body += `\n          <${name}>${escape(value)}</${name}>`;
+  return (
+    text.slice(0, block.index) +
+    block[1] +
+    body +
+    text.slice(block.index + block[1].length + block[2].length)
+  );
+}
 const PER_CONFIGURATION = new Set([
   'DefineConstants',
   'Optimize',
@@ -369,6 +419,16 @@ interface Files {
 
 /** A property in one configuration: the project, then `Directory.Build.props`, then the SDK. */
 function describe(files: Files, sdk: string, name: string, configuration: string): PropertyValue {
+  if (WEB_SETTINGS.has(name)) {
+    const found = webSetting(files.projectText, name);
+    return found
+      ? {
+          value: found.raw || undefined,
+          raw: found.raw,
+          origin: { kind: 'project', file: `${files.root}/${files.project}`, line: found.line },
+        }
+      : { origin: { kind: 'none' } };
+  }
   const layers: { kind: PropertyOriginKind; path: string; text: string | undefined }[] = [
     { kind: 'project', path: files.project, text: files.projectText },
     { kind: 'import', path: PROPS, text: files.props },
@@ -513,7 +573,9 @@ export async function demoSetProjectProperties(
   for (const change of planned)
     texts.set(
       change.path,
-      setProperty(texts.get(change.path)!, change.name, change.value, change.configuration),
+      WEB_SETTINGS.has(change.name)
+        ? setWebSetting(texts.get(change.path)!, change.name, change.value)
+        : setProperty(texts.get(change.path)!, change.name, change.value, change.configuration),
     );
   let projectText = texts.get(project)!;
   for (const reference of edit.removeReferences)

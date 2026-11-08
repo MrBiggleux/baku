@@ -19,7 +19,7 @@ import {
   Settings2,
   Square,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { compoundKey, configKey, type LaunchKey } from '../../lib/debug/configurations';
@@ -41,6 +41,7 @@ import {
   type DebugSession,
 } from '../../store/debug';
 import { useDotnet } from '../../store/dotnet';
+import { onFilesChanged } from '../../store/fsWatch';
 import { isBuildable } from '../../store/build';
 import { useLaunchConfigs, useLaunchFile } from '../../store/launchConfigs';
 import { useProjectLoad, useUnloaded } from '../../store/projectLoad';
@@ -50,11 +51,37 @@ import { profileOptions } from './profileOptions';
 import { BuildButton, FrameworkSelect, JustMyCodeToggle, RunButtons } from './RunBuildButtons';
 import '../../styles/debug.css';
 
-/** Launch profiles read once per project file (they rarely change during a session of Baku). */
+/**
+ * Launch profiles read once per project file, read again once its `launchSettings.json` changes
+ * on disk (the Debug section of the properties, the editor, another program).
+ */
 const profileCache = new Map<string, Promise<LaunchProfile[]>>();
+let profilesVersion = 0;
+const versionListeners = new Set<() => void>();
+const settingsOf = (projectFile: string) =>
+  `${projectFile.replace(/[\\/][^\\/]*$/, '')}/Properties/launchSettings.json`.replace(/\\/g, '/');
+onFilesChanged((_tabId, root, files) => {
+  const changed =
+    files === null
+      ? [...profileCache.keys()]
+      : [...profileCache.keys()].filter((key) =>
+          files.some((file) => `${root}/${file}`.replace(/\\/g, '/') === settingsOf(key)),
+        );
+  if (!changed.length) return;
+  for (const key of changed) profileCache.delete(key);
+  profilesVersion++;
+  for (const listener of versionListeners) listener();
+});
+const subscribeVersion = (listener: () => void) => {
+  versionListeners.add(listener);
+  return () => void versionListeners.delete(listener);
+};
 
 function useLaunchProfiles(projectFile: string | null): LaunchProfile[] {
   const [profiles, setProfiles] = useState<LaunchProfile[]>([]);
+  // React tip: useSyncExternalStore follows a value kept outside React (here a counter bumped
+  // when files change) and re-renders the component when it moves.
+  const version = useSyncExternalStore(subscribeVersion, () => profilesVersion);
   useEffect(() => {
     if (!projectFile) return;
     let alive = true;
@@ -69,7 +96,7 @@ function useLaunchProfiles(projectFile: string | null): LaunchProfile[] {
     return () => {
       alive = false;
     };
-  }, [projectFile]);
+  }, [projectFile, version]);
   return projectFile ? profiles : NO_PROFILES;
 }
 const NO_PROFILES: LaunchProfile[] = [];

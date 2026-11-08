@@ -10,7 +10,11 @@ import type {
   SolutionNode,
 } from './types';
 
-export type PropertySection = 'application' | 'build' | 'package' | 'signing' | 'references';
+export type PropertySection =
+  'application' | 'build' | 'package' | 'signing' | 'debug' | 'web' | 'references';
+
+/** Sections of property fields (Debug edits `launchSettings.json`, lib/launchSettings.ts). */
+export type FieldSection = Exclude<PropertySection, 'references' | 'debug'>;
 
 /**
  * How a field is edited: free text, a list of choices, a switch (`true` / `false`, or
@@ -37,8 +41,35 @@ export const SECTIONS: readonly PropertySection[] = [
   'build',
   'package',
   'signing',
+  'debug',
+  'web',
   'references',
 ];
+
+/** The web application flavour of legacy ASP.NET projects (`ProjectTypeGuids`). */
+export const WEB_APPLICATION_GUID = '349c5851-65df-11da-9384-00065b846f21';
+
+/** Legacy ASP.NET project (MVC 5, Web Forms): its Web section edits the project file. */
+export const isLegacyWeb = (props: ProjectProperties) =>
+  !props.sdkStyle &&
+  !!props.properties
+    .find((p) => p.name === 'ProjectTypeGuids')
+    ?.value?.toLowerCase()
+    .includes(WEB_APPLICATION_GUID);
+
+/**
+ * Sections of a project: Debug for SDK projects (`launchSettings.json`), Web for ASP.NET Core
+ * (IIS Express of `launchSettings.json`) and legacy web projects (the project file).
+ */
+export function sectionsOf(props: ProjectProperties): PropertySection[] {
+  return SECTIONS.filter((section) =>
+    section === 'debug'
+      ? props.sdkStyle
+      : section === 'web'
+        ? props.sdk === 'Microsoft.NET.Sdk.Web' || isLegacyWeb(props)
+        : true,
+  );
+}
 
 /** Target frameworks offered by the multi-targeting editor. */
 export const FRAMEWORKS = [
@@ -54,7 +85,7 @@ export const FRAMEWORKS = [
 
 const SWITCH = ['false', 'true'] as const;
 
-export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, PropertyField[]>> = {
+export const FIELDS: Readonly<Record<FieldSection, PropertyField[]>> = {
   application: [
     { name: 'AssemblyName', kind: 'text' },
     { name: 'RootNamespace', kind: 'text' },
@@ -208,6 +239,27 @@ export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, Pro
     { name: 'AssemblyOriginatorKeyFile', kind: 'text' },
     { name: 'DelaySign', kind: 'switch', switch: SWITCH },
     { name: 'PublicSign', kind: 'switch', switch: SWITCH },
+  ],
+  // Legacy web projects: IISUrl and the server settings are in ProjectExtensions (the host's
+  // WebProjectSettings.cs), the others are properties.
+  web: [
+    { name: 'IISUrl', kind: 'text' },
+    { name: 'UseIISExpress', kind: 'switch', switch: SWITCH },
+    { name: 'UseIIS', kind: 'switch', switch: SWITCH },
+    { name: 'IISExpressSSLPort', kind: 'text' },
+    { name: 'Use64BitIISExpress', kind: 'switch', switch: SWITCH },
+    {
+      name: 'IISExpressAnonymousAuthentication',
+      kind: 'choice',
+      options: ['', 'enabled', 'disabled'],
+      group: 'authentication',
+    },
+    {
+      name: 'IISExpressWindowsAuthentication',
+      kind: 'choice',
+      options: ['', 'enabled', 'disabled'],
+      group: 'authentication',
+    },
   ],
 };
 
