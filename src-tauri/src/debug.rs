@@ -301,6 +301,49 @@ pub async fn debug_module_path(
     .await
 }
 
+/// Starts a CPU profile of a JavaScript session (js-debug's `startProfile`, ADR 0012): a Node
+/// process or a browser page.
+#[tauri::command]
+pub async fn debug_profile_start(app: AppHandle, session_id: String) -> Result<(), Error> {
+    blocking(move || {
+        let state = app.state::<Debuggers>();
+        let session = state.sessions(&app).get(&session_id)?;
+        session.request("startProfile", serde_json::json!({ "type": "cpu" }), None)?;
+        Ok(())
+    })
+    .await
+}
+
+/// Stops the CPU profile of a JavaScript session and reads it (the `.cpuprofile` js-debug
+/// wrote, removed once read) in the Profiler's shape.
+#[tauri::command]
+pub async fn debug_profile_stop(
+    app: AppHandle,
+    session_id: String,
+) -> Result<baku_core::js_profile::CpuProfile, Error> {
+    blocking(move || {
+        let state = app.state::<Debuggers>();
+        let session = state.sessions(&app).get(&session_id)?;
+        session.request("stopProfile", serde_json::json!({}), None)?;
+        let file = session
+            .profile_file()
+            .ok_or_else(|| Error::new(ErrorCode::NotFound).subject("cpuprofile"))?;
+        // js-debug writes the file as the profile stops: wait for a complete one.
+        let path = PathBuf::from(&file);
+        let started = Instant::now();
+        let profile = loop {
+            match baku_core::js_profile::read(&path, session.title()) {
+                Ok(profile) => break profile,
+                Err(e) if started.elapsed() > Duration::from_secs(15) => return Err(e),
+                Err(_) => std::thread::sleep(Duration::from_millis(200)),
+            }
+        };
+        let _ = std::fs::remove_file(&path);
+        Ok(profile)
+    })
+    .await
+}
+
 /// A DAP request of the UI (`stackTrace`, `variables`, `evaluate`, `continue`…, see
 /// `dap::allowed`): its body as it is. `request_id` lets the UI cancel it (`debug_cancel`).
 #[tauri::command]

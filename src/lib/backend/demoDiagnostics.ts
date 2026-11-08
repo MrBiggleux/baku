@@ -281,3 +281,34 @@ export async function gpu(pid: number): Promise<GpuSample | null> {
     source: 'windows',
   };
 }
+
+/** A CPU profile of the demo's Node side (contoso-ui's dev server rendering a page). */
+export async function jsProfile(): Promise<CpuProfile> {
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const stacks: [string, number][] = [
+    [
+      '(root);processTicksAndRejections;handleRequest src/server.ts;renderPage src/render.tsx;renderToString react-dom/server;OrderList src/OrderList.tsx;formatPrice src/format.ts',
+      420,
+    ],
+    [
+      '(root);processTicksAndRejections;handleRequest src/server.ts;renderPage src/render.tsx;renderToString react-dom/server;OrderList src/OrderList.tsx',
+      160,
+    ],
+    [
+      '(root);processTicksAndRejections;handleRequest src/server.ts;loadOrders src/api.ts;JSON.parse',
+      210,
+    ],
+    ['(root);processTicksAndRejections;handleRequest src/server.ts;compress node:zlib', 90],
+    ['(root);(garbage collector)', 70],
+    ['(root);(idle)', 50],
+  ];
+  const samples = stacks.reduce((sum, [, n]) => sum + n, 0);
+  return {
+    process: 'contoso-ui (node)',
+    pid: 0,
+    samples,
+    windows: 1,
+    seconds: samples / 1000,
+    stacks: stacks.map(([frames, n]) => ({ frames, samples: n, weight: n })),
+  };
+}

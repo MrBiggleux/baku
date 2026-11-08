@@ -47,6 +47,10 @@ interface ProfilerState {
   stopCpu(): Promise<void>;
   /** The GPU's load of the process followed (`null`: no source on this machine). */
   gpu: { last: GpuSample; points: [number, number][] } | null;
+  /** A CPU profile of a JavaScript session being recorded (js-debug). */
+  jsRecording: { sessionId: string; name: string; started: number; stopping: boolean } | null;
+  startJsProfile(sessionId: string, name: string): Promise<void>;
+  stopJsProfile(): Promise<void>;
   /** `System.Diagnostics.Metrics` meters followed with the counters (kept between sessions). */
   meters: string[];
   /** Changes the meters; the process followed is followed again with them. */
@@ -100,6 +104,32 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   waitingRun: null,
   meters: storedMeters(),
   gpu: null,
+  jsRecording: null,
+  async startJsProfile(sessionId, name) {
+    if (get().jsRecording || get().cpu) return;
+    try {
+      await backend.debugProfileStart(sessionId);
+      set({
+        jsRecording: { sessionId, name, started: Date.now(), stopping: false },
+        profile: null,
+        view: 'cpu',
+      });
+    } catch (error) {
+      notify.error(t('profiler.cpu.failed'), error);
+    }
+  },
+  async stopJsProfile() {
+    const recording = get().jsRecording;
+    if (!recording || recording.stopping) return;
+    set({ jsRecording: { ...recording, stopping: true } });
+    try {
+      const profile = await backend.debugProfileStop(recording.sessionId);
+      set({ profile, jsRecording: null, view: 'cpu' });
+    } catch (error) {
+      set({ jsRecording: null });
+      notify.error(t('profiler.cpu.failed'), error);
+    }
+  },
   async setMeters(meters) {
     const unique = [...new Set(meters.map((m) => m.trim()).filter(Boolean))];
     set({ meters: unique });

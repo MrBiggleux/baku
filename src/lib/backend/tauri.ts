@@ -449,6 +449,8 @@ export const tauriBackend: Backend = {
   debugCancelStart: (tabId) => invoke<void>('debug_cancel_start', { tabId }),
   debugStop: (sessionId) => invoke<void>('debug_stop', { sessionId }),
   debugStopTab: (tabId) => invoke<void>('debug_stop_tab', { tabId }),
+  debugProfileStart: (sessionId) => invoke<void>('debug_profile_start', { sessionId }),
+  debugProfileStop: (sessionId) => invoke<CpuProfile>('debug_profile_stop', { sessionId }),
   debugModulePath: (sessionId, moduleId) =>
     invoke<string | null>('debug_module_path', { sessionId, moduleId }),
   debugRequest: (sessionId, command, args, requestId) =>

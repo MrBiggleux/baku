@@ -667,6 +667,10 @@ export interface Backend {
     requestId: number,
   ): Promise<unknown>;
   debugCancel(requestId: number): Promise<void>;
+  /** Starts a CPU profile of a JavaScript session (js-debug, a Node process or a page). */
+  debugProfileStart(sessionId: string): Promise<void>;
+  /** Stops it and reads the profile (the `.cpuprofile` js-debug wrote), in the Profiler's shape. */
+  debugProfileStop(sessionId: string): Promise<CpuProfile>;
   /** File of a module of a session (a frame's `moduleId`), `null` when unknown (ADR 0015). */
   debugModulePath(sessionId: string, moduleId: string): Promise<string | null>;
   /** Replaces the breakpoints of a file (absolute path) in a running session. */

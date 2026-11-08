@@ -68,6 +68,10 @@ export const profiler = {
   cpu: {
     record: 'Enregistrer',
     stop: 'Arrêter',
+    recordJs: 'Profiler {name}',
+    recordJsTip:
+      'Enregistre un profil CPU de la session JavaScript déboguée (Node ou page), avec ses source maps',
+    recordingJs: 'Enregistrement de {name} : {seconds} s',
     recording: 'Enregistrement : {seconds} s, {samples} échantillons',
     summary: '{seconds} s enregistrées, {samples} échantillons',
     hint: 'Enregistrez pendant que l’application fait ce qui est lent (une requête, un traitement) : le graphe de flammes montre où passe le temps.',

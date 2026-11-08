@@ -335,6 +335,8 @@ pub fn run() {
             debug::debug_stop_tab,
             debug::debug_request,
             debug::debug_module_path,
+            debug::debug_profile_start,
+            debug::debug_profile_stop,
             debug::debug_cancel,
             debug::debug_set_breakpoints,
             debug::debug_launch_profiles,

@@ -67,6 +67,10 @@ export const profiler: Messages['profiler'] = {
   cpu: {
     record: 'Snimaj',
     stop: 'Zaustavi',
+    recordJs: 'Profiliši {name}',
+    recordJsTip:
+      'Snima CPU profil JavaScript sesije koja se debaguje (Node ili stranica), sa njenim source mapama',
+    recordingJs: 'Snimanje {name}: {seconds} s',
     recording: 'Snimanje: {seconds} s, {samples} uzoraka',
     summary: 'Snimljeno {seconds} s, {samples} uzoraka',
     hint: 'Snimajte dok aplikacija radi ono što je sporo (zahtev, obradu): plameni graf pokazuje gde odlazi vreme.',

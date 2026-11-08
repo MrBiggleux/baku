@@ -125,8 +125,11 @@ First slice, cross-platform, for .NET Core 3.0+ processes; architecture in
 - **GPU load**, best effort (`baku_core::gpu`): the process's own on Windows ("GPU Engine"
   counters through `typeperf`), the whole card's with `nvidia-smi`, amdgpu's sysfs or macOS's
   `ioreg`; no card without a source.
-- Not yet: Node and browser
-  profiles through js-debug, and listing unsupported processes with their reason.
+- **JavaScript profiles**: the focused js-debug session (Node, a page) records with
+  `startProfile` / `stopProfile`; the session keeps the file of `profileStarted`, and
+  `baku_core::js_profile` folds the `.cpuprofile` (the kit's reader) into the shape of a .NET
+  profile. Checked against a real Node program (`tests/js_debug.rs`).
+- Not yet: listing unsupported processes with their reason.
 
 ## Licences
 

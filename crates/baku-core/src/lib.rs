@@ -26,6 +26,7 @@ pub mod fuzzy;
 // Git state for the editor: status, gutter, blame, branch; Gitsune hand-off (issue #75).
 pub mod git;
 pub mod gpu;
+pub mod js_profile;
 // Settings of the other IDEs of the machine (VS Code, Rider, Visual Studio), for the import.
 pub mod ide_import;
 // Structured logs: Output channels and log files read by the kit (issue #57).

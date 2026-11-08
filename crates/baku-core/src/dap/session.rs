@@ -376,6 +376,8 @@ pub struct DebugSession {
     /// Modules the adapter reported (`module` events): id → file path, for the frames without
     /// source (decompiled, ADR 0015).
     modules: Mutex<HashMap<String, String>>,
+    /// File of the CPU profile js-debug records (`profileStarted` event), ADR 0012.
+    profile_file: Mutex<Option<String>>,
     started: Instant,
     debug: DebugSink,
     output: OutputSink,
@@ -653,6 +655,7 @@ impl DebugSession {
             ended: AtomicBool::new(false),
             exit_code: Mutex::new(None),
             modules: Mutex::default(),
+            profile_file: Mutex::default(),
             started: Instant::now(),
             debug: hooks.debug,
             output: hooks.output,
@@ -1252,6 +1255,10 @@ impl DebugSession {
                     *lock(&self.exit_code) = body.get("exitCode").and_then(Value::as_i64);
                 }
                 "module" => remember_module(&mut lock(&self.modules), body),
+                // js-debug's `startProfile`: the file `stopProfile` writes the profile to.
+                "profileStarted" => {
+                    *lock(&self.profile_file) = body["file"].as_str().map(str::to_owned);
+                }
                 "terminated" => {
                     terminated = true;
                     break;
@@ -1354,6 +1361,16 @@ impl DebugSession {
     /// Ids of the running child sessions.
     pub fn children(&self) -> Vec<String> {
         lock(&self.children).iter().map(|c| c.id.clone()).collect()
+    }
+
+    /// The session's title (the program or page debugged).
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The file of the CPU profile js-debug is recording (or recorded last), if any.
+    pub fn profile_file(&self) -> Option<String> {
+        lock(&self.profile_file).clone()
     }
 
     /// File of a module the adapter reported (a frame's `moduleId`), for a frame without source.

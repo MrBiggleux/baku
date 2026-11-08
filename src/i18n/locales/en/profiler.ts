@@ -67,6 +67,10 @@ export const profiler: Messages['profiler'] = {
   cpu: {
     record: 'Record',
     stop: 'Stop',
+    recordJs: 'Profile {name}',
+    recordJsTip:
+      'Records a CPU profile of the JavaScript session being debugged (Node or a page), with its source maps',
+    recordingJs: 'Recording {name}: {seconds} s',
     recording: 'Recording: {seconds} s, {samples} samples',
     summary: '{seconds} s recorded, {samples} samples',
     hint: 'Record while the application does what is slow (a request, a job): the flame graph shows where the time goes.',

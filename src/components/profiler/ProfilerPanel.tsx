@@ -53,6 +53,7 @@ import type { CounterSeries, GpuSample, HeapSnapshot } from '../../lib/types';
 import { useAiSettings } from '../../store/aiSettings';
 import { onProfiledRun, takeProfiledRun } from '../../lib/profilerQueue';
 import { useProfiler, type ProfilerView } from '../../store/profiler';
+import { useDebugSession } from '../../store/debug';
 import { useWorkspace } from '../../store/workspace';
 import type { PanelProps } from '../dock/panels';
 import { Combobox, Select } from '../Select';
@@ -68,6 +69,9 @@ export default function ProfilerPanel(_: PanelProps) {
   const error = useProfiler((s) => s.error);
   const pid = useProfiler((s) => s.pid);
   const waitingRun = useProfiler((s) => s.waitingRun);
+  const jsRecording = useProfiler((s) => s.jsRecording);
+  const profile = useProfiler((s) => s.profile);
+  const jsTarget = useJsTarget();
   const canRun = useWorkspace(
     (s) => !!s.tabs.find((tab) => tab.id === s.activeId)?.workspace?.solution.nodes.length,
   );
@@ -173,6 +177,10 @@ export default function ProfilerPanel(_: PanelProps) {
         <p className="profiler-error" role="alert">
           {describeError(error, t)}
         </p>
+      ) : (jsTarget || jsRecording || profile) && (pid === null || view === 'cpu') ? (
+        // A JavaScript session to profile (js-debug), or its profile: the CPU view, without a
+        // .NET process chosen.
+        <CpuView />
       ) : processes !== null && !processes.length ? (
         <Empty icon={<Activity size={28} />} title={t('profiler.noProcess')}>
           <p className="faint">{t('profiler.noProcessHint')}</p>
@@ -410,10 +418,45 @@ function useFlameLabels(): FlameLabels {
   );
 }
 
+/** The focused JavaScript debug session of the active tab (Node, a page), to profile it. */
+function useJsTarget(): { id: string; name: string } | null {
+  const tabId = useWorkspace((s) => s.activeId);
+  const session = useDebugSession(tabId);
+  return useMemo(
+    () =>
+      session && session.started && session.type !== 'dotnet' && session.status !== 'stopping'
+        ? { id: session.id, name: session.name }
+        : null,
+    [session],
+  );
+}
+
 function CpuView() {
   const t = useT();
   const locale = useLocale();
   const cpu = useProfiler((s) => s.cpu);
+  const pid = useProfiler((s) => s.pid);
+  const jsRecording = useProfiler((s) => s.jsRecording);
+  const jsTarget = useJsTarget();
+  // The session ended while recording (the program stopped): no profile to read any more.
+  useEffect(() => {
+    if (jsRecording && !jsRecording.stopping && jsTarget?.id !== jsRecording.sessionId)
+      useProfiler.setState({ jsRecording: null });
+  }, [jsRecording, jsTarget]);
+  // React tip: time is read in the interval, not during render (rendering stays pure).
+  const [elapsed, setElapsed] = useState(0);
+  const recordingSince = jsRecording?.started;
+  useEffect(() => {
+    if (recordingSince === undefined) return;
+    const timer = setInterval(
+      () => setElapsed(Math.round((Date.now() - recordingSince) / 1000)),
+      1000,
+    );
+    return () => {
+      clearInterval(timer);
+      setElapsed(0);
+    };
+  }, [recordingSince]);
   const profile = useProfiler((s) => s.profile);
   const tabId = useWorkspace((s) => s.activeId);
   const aiEnabled = useAiSettings((s) => s.enabled);
@@ -437,10 +480,48 @@ function CpuView() {
             {cpu.stopping ? <Spinner size={12} /> : <Square size={12} aria-hidden />}{' '}
             {t('profiler.cpu.stop')}
           </button>
-        ) : (
-          <button type="button" className="btn small primary" onClick={() => void store.startCpu()}>
-            <Circle size={12} aria-hidden /> {t('profiler.cpu.record')}
+        ) : jsRecording ? (
+          <button
+            type="button"
+            className="btn small danger"
+            disabled={jsRecording.stopping}
+            onClick={() => void store.stopJsProfile()}
+          >
+            {jsRecording.stopping ? <Spinner size={12} /> : <Square size={12} aria-hidden />}{' '}
+            {t('profiler.cpu.stop')}
           </button>
+        ) : (
+          <>
+            {pid !== null && (
+              <button
+                type="button"
+                className="btn small primary"
+                onClick={() => void store.startCpu()}
+              >
+                <Circle size={12} aria-hidden /> {t('profiler.cpu.record')}
+              </button>
+            )}
+            {jsTarget && (
+              <button
+                type="button"
+                className={`btn small${pid === null ? ' primary' : ''}`}
+                data-tip={t('profiler.cpu.recordJsTip')}
+                onClick={() => void store.startJsProfile(jsTarget.id, jsTarget.name)}
+              >
+                <Circle size={12} aria-hidden />{' '}
+                {t('profiler.cpu.recordJs', { name: jsTarget.name })}
+              </button>
+            )}
+          </>
+        )}
+        {jsRecording && (
+          <span className="profiler-recording" role="status">
+            <span className="profiler-dot" aria-hidden />
+            {t('profiler.cpu.recordingJs', {
+              name: jsRecording.name,
+              seconds: elapsed,
+            })}
+          </span>
         )}
         {cpu && (
           <span className="profiler-recording" role="status">
@@ -451,7 +532,7 @@ function CpuView() {
             })}
           </span>
         )}
-        {profile && !cpu && (
+        {profile && !cpu && !jsRecording && (
           <>
             <span className="faint">
               {t('profiler.cpu.summary', {

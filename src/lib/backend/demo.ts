@@ -511,6 +511,8 @@ export const demoBackend: Backend = {
       await demoDebug.request(sessionId, command, (args ?? {}) as Record<string, unknown>),
     ),
   debugCancel: async () => {},
+  debugProfileStart: async () => {},
+  debugProfileStop: () => import('./demoDiagnostics').then((m) => m.jsProfile()),
   debugModulePath: async (_sessionId, moduleId) => demoDebug.modulePath(moduleId),
   debugSetBreakpoints: async (sessionId, path, breakpoints) =>
     structuredClone(await demoDebug.setBreakpoints(sessionId, path, breakpoints)),
