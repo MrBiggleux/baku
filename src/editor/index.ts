@@ -56,6 +56,8 @@ import './codeActions';
 import './diagrams';
 // Developer toolbox in the editor: GUID suggestions, colour swatches, context menu.
 import './devTools';
+// Regular expressions in the code: explained, checked, completed, tested.
+import './regex';
 import { applySaveRules, formatBeforeSave } from './formatting';
 // Whitespace, indentation and `.editorconfig` (issue #63).
 import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';

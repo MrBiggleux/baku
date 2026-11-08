@@ -31,10 +31,10 @@ const LAZY_LIBRARY_USERS =
 // Modules shared by two lazy views only (the WF3 panel and its workflow document): kept in a
 // lazy chunk of their own instead of the "app" chunk, which took them to start-up (≈ 40 KB of
 // source). `lib/wf3/documents.ts` stays: the editor area and the session read it at start-up.
-// The developer toolbox's logic (`lib/devtools/`) too: used by its window and the editor (both
-// lazy) and by the demo engine (file hashes), never at start-up.
+// The developer toolbox's logic (`lib/devtools/`, `lib/regex/`) too: used by its window and the
+// editor (both lazy) and by the demo engine (file hashes), never at start-up.
 const LAZY_VIEW_MODULES =
-  /[\\/]src[\\/](store[\\/]wf3\.ts|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/]devtools[\\/])/;
+  /[\\/]src[\\/](store[\\/]wf3\.ts|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/](devtools|regex)[\\/])/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in

@@ -229,6 +229,16 @@ impl HostProcess {
         )
     }
 
+    /// Checks regular expressions with .NET itself (`regex/check`): `patterns` is
+    /// `[{ pattern, options }]`; answers `[{ ok, offset?, error?, message? }]` in the same order.
+    pub fn check_regexes(&self, patterns: &Value) -> Result<Value, Error> {
+        self.call(
+            "regex/check",
+            json!({ "patterns": patterns }),
+            Duration::from_secs(10),
+        )
+    }
+
     /// Writes a new strong name key (`<name>.snk`) next to a project (`project/createKey`);
     /// answers `{ path, name }`.
     pub fn create_key(&self, project: &Path, name: &str) -> Result<Value, Error> {

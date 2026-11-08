@@ -31,6 +31,21 @@ export const fr: HelpTopicContent = {
         '**Casse** et **Bases numériques** : camelCase, PascalCase, snake_case… ligne par ligne ; binaire, octal, décimal, hexadécimal, et la valeur signée et non signée sur 8 à 64 bits.',
       ],
     },
+    { type: 'h', text: 'Expressions régulières dans le code' },
+    {
+      type: 'p',
+      text: 'Baku repère les expressions régulières du code : en C#, `new Regex(…)`, `Regex.IsMatch(entrée, …)` et les autres méthodes statiques, `[GeneratedRegex]`, `[RegularExpression]` et toute chaîne précédée de `// lang=regex` ; en TypeScript et JavaScript, les littéraux `/…/`, `new RegExp(…)` et `Validators.pattern(…)` d’Angular ; en HTML, `pattern="…"` et `ng-pattern` d’AngularJS.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Survol** : l’expression expliquée élément par élément (groupes numérotés comme en .NET, options `RegexOptions` ou drapeaux pris en compte), avec ses erreurs.',
+        "**Erreurs soulignées pendant la frappe** : groupe non fermé, quantificateur sans rien à répéter, intervalle à l’envers, groupe inconnu, construction .NET dans du JavaScript… En C#, .NET lui-même vérifie aussi chaque motif (hôte de l’espace de travail). Une chaîne JavaScript qui perd ses barres obliques (`'\\d'` devient `d`) est signalée, avec sa correction.",
+        '**Complétion dans le motif** : après `\\` les classes et échappements, après `(?` les groupes, après `\\k<` les noms de groupes, après `\\p{` les catégories Unicode, et `$1` / `${nom}` dans le remplacement de `Regex.Replace`. Dans une expression vide, une bibliothèque de motifs courants (e-mail, GUID, date, IPv4, téléphone, code postal, semver…). Le texte est écrit avec l’échappement de la chaîne (`\\\\d` dans une chaîne C# normale).',
+        '**Actions rapides** (ampoule) : tester l’expression, convertir une chaîne C# en verbatim (`@"…"`) ou en chaîne brute (`"""…"""`).',
+        '**Tester** (lien du survol, action rapide, palette) ouvre le testeur avec le motif, le moteur (.NET ou JavaScript) et les options ; **Appliquer au code** y réécrit le motif modifié, correctement échappé.',
+      ],
+    },
     { type: 'h', text: 'Depuis l’éditeur et l’explorateur' },
     {
       type: 'list',
@@ -72,6 +87,21 @@ export const en: HelpTopicContent = {
         '**Case** and **Number bases**: camelCase, PascalCase, snake_case… line by line; binary, octal, decimal, hexadecimal, and the signed and unsigned value from 8 to 64 bits.',
       ],
     },
+    { type: 'h', text: 'Regular expressions in the code' },
+    {
+      type: 'p',
+      text: 'Baku finds the regular expressions of the code: in C#, `new Regex(…)`, `Regex.IsMatch(input, …)` and the other static methods, `[GeneratedRegex]`, `[RegularExpression]` and any string after `// lang=regex`; in TypeScript and JavaScript, `/…/` literals, `new RegExp(…)` and Angular’s `Validators.pattern(…)`; in HTML, `pattern="…"` and AngularJS’s `ng-pattern`.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Hover**: the expression explained element by element (groups numbered as .NET does, `RegexOptions` or flags taken into account), with its faults.',
+        "**Faults underlined as you type**: unclosed group, quantifier with nothing to repeat, reversed range, unknown group, .NET construct in JavaScript… In C#, .NET itself checks each pattern too (the workspace host). A JavaScript string that loses its backslashes (`'\\d'` becomes `d`) is pointed out, with its fix.",
+        '**Completion in the pattern**: after `\\` the classes and escapes, after `(?` the groups, after `\\k<` the group names, after `\\p{` the Unicode categories, and `$1` / `${name}` in the replacement of `Regex.Replace`. In an empty expression, a library of common patterns (e-mail, GUID, date, IPv4, phone, postal code, semver…). The text is written with the string’s escaping (`\\\\d` in a regular C# string).',
+        '**Quick actions** (light bulb): test the expression, convert a C# string to verbatim (`@"…"`) or raw (`"""…"""`).',
+        '**Test** (hover link, quick action, palette) opens the tester with the pattern, the engine (.NET or JavaScript) and the options; **Apply to code** writes the changed pattern back there, properly escaped.',
+      ],
+    },
     { type: 'h', text: 'From the editor and the explorer' },
     {
       type: 'list',
@@ -111,6 +141,21 @@ export const sr: HelpTopicContent = {
         '**Vremenska oznaka**: trenutak u Unix sekundama ili milisekundama, .NET tikovima, ISO 8601, FILETIME ili ASP.NET `/Date(…)/` obliku, konvertovan u sve te oblike.',
         '**Regularni izrazi**: istaknuta poklapanja, grupe, zamena (`${ime}` kao u .NET-u), C# kod; konstrukcije svojstvene .NET-u (opcije u liniji, atomske grupe, `\\A`…) se ističu, a obrazac koji traje predugo se zaustavlja.',
         '**Veličina slova** i **Brojni sistemi**: camelCase, PascalCase, snake_case… red po red; binarni, oktalni, decimalni, heksadecimalni, i označena i neoznačena vrednost od 8 do 64 bita.',
+      ],
+    },
+    { type: 'h', text: 'Regularni izrazi u kodu' },
+    {
+      type: 'p',
+      text: 'Baku pronalazi regularne izraze u kodu: u C#-u, `new Regex(…)`, `Regex.IsMatch(ulaz, …)` i ostale statičke metode, `[GeneratedRegex]`, `[RegularExpression]` i svaki string posle `// lang=regex`; u TypeScript-u i JavaScript-u, literale `/…/`, `new RegExp(…)` i Angular `Validators.pattern(…)`; u HTML-u, `pattern="…"` i AngularJS `ng-pattern`.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Prelaz mišem**: izraz objašnjen element po element (grupe numerisane kao u .NET-u, uzete u obzir `RegexOptions` opcije ili zastavice), sa greškama.',
+        "**Greške podvučene dok kucate**: nezatvorena grupa, kvantifikator bez ičega za ponavljanje, obrnut opseg, nepoznata grupa, .NET konstrukcija u JavaScript-u… U C#-u i sam .NET proverava svaki obrazac (host radnog prostora). JavaScript string koji gubi obrnute kose crte (`'\\d'` postaje `d`) se ističe, uz ispravku.",
+        '**Dopunjavanje u obrascu**: posle `\\` klase i escape sekvence, posle `(?` grupe, posle `\\k<` imena grupa, posle `\\p{` Unicode kategorije, i `$1` / `${ime}` u zameni `Regex.Replace`. U praznom izrazu, biblioteka čestih obrazaca (imejl, GUID, datum, IPv4, telefon, poštanski broj, semver…). Tekst se upisuje sa escape-ovanjem stringa (`\\\\d` u običnom C# stringu).',
+        '**Brze akcije** (sijalica): testiraj izraz, pretvori C# string u verbatim (`@"…"`) ili sirovi (`"""…"""`).',
+        '**Testiraj** (veza u prelazu mišem, brza akcija, paleta) otvara tester sa obrascem, mašinom (.NET ili JavaScript) i opcijama; **Primeni na kod** tamo upisuje izmenjeni obrazac, pravilno escape-ovan.',
       ],
     },
     { type: 'h', text: 'Iz editora i istraživača' },

@@ -1439,6 +1439,16 @@ export interface BrowserInfo {
   path?: string;
 }
 
+/** A pattern of the C# editor checked by .NET (`regex/check`). */
+export interface RegexCheckResult {
+  ok: boolean;
+  /** Where .NET stopped reading the pattern. */
+  offset?: number;
+  /** `RegexParseError` (`InsufficientClosingParentheses`…). */
+  error?: string;
+  message?: string;
+}
+
 /** Hashes of a file (`baku_core::hashing`), for the developer toolbox. */
 export interface FileHashes {
   size: number;

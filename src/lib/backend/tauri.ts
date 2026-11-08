@@ -90,6 +90,7 @@ import type {
   TestsEvent,
   TextFile,
   FileHashes,
+  RegexCheckResult,
   ImportSource,
   HistoryEntry,
   LaunchPath,
@@ -242,6 +243,8 @@ export const tauriBackend: Backend = {
   editSolution: async (tabId, solutionPath, operations) => {
     await invoke('dotnet_solution_edit', { tabId, solutionPath, operations });
   },
+  checkRegexes: (tabId, solutionPath, patterns) =>
+    invoke<RegexCheckResult[]>('dotnet_check_regexes', { tabId, solutionPath, patterns }),
   createKey: (tabId, solutionPath, projectPath, name) =>
     invoke<{ path: string; name: string }>('dotnet_create_key', {
       tabId,

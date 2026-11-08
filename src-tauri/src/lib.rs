@@ -233,6 +233,7 @@ pub fn run() {
             dotnet_host::dotnet_solution_edit,
             dotnet_host::dotnet_solution_configurations,
             dotnet_host::dotnet_create_key,
+            dotnet_host::dotnet_check_regexes,
             dotnet_host::dotnet_edit_configurations,
             dotnet_host::dotnet_project_templates,
             dotnet_host::dotnet_new_project,

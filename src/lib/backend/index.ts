@@ -113,6 +113,7 @@ import type {
   TextEncoding,
   TextFile,
   FileHashes,
+  RegexCheckResult,
   ToolStatus,
   UpdateInfo,
   Workspace,
@@ -372,6 +373,15 @@ export interface Backend {
    */
   editSolution(tabId: string, solutionPath: string, operations: SolutionOperation[]): Promise<void>;
   /** Project templates of `dotnet new` (listed once). */
+  /**
+   * Checks regular expressions with .NET itself (the C# editor's reference for what
+   * `new Regex(pattern, options)` refuses); one result per pattern, in order.
+   */
+  checkRegexes(
+    tabId: string,
+    solutionPath: string,
+    patterns: { pattern: string; options: string[] }[],
+  ): Promise<RegexCheckResult[]>;
   /** A new strong name key (`<name>.snk`) next to a project (never over a file). */
   createKey(
     tabId: string,

@@ -53,6 +53,8 @@ internal static class HostMethods
             await ProjectProperties.WriteAsync(Parse<SetPropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
         ["solution/edit"] = async (parameters, cancellationToken) =>
             await SolutionEditor.EditAsync(Parse<SolutionEditParams>(parameters), cancellationToken).ConfigureAwait(false),
+        ["regex/check"] = (parameters, _) =>
+            Task.FromResult<object?>(RegexCheck.Check(Parse<RegexCheckParams>(parameters))),
         ["project/createKey"] = (parameters, _) =>
             Task.FromResult<object?>(StrongNameKey.Write(Parse<CreateKeyParams>(parameters))),
         // Configuration manager (ConfigurationManager.cs).

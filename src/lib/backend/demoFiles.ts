@@ -248,6 +248,41 @@ public interface IOrderRepository
 }
 `;
 
+// Regular expressions in the code (the editor explains, checks and completes them).
+const SKU_RULES_CS = `using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
+
+namespace Contoso.Shop.Domain.Products;
+
+/// <summary>Rules of the catalogue codes.</summary>
+public static partial class SkuRules
+{
+    // Two letters, a dash, three digits: BK-042.
+    private static readonly Regex Sku = new(@"^(?<family>[A-Z]{2})-(?<number>\\d{3})$", RegexOptions.IgnoreCase);
+
+    [GeneratedRegex("^(?<year>\\\\d{4})-(?<month>0[1-9]|1[0-2])$")]
+    private static partial Regex Month();
+
+    public static bool IsSku(string value) => Regex.IsMatch(value, @"^[A-Z]{2}-\\d{3}$");
+
+    // The family first: "BK-042" becomes "042 (BK)".
+    public static string Display(string sku) =>
+        Regex.Replace(sku, @"^(?<family>[A-Z]{2})-(?<number>\\d{3})$", "\${number} (\${family})");
+
+    // lang=regex
+    public const string Ean13 = @"^\\d{13}$";
+
+    // An unclosed group: underlined as you type.
+    public static bool Broken(string s) => Regex.IsMatch(s, @"^(\\d+-[a-z]$");
+}
+
+public sealed class NewProduct
+{
+    [RegularExpression(@"[A-Z]{2}-\\d{3}")]
+    public string Sku { get; set; } = "";
+}
+`;
+
 const PRODUCT_CS = `namespace Contoso.Shop.Domain.Products;
 
 public sealed record Product(Guid Id, string Sku, string Name, decimal Price)
@@ -1316,6 +1351,7 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/Contoso.Shop.Domain/Orders/OrderService.cs': ORDER_SERVICE_CS,
     'src/Contoso.Shop.Api/Controllers/CheckoutController.cs': CHECKOUT_CONTROLLER_CS,
     'src/Contoso.Shop.Domain/Products/Product.cs': PRODUCT_CS,
+    'src/Contoso.Shop.Domain/Products/SkuRules.cs': SKU_RULES_CS,
     'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj': INFRASTRUCTURE_CSPROJ,
     'src/Contoso.Shop.Infrastructure/ShopDbContext.cs': DB_CONTEXT_CS,
     'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs': MIGRATION_CS,

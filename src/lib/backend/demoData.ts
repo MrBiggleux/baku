@@ -178,6 +178,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'src/Contoso.Shop.Domain/Orders/IOrderRepository.cs',
       'src/Contoso.Shop.Domain/Orders/OrderService.cs',
       'src/Contoso.Shop.Domain/Products/Product.cs',
+      'src/Contoso.Shop.Domain/Products/SkuRules.cs',
       'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj',
       'src/Contoso.Shop.Infrastructure/ShopDbContext.cs',
       'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs',

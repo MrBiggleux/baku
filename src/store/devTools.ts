@@ -3,6 +3,7 @@
 // loaded on its first opening (DevToolsHost, `React.lazy`). Inputs stay in memory only: a JWT or
 // a secret pasted in a tool is never written to a file (CLAUDE.md "Secrets").
 import { create } from 'zustand';
+import type { LiteralEncoding } from '../lib/regex/literal';
 import { loadedEditorPort } from '../lib/ai/editorPort';
 import { useWorkspace } from './workspace';
 
@@ -31,6 +32,33 @@ export interface DevToolInput {
   right?: { text: string; name: string };
   /** Hash: a file to hash (absolute path). */
   file?: string;
+  /** Regex: a pattern of the code, and where to write it back. */
+  regex?: RegexInput;
+}
+
+/** A regular expression opened from the editor (the tester can write it back). */
+export interface RegexInput {
+  pattern: string;
+  flavour: 'dotnet' | 'js';
+  /** `i`, `m`, `s`, `u` from the code's options. */
+  flags: string;
+  /** As written in the code (`RegexOptions.IgnoreCase`). */
+  optionsText: string;
+  target?: RegexTarget;
+}
+
+/** The literal's content in a document, as it was when the tester opened. */
+export interface RegexTarget {
+  tabId: string;
+  /** Relative to the workspace root. */
+  path: string;
+  root: string;
+  /** 0-based line and character of the content's start and end. */
+  start: { line: number; character: number };
+  end: { line: number; character: number };
+  /** The content as written then (checked before writing back). */
+  original: string;
+  encoding: LiteralEncoding;
 }
 
 interface DevToolsState {

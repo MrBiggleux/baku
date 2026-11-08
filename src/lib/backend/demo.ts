@@ -358,6 +358,8 @@ export const demoBackend: Backend = {
   setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
     demoSetProjectProperties(solutionPath, projectPath, edit),
   editSolution: (_tabId, solutionPath, operations) => demoEditSolution(solutionPath, operations),
+  // No .NET in the demo: the editor's own parser is the only check.
+  checkRegexes: async (_tabId, _solutionPath, patterns) => patterns.map(() => ({ ok: true })),
   createKey: async (_tabId, solutionPath, projectPath, name) => {
     const folder = projectPath.split('/').slice(0, -1).join('/');
     const root = solutionPath.split('/').slice(0, -1).join('/');

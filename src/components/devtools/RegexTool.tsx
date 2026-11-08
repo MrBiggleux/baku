@@ -1,13 +1,66 @@
 // Regular expression tester: the matches highlighted in the text, their groups, the replacement,
-// the C# code, and the .NET constructs JavaScript's engine reads differently. The matching runs
-// in a worker stopped after a time limit (a catastrophic pattern never freezes Baku).
-import { AlertTriangle } from 'lucide-react';
+// the C# code, the pattern explained element by element and its faults in the chosen engine's
+// syntax (.NET or JavaScript), and the .NET constructs JavaScript's engine reads differently.
+// Opened from the editor, it writes the pattern back in the code, escaped as the literal needs.
+// The matching runs in a worker stopped after a time limit (a catastrophic pattern never
+// freezes Baku).
+import { AlertTriangle, FileCode2, Undo2 } from 'lucide-react';
 import { Fragment, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { useT } from '../../i18n';
+import { t, useT } from '../../i18n';
+import { editorPort } from '../../lib/ai/editorPort';
 import { csharpRegex, dotnetDifferences, type RegexRun } from '../../lib/devtools/regex';
 import { runRegexInWorker } from '../../lib/devtools/regexClient';
+import { describeError, describeLine } from '../../lib/regex/describe';
+import { explainRegex } from '../../lib/regex/explain';
+import { encodeLiteral } from '../../lib/regex/literal';
+import { jsOptions, parseRegex, type Flavour } from '../../lib/regex/parse';
+import type { RegexTarget } from '../../store/devTools';
+import { notify } from '../../store/toasts';
+import { Segmented } from '../ui';
 import { CopyButton, Status, TextPane, ValueRow } from './parts';
 import { useToolInput } from './toolInput';
+
+/** Offset of a 0-based line and character in a text. */
+function offsetOf(text: string, line: number, character: number): number {
+  let offset = 0;
+  for (let l = 0; l < line; l++) {
+    const next = text.indexOf('\n', offset);
+    if (next < 0) return -1;
+    offset = next + 1;
+  }
+  return offset + character;
+}
+
+/** Writes the pattern back in the literal it came from; the new target, or `null`. */
+async function writeBack(target: RegexTarget, pattern: string): Promise<RegexTarget | null> {
+  const port = await editorPort();
+  const current = port?.documentText(target.tabId, target.path);
+  const name = target.path.split('/').pop() ?? target.path;
+  if (!port || current === undefined) {
+    notify.error(t('regex.tester.applyFailed', { name }));
+    return null;
+  }
+  const start = offsetOf(current, target.start.line, target.start.character);
+  const end = offsetOf(current, target.end.line, target.end.character);
+  if (start < 0 || current.slice(start, end) !== target.original) {
+    notify.error(t('regex.tester.changed'));
+    return null;
+  }
+  const newText = encodeLiteral(pattern, target.encoding);
+  const failed = await port.applyEdits(target.tabId, target.root, [
+    { path: target.path, edits: [{ range: { start: target.start, end: target.end }, newText }] },
+  ]);
+  if (failed.length) {
+    notify.error(t('regex.tester.applyFailed', { name }));
+    return null;
+  }
+  notify.flash(t('regex.tester.applied', { name }));
+  return {
+    ...target,
+    original: newText,
+    end: { line: target.start.line, character: target.start.character + newText.length },
+  };
+}
 
 const FLAGS = [
   ['i', 'ignoreCase'],
@@ -24,11 +77,33 @@ export function RegexTool() {
   const t = useT();
   const [pattern, setPattern] = useState('(?<level>INFO|WARN|ERROR)\\s+Order (?<id>\\d+)');
   const [flags, setFlags] = useState('');
+  const [flavour, setFlavour] = useState<Flavour>('dotnet');
   const [text, setText] = useState(SAMPLE_TEXT);
   const [replacement, setReplacement] = useState('');
   const [run, setRun] = useState<RegexRun | null>(null);
   const [error, setError] = useState<{ code: string; detail?: string } | null>(null);
-  useToolInput('regex', (given) => setText(given.text ?? ''));
+  const [view, setView] = useState<'matches' | 'explain'>('matches');
+  // The literal of the code the pattern came from, and the pattern as it was there.
+  const [target, setTarget] = useState<RegexTarget | null>(null);
+  const [origin, setOrigin] = useState('');
+  useToolInput('regex', (given) => {
+    if (given.regex) {
+      setPattern(given.regex.pattern);
+      setFlags(given.regex.flags);
+      setFlavour(given.regex.flavour);
+      setTarget(given.regex.target ?? null);
+      setOrigin(given.regex.pattern);
+      setView('explain');
+    } else setText(given.text ?? '');
+  });
+
+  // Baku's own reading of the pattern, in the chosen engine's syntax.
+  const parsed = useMemo(
+    () => parseRegex(pattern, flavour, jsOptions(flags)),
+    [pattern, flavour, flags],
+  );
+  const explanation = useMemo(() => explainRegex(parsed, jsOptions(flags)), [parsed, flags]);
+  const fault = parsed.errors.find((e) => e.severity === 'error');
 
   // React tip: the object is memoised, else a new one at each render would restart the effect
   // (and its state update would render again: a loop).
@@ -57,7 +132,10 @@ export function RegexTool() {
     };
   }, [input]);
 
-  const differences = useMemo(() => dotnetDifferences(pattern), [pattern]);
+  const differences = useMemo(
+    () => (flavour === 'dotnet' ? dotnetDifferences(pattern) : []),
+    [pattern, flavour],
+  );
   const shown = pattern ? run : null;
 
   // The text with the matches marked (the first 1000).
@@ -81,9 +159,57 @@ export function RegexTool() {
 
   const code = csharpRegex(pattern, flags);
 
+  const apply = async () => {
+    if (!target) return;
+    const next = await writeBack(target, pattern);
+    if (next) {
+      setTarget(next);
+      setOrigin(pattern);
+    }
+  };
+
   return (
     <div className="dt-tool">
+      {target && (
+        <div className="dt-row dt-target">
+          <FileCode2 size={14} aria-hidden />
+          <span className="faint">
+            {t('regex.tester.from', {
+              name: target.path.split('/').pop() ?? target.path,
+              line: target.start.line + 1,
+            })}
+          </span>
+          <span className="grow" />
+          {pattern !== origin && (
+            <button type="button" className="btn ghost small" onClick={() => setPattern(origin)}>
+              <Undo2 size={13} aria-hidden />
+              {t('common.reset')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn primary small"
+            disabled={pattern === origin || !!fault}
+            onClick={() => void apply()}
+          >
+            {t('regex.tester.apply')}
+          </button>
+        </div>
+      )}
       <div className="dt-row">
+        <Segmented<Flavour>
+          aria-label={t('regex.tester.flavour')}
+          value={flavour}
+          onChange={setFlavour}
+          options={[
+            {
+              value: 'dotnet',
+              label: t('regex.editor.flavours.dotnet'),
+              title: t('regex.tester.jsEngine'),
+            },
+            { value: 'js', label: t('regex.editor.flavours.js') },
+          ]}
+        />
         <span className="dt-regex-slash mono" aria-hidden>
           /
         </span>
@@ -92,7 +218,7 @@ export function RegexTool() {
           value={pattern}
           spellCheck={false}
           aria-label={t('devtools.regex.pattern')}
-          aria-invalid={!!error}
+          aria-invalid={!!error || !!fault}
           onChange={(e) => setPattern(e.target.value)}
         />
         <span className="dt-regex-slash mono" aria-hidden>
@@ -129,14 +255,37 @@ export function RegexTool() {
         <TextPane label={t('devtools.regex.text')} value={text} onChange={setText} />
         <div className="dt-pane">
           <div className="dt-pane-head">
-            <span className="field-label">{t('devtools.regex.matches')}</span>
+            <Segmented<'matches' | 'explain'>
+              aria-label={t('regex.tester.view')}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'matches', label: t('regex.tester.matchesView') },
+                { value: 'explain', label: t('regex.tester.explainView') },
+              ]}
+            />
           </div>
-          <pre className="dt-highlight mono" aria-label={t('devtools.regex.matches')}>
-            {highlighted}
-          </pre>
+          {view === 'matches' ? (
+            <pre className="dt-highlight mono" aria-label={t('devtools.regex.matches')}>
+              {highlighted}
+            </pre>
+          ) : (
+            <ul className="rx-explain" aria-label={t('regex.tester.explainView')}>
+              {explanation.map((line, k) => (
+                <li key={k} style={{ paddingLeft: `${line.depth * 18 + 8}px` }}>
+                  <code>{line.source || '∅'}</code>
+                  <span>{describeLine(line, t)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
-      {error ? (
+      {fault ? (
+        <Status ok={false}>
+          {t('devtools.at', { line: 1, column: fault.start + 1 })} {describeError(fault, t)}
+        </Status>
+      ) : error ? (
         <Status ok={false}>
           {error.code === 'regex-timeout'
             ? t('devtools.regex.timeout')

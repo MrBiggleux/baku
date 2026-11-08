@@ -29,6 +29,7 @@ import { output } from './output';
 import { patterns } from './patterns';
 import { plugins } from './plugins';
 import { references } from './references';
+import { regex } from './regex';
 import { resx } from './resx';
 import { prerequisites } from './prerequisites';
 import { preview } from './preview';
@@ -80,6 +81,7 @@ export const en: Messages = {
   patterns,
   plugins,
   references,
+  regex,
   resx,
   prerequisites,
   preview,

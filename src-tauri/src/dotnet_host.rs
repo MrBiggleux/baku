@@ -304,6 +304,23 @@ pub async fn dotnet_project_properties(
     .map_err(internal)?
 }
 
+/// Regular expressions of the C# editor checked by .NET (`regex/check`): the reference for what
+/// `new Regex` refuses; answers one result per pattern.
+#[tauri::command]
+pub async fn dotnet_check_regexes(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    patterns: serde_json::Value,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, _, _) = workspace_of(&solution_path);
+        host_for(&app, &tab_id, &root)?.check_regexes(&patterns)
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// A new strong name key (`<name>.snk`) next to a project, for its Signing section; answers
 /// `{ path, name }` (never over an existing file).
 #[tauri::command]
