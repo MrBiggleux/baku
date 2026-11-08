@@ -9,6 +9,8 @@ export const profiler = {
   waitingRun: 'Lancement de {name}…',
   cancelRun: 'Annuler',
   runNotFound: 'Le processus du programme lancé n’a pas été trouvé : choisissez-le dans la liste.',
+  started: 'Démarré à {time} ({ago})',
+  memoryOf: '{size} en mémoire',
   tools: 'Outils',
   showTools: {
     one: 'Afficher le processus d’outil ({count}) : MSBuild, compilateur, serveurs de langage…',

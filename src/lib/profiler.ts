@@ -381,6 +381,40 @@ export function describeProcess(
   };
 }
 
+/** When a process started: its time (with the day when not today) and how long ago. */
+export function startedText(
+  started: number,
+  locale: string,
+  now = Date.now(),
+): { time: string; ago: string } {
+  const date = new Date(started);
+  const today = new Date(now).toDateString() === date.toDateString();
+  const time = new Intl.DateTimeFormat(locale, {
+    ...(today ? {} : { day: 'numeric', month: 'short' }),
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(date);
+  const seconds = Math.max(0, Math.round((now - started) / 1000));
+  const [unit, size]: [Intl.RelativeTimeFormatUnit, number] =
+    seconds >= 86_400
+      ? ['day', 86_400]
+      : seconds >= 3600
+        ? ['hour', 3600]
+        : seconds >= 60
+          ? ['minute', 60]
+          : ['second', 1];
+  const ago = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(
+    -Math.floor(seconds / size),
+    unit,
+  );
+  return { time, ago };
+}
+
+/** Applications newest first (the one just started on top); without a start time, last. */
+export const byNewest = (a: { started?: number }, b: { started?: number }) =>
+  (b.started ?? 0) - (a.started ?? 0);
+
 /** Meters of .NET 8 and later worth following (`System.Diagnostics.Metrics`), offered first. */
 export const METER_SUGGESTIONS = [
   'Microsoft.AspNetCore.Hosting',

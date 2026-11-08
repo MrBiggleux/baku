@@ -830,6 +830,10 @@ export interface DiagProcess {
   pid: number;
   name: string;
   commandLine: string;
+  /** Resident memory (working set), in bytes, from the system. */
+  memory?: number;
+  /** Start, in ms since the Unix epoch, from the system. */
+  started?: number;
 }
 
 /** What a project builds with in one configuration of the solution (configuration manager). */

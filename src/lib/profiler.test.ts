@@ -15,7 +15,9 @@ import {
   memorySummary,
   sparkline,
   trendPerMinute,
+  byNewest,
   describeProcess,
+  startedText,
 } from './profiler';
 import { profilePrompt } from './ai/prompts';
 import type { CpuProfile, HeapSnapshot } from './types';
@@ -228,5 +230,19 @@ describe('process roles', () => {
     expect(role('dotnet', 'dotnet /usr/share/dotnet/sdk/10.0.100/dotnet.dll build').role).toBe(
       'cli',
     );
+  });
+});
+
+describe('process start and order', () => {
+  it('tells when a process started', () => {
+    const now = new Date(2026, 10, 8, 14, 30, 0).getTime();
+    const started = new Date(2026, 10, 8, 14, 18, 5).getTime();
+    expect(startedText(started, 'en-GB', now)).toEqual({ time: '14:18:05', ago: '11 minutes ago' });
+    expect(startedText(now - 3_000, 'fr-FR', now).ago).toBe('il y a 3 secondes');
+    expect(startedText(new Date(2026, 10, 6, 9, 0, 0).getTime(), 'en-GB', now).time).toBe(
+      '6 Nov, 09:00:00',
+    );
+    const list = [{ started: 1 }, {}, { started: 3 }];
+    expect([...list].sort(byNewest)).toEqual([{ started: 3 }, { started: 1 }, {}]);
   });
 });

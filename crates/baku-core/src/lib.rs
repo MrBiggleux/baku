@@ -54,6 +54,8 @@ pub mod paths;
 pub mod plugins;
 pub mod prerequisites;
 pub mod process;
+// Memory and start time of processes (the profiler's picker).
+pub mod process_details;
 pub mod profiler_processes;
 pub mod replace;
 pub mod scratch;

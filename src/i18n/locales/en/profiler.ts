@@ -11,6 +11,8 @@ export const profiler: Messages['profiler'] = {
   waitingRun: 'Starting {name}…',
   cancelRun: 'Cancel',
   runNotFound: 'The process of the program started was not found: choose it in the list.',
+  started: 'Started at {time} ({ago})',
+  memoryOf: '{size} in memory',
   tools: 'Tools',
   showTools: {
     one: 'Show the tool process ({count}): MSBuild, compiler, language servers…',

@@ -35,6 +35,7 @@ import { Fragment, memo, useEffect, useMemo, useState } from 'react';
 import { describeError, useLocale, useT } from '../../i18n';
 import {
   compareSnapshots,
+  byNewest,
   counterFormat,
   describeProcess,
   flameSamples,
@@ -49,6 +50,7 @@ import {
   metricSeries,
   metricTags,
   sparkline,
+  startedText,
   trendPerMinute,
   type KeyCounter,
 } from '../../lib/profiler';
@@ -82,6 +84,7 @@ export default function ProfilerPanel(_: PanelProps) {
     (s) => !!s.tabs.find((tab) => tab.id === s.activeId)?.workspace?.solution.nodes.length,
   );
   const showTools = useProfiler((s) => s.showTools);
+  const locale = useLocale();
   // Programs of the active tab being debugged: named so in the list.
   const debuggedKey = useDebug((s) =>
     (s.tabs[useWorkspace.getState().activeId]?.sessions ?? [])
@@ -123,7 +126,9 @@ export default function ProfilerPanel(_: PanelProps) {
   // Applications first; the tools (MSBuild nodes, compiler server, language servers, Baku's
   // hosts) on demand, each named by what it is.
   const described = (processes ?? []).map((p) => ({ process: p, about: describeProcess(p) }));
-  const apps = described.filter((d) => !d.about.tool);
+  const apps = described
+    .filter((d) => !d.about.tool)
+    .sort((a, b) => byNewest(a.process, b.process));
   const tools = described.filter((d) => d.about.tool);
   const optionOf = ({ process, about }: (typeof described)[number]): SelectItem<string> => ({
     value: String(process.pid),
@@ -134,6 +139,8 @@ export default function ProfilerPanel(_: PanelProps) {
         : debugged.includes(process.pid)
           ? t('profiler.roles.debugged')
           : '',
+      process.memory !== undefined ? formatBytes(process.memory, locale) : '',
+      process.started !== undefined ? startedText(process.started, locale).time : '',
       `pid ${process.pid}`,
     ]
       .filter(Boolean)
@@ -263,6 +270,19 @@ export default function ProfilerPanel(_: PanelProps) {
                 ? t('profiler.roles.debugged')
                 : t('profiler.roles.app')}
           </span>
+          {selected.process.started !== undefined && (
+            <span className="profiler-fact">
+              {(() => {
+                const { time, ago } = startedText(selected.process.started, locale);
+                return t('profiler.started', { time, ago });
+              })()}
+            </span>
+          )}
+          {selected.process.memory !== undefined && (
+            <span className="profiler-fact">
+              {t('profiler.memoryOf', { size: formatBytes(selected.process.memory, locale) })}
+            </span>
+          )}
           <code title={selected.process.commandLine}>{selected.process.commandLine}</code>
         </div>
       )}

@@ -2489,6 +2489,9 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   profile" and "Debug with the profiler" follow a program the tab already runs instead of
   starting it again. "Stop the process": a debugged program ends its session, another is
   stopped by `baku_core::process::kill_pid` (`process_kill`) after a confirmation.
+  The memory and start time of each process come from the system
+  (`baku_core::process_details`: `ps` on Linux and macOS, `GetProcessTimes` /
+  `GetProcessMemoryInfo` on Windows), added by `diagnostics_processes` to the host's list.
 
 ## Assembly explorer (ADR 0015)
 

@@ -595,3 +595,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.profiler-process-info .profiler-fact {
+  flex: none;
+  white-space: nowrap;
+}

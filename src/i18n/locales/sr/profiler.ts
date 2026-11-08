@@ -11,6 +11,8 @@ export const profiler: Messages['profiler'] = {
   waitingRun: 'Pokretanje {name}…',
   cancelRun: 'Otkaži',
   runNotFound: 'Proces pokrenutog programa nije pronađen: izaberite ga sa liste.',
+  started: 'Pokrenut u {time} ({ago})',
+  memoryOf: '{size} u memoriji',
   tools: 'Alati',
   showTools: {
     one: 'Prikaži proces alata ({count}): MSBuild, kompajler, jezički serveri…',

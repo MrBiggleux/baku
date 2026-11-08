@@ -16,7 +16,7 @@ export const fr: HelpTopicContent = {
     },
     {
       type: 'p',
-      text: 'Le sélecteur nomme chaque processus : votre application (« En débogage » pour celle de la session en cours), ou un outil qui tourne à côté : nœuds MSBuild gardés pour les générations suivantes, serveur de compilation Roslyn, serveurs de langage C# et Razor, hôtes de Baku, hôtes de tests. Les outils sont masqués par défaut (bouton clé pour les afficher). Sous la barre, la ligne de commande du processus suivi ; le bouton ■ l’arrête (une session de débogage est terminée, un autre processus après confirmation).',
+      text: 'Le sélecteur nomme chaque processus : votre application (« En débogage » pour celle de la session en cours), ou un outil qui tourne à côté : nœuds MSBuild gardés pour les générations suivantes, serveur de compilation Roslyn, serveurs de langage C# et Razor, hôtes de Baku, hôtes de tests. Chacun montre sa mémoire et son heure de démarrage, les applications de la plus récente à la plus ancienne. Les outils sont masqués par défaut (bouton clé pour les afficher). Sous la barre, la ligne de commande du processus suivi ; le bouton ■ l’arrête (une session de débogage est terminée, un autre processus après confirmation).',
     },
     {
       type: 'list',
@@ -69,7 +69,7 @@ export const en: HelpTopicContent = {
     },
     {
       type: 'p',
-      text: 'The picker names each process: your application (“Being debugged” for the one of the current session), or a tool running next to it: MSBuild nodes kept for the next builds, the Roslyn compiler server, the C# and Razor language servers, Baku’s hosts, test hosts. Tools are hidden by default (wrench button to show them). Under the toolbar, the command line of the process followed; the ■ button stops it (a debugging session is ended, another process after a confirmation).',
+      text: 'The picker names each process: your application (“Being debugged” for the one of the current session), or a tool running next to it: MSBuild nodes kept for the next builds, the Roslyn compiler server, the C# and Razor language servers, Baku’s hosts, test hosts. Each shows its memory and start time, applications newest first. Tools are hidden by default (wrench button to show them). Under the toolbar, the command line of the process followed; the ■ button stops it (a debugging session is ended, another process after a confirmation).',
     },
     {
       type: 'list',
@@ -122,7 +122,7 @@ export const sr: HelpTopicContent = {
     },
     {
       type: 'p',
-      text: 'Birač imenuje svaki proces: vašu aplikaciju („U debagovanju” za onu iz trenutne sesije), ili alat koji radi pored nje: MSBuild čvorove zadržane za sledeća prevođenja, Roslyn server za kompajliranje, C# i Razor jezičke servere, Baku hostove, hostove testova. Alati su podrazumevano skriveni (dugme ključ ih prikazuje). Ispod trake, komandna linija praćenog procesa; dugme ■ ga zaustavlja (sesija debagovanja se završava, drugi proces posle potvrde).',
+      text: 'Birač imenuje svaki proces: vašu aplikaciju („U debagovanju” za onu iz trenutne sesije), ili alat koji radi pored nje: MSBuild čvorove zadržane za sledeća prevođenja, Roslyn server za kompajliranje, C# i Razor jezičke servere, Baku hostove, hostove testova. Svaki prikazuje svoju memoriju i vreme pokretanja, aplikacije od najnovije. Alati su podrazumevano skriveni (dugme ključ ih prikazuje). Ispod trake, komandna linija praćenog procesa; dugme ■ ga zaustavlja (sesija debagovanja se završava, drugi proces posle potvrde).',
     },
     {
       type: 'list',

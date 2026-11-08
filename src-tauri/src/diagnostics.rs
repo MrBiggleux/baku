@@ -87,7 +87,39 @@ const SHORT: Duration = Duration::from_secs(20);
 /// The user's .NET processes Baku can attach to.
 #[tauri::command]
 pub async fn diagnostics_processes(app: tauri::AppHandle) -> Result<Value, Error> {
-    call(app, "processes/list", Value::Null, SHORT).await
+    let mut list = call(app, "processes/list", Value::Null, SHORT).await?;
+    // The memory and the start time of each, from the system (several `dotnet` told apart).
+    let pids: Vec<u32> = list
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|p| p.get("pid").and_then(Value::as_u64))
+                .filter_map(|pid| u32::try_from(pid).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    let details =
+        tauri::async_runtime::spawn_blocking(move || baku_core::process_details::details(&pids))
+            .await
+            .unwrap_or_default();
+    if let Some(items) = list.as_array_mut() {
+        for item in items.iter_mut() {
+            let pid = item.get("pid").and_then(Value::as_u64);
+            let Some(found) = details.iter().find(|d| Some(u64::from(d.pid)) == pid) else {
+                continue;
+            };
+            if let Some(object) = item.as_object_mut() {
+                if let Some(memory) = found.memory {
+                    object.insert("memory".into(), json!(memory));
+                }
+                if let Some(started) = found.started {
+                    object.insert("started".into(), json!(started));
+                }
+            }
+        }
+    }
+    Ok(list)
 }
 
 /// Starts the live counters of a process; returns `{ id }`.

@@ -16,6 +16,11 @@ import type {
 const API = 4242;
 const WORKER = 4318;
 
+/** When the demo started: the processes' start times are told from it. */
+const LOADED = Date.now();
+const MB = 1024 * 1024;
+const minutesAgo = (n: number) => LOADED - n * 60_000;
+
 /** Processes stopped from the profiler (gone from the list). */
 const killed = new Set<number>();
 
@@ -29,36 +34,54 @@ export async function processes(): Promise<DiagProcess[]> {
     {
       pid: API,
       name: 'Contoso.Shop.Api',
+      memory: 249 * MB,
+      started: minutesAgo(2),
       commandLine: 'dotnet Contoso.Shop.Api.dll --urls https://localhost:7091',
     },
-    { pid: WORKER, name: 'Contoso.Shop.Worker', commandLine: 'dotnet Contoso.Shop.Worker.dll' },
+    {
+      pid: WORKER,
+      name: 'Contoso.Shop.Worker',
+      memory: 96 * MB,
+      started: minutesAgo(41),
+      commandLine: 'dotnet Contoso.Shop.Worker.dll',
+    },
     {
       pid: 5310,
       name: 'dotnet',
+      memory: 182 * MB,
+      started: minutesAgo(18),
       commandLine:
         'dotnet /usr/share/dotnet/sdk/10.0.100/MSBuild.dll -maxcpucount -nodemode:1 -nodeReuse:true -low:false',
     },
     {
       pid: 5311,
       name: 'dotnet',
+      memory: 175 * MB,
+      started: minutesAgo(18),
       commandLine:
         'dotnet /usr/share/dotnet/sdk/10.0.100/MSBuild.dll -maxcpucount -nodemode:1 -nodeReuse:true -low:false',
     },
     {
       pid: 5322,
       name: 'dotnet',
+      memory: 310 * MB,
+      started: minutesAgo(18),
       commandLine:
         'dotnet /usr/share/dotnet/sdk/10.0.100/Roslyn/bincore/VBCSCompiler.dll "-pipename:Q9kK1x"',
     },
     {
       pid: 5340,
       name: 'dotnet',
+      memory: 640 * MB,
+      started: minutesAgo(55),
       commandLine:
         'dotnet /home/demo/.local/share/baku/tools/roslyn/Microsoft.CodeAnalysis.LanguageServer.dll --logLevel Information',
     },
     {
       pid: 5351,
       name: 'dotnet',
+      memory: 88 * MB,
+      started: minutesAgo(55),
       commandLine: 'dotnet /opt/baku/hosts/Baku.WorkspaceHost.dll --stdio',
     },
   ];
