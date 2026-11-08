@@ -1,5 +1,6 @@
 // Help topic "Developer tools": the toolbox (JSON, XML, compare, hash, GUID, colours,
-// encoders, JWT, timestamps, regular expressions, case, number bases) and its editor entries.
+// encoders, JWT, timestamps, regular expressions, case, number bases) and its editor entries
+// (regular expressions, configuration keys, package versions).
 // In the three languages (same blocks, checked by help.test.ts), used by fr.ts, en.ts and sr.ts.
 import type { HelpTopicContent } from './types';
 
@@ -8,7 +9,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Une boîte à outils locale : JSON, XML, comparaison, hachage, GUID, couleurs, encodages, JWT, horodatages, expressions régulières.',
   keywords:
-    'outils boîte à outils devtoys json xml formater valider minifier xpath comparer diff hachage hash md5 sha256 crc checksum hmac guid uuid couleur color picker pipette contraste wcag base64 url html jwt jeton timestamp unix ticks regex expression régulière casse camelcase hexadécimal binaire',
+    'outils boîte à outils devtoys json xml formater valider minifier xpath comparer diff hachage hash md5 sha256 crc checksum hmac guid uuid couleur color picker pipette contraste wcag base64 url html jwt jeton timestamp unix ticks regex expression régulière casse camelcase hexadécimal binaire appsettings configuration clé section chaîne de connexion nuget npm paquet version mise à jour vulnérabilité dépréciée',
   blocks: [
     {
       type: 'p',
@@ -46,6 +47,34 @@ export const fr: HelpTopicContent = {
         '**Tester** (lien du survol, action rapide, palette) ouvre le testeur avec le motif, le moteur (.NET ou JavaScript) et les options ; **Appliquer au code** y réécrit le motif modifié, correctement échappé.',
       ],
     },
+    { type: 'h', text: 'Clés de configuration' },
+    {
+      type: 'p',
+      text: 'Dans le code C#, les clés lues par la configuration d’ASP.NET Core (`configuration["Shop:Currency"]`, `GetValue<T>("…")`, `GetSection("…")`, y compris en chaîne, et `GetConnectionString("…")`) sont reliées aux fichiers `appsettings.json` et `appsettings.<Environnement>.json` du projet (ceux du projet web voisin pour une bibliothèque).',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Complétion** niveau par niveau : après `"` les sections et les clés, après `:` celles de la section, avec la valeur du fichier de base.',
+        '**Survol** : la valeur dans chaque fichier, ou « hérite du fichier de base » pour un environnement qui ne la redéfinit pas ; pour une section, ses clés. Les secrets (mots de passe, jetons, clés d’API, mot de passe d’une chaîne de connexion) sont masqués.',
+        '**Aller à la définition** ({key:goToDefinition}) ouvre la clé dans chaque fichier qui l’écrit.',
+        'Une clé absente de tous les fichiers est signalée (information) : elle peut venir des variables d’environnement, des secrets utilisateur ou d’un autre fournisseur.',
+      ],
+    },
+    { type: 'h', text: 'Versions des paquets NuGet et npm' },
+    {
+      type: 'p',
+      text: 'Dans un `.csproj` (et `Directory.Packages.props`, `Directory.Build.props`) et dans un `package.json`, chaque référence de paquet est comparée aux sources configurées (celles de NuGet, les registres des fichiers `.npmrc`).',
+    },
+    {
+      type: 'list',
+      items: [
+        'En fin de ligne : la mise à jour disponible (`↑ 13.0.4`, avec le même `^` ou `~` pour npm), une vulnérabilité connue et sa gravité, une version dépréciée ou inexistante. Les mêmes informations apparaissent dans **Liste d’erreurs**.',
+        '**Survol** : dernière version stable et préversion, version retenue par la plage npm, vulnérabilités avec le lien de chaque avis, motif de la dépréciation et paquet de remplacement, lien **Mettre à jour**.',
+        '**Actions rapides** (ampoule) : mettre à jour le paquet, ou tous les paquets du fichier.',
+        '**Complétion** : le nom d’un paquet (recherche dans les sources) et ses versions, de la plus récente à la plus ancienne.',
+      ],
+    },
     { type: 'h', text: 'Depuis l’éditeur et l’explorateur' },
     {
       type: 'list',
@@ -64,7 +93,7 @@ export const en: HelpTopicContent = {
   summary:
     'A local toolbox: JSON, XML, compare, hash, GUID, colours, encodings, JWT, timestamps, regular expressions.',
   keywords:
-    'tools toolbox devtoys json xml format validate minify xpath compare diff hash md5 sha256 crc checksum hmac guid uuid colour color picker eyedropper contrast wcag base64 url html jwt token timestamp unix ticks regex regular expression case camelcase hexadecimal binary',
+    'tools toolbox devtoys json xml format validate minify xpath compare diff hash md5 sha256 crc checksum hmac guid uuid colour color picker eyedropper contrast wcag base64 url html jwt token timestamp unix ticks regex regular expression case camelcase hexadecimal binary appsettings configuration key section connection string nuget npm package version update vulnerability deprecated',
   blocks: [
     {
       type: 'p',
@@ -102,6 +131,34 @@ export const en: HelpTopicContent = {
         '**Test** (hover link, quick action, palette) opens the tester with the pattern, the engine (.NET or JavaScript) and the options; **Apply to code** writes the changed pattern back there, properly escaped.',
       ],
     },
+    { type: 'h', text: 'Configuration keys' },
+    {
+      type: 'p',
+      text: 'In C# code, the keys read through ASP.NET Core configuration (`configuration["Shop:Currency"]`, `GetValue<T>("…")`, `GetSection("…")`, chained ones included, and `GetConnectionString("…")`) are linked to the project’s `appsettings.json` and `appsettings.<Environment>.json` files (those of the web project beside it for a library).',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Completion** level by level: after `"` the sections and keys, after `:` those of the section, with the base file’s value.',
+        '**Hover**: the value in each file, or “inherits the base file” for an environment that does not set it again; for a section, its keys. Secrets (passwords, tokens, API keys, a connection string’s password) are masked.',
+        '**Go to definition** ({key:goToDefinition}) opens the key in each file that writes it.',
+        'A key that no file has is reported (information): it may come from environment variables, user secrets or another provider.',
+      ],
+    },
+    { type: 'h', text: 'NuGet and npm package versions' },
+    {
+      type: 'p',
+      text: 'In a `.csproj` (and `Directory.Packages.props`, `Directory.Build.props`) and in a `package.json`, each package reference is checked against the configured sources (NuGet’s, the registries of the `.npmrc` files).',
+    },
+    {
+      type: 'list',
+      items: [
+        'At the end of the line: the available update (`↑ 13.0.4`, with the same `^` or `~` for npm), a known vulnerability and its severity, a deprecated or non-existent version. The same information is in the **Error List**.',
+        '**Hover**: latest stable version and prerelease, the version an npm range resolves to, vulnerabilities with each advisory’s link, why the version is deprecated and the replacement package, an **Update** link.',
+        '**Quick actions** (light bulb): update the package, or every package of the file.',
+        '**Completion**: a package’s name (searched in the sources) and its versions, newest first.',
+      ],
+    },
     { type: 'h', text: 'From the editor and the explorer' },
     {
       type: 'list',
@@ -120,7 +177,7 @@ export const sr: HelpTopicContent = {
   summary:
     'Lokalna kutija s alatima: JSON, XML, poređenje, heš, GUID, boje, kodiranja, JWT, vremenske oznake, regularni izrazi.',
   keywords:
-    'alati kutija devtoys json xml formatiraj proveri sažmi xpath uporedi diff heš hash md5 sha256 crc kontrolni zbir hmac guid uuid boja pipeta kontrast wcag base64 url html jwt token timestamp unix tikovi regex regularni izraz slova camelcase heksadecimalni binarni',
+    'alati kutija devtoys json xml formatiraj proveri sažmi xpath uporedi diff heš hash md5 sha256 crc kontrolni zbir hmac guid uuid boja pipeta kontrast wcag base64 url html jwt token timestamp unix tikovi regex regularni izraz slova camelcase heksadecimalni binarni appsettings konfiguracija ključ sekcija niska za povezivanje nuget npm paket verzija ažuriranje ranjivost zastarela',
   blocks: [
     {
       type: 'p',
@@ -156,6 +213,34 @@ export const sr: HelpTopicContent = {
         '**Dopunjavanje u obrascu**: posle `\\` klase i escape sekvence, posle `(?` grupe, posle `\\k<` imena grupa, posle `\\p{` Unicode kategorije, i `$1` / `${ime}` u zameni `Regex.Replace`. U praznom izrazu, biblioteka čestih obrazaca (imejl, GUID, datum, IPv4, telefon, poštanski broj, semver…). Tekst se upisuje sa escape-ovanjem stringa (`\\\\d` u običnom C# stringu).',
         '**Brze akcije** (sijalica): testiraj izraz, pretvori C# string u verbatim (`@"…"`) ili sirovi (`"""…"""`).',
         '**Testiraj** (veza u prelazu mišem, brza akcija, paleta) otvara tester sa obrascem, mašinom (.NET ili JavaScript) i opcijama; **Primeni na kod** tamo upisuje izmenjeni obrazac, pravilno escape-ovan.',
+      ],
+    },
+    { type: 'h', text: 'Ključevi konfiguracije' },
+    {
+      type: 'p',
+      text: 'U C# kodu, ključevi koje čita konfiguracija ASP.NET Core-a (`configuration["Shop:Currency"]`, `GetValue<T>("…")`, `GetSection("…")`, uključujući lance, i `GetConnectionString("…")`) povezani su sa datotekama `appsettings.json` i `appsettings.<Okruženje>.json` projekta (za biblioteku, sa onima susednog veb projekta).',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Dopunjavanje** nivo po nivo: posle `"` sekcije i ključevi, posle `:` ključevi te sekcije, sa vrednošću iz osnovne datoteke.',
+        '**Lebdenje**: vrednost u svakoj datoteci, ili „nasleđuje osnovnu datoteku” za okruženje koje je ne redefiniše; za sekciju, njeni ključevi. Tajne (lozinke, tokeni, API ključevi, lozinka niske za povezivanje) su skrivene.',
+        '**Idi na definiciju** ({key:goToDefinition}) otvara ključ u svakoj datoteci koja ga piše.',
+        'Ključ koji nema nijedna datoteka je označen (informacija): može da dolazi iz promenljivih okruženja, korisničkih tajni ili drugog dobavljača.',
+      ],
+    },
+    { type: 'h', text: 'Verzije NuGet i npm paketa' },
+    {
+      type: 'p',
+      text: 'U `.csproj` datoteci (i `Directory.Packages.props`, `Directory.Build.props`) i u `package.json`, svaka referenca na paket se proverava na podešenim izvorima (NuGet izvori, registri iz `.npmrc` datoteka).',
+    },
+    {
+      type: 'list',
+      items: [
+        'Na kraju reda: dostupno ažuriranje (`↑ 13.0.4`, sa istim `^` ili `~` za npm), poznata ranjivost i njena ozbiljnost, zastarela ili nepostojeća verzija. Iste informacije su u **Listi grešaka**.',
+        '**Lebdenje**: poslednja stabilna i probna verzija, verzija koju bira npm opseg, ranjivosti sa vezom ka svakom upozorenju, razlog zastarevanja i paket zamene, veza **Ažuriraj**.',
+        '**Brze radnje** (sijalica): ažuriraj paket ili sve pakete datoteke.',
+        '**Dopunjavanje**: ime paketa (pretraga u izvorima) i njegove verzije, od najnovije.',
       ],
     },
     { type: 'h', text: 'Iz editora i istraživača' },

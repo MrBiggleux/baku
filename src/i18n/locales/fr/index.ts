@@ -1,4 +1,5 @@
 import { ai } from './ai';
+import { assist } from './assist';
 import { aspire } from './aspire';
 import { boards } from './boards';
 import { build } from './build';
@@ -52,6 +53,7 @@ import { wf3 } from './wf3';
 /** Reference of the translations: its type defines the keys (see i18n/index.ts). */
 export const fr = {
   ai,
+  assist,
   aspire,
   boards,
   build,

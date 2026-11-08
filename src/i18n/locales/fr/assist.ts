@@ -1,0 +1,53 @@
+/** Assistance à la saisie : clés de configuration et versions des paquets dans l'éditeur. */
+export const assist = {
+  config: {
+    source: 'Configuration',
+    missing:
+      'Clé « {key} » absente de {files}. Elle peut venir des variables d’environnement, des secrets utilisateur ou d’un autre fournisseur.',
+    value: 'Valeur de configuration',
+    connectionString: 'Chaîne de connexion',
+    section: { one: 'Section · {count} clé', other: 'Section · {count} clés' },
+    subsection: 'section',
+    key: 'Clé',
+    file: 'Fichier',
+    valueColumn: 'Valeur',
+    empty: '(vide)',
+    inherited: 'hérite du fichier de base',
+    definedIn: 'Définie dans',
+    more: '… {count} autres clés',
+  },
+  packages: {
+    source: 'Paquets',
+    severity: {
+      low: 'faible',
+      moderate: 'modérée',
+      high: 'élevée',
+      critical: 'critique',
+    },
+    vulnerable: {
+      one: '{name} {version} a une vulnérabilité connue (gravité {severity}).',
+      other: '{name} {version} a {count} vulnérabilités connues (gravité {severity} au plus).',
+    },
+    vulnerabilities: 'Vulnérabilités connues :',
+    advisory: 'avis de sécurité',
+    deprecated: '{name} : version dépréciée ({reason}).',
+    deprecatedTitle: 'Dépréciée :',
+    deprecatedShort: 'dépréciée',
+    alternate: 'Utiliser plutôt',
+    unknown: 'La version {version} de {name} n’existe pas sur les sources configurées.',
+    unknownShort: 'version inconnue',
+    notFound: 'Paquet {name} introuvable sur les sources configurées.',
+    resolved: 'Version retenue :',
+    latestStable: 'Dernière stable :',
+    latestPrerelease: 'Préversion :',
+    upToDate: 'À jour',
+    updateTo: 'Mettre {name} à jour en {version}',
+    updateAll: {
+      one: 'Mettre à jour le paquet du fichier',
+      other: 'Mettre à jour les {count} paquets du fichier',
+    },
+    page: 'Page du paquet',
+    latestShort: 'dernière',
+    prereleaseShort: 'préversion',
+  },
+};

@@ -2222,6 +2222,27 @@ Help topic `migrate`. Nothing is written in the other IDE's files; Baku keeps it
   checked against the text it was opened from). For C#, the host's `regex/check`
   (`RegexCheck.cs`: `new Regex` and `RegexParseException`) is the reference when Baku's parser
   sees no fault.
+- **Configuration keys** (`lib/config/keys.ts`, `editor/config.ts`): `findConfigUses` finds the
+  keys C# reads (`configuration["A:B"]`, `GetValue<T>`, `GetSection` chains, `GetRequiredSection`,
+  `GetConnectionString`) in the literals of `locate.ts`; `jsonKeys` reads every key of a JSONC
+  file with its offset (tolerant of a file being typed), `indexConfig` merges the
+  `appsettings*.json` files (case-insensitive keys, base file first), `maskValue` hides secrets.
+  The files are those of the nearest folder above the document with an `appsettings.json`, else
+  those of the sibling projects; listings and texts are kept until the file watcher reports a
+  change of an appsettings or project file, and an open appsettings document is read from its
+  model. Completion level by level, hover with each file's value, definition into the files,
+  Info marker for a key no file has (owner `baku-config`).
+- **Package versions** (`lib/packages/`, `editor/packages.ts`): `references.ts` finds the
+  references with the offsets of their name and version (`PackageReference`, `PackageVersion`,
+  `GlobalPackageReference`, `Version` / `VersionOverride` attribute or element; the dependency
+  sections of a package.json, tolerant of an entry being typed); `advice.ts` turns the feeds'
+  answers into the update to propose (npm keeps `^` / `~`, prereleases only for a range that
+  names one, no step back from an unpublished version), vulnerabilities and deprecation. The
+  editor asks NuGet through the workspace host (`nuget/metadata`, `nuget/search`) and npm
+  through the engine (`npmMetadata`, `npmAdvisories`, `npmSearch`), batched and kept per tab for
+  the session, 800 ms after the last edit; hints at the end of the line (`pkg-hint*` classes),
+  markers (owner `baku-packages`), hover, quick fixes ("Update to…", every package of the file),
+  completion of names and versions.
 
 ## AI chat panel (issue #58)
 

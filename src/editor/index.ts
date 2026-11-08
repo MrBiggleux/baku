@@ -58,6 +58,10 @@ import './diagrams';
 import './devTools';
 // Regular expressions in the code: explained, checked, completed, tested.
 import './regex';
+// Configuration keys of appsettings*.json in the C# code: completion, values, definition.
+import './config';
+// Package versions in project files and package.json: updates, advisories, completion.
+import './packages';
 import { applySaveRules, formatBeforeSave } from './formatting';
 // Whitespace, indentation and `.editorconfig` (issue #63).
 import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';

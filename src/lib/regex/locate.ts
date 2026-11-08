@@ -34,7 +34,7 @@ export interface FoundRegex {
   anchored?: boolean;
 }
 
-interface Literal {
+export interface Literal {
   start: number;
   contentStart: number;
   contentEnd: number;
@@ -60,7 +60,7 @@ const MARKUP = new Set(['html', 'angular-html']);
 export const REGEX_LANGUAGES = [...C_SHARP, ...SCRIPT, ...MARKUP];
 
 /** String literals of C# (comments and characters skipped). */
-function csharpLiterals(text: string): Literal[] {
+export function csharpLiterals(text: string): Literal[] {
   const out: Literal[] = [];
   let i = 0;
   while (i < text.length) {
@@ -280,7 +280,7 @@ function scriptLiterals(text: string): Literal[] {
  * literal is not a whole argument of that call (`text` from the call's `(`, offset of the
  * literal in it).
  */
-function argumentIndex(text: string, open: number, literalStart: number): number {
+export function argumentIndex(text: string, open: number, literalStart: number): number {
   let depth = 0;
   let index = 0;
   let separator = open;
@@ -341,7 +341,7 @@ function followingArguments(text: string, from: number): string[] {
 }
 
 /** The innermost call around a position: its name and the offset of its `(`. */
-function enclosingCall(text: string, at: number): { name: string; open: number } | null {
+export function enclosingCall(text: string, at: number): { name: string; open: number } | null {
   let depth = 0;
   for (let k = at - 1; k >= 0 && k > at - 600; k--) {
     const c = text[k];

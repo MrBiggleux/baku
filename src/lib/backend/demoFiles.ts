@@ -50,6 +50,12 @@ builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
 
+// Settings of appsettings.json: hover a key for its values, Go to definition opens it.
+var currency = builder.Configuration["Shop:Currency"] ?? "EUR";
+var maxLines = builder.Configuration.GetValue<int>("Shop:MaxOrderLines");
+var freeShipping = builder.Configuration.GetSection("Shop").GetValue<decimal>("FreeShippingFrom");
+var paymentKey = builder.Configuration["Payments:ApiKey"];
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -426,6 +432,7 @@ const API_CSPROJ = csproj(
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
+    <PackageReference Include="Newtonsoft.Json" Version="12.0.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -444,6 +451,7 @@ const INFRASTRUCTURE_CSPROJ = csproj(
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
     <!-- Migrations are created from the API project. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.10" PrivateAssets="all" />
+    <PackageReference Include="WindowsAzure.Storage" Version="9.3.3" />
   </ItemGroup>
 
   <ItemGroup>

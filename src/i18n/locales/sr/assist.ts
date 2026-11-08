@@ -1,0 +1,60 @@
+import type { Messages } from '../../index';
+
+export const assist: Messages['assist'] = {
+  config: {
+    source: 'Konfiguracija',
+    missing:
+      'Ključ „{key}” nije u {files}. Može da dolazi iz promenljivih okruženja, korisničkih tajni ili drugog dobavljača.',
+    value: 'Vrednost konfiguracije',
+    connectionString: 'Niska za povezivanje',
+    section: {
+      one: 'Sekcija · {count} ključ',
+      few: 'Sekcija · {count} ključa',
+      other: 'Sekcija · {count} ključeva',
+    },
+    subsection: 'sekcija',
+    key: 'Ključ',
+    file: 'Datoteka',
+    valueColumn: 'Vrednost',
+    empty: '(prazno)',
+    inherited: 'nasleđuje osnovnu datoteku',
+    definedIn: 'Definisan u',
+    more: '… još {count} ključeva',
+  },
+  packages: {
+    source: 'Paketi',
+    severity: {
+      low: 'niska',
+      moderate: 'umerena',
+      high: 'visoka',
+      critical: 'kritična',
+    },
+    vulnerable: {
+      one: '{name} {version} ima poznatu ranjivost (ozbiljnost: {severity}).',
+      few: '{name} {version} ima {count} poznate ranjivosti (najveća ozbiljnost: {severity}).',
+      other: '{name} {version} ima {count} poznatih ranjivosti (najveća ozbiljnost: {severity}).',
+    },
+    vulnerabilities: 'Poznate ranjivosti:',
+    advisory: 'bezbednosno upozorenje',
+    deprecated: '{name}: zastarela verzija ({reason}).',
+    deprecatedTitle: 'Zastarela:',
+    deprecatedShort: 'zastarela',
+    alternate: 'Umesto nje koristiti',
+    unknown: 'Verzija {version} paketa {name} ne postoji na podešenim izvorima.',
+    unknownShort: 'nepoznata verzija',
+    notFound: 'Paket {name} nije pronađen na podešenim izvorima.',
+    resolved: 'Izabrana verzija:',
+    latestStable: 'Poslednja stabilna:',
+    latestPrerelease: 'Probna verzija:',
+    upToDate: 'Ažurno',
+    updateTo: 'Ažuriraj {name} na {version}',
+    updateAll: {
+      one: 'Ažuriraj paket datoteke',
+      few: 'Ažuriraj {count} paketa datoteke',
+      other: 'Ažuriraj {count} paketa datoteke',
+    },
+    page: 'Stranica paketa',
+    latestShort: 'poslednja',
+    prereleaseShort: 'probna',
+  },
+};
