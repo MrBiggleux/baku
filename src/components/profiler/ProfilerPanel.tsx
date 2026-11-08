@@ -60,12 +60,31 @@ import { onProfiledRun, takeProfiledRun } from '../../lib/profilerQueue';
 import { useProfiler, type ProfilerView } from '../../store/profiler';
 import { useDebug, useDebugSession } from '../../store/debug';
 import { useWorkspace } from '../../store/workspace';
+import { useNow } from '../../hooks/useNow';
 import type { PanelProps } from '../dock/panels';
 import { Combobox, Select, type SelectItem } from '../Select';
 import { RequestsView } from './RequestsView';
 import { Empty, Segmented, Spinner } from '../ui';
 import '../../../vendor/bestiaire/packages/log-render/src/flame.css';
 import '../../styles/profiler.css';
+
+/**
+ * When the process followed started, "how long ago" kept up to date (`useNow` ticks only as
+ * often as the text changes). React tip: the clock is in this small component, so each tick
+ * re-renders a `<span>`, not the panel and its charts.
+ */
+const StartedFact = memo(function StartedFact({
+  started,
+  locale,
+}: {
+  started: number;
+  locale: string;
+}) {
+  const t = useT();
+  const now = useNow(started);
+  const { time, ago } = startedText(started, locale, now);
+  return <span className="profiler-fact">{t('profiler.started', { time, ago })}</span>;
+});
 
 export default function ProfilerPanel(_: PanelProps) {
   const t = useT();
@@ -271,12 +290,11 @@ export default function ProfilerPanel(_: PanelProps) {
                 : t('profiler.roles.app')}
           </span>
           {selected.process.started !== undefined && (
-            <span className="profiler-fact">
-              {(() => {
-                const { time, ago } = startedText(selected.process.started, locale);
-                return t('profiler.started', { time, ago });
-              })()}
-            </span>
+            <StartedFact
+              key={selected.process.pid}
+              started={selected.process.started}
+              locale={locale}
+            />
           )}
           {selected.process.memory !== undefined && (
             <span className="profiler-fact">
