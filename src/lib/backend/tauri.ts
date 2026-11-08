@@ -61,6 +61,7 @@ import type {
   NativeProjects,
   DiagProcess,
   DiagUnsupported,
+  SolutionConfigurations,
   RequestsRead,
   CounterRead,
   CpuStatus,
@@ -238,6 +239,14 @@ export const tauriBackend: Backend = {
   editSolution: async (tabId, solutionPath, operations) => {
     await invoke('dotnet_solution_edit', { tabId, solutionPath, operations });
   },
+  solutionConfigurations: (tabId, solutionPath) =>
+    invoke<SolutionConfigurations>('dotnet_solution_configurations', { tabId, solutionPath }),
+  editConfigurations: (tabId, solutionPath, operations) =>
+    invoke<SolutionConfigurations>('dotnet_edit_configurations', {
+      tabId,
+      solutionPath,
+      operations,
+    }),
   projectTemplates: (solutionPath) =>
     invoke<ProjectTemplate[]>('dotnet_project_templates', { solutionPath }),
   newProject: (tabId, solutionPath, spec) =>

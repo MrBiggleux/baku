@@ -18,16 +18,24 @@ export type SolutionDialog =
 export const useProjectDialogs = create<{
   properties: PropertiesTarget | null;
   solution: SolutionDialog | null;
+  /** The configuration manager of a tab's solution. */
+  configurations: { tabId: string } | null;
   /** Opened once: the chunk is loaded and stays mounted (closing animation). */
   loaded: boolean;
   openProperties(target: PropertiesTarget): void;
   openSolution(dialog: SolutionDialog): void;
+  openConfigurations(tabId: string): void;
   close(): void;
 }>()((set) => ({
   properties: null,
   solution: null,
+  configurations: null,
   loaded: false,
-  openProperties: (properties) => set({ properties, solution: null, loaded: true }),
-  openSolution: (solution) => set({ solution, properties: null, loaded: true }),
-  close: () => set({ properties: null, solution: null }),
+  openProperties: (properties) =>
+    set({ properties, solution: null, configurations: null, loaded: true }),
+  openSolution: (solution) =>
+    set({ solution, properties: null, configurations: null, loaded: true }),
+  openConfigurations: (tabId) =>
+    set({ configurations: { tabId }, properties: null, solution: null, loaded: true }),
+  close: () => set({ properties: null, solution: null, configurations: null }),
 }));

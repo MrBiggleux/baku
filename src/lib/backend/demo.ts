@@ -339,6 +339,10 @@ export const demoBackend: Backend = {
   setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
     demoSetProjectProperties(solutionPath, projectPath, edit),
   editSolution: (_tabId, solutionPath, operations) => demoEditSolution(solutionPath, operations),
+  solutionConfigurations: (_tabId, solutionPath) =>
+    import('./demoConfigurations').then((m) => m.read(solutionPath)),
+  editConfigurations: (_tabId, solutionPath, operations) =>
+    import('./demoConfigurations').then((m) => m.edit(solutionPath, operations)),
   projectTemplates: () => demoProjectTemplates(),
   newProject: (_tabId, solutionPath, spec) => demoNewProject(solutionPath, spec),
   migrateSolution: (_tabId, solutionPath) => demoMigrateSolution(solutionPath),

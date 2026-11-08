@@ -339,6 +339,19 @@ export const en: HelpContent = {
           type: 'p',
           text: 'The `.sln` and `.slnx` files are written by the library of Visual Studio and of the .NET SDK: project ids and configurations are kept. A change made outside Baku (project or solution) is picked up by itself.',
         },
+        { type: 'h', text: 'Configuration Manager' },
+        {
+          type: 'p',
+          text: 'The configuration picker of the status bar (`Debug|Any CPU`) ends with **Configuration Manager…** (also in the palette): at the top, the active solution configuration and platform, each with **New**, **Rename** and **Remove**; below, for each project, the configuration and platform it builds in the active solution configuration, and the **Build** and **Deploy** boxes. Each change is written at once to the `.sln` or `.slnx`.',
+        },
+        {
+          type: 'list',
+          items: [
+            'A new configuration (Staging…) or platform (x64, x86, ARM64…) **copies the settings** of an existing one: each project’s choice is kept.',
+            'With **Also create in the projects**, each project declares it (`<Configurations>`, `<Platforms>` of an SDK project) and gets a copy of the property groups of the copied one (symbols, optimisation…); a legacy project gets its `Configuration|Platform` groups, with `PlatformTarget` for the platform.',
+            'Renaming or removing only changes the solution: the projects’ configurations stay in their files. The last configuration or platform cannot be removed.',
+          ],
+        },
       ],
     },
     nuget: {

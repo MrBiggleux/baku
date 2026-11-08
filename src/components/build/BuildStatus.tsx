@@ -7,9 +7,16 @@ import type { Workspace } from '../../lib/types';
 import { BUILD_CHANNEL, configurationOf, useBuild, useTabBuild } from '../../store/build';
 import { useLayout } from '../../store/layout';
 import { useOutput } from '../../store/output';
+import { useProjectDialogs } from '../../store/projectDialogs';
 import { Select } from '../Select';
 import { BuildResultText } from './BuildResultText';
 import { CompileCheckBadge } from './CompileCheckBadge';
+
+/** Item of the configuration list that opens the configuration manager. */
+const MANAGE = '\u0000manage';
+
+const openConfigurations = (tabId: string) =>
+  useProjectDialogs.getState().openConfigurations(tabId);
 
 export function BuildStatus({ tabId, workspace }: { tabId: string; workspace: Workspace }) {
   const t = useT();
@@ -63,8 +70,17 @@ export function BuildStatus({ tabId, workspace }: { tabId: string; workspace: Wo
             className="status-config"
             aria-label={t('build.configuration')}
             value={configuration}
-            options={configurations.map((c) => ({ value: c, label: c }))}
-            onChange={(value) => useBuild.getState().setConfiguration(tabId, value)}
+            options={[
+              ...configurations.map((c) => ({ value: c, label: c })),
+              ...(workspace.kind === 'sln' || workspace.kind === 'slnx'
+                ? (['-', { value: MANAGE, label: t('dotnet.configurations.manage') }] as const)
+                : []),
+            ]}
+            onChange={(value) =>
+              value === MANAGE
+                ? openConfigurations(tabId)
+                : useBuild.getState().setConfiguration(tabId, value)
+            }
             disabled={!!build.running}
           />
         </span>

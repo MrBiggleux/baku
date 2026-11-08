@@ -50,7 +50,7 @@ internal static class SolutionEditor
         return await SolutionLoader.LoadAsync(target, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<(string Full, ISolutionSerializer Serializer, SolutionModel Model)> OpenAsync(string path, CancellationToken cancellationToken)
+    internal static async Task<(string Full, ISolutionSerializer Serializer, SolutionModel Model)> OpenAsync(string path, CancellationToken cancellationToken)
     {
         var full = Path.GetFullPath(path);
         if (!File.Exists(full))

@@ -347,6 +347,45 @@ pub async fn dotnet_solution_edit(
     .map_err(internal)?
 }
 
+/// The configuration manager's view of the solution of a tab: build types, platforms and each
+/// project's mapping.
+#[tauri::command]
+pub async fn dotnet_solution_configurations(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        host_for(&app, &tab_id, &root)?.solution_configurations(&solution)
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Applies the configuration manager's operations (build types, platforms, mappings; created
+/// in the projects when asked); answers the new view.
+#[tauri::command]
+pub async fn dotnet_edit_configurations(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    operations: serde_json::Value,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        host_for(&app, &tab_id, &root)?.edit_configurations(&solution, &operations)
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// Project templates of `dotnet new` (listed once per run of Baku).
 #[tauri::command]
 pub async fn dotnet_project_templates(

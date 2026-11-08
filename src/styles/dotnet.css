@@ -375,3 +375,96 @@ button.origin-badge:hover {
 .props-retarget {
   float: right;
 }
+
+/* Configuration manager: the active solution configuration and platform, then the projects. */
+.config-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.config-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.config-picker {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto auto auto;
+  align-items: center;
+  gap: 4px;
+}
+.config-picker .field-label {
+  grid-column: 1 / -1;
+}
+.config-form {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(160px, 1fr);
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev);
+  animation: config-form-in 140ms ease-out;
+}
+.config-form .check,
+.config-form .new-file-error,
+.config-form-buttons {
+  grid-column: 1 / -1;
+}
+.config-form-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@keyframes config-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .config-form {
+    animation: none;
+  }
+}
+.config-hint {
+  margin: 0;
+  font-size: 12px;
+}
+.config-grid {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: auto;
+  max-height: 52vh;
+}
+.config-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr) 70px 70px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.config-row:last-child {
+  border-bottom: none;
+}
+.config-row.skipped > span:first-child {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.config-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-elev);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.config-check {
+  text-align: center;
+}

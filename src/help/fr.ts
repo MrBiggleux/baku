@@ -341,6 +341,19 @@ export const fr: HelpContent = {
           type: 'p',
           text: 'Les `.sln` et `.slnx` sont écrits par la bibliothèque de Visual Studio et du SDK .NET : les identifiants des projets et les configurations sont gardés. Une modification faite hors de Baku (projet ou solution) est prise en compte d’elle-même.',
         },
+        { type: 'h', text: 'Gestionnaire de configurations' },
+        {
+          type: 'p',
+          text: 'Le sélecteur de configuration de la barre d’état (`Debug|Any CPU`) se termine par **Gestionnaire de configurations…** (aussi dans la palette) : en haut, la configuration et la plateforme de solution actives, chacune avec **Nouveau**, **Renommer** et **Supprimer** ; en dessous, pour chaque projet, la configuration et la plateforme qu’il compile dans la configuration de solution active, et les cases **Générer** et **Déployer**. Chaque changement est écrit aussitôt dans le `.sln` ou le `.slnx`.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Une nouvelle configuration (Staging…) ou plateforme (x64, x86, ARM64…) **copie les paramètres** d’une existante : le choix de chaque projet est repris.',
+            'Avec **Créer aussi dans les projets**, chaque projet la déclare (`<Configurations>`, `<Platforms>` d’un projet SDK) et reçoit une copie des groupes de propriétés de celle copiée (symboles, optimisation…) ; un projet classique reçoit ses groupes `Configuration|Plateforme`, avec `PlatformTarget` pour la plateforme.',
+            'Renommer ou supprimer ne touche que la solution : les configurations des projets restent dans leurs fichiers. La dernière configuration ou plateforme ne se supprime pas.',
+          ],
+        },
       ],
     },
     nuget: {

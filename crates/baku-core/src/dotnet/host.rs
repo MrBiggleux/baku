@@ -269,6 +269,26 @@ impl HostProcess {
         )
     }
 
+    /// The configuration manager's view of a solution (`solution/configurations`): its build types
+    /// and platforms, and each project's mapping.
+    pub fn solution_configurations(&self, solution: &Path) -> Result<Value, Error> {
+        self.call(
+            "solution/configurations",
+            json!({ "path": solution }),
+            Duration::from_secs(30),
+        )
+    }
+
+    /// Applies the configuration manager's operations (`solution/editConfigurations`); answers
+    /// the new view.
+    pub fn edit_configurations(&self, solution: &Path, operations: &Value) -> Result<Value, Error> {
+        self.call(
+            "solution/editConfigurations",
+            json!({ "path": solution, "operations": operations }),
+            Duration::from_secs(60),
+        )
+    }
+
     /// Writes a `.sln` again as a `.slnx` next to it (`solution/migrate`).
     pub fn migrate_solution(&self, solution: &Path) -> Result<LoadedSolution, Error> {
         self.call(

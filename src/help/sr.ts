@@ -338,6 +338,19 @@ export const sr: HelpContent = {
           type: 'p',
           text: 'Fajlove `.sln` i `.slnx` upisuje biblioteka Visual Studija i .NET SDK-a: identifikatori projekata i konfiguracije se čuvaju. Izmena napravljena van Bakua (projekat ili rešenje) se sama uzima u obzir.',
         },
+        { type: 'h', text: 'Upravljač konfiguracijama' },
+        {
+          type: 'p',
+          text: 'Birač konfiguracije u statusnoj traci (`Debug|Any CPU`) završava se stavkom **Upravljač konfiguracijama…** (i u paleti): gore, aktivna konfiguracija i platforma rešenja, svaka sa **Novo**, **Preimenuj** i **Ukloni**; ispod, za svaki projekat, konfiguracija i platforma koju gradi u aktivnoj konfiguraciji rešenja, i polja **Izgradi** i **Postavi**. Svaka izmena se odmah upisuje u `.sln` ili `.slnx`.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Nova konfiguracija (Staging…) ili platforma (x64, x86, ARM64…) **kopira podešavanja** postojeće: izbor svakog projekta se zadržava.',
+            'Uz **Napravi i u projektima**, svaki projekat je deklariše (`<Configurations>`, `<Platforms>` SDK projekta) i dobija kopiju grupa svojstava kopirane (simboli, optimizacija…); klasičan projekat dobija svoje grupe `Configuration|Platform`, sa `PlatformTarget` za platformu.',
+            'Preimenovanje ili uklanjanje menja samo rešenje: konfiguracije projekata ostaju u njihovim datotekama. Poslednja konfiguracija ili platforma se ne može ukloniti.',
+          ],
+        },
       ],
     },
     nuget: {

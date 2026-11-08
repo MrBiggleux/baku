@@ -1,6 +1,46 @@
 import type { Messages } from '../../index';
 
 export const dotnet: Messages['dotnet'] = {
+  configurations: {
+    title: 'Configuration Manager',
+    command: 'Configuration Manager…',
+    buildType: 'Solution configuration',
+    platform: 'Solution platform',
+    new: 'New: {what}',
+    rename: 'Rename {name}',
+    renameButton: 'Rename',
+    remove: 'Remove',
+    removeTitle: 'Remove {name}',
+    removeMessage:
+      'The solution will no longer have “{name}”. The projects’ configurations stay in their files.',
+    newName: { buildType: 'Name of the new configuration', platform: 'New platform' },
+    newNameFor: 'New name of “{name}”',
+    copyFrom: 'Copy settings from',
+    empty: '<Empty>',
+    createInProjects: {
+      buildType: 'Also create the configuration in the projects (with the copied settings)',
+      platform: 'Also create the platform in the projects (with the copied settings)',
+    },
+    create: 'Create',
+    problems: {
+      empty: 'Give a name.',
+      exists: 'This name already exists.',
+      invalid: 'A name cannot hold | ; quotes $ < or >.',
+    },
+    hint: 'For {configuration}, what each project builds:',
+    projects: 'Projects of the solution',
+    project: 'Project',
+    projectBuildType: 'Configuration',
+    projectPlatform: 'Platform',
+    build: 'Build',
+    deploy: 'Deploy',
+    projectBuildTypeOf: 'Configuration of {project}',
+    projectPlatformOf: 'Platform of {project}',
+    buildOf: 'Build {project}',
+    deployOf: 'Deploy {project}',
+    failed: 'The Configuration Manager could not change the solution',
+    manage: 'Configuration Manager…',
+  },
   properties: {
     title: 'Properties of {name}',
     command: 'Project: properties…',

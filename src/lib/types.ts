@@ -832,6 +832,59 @@ export interface DiagProcess {
   commandLine: string;
 }
 
+/** What a project builds with in one configuration of the solution (configuration manager). */
+export interface ConfigurationCell {
+  /** Solution build type and platform (`Debug`, `Any CPU`). */
+  buildType: string;
+  platform: string;
+  projectBuildType?: string | null;
+  projectPlatform?: string | null;
+  build: boolean;
+  deploy: boolean;
+}
+
+/** A project of the configuration manager: what its file declares, and its mapping. */
+export interface ProjectConfigurations {
+  /** Relative to the solution's folder, `/` separators. */
+  path: string;
+  name: string;
+  buildTypes: string[];
+  platforms: string[];
+  cells: ConfigurationCell[];
+}
+
+/** The configuration manager's view of a solution. */
+export interface SolutionConfigurations {
+  buildTypes: string[];
+  platforms: string[];
+  projects: ProjectConfigurations[];
+}
+
+/**
+ * An operation of the configuration manager: a build type or platform added (copying another,
+ * created in the projects too with `createInProjects`), renamed or removed, or a project's
+ * mapping in one solution configuration.
+ */
+export type ConfigurationOperation =
+  | {
+      op: 'addBuildType' | 'addPlatform';
+      name: string;
+      copyFrom?: string | null;
+      createInProjects?: boolean;
+    }
+  | { op: 'removeBuildType' | 'removePlatform'; name: string }
+  | { op: 'renameBuildType' | 'renamePlatform'; name: string; to: string }
+  | {
+      op: 'setProject';
+      project: string;
+      buildType: string;
+      platform: string;
+      projectBuildType?: string;
+      projectPlatform?: string;
+      build?: boolean;
+      deploy?: boolean;
+    };
+
 /** A SQL command of a request: EF Core's (`ef`) or SqlClient's (`ado`); times in ms. */
 export interface RequestSql {
   text: string;

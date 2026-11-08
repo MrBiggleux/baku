@@ -74,6 +74,8 @@ import type {
   NativeProjects,
   DiagProcess,
   DiagUnsupported,
+  ConfigurationOperation,
+  SolutionConfigurations,
   RequestsRead,
   CounterRead,
   CpuStatus,
@@ -362,6 +364,14 @@ export interface Backend {
    */
   editSolution(tabId: string, solutionPath: string, operations: SolutionOperation[]): Promise<void>;
   /** Project templates of `dotnet new` (listed once). */
+  /** The configuration manager's view of a solution (build types, platforms, project mappings). */
+  solutionConfigurations(tabId: string, solutionPath: string): Promise<SolutionConfigurations>;
+  /** Applies configuration manager operations, all or nothing; answers the new view. */
+  editConfigurations(
+    tabId: string,
+    solutionPath: string,
+    operations: ConfigurationOperation[],
+  ): Promise<SolutionConfigurations>;
   projectTemplates(solutionPath: string): Promise<ProjectTemplate[]>;
   /** `dotnet new` then adds the project to the solution; answers its path relative to the root. */
   newProject(tabId: string, solutionPath: string, spec: NewProjectSpec): Promise<string>;

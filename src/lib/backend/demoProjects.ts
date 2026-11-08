@@ -678,7 +678,7 @@ function apply(nodes: SolutionNode[], operation: SolutionOperation) {
   }
 }
 
-function demoSolution(solutionPath: string): Workspace {
+export function demoSolution(solutionPath: string): Workspace {
   const workspace = DEMO_WORKSPACES.find((w) => w.path === solutionPath);
   if (!workspace || (workspace.kind !== 'sln' && workspace.kind !== 'slnx'))
     throw { code: 'not-found', subject: solutionPath };

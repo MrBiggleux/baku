@@ -1,6 +1,46 @@
 import type { Messages } from '../../index';
 
 export const dotnet: Messages['dotnet'] = {
+  configurations: {
+    title: 'Upravljač konfiguracijama',
+    command: 'Upravljač konfiguracijama…',
+    buildType: 'Konfiguracija rešenja',
+    platform: 'Platforma rešenja',
+    new: 'Novo: {what}',
+    rename: 'Preimenuj {name}',
+    renameButton: 'Preimenuj',
+    remove: 'Ukloni',
+    removeTitle: 'Ukloni {name}',
+    removeMessage:
+      'Rešenje više neće imati „{name}”. Konfiguracije projekata ostaju u njihovim datotekama.',
+    newName: { buildType: 'Naziv nove konfiguracije', platform: 'Nova platforma' },
+    newNameFor: 'Novi naziv za „{name}”',
+    copyFrom: 'Kopiraj podešavanja iz',
+    empty: '<Prazno>',
+    createInProjects: {
+      buildType: 'Napravi konfiguraciju i u projektima (sa kopiranim podešavanjima)',
+      platform: 'Napravi platformu i u projektima (sa kopiranim podešavanjima)',
+    },
+    create: 'Napravi',
+    problems: {
+      empty: 'Unesite naziv.',
+      exists: 'Ovaj naziv već postoji.',
+      invalid: 'Naziv ne sme da sadrži | ; navodnike $ < ili >.',
+    },
+    hint: 'Za {configuration}, šta svaki projekat gradi:',
+    projects: 'Projekti rešenja',
+    project: 'Projekat',
+    projectBuildType: 'Konfiguracija',
+    projectPlatform: 'Platforma',
+    build: 'Izgradi',
+    deploy: 'Postavi',
+    projectBuildTypeOf: 'Konfiguracija projekta {project}',
+    projectPlatformOf: 'Platforma projekta {project}',
+    buildOf: 'Izgradi {project}',
+    deployOf: 'Postavi {project}',
+    failed: 'Upravljač konfiguracijama nije mogao da izmeni rešenje',
+    manage: 'Upravljač konfiguracijama…',
+  },
   properties: {
     title: 'Svojstva projekta {name}',
     command: 'Projekat: svojstva…',

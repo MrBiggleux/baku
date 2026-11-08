@@ -6,6 +6,7 @@ import {
   PackagePlus,
   Repeat,
   Settings2,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react';
 import { createElement } from 'react';
@@ -57,6 +58,14 @@ export function registerProjectCommands(): () => void {
         const target = propertiesTarget();
         if (target) dialogs().openProperties(target);
       },
+    },
+    {
+      id: 'solution.configurations',
+      label: (t) => t('dotnet.configurations.command'),
+      group,
+      icon: icon(SlidersHorizontal),
+      enabled: () => !!solutionTab(),
+      run: () => dialogs().openConfigurations(solutionTab()!),
     },
     {
       id: 'solution.newProject',
