@@ -49,6 +49,7 @@ import { Wf3Host } from './components/wf3/Wf3Host';
 // AI chat (issue #58): palette commands once AI is on; the panel itself is lazy.
 import { AiHost } from './components/ai/AiHost';
 import { GitHost } from './components/git/GitHost';
+import { DevToolsHost } from './components/devtools/DevToolsHost';
 
 // Heavy views, rarely opened: loaded on first use (React tip: `lazy` + `Suspense`).
 const SettingsDialog = lazy(() => import('./components/settings/SettingsDialog'));
@@ -161,6 +162,7 @@ export function App() {
       <Wf3Host />
       <AiHost />
       <GitHost />
+      <DevToolsHost />
       {renameLoaded && (
         <Suspense fallback={null}>
           <RenameDialog />

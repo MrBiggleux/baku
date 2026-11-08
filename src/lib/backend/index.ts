@@ -112,6 +112,7 @@ import type {
   TestRunRequest,
   TextEncoding,
   TextFile,
+  FileHashes,
   ToolStatus,
   UpdateInfo,
   Workspace,
@@ -235,6 +236,13 @@ export interface Backend {
    * content is `invalid-data`.
    */
   readFile(root: string, path: string): Promise<TextFile>;
+  /**
+   * Hashes of a file (absolute path), read by blocks off the UI thread (developer toolbox);
+   * a new call stops the previous one (`cancelled`).
+   */
+  hashFile(path: string, algorithms: readonly string[]): Promise<FileHashes>;
+  /** Stops the file hash being computed. */
+  cancelHash(): Promise<void>;
   /**
    * Settings folders of the other IDEs of the machine (VS Code, Rider, Visual Studio), for
    * "Import settings"; their files are read with `readFile` against the folder.

@@ -89,6 +89,7 @@ import type {
   BranchChanges,
   TestsEvent,
   TextFile,
+  FileHashes,
   ImportSource,
   HistoryEntry,
   LaunchPath,
@@ -172,6 +173,8 @@ export const tauriBackend: Backend = {
   applyReplace: (root, path, digest, edits) =>
     invoke<ReplaceApplied>('search_replace_apply', { root, path, digest, edits }),
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
+  hashFile: (path, algorithms) => invoke<FileHashes>('tools_hash_file', { path, algorithms }),
+  cancelHash: () => invoke<void>('tools_hash_cancel'),
   importSources: () => invoke<ImportSource[]>('import_sources'),
   takeLaunchPaths: () => invoke<LaunchPath[]>('launch_paths_take'),
   historyRecord: (root, path, text, label) =>

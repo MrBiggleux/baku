@@ -1,0 +1,127 @@
+// Help topic "Developer tools": the toolbox (JSON, XML, compare, hash, GUID, colours,
+// encoders, JWT, timestamps, regular expressions, case, number bases) and its editor entries.
+// In the three languages (same blocks, checked by help.test.ts), used by fr.ts, en.ts and sr.ts.
+import type { HelpTopicContent } from './types';
+
+export const fr: HelpTopicContent = {
+  title: 'Outils de développement',
+  summary:
+    'Une boîte à outils locale : JSON, XML, comparaison, hachage, GUID, couleurs, encodages, JWT, horodatages, expressions régulières.',
+  keywords:
+    'outils boîte à outils devtoys json xml formater valider minifier xpath comparer diff hachage hash md5 sha256 crc checksum hmac guid uuid couleur color picker pipette contraste wcag base64 url html jwt jeton timestamp unix ticks regex expression régulière casse camelcase hexadécimal binaire',
+  blocks: [
+    {
+      type: 'p',
+      text: 'Le bouton **Outils de développement** (clé à molette) de la barre de titre, ou « Outils : … » dans la palette ({key:commandPalette}), ouvre une fenêtre d’outils. Tout se calcule sur votre machine : rien n’est envoyé, rien n’est enregistré (un jeton ou une clé collés disparaissent à la fermeture).',
+    },
+    { type: 'h', text: 'Les outils' },
+    {
+      type: 'list',
+      items: [
+        '**JSON** : validation pendant la saisie, avec la ligne et la colonne de l’erreur (**Aller à l’erreur**) et les clés en double ; formater, minifier, trier les clés ; **Classes C#** écrit des classes ou des records depuis un exemple. Les grands nombres gardent tous leurs chiffres ; les commentaires sont acceptés avec **JSONC**.',
+        '**XML** : bonne formation pendant la saisie (balise mal fermée, entité, attribut en double…), formater (un attribut par ligne en option), minifier, interroger en **XPath**.',
+        '**Comparer** : deux textes ou deux fichiers, côte à côte ou en ligne, espaces ignorés ou non ; les deux côtés se modifient.',
+        '**Hachage** : MD5, SHA-1, SHA-256, SHA-384, SHA-512 et CRC-32 d’un texte ou d’un fichier (lu par blocs, même très gros) ; collez la somme publiée d’un téléchargement pour la vérifier (hexadécimal, Base64 ou `sha256-…`) ; HMAC pour les signatures de webhooks.',
+        '**GUID** : aléatoires (v4) ou ordonnés dans le temps (v7, pour les clés de base de données), en plusieurs exemplaires, dans les formats de .NET (`D`, `N`, `B`, `P`, `X`) et de Visual Studio (`[Guid("…")]`, registre, `DEFINE_GUID`) ; **Inspecter** dit la version d’un GUID et la date d’un v7.',
+        '**Couleurs** : carré saturation / luminosité (aussi au clavier), teinte, opacité, pipette quand le système en a une ; la couleur en hexadécimal, `rgb()`, `hsl()`, `oklch()`, XAML (`#AARRGGBB`) et C# ; son contraste WCAG sur un fond, avec les niveaux AA et AAA.',
+        '**Encodage** : Base64 (et sa forme URL), URL, entités HTML, chaînes JSON et C#, dans les deux sens ; une URL décodée montre ses paramètres.',
+        '**JWT** : en-tête, contenu et dates (émis, expire) d’un jeton, sans vérifier la signature.',
+        '**Horodatage** : un instant en secondes ou millisecondes Unix, en ticks .NET, en ISO 8601, en FILETIME ou en `/Date(…)/` d’ASP.NET, converti dans toutes ces formes.',
+        '**Expressions régulières** : correspondances surlignées, groupes, remplacement (`${nom}` comme en .NET), code C# ; les constructions propres à .NET (options en ligne, groupes atomiques, `\\A`…) sont signalées, et un motif trop lent est arrêté.',
+        '**Casse** et **Bases numériques** : camelCase, PascalCase, snake_case… ligne par ligne ; binaire, octal, décimal, hexadécimal, et la valeur signée et non signée sur 8 à 64 bits.',
+      ],
+    },
+    { type: 'h', text: 'Depuis l’éditeur et l’explorateur' },
+    {
+      type: 'list',
+      items: [
+        'Tapez `guid` (ou `uuid`) : la complétion propose un nouveau GUID, aléatoire ou ordonné, sous la forme du langage (`new Guid("…")` en C#, `{…}` en majuscules dans un projet). **Insérer un nouveau GUID** (menu de l’éditeur, palette) en met un à chaque curseur.',
+        'Les couleurs ont une pastille dans le code (CSS, SCSS, HTML, XAML, C#, TypeScript) : un clic ouvre le sélecteur, qui réécrit la couleur dans la même syntaxe.',
+        '**Ouvrir la sélection dans les outils de développement** (menu de l’éditeur) choisit l’outil d’après le texte : JSON, XML, JWT, GUID, couleur, horodatage… **Comparer avec le presse-papiers** compare le fichier (ou la sélection) au texte copié.',
+        'Dans l’explorateur : **Sélectionner pour comparer** sur un fichier, puis **Comparer avec « … »** sur un autre ; **Calculer le hachage…** sur un fichier.',
+      ],
+    },
+  ],
+};
+
+export const en: HelpTopicContent = {
+  title: 'Developer tools',
+  summary:
+    'A local toolbox: JSON, XML, compare, hash, GUID, colours, encodings, JWT, timestamps, regular expressions.',
+  keywords:
+    'tools toolbox devtoys json xml format validate minify xpath compare diff hash md5 sha256 crc checksum hmac guid uuid colour color picker eyedropper contrast wcag base64 url html jwt token timestamp unix ticks regex regular expression case camelcase hexadecimal binary',
+  blocks: [
+    {
+      type: 'p',
+      text: 'The **Developer tools** button (wrench) of the title bar, or “Tools: …” in the palette ({key:commandPalette}), opens a window of tools. Everything is computed on your machine: nothing is sent, nothing is saved (a token or a key pasted is gone when the window closes).',
+    },
+    { type: 'h', text: 'The tools' },
+    {
+      type: 'list',
+      items: [
+        '**JSON**: validation as you type, with the line and column of the error (**Go to the error**) and duplicate keys; format, minify, sort keys; **C# classes** writes classes or records from a sample. Large numbers keep all their digits; comments are accepted with **JSONC**.',
+        '**XML**: well-formedness as you type (badly closed tag, entity, duplicate attribute…), format (one attribute per line as an option), minify, query with **XPath**.',
+        '**Compare**: two texts or two files, side by side or inline, whitespace ignored or not; both sides can be edited.',
+        '**Hash**: MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC-32 of a text or a file (read by blocks, even a very large one); paste the published checksum of a download to check it (hexadecimal, Base64 or `sha256-…`); HMAC for webhook signatures.',
+        '**GUID**: random (v4) or time-ordered (v7, for database keys), several at once, in the formats of .NET (`D`, `N`, `B`, `P`, `X`) and Visual Studio (`[Guid("…")]`, registry, `DEFINE_GUID`); **Inspect** tells the version of a GUID and the date of a v7.',
+        '**Colours**: saturation / brightness square (also with the keyboard), hue, opacity, eyedropper where the system has one; the colour in hexadecimal, `rgb()`, `hsl()`, `oklch()`, XAML (`#AARRGGBB`) and C#; its WCAG contrast over a background, with the AA and AAA levels.',
+        '**Encoding**: Base64 (and its URL form), URL, HTML entities, JSON and C# strings, both ways; a decoded URL shows its parameters.',
+        '**JWT**: header, claims and dates (issued, expires) of a token, without verifying the signature.',
+        '**Timestamp**: a moment in Unix seconds or milliseconds, .NET ticks, ISO 8601, FILETIME or ASP.NET’s `/Date(…)/`, converted into all these forms.',
+        '**Regular expressions**: matches highlighted, groups, replacement (`${name}` as in .NET), C# code; the constructs specific to .NET (inline options, atomic groups, `\\A`…) are pointed out, and a pattern that runs too long is stopped.',
+        '**Case** and **Number bases**: camelCase, PascalCase, snake_case… line by line; binary, octal, decimal, hexadecimal, and the signed and unsigned value from 8 to 64 bits.',
+      ],
+    },
+    { type: 'h', text: 'From the editor and the explorer' },
+    {
+      type: 'list',
+      items: [
+        'Type `guid` (or `uuid`): the completion offers a new GUID, random or ordered, in the form of the language (`new Guid("…")` in C#, `{…}` in capitals in a project). **Insert new GUID** (editor menu, palette) puts one at each cursor.',
+        'Colours have a swatch in the code (CSS, SCSS, HTML, XAML, C#, TypeScript): a click opens the picker, which writes the colour back in the same syntax.',
+        '**Open selection in developer tools** (editor menu) picks the tool from the text: JSON, XML, JWT, GUID, colour, timestamp… **Compare with clipboard** compares the file (or the selection) with the copied text.',
+        'In the explorer: **Select for compare** on a file, then **Compare with “…”** on another; **Compute hash…** on a file.',
+      ],
+    },
+  ],
+};
+
+export const sr: HelpTopicContent = {
+  title: 'Alati za programere',
+  summary:
+    'Lokalna kutija s alatima: JSON, XML, poređenje, heš, GUID, boje, kodiranja, JWT, vremenske oznake, regularni izrazi.',
+  keywords:
+    'alati kutija devtoys json xml formatiraj proveri sažmi xpath uporedi diff heš hash md5 sha256 crc kontrolni zbir hmac guid uuid boja pipeta kontrast wcag base64 url html jwt token timestamp unix tikovi regex regularni izraz slova camelcase heksadecimalni binarni',
+  blocks: [
+    {
+      type: 'p',
+      text: 'Dugme **Alati za programere** (ključ) na naslovnoj traci, ili „Alati: …” u paleti ({key:commandPalette}), otvara prozor s alatima. Sve se računa na vašem računaru: ništa se ne šalje, ništa se ne čuva (nalepljen token ili ključ nestaju kada se prozor zatvori).',
+    },
+    { type: 'h', text: 'Alati' },
+    {
+      type: 'list',
+      items: [
+        '**JSON**: provera dok kucate, sa redom i kolonom greške (**Idi na grešku**) i ključevima koji se ponavljaju; formatiranje, sažimanje, sortiranje ključeva; **C# klase** pišu klase ili record tipove iz primera. Veliki brojevi zadržavaju sve cifre; komentari se prihvataju uz **JSONC**.',
+        '**XML**: ispravnost dok kucate (loše zatvorena oznaka, entitet, ponovljen atribut…), formatiranje (opciono jedan atribut po redu), sažimanje, **XPath** upiti.',
+        '**Poređenje**: dva teksta ili dva fajla, jedan pored drugog ili u liniji, sa ili bez razmaka; obe strane se mogu menjati.',
+        '**Heš**: MD5, SHA-1, SHA-256, SHA-384, SHA-512 i CRC-32 teksta ili fajla (čita se u blokovima, i kad je vrlo veliki); nalepite objavljeni zbir preuzimanja da ga proverite (heksadecimalno, Base64 ili `sha256-…`); HMAC za potpise webhook-ova.',
+        '**GUID**: nasumični (v4) ili vremenski uređeni (v7, za ključeve u bazi), više odjednom, u formatima .NET-a (`D`, `N`, `B`, `P`, `X`) i Visual Studija (`[Guid("…")]`, registar, `DEFINE_GUID`); **Ispitaj** kaže verziju GUID-a i datum v7.',
+        '**Boje**: kvadrat zasićenosti i osvetljenosti (i tastaturom), nijansa, neprozirnost, pipeta kada je sistem ima; boja u heksadecimalnom zapisu, `rgb()`, `hsl()`, `oklch()`, XAML (`#AARRGGBB`) i C#; njen WCAG kontrast na pozadini, sa nivoima AA i AAA.',
+        '**Kodiranje**: Base64 (i njegov URL oblik), URL, HTML entiteti, JSON i C# stringovi, u oba smera; dekodiran URL pokazuje svoje parametre.',
+        '**JWT**: zaglavlje, sadržaj i datumi (izdat, ističe) tokena, bez provere potpisa.',
+        '**Vremenska oznaka**: trenutak u Unix sekundama ili milisekundama, .NET tikovima, ISO 8601, FILETIME ili ASP.NET `/Date(…)/` obliku, konvertovan u sve te oblike.',
+        '**Regularni izrazi**: istaknuta poklapanja, grupe, zamena (`${ime}` kao u .NET-u), C# kod; konstrukcije svojstvene .NET-u (opcije u liniji, atomske grupe, `\\A`…) se ističu, a obrazac koji traje predugo se zaustavlja.',
+        '**Veličina slova** i **Brojni sistemi**: camelCase, PascalCase, snake_case… red po red; binarni, oktalni, decimalni, heksadecimalni, i označena i neoznačena vrednost od 8 do 64 bita.',
+      ],
+    },
+    { type: 'h', text: 'Iz editora i istraživača' },
+    {
+      type: 'list',
+      items: [
+        'Otkucajte `guid` (ili `uuid`): dopunjavanje nudi novi GUID, nasumičan ili uređen, u obliku jezika (`new Guid("…")` u C#-u, `{…}` velikim slovima u projektu). **Umetni novi GUID** (meni editora, paleta) stavlja po jedan na svaki kursor.',
+        'Boje imaju uzorak u kodu (CSS, SCSS, HTML, XAML, C#, TypeScript): klik otvara birač, koji boju upisuje u istoj sintaksi.',
+        '**Otvori izbor u alatima za programere** (meni editora) bira alat prema tekstu: JSON, XML, JWT, GUID, boja, vremenska oznaka… **Uporedi sa privremenom memorijom** poredi fajl (ili izbor) sa kopiranim tekstom.',
+        'U istraživaču: **Izaberi za poređenje** na jednom fajlu, pa **Uporedi sa „…”** na drugom; **Izračunaj heš…** na fajlu.',
+      ],
+    },
+  ],
+};

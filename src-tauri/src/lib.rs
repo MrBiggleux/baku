@@ -13,6 +13,7 @@ mod debug;
 // Decompiled documents and their SourceLink sources (issue #78).
 mod decompiled;
 mod decompiler;
+mod devtools;
 mod diagrams;
 mod dotnet_host;
 mod git;
@@ -192,6 +193,8 @@ pub fn run() {
             traced::traced_start,
             traced::traced_read,
             traced::traced_stop,
+            devtools::tools_hash_file,
+            devtools::tools_hash_cancel,
             history::history_record,
             history::history_list,
             history::history_read,

@@ -63,6 +63,8 @@ export const HELP_TOPICS = [
   'debug',
   // Stack trace analysis (stack.ts).
   'stack',
+  // Developer toolbox (devtools.ts).
+  'devtools',
   'tests',
   // Code coverage of the test runs (issue #77, coverage.ts).
   'coverage',
@@ -139,6 +141,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   wf3: 'use',
   debug: 'use',
   stack: 'use',
+  devtools: 'use',
   tests: 'use',
   coverage: 'use',
   ef: 'use',

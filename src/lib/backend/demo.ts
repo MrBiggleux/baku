@@ -7,6 +7,7 @@
  */
 import type { AppInfo, AttachedFolder, TextEncoding } from '../types';
 import { DEMO_ATTACHED, DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { digest, toHex, type HashAlgorithm } from '../devtools/hash';
 import { generatedSolution } from './demoGenerated';
 import { demoTerminal } from './demoTerminal';
 import { demoApplied, demoApplyEdits, demoDigest, demoOccurrences } from './demoReplace';
@@ -302,6 +303,24 @@ export const demoBackend: Backend = {
     return () => void stop();
   },
   onOpenRequest: () => () => {},
+  // The simulated disk's files, hashed as the engine would (UTF-8 text).
+  hashFile: async (path, algorithms) => {
+    await sleep(200);
+    const root = Object.keys(DEMO_FILES).find((r) => path.startsWith(`${r}/`));
+    const text =
+      root === undefined ? undefined : await demoContent(root, path.slice(root.length + 1));
+    if (text === undefined) throw { code: 'not-found', subject: path };
+    const bytes = new TextEncoder().encode(text);
+    return {
+      size: bytes.length,
+      hashes: await Promise.all(
+        algorithms.map(
+          async (a) => [a, toHex(await digest(a as HashAlgorithm, bytes))] as [string, string],
+        ),
+      ),
+    };
+  },
+  cancelHash: async () => {},
   readFile: async (root, path) => {
     checkInside(path);
     if (path.endsWith('.dll')) throw { code: 'invalid-data', subject: path, detail: 'binary file' };

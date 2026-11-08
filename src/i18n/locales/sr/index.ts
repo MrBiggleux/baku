@@ -7,6 +7,7 @@ import { common } from './common';
 import { coverage } from './coverage';
 import { debug } from './debug';
 import { decompiled } from './decompiled';
+import { devtools } from './devtools';
 import { diagrams } from './diagrams';
 import { dock } from './dock';
 import { dotnet } from './dotnet';
@@ -57,6 +58,7 @@ export const sr: Messages = {
   coverage,
   debug,
   decompiled,
+  devtools,
   diagrams,
   dock,
   dotnet,

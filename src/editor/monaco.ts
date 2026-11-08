@@ -62,6 +62,8 @@ import 'monaco-editor/editor/contrib/semanticTokens/browser/documentSemanticToke
 import 'monaco-editor/features/codelens/register.js';
 // Light bulb, quick fixes and refactorings, formatting (codeActions.ts, formatting.ts, issue #50).
 import 'monaco-editor/features/codeAction/register.js';
+// Colour swatches and Monaco's picker on CSS, XAML and code colours (devTools.ts).
+import 'monaco-editor/features/colorPicker/register.js';
 import 'monaco-editor/features/format/register.js';
 
 // One worker only, the editor's own (links, Unicode highlighting, diffs later): no language

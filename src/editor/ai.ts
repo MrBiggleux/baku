@@ -100,13 +100,15 @@ export const aiEditorPort: AiEditorPort = {
   lsp: (tabId, root) => diagramPort(tabId, root),
   createDiff(container, texts, options) {
     const editor = monaco.editor.createDiffEditor(container, {
-      readOnly: true,
-      originalEditable: false,
+      readOnly: !options.editable,
+      originalEditable: !!options.editable,
+      ignoreTrimWhitespace: !!options.ignoreWhitespace,
       automaticLayout: true,
       renderSideBySide: !options.inline,
       // The layout is the user's choice (side by side or inline), never switched behind them.
       useInlineViewWhenSpaceIsLimited: false,
-      hideUnchangedRegions: { enabled: true, contextLineCount: 3 },
+      // Typing in a collapsed region would be confusing: everything is shown when editable.
+      hideUnchangedRegions: { enabled: !options.editable, contextLineCount: 3 },
       renderOverviewRuler: false,
       scrollBeyondLastLine: false,
       minimap: { enabled: false },
@@ -135,6 +137,14 @@ export const aiEditorPort: AiEditorPort = {
       update: show,
       reveal(line) {
         editor.getModifiedEditor().revealLineInCenter(line);
+      },
+      texts: () => ({
+        original: models[0]?.getValue() ?? '',
+        modified: models[1]?.getValue() ?? '',
+      }),
+      changes: () => editor.getLineChanges()?.length ?? null,
+      onUpdate(listener) {
+        editor.onDidUpdateDiff(listener);
       },
       dispose() {
         editor.dispose();

@@ -18,6 +18,7 @@ import { en as migrate } from './migrate';
 import { en as aspire } from './aspire';
 import { en as scratch } from './scratch';
 import { en as stack } from './stack';
+import { en as devtools } from './devtools';
 import { en as npm } from './npm';
 import { en as styles } from './styles';
 import { en as native } from './native';
@@ -1196,6 +1197,7 @@ export const en: HelpContent = {
     aspire,
     scratch,
     stack,
+    devtools,
     npm,
     styles,
     legacy,

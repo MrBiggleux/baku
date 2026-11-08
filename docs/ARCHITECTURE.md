@@ -2184,6 +2184,31 @@ Help topic `migrate`. Nothing is written in the other IDE's files; Baku keeps it
   `restore`. Entry points: the tab menu and the palette command `editor.localHistory`.
 - **Demo**: `lib/backend/demoHistory.ts` (in memory; Order.cs has three earlier versions).
 
+## Developer toolbox
+
+- **UI**: `components/devtools/` (lazy window, mounted by `DevToolsHost` in `App.tsx`; button in
+  the title bar, palette commands `devtools.*`). Every tool is pure logic in `lib/devtools/`
+  (tested): `json.ts` (own parser: line and column of errors in every web view, numbers kept as
+  written, JSONC, C# classes), `xml.ts` (own well-formedness check, formatting that keeps mixed
+  content and `xml:space`, XPath through the web view), `hash.ts` (MD5 and CRC-32 here, SHA through
+  WebCrypto, HMAC), `guid.ts` (v4, v7, .NET and Visual Studio formats), `color.ts` (CSS, XAML
+  `#AARRGGBB`, `Color.FromArgb`, OKLCH, WCAG contrast), `encode.ts` (Base64, URL, HTML, string
+  literals, JWT, timestamps with .NET ticks, case, number bases), `regex.ts` (matches, .NET
+  differences, C# code) run in `regex.worker.ts`, stopped after 1.5 s (`regexClient.ts`).
+  Inputs live in `store/devTools.ts` only (never written to disk: tokens, HMAC keys).
+- **Compare**: Monaco's diff editor through the editor port (`createDiff`, editable both sides,
+  `ignoreWhitespace`); the explorer's "Select for compare" / "Compare with…" and the editor's
+  "Compare with clipboard" fill it.
+- **Engine**: `baku_core::hashing` hashes a file by blocks with MD5, SHA-1, SHA-2 and CRC-32 in
+  one reading (`md-5`, `sha1`, `sha2`, `crc32fast`); commands `tools_hash_file` and
+  `tools_hash_cancel` (`src-tauri/src/devtools.rs`, a new request stops the running one).
+- **Editor** (`editor/devTools.ts`): `guid` / `uuid` completion per language (always
+  "incomplete" and with the servers' trigger characters, else Monaco never asks it again in a
+  session), colour swatches and Monaco's picker (`features/colorPicker`, `findColors`), context
+  menu "Insert new GUID", "Open selection in developer tools" (`lib/devtools/guess.ts`) and
+  "Compare with clipboard".
+- **Demo**: `hashFile` hashes the simulated files; the other tools need no engine.
+
 ## AI chat panel (issue #58)
 
 Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit's

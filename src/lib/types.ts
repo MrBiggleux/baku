@@ -1439,6 +1439,13 @@ export interface BrowserInfo {
   path?: string;
 }
 
+/** Hashes of a file (`baku_core::hashing`), for the developer toolbox. */
+export interface FileHashes {
+  size: number;
+  /** Algorithm (`SHA-256`…) and lower-case hexadecimal digest, in the order asked. */
+  hashes: [string, string][];
+}
+
 /** A launch profile of a project (`Properties/launchSettings.json`). */
 export interface LaunchProfile {
   name: string;

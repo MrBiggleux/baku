@@ -18,6 +18,7 @@ import { sr as migrate } from './migrate';
 import { sr as aspire } from './aspire';
 import { sr as scratch } from './scratch';
 import { sr as stack } from './stack';
+import { sr as devtools } from './devtools';
 import { sr as npm } from './npm';
 import { sr as styles } from './styles';
 import { sr as native } from './native';
@@ -1195,6 +1196,7 @@ export const sr: HelpContent = {
     aspire,
     scratch,
     stack,
+    devtools,
     npm,
     styles,
     legacy,

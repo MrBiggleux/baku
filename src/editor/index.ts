@@ -54,6 +54,8 @@ import { renameAt } from './rename';
 import './codeActions';
 // "Show class diagram" and "Show usages diagram" in the editor menu (issue #54).
 import './diagrams';
+// Developer toolbox in the editor: GUID suggestions, colour swatches, context menu.
+import './devTools';
 import { applySaveRules, formatBeforeSave } from './formatting';
 // Whitespace, indentation and `.editorconfig` (issue #63).
 import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';

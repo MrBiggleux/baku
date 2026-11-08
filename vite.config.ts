@@ -20,7 +20,7 @@ const host = process.env.TAURI_DEV_HOST;
 // if an engine depended on the chunk waiting for it, both would wait for each other and the
 // UI would never start (checked by scripts/check-bundle.mjs).
 const ENGINE_DEPENDENCIES =
-  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts|globs\.ts)|i18n[\\/]errors\.ts)/;
+  /[\\/]src[\\/](lib[\\/](backend[\\/](?!index\.ts)|types\.ts|fileOps\.ts|globs\.ts|devtools[\\/]hash\.ts)|i18n[\\/]errors\.ts)/;
 
 // Modules shared by lazy views that import a lazy library (xterm.js, markdown-it, Mermaid): out
 // of the "app" chunk, which takes the dependencies of what it captures, else the terminal, the
@@ -31,8 +31,10 @@ const LAZY_LIBRARY_USERS =
 // Modules shared by two lazy views only (the WF3 panel and its workflow document): kept in a
 // lazy chunk of their own instead of the "app" chunk, which took them to start-up (≈ 40 KB of
 // source). `lib/wf3/documents.ts` stays: the editor area and the session read it at start-up.
+// The developer toolbox's logic (`lib/devtools/`) too: used by its window and the editor (both
+// lazy) and by the demo engine (file hashes), never at start-up.
 const LAZY_VIEW_MODULES =
-  /[\\/]src[\\/](store[\\/]wf3\.ts|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/])/;
+  /[\\/]src[\\/](store[\\/]wf3\.ts|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/]devtools[\\/])/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in

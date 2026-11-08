@@ -4,6 +4,7 @@
 // contents, pager with tooltips.
 import {
   Bell,
+  Wrench,
   Import,
   Binary,
   Cpu,
@@ -125,6 +126,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   aspire: Boxes,
   scratch: Braces,
   stack: Bug,
+  devtools: Wrench,
   npm: Package,
   legacy: History,
   preview: Eye,

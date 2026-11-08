@@ -81,6 +81,7 @@ import { referenceMenuItems } from './referenceMenu';
 import { retargetMenuItem } from '../retarget/retargetMenu';
 import { diagramMenuItems } from '../diagrams/diagramMenu';
 import { gitMenuItems } from '../git/gitMenu';
+import { devToolsMenuItems } from '../devtools/devToolsMenu';
 import { useWorkspace } from '../../store/workspace';
 import { isUnloaded, unloadedOf, useProjectLoad } from '../../store/projectLoad';
 
@@ -528,6 +529,8 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
           icon: <FolderOpen size={ICON} />,
           onClick: () => openTerminal(tabId, dirOf(path)),
         },
+        '-',
+        ...devToolsMenuItems(tabId, path, t),
         '-',
         ...paths(path),
         ...gitMenuItems(tabId, { kind: 'file', path }, t),
