@@ -95,6 +95,46 @@ describe('project properties', () => {
     ]);
   });
 
+  it('edits a configuration on one platform', () => {
+    const scopes = [
+      'Debug',
+      'Release',
+      'Debug|AnyCPU',
+      'Debug|x64',
+      'Release|AnyCPU',
+      'Release|x64',
+    ];
+    const optimize = (value: string) => ({ value, origin: { kind: 'sdk' as const } });
+    const props: ProjectProperties = {
+      ...PROJECT,
+      configurations: scopes,
+      properties: PROJECT.properties.map((p) =>
+        p.name === 'Optimize'
+          ? {
+              ...p,
+              configurations: Object.fromEntries(
+                scopes.map((s) => [s, optimize(String(s.startsWith('Release')))]),
+              ),
+            }
+          : p,
+      ),
+    };
+    const initial = initialValues(props);
+    let values = setValue(initial, 'Optimize', 'true', 'Debug|x64', scopes);
+    expect(propertyChanges(props, initial, values)).toEqual([
+      { name: 'Optimize', value: 'true', configuration: 'Debug|x64' },
+    ]);
+    // Every scope alike: Debug is written once, its platforms follow.
+    values = setValue(initial, 'Optimize', 'true', 'all', scopes);
+    expect(propertyChanges(props, initial, values)).toEqual([
+      { name: 'Optimize', value: 'true', configuration: 'Debug' },
+    ]);
+    values = setValue(initial, 'Optimize', 'false', 'all', scopes);
+    expect(propertyChanges(props, initial, values)).toEqual([
+      { name: 'Optimize', value: 'false', configuration: 'Release' },
+    ]);
+  });
+
   it('switches between single and multi-targeting', () => {
     const initial = initialValues(PROJECT);
     const multi = setValue(initial, 'TargetFrameworks', 'net9.0;net8.0', 'all', []);

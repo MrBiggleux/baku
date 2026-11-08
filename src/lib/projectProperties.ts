@@ -10,7 +10,7 @@ import type {
   SolutionNode,
 } from './types';
 
-export type PropertySection = 'application' | 'build' | 'package' | 'references';
+export type PropertySection = 'application' | 'build' | 'package' | 'signing' | 'references';
 
 /**
  * How a field is edited: free text, a list of choices, a switch (`true` / `false`, or
@@ -28,12 +28,15 @@ export interface PropertyField {
   switch?: readonly [string, string];
   /** Depends on the build type: edited for all configurations or for one. */
   perConfiguration?: boolean;
+  /** Sub-heading of the section the field is under (`assembly`, `errors`…); none: the first. */
+  group?: string;
 }
 
 export const SECTIONS: readonly PropertySection[] = [
   'application',
   'build',
   'package',
+  'signing',
   'references',
 ];
 
@@ -49,16 +52,43 @@ export const FRAMEWORKS = [
   'net462',
 ] as const;
 
+const SWITCH = ['false', 'true'] as const;
+
 export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, PropertyField[]>> = {
   application: [
     { name: 'AssemblyName', kind: 'text' },
     { name: 'RootNamespace', kind: 'text' },
     { name: 'OutputType', kind: 'choice', options: ['Library', 'Exe', 'WinExe', 'Module'] },
     { name: 'StartupObject', kind: 'text' },
+    { name: 'ApplicationIcon', kind: 'text' },
+    { name: 'ApplicationManifest', kind: 'text' },
+    { name: 'UseWPF', kind: 'switch', switch: SWITCH },
+    { name: 'UseWindowsForms', kind: 'switch', switch: SWITCH },
+    { name: 'GenerateAssemblyInfo', kind: 'switch', switch: SWITCH, group: 'assembly' },
+    { name: 'AssemblyVersion', kind: 'text', group: 'assembly' },
+    { name: 'FileVersion', kind: 'text', group: 'assembly' },
+    { name: 'InformationalVersion', kind: 'text', group: 'assembly' },
+    { name: 'Company', kind: 'text', group: 'assembly' },
+    { name: 'Product', kind: 'text', group: 'assembly' },
+    { name: 'Copyright', kind: 'text', group: 'assembly' },
+    {
+      name: 'NeutralLanguage',
+      kind: 'suggest',
+      options: ['en', 'en-US', 'fr', 'fr-FR', 'de', 'es', 'it', 'sr-Latn'],
+      group: 'assembly',
+    },
   ],
   build: [
     { name: 'TargetFrameworks', kind: 'frameworks' },
     { name: 'Configurations', kind: 'text' },
+    { name: 'Platforms', kind: 'text' },
+    {
+      name: 'PlatformTarget',
+      kind: 'choice',
+      options: ['', 'AnyCPU', 'x86', 'x64', 'ARM64', 'ARM'],
+      perConfiguration: true,
+    },
+    { name: 'Prefer32Bit', kind: 'switch', switch: SWITCH, perConfiguration: true },
     {
       name: 'Nullable',
       kind: 'choice',
@@ -80,22 +110,73 @@ export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, Pro
         '10.0',
       ],
     },
+    { name: 'AllowUnsafeBlocks', kind: 'switch', switch: SWITCH },
+    { name: 'CheckForOverflowUnderflow', kind: 'switch', switch: SWITCH, perConfiguration: true },
+    { name: 'Optimize', kind: 'switch', switch: SWITCH, perConfiguration: true },
+    { name: 'DefineConstants', kind: 'text', perConfiguration: true },
+    { name: 'Deterministic', kind: 'switch', switch: SWITCH },
+    {
+      name: 'WarningLevel',
+      kind: 'suggest',
+      options: ['0', '1', '2', '3', '4', '5', '9999'],
+      group: 'errors',
+    },
     {
       name: 'TreatWarningsAsErrors',
       kind: 'switch',
-      switch: ['false', 'true'],
+      switch: SWITCH,
       perConfiguration: true,
+      group: 'errors',
     },
-    { name: 'WarningsAsErrors', kind: 'text', perConfiguration: true },
-    { name: 'NoWarn', kind: 'text', perConfiguration: true },
-    { name: 'DefineConstants', kind: 'text', perConfiguration: true },
-    { name: 'Optimize', kind: 'switch', switch: ['false', 'true'], perConfiguration: true },
+    { name: 'WarningsAsErrors', kind: 'text', perConfiguration: true, group: 'errors' },
+    { name: 'NoWarn', kind: 'text', perConfiguration: true, group: 'errors' },
+    { name: 'BaseOutputPath', kind: 'text', group: 'output' },
+    { name: 'OutputPath', kind: 'text', perConfiguration: true, group: 'output' },
+    { name: 'GenerateDocumentationFile', kind: 'switch', switch: SWITCH, group: 'output' },
+    { name: 'DocumentationFile', kind: 'text', group: 'output' },
+    {
+      name: 'DebugType',
+      kind: 'choice',
+      options: ['', 'portable', 'embedded', 'full', 'pdbonly', 'none'],
+      perConfiguration: true,
+      group: 'output',
+    },
+    {
+      name: 'DebugSymbols',
+      kind: 'switch',
+      switch: SWITCH,
+      perConfiguration: true,
+      group: 'output',
+    },
+    { name: 'EnableNETAnalyzers', kind: 'switch', switch: SWITCH, group: 'analysis' },
+    {
+      name: 'AnalysisLevel',
+      kind: 'suggest',
+      options: [
+        'latest',
+        'latest-recommended',
+        'latest-all',
+        'latest-minimum',
+        'preview',
+        '10.0',
+        '9.0',
+        '8.0',
+      ],
+      group: 'analysis',
+    },
+    { name: 'EnforceCodeStyleInBuild', kind: 'switch', switch: SWITCH, group: 'analysis' },
   ],
   package: [
     { name: 'PackageId', kind: 'text' },
     { name: 'Version', kind: 'text' },
+    { name: 'Title', kind: 'text' },
     { name: 'Authors', kind: 'text' },
     { name: 'Description', kind: 'multiline' },
+    { name: 'PackageTags', kind: 'text' },
+    { name: 'PackageProjectUrl', kind: 'text' },
+    { name: 'PackageIcon', kind: 'text' },
+    { name: 'PackageReadmeFile', kind: 'text' },
+    { name: 'PackageReleaseNotes', kind: 'multiline' },
     {
       name: 'PackageLicenseExpression',
       kind: 'suggest',
@@ -107,9 +188,26 @@ export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, Pro
         'LGPL-3.0-or-later',
         'MPL-2.0',
       ],
+      group: 'license',
     },
-    { name: 'RepositoryUrl', kind: 'text' },
-    { name: 'GeneratePackageOnBuild', kind: 'switch', switch: ['false', 'true'] },
+    { name: 'PackageLicenseFile', kind: 'text', group: 'license' },
+    { name: 'PackageRequireLicenseAcceptance', kind: 'switch', switch: SWITCH, group: 'license' },
+    { name: 'RepositoryUrl', kind: 'text', group: 'repository' },
+    { name: 'RepositoryType', kind: 'suggest', options: ['git'], group: 'repository' },
+    { name: 'GeneratePackageOnBuild', kind: 'switch', switch: SWITCH, group: 'build' },
+    { name: 'IncludeSymbols', kind: 'switch', switch: SWITCH, group: 'build' },
+    {
+      name: 'SymbolPackageFormat',
+      kind: 'choice',
+      options: ['', 'snupkg', 'symbols.nupkg'],
+      group: 'build',
+    },
+  ],
+  signing: [
+    { name: 'SignAssembly', kind: 'switch', switch: SWITCH },
+    { name: 'AssemblyOriginatorKeyFile', kind: 'text' },
+    { name: 'DelaySign', kind: 'switch', switch: SWITCH },
+    { name: 'PublicSign', kind: 'switch', switch: SWITCH },
   ],
 };
 
@@ -262,7 +360,19 @@ export function propertyChanges(
     const all = props.configurations.map((c) => current[valueKey(name, c)] ?? '');
     if (changed.length === props.configurations.length && all.every((v) => v === all[0]))
       changes.push(change(name, all[0]));
-    else for (const c of changed) changes.push(change(name, current[valueKey(name, c)] ?? '', c));
+    else
+      for (const c of changed) {
+        const value = current[valueKey(name, c)] ?? '';
+        // `Debug|x64` set as `Debug` is: writing `Debug` covers it.
+        const bar = c.indexOf('|');
+        if (
+          bar > 0 &&
+          changed.includes(c.slice(0, bar)) &&
+          current[valueKey(name, c.slice(0, bar))] === value
+        )
+          continue;
+        changes.push(change(name, value, c));
+      }
   }
   return changes;
 }

@@ -339,6 +339,11 @@ export const demoBackend: Backend = {
   setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
     demoSetProjectProperties(solutionPath, projectPath, edit),
   editSolution: (_tabId, solutionPath, operations) => demoEditSolution(solutionPath, operations),
+  createKey: async (_tabId, solutionPath, projectPath, name) => {
+    const folder = projectPath.split('/').slice(0, -1).join('/');
+    const root = solutionPath.split('/').slice(0, -1).join('/');
+    return { path: `${root}/${folder}/${name}.snk`, name: `${name}.snk` };
+  },
   solutionConfigurations: (_tabId, solutionPath) =>
     import('./demoConfigurations').then((m) => m.read(solutionPath)),
   editConfigurations: (_tabId, solutionPath, operations) =>

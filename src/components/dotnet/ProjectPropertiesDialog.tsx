@@ -2,8 +2,16 @@
 // References sections; every value read from MSBuild by the workspace host with where it is
 // defined (badge), written back by the host with MSBuild's construction API where it is
 // defined, or in the project file. Save → host writes → evaluations refreshed (store/dotnet.ts).
-import { Crosshair, ExternalLink, FileCode2, Plus, Settings2, X } from 'lucide-react';
-import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { Crosshair, ExternalLink, FileCode2, KeyRound, Plus, Settings2, X } from 'lucide-react';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useT, type Translate } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { askConfirm } from '../../lib/confirm';
@@ -135,6 +143,25 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
     useEditors.getState().open(tabId, relative, { pin: true, focus: true });
   };
 
+  /**
+   * A strong name key next to the project, named after it (`Shop.Api.snk`, never over a file):
+   * the form then signs with it, saved with the other changes.
+   */
+  const createKey = async () => {
+    if (!workspace) return;
+    setBusy(true);
+    try {
+      const stem = baseName(project).replace(/\.[^.]+$/, '');
+      const key = await backend.createKey(tabId, workspace.path, project, stem);
+      setValues((v) => ({ ...v, SignAssembly: 'true', AssemblyOriginatorKeyFile: key.name }));
+      notify.success(t('dotnet.properties.keyCreated', { name: key.name }));
+    } catch (error) {
+      notify.error(t('dotnet.properties.keyFailed'), error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   /** The solution's retargeting (issue #36), this project ticked (after asking to drop changes). */
   const retarget = async () => {
     if (
@@ -256,37 +283,79 @@ function PropertiesWindow({ target, open }: { target: PropertiesTarget; open: bo
                 )}
                 {section === 'build' && props.configurations.length > 1 && (
                   <div className="props-scope">
-                    <span className="field-label">{t('dotnet.properties.configuration')}</span>
-                    <Segmented<ConfigurationScope>
-                      aria-label={t('dotnet.properties.configuration')}
-                      value={scope}
-                      onChange={setScope}
-                      options={[
-                        { value: 'all', label: t('dotnet.properties.allConfigurations') },
-                        ...props.configurations.map((c) => ({ value: c, label: c })),
-                      ]}
-                    />
+                    <span className="field-label">
+                      {props.configurations.some((c) => c.includes('|'))
+                        ? t('dotnet.properties.scopeLabel')
+                        : t('dotnet.properties.configuration')}
+                    </span>
+                    {props.configurations.length > 3 ? (
+                      // Configurations of several platforms (`Debug|x64`): too many for buttons.
+                      <Select<ConfigurationScope>
+                        aria-label={t('dotnet.properties.scopeLabel')}
+                        value={scope}
+                        onChange={setScope}
+                        options={[
+                          { value: 'all', label: t('dotnet.properties.allConfigurations') },
+                          ...props.configurations.map((c) => ({ value: c, label: c })),
+                        ]}
+                      />
+                    ) : (
+                      <Segmented<ConfigurationScope>
+                        aria-label={t('dotnet.properties.configuration')}
+                        value={scope}
+                        onChange={setScope}
+                        options={[
+                          { value: 'all', label: t('dotnet.properties.allConfigurations') },
+                          ...props.configurations.map((c) => ({ value: c, label: c })),
+                        ]}
+                      />
+                    )}
                   </div>
                 )}
-                {FIELDS[section].map((field) => (
-                  <PropertyRow
-                    key={field.name}
-                    field={field}
-                    props={props}
-                    values={values}
-                    scope={scope}
-                    inProject={inProject.has(field.name)}
-                    onToggleProject={() => {
-                      const next = new Set(inProject);
-                      if (!next.delete(field.name)) next.add(field.name);
-                      setInProject(next);
-                    }}
-                    onChange={(value) =>
-                      setValues((v) => setValue(v, field.name, value, scope, props.configurations))
-                    }
-                    onOpen={(file) => void openFile(file)}
-                    t={t}
-                  />
+                {section === 'signing' && (
+                  <p className="props-note faint">{t('dotnet.properties.signingNote')}</p>
+                )}
+                {FIELDS[section].map((field, index, list) => (
+                  <Fragment key={field.name}>
+                    {field.group && field.group !== list[index - 1]?.group && (
+                      <h4 className="props-group">
+                        {t(`dotnet.properties.groups.${field.group}` as never)}
+                      </h4>
+                    )}
+                    <PropertyRow
+                      key={field.name}
+                      field={field}
+                      props={props}
+                      values={values}
+                      scope={scope}
+                      inProject={inProject.has(field.name)}
+                      onToggleProject={() => {
+                        const next = new Set(inProject);
+                        if (!next.delete(field.name)) next.add(field.name);
+                        setInProject(next);
+                      }}
+                      onChange={(value) =>
+                        setValues((v) =>
+                          setValue(v, field.name, value, scope, props.configurations),
+                        )
+                      }
+                      onOpen={(file) => void openFile(file)}
+                      action={
+                        field.name === 'AssemblyOriginatorKeyFile' ? (
+                          <button
+                            type="button"
+                            className="btn small"
+                            data-tip={t('dotnet.properties.createKeyTip')}
+                            disabled={busy}
+                            onClick={() => void createKey()}
+                          >
+                            <KeyRound size={13} aria-hidden /> {t('dotnet.properties.createKey')}
+                          </button>
+                        ) : undefined
+                      }
+                      t={t}
+                    />
+                  </Fragment>
                 ))}
               </>
             )}
@@ -367,6 +436,7 @@ function PropertyRow({
   onToggleProject,
   onChange,
   onOpen,
+  action,
   t,
 }: {
   field: PropertyField;
@@ -377,6 +447,8 @@ function PropertyRow({
   onToggleProject: () => void;
   onChange: (value: string) => void;
   onOpen: (file: string | undefined) => void;
+  /** A button beside the control (the key file's "New key…"). */
+  action?: ReactNode;
   t: Translate;
 }) {
   const id = useId();
@@ -489,7 +561,14 @@ function PropertyRow({
         <span className="props-name mono faint">{field.name}</span>
       </label>
       <div className="props-control">
-        {control}
+        {action ? (
+          <div className="props-action">
+            {control}
+            {action}
+          </div>
+        ) : (
+          control
+        )}
         {common === null && field.kind === 'switch' && (
           <span className="props-hint faint">{t('dotnet.properties.differs')}</span>
         )}

@@ -301,15 +301,16 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Application** : nom de l’assembly, espace de noms racine, type de sortie, objet de démarrage.',
-            '**Génération** : frameworks cibles (plusieurs : multi-ciblage), configurations, types référence nullables, usings implicites, version du langage, avertissements en erreur, symboles de compilation, optimisation.',
-            '**Paquet** : identifiant, version, auteurs, description, licence, dépôt, création du paquet à chaque génération.',
+            '**Application** : nom de l’assembly, espace de noms racine, type de sortie, objet de démarrage, icône, manifeste, WPF et Windows Forms ; informations de l’assembly (société, produit, copyright, versions de l’assembly, du fichier et informative, langue neutre).',
+            '**Génération** : frameworks cibles (plusieurs : multi-ciblage), configurations, types référence nullables, usings implicites, version du langage, plateformes, plateforme cible, préférer 32 bits, code unsafe, vérification des dépassements, symboles de compilation, optimisation, génération déterministe ; **Avertissements et erreurs** (niveau, avertissements en erreur ou supprimés) ; **Sortie et symboles** (dossiers, documentation XML, symboles de débogage) ; **Analyse du code** (analyseurs .NET, niveau, style de code à la génération).',
+            '**Paquet** : identifiant, version, titre, auteurs, description, notes de version, mots-clés, adresse du projet, icône, README, licence (expression ou fichier), dépôt, création du paquet et des symboles à chaque génération.',
+            '**Signature** : signer l’assembly avec une clé à nom fort (`.snk`), signature différée ou publique ; **Nouvelle clé…** crée une paire de clés RSA à côté du projet et la choisit.',
             '**Références** : les projets référencés (ajouter un projet de la solution, retirer) et la liste des paquets NuGet avec leur version ; **Gérer** ouvre le [gestionnaire NuGet](#nuget).',
           ],
         },
         {
           type: 'p',
-          text: 'Chaque valeur vient de MSBuild (le SDK .NET installé) et dit d’où elle vient : **Fichier projet**, un fichier importé comme `Directory.Build.props` (cliquer sur l’étiquette l’ouvre), **Défaut du SDK** ou **Non défini**. Les symboles de compilation, l’optimisation et les avertissements se règlent pour **toutes** les configurations ou pour une seule (Debug, Release).',
+          text: 'Chaque valeur vient de MSBuild (le SDK .NET installé) et dit d’où elle vient : **Fichier projet**, un fichier importé comme `Directory.Build.props` (cliquer sur l’étiquette l’ouvre), **Défaut du SDK** ou **Non défini**. Les symboles de compilation, l’optimisation, la plateforme cible, le dossier de sortie et les avertissements se règlent pour **toutes** les configurations ou pour une seule (Debug, Release) ; un projet à plusieurs plateformes propose aussi chaque paire (`Release|x64`).',
         },
         {
           type: 'tip',

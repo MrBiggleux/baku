@@ -239,6 +239,13 @@ export const tauriBackend: Backend = {
   editSolution: async (tabId, solutionPath, operations) => {
     await invoke('dotnet_solution_edit', { tabId, solutionPath, operations });
   },
+  createKey: (tabId, solutionPath, projectPath, name) =>
+    invoke<{ path: string; name: string }>('dotnet_create_key', {
+      tabId,
+      solutionPath,
+      projectPath,
+      name,
+    }),
   solutionConfigurations: (tabId, solutionPath) =>
     invoke<SolutionConfigurations>('dotnet_solution_configurations', { tabId, solutionPath }),
   editConfigurations: (tabId, solutionPath, operations) =>

@@ -298,15 +298,16 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Aplikacija**: ime asemblija, korenski imenski prostor, tip izlaza, početni objekat.',
-            '**Bildovanje**: ciljni frejmvorci (više njih: višestruko ciljanje), konfiguracije, nullable referentni tipovi, implicitni using-i, verzija jezika, upozorenja kao greške, simboli prevođenja, optimizacija.',
-            '**Paket**: identifikator, verzija, autori, opis, licenca, repozitorijum, pravljenje paketa pri bildovanju.',
+            '**Aplikacija**: ime asemblija, korenski imenski prostor, tip izlaza, početni objekat, ikona, manifest, WPF i Windows Forms; informacije o sklopu (kompanija, proizvod, autorska prava, verzije asemblija, fajla i informativna, neutralni jezik).',
+            '**Bildovanje**: ciljni frejmvorci (više njih: višestruko ciljanje), konfiguracije, nullable referentni tipovi, implicitni using-i, verzija jezika, platforme, ciljna platforma, prednost 32 bita, unsafe kod, provera prekoračenja, simboli prevođenja, optimizacija, determinističko bildovanje; **Upozorenja i greške** (nivo, upozorenja kao greške ili potisnuta); **Izlaz i simboli** (fascikle, XML dokumentacija, simboli za debagovanje); **Analiza koda** (.NET analizatori, nivo, stil koda pri bildovanju).',
+            '**Paket**: identifikator, verzija, naslov, autori, opis, beleške o izdanju, oznake, adresa projekta, ikona, README, licenca (izraz ili fajl), repozitorijum, pravljenje paketa i simbola pri bildovanju.',
+            '**Potpisivanje**: potpisivanje asemblija ključem jakog imena (`.snk`), odloženo ili javno potpisivanje; **Novi ključ…** pravi par RSA ključeva pored projekta i bira ga.',
             '**Reference**: referencirani projekti (dodaj projekat rešenja, ukloni) i spisak NuGet paketa sa verzijama; **Upravljaj** otvara [NuGet menadžer](#nuget).',
           ],
         },
         {
           type: 'p',
-          text: 'Svaka vrednost dolazi iz MSBuild-a (instaliranog .NET SDK-a) i kaže odakle potiče: **Fajl projekta**, uvezeni fajl kao `Directory.Build.props` (klik na oznaku ga otvara), **Podrazumevano (SDK)** ili **Nije postavljeno**. Simboli prevođenja, optimizacija i upozorenja podešavaju se za **sve** konfiguracije ili za jednu (Debug, Release).',
+          text: 'Svaka vrednost dolazi iz MSBuild-a (instaliranog .NET SDK-a) i kaže odakle potiče: **Fajl projekta**, uvezeni fajl kao `Directory.Build.props` (klik na oznaku ga otvara), **Podrazumevano (SDK)** ili **Nije postavljeno**. Simboli prevođenja, optimizacija, ciljna platforma, izlazna fascikla i upozorenja podešavaju se za **sve** konfiguracije ili za jednu (Debug, Release); projekat sa više platformi nudi i svaki par (`Release|x64`).',
         },
         {
           type: 'tip',

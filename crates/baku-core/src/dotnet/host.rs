@@ -229,6 +229,16 @@ impl HostProcess {
         )
     }
 
+    /// Writes a new strong name key (`<name>.snk`) next to a project (`project/createKey`);
+    /// answers `{ path, name }`.
+    pub fn create_key(&self, project: &Path, name: &str) -> Result<Value, Error> {
+        self.call(
+            "project/createKey",
+            json!({ "path": project, "name": name }),
+            Duration::from_secs(30),
+        )
+    }
+
     /// Writes properties and project references (`project/setProperties`); `edit` holds
     /// `changes`, `addReferences`, `removeReferences`, and the assembly references of issue
     /// #65, `addAssemblies`, `removeAssemblies`. Answers the files written and the

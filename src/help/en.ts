@@ -299,15 +299,16 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Application**: assembly name, root namespace, output type, startup object.',
-            '**Build**: target frameworks (several: multi-targeting), configurations, nullable reference types, implicit usings, language version, warnings as errors, compilation symbols, optimization.',
-            '**Package**: id, version, authors, description, license, repository, package generated on build.',
+            '**Application**: assembly name, root namespace, output type, startup object, icon, manifest, WPF and Windows Forms; assembly information (company, product, copyright, assembly, file and informational versions, neutral language).',
+            '**Build**: target frameworks (several: multi-targeting), configurations, nullable reference types, implicit usings, language version, platforms, platform target, prefer 32-bit, unsafe code, overflow checking, compilation symbols, optimization, deterministic build; **Warnings and errors** (level, warnings as errors or suppressed); **Output and symbols** (folders, XML documentation, debug symbols); **Code analysis** (.NET analyzers, level, code style on build).',
+            '**Package**: id, version, title, authors, description, release notes, tags, project URL, icon, README, license (expression or file), repository, package and symbols generated on build.',
+            '**Signing**: sign the assembly with a strong name key (`.snk`), delay or public signing; **New key…** creates an RSA key pair next to the project and selects it.',
             '**References**: the referenced projects (add a project of the solution, remove) and the list of NuGet packages with their versions; **Manage** opens the [NuGet manager](#nuget).',
           ],
         },
         {
           type: 'p',
-          text: 'Each value comes from MSBuild (the installed .NET SDK) and says where it comes from: **Project file**, an imported file such as `Directory.Build.props` (clicking the badge opens it), **SDK default** or **Not set**. Compilation symbols, optimization and warnings are set for **all** configurations or for one (Debug, Release).',
+          text: 'Each value comes from MSBuild (the installed .NET SDK) and says where it comes from: **Project file**, an imported file such as `Directory.Build.props` (clicking the badge opens it), **SDK default** or **Not set**. Compilation symbols, optimization, platform target, output folder and warnings are set for **all** configurations or for one (Debug, Release); a project with several platforms also offers each pair (`Release|x64`).',
         },
         {
           type: 'tip',

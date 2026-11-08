@@ -304,6 +304,24 @@ pub async fn dotnet_project_properties(
     .map_err(internal)?
 }
 
+/// A new strong name key (`<name>.snk`) next to a project, for its Signing section; answers
+/// `{ path, name }` (never over an existing file).
+#[tauri::command]
+pub async fn dotnet_create_key(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_path: String,
+    name: String,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, _, _) = workspace_of(&solution_path);
+        host_for(&app, &tab_id, &root)?.create_key(&root.join(&project_path), &name)
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// Writes properties and project references of a project (`edit`: `changes`, `addReferences`,
 /// `removeReferences`); answers the files written and the properties evaluated again. The
 /// evaluation cache sees the new modification times; the file watcher reports the files.

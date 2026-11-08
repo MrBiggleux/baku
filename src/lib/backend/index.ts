@@ -364,6 +364,13 @@ export interface Backend {
    */
   editSolution(tabId: string, solutionPath: string, operations: SolutionOperation[]): Promise<void>;
   /** Project templates of `dotnet new` (listed once). */
+  /** A new strong name key (`<name>.snk`) next to a project (never over a file). */
+  createKey(
+    tabId: string,
+    solutionPath: string,
+    projectPath: string,
+    name: string,
+  ): Promise<{ path: string; name: string }>;
   /** The configuration manager's view of a solution (build types, platforms, project mappings). */
   solutionConfigurations(tabId: string, solutionPath: string): Promise<SolutionConfigurations>;
   /** Applies configuration manager operations, all or nothing; answers the new view. */
