@@ -17,14 +17,16 @@ import type {
   CpuStatus,
   DiagProcess,
   DiagUnsupported,
+  TracedRequest,
   GpuSample,
   HeapSnapshot,
 } from '../lib/types';
+import { appendRequests, requestSummary } from '../lib/requests';
 import { useLayout } from './layout';
 import { useRun } from './run';
 import { notify } from './toasts';
 
-export type ProfilerView = 'counters' | 'cpu' | 'memory';
+export type ProfilerView = 'counters' | 'cpu' | 'memory' | 'requests';
 const MAX_SNAPSHOTS = 10;
 
 interface ProfilerState {
@@ -70,6 +72,19 @@ interface ProfilerState {
   choose(path: string): void;
   /** Sends the CPU profile or the chosen comparison to the AI chat. */
   analyse(tabId: string, kind: 'cpu' | 'memory'): Promise<void>;
+  /**
+   * The requests of the process followed (ASP.NET Core), traced since the view was opened;
+   * `paused`: the list stays as it is (the host keeps tracing, it catches up on resume).
+   */
+  requests: { id: string; list: TracedRequest[]; error: unknown; paused: boolean } | null;
+  /** `seq` of the request shown. */
+  selectedRequest: number | null;
+  startRequests(): Promise<void>;
+  pauseRequests(paused: boolean): void;
+  clearRequests(): void;
+  selectRequest(seq: number | null): void;
+  /** Sends a request (its SQL, calls, exceptions, warnings) to the AI chat. */
+  analyseRequest(tabId: string, seq: number): Promise<void>;
 }
 
 const METERS_KEY = 'baku-profiler-meters';
@@ -86,6 +101,9 @@ function storedMeters(): string[] {
 let countersTimer: ReturnType<typeof setInterval> | null = null;
 let gpuTimer: ReturnType<typeof setInterval> | null = null;
 let cpuTimer: ReturnType<typeof setInterval> | null = null;
+let requestsTimer: ReturnType<typeof setInterval> | null = null;
+/** `seq` of the last request read (the list may have been cleared since). */
+let requestsSince = 0;
 
 const clear = (timer: ReturnType<typeof setInterval> | null) => {
   if (timer) clearInterval(timer);
@@ -109,6 +127,8 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   meters: storedMeters(),
   gpu: null,
   jsRecording: null,
+  requests: null,
+  selectedRequest: null,
   async startJsProfile(sessionId, name) {
     if (get().jsRecording || get().cpu) return;
     try {
@@ -145,7 +165,67 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
     const { pid } = get();
     if (pid !== null) await get().select(pid);
   },
-  setView: (view) => set({ view }),
+  setView(view) {
+    set({ view });
+    if (view === 'requests' && get().pid !== null && !get().requests) void get().startRequests();
+  },
+
+  async startRequests() {
+    const pid = get().pid;
+    if (pid === null) return;
+    requestsTimer = clear(requestsTimer);
+    requestsSince = 0;
+    try {
+      const { id } = await backend.diagRequestsStart(pid);
+      if (get().pid !== pid) {
+        void backend.diagRequestsStop(id).catch(() => {});
+        return;
+      }
+      set({ requests: { id, list: [], error: null, paused: false }, selectedRequest: null });
+      const poll = async () => {
+        const current = get().requests;
+        if (!current || current.id !== id || current.paused) return;
+        try {
+          const read = await backend.diagRequestsRead(id, requestsSince);
+          const now = get().requests;
+          if (!now || now.id !== id) return;
+          requestsSince = read.requests.at(-1)?.seq ?? requestsSince;
+          const list = appendRequests(now.list, read.requests);
+          if (list !== now.list || read.error)
+            set({ requests: { ...now, list, error: read.error } });
+          if (read.ended || read.error) requestsTimer = clear(requestsTimer);
+        } catch (error) {
+          requestsTimer = clear(requestsTimer);
+          const now = get().requests;
+          if (now?.id === id) set({ requests: { ...now, error } });
+        }
+      };
+      void poll();
+      requestsTimer = setInterval(() => void poll(), 1000);
+    } catch (error) {
+      set({ requests: { id: '', list: [], error, paused: false } });
+    }
+  },
+  pauseRequests(paused) {
+    const current = get().requests;
+    if (current) set({ requests: { ...current, paused } });
+  },
+  clearRequests() {
+    const current = get().requests;
+    if (current) set({ requests: { ...current, list: [] }, selectedRequest: null });
+  },
+  selectRequest: (selectedRequest) => set({ selectedRequest }),
+  async analyseRequest(tabId, seq) {
+    const request = get().requests?.list.find((r) => r.seq === seq);
+    if (!request) return;
+    const { explainProfile } = await import('../components/ai/aiEntry');
+    const process = get().processes?.find((p) => p.pid === get().pid)?.name ?? '';
+    await explainProfile(tabId, {
+      kind: 'request',
+      summary: requestSummary(request),
+      process: `${request.method} ${request.path}${process ? ` (${process})` : ''}`,
+    });
+  },
 
   async loadProcesses() {
     set({ loading: true, error: null });
@@ -167,13 +247,24 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
   },
 
   async select(pid) {
-    const { counters, cpu } = get();
+    const { counters, cpu, requests } = get();
     countersTimer = clear(countersTimer);
     gpuTimer = clear(gpuTimer);
+    requestsTimer = clear(requestsTimer);
     if (counters) void backend.diagCountersStop(counters.id).catch(() => {});
+    if (requests?.id) void backend.diagRequestsStop(requests.id).catch(() => {});
     if (cpu) await get().stopCpu();
-    set({ pid, counters: null, profile: null, chosen: [], gpu: null });
+    set({
+      pid,
+      counters: null,
+      profile: null,
+      chosen: [],
+      gpu: null,
+      requests: null,
+      selectedRequest: null,
+    });
     if (pid === null) return;
+    if (get().view === 'requests') void get().startRequests();
     try {
       const { id } = await backend.diagCountersStart(pid, get().meters);
       set({ counters: { id, read: null } });

@@ -438,14 +438,19 @@ export const useAiChat = create<AiChatState>()((set, get) => {
           shownAs = t('ai.stack.shown', { error: trace.trim().split('\n')[0].slice(0, 120) });
         } else if (action === 'profile') {
           const { kind, summary, process } = JSON.parse(channelKey ?? '{}') as {
-            kind: 'cpu' | 'memory';
+            kind: 'cpu' | 'memory' | 'request';
             summary: string;
             process: string;
           };
           sent = [profilePrompt(kind, redact(summary)), text].filter(Boolean).join('\n\n');
-          shownAs = t(kind === 'cpu' ? 'ai.profile.shownCpu' : 'ai.profile.shownMemory', {
-            process,
-          });
+          shownAs = t(
+            kind === 'cpu'
+              ? 'ai.profile.shownCpu'
+              : kind === 'memory'
+                ? 'ai.profile.shownMemory'
+                : 'ai.profile.shownRequest',
+            { process },
+          );
         } else if (action === 'output') {
           const output = useOutput.getState().tabs[tabId];
           const channel = output?.channels.find((c) => c.key === (channelKey ?? output.active));
@@ -1196,7 +1201,7 @@ export function explainOutput(tabId: string, channel?: string) {
 /** Analyses a CPU profile or a heap comparison of the profiler (a summary, lib/profiler.ts). */
 export function explainProfile(
   tabId: string,
-  profile: { kind: 'cpu' | 'memory'; summary: string; process: string },
+  profile: { kind: 'cpu' | 'memory' | 'request'; summary: string; process: string },
 ) {
   useLayout.getState().show('ai');
   return useAiChat.getState().send(tabId, '', [], 'profile', JSON.stringify(profile));

@@ -19,15 +19,16 @@ import {
   Activity,
   Camera,
   Circle,
+  CirclePlay,
   Cpu,
   Gauge,
+  Globe,
   MemoryStick,
   RefreshCw,
   Sparkles,
   Square,
   TrendingUp,
   X,
-  CirclePlay,
 } from 'lucide-react';
 import { Fragment, memo, useEffect, useMemo, useState } from 'react';
 import { describeError, useLocale, useT } from '../../i18n';
@@ -57,6 +58,7 @@ import { useDebugSession } from '../../store/debug';
 import { useWorkspace } from '../../store/workspace';
 import type { PanelProps } from '../dock/panels';
 import { Combobox, Select, type SelectItem } from '../Select';
+import { RequestsView } from './RequestsView';
 import { Empty, Segmented, Spinner } from '../ui';
 import '../../../vendor/bestiaire/packages/log-render/src/flame.css';
 import '../../styles/profiler.css';
@@ -183,6 +185,14 @@ export default function ProfilerPanel(_: PanelProps) {
                 </>
               ),
             },
+            {
+              value: 'requests',
+              label: (
+                <>
+                  <Globe size={13} aria-hidden /> {t('profiler.views.requests')}
+                </>
+              ),
+            },
           ]}
         />
       </div>
@@ -209,6 +219,8 @@ export default function ProfilerPanel(_: PanelProps) {
         <CountersView />
       ) : view === 'cpu' ? (
         <CpuView />
+      ) : view === 'requests' ? (
+        <RequestsView />
       ) : (
         <MemoryView />
       )}

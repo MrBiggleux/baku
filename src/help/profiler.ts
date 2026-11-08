@@ -8,7 +8,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Suivre un processus .NET en direct (compteurs), trouver où passe le temps processeur (graphe de flammes) et ce qui retient la mémoire (instantanés du tas), avec une analyse par l’IA.',
   keywords:
-    'profileur profiler profilage profiling performance cpu processeur mémoire memory fuite leak gc ramasse-miettes tas heap instantané snapshot gcdump compteurs counters dotnet-counters dotnet-trace eventpipe graphe de flammes flame graph arbre d’appels call tree points chauds hotspots allocations ia analyse',
+    'profileur profiler profilage profiling performance cpu processeur mémoire memory fuite leak gc ramasse-miettes tas heap instantané snapshot gcdump compteurs counters dotnet-counters dotnet-trace eventpipe graphe de flammes flame graph arbre d’appels call tree points chauds hotspots allocations ia analyse requêtes http sql ef core n+1 exceptions interceptées prefix',
   blocks: [
     {
       type: 'p',
@@ -20,6 +20,20 @@ export const fr: HelpTopicContent = {
         '**Compteurs** : processeur, mémoire du processus, tas managé, allocations, temps dans le GC, collections par génération, exceptions, pool de threads et contentions de verrous, rafraîchis chaque seconde sur cinq minutes. Un tas qui grossit régulièrement est signalé (**+N MB/min**). Sous **Métriques**, ajoutez des meters `System.Diagnostics.Metrics` (.NET 8 ou plus récent) : durée des requêtes HTTP par route et par code de retour (le 95e centile), connexions Kestrel, appels HttpClient, requêtes EF Core ; la liste est gardée d’une session à l’autre.',
         '**CPU** : **Enregistrer** pendant que l’application fait ce qui est lent, puis **Arrêter**. Pendant le débogage d’un programme Node ou d’une page (Chrome, Edge), **Profiler** la session enregistre son profil JavaScript, avec ses source maps. Le profil s’affiche en **graphe de flammes**, en **arbre d’appels** ou en **points chauds** (temps propre et total par méthode).',
         '**Mémoire** : **Prendre un instantané** du tas (comme dotnet-gcdump), utiliser l’application, puis en prendre un second. Les deux derniers sont comparés : les types qui grossissent viennent en tête, et les types de votre application sont désignés comme **suspects de fuite**. Un clic sur un instantané le choisit (un : ses types ; deux : leur comparaison).',
+      ],
+    },
+    { type: 'h', text: 'Requêtes (ASP.NET Core)' },
+    {
+      type: 'p',
+      text: 'La vue **Requêtes** montre chaque requête HTTP du processus suivi, en direct, avec ce qu’elle a fait, sans modifier l’application : ses commandes **SQL** (EF Core, SqlClient : texte, durée, erreurs), ses **appels HTTP** sortants, ses **exceptions** (y compris celles que le code intercepte, souvent invisibles) et ses **logs**, sur une chronologie.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Une même commande SQL répétée dans une requête est signalée ⚠ (**N+1** probable : une requête par élément d’une boucle) ; l’onglet SQL regroupe ses exécutions (×8, durée totale).',
+        'Filtrez par méthode, chemin ou statut ; **Pause** fige la liste (le suivi continue), la corbeille la vide. Flèches haut et bas pour passer d’une requête à l’autre.',
+        '**Analyser avec l’IA** envoie la requête (SQL, appels, exceptions, avertissements) à l’assistant, qui cherche le code de l’endpoint et propose les corrections.',
+        'Les valeurs des paramètres SQL n’apparaissent pas (EF Core ne les donne qu’avec `EnableSensitiveDataLogging`). Les requêtes en cours au moment où le suivi démarre peuvent manquer.',
       ],
     },
     { type: 'h', text: 'Analyse par l’IA' },
@@ -39,7 +53,7 @@ export const en: HelpTopicContent = {
   summary:
     'Follow a .NET process live (counters), find where processor time goes (flame graph) and what keeps memory (heap snapshots), with an analysis by the AI.',
   keywords:
-    'profiler profiling performance cpu processor memory leak gc garbage collector heap snapshot gcdump counters dotnet-counters dotnet-trace eventpipe flame graph call tree hotspots allocations ai analysis',
+    'profiler profiling performance cpu processor memory leak gc garbage collector heap snapshot gcdump counters dotnet-counters dotnet-trace eventpipe flame graph call tree hotspots allocations ai analysis requests http sql ef core n+1 caught exceptions prefix',
   blocks: [
     {
       type: 'p',
@@ -51,6 +65,20 @@ export const en: HelpTopicContent = {
         '**Counters**: processor, process memory, managed heap, allocations, time in GC, collections per generation, exceptions, thread pool and lock contentions, refreshed every second over five minutes. A heap that grows steadily is flagged (**+N MB/min**). Under **Metrics**, add `System.Diagnostics.Metrics` meters (.NET 8 or newer): HTTP request duration by route and status code (the 95th percentile), Kestrel connections, HttpClient calls, EF Core queries; the list is kept from one session to the next.',
         '**CPU**: **Record** while the application does what is slow, then **Stop**. While debugging a Node program or a page (Chrome, Edge), **Profile** the session records its JavaScript profile, with its source maps. The profile is shown as a **flame graph**, a **call tree** or **hot spots** (self and total time per method).',
         '**Memory**: **Take a snapshot** of the heap (like dotnet-gcdump), use the application, then take a second one. The last two are compared: the types that grow come first, and your application’s types are named as **leak suspects**. A click on a snapshot chooses it (one: its types; two: their comparison).',
+      ],
+    },
+    { type: 'h', text: 'Requests (ASP.NET Core)' },
+    {
+      type: 'p',
+      text: 'The **Requests** view shows each HTTP request of the process followed, live, with what it did, without changing the application: its **SQL** commands (EF Core, SqlClient: text, duration, errors), its outgoing **HTTP calls**, its **exceptions** (including those the code catches, often unseen) and its **logs**, on a timeline.',
+    },
+    {
+      type: 'list',
+      items: [
+        'The same SQL command repeated in a request is flagged ⚠ (likely **N+1**: one query per item of a loop); the SQL tab groups its runs (×8, total time).',
+        'Filter by method, path or status; **Pause** freezes the list (tracing goes on), the bin clears it. Up and down arrows move from one request to the next.',
+        '**Analyse with AI** sends the request (SQL, calls, exceptions, warnings) to the assistant, which looks for the endpoint’s code and proposes fixes.',
+        'SQL parameter values are not shown (EF Core gives them only with `EnableSensitiveDataLogging`). Requests running when tracing starts may be missing.',
       ],
     },
     { type: 'h', text: 'AI analysis' },
@@ -70,7 +98,7 @@ export const sr: HelpTopicContent = {
   summary:
     'Praćenje .NET procesa uživo (brojači), pronalaženje gde odlazi procesorsko vreme (graf plamena) i šta zadržava memoriju (snimci hipa), uz analizu veštačke inteligencije.',
   keywords:
-    'profajler profiler profilisanje profiling performanse cpu procesor memorija curenje leak gc sakupljač smeća hip heap snimak snapshot gcdump brojači counters dotnet-counters dotnet-trace eventpipe graf plamena flame graph stablo poziva call tree vruće tačke hotspots alokacije ai analiza',
+    'profajler profiler profilisanje profiling performanse cpu procesor memorija curenje leak gc sakupljač smeća hip heap snimak snapshot gcdump brojači counters dotnet-counters dotnet-trace eventpipe graf plamena flame graph stablo poziva call tree vruće tačke hotspots alokacije ai analiza zahtevi http sql ef core n+1 uhvaćeni izuzeci prefix',
   blocks: [
     {
       type: 'p',
@@ -82,6 +110,20 @@ export const sr: HelpTopicContent = {
         '**Brojači**: procesor, memorija procesa, upravljani hip, alokacije, vreme u GC-u, sakupljanja po generaciji, izuzeci, skup niti i zaključavanja, osvežavani svake sekunde tokom pet minuta. Hip koji stalno raste je označen (**+N MB/min**). Pod **Metrike** dodajte `System.Diagnostics.Metrics` metere (.NET 8 ili noviji): trajanje HTTP zahteva po ruti i statusnom kodu (95. percentil), Kestrel veze, HttpClient pozive, EF Core upite; lista se čuva od jedne sesije do druge.',
         '**CPU**: **Snimaj** dok aplikacija radi ono što je sporo, zatim **Zaustavi**. Tokom debagovanja Node programa ili stranice (Chrome, Edge), **Profiliši** sesiju snima njen JavaScript profil, sa source mapama. Profil se prikazuje kao **graf plamena**, **stablo poziva** ili **vruće tačke** (sopstveno i ukupno vreme po metodi).',
         '**Memorija**: **Napravi snimak** hipa (kao dotnet-gcdump), koristite aplikaciju, pa napravite drugi. Poslednja dva se upoređuju: tipovi koji rastu su prvi, a tipovi vaše aplikacije su označeni kao **sumnjivi na curenje**. Klik na snimak ga bira (jedan: njegovi tipovi; dva: njihovo poređenje).',
+      ],
+    },
+    { type: 'h', text: 'Zahtevi (ASP.NET Core)' },
+    {
+      type: 'p',
+      text: 'Prikaz **Zahtevi** pokazuje svaki HTTP zahtev praćenog procesa, uživo, sa onim što je uradio, bez menjanja aplikacije: njegove **SQL** komande (EF Core, SqlClient: tekst, trajanje, greške), odlazne **HTTP pozive**, **izuzetke** (i one koje kod uhvati, često nevidljive) i **logove**, na hronologiji.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Ista SQL komanda ponovljena u zahtevu je označena ⚠ (verovatno **N+1**: jedan upit po stavci petlje); kartica SQL grupiše njena izvršavanja (×8, ukupno trajanje).',
+        'Filtrirajte po metodi, putanji ili statusu; **Pauza** zamrzava listu (praćenje se nastavlja), korpa je prazni. Strelice gore i dole prelaze sa zahteva na zahtev.',
+        '**Analiziraj pomoću AI** šalje zahtev (SQL, pozive, izuzetke, upozorenja) asistentu, koji traži kod krajnje tačke i predlaže ispravke.',
+        'Vrednosti SQL parametara se ne prikazuju (EF Core ih daje samo uz `EnableSensitiveDataLogging`). Zahtevi u toku kada praćenje počne mogu nedostajati.',
       ],
     },
     { type: 'h', text: 'Analiza veštačkom inteligencijom' },

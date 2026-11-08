@@ -197,6 +197,7 @@ export const ai: Messages['ai'] = {
   profile: {
     shownCpu: 'Why does {process} use so much CPU?',
     shownMemory: 'Why does the memory of {process} grow?',
+    shownRequest: 'What can be improved in {process}?',
   },
   stack: {
     shown: 'Why this exception? {error}',

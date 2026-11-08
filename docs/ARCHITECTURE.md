@@ -2367,6 +2367,12 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   the host's list with a reason (`netfx`, `other-user`, `diagnostics-disabled`, `container`,
   `other-tmpdir`, `unreachable`); `store/profiler.ts` reads them after the list, the picker
   greys them, `UnsupportedList` explains them.
+- **Requests**: host `Requests.cs` (`RequestTracer`: EventPipe providers and the
+  correlation of events to requests by EventSource activities; `RequestSessions`: the last
+  1000 requests of a session, read by `seq`), commands `diagnostics_requests_*`,
+  `store/profiler.ts` (session started when the view opens, polled every second, paused,
+  cleared), `lib/requests.ts` (N+1, flags, timeline, filter, AI summary), `RequestsView.tsx`.
+  Demo: `lib/backend/demoRequests.ts`.
 - **AI**: "Analyse with AI" calls `explainProfile` (`store/aiChat.ts`, chat action `profile`):
   the summary (top lists only, redacted) is wrapped as data in `profilePrompt`, and the
   assistant searches the workspace and proposes the fix with `propose_edit`.

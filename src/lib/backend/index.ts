@@ -74,6 +74,7 @@ import type {
   NativeProjects,
   DiagProcess,
   DiagUnsupported,
+  RequestsRead,
   CounterRead,
   CpuStatus,
   CpuProfile,
@@ -464,6 +465,11 @@ export interface Backend {
   discoverTasks(root: string): Promise<PackageTasks[]>;
   /* Profiling (ADR 0012): the diagnostics host, started on first use. */
   diagProcesses(): Promise<DiagProcess[]>;
+  /** Follows the requests of an ASP.NET Core process (EventPipe, no change to it). */
+  diagRequestsStart(pid: number): Promise<{ id: string }>;
+  /** The requests finished since `since` (their `seq`). */
+  diagRequestsRead(id: string, since: number): Promise<RequestsRead>;
+  diagRequestsStop(id: string): Promise<void>;
   /** The .NET processes not in `supported` (the profilable ones), each with why it is not. */
   diagUnsupported(supported: number[]): Promise<DiagUnsupported[]>;
   /** Counters of a process: `System.Runtime`, and the `System.Diagnostics.Metrics` meters named. */

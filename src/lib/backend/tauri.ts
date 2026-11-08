@@ -61,6 +61,7 @@ import type {
   NativeProjects,
   DiagProcess,
   DiagUnsupported,
+  RequestsRead,
   CounterRead,
   CpuStatus,
   CpuProfile,
@@ -331,6 +332,9 @@ export const tauriBackend: Backend = {
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
   nativeProjects: (root) => invoke<NativeProjects>('native_projects', { root }),
   diagProcesses: () => invoke<DiagProcess[]>('diagnostics_processes'),
+  diagRequestsStart: (pid) => invoke<{ id: string }>('diagnostics_requests_start', { pid }),
+  diagRequestsRead: (id, since) => invoke<RequestsRead>('diagnostics_requests_read', { id, since }),
+  diagRequestsStop: (id) => invoke<void>('diagnostics_requests_stop', { id }),
   diagUnsupported: (supported) =>
     invoke<DiagUnsupported[]>('diagnostics_unsupported', { supported }),
   diagCountersStart: (pid, meters) =>

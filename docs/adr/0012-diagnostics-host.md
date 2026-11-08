@@ -137,6 +137,35 @@ First slice, cross-platform, for .NET Core 3.0+ processes; architecture in
   under "Not supported"; the empty panel explains each. Checked against a real process started
   with diagnostics closed (`tests/diagnostics_host.rs`).
 
+## Requests view (2026-11-08)
+
+What a request did, as Stackify Prefix shows it, for ASP.NET Core and without changing the
+application: one EventPipe session of the diagnostics host (`Requests.cs`, `requests/start`,
+`requests/read`, `requests/stop`), no administrator rights.
+
+- **Sources**: `Microsoft-Diagnostics-DiagnosticSource` with explicit payloads (the request:
+  method, path, status, `TraceId` and `SpanId`; `HttpClient`'s outgoing calls; EF Core's
+  `CommandExecuted` / `CommandError` with the SQL text, duration and rows; SqlClient's
+  `WriteCommand*` for ADO.NET), the runtime's `ExceptionThrown` (caught exceptions too), and
+  `Microsoft-Extensions-Logging`'s formatted messages.
+- **Correlation**: `TplEventSource`'s activity flow gives every event the EventSource activity
+  of its scope across `await`s, and each scope its parent: an event belongs to the first open
+  request up its parents. A spike against an ASP.NET Core 8 + EF Core application checked it
+  (an N+1 loop, a caught exception, logs, an outgoing call to itself: one trace, two requests).
+- **Two traps found**: a quiet process keeps its last events between the runtime's buffers and
+  TraceEvent's ordering until other events come, so the session also follows `System.Runtime`'s
+  counters every second; and the first outgoing call after attaching misses its start (the
+  listener is created meanwhile), which unbalances the EventSource activities, so a request's
+  stop is also matched by its span id.
+- **View**: `RequestsView.tsx`, `lib/requests.ts` (pure, tested): the list, live, filtered; the
+  timeline, SQL grouped (a command run 3 times or more in a request: likely N+1), HTTP calls,
+  exceptions (caught or not), logs; "Analyse with AI" sends a summary (`profilePrompt`
+  `request`). End to end: `tests/requests.rs` (real host, real application).
+- **Limits**: SQL parameter values are not given (EF Core: `EnableSensitiveDataLogging` only);
+  ASP.NET Core only (.NET Core 3.0+, the activities need .NET 5+); requests running when the
+  session starts may be missed. **.NET Framework** has no EventPipe: its requests need a CLR
+  profiler loaded at the process start (`COR_PROFILER`), as Prefix does; studied separately.
+
 ## Licences
 
 - Microsoft.Diagnostics.NETCore.Client **0.2.750501** (MIT): bundled.

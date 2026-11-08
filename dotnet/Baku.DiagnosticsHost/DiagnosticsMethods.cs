@@ -8,7 +8,7 @@ namespace Baku.DiagnosticsHost;
 /// <summary>
 /// Methods of the diagnostics host (ADR 0012): <c>processes/list</c>; <c>counters/start</c>,
 /// <c>counters/read</c>, <c>counters/stop</c>; <c>cpu/start</c>, <c>cpu/status</c>,
-/// <c>cpu/stop</c>; <c>gcdump/collect</c> and <c>gcdump/read</c>; the assembly explorer's
+/// <c>cpu/stop</c>; <c>requests/start</c>, <c>requests/read</c>, <c>requests/stop</c>; <c>gcdump/collect</c> and <c>gcdump/read</c>; the assembly explorer's
 /// <c>assembly/load</c>, <c>assembly/members</c>, <c>assembly/decompile</c> and, for a debugger
 /// frame without source, <c>assembly/frame</c>, and debugging symbols, <c>assembly/symbols</c> and
 /// <c>assembly/symbolLine</c> (ADR 0015). Sessions are polled by Baku
@@ -25,7 +25,7 @@ internal static class DiagnosticsMethods
         (typeof(DiagnosticsMethods).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0")
         .Split('+')[0];
 
-    public static IReadOnlyDictionary<string, RpcMethod> Create(Sessions sessions, Decompiler decompiler) => new Dictionary<string, RpcMethod>
+    public static IReadOnlyDictionary<string, RpcMethod> Create(Sessions sessions, Decompiler decompiler, RequestSessions requests) => new Dictionary<string, RpcMethod>
     {
         ["initialize"] = (_, _) => Task.FromResult<object?>(new { version = HostVersion, runtime = Environment.Version.ToString() }),
         ["processes/list"] = (_, _) => Run(() => DotnetProcesses.List()
@@ -35,6 +35,13 @@ internal static class DiagnosticsMethods
         ["counters/start"] = (parameters, _) => Run(() => sessions.StartCounters(Parse<CountersStart>(parameters))),
         ["counters/read"] = (parameters, _) => Run(() => sessions.ReadCounters(Parse<SessionRef>(parameters).Id)),
         ["counters/stop"] = (parameters, _) => Run(() => sessions.Stop(Parse<SessionRef>(parameters).Id)),
+        ["requests/start"] = (parameters, _) => Run(() => requests.Start(Parse<PidRef>(parameters).Pid)),
+        ["requests/read"] = (parameters, _) => Run(() =>
+        {
+            var request = Parse<RequestsRead>(parameters);
+            return requests.Read(request.Id, request.Since);
+        }),
+        ["requests/stop"] = (parameters, _) => Run(() => requests.Stop(Parse<SessionRef>(parameters).Id)),
         ["cpu/start"] = (parameters, _) => Run(() => sessions.StartCpu(Parse<PidRef>(parameters).Pid)),
         ["cpu/status"] = (parameters, _) => Run(() => sessions.CpuStatus(Parse<SessionRef>(parameters).Id)),
         ["cpu/stop"] = async (parameters, _) => await sessions.StopCpuAsync(Parse<CpuStop>(parameters)).ConfigureAwait(false),

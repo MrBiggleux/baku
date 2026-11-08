@@ -200,6 +200,7 @@ export const ai: Messages['ai'] = {
   profile: {
     shownCpu: 'Zašto {process} troši toliko procesora?',
     shownMemory: 'Zašto memorija procesa {process} raste?',
+    shownRequest: 'Šta se može poboljšati u {process}?',
   },
   stack: {
     shown: 'Zašto ovaj izuzetak? {error}',

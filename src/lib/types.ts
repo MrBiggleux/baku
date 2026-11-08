@@ -832,6 +832,69 @@ export interface DiagProcess {
   commandLine: string;
 }
 
+/** A SQL command of a request: EF Core's (`ef`) or SqlClient's (`ado`); times in ms. */
+export interface RequestSql {
+  text: string;
+  duration: number;
+  /** From the start of the request. */
+  offset: number;
+  rows?: number | null;
+  source: 'ef' | 'ado';
+  error?: string | null;
+}
+
+/** An outgoing HTTP call of a request (`HttpClient`). */
+export interface RequestHttp {
+  method: string;
+  uri: string;
+  /** `OK`, `NotFound`… or how the call ended (`Faulted`). */
+  status?: string | null;
+  duration: number;
+  offset: number;
+}
+
+/** An exception thrown during a request; `unhandled`: it reached ASP.NET Core. */
+export interface RequestException {
+  type: string;
+  message: string;
+  offset: number;
+  unhandled: boolean;
+}
+
+/** A log of a request (`Microsoft.Extensions.Logging` levels: 0 trace … 5 critical). */
+export interface RequestLog {
+  level: number;
+  category: string;
+  message: string;
+  offset: number;
+}
+
+/** A finished request of an ASP.NET Core process (ADR 0012, "Requests" view). */
+export interface TracedRequest {
+  /** Order of the session, from 1. */
+  seq: number;
+  method: string;
+  path: string;
+  query: string;
+  status?: number | null;
+  /** Unix ms. */
+  start: number;
+  duration: number;
+  traceId?: string | null;
+  sql: RequestSql[];
+  http: RequestHttp[];
+  exceptions: RequestException[];
+  logs: RequestLog[];
+  /** Calls beyond the 300 kept per kind. */
+  dropped: number;
+}
+
+export interface RequestsRead {
+  requests: TracedRequest[];
+  ended: boolean;
+  error: unknown;
+}
+
 /** Why a .NET process cannot be profiled (`baku_core::profiler_processes`). */
 export type DiagUnsupportedReason =
   'netfx' | 'other-user' | 'diagnostics-disabled' | 'container' | 'other-tmpdir' | 'unreachable';

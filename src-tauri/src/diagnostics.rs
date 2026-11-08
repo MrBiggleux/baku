@@ -157,6 +157,33 @@ pub async fn diagnostics_gcdump(app: tauri::AppHandle, pid: u32) -> Result<Value
     .await
 }
 
+/// Starts following the requests of an ASP.NET Core process (host `requests/start`); `{ id }`.
+#[tauri::command]
+pub async fn diagnostics_requests_start(app: tauri::AppHandle, pid: u32) -> Result<Value, Error> {
+    call(app, "requests/start", json!({ "pid": pid }), SHORT).await
+}
+
+/// The requests finished since `since` (their `seq`), with the session's end and error.
+#[tauri::command]
+pub async fn diagnostics_requests_read(
+    app: tauri::AppHandle,
+    id: String,
+    since: u64,
+) -> Result<Value, Error> {
+    call(
+        app,
+        "requests/read",
+        json!({ "id": id, "since": since }),
+        SHORT,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn diagnostics_requests_stop(app: tauri::AppHandle, id: String) -> Result<Value, Error> {
+    call(app, "requests/stop", json!({ "id": id }), SHORT).await
+}
+
 /// The .NET processes the profiler cannot follow (not in `supported`, the host's list), each
 /// with why (`baku_core::profiler_processes`).
 #[tauri::command]

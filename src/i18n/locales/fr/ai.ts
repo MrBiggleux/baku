@@ -202,6 +202,7 @@ export const ai = {
   profile: {
     shownCpu: 'Pourquoi {process} consomme-t-il autant de CPU ?',
     shownMemory: 'Pourquoi la mémoire de {process} grossit-elle ?',
+    shownRequest: 'Que peut-on améliorer dans {process} ?',
   },
   output: {
     button: 'Expliquer',
