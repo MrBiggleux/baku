@@ -42,6 +42,40 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const FLUSH_EVERY: Duration = Duration::from_millis(50);
 /// Lines of the adapter's stderr kept for error reports.
 const STDERR_LINES: usize = 40;
+/// Wait for an adapter that failed the start to exit, for its exit code in the error.
+const EXIT_WAIT: Duration = Duration::from_millis(800);
+
+/// A failure of a start step: the step named, unless the adapter's message already says it
+/// (`launch: …`).
+fn step(command: &str, error: &DapError) -> String {
+    match error {
+        DapError::Failed { .. } => error.to_string(),
+        _ => format!("{command}: {error}"),
+    }
+}
+
+/// How an adapter ended, for the error of a start it failed: its exit code, with what the usual
+/// Windows codes mean. `None` for a normal exit (code 0) or a status without a code.
+pub(crate) fn exit_description(status: &std::process::ExitStatus) -> Option<String> {
+    let code = status.code()?;
+    if code == 0 {
+        return None;
+    }
+    let hex = code as u32;
+    let meaning = match hex {
+        0xC000_0005 => " (access violation: the adapter crashed)",
+        0xC000_0135 => " (a DLL it needs was not found)",
+        0xC000_0409 => " (fail-fast: the adapter stopped itself)",
+        0xC000_00FD => " (stack overflow)",
+        0xE043_4352 => " (unhandled .NET exception)",
+        _ => "",
+    };
+    Some(if hex >= 0x8000_0000 {
+        format!("exit code 0x{hex:08X}{meaning}")
+    } else {
+        format!("exit code {code}{meaning}")
+    })
+}
 
 /// How the adapter speaks DAP.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -475,10 +509,14 @@ impl DebugSession {
         keep_lines(adapter.name.clone(), stderr, tail.clone(), |_| {});
         let exited = done.clone();
         let waited = tree.clone();
+        let status: Arc<Mutex<Option<std::process::ExitStatus>>> = Arc::default();
+        let exit_status = status.clone();
         let _ = std::thread::Builder::new()
             .name("dap-waiter".into())
             .spawn(move || {
-                let _ = child.wait();
+                if let Ok(code) = child.wait() {
+                    *lock(&exit_status) = Some(code);
+                }
                 exited.store(true, Ordering::SeqCst);
                 // What the adapter launched (the program, js-debug's Node targets and browser)
                 // never outlives it.
@@ -486,14 +524,22 @@ impl DebugSession {
                 waited.release();
             });
         let stop = |error: Error| {
+            // An adapter that went away on its own says how (a crash, a missing DLL), else the
+            // error only reads "connection closed".
+            let deadline = Instant::now() + EXIT_WAIT;
+            while !done.load(Ordering::SeqCst) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let exit = lock(&status).as_ref().and_then(exit_description);
             tree.kill();
-            let stderr: Vec<String> = lock(&tail).iter().cloned().collect();
-            if stderr.is_empty() {
+            let mut lines: Vec<String> = lock(&tail).iter().cloned().collect();
+            lines.extend(exit);
+            if lines.is_empty() {
                 return error;
             }
             let mut error = error;
             let detail = error.detail.take().unwrap_or_default();
-            error.detail(format!("{detail}\n{}", stderr.join("\n")))
+            error.detail(format!("{detail}\n{}", lines.join("\n")))
         };
         let connection: Result<Connection, Error> = if server {
             // js-debug: `Debug server listening at 127.0.0.1:<port>`, then a connection.
@@ -617,7 +663,7 @@ impl DebugSession {
                 }),
                 INITIALIZE_TIMEOUT,
             )
-            .map_err(|e| failed(&e))?;
+            .map_err(|e| failed(&format!("initialize: {e}")))?;
         client.set_cancellable(flag(&capabilities, "supportsCancelRequest"));
         let launch = client
             .send(&plan.command, plan.arguments.clone())
@@ -719,13 +765,13 @@ impl DebugSession {
             if let Err(e) = client.request("configurationDone", json!({}), CONFIGURATION_TIMEOUT) {
                 session.stopping.store(true, Ordering::SeqCst);
                 session.shutdown();
-                return Err(failed(&e));
+                return Err(failed(&step("configurationDone", &e)));
             }
         }
         if let Err(e) = client.wait(launch, LAUNCH_TIMEOUT, None) {
             session.stopping.store(true, Ordering::SeqCst);
             session.shutdown();
-            return Err(failed(&e));
+            return Err(failed(&step(&plan.command, &e)));
         }
         Ok(session)
     }
@@ -1444,6 +1490,31 @@ fn remember_module(modules: &mut HashMap<String, String>, body: &Value) {
 mod tests {
     use super::super::client::tests::{pipe, FakeAdapter};
     use super::*;
+
+    #[test]
+    fn describes_how_an_adapter_ended() {
+        #[cfg(unix)]
+        let status = |code: i32| {
+            use std::os::unix::process::ExitStatusExt;
+            std::process::ExitStatus::from_raw(code << 8)
+        };
+        #[cfg(windows)]
+        let status = |code: i32| {
+            use std::os::windows::process::ExitStatusExt;
+            std::process::ExitStatus::from_raw(code as u32)
+        };
+        assert_eq!(exit_description(&status(0)), None);
+        assert_eq!(exit_description(&status(3)).as_deref(), Some("exit code 3"));
+        #[cfg(windows)]
+        assert_eq!(
+            exit_description(&status(0xC000_0135_u32 as i32)).as_deref(),
+            Some("exit code 0xC0000135 (a DLL it needs was not found)")
+        );
+        assert_eq!(
+            step("launch", &DapError::Closed),
+            "launch: connection closed"
+        );
+    }
 
     #[test]
     fn remembers_the_modules_of_the_adapter() {

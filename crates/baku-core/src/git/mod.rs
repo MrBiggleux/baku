@@ -145,22 +145,13 @@ pub fn with_repo<T>(
 /// `root` relative to `workdir` with `/` separators (both canonicalised: symbolic links and
 /// `\\?\` prefixes on Windows).
 fn relative(workdir: &Path, root: &Path) -> Option<String> {
-    let canonical = |p: &Path| dunce(p.canonicalize().unwrap_or_else(|_| p.to_path_buf()));
+    let canonical = |p: &Path| crate::paths::canonical(p);
     let rest = canonical(root)
         .strip_prefix(canonical(workdir))
         .ok()?
         .to_string_lossy()
         .replace('\\', "/");
     Some(rest.trim_matches('/').to_owned())
-}
-
-/// Removes the `\\?\` prefix of a canonical Windows path (as the `dunce` crate does).
-fn dunce(path: PathBuf) -> PathBuf {
-    let text = path.to_string_lossy();
-    match text.strip_prefix(r"\\?\") {
-        Some(rest) if !rest.starts_with("UNC") => PathBuf::from(rest),
-        _ => path,
-    }
 }
 
 /// Branch and position of a workspace's repository (status bar).

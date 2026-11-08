@@ -166,7 +166,8 @@ pub fn locate() -> Option<DotnetInstall> {
         if !candidate.is_file() {
             continue;
         }
-        let executable = std::fs::canonicalize(&candidate).unwrap_or(candidate);
+        // In the usual form: netcoredbg and the programs it starts are given this path.
+        let executable = crate::paths::canonical(&candidate);
         if seen.contains(&executable) {
             continue;
         }
