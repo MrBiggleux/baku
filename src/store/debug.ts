@@ -94,7 +94,7 @@ import type {
   Workspace,
 } from '../lib/types';
 import { breakpointsOf, useBreakpoints } from './breakpoints';
-import { configurationOf, useBuild } from './build';
+import { configurationOf, upToDate, useBuild } from './build';
 import { useDotnet } from './dotnet';
 import { useLanguages } from './languages';
 import { useLaunchConfigs } from './launchConfigs';
@@ -143,6 +143,8 @@ export interface DebugSession {
   frameId: number | null;
   /** Incremented when the program stops or runs again: values read before are outdated. */
   generation: number;
+  /** Process id of the program (the adapter's `process` event); `null` until it is known. */
+  pid: number | null;
   /** Compound configuration the session belongs to (its name). */
   group: string | null;
   /** Stopping or ending one session of the group stops the others. */
@@ -392,7 +394,50 @@ function publishRuntime() {
  * Waits for the end of the build of a project of a tab (`framework`: of a multi-targeted one);
  * its result (`null`: it did not run).
  */
-export function buildAndWait(
+export async function buildAndWait(
+  tabId: string,
+  project: string,
+  framework?: string | null,
+): Promise<'succeeded' | 'failed' | null> {
+  // Nothing changed since the last successful build: no `dotnet build` at all.
+  if (await upToDate(tabId, project, framework)) return 'succeeded';
+  if (!(await freeOutputs(tabId))) return null;
+  return runBuild(tabId, project, framework);
+}
+
+/** Longest wait for the programs stopped before a build to end. */
+const STOP_WAIT_MS = 15_000;
+
+/**
+ * The programs of a tab that run (debugged or run without debugging) lock their files: a build
+ * would fail on them. As Visual Studio does, the user is asked to stop them first; false when
+ * they keep running (the start is given up).
+ */
+async function freeOutputs(tabId: string): Promise<boolean> {
+  const { useRun } = await import('./run');
+  const sessions = () =>
+    (useDebug.getState().tabs[tabId]?.sessions ?? []).filter(
+      (s) => !s.parentId && !s.attach && s.type === 'dotnet' && s.status !== 'building',
+    );
+  const runs = () => (useRun.getState().tabs[tabId] ?? []).filter((r) => r.status === 'running');
+  if (!sessions().length && !runs().length) return true;
+  const names = [...sessions().map((s) => s.target || s.name), ...runs().map((r) => r.name)];
+  const stop = await askConfirm({
+    title: t('debug.locked.title'),
+    message: t('debug.locked.message', { names: [...new Set(names)].join(', ') }),
+    confirmLabel: t('debug.locked.stop'),
+  });
+  if (!stop) return false;
+  for (const session of sessions()) useDebug.getState().stopSession(tabId, session.id);
+  if (runs().length) useRun.getState().stop(tabId);
+  const deadline = Date.now() + STOP_WAIT_MS;
+  while ((sessions().length || runs().length) && Date.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  return true;
+}
+
+/** Runs the build of a project and waits for its end. */
+function runBuild(
   tabId: string,
   project: string,
   framework?: string | null,
@@ -842,6 +887,9 @@ export const useDebug = create<DebugState>()(
                   : { threads: [...s.threads, { id: event.threadId, name: `#${event.threadId}` }] },
             );
             break;
+          case 'process':
+            patch(tabId, session.id, () => ({ pid: event.pid }));
+            break;
           case 'ended':
             onEnded(tabId, event);
             break;
@@ -913,6 +961,7 @@ export const useDebug = create<DebugState>()(
         stopAll: boolean;
         launch: LaunchKey | null;
         status?: DebugStatus;
+        pid?: number | null;
       }): DebugSession => ({
         parentId: null,
         status: 'building',
@@ -925,6 +974,7 @@ export const useDebug = create<DebugState>()(
         frames: [],
         frameId: null,
         generation: 0,
+        pid: null,
         ...fields,
       });
 
@@ -1227,6 +1277,7 @@ export const useDebug = create<DebugState>()(
                 name: process.name,
                 target: `${process.name} (${process.pid})`,
                 attach: true,
+                pid: process.pid,
                 group: null,
                 stopAll: false,
                 launch: null,

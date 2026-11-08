@@ -16,15 +16,58 @@ import type {
 const API = 4242;
 const WORKER = 4318;
 
+/** Processes stopped from the profiler (gone from the list). */
+const killed = new Set<number>();
+
+/**
+ * The .NET processes of the demo: the applications, and the tools a real machine shows next to
+ * them while one builds and edits (MSBuild nodes kept for reuse, the compiler server, the C#
+ * language server, Baku's workspace host), which the picker tells apart.
+ */
 export async function processes(): Promise<DiagProcess[]> {
-  return [
+  const all: DiagProcess[] = [
     {
       pid: API,
       name: 'Contoso.Shop.Api',
       commandLine: 'dotnet Contoso.Shop.Api.dll --urls https://localhost:7091',
     },
     { pid: WORKER, name: 'Contoso.Shop.Worker', commandLine: 'dotnet Contoso.Shop.Worker.dll' },
+    {
+      pid: 5310,
+      name: 'dotnet',
+      commandLine:
+        'dotnet /usr/share/dotnet/sdk/10.0.100/MSBuild.dll -maxcpucount -nodemode:1 -nodeReuse:true -low:false',
+    },
+    {
+      pid: 5311,
+      name: 'dotnet',
+      commandLine:
+        'dotnet /usr/share/dotnet/sdk/10.0.100/MSBuild.dll -maxcpucount -nodemode:1 -nodeReuse:true -low:false',
+    },
+    {
+      pid: 5322,
+      name: 'dotnet',
+      commandLine:
+        'dotnet /usr/share/dotnet/sdk/10.0.100/Roslyn/bincore/VBCSCompiler.dll "-pipename:Q9kK1x"',
+    },
+    {
+      pid: 5340,
+      name: 'dotnet',
+      commandLine:
+        'dotnet /home/demo/.local/share/baku/tools/roslyn/Microsoft.CodeAnalysis.LanguageServer.dll --logLevel Information',
+    },
+    {
+      pid: 5351,
+      name: 'dotnet',
+      commandLine: 'dotnet /opt/baku/hosts/Baku.WorkspaceHost.dll --stdio',
+    },
   ];
+  return all.filter((p) => !killed.has(p.pid));
+}
+
+/** "Stop the process" in the demo: the process leaves the list. */
+export async function kill(pid: number): Promise<void> {
+  killed.add(pid);
 }
 
 /** The demo's .NET processes the profiler cannot follow: one of each kind of reason shown. */

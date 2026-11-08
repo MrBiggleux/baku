@@ -15,6 +15,10 @@ export const fr: HelpTopicContent = {
       text: 'Ouvrez le panneau par **Profilage : ouvrir le profileur** ({key:commandPalette}) et choisissez un processus : toutes les applications .NET Core 3.0 ou plus récentes lancées sur la machine (débogage, exécution sans débogage, un terminal) apparaissent, sous Windows, macOS et Linux. **Lancer et profiler** (dans le panneau, ou « Profilage : lancer et profiler le projet de démarrage ») lance le projet de démarrage comme l’exécution sans débogage, puis suit son processus dès qu’il démarre.',
     },
     {
+      type: 'p',
+      text: 'Le sélecteur nomme chaque processus : votre application (« En débogage » pour celle de la session en cours), ou un outil qui tourne à côté : nœuds MSBuild gardés pour les générations suivantes, serveur de compilation Roslyn, serveurs de langage C# et Razor, hôtes de Baku, hôtes de tests. Les outils sont masqués par défaut (bouton clé pour les afficher). Sous la barre, la ligne de commande du processus suivi ; le bouton ■ l’arrête (une session de débogage est terminée, un autre processus après confirmation).',
+    },
+    {
       type: 'list',
       items: [
         '**Compteurs** : processeur, mémoire du processus, tas managé, allocations, temps dans le GC, collections par génération, exceptions, pool de threads et contentions de verrous, rafraîchis chaque seconde sur cinq minutes. Un tas qui grossit régulièrement est signalé (**+N MB/min**). Sous **Métriques**, ajoutez des meters `System.Diagnostics.Metrics` (.NET 8 ou plus récent) : durée des requêtes HTTP par route et par code de retour (le 95e centile), connexions Kestrel, appels HttpClient, requêtes EF Core ; la liste est gardée d’une session à l’autre.',
@@ -64,6 +68,10 @@ export const en: HelpTopicContent = {
       text: 'Open the panel with **Profiling: open the profiler** ({key:commandPalette}) and choose a process: every .NET Core 3.0 or newer application running on the machine (debugging, run without debugging, a terminal) is listed, on Windows, macOS and Linux. **Run and profile** (in the panel, or “Profiling: run and profile the startup project”) runs the startup project as running without debugging does, then follows its process as soon as it starts.',
     },
     {
+      type: 'p',
+      text: 'The picker names each process: your application (“Being debugged” for the one of the current session), or a tool running next to it: MSBuild nodes kept for the next builds, the Roslyn compiler server, the C# and Razor language servers, Baku’s hosts, test hosts. Tools are hidden by default (wrench button to show them). Under the toolbar, the command line of the process followed; the ■ button stops it (a debugging session is ended, another process after a confirmation).',
+    },
+    {
       type: 'list',
       items: [
         '**Counters**: processor, process memory, managed heap, allocations, time in GC, collections per generation, exceptions, thread pool and lock contentions, refreshed every second over five minutes. A heap that grows steadily is flagged (**+N MB/min**). Under **Metrics**, add `System.Diagnostics.Metrics` meters (.NET 8 or newer): HTTP request duration by route and status code (the 95th percentile), Kestrel connections, HttpClient calls, EF Core queries; the list is kept from one session to the next.',
@@ -111,6 +119,10 @@ export const sr: HelpTopicContent = {
     {
       type: 'p',
       text: 'Otvorite panel komandom **Profilisanje: otvori profiler** ({key:commandPalette}) i izaberite proces: sve .NET Core 3.0 ili novije aplikacije pokrenute na računaru (otklanjanje grešaka, pokretanje bez otklanjanja grešaka, terminal) su na listi, na Windowsu, macOS-u i Linuxu. **Pokreni i profiliši** (u panelu, ili „Profilisanje: pokreni i profiliši početni projekat”) pokreće početni projekat kao pokretanje bez otklanjanja grešaka, zatim prati njegov proces čim se pokrene.',
+    },
+    {
+      type: 'p',
+      text: 'Birač imenuje svaki proces: vašu aplikaciju („U debagovanju” za onu iz trenutne sesije), ili alat koji radi pored nje: MSBuild čvorove zadržane za sledeća prevođenja, Roslyn server za kompajliranje, C# i Razor jezičke servere, Baku hostove, hostove testova. Alati su podrazumevano skriveni (dugme ključ ih prikazuje). Ispod trake, komandna linija praćenog procesa; dugme ■ ga zaustavlja (sesija debagovanja se završava, drugi proces posle potvrde).',
     },
     {
       type: 'list',

@@ -4,9 +4,11 @@
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
+import { askConfirm } from '../lib/confirm';
 import {
   compareSnapshots,
   cpuSummary,
+  describeProcess,
   findStartedProcess,
   memorySummary,
   trendPerMinute,
@@ -22,6 +24,7 @@ import type {
   HeapSnapshot,
 } from '../lib/types';
 import { appendRequests, requestSummary } from '../lib/requests';
+import { useDebug } from './debug';
 import { useLayout } from './layout';
 import { useRun } from './run';
 import { notify, useToasts } from './toasts';
@@ -67,6 +70,21 @@ interface ProfilerState {
    * as soon as it appears among the .NET processes (a minute and a half at most).
    */
   profileRun(tabId: string): Promise<void>;
+  /**
+   * Starts debugging the tab's startup project and follows the program's process as soon as
+   * the debugger knows it; a program already debugged is followed at once.
+   */
+  profileDebug(tabId: string): Promise<void>;
+  /** Follows a process (the counters' view), the panel brought forward. */
+  follow(pid: number): Promise<void>;
+  /** The tools (MSBuild nodes, compiler server, language servers…) shown in the picker. */
+  showTools: boolean;
+  setShowTools(on: boolean): void;
+  /**
+   * Stops the process followed: a program being debugged by ending its session, any other
+   * after a confirmation.
+   */
+  stopProcess(tabId: string): Promise<void>;
   cancelRun(): void;
   takeSnapshot(): Promise<void>;
   choose(path: string): void;
@@ -101,7 +119,36 @@ interface ProfilerState {
   analyseRequest(tabId: string, seq: number): Promise<void>;
 }
 
+/** The program of a tab being debugged (.NET), once its process id is known. */
+function debuggedOf(tabId: string) {
+  return (useDebug.getState().tabs[tabId]?.sessions ?? []).find(
+    (s) => !s.parentId && s.type === 'dotnet' && s.pid !== null && s.status !== 'stopping',
+  );
+}
+
+/**
+ * The process of a program the tab already runs (debugged, or run without debugging), which
+ * "profile" follows rather than starting the program again (a build would fail on its files).
+ */
+async function runningProcessOf(tabId: string): Promise<number | null> {
+  const debugged = debuggedOf(tabId);
+  if (debugged?.pid) return debugged.pid;
+  const programs = (useRun.getState().tabs[tabId] ?? []).filter((r) => r.status === 'running');
+  if (!programs.length) return null;
+  const processes = await backend.diagProcesses().catch(() => null);
+  return processes ? (findStartedProcess(processes, new Set(), programs)?.pid ?? null) : null;
+}
+
 const METERS_KEY = 'baku-profiler-meters';
+const TOOLS_KEY = 'baku-profiler-tools';
+
+function storedShowTools(): boolean {
+  try {
+    return localStorage.getItem(TOOLS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function storedMeters(): string[] {
   try {
@@ -297,7 +344,11 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
       const { pid } = get();
       // The followed process ended: its counters stop; one process alone is chosen.
       if (pid !== null && !processes.some((p) => p.pid === pid)) await get().select(null);
-      else if (pid === null && processes.length === 1) await get().select(processes[0].pid);
+      else if (pid === null) {
+        // One application (the tools aside) is chosen.
+        const apps = processes.filter((p) => !describeProcess(p).tool);
+        if (apps.length === 1) await get().select(apps[0].pid);
+      }
     } catch (error) {
       set({ loading: false, error, processes: [] });
     }
@@ -393,8 +444,80 @@ export const useProfiler = create<ProfilerState>()((set, get) => ({
     }
   },
 
+  showTools: storedShowTools(),
+  setShowTools(on) {
+    set({ showTools: on });
+    try {
+      localStorage.setItem(TOOLS_KEY, on ? '1' : '0');
+    } catch {
+      // A private window: the choice lasts for the session.
+    }
+  },
+
+  async stopProcess(tabId) {
+    const pid = get().pid;
+    if (pid === null) return;
+    const debugged = (useDebug.getState().tabs[tabId]?.sessions ?? []).find((s) => s.pid === pid);
+    if (debugged) {
+      useDebug.getState().stopSession(tabId, debugged.id);
+    } else {
+      const process = get().processes?.find((p) => p.pid === pid);
+      const name = process ? describeProcess(process).label : String(pid);
+      const ok = await askConfirm({
+        title: t('profiler.stop.title'),
+        message: t('profiler.stop.message', { name, pid }),
+        confirmLabel: t('profiler.stop.confirm'),
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await backend.killProcess(pid);
+      } catch (error) {
+        notify.error(t('profiler.stop.failed'), error);
+        return;
+      }
+    }
+    await get().select(null);
+    // The list without it (a debugged program ends a moment later).
+    setTimeout(() => void get().loadProcesses(), 600);
+  },
+
+  async follow(pid) {
+    set({ waitingRun: null, view: 'counters' });
+    // The run's or the debugger's output came forward: the profiler takes its place again.
+    useLayout.getState().show('profiler');
+    if (get().pid !== pid) await get().select(pid);
+  },
+
+  async profileDebug(tabId) {
+    if (get().waitingRun) return;
+    const running = await runningProcessOf(tabId);
+    if (running !== null) return get().follow(running);
+    const before = new Set((useDebug.getState().tabs[tabId]?.sessions ?? []).map((s) => s.id));
+    set({ waitingRun: '…' });
+    await useDebug.getState().start(tabId);
+    for (let attempt = 0; attempt < 90 && get().waitingRun; attempt++) {
+      const roots = (useDebug.getState().tabs[tabId]?.sessions ?? []).filter(
+        (s) => !s.parentId && !before.has(s.id),
+      );
+      // The build failed or was given up, the program ended: nothing to follow.
+      if (!roots.length) break;
+      set({ waitingRun: roots.map((s) => s.name).join(', ') });
+      const found = roots.find((s) => s.pid !== null);
+      if (found?.pid) return get().follow(found.pid);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    if (get().waitingRun) {
+      set({ waitingRun: null });
+      notify.info(t('profiler.runNotFound'));
+    }
+  },
+
   async profileRun(tabId) {
     if (get().waitingRun) return;
+    // Already running: followed as it is, no second start (and no build on its locked files).
+    const running = await runningProcessOf(tabId);
+    if (running !== null) return get().follow(running);
     const before = new Set(
       (await backend.diagProcesses().catch(() => [] as DiagProcess[])).map((p) => p.pid),
     );

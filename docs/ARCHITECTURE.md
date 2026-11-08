@@ -1163,6 +1163,15 @@ MSBuild\**\Bin\MSBuild.exe` (`parse_vswhere`, pure; a found path is kept while i
 - **Demo** (`lib/backend/demoProcess.ts`): `ng build` with a warning, `ng serve` that keeps
   running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
   error and two warnings located in real demo files.
+- **Fast up-to-date check** (as Visual Studio's): `baku_core::dotnet::uptodate::build_stamp`
+  sums the inputs of a project and of the projects it references (size and modification time of
+  every file of their folders, `bin/`, `obj/`, `node_modules/`… left out, plus their imports and
+  the `global.json`, `NuGet.config`, `Directory.*.props` above them). `store/build.ts` keeps the
+  stamp taken when MSBuild starts (after T4) once the build succeeded with the same stamp at its
+  end; `buildAndWait` (every start: debug, run, profiler) skips `dotnet build` when the stamp
+  is the same and the output exists (setting `upToDateCheck`). The Build buttons always build.
+- **Locked outputs**: before a build a start needs, `freeOutputs` (store/debug.ts) asks to stop
+  the programs of the tab that run (debugged or run), whose files the build would fail on.
 
 ## Environment of the login shell (macOS, Linux)
 
@@ -1614,6 +1623,11 @@ vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debu
 - **Demo**: Contoso.Shop.Api targets `net9.0;net8.0`; a program run without debugging prints the
   ASP.NET Core host's start-up lines; `dotnet build` in a demo terminal prints file paths.
   Screenshots `run-build-buttons`, `exception-settings`, `terminal-split`.
+- **Process id**: the adapter's `process` event (`systemProcessId`) becomes
+  `DebugEvent::Process`; the UI keeps it on the session (`pid`), for the profiler to follow a
+  program being debugged ("Start debugging with the profiler", the toolbar's profiler button).
+- **Start menu** (`StartButton`, RunBuildButtons.tsx): debug, debug with the profiler, run, run
+  with the profiler; the profiler's store is loaded with its panel (dynamic import).
 
 ## Unit tests (issues #45, #48)
 
@@ -2469,6 +2483,12 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   assistant searches the workspace and proposes the fix with `propose_edit`.
 - **Demo**: `lib/backend/demoDiagnostics.ts` simulates two processes of Contoso.Shop, one of
   them leaking (`OrderSnapshot` kept by an event handler), with plausible CPU stacks.
+- **Picker**: `describeProcess` (lib/profiler.ts) tells applications from tools by their
+  command line (MSBuild nodes, compiler server, language servers, Baku's hosts, test hosts, the
+  .NET CLI); tools are hidden unless asked (`showTools`, kept in `localStorage`). "Run and
+  profile" and "Debug with the profiler" follow a program the tab already runs instead of
+  starting it again. "Stop the process": a debugged program ends its session, another is
+  stopped by `baku_core::process::kill_pid` (`process_kill`) after a confirmation.
 
 ## Assembly explorer (ADR 0015)
 

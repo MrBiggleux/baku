@@ -48,7 +48,14 @@ import { useProjectLoad, useUnloaded } from '../../store/projectLoad';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../Select';
 import { profileOptions } from './profileOptions';
-import { BuildButton, FrameworkSelect, JustMyCodeToggle, RunButtons } from './RunBuildButtons';
+import {
+  BuildButton,
+  FrameworkSelect,
+  JustMyCodeToggle,
+  ProfileSessionButton,
+  RunButtons,
+  StartButton,
+} from './RunBuildButtons';
 import '../../styles/debug.css';
 
 /**
@@ -290,14 +297,7 @@ export function DebugToolbar() {
         )}
         <BuildButton tabId={tab.id} workspace={workspace} startup={startup} />
         {(startup || entries > 0) && <RunButtons tabId={tab.id} />}
-        <ToolButton
-          label={t('debug.start')}
-          shortcut="debugStart"
-          className="debug-start"
-          icon={<Play size={15} />}
-          disabled={!startup && !entries}
-          onClick={() => void debug.start(tab.id)}
-        />
+        <StartButton tabId={tab.id} disabled={!startup && !entries} />
         <JustMyCodeToggle tabId={tab.id} />
         <ToolButton label={t('debug.launch.edit')} icon={<Settings2 size={15} />} onClick={edit} />
         <ToolButton
@@ -369,6 +369,7 @@ export function DebugToolbar() {
         disabled={sessions.every((s) => s.status === 'stopping')}
         onClick={() => debug.stop(tab.id)}
       />
+      {session.type === 'dotnet' && <ProfileSessionButton pid={session.pid} />}
       <JustMyCodeToggle tabId={tab.id} />
     </div>
   );

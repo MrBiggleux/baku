@@ -21,7 +21,12 @@ export function emitDemoFsEvent(event: FsEvent) {
 }
 
 /** Files of `root` changed on the simulated disk: the tabs watching it get one batch. */
+/** Changes written to the simulated disk, by root: the demo's stamp of a build's inputs. */
+const changes = new Map<string, number>();
+export const demoChangesOf = (root: string) => changes.get(root) ?? 0;
+
 export function demoFilesChanged(root: string, files: string[], dirs: string[] = []) {
+  changes.set(root, demoChangesOf(root) + 1);
   setTimeout(() => {
     for (const [tabId, watchedRoot] of watched)
       if (watchedRoot === root) emitDemoFsEvent({ tabId, dirs, files });

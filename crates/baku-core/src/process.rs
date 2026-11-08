@@ -661,6 +661,64 @@ fn spawn_thread(name: &str, f: impl FnOnce() + Send + 'static) -> Result<(), Err
         .map_err(internal)
 }
 
+/// Stops a process by its id (the profiler's "Stop the process"): asked to end (`SIGTERM`),
+/// then killed after a grace period (Unix); terminated (Windows). A process already gone is not
+/// an error; Baku itself is refused.
+pub fn kill_pid(pid: u32) -> Result<(), Error> {
+    if pid == std::process::id() || pid == 0 {
+        return Err(Error::new(ErrorCode::PermissionDenied).subject(pid.to_string()));
+    }
+    #[cfg(unix)]
+    {
+        let pid = pid as libc::pid_t;
+        // SAFETY: `kill` takes plain integers; signal 0 only checks that the process exists.
+        let alive = || unsafe { libc::kill(pid, 0) == 0 };
+        if unsafe { libc::kill(pid, libc::SIGTERM) } != 0 {
+            let error = std::io::Error::last_os_error();
+            return if error.raw_os_error() == Some(libc::ESRCH) {
+                Ok(())
+            } else {
+                Err(Error::from(error).subject(pid.to_string()))
+            };
+        }
+        let deadline = std::time::Instant::now() + KILL_GRACE;
+        while alive() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        if alive() {
+            // SAFETY: as above.
+            unsafe { libc::kill(pid, libc::SIGKILL) };
+        }
+        Ok(())
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, ERROR_INVALID_PARAMETER};
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, TerminateProcess, PROCESS_TERMINATE,
+        };
+        // SAFETY: the handle is checked before use and closed once.
+        unsafe {
+            let process = OpenProcess(PROCESS_TERMINATE, 0, pid);
+            if process.is_null() {
+                // No such process any more.
+                if GetLastError() == ERROR_INVALID_PARAMETER {
+                    return Ok(());
+                }
+                return Err(Error::from(std::io::Error::last_os_error()).subject(pid.to_string()));
+            }
+            let ok = TerminateProcess(process, 1) != 0;
+            let error = std::io::Error::last_os_error();
+            CloseHandle(process);
+            if ok {
+                Ok(())
+            } else {
+                Err(Error::from(error).subject(pid.to_string()))
+            }
+        }
+    }
+}
+
 /// The child leads a new process group (Unix) or console process group (Windows), so that its
 /// whole tree can be stopped, and no console window flashes on Windows.
 pub fn new_process_group(command: &mut Command) {
@@ -726,6 +784,21 @@ fn resolve_in(program: &str, path: Option<std::ffi::OsString>, extra: &[PathBuf]
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn kills_a_process_by_its_id() {
+        let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+        kill_pid(child.id()).unwrap();
+        let status = child.wait().unwrap();
+        assert!(!status.success());
+        // Gone: not an error.
+        kill_pid(child.id()).unwrap();
+        assert_eq!(
+            kill_pid(std::process::id()).unwrap_err().code,
+            ErrorCode::PermissionDenied
+        );
+    }
 
     #[test]
     fn finds_a_tool_outside_the_path() {

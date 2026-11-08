@@ -2,6 +2,12 @@ import type { Messages } from '../../index';
 
 export const build: Messages['build'] = {
   group: 'Build',
+  upToDate: {
+    label: 'Ne prevodi ažuran projekat',
+    desc: 'Pri pokretanju (otklanjanje grešaka, izvršavanje, profajler), dotnet build se ne pokreće ako se nijedna datoteka projekta, projekata koje referencira ili njihovih uvoza (Directory.Build.props, global.json…) nije promenila od poslednjeg uspešnog prevođenja, kao brza provera ažurnosti Visual Studija.',
+    skipped:
+      '{name} je ažuran: prevođenje preskočeno (nema promena od poslednjeg uspešnog prevođenja).',
+  },
   actions: {
     build: 'Izgradnja',
     rebuild: 'Ponovna izgradnja',

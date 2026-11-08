@@ -30,6 +30,7 @@ import type {
   LaunchPath,
   BuildAction,
   BuildOptions,
+  BuildStamp,
   CompileCheck,
   NetfxBuild,
   CustomTask,
@@ -582,6 +583,13 @@ export interface Backend {
      * through a solution filter without them (`.baku/projects.json`, read by the engine). */
     options?: BuildOptions,
   ): Promise<string>;
+  /**
+   * Fast up-to-date check: the stamp of the inputs of projects (absolute project files) and of
+   * extra files (their imports), and whether the outputs exist.
+   */
+  dotnetBuildStamp(projects: string[], files: string[], outputs: string[]): Promise<BuildStamp>;
+  /** Stops a process by its id (the profiler's "Stop the process"); Baku itself is refused. */
+  killProcess(pid: number): Promise<void>;
   /** How a build of `target` builds its .NET Framework projects; `null`: the usual build. */
   dotnetCompileCheck(target: string, netfx?: NetfxBuild): Promise<CompileCheck | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */

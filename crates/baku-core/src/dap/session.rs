@@ -1340,6 +1340,19 @@ impl DebugSession {
                 "exited" => {
                     *lock(&self.exit_code) = body.get("exitCode").and_then(Value::as_i64);
                 }
+                "process" => {
+                    if let Some(pid) = body
+                        .get("systemProcessId")
+                        .and_then(Value::as_u64)
+                        .and_then(|pid| u32::try_from(pid).ok())
+                    {
+                        self.emit(DebugEvent::Process {
+                            session_id: id.clone(),
+                            tab_id: tab_id.clone(),
+                            pid,
+                        });
+                    }
+                }
                 "module" => remember_module(&mut lock(&self.modules), body),
                 // js-debug's `startProfile`: the file `stopProfile` writes the profile to.
                 "profileStarted" => {

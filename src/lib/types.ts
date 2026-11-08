@@ -1255,6 +1255,14 @@ export type NetfxBuild = 'auto' | 'visual-studio' | 'compile-check' | 'dotnet';
  * (issue #37: the .NET SDK alone, outputs in Baku's cache) or by Visual Studio's MSBuild
  * (issue #69, Windows).
  */
+/** Stamp of a project's inputs (`baku_core::dotnet::uptodate`, the fast up-to-date check). */
+export interface BuildStamp {
+  /** `null`: the inputs could not all be read (the build runs). */
+  hash: string | null;
+  outputsExist: boolean;
+  files: number;
+}
+
 export interface CompileCheck {
   target: string;
   projects: CompileCheckProject[];
@@ -1600,6 +1608,8 @@ export type DebugEvent =
       breakpoint: DapBreakpoint;
     }
   | { kind: 'thread'; sessionId: string; tabId: string; reason: string; threadId: number }
+  /** The program's process id (DAP `process` event), followed by "Debug with the profiler". */
+  | { kind: 'process'; sessionId: string; tabId: string; pid: number }
   | { kind: 'ended'; sessionId: string; tabId: string; exitCode?: number; error?: unknown };
 
 /**

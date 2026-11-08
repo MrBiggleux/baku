@@ -135,6 +135,11 @@ export interface SettingsState {
    */
   netfxBuild: NetfxBuild;
   /**
+   * Fast up-to-date check (as Visual Studio's): a start does not run `dotnet build` when no
+   * input of the project changed since its last successful build.
+   */
+  upToDateCheck: boolean;
+  /**
    * Debugging (issue #73): only the user's code is stepped into, and exceptions break where it
    * does not handle them (netcoredbg `justMyCode`, js-debug's `skipFiles` of `node_modules`).
    */
@@ -214,6 +219,7 @@ export const useSettings = create<SettingsState>()(
       fileNesting: true,
       defaultShell: '',
       netfxBuild: 'auto',
+      upToDateCheck: true,
       justMyCode: true,
       errorListSort: DEFAULT_SORT,
       errorListGroup: 'none',

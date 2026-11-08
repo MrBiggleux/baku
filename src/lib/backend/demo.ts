@@ -21,7 +21,7 @@ import {
   demoProjectTemplates,
   demoSetProjectProperties,
 } from './demoProjects';
-import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
+import { demoChangesOf, demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
 import { demoLogs } from './demoLogs';
 import { demoLogSources } from './demoLogSources';
@@ -434,6 +434,7 @@ export const demoBackend: Backend = {
   nativeProjects: async () => ({ cargo: [], cmake: [] }),
   // Profiling: a simulated .NET application with a memory leak (demoDiagnostics.ts).
   diagProcesses: () => import('./demoDiagnostics').then((m) => m.processes()),
+  killProcess: (pid) => import('./demoDiagnostics').then((m) => m.kill(pid)),
   diagRequestsStart: (pid) => import('./demoRequests').then((m) => m.start(pid)),
   diagRequestsRead: (id, since) => import('./demoRequests').then((m) => m.read(id, since)),
   diagRequestsStop: (id) => import('./demoRequests').then((m) => m.stop(id)),
@@ -468,6 +469,11 @@ export const demoBackend: Backend = {
   writeCustomTasks: demoProcess.writeCustom,
   // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).
   dotnetBuild: demoNetfx.build,
+  // The fast up-to-date check: the demo's inputs change with each write to the simulated disk.
+  dotnetBuildStamp: async (projects) => {
+    const root = Object.keys(DEMO_FILES).find((r) => projects[0]?.startsWith(`${r}/`)) ?? '';
+    return { hash: `demo-${demoChangesOf(root)}`, outputsExist: true, files: 120 };
+  },
   dotnetCompileCheck: demoNetfx.check,
   // A download of the browser instead of the save dialog.
   saveText: async (defaultName, text) => {

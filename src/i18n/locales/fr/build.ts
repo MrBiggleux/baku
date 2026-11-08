@@ -1,6 +1,12 @@
 /** .NET build (issue #23): commands, Error List, status bar. */
 export const build = {
   group: 'Génération',
+  upToDate: {
+    label: 'Ne pas régénérer un projet à jour',
+    desc: 'Au démarrage (débogage, exécution, profiler), dotnet build n’est pas lancé si aucun fichier du projet, des projets qu’il référence ou de leurs imports (Directory.Build.props, global.json…) n’a changé depuis sa dernière génération réussie, comme la vérification rapide de Visual Studio.',
+    skipped:
+      '{name} est à jour : génération inutile (aucun changement depuis la dernière génération réussie).',
+  },
   actions: {
     build: 'Générer',
     rebuild: 'Regénérer',

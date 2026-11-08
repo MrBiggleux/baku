@@ -14,6 +14,8 @@ pub mod nuget;
 pub mod retarget;
 pub mod rpc;
 pub mod templates;
+// Fast up-to-date check of a project before a start.
+pub mod uptodate;
 pub mod wf3;
 
 use serde::{Deserialize, Serialize};

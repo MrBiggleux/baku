@@ -34,7 +34,7 @@ const LAZY_LIBRARY_USERS =
 // The developer toolbox's logic (`lib/devtools/`, `lib/regex/`) too: used by its window and the
 // editor (both lazy) and by the demo engine (file hashes), never at start-up.
 const LAZY_VIEW_MODULES =
-  /[\\/]src[\\/](store[\\/]wf3\.ts|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/](devtools|regex)[\\/])/;
+  /[\\/]src[\\/](store[\\/]wf3\.ts|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/](devtools|regex)[\\/]|store[\\/]profiler\.ts|lib[\\/](profiler|requests)\.ts)/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in

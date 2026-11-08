@@ -26,6 +26,7 @@ import type {
   AppInfo,
   FileReplacements,
   ReplaceApplied,
+  BuildStamp,
   CompileCheck,
   CustomTask,
   DapBreakpoint,
@@ -402,6 +403,9 @@ export const tauriBackend: Backend = {
       netfx: netfx ?? null,
       options: options ?? null,
     }),
+  killProcess: (pid) => invoke<void>('process_kill', { pid }),
+  dotnetBuildStamp: (projects, files, outputs) =>
+    invoke<BuildStamp>('dotnet_build_stamp', { projects, files, outputs }),
   dotnetCompileCheck: (target, netfx) =>
     invoke<CompileCheck | null>('dotnet_compile_check', { target, netfx: netfx ?? null }),
   saveText: async (defaultName, text) => {

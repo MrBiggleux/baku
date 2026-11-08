@@ -6,6 +6,18 @@ export const debug: Messages['debug'] = {
   startup: 'Početni projekat',
   profile: 'Profil pokretanja',
   start: 'Pokreni debagovanje',
+  startMenu: {
+    more: 'Drugi načini pokretanja',
+    debugProfiler: 'Pokreni debagovanje sa profajlerom',
+    runProfiler: 'Pokreni bez debagovanja sa profajlerom',
+    followProfiler: 'Prati program profajlerom',
+  },
+  locked: {
+    title: 'Program je pokrenut',
+    message:
+      '{names} radi i zaključava svoje datoteke: prevođenje ne bi uspelo. Zaustaviti ga radi prevođenja i pokretanja?',
+    stop: 'Zaustavi i prevedi',
+  },
   framework: 'Ciljni framework',
   runToCursor: 'Izvrši do kursora',
   run: {

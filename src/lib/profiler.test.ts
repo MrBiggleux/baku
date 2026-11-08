@@ -15,6 +15,7 @@ import {
   memorySummary,
   sparkline,
   trendPerMinute,
+  describeProcess,
 } from './profiler';
 import { profilePrompt } from './ai/prompts';
 import type { CpuProfile, HeapSnapshot } from './types';
@@ -193,5 +194,39 @@ describe('metrics', () => {
       formatMetric(metric('http.server.active_requests', '{request}', 'UpDownCounter'), 3, 'en'),
     ).toBe('3');
     expect(formatMetric(metric('x', 'By', 'Rate'), 2048, 'en')).toBe('2 KB/s');
+  });
+});
+
+describe('process roles', () => {
+  const role = (name: string, commandLine: string) => describeProcess({ name, commandLine });
+  it('tells the applications from the tools', () => {
+    expect(role('dotnet', 'dotnet /src/Vaultee/bin/Debug/net10.0/VaulteeWeb.dll')).toEqual({
+      role: 'app',
+      tool: false,
+      label: 'VaulteeWeb',
+    });
+    expect(role('VaulteeWeb', 'C:\\src\\bin\\VaulteeWeb.exe')).toMatchObject({
+      role: 'app',
+      label: 'VaulteeWeb',
+    });
+    expect(
+      role(
+        'dotnet',
+        '"C:\\Program Files\\dotnet\\sdk\\10.0.100\\MSBuild.dll" -nodemode:1 -nodeReuse:true',
+      ),
+    ).toMatchObject({ role: 'msbuild-node', tool: true, label: 'MSBuild' });
+    expect(
+      role('dotnet', 'dotnet /sdk/10.0.100/Roslyn/bincore/VBCSCompiler.dll -pipename:x').role,
+    ).toBe('compiler-server');
+    expect(
+      role('dotnet', 'dotnet /tools/roslyn/Microsoft.CodeAnalysis.LanguageServer.dll --stdio').role,
+    ).toBe('csharp-server');
+    expect(role('dotnet', 'dotnet /opt/baku/hosts/Baku.WorkspaceHost.dll --stdio').role).toBe(
+      'baku',
+    );
+    expect(role('testhost', 'dotnet exec testhost.dll --port 1234').role).toBe('test-host');
+    expect(role('dotnet', 'dotnet /usr/share/dotnet/sdk/10.0.100/dotnet.dll build').role).toBe(
+      'cli',
+    );
   });
 });

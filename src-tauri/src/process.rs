@@ -196,6 +196,31 @@ fn netfx_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
     Ok(app.path().app_cache_dir().map_err(internal)?.join("netfx"))
 }
 
+/// Stops a process by its id (the profiler's "Stop the process").
+#[tauri::command]
+pub async fn process_kill(pid: u32) -> Result<(), Error> {
+    blocking(move || baku_core::process::kill_pid(pid)).await
+}
+
+/// Fast up-to-date check (`baku_core::dotnet::uptodate`): the stamp of the inputs of projects
+/// (absolute project files) and of extra files (their imports), and whether the outputs exist.
+#[tauri::command]
+pub async fn dotnet_build_stamp(
+    projects: Vec<String>,
+    files: Vec<String>,
+    outputs: Vec<String>,
+) -> Result<baku_core::dotnet::uptodate::BuildStamp, Error> {
+    let paths = |list: Vec<String>| list.into_iter().map(PathBuf::from).collect::<Vec<_>>();
+    blocking(move || {
+        Ok(baku_core::dotnet::uptodate::build_stamp(
+            &paths(projects),
+            &paths(files),
+            &paths(outputs),
+        ))
+    })
+    .await
+}
+
 /// How a build of `target` builds its .NET Framework projects for the setting `netfx`
 /// (issues #37, #69: builder, Visual Studio's MSBuild); `None` without a .NET Framework project
 /// or for the usual `dotnet build`. Reads project files only (milliseconds), and runs `vswhere`

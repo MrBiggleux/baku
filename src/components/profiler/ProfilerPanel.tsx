@@ -28,6 +28,7 @@ import {
   Sparkles,
   Square,
   TrendingUp,
+  Wrench,
   X,
 } from 'lucide-react';
 import { Fragment, memo, useEffect, useMemo, useState } from 'react';
@@ -35,6 +36,7 @@ import { describeError, useLocale, useT } from '../../i18n';
 import {
   compareSnapshots,
   counterFormat,
+  describeProcess,
   flameSamples,
   formatBytes,
   formatCounter,
@@ -54,7 +56,7 @@ import type { CounterSeries, DiagUnsupported, GpuSample, HeapSnapshot } from '..
 import { useAiSettings } from '../../store/aiSettings';
 import { onProfiledRun, takeProfiledRun } from '../../lib/profilerQueue';
 import { useProfiler, type ProfilerView } from '../../store/profiler';
-import { useDebugSession } from '../../store/debug';
+import { useDebug, useDebugSession } from '../../store/debug';
 import { useWorkspace } from '../../store/workspace';
 import type { PanelProps } from '../dock/panels';
 import { Combobox, Select, type SelectItem } from '../Select';
@@ -79,6 +81,15 @@ export default function ProfilerPanel(_: PanelProps) {
   const canRun = useWorkspace(
     (s) => !!s.tabs.find((tab) => tab.id === s.activeId)?.workspace?.solution.nodes.length,
   );
+  const showTools = useProfiler((s) => s.showTools);
+  // Programs of the active tab being debugged: named so in the list.
+  const debuggedKey = useDebug((s) =>
+    (s.tabs[useWorkspace.getState().activeId]?.sessions ?? [])
+      .map((x) => x.pid)
+      .filter((x) => x !== null)
+      .join(','),
+  );
+  const debugged = debuggedKey ? debuggedKey.split(',').map(Number) : [];
   const store = useProfiler.getState();
   const runAndProfile = () => void store.profileRun(useWorkspace.getState().activeId);
 
@@ -109,11 +120,34 @@ export default function ProfilerPanel(_: PanelProps) {
     </button>
   );
 
-  const options: SelectItem<string>[] = (processes ?? []).map((p) => ({
-    value: String(p.pid),
-    label: p.name,
-    hint: `pid ${p.pid}`,
-  }));
+  // Applications first; the tools (MSBuild nodes, compiler server, language servers, Baku's
+  // hosts) on demand, each named by what it is.
+  const described = (processes ?? []).map((p) => ({ process: p, about: describeProcess(p) }));
+  const apps = described.filter((d) => !d.about.tool);
+  const tools = described.filter((d) => d.about.tool);
+  const optionOf = ({ process, about }: (typeof described)[number]): SelectItem<string> => ({
+    value: String(process.pid),
+    label: about.label,
+    hint: [
+      about.tool
+        ? t(`profiler.roles.${about.role}`)
+        : debugged.includes(process.pid)
+          ? t('profiler.roles.debugged')
+          : '',
+      `pid ${process.pid}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  });
+  const options: SelectItem<string>[] = apps.map(optionOf);
+  const shownTools = showTools ? tools : tools.filter((d) => d.process.pid === pid);
+  if (shownTools.length)
+    options.push(
+      ...(apps.length ? ['-' as const] : []),
+      `#${t('profiler.tools')}`,
+      ...shownTools.map(optionOf),
+    );
+  const selected = described.find((d) => d.process.pid === pid);
   // The .NET processes seen but not profilable: listed, greyed, with why (ADR 0012).
   if (unsupported.length)
     options.push(
@@ -146,6 +180,29 @@ export default function ProfilerPanel(_: PanelProps) {
         >
           {loading ? <Spinner size={13} /> : <RefreshCw size={14} />}
         </button>
+        {tools.length > 0 && (
+          <button
+            type="button"
+            className={`icon-btn small${showTools ? ' active' : ''}`}
+            aria-pressed={showTools}
+            aria-label={t('profiler.showTools', { count: tools.length })}
+            data-tip={t('profiler.showTools', { count: tools.length })}
+            onClick={() => store.setShowTools(!showTools)}
+          >
+            <Wrench size={14} />
+          </button>
+        )}
+        {pid !== null && (
+          <button
+            type="button"
+            className="icon-btn small danger"
+            aria-label={t('profiler.stop.button')}
+            data-tip={t('profiler.stop.button')}
+            onClick={() => void store.stopProcess(useWorkspace.getState().activeId)}
+          >
+            <Square size={13} />
+          </button>
+        )}
         {waitingRun !== null ? (
           <span className="profiler-waiting" role="status">
             <Spinner size={13} /> {t('profiler.waitingRun', { name: waitingRun })}
@@ -197,6 +254,18 @@ export default function ProfilerPanel(_: PanelProps) {
           ]}
         />
       </div>
+      {selected && (
+        <div className="profiler-process-info">
+          <span className="profiler-role">
+            {selected.about.tool
+              ? t(`profiler.roles.${selected.about.role}`)
+              : debugged.includes(selected.process.pid)
+                ? t('profiler.roles.debugged')
+                : t('profiler.roles.app')}
+          </span>
+          <code title={selected.process.commandLine}>{selected.process.commandLine}</code>
+        </div>
+      )}
       {error != null ? (
         <p className="profiler-error" role="alert">
           {describeError(error, t)}

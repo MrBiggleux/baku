@@ -518,6 +518,14 @@ export const demoDebug = {
       type: 'dotnet',
       capabilities: CAPABILITIES,
     });
+    // The program's process, as netcoredbg's `process` event gives it (the demo's API process
+    // of the profiler, so that "Debug with the profiler" follows it).
+    emit({
+      kind: 'process',
+      sessionId: id,
+      tabId,
+      pid: config.request === 'attach' ? (config.processId ?? 4242) : 4242,
+    });
     if (config.request === 'attach') {
       emit({
         kind: 'output',

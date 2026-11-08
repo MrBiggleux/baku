@@ -5,6 +5,18 @@ export const debug = {
   startup: 'Projet de démarrage',
   profile: 'Profil de lancement',
   start: 'Démarrer le débogage',
+  startMenu: {
+    more: 'Autres façons de démarrer',
+    debugProfiler: 'Démarrer le débogage avec le profiler',
+    runProfiler: 'Exécuter sans débogage avec le profiler',
+    followProfiler: 'Suivre le programme avec le profiler',
+  },
+  locked: {
+    title: 'Programme en cours d’exécution',
+    message:
+      '{names} tourne et verrouille ses fichiers : la génération échouerait. L’arrêter pour générer et démarrer ?',
+    stop: 'Arrêter et générer',
+  },
   framework: 'Framework cible',
   runToCursor: 'Exécuter jusqu’au curseur',
   run: {

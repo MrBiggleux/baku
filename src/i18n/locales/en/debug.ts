@@ -6,6 +6,18 @@ export const debug: Messages['debug'] = {
   startup: 'Startup project',
   profile: 'Launch profile',
   start: 'Start debugging',
+  startMenu: {
+    more: 'Other ways to start',
+    debugProfiler: 'Start debugging with the profiler',
+    runProfiler: 'Run without debugging with the profiler',
+    followProfiler: 'Follow the program with the profiler',
+  },
+  locked: {
+    title: 'Program running',
+    message:
+      '{names} is running and locks its files: the build would fail. Stop it to build and start?',
+    stop: 'Stop and build',
+  },
   framework: 'Target framework',
   runToCursor: 'Run to cursor',
   run: {

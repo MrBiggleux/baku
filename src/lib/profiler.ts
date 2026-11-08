@@ -319,6 +319,68 @@ export function findStartedProcess(
   return found.find((p) => !before.has(p.pid)) ?? found[0] ?? null;
 }
 
+/**
+ * What a .NET process is, from its command line: an application, or one of the tools that run
+ * next to it (MSBuild nodes kept for reuse, the compiler server, language servers, Baku's own
+ * hosts, test hosts, the .NET CLI). The picker names them and hides the tools by default.
+ */
+export type ProcessRole =
+  | 'app'
+  | 'msbuild-node'
+  | 'msbuild'
+  | 'compiler-server'
+  | 'csharp-server'
+  | 'razor-server'
+  | 'baku'
+  | 'test-host'
+  | 'watch'
+  | 'cli';
+
+export interface ProcessDescription {
+  role: ProcessRole;
+  /** A tool rather than the user's program. */
+  tool: boolean;
+  /** What it runs: the application's name, or the assembly of a tool. */
+  label: string;
+}
+
+/** The assembly a command line starts (`dotnet App.dll`, `App.exe`), without folder or extension. */
+function assemblyOf(commandLine: string): string | null {
+  for (const part of commandLine.match(/"[^"]+"|\S+/g) ?? []) {
+    const clean = part.replace(/"/g, '');
+    if (/\.(dll|exe)$/i.test(clean) && !/(^|[\\/])dotnet(\.exe)?$/i.test(clean))
+      return (clean.split(/[\\/]/).pop() ?? clean).replace(/\.(dll|exe)$/i, '');
+  }
+  return null;
+}
+
+export function describeProcess(
+  process: Pick<DiagProcess, 'name' | 'commandLine'>,
+): ProcessDescription {
+  const line = process.commandLine.toLowerCase();
+  const assembly = assemblyOf(process.commandLine);
+  const tool = (role: ProcessRole): ProcessDescription => ({
+    role,
+    tool: true,
+    label: assembly ?? process.name,
+  });
+  if (/msbuild\.dll/.test(line))
+    return tool(/[-/]nodemode:/.test(line) ? 'msbuild-node' : 'msbuild');
+  if (/vbcscompiler\.dll/.test(line)) return tool('compiler-server');
+  if (/microsoft\.codeanalysis\.languageserver/.test(line)) return tool('csharp-server');
+  if (/rzls|razor\.languageserver/.test(line)) return tool('razor-server');
+  if (/[\\/ ]baku\.[\w.]+\.dll|bestiaire\.diagnostics/.test(line)) return tool('baku');
+  if (/testhost|vstest\.console|microsoft\.testplatform/.test(line)) return tool('test-host');
+  if (/dotnet-watch/.test(line)) return tool('watch');
+  if (/[\\/]sdk[\\/][^\\/]+[\\/]dotnet\.dll/.test(line)) return tool('cli');
+  const name = process.name.toLowerCase().replace(/\.exe$/, '');
+  return {
+    role: 'app',
+    tool: false,
+    label: name === 'dotnet' ? (assembly ?? process.name) : process.name,
+  };
+}
+
 /** Meters of .NET 8 and later worth following (`System.Diagnostics.Metrics`), offered first. */
 export const METER_SUGGESTIONS = [
   'Microsoft.AspNetCore.Hosting',

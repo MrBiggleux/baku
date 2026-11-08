@@ -346,6 +346,14 @@ pub enum DebugEvent {
         reason: String,
         thread_id: i64,
     },
+    /// The process of the program (DAP `process` event): its id, for the profiler to follow a
+    /// program being debugged.
+    #[serde(rename_all = "camelCase")]
+    Process {
+        session_id: String,
+        tab_id: String,
+        pid: u32,
+    },
     /// The session is over: the program exited (`exit_code`), was stopped, or the adapter failed
     /// (`error`).
     #[serde(rename_all = "camelCase")]
