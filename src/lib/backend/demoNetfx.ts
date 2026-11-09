@@ -4,7 +4,7 @@
  * reference assemblies, the note about the skipped SSDT project, outputs in Baku's cache and
  * one error in the MVC controller. Output entries are built as the engine sends them.
  */
-import type { BuildAction, NetfxBuild, OutputEntry, ProcessSpec } from '../types';
+import type { BuildAction, NetfxBuild, NetfxDiagnosis, OutputEntry, ProcessSpec } from '../types';
 import { NETFX_ERROR, NETFX_PROJECTS, NETFX_ROOT, netfxCheckOf } from './demoNetfxData';
 import { demoLine, demoProcess, type Simulation, type Step } from './demoProcess';
 
@@ -136,7 +136,74 @@ function simulation(target: string, action: BuildAction, configuration: string):
   return { steps, exit: failed ? 1 : 0 };
 }
 
+/** Packages of the demo's packages.config files not yet in its `packages` folder. */
+let missingPackages = ['NUnit.3.13.3', 'NUnit3TestAdapter.3.17.0'];
+
+/** What `netfx_restore` prints: the downloads, then the copies into `packages`. */
+function restoreSimulation(): Simulation {
+  const missing = missingPackages;
+  missingPackages = [];
+  return {
+    steps: [
+      {
+        lines: [
+          plain('  Determining projects to restore...'),
+          plain(`  Restored ${CACHE}/refs/BakuReferenceAssemblies.csproj (in 2.31 sec).`),
+        ],
+        wait: 900,
+      },
+      {
+        lines: missing.map((p) => plain(`  Copied ${p} to ${NETFX_ROOT}/packages/${p}`)),
+        wait: 400,
+      },
+      {
+        lines: [
+          plain(''),
+          demoLine([{ text: 'Build succeeded.', fg: GREEN }]),
+          plain('    0 Warning(s)'),
+          plain('    0 Error(s)'),
+        ],
+        wait: 200,
+      },
+    ],
+    exit: 0,
+  };
+}
+
 export const demoNetfx = {
+  /** `netfx_diagnose`, as on macOS: no Visual Studio, net48 downloaded, net46 not yet. */
+  async diagnose(target: string): Promise<NetfxDiagnosis | null> {
+    const check = netfxCheckOf(target);
+    if (!check) return null;
+    const built = check.projects.filter((p) => p.netfx && !p.skipped);
+    return {
+      projects: built.length,
+      legacy: built.filter((p) => p.legacy).length,
+      frameworks: [
+        { moniker: 'net35', downloaded: true },
+        { moniker: 'net46', downloaded: !missingPackages.length },
+        { moniker: 'net48', downloaded: true },
+      ],
+      skipped: check.projects
+        .filter((p) => p.skipped)
+        .map((p) => ({ name: p.name, reason: p.skipped! })),
+      packages: 4,
+      missingPackages,
+      packagesFolder: `${NETFX_ROOT}/packages`,
+      t4Includes: 0,
+    };
+  },
+  /** `netfx_restore`: the downloads of the compile check. */
+  async restore(tabId: string, target: string): Promise<string | null> {
+    if (!netfxCheckOf(target)) return null;
+    const spec: ProcessSpec = {
+      program: 'dotnet',
+      args: ['msbuild', `${CACHE}/check.proj`, '-t:BakuPackagesConfig', '-nologo', '-v:m'],
+      cwd: NETFX_ROOT,
+      profile: 'dotnet-build',
+    };
+    return demoProcess.simulate(tabId, spec, restoreSimulation);
+  },
   /** `dotnet_compile_check`: the Tailspin.Intranet solution and its projects. */
   async check(target: string, netfx?: NetfxBuild) {
     return netfxCheckOf(target, netfx);

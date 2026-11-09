@@ -120,3 +120,8 @@
 .prerequisites-tools .grow-text {
   margin-left: auto;
 }
+
+/* .NET Framework of the workspace (NetfxDiagnostic.tsx). */
+.prerequisites-netfx > p {
+  margin: 0 0 8px;
+}

@@ -118,6 +118,7 @@ import type {
   ToolStatus,
   UpdateInfo,
   VisualStudioT4,
+  NetfxDiagnosis,
   Workspace,
 } from '../types';
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
@@ -600,6 +601,16 @@ export interface Backend {
   filesModified(paths: string[]): Promise<(number | null)[]>;
   /** How a build of `target` builds its .NET Framework projects; `null`: the usual build. */
   dotnetCompileCheck(target: string, netfx?: NetfxBuild): Promise<CompileCheck | null>;
+  /**
+   * The .NET Framework diagnostic of a workspace (Settings › Prerequisites); `null` without a
+   * .NET Framework project.
+   */
+  netfxDiagnose(target: string): Promise<NetfxDiagnosis | null>;
+  /**
+   * Restores the reference assemblies and `packages.config` packages of a workspace's
+   * .NET Framework projects, as a process of the tab (its id; `null`: nothing to restore).
+   */
+  netfxRestore(tabId: string, target: string): Promise<string | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
   saveText(defaultName: string, text: string): Promise<boolean>;
   /* Diagrams (issue #54, `src-tauri/src/diagrams.rs`). */

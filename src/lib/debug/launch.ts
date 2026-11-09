@@ -21,7 +21,15 @@ import { isEvaluable } from '../explorerTree';
  * legacy ASP.NET application (.NET Framework, run by IIS Express), another executable (console,
  * desktop), a test project, or a project MSBuild has not evaluated (yet).
  */
-export type StartupKind = 'web' | 'worker' | 'legacy-web' | 'app' | 'test' | 'unknown';
+export type StartupKind =
+  | 'web'
+  | 'worker'
+  | 'legacy-web'
+  // A Visual Studio "Web Site" (no project file: its folder, WCF `.svc`), run by IIS Express.
+  | 'web-site'
+  | 'app'
+  | 'test'
+  | 'unknown';
 
 /** A project the debugger can start. */
 export interface StartupProject {
@@ -68,6 +76,7 @@ const KIND_RANK: Record<StartupKind, number> = {
   worker: 0,
   app: 0,
   'legacy-web': 0,
+  'web-site': 0,
   test: 1,
   unknown: 2,
 };
@@ -85,11 +94,15 @@ export function startupProjects(
 ): StartupProject[] {
   if (!workspace) return [];
   const projects: { path: string; name: string }[] = [];
+  const sites: StartupProject[] = [];
   const visit = (nodes: SolutionNode[]) => {
     for (const node of nodes)
       if (node.type === 'folder') visit(node.children);
       else if (node.type === 'project' && isEvaluable(node.kind))
         projects.push({ path: node.path, name: node.name || projectName(node.path) });
+      // A web site in a folder (an IIS address elsewhere is not Baku's to start).
+      else if (node.type === 'project' && node.kind === 'web-site' && !node.path.includes('://'))
+        sites.push({ path: node.path, name: node.name, kind: 'web-site' });
   };
   visit(workspace.solution.nodes);
   // A project opened alone has no solution node.
@@ -104,6 +117,7 @@ export function startupProjects(
     const kind = startupKind(evaluations[project.path]);
     if (kind) found.push({ ...project, kind });
   }
+  found.push(...sites.filter((s) => !skipped.has(s.path.toLowerCase())));
   // A stable sort: the solution order within each rank.
   return found.sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind]);
 }
@@ -116,7 +130,7 @@ export type LaunchBlocker = 'needs-windows' | 'iis-express' | 'unsupported';
  * in IIS Express, which only exists on Windows and which Baku does not launch yet.
  */
 export function startupBlocker(project: StartupProject, windows: boolean): LaunchBlocker | null {
-  if (project.kind !== 'legacy-web') return null;
+  if (project.kind !== 'legacy-web' && project.kind !== 'web-site') return null;
   return windows ? 'iis-express' : 'needs-windows';
 }
 
@@ -131,6 +145,7 @@ export function startupOf(projects: readonly StartupProject[], chosen: string | 
       (p) =>
         p.kind !== 'test' &&
         p.kind !== 'legacy-web' &&
+        p.kind !== 'web-site' &&
         !/\btests?\b/i.test(p.name.replace(/[._-]/g, ' ')),
     ) ??
     projects[0] ??

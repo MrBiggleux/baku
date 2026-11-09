@@ -268,6 +268,8 @@ pub fn run() {
             process::process_kill,
             process::t4_visual_studio,
             process::files_modified,
+            process::netfx_diagnose,
+            process::netfx_restore,
             process::dotnet_compile_check,
             process::files_save_as,
             logs::logs_open_file,

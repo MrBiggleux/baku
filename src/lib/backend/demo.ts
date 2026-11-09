@@ -478,6 +478,8 @@ export const demoBackend: Backend = {
     return { hash: `demo-${demoChangesOf(root)}`, outputsExist: true, files: 120 };
   },
   dotnetCompileCheck: demoNetfx.check,
+  netfxDiagnose: demoNetfx.diagnose,
+  netfxRestore: demoNetfx.restore,
   // A download of the browser instead of the save dialog.
   saveText: async (defaultName, text) => {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));

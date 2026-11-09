@@ -289,6 +289,7 @@ export const debug: Messages['debug'] = {
     web: 'Veb',
     worker: 'Worker',
     'legacy-web': 'ASP.NET (IIS Express)',
+    'web-site': 'Web Site (IIS Express)',
     app: '.NET',
     test: 'Testovi',
     unknown: '.NET',

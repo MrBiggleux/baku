@@ -23,7 +23,7 @@ import {
   startupOf,
   startupProjects,
 } from '../lib/debug/launch';
-import { iisExpressSpec, iisUrlOf } from '../lib/debug/iisExpress';
+import { iisExpressSpec, iisUrlOf, webSiteUrlOf } from '../lib/debug/iisExpress';
 import { RUN_CHANNEL, runSpec } from '../lib/debug/run';
 import { joinPath } from '../lib/tasks';
 import type { ProcessSpec, Workspace } from '../lib/types';
@@ -150,9 +150,12 @@ export const useRun = create<RunState>()((set, get) => {
     name: string,
     env?: Record<string, string>,
   ) {
+    // The project file; for a web site, the solution (its address).
+    const site = /\/$/.test(project);
+    const file = site ? workspace.path.replace(/\\/g, '/').split('/').pop()! : project;
     const [text, tools] = await Promise.all([
       backend
-        .readFile(workspace.root, project)
+        .readFile(workspace.root, file)
         .then((f) => f.text)
         .catch(() => ''),
       backend.prerequisites().catch(() => []),
@@ -162,8 +165,13 @@ export const useRun = create<RunState>()((set, get) => {
       notify.info(t('debug.blocked', { name }), t('debug.iisExpress.missing'));
       return;
     }
-    const url = iisUrlOf(text) ?? 'http://localhost:8080/';
-    const folder = joinPath(workspace.root, project).replace(/[\\/][^\\/]*$/, '');
+    // A web site is its folder: its address is in the solution (`VWDPort`).
+    const url = site
+      ? webSiteUrlOf(text, project, name)
+      : (iisUrlOf(text) ?? 'http://localhost:8080/');
+    const folder = site
+      ? joinPath(workspace.root, project.replace(/\/+$/, ''))
+      : joinPath(workspace.root, project).replace(/[\\/][^\\/]*$/, '');
     const spec = iisExpressSpec(executable, folder, url);
     const key = await start(tabId, name, env ? { ...spec, env: { ...spec.env, ...env } } : spec);
     openWhenServing(tabId, key, url);
@@ -214,11 +222,14 @@ export const useRun = create<RunState>()((set, get) => {
         const blocker = startupBlocker(project, onWindows());
         // A legacy ASP.NET application: built, then served by IIS Express (audit B2).
         if (blocker === 'iis-express') {
-          put(tabId, { key: building, name: project.name, status: 'building' });
-          const built = await build(tabId, building, [{ path: project.path }]);
-          if (!alive(tabId, building)) return;
-          drop(tabId, building);
-          if (!built) return;
+          // A web site has no project to build: ASP.NET compiles it when it is served.
+          if (project.kind !== 'web-site') {
+            put(tabId, { key: building, name: project.name, status: 'building' });
+            const built = await build(tabId, building, [{ path: project.path }]);
+            if (!alive(tabId, building)) return;
+            drop(tabId, building);
+            if (!built) return;
+          }
           const env = await options.traceEnv?.(project.name);
           await runIisExpress(tabId, workspace, project.path, project.name, env);
           return;

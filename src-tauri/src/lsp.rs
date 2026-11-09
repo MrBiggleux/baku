@@ -233,7 +233,7 @@ fn roslyn_starter(app: AppHandle) -> Starter {
         );
         // .NET Framework projects: the reference assemblies (and Visual Studio's stand-ins)
         // for Roslyn's build hosts. Without them the projects still load, badly: say why.
-        match netfx_language_service(&app, &dotnet, &request.workspace) {
+        match netfx_language_service(&app, &dotnet, request, sink) {
             Ok(env) => config
                 .env
                 .extend(env.into_iter().map(|(k, v)| (k, PathBuf::from(v)))),
@@ -252,8 +252,10 @@ fn roslyn_starter(app: AppHandle) -> Starter {
 fn netfx_language_service(
     app: &AppHandle,
     dotnet: &DotnetInstall,
-    workspace: &Path,
+    request: &StartRequest,
+    sink: &EventSink,
 ) -> Result<Vec<(String, String)>, Error> {
+    let workspace: &Path = &request.workspace;
     let host = netfx::Host::detect(Some(dotnet));
     let Some(check) = netfx::plan(workspace, &host)? else {
         return Ok(Vec::new());
@@ -270,7 +272,31 @@ fn netfx_language_service(
     let service = netfx::language_service(&dotnet.executable, &check, &options, visual_studio)?;
     if let Some(restore) = &service.restore {
         let started = Instant::now();
-        match netfx::run_restore(restore) {
+        // In the status bar: "C# · Restoring the .NET Framework packages…".
+        sink(LspEvent::State {
+            tab_id: request.tab_id.clone(),
+            language: request.language.clone(),
+            state: ServerState::Starting,
+            server: "Roslyn".into(),
+            error: None,
+            restarted: false,
+            download: None,
+        });
+        let progress = |done: bool| {
+            sink(LspEvent::Progress {
+                tab_id: request.tab_id.clone(),
+                language: request.language.clone(),
+                token: "baku-netfx-restore".into(),
+                title: "Restoring the .NET Framework packages".into(),
+                message: None,
+                percentage: None,
+                done,
+            })
+        };
+        progress(false);
+        let result = netfx::run_restore(restore);
+        progress(true);
+        match result {
             Ok(()) => log::info!(
                 "C# language server: .NET Framework reference assemblies ready in {:?}",
                 started.elapsed()

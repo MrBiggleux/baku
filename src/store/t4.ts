@@ -51,23 +51,45 @@ type TemplateInfo = DeclaredTemplate & { rootNamespace?: string; legacy?: boolea
 let visualStudio: Promise<VisualStudioT4 | null> | null = null;
 const visualStudioT4 = () => (visualStudio ??= backend.t4VisualStudio().catch(() => null));
 
+/**
+ * Templates of each project file by absolute path, with its modification time: a build of a large
+ * solution reads only the project files that changed (one `files_modified` for all).
+ */
+const projectTemplates = new Map<
+  string,
+  { modified: number; templates: DeclaredTemplate[]; legacy: boolean }
+>();
+
 /** The templates the projects declare, with the root namespace of their project. */
 async function declared(tabId: string): Promise<TemplateInfo[]> {
   const workspace = workspaceOf(tabId);
   if (!workspace) return [];
   const evaluated = useDotnet.getState().tabs[tabId]?.projects ?? {};
+  const projects = allProjects(workspace.solution.nodes);
+  const absolute = projects.map((p) => joinPath(workspace.root, p.path));
+  const times = await backend.filesModified(absolute).catch(() => absolute.map(() => null));
   const lists = await Promise.all(
-    allProjects(workspace.solution.nodes).map(async (project) => {
-      const text = await readText(workspace.root, project.path);
-      if (!text || !/TextTemplatingFile/i.test(text)) return [];
+    projects.map(async (project, k) => {
+      const modified = times[k];
+      let known = modified === null ? undefined : projectTemplates.get(absolute[k]);
+      if (!known || known.modified !== modified) {
+        const text = await readText(workspace.root, project.path);
+        known = {
+          modified: modified ?? -1,
+          templates:
+            text && /TextTemplatingFile/i.test(text) ? declaredTemplates(text, project.path) : [],
+          legacy: !!text && isLegacyProject(text),
+        };
+        if (modified !== null) projectTemplates.set(absolute[k], known);
+      }
+      if (!known.templates.length) return [];
       const rootNamespace =
         evaluated[project.path]?.rootNamespace ||
         project.path
           .split('/')
           .pop()!
           .replace(/\.\w+$/, '');
-      const legacy = isLegacyProject(text);
-      return declaredTemplates(text, project.path).map((d) => ({ ...d, rootNamespace, legacy }));
+      return known.templates.map((d) => ({ ...d, rootNamespace, legacy: known.legacy }));
     }),
   );
   return lists.flat();

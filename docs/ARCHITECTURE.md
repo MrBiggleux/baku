@@ -589,6 +589,15 @@ without Visual Studio the workarounds of the compile check) and, without Visual 
 starts (`netfx::run_restore`, the `BakuPackagesConfig` target of `check.proj`). Covered by
 `tests/roslyn_netfx.rs`.
 
+The diagnostic of Settings › Prerequisites (`netfx::diagnose`, `NetfxDiagnostic.tsx`) lists the
+.NET Framework projects and versions, the Developer Packs installed (`Reference Assemblies` of
+Windows) or the reference assemblies Baku downloaded, the `packages.config` packages missing from
+the solution's `packages` folder, and Visual Studio's MSBuild and T4. Its **Restore** and the
+palette's command run `netfx::restore_spec` (the `BakuPackagesConfig` target, read as a build in
+the Output panel, `store/netfx.ts`), then restart the C# server and the explorer's evaluations.
+The restore Roslyn's starter runs before the server shows as a `$/progress` of its own. Timings of
+a 120-project solution: docs/performance.md.
+
 Roslyn only says "There were problems loading project X" once, in a toast Baku ignores; its log
 has `Warning while loading <project>: <message>` lines. The server reads them
 (`roslyn::load_problem`) and sends them after each project load (`LspEvent::LoadProblems`); the
@@ -2597,6 +2606,8 @@ cache>/decompiled/symbols/<assembly>-<hash>/` with `symbols.json` (assembly, PDB
 
 - **IIS Express** (audit B2): a legacy web project run with Ctrl+F5 is built, then served by
   `iisexpress.exe /path: /port:` at its `IISUrl` (`lib/debug/iisExpress.ts`, `store/run.ts`).
+  A Visual Studio "Web Site" (startup kind `web-site`, its folder) is served the same way without
+  a build, on the `VWDPort` of its `WebsiteProperties` in the solution (`webSiteUrlOf`).
 - **Configuration transforms** (`lib/xdt.ts`: a small XML tree keeping the text, XDT
   transforms and Match / Condition locators; `TransformPreviewDialog`): `Web.Release.config`
   applied to `Web.config` in Monaco's diff editor.

@@ -1290,6 +1290,31 @@ export interface InstallProgress {
   total: number;
 }
 
+/** .NET Framework diagnostic of a workspace (`netfx::Diagnosis`, Settings › Prerequisites). */
+export interface NetfxDiagnosis {
+  /** .NET Framework projects built (skipped ones apart), of which legacy (not SDK-style). */
+  projects: number;
+  legacy: number;
+  frameworks: {
+    /** `net46`. */
+    moniker: string;
+    /** Folder of the Developer Pack installed on Windows. */
+    developerPack?: string;
+    /** Baku downloaded its reference assemblies. */
+    downloaded: boolean;
+  }[];
+  skipped: { name: string; reason: CompileCheckSkip }[];
+  /** Packages of the `packages.config` files, and those missing from the `packages` folder. */
+  packages: number;
+  missingPackages: string[];
+  packagesFolder: string;
+  msbuild?: string;
+  textTransform?: string;
+  /** Visual Studio's T4 include folders (`EF.Utility.CS.ttinclude`…). */
+  t4Includes: number;
+  iisExpress?: string;
+}
+
 /** Visual Studio's T4 tools (`netfx::msbuild::VisualStudioT4`). */
 export interface VisualStudioT4 {
   /** `TextTransform.exe`; absent without the "Text Template Transformation" component. */

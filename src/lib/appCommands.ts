@@ -219,6 +219,18 @@ export function registerShellCommands(): () => void {
       run: () => useBuild.getState().cancel(useWorkspace.getState().activeId),
     },
     {
+      // Reference assemblies and packages.config packages of .NET Framework projects.
+      id: 'build.restoreNetfx',
+      label: (t) => t('netfx.restore.action'),
+      group: (t) => t('build.group'),
+      icon: icon(PackageOpen),
+      enabled: canBuild,
+      run: async () => {
+        const { restore } = await import('../store/netfx');
+        await restore(useWorkspace.getState().activeId);
+      },
+    },
+    {
       id: 'build.errors',
       label: (t) => t('build.showErrors'),
       group: (t) => t('build.group'),

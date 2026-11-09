@@ -83,7 +83,10 @@ function ScratchView({ tabId, path, root }: { tabId: string; path: string; root:
   const workspace = useActiveTab().workspace;
   const evaluations = useDotnet((s) => s.tabs[tabId]?.projects);
   const projects = useMemo(
-    () => startupProjects(workspace, evaluations).filter((p) => p.kind !== 'legacy-web'),
+    () =>
+      startupProjects(workspace, evaluations).filter(
+        (p) => p.kind !== 'legacy-web' && p.kind !== 'web-site',
+      ),
     [workspace, evaluations],
   );
   const store = useScratch.getState();

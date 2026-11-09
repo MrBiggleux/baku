@@ -540,6 +540,32 @@ The first decompilation pays for the decompiler's JIT and the type system of the
 assemblies; the editor shows the decompiled tab as soon as the answer comes. Reopening a cached
 SourceLink file makes no request.
 
+### .NET Framework solutions
+
+`crates/baku-core/tests/netfx_large.rs` (ignored by default) on a solution of
+`scripts/netfx-large-solution.py`: 120 legacy projects (Visual Studio 2017 format, v4.6 and v4.8,
+two project references each), 4,800 C# files, 12 NUnit 3 test projects with `packages.config`.
+Release build, Linux container, .NET 10 SDK, Roslyn LS 5.13.0-1.26514.10:
+
+| Step                                                                |            Time |
+| ------------------------------------------------------------------- | --------------: |
+| Compile check plan (every project file read)                        |            6 ms |
+| Diagnostic of Settings › Prerequisites                              |          < 1 ms |
+| Files of the language service written                               |          < 1 ms |
+| Downloads, first time only (two reference assembly packages, NUnit) |          17.3 s |
+| Downloads checked again (nothing missing)                           |          < 1 ms |
+| Test discovery, first / cached                                      |    10 ms / 6 ms |
+| Up-to-date stamp of every project                                   |           13 ms |
+| Workspace host: every project evaluated (explorer), cold / warm     | 787 ms / 622 ms |
+| Roslyn LS: projects loaded (`projectInitializationComplete`)        |          22.0 s |
+| Roslyn LS: first diagnostics of a document                          |          24.9 s |
+
+Baku's own work stays in milliseconds; the load is Roslyn's design-time builds (about 180 ms per
+legacy project through its .NET SDK build host), which the editor does not wait for: the documents
+open at once, their diagnostics come when their project is loaded. Without the reference
+assemblies the same load reports `CS0518` everywhere. Before a build, T4 reads only the project
+files that changed since the previous build (one `files_modified` for all).
+
 ## TypeScript / JavaScript server (typescript-language-server, issue #27)
 
 ```bash

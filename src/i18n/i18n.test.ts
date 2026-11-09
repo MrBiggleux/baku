@@ -7,6 +7,7 @@ import { BLOCKED_CATEGORIES } from '@bestiaire/connectors';
 import { fr } from './locales/fr';
 // The editor's texts, which the editor loads itself.
 import './editorTexts';
+import './settingsTexts';
 
 /** Every key of a translation object (leaves: texts and plurals). */
 function keys(node: unknown, prefix = ''): string[] {

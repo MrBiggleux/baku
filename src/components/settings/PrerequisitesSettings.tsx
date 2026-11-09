@@ -36,6 +36,7 @@ import { useOutput } from '../../store/output';
 import { useSettingsDialog } from '../../store/settingsDialog';
 import { notify } from '../../store/toasts';
 import { useWorkspace } from '../../store/workspace';
+import { NetfxDiagnostic } from './NetfxDiagnostic';
 import '../../styles/prerequisites.css';
 
 const platform = currentPlatform();
@@ -69,7 +70,7 @@ async function traitsOf(): Promise<WorkspaceTraits | null> {
     aspire:
       packages('aspire.hosting') || evaluations.some((e) => /aspire\.apphost/i.test(e.sdk ?? '')),
     legacyWeb: startupProjects(workspace, useDotnet.getState().tabs[tab.id]?.projects).some(
-      (p) => p.kind === 'legacy-web',
+      (p) => p.kind === 'legacy-web' || p.kind === 'web-site',
     ),
     sketch,
   };
@@ -101,6 +102,9 @@ export default function PrerequisitesSettings() {
   // setState called synchronously in its body).
   const [checked, setChecked] = useState<Checked | null>(null);
   const [checking, setChecking] = useState(true);
+  // Checked again: the .NET Framework diagnostic too.
+  const [version, setVersion] = useState(0);
+  const activeId = useWorkspace((s) => s.activeId);
   const apply = useCallback((answer: Checked) => {
     setChecked(answer);
     setChecking(false);
@@ -110,6 +114,7 @@ export default function PrerequisitesSettings() {
   }, [apply]);
   const check = () => {
     setChecking(true);
+    setVersion((n) => n + 1);
     void checkAll().then(apply);
   };
   const probes = checked?.probes ?? null;
@@ -267,6 +272,7 @@ export default function PrerequisitesSettings() {
         </button>
       </div>
       {renderList(ordered)}
+      {activeId && <NetfxDiagnostic tabId={activeId} platform={platform} version={version} />}
       <h3 className="prerequisites-subtitle">{t('prerequisites.planned')}</h3>
       <p className="faint">{t('prerequisites.plannedHint')}</p>
       {renderList(planned)}

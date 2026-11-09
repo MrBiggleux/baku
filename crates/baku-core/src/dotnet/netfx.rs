@@ -1414,26 +1414,163 @@ pub fn language_service(
                 .exists()
         });
     let restore = missing.then(|| {
-        let mut spec = command_line(dotnet, &generated, BuildAction::Build, Path::new(""));
-        // Only the downloads (and the copies into the solution's `packages` folder).
-        spec.args = vec![
-            "msbuild".to_owned(),
-            slashes(&generated.dir.join(ENTRY)),
-            "-t:BakuPackagesConfig".to_owned(),
-            "-nologo".to_owned(),
-            "-v:m".to_owned(),
-            format!("-p:BakuOut={}", slashes(&generated.dir)),
-        ];
-        spec.cwd = check
-            .target
-            .parent()
-            .unwrap_or(Path::new("."))
-            .to_string_lossy()
-            .into_owned();
+        let mut spec = downloads_spec(dotnet, check, &generated);
         spec.profile = None;
         spec
     });
     Ok(LanguageService { env, restore })
+}
+
+/* ── Diagnostic (Settings › Prerequisites) ─────────────────────────────── */
+
+/// The reference assemblies of one .NET Framework version, on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameworkPack {
+    /// `net46`.
+    pub moniker: String,
+    /// Folder of the Developer Pack (targeting pack) installed on Windows, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub developer_pack: Option<String>,
+    /// Baku downloaded `Microsoft.NETFramework.ReferenceAssemblies.<moniker>` already.
+    pub downloaded: bool,
+}
+
+/// A project the builds leave out, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SkippedProject {
+    pub name: String,
+    pub reason: SkipReason,
+}
+
+/// What a workspace's .NET Framework projects need, and what this machine has of it: the
+/// diagnostic of Settings › Prerequisites. The tools of Visual Studio (MSBuild, T4, IIS Express)
+/// are added by the caller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Diagnosis {
+    /// .NET Framework projects built (skipped ones apart).
+    pub projects: usize,
+    /// Of which legacy (not SDK-style).
+    pub legacy: usize,
+    pub frameworks: Vec<FrameworkPack>,
+    pub skipped: Vec<SkippedProject>,
+    /// Packages of the `packages.config` files.
+    pub packages: usize,
+    /// Those missing from the solution's `packages` folder (`Id.Version`).
+    pub missing_packages: Vec<String>,
+    /// The solution's `packages` folder.
+    pub packages_folder: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub msbuild: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_transform: Option<String>,
+    /// Visual Studio's include folders of T4 (`EF.Utility.CS.ttinclude`…).
+    pub t4_includes: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub iis_express: Option<String>,
+}
+
+/// Folder of the Developer Pack of a moniker below `Reference Assemblies` (`net46` →
+/// `Microsoft/Framework/.NETFramework/v4.6`), when it has `mscorlib.dll`.
+fn developer_pack(reference_assemblies: &Path, moniker: &str) -> Option<PathBuf> {
+    let digits = moniker.strip_prefix("net")?;
+    let version = match digits.len() {
+        2 => format!("v{}.{}", &digits[..1], &digits[1..]),
+        3 => format!("v{}.{}.{}", &digits[..1], &digits[1..2], &digits[2..]),
+        _ => return None,
+    };
+    let dir = reference_assemblies
+        .join("Microsoft")
+        .join("Framework")
+        .join(".NETFramework")
+        .join(version);
+    dir.join("mscorlib.dll").is_file().then_some(dir)
+}
+
+/// The diagnostic of a planned check. `reference_assemblies`: `%ProgramFiles(x86)%\Reference
+/// Assemblies` on Windows (`None` elsewhere).
+pub fn diagnose(
+    check: &CompileCheck,
+    cache: &Path,
+    reference_assemblies: Option<&Path>,
+) -> Diagnosis {
+    let packages = packages_dir(cache);
+    let frameworks = check
+        .reference_assemblies()
+        .into_iter()
+        .map(|moniker| FrameworkPack {
+            moniker: moniker.to_owned(),
+            developer_pack: reference_assemblies
+                .and_then(|dir| developer_pack(dir, moniker))
+                .map(|dir| dir.display().to_string()),
+            downloaded: reference_targets(&packages, moniker).exists(),
+        })
+        .collect();
+    let missing_packages = check
+        .packages_config
+        .iter()
+        .map(|p| format!("{}.{}", p.id, p.version))
+        .filter(|folder| !check.packages_config_dir.join(folder).is_dir())
+        .collect();
+    Diagnosis {
+        projects: check.checked().filter(|p| p.netfx).count(),
+        legacy: check.checked().filter(|p| p.netfx && p.legacy).count(),
+        frameworks,
+        skipped: check
+            .projects
+            .iter()
+            .filter_map(|p| {
+                p.skipped.map(|reason| SkippedProject {
+                    name: p.name.clone(),
+                    reason,
+                })
+            })
+            .collect(),
+        packages: check.packages_config.len(),
+        missing_packages,
+        packages_folder: check.packages_config_dir.display().to_string(),
+        msbuild: None,
+        text_transform: None,
+        t4_includes: 0,
+        iis_express: None,
+    }
+}
+
+/// The downloads of a check written in `generated`: `dotnet msbuild check.proj
+/// -t:BakuPackagesConfig`, the reference assemblies and the `packages.config` packages (copied
+/// into the solution's `packages` folder). `PackageReference`s are restored by the builds and the
+/// language server, into the projects' own `obj` folders.
+fn downloads_spec(dotnet: &Path, check: &CompileCheck, generated: &GeneratedFiles) -> ProcessSpec {
+    let mut spec = command_line(dotnet, generated, BuildAction::Build, Path::new(""));
+    spec.args = vec![
+        "msbuild".to_owned(),
+        slashes(&generated.dir.join(ENTRY)),
+        "-t:BakuPackagesConfig".to_owned(),
+        "-nologo".to_owned(),
+        "-v:m".to_owned(),
+        format!("-p:BakuOut={}", slashes(&generated.dir)),
+    ];
+    spec.cwd = check
+        .target
+        .parent()
+        .unwrap_or(Path::new("."))
+        .to_string_lossy()
+        .into_owned();
+    spec
+}
+
+/// The explicit restore of a planned check (Settings › Prerequisites, command palette): its files
+/// written, then [`downloads_spec`], read as a build's output.
+pub fn restore_spec(
+    dotnet: &Path,
+    check: &CompileCheck,
+    options: &CheckOptions,
+) -> Result<ProcessSpec, Error> {
+    let generated = generate(check, options);
+    write(&generated)?;
+    Ok(downloads_spec(dotnet, check, &generated))
 }
 
 /// Runs the downloads of a [`LanguageService`] and waits for them (no window on Windows);
@@ -2389,5 +2526,63 @@ mod tests {
             std::fs::read_to_string(target_dir(&cache, &sln).join("ls.after.targets")).unwrap();
         assert!(text.contains("Microsoft.NETFramework.ReferenceAssemblies.net48.targets"));
         assert!(!text.contains("BakuPackageAssets"));
+    }
+
+    #[test]
+    fn diagnoses_what_the_machine_has() {
+        let dir = tempfile::tempdir().unwrap();
+        let sln = solution(dir.path());
+        let cache = dir.path().join("cache");
+        let check = plan(&sln, &MAC).unwrap().unwrap();
+        let program_files = dir.path().join("Reference Assemblies");
+        let diagnosis = diagnose(&check, &cache, Some(&program_files));
+        assert!(diagnosis.projects >= 1);
+        assert_eq!(diagnosis.packages, 1);
+        assert_eq!(diagnosis.missing_packages, ["Newtonsoft.Json.13.0.3"]);
+        let net48 = diagnosis
+            .frameworks
+            .iter()
+            .find(|f| f.moniker == "net48")
+            .unwrap();
+        assert_eq!(
+            (net48.developer_pack.as_deref(), net48.downloaded),
+            (None, false)
+        );
+        assert!(diagnosis
+            .skipped
+            .iter()
+            .any(|s| s.reason == SkipReason::Ssdt));
+
+        // The Developer Pack of Windows, the download of Baku, the restored package.
+        let pack = program_files.join("Microsoft/Framework/.NETFramework/v4.8");
+        write(dir.path(), &slashes(&pack.join("mscorlib.dll")), "");
+        let packages = packages_dir(&cache);
+        write(
+            dir.path(),
+            &slashes(&reference_targets(&packages, "net48")),
+            "",
+        );
+        write(dir.path(), "packages/Newtonsoft.Json.13.0.3/x.nupkg", "");
+        let diagnosis = diagnose(&check, &cache, Some(&program_files));
+        let net48 = diagnosis
+            .frameworks
+            .iter()
+            .find(|f| f.moniker == "net48")
+            .unwrap();
+        assert_eq!(net48.developer_pack, Some(pack.display().to_string()));
+        assert!(net48.downloaded);
+        assert!(diagnosis.missing_packages.is_empty());
+        assert_eq!(
+            developer_pack(&program_files, "net461"),
+            None,
+            "v4.6.1 is not installed"
+        );
+
+        // The restore: the downloads of the compile check's entry point, read as a build.
+        let spec = restore_spec(Path::new("dotnet"), &check, &options(&cache, MAC)).unwrap();
+        assert_eq!(spec.args[0], "msbuild");
+        assert_eq!(spec.args[2], "-t:BakuPackagesConfig");
+        assert_eq!(spec.profile.as_deref(), Some("dotnet-build"));
+        assert_eq!(spec.cwd, dir.path().to_string_lossy());
     }
 }

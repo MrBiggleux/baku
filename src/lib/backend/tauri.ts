@@ -98,6 +98,7 @@ import type {
   ToolStatus,
   UpdateInfo,
   VisualStudioT4,
+  NetfxDiagnosis,
   Workspace,
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
@@ -411,6 +412,8 @@ export const tauriBackend: Backend = {
     invoke<BuildStamp>('dotnet_build_stamp', { projects, files, outputs }),
   dotnetCompileCheck: (target, netfx) =>
     invoke<CompileCheck | null>('dotnet_compile_check', { target, netfx: netfx ?? null }),
+  netfxDiagnose: (target) => invoke<NetfxDiagnosis | null>('netfx_diagnose', { target }),
+  netfxRestore: (tabId, target) => invoke<string | null>('netfx_restore', { tabId, target }),
   saveText: async (defaultName, text) => {
     // Permission `dialog:allow-save` (capabilities/default.json).
     const path = await save({ defaultPath: defaultName });

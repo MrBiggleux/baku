@@ -268,6 +268,70 @@ pub async fn dotnet_compile_check(
     .await
 }
 
+/// The .NET Framework diagnostic of a workspace (Settings › Prerequisites): its projects and
+/// frameworks, the reference assemblies and `packages.config` packages this machine has, and
+/// Visual Studio's tools; `None` without a .NET Framework project.
+#[tauri::command]
+pub async fn netfx_diagnose(
+    app: tauri::AppHandle,
+    target: String,
+) -> Result<Option<netfx::Diagnosis>, Error> {
+    blocking(move || {
+        let install = app.state::<DotnetHosts>().install().cloned();
+        let host = netfx::Host::detect(install.as_ref());
+        let Some(check) = netfx::plan(Path::new(&target), &host)? else {
+            return Ok(None);
+        };
+        let reference_assemblies = cfg!(windows)
+            .then(|| std::env::var_os("ProgramFiles(x86)"))
+            .flatten()
+            .map(|dir| PathBuf::from(dir).join("Reference Assemblies"));
+        let mut diagnosis =
+            netfx::diagnose(&check, &netfx_cache(&app)?, reference_assemblies.as_deref());
+        diagnosis.msbuild = netfx::msbuild::locate().map(|p| p.display().to_string());
+        if let Some(t4) = netfx::msbuild::t4_tools() {
+            diagnosis.text_transform = t4.text_transform.map(|p| p.display().to_string());
+            diagnosis.t4_includes = t4.include_folders.len();
+        }
+        diagnosis.iis_express =
+            baku_core::prerequisites::iis_express().map(|p| p.display().to_string());
+        Ok(Some(diagnosis))
+    })
+    .await
+}
+
+/// Restores what the .NET Framework projects of `target` need before a build or the language
+/// server (`netfx::restore_spec`: reference assemblies, `packages.config` packages), as a
+/// process of the tab (its output read as a build's); `None` without such a project.
+#[tauri::command]
+pub async fn netfx_restore(
+    app: tauri::AppHandle,
+    tab_id: String,
+    target: String,
+) -> Result<Option<String>, Error> {
+    blocking(move || {
+        let install = app
+            .state::<DotnetHosts>()
+            .install()
+            .filter(|i| !i.sdks.is_empty())
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let host = netfx::Host::detect(Some(&install));
+        let Some(check) = netfx::plan(Path::new(&target), &host)? else {
+            return Ok(None);
+        };
+        let options = netfx::CheckOptions {
+            cache: &netfx_cache(&app)?,
+            configuration: None,
+            host,
+            env: netfx::ChainedEnvironment::current(),
+        };
+        let spec = netfx::restore_spec(&install.executable, &check, &options)?;
+        app.state::<Processes>().start(&tab_id, spec).map(Some)
+    })
+    .await
+}
+
 /// Writes a text file chosen by the user in the save dialog (export of an output channel).
 #[tauri::command]
 pub async fn files_save_as(path: String, text: String) -> Result<(), Error> {

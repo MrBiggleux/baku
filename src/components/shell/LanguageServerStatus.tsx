@@ -121,18 +121,18 @@ const ServerItem = memo(function ServerItem({
     default: {
       const progress = status.progress;
       const busy = status.state !== 'ready' || !!progress;
-      const label =
-        status.state === 'starting'
+      // Work in progress first: the restore of .NET Framework packages happens while starting.
+      const label = progress
+        ? `${name} · ${progress.message || progress.title}${
+            progress.percentage !== undefined ? ` ${progress.percentage} %` : ''
+          }`
+        : status.state === 'starting'
           ? t('editor.lsp.starting', { language: name })
-          : progress
-            ? `${name} · ${progress.message || progress.title}${
-                progress.percentage !== undefined ? ` ${progress.percentage} %` : ''
-              }`
-            : status.state === 'loading'
-              ? t('editor.lsp.loading', { language: name })
-              : status.server
-                ? withFolder(status.server, language)
-                : name;
+          : status.state === 'loading'
+            ? t('editor.lsp.loading', { language: name })
+            : status.server
+              ? withFolder(status.server, language)
+              : name;
       const problems = status.problems ?? [];
       // Projects loaded with problems (a missing reference, an import that failed): checks
       // as you type are incomplete there, and Roslyn itself only says "see the log".
