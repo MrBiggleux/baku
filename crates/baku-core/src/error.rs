@@ -143,6 +143,10 @@ pub enum ErrorCode {
     /// (`detail`: `netfx`), a startup project that is not an application (`no-runtimeconfig`),
     /// or an operation EF6 does not have (`ef6-operation`); `subject` is the project.
     EfUnsupported,
+    /// Tests of a legacy .NET Framework project that cannot run here: `detail` is `not-built`
+    /// (no built assembly found), `debug` (netcoredbg debugs the CoreCLR only) or `windows`
+    /// (the .NET Framework test host needs Windows); `subject` is the project.
+    TestsNetfx,
     /// The probe failed before writing its result; `detail` has its last messages.
     EfProbeFailed,
     /// `dotnet-ef` is not installed (local tool manifest or global tool).

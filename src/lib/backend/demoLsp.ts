@@ -11,6 +11,7 @@
 import type { LspEvent, LspTextChange, ToolStatus } from '../types';
 import { DEMO_FILES } from './demoData';
 import { demoContent } from './demoFs';
+import { NETFX_ROOT } from './demoNetfxData';
 import { demoInlayHints } from './demoInlayHints';
 import {
   tsCompletion,
@@ -619,6 +620,24 @@ function startServer(tabId: string, language: string): Promise<void> {
       }
       progress(100, true);
       state('ready');
+      // What Roslyn logs when a project loads without something (Baku shows it): a reference
+      // of the legacy WPF tool that is not on this machine.
+      emit({
+        kind: 'load-problems',
+        tabId,
+        language,
+        problems:
+          serverRoots.get(key) === NETFX_ROOT
+            ? [
+                {
+                  project: 'tools/Tailspin.Intranet.Admin/Tailspin.Intranet.Admin.csproj',
+                  error: false,
+                  message:
+                    'Could not resolve this reference. Could not locate the assembly "Tailspin.Interop.Printing". Check to make sure the assembly exists on disk.',
+                },
+              ]
+            : [],
+      });
     })();
     servers.set(key, started);
   }

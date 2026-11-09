@@ -97,6 +97,7 @@ import type {
   LaunchPath,
   ToolStatus,
   UpdateInfo,
+  VisualStudioT4,
   Workspace,
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
@@ -404,6 +405,8 @@ export const tauriBackend: Backend = {
       options: options ?? null,
     }),
   killProcess: (pid) => invoke<void>('process_kill', { pid }),
+  t4VisualStudio: () => invoke<VisualStudioT4 | null>('t4_visual_studio'),
+  filesModified: (paths) => invoke<(number | null)[]>('files_modified', { paths }),
   dotnetBuildStamp: (projects, files, outputs) =>
     invoke<BuildStamp>('dotnet_build_stamp', { projects, files, outputs }),
   dotnetCompileCheck: (target, netfx) =>

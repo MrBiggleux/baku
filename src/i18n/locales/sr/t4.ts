@@ -17,6 +17,7 @@ export const t4: Messages['t4'] = {
   toolMissing:
     'dotnet-t4 nije pronađen: instalirajte ga iz Podešavanja › Preduslovi (dotnet tool install --global dotnet-t4).',
   installTool: 'Otvori preduslove',
+  keptOutput: 'T4 šablon nije uspeo: {file} se prevodi onakav kakav je poslednji put generisan.',
   buildStopped: 'Izgradnja zaustavljena: T4 šablon nije uspeo',
   directives: {
     template: 'Opcije šablona: jezik koda, pristup hostu (Host), debagovanje, osnovna klasa.',

@@ -117,6 +117,7 @@ import type {
   RegexCheckResult,
   ToolStatus,
   UpdateInfo,
+  VisualStudioT4,
   Workspace,
 } from '../types';
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
@@ -590,6 +591,13 @@ export interface Backend {
   dotnetBuildStamp(projects: string[], files: string[], outputs: string[]): Promise<BuildStamp>;
   /** Stops a process by its id (the profiler's "Stop the process"); Baku itself is refused. */
   killProcess(pid: number): Promise<void>;
+  /**
+   * Visual Studio's T4 tools (`TextTransform.exe`, the include folders of its templates);
+   * `null` outside Windows or without Visual Studio.
+   */
+  t4VisualStudio(): Promise<VisualStudioT4 | null>;
+  /** Last modification of files (absolute paths, ms since the epoch); `null`: missing. */
+  filesModified(paths: string[]): Promise<(number | null)[]>;
   /** How a build of `target` builds its .NET Framework projects; `null`: the usual build. */
   dotnetCompileCheck(target: string, netfx?: NetfxBuild): Promise<CompileCheck | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */

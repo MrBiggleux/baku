@@ -965,7 +965,7 @@ export const fr: HelpContent = {
       summary:
         'Sous Windows, les solutions .NET Framework (anciens projets ou net4x) sont générées avec le MSBuild de Visual Studio ; sans lui, et sous macOS et Linux, elles sont compilées avec le SDK .NET seul, en vrais assemblys, avec leurs erreurs dans la liste d’erreurs.',
       keywords:
-        'net framework netfx ancien legacy net48 net472 vérification compilation compile check macos linux assemblys de référence packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
+        'net framework netfx ancien legacy net48 net472 vérification compilation compile check macos linux assemblys de référence packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild roslyn nunit mstest xunit tests web site wcf svc app_code mscorlib cs0103 using',
       blocks: [
         {
           type: 'p',
@@ -1001,6 +1001,16 @@ export const fr: HelpContent = {
             'Ignorés, avec une note dans la liste d’erreurs : les projets de base de données SQL Server (SSDT, `.sqlproj`) et les projets C++, qui demandent Visual Studio.',
             'WPF et Windows Forms demandent le SDK .NET de Microsoft : celui de certaines distributions Linux (recompilé depuis les sources) n’a pas la prise en charge du bureau Windows, et ces projets sont ignorés avec un avertissement qui le dit. Sous macOS, c’est toujours le SDK de Microsoft (installateur, `dotnet-install`, Homebrew).',
             'Les projets Windows Workflow Foundation 3 sont compilés, mais pas leurs workflows XOML (note `BAKU007`) : voir [Windows Workflow Foundation 3](#wf3).',
+          ],
+        },
+        { type: 'h', text: 'Analyse à la saisie, tests et sites web' },
+        {
+          type: 'list',
+          items: [
+            'Le **serveur C#** (Roslyn) reçoit les mêmes assemblys de référence que la vérification de compilation (et, sans Visual Studio, ses cibles vides) : les erreurs (`CS0103` d’un nom inconnu…) et les `using` inutiles sont justes pendant la saisie, même pour un .NET Framework 4.6 que Visual Studio 2022 n’installe plus. Les téléchargements se font au démarrage du serveur, une seule fois.',
+            'Un projet que le serveur charge mal (une référence introuvable, un import qui échoue) s’affiche dans la barre d’état (**C# · 1 projet mal chargé**) ; un clic en donne le détail.',
+            'Les **projets de tests** des anciens formats (`packages.config`, `<Reference Include="nunit.framework">`, MSTest de Visual Studio, type de projet de test) apparaissent dans le panneau Tests. Sous Windows, `dotnet test` exécute leur assembly compilée, avec l’adaptateur du dossier `packages` ; sans débogueur ni couverture.',
+            'Les **sites web** de Visual Studio (Web Site, services WCF `.svc` sans fichier projet) s’affichent comme leur dossier dans la solution : `Web.config`, `.svc`, `App_Code`.',
           ],
         },
         { type: 'h', text: 'Choisir' },

@@ -33,7 +33,7 @@
 //!   other (`didOpen` of that `file:` URI): Roslyn adds it to its metadata workspace, and hover,
 //!   definition, references and symbols work inside it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -140,6 +140,26 @@ pub fn configuration(section: &str, options: &Options) -> Value {
     }
 }
 
+/// A project load problem in a line of Roslyn LS's log: `[solution/open] [LanguageServerProjectSystem]
+/// Warning while loading <project>: <message>` (or `Error while loading`), with the project's
+/// absolute path; `None` for another line. Roslyn says it in a toast only once per session,
+/// and never which project or why: Baku shows these lines instead.
+pub fn load_problem(line: &str) -> Option<(PathBuf, bool, String)> {
+    let (error, rest) = [
+        ("Error while loading ", true),
+        ("Warning while loading ", false),
+    ]
+    .into_iter()
+    .find_map(|(marker, error)| line.split_once(marker).map(|(_, rest)| (error, rest)))?;
+    // The path ends with the project's extension (a Windows path has a `:` after its drive).
+    let end = [".csproj: ", ".vbproj: ", ".fsproj: ", ".proj: "]
+        .iter()
+        .filter_map(|ext| rest.find(ext).map(|at| at + ext.len() - 2))
+        .min()?;
+    let message = rest[end + 2..].trim();
+    (!message.is_empty()).then(|| (PathBuf::from(&rest[..end]), error, message.to_owned()))
+}
+
 /// Configuration of the server for a workspace: `dotnet <dll> --stdio …` in its root.
 pub fn config(
     dotnet: &DotnetInstall,
@@ -233,6 +253,33 @@ mod tests {
             Target::Projects(vec!["file:///w/Api/Api.csproj".into()])
         );
         assert_eq!(target(Path::new("/w")), Target::Folder);
+    }
+
+    #[test]
+    fn reads_the_load_problems_of_its_log() {
+        let line = "[solution/open] [LanguageServerProjectSystem] Warning while loading /w/Tests/Tests.csproj: The reference assemblies for .NETFramework,Version=v4.6 were not found.";
+        assert_eq!(
+            load_problem(line),
+            Some((
+                PathBuf::from("/w/Tests/Tests.csproj"),
+                false,
+                "The reference assemblies for .NETFramework,Version=v4.6 were not found.".into()
+            ))
+        );
+        let windows = r"Error while loading C:\w\Web\Web.vbproj: The imported project C:\x.targets was not found.";
+        assert_eq!(
+            load_problem(windows),
+            Some((
+                PathBuf::from(r"C:\w\Web\Web.vbproj"),
+                true,
+                r"The imported project C:\x.targets was not found.".into()
+            ))
+        );
+        assert_eq!(
+            load_problem("Successfully completed load of /w/A.csproj"),
+            None
+        );
+        assert_eq!(load_problem("Warning while loading /w/A.csproj: "), None);
     }
 
     #[test]

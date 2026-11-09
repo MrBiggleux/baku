@@ -94,6 +94,13 @@ export const editor = {
     restartingTip: 'Le serveur de langage s’est arrêté : il redémarre.',
     failed: '{language} · indisponible',
     failedTip: 'Serveur de langage {language} indisponible ; cliquez pour réessayer.',
+    loadProblems: {
+      one: '{language} · {count} projet mal chargé',
+      other: '{language} · {count} projets mal chargés',
+    },
+    loadProblemsTip:
+      'Ces projets sont chargés incomplètement : l’analyse à la saisie y manque des références. Cliquez pour le détail.',
+    loadProblemsTitle: 'Projets mal chargés par {server}',
     restart: 'Redémarrer le serveur de langage',
     importBundle: 'Importer les serveurs de langage (paquet hors ligne)…',
     imported: 'Serveurs de langage importés : {names}.',

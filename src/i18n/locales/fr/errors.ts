@@ -80,6 +80,16 @@ export const errors = {
   'ef-probe-missing': 'La sonde Entity Framework n’est pas installée avec Baku ({subject}).',
   'ef-not-built':
     'Non compilé : {subject}. Compilez le projet de démarrage, puis relisez le modèle.',
+  'tests-netfx': 'Les tests de {subject} ne peuvent pas être lancés ici.',
+  /** Raisons de `tests-netfx` (projet .NET Framework au format ancien, détail codé). */
+  testsNetfx: {
+    'not-built':
+      'Aucune assembly compilée de {subject} n’a été trouvée : compilez le projet (Visual Studio MSBuild ou vérification de compilation), puis relancez.',
+    debug:
+      '{subject} est un projet .NET Framework : son hôte de tests ne se débogue pas avec netcoredbg (CoreCLR seulement). Lancez les tests sans débogueur.',
+    windows:
+      '{subject} est un projet .NET Framework : ses tests ne s’exécutent que sous Windows (hôte de tests .NET Framework du SDK de Microsoft).',
+  },
   'ef-unsupported': 'Le modèle de {subject} ne peut pas être lu sur ce système.',
   'ef-probe-failed': 'La sonde Entity Framework a échoué.',
   'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',
@@ -160,6 +170,7 @@ export const errors = {
     'coverage-target-missing': 'L’assembly de tests générée est introuvable.',
     'ef-probe-missing': 'La sonde Entity Framework n’est pas installée avec Baku.',
     'ef-not-built': 'Le projet de démarrage n’est pas compilé.',
+    'tests-netfx': 'Ces tests ne peuvent pas être lancés ici.',
     'ef-unsupported': 'Le modèle ne peut pas être lu sur ce système.',
     'ef-probe-failed': 'La sonde Entity Framework a échoué.',
     'ef-tool-missing': 'dotnet-ef n’est pas installé pour cet espace de travail.',

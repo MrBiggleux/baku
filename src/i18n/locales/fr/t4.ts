@@ -11,6 +11,7 @@ export const t4 = {
   toolMissing:
     'dotnet-t4 est introuvable : installez-le depuis Réglages › Prérequis (dotnet tool install --global dotnet-t4).',
   installTool: 'Ouvrir les prérequis',
+  keptOutput: 'Le modèle T4 a échoué : {file} est compilé tel qu’il a été généré la dernière fois.',
   buildStopped: 'Génération arrêtée : un modèle T4 a échoué',
   directives: {
     template:

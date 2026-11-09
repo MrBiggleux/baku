@@ -17,9 +17,13 @@ const CONTRACTS = 'src/Tailspin.Intranet.Contracts/Tailspin.Intranet.Contracts.c
 const ADMIN = 'tools/Tailspin.Intranet.Admin/Tailspin.Intranet.Admin.csproj';
 const DATABASE = 'db/Tailspin.Intranet.Database/Tailspin.Intranet.Database.sqlproj';
 const WORKFLOWS = WF3_PROJECT;
+/** NUnit 3 tests as Visual Studio 2015 created them: `packages.config`, v4.6. */
+const TESTS = 'tests/Tailspin.Intranet.Tests/Tailspin.Intranet.Tests.csproj';
+/** A WCF service as a Visual Studio "Web Site": a folder, no project file. */
+const SITE = 'services/Tailspin.Intranet.Services/';
 
 /** Projects in build order. */
-export const NETFX_PROJECTS = [CONTRACTS, RESOURCES, CORE, WEB, ADMIN, DATABASE, WORKFLOWS];
+export const NETFX_PROJECTS = [CONTRACTS, RESOURCES, CORE, WEB, ADMIN, DATABASE, WORKFLOWS, TESTS];
 
 export const NETFX_WORKSPACE: Workspace = {
   kind: 'sln',
@@ -52,6 +56,20 @@ export const NETFX_WORKSPACE: Workspace = {
         name: 'db',
         children: [
           { type: 'project', name: 'Tailspin.Intranet.Database', path: DATABASE, kind: 'other' },
+        ],
+      },
+      {
+        type: 'folder',
+        name: 'services',
+        children: [
+          { type: 'project', name: 'Tailspin.Intranet.Services', path: SITE, kind: 'web-site' },
+        ],
+      },
+      {
+        type: 'folder',
+        name: 'tests',
+        children: [
+          { type: 'project', name: 'Tailspin.Intranet.Tests', path: TESTS, kind: 'c-sharp' },
         ],
       },
     ],
@@ -92,6 +110,13 @@ export const NETFX_FILES = [
   'tools/Tailspin.Intranet.Admin/MainWindow.xaml.cs',
   DATABASE,
   'db/Tailspin.Intranet.Database/Tables/Report.sql',
+  `${SITE}Reports.svc`,
+  `${SITE}App_Code/IReports.cs`,
+  `${SITE}App_Code/Reports.cs`,
+  `${SITE}Web.config`,
+  TESTS,
+  'tests/Tailspin.Intranet.Tests/packages.config',
+  'tests/Tailspin.Intranet.Tests/ReportServiceTests.cs',
   ...Object.keys(WF3_CONTENTS),
 ].map((path) => ({ path }));
 
@@ -117,7 +142,14 @@ export function netfxCheckOf(target: string, netfx: NetfxBuild = 'auto'): Compil
       path: `${NETFX_ROOT}/${path}`,
       name,
       legacy: path !== CONTRACTS,
-      frameworks: path === DATABASE ? [] : path === WORKFLOWS ? ['net35'] : ['net48'],
+      frameworks:
+        path === DATABASE
+          ? []
+          : path === WORKFLOWS
+            ? ['net35']
+            : path === TESTS
+              ? ['net46']
+              : ['net48'],
       netfx: path !== DATABASE,
       ...(path === DATABASE ? { skipped: 'ssdt' as const } : {}),
       ...(path === WORKFLOWS ? { wf3: WF3_COUNTS } : {}),
@@ -209,6 +241,22 @@ export function netfxEvaluations(): Record<string, EvaluatedProject> {
         items: { compile: 9, none: 0, content: 1 },
       }),
       project(CONTRACTS, { sdk: 'Microsoft.NET.Sdk', langVersion: 'latest' }),
+      project(TESTS, {
+        targetFramework: 'net46',
+        targetFrameworks: ['net46'],
+        projectReferences: ['../../src/Tailspin.Intranet.Core/Tailspin.Intranet.Core.csproj'],
+        assemblyReferences: [
+          { include: 'System', com: false, inProject: true },
+          {
+            include:
+              'nunit.framework, Version=3.13.3.0, Culture=neutral, PublicKeyToken=2638cd05610744eb',
+            hintPath: '../../packages/NUnit.3.13.3/lib/net45/nunit.framework.dll',
+            com: false,
+            inProject: true,
+          },
+        ],
+        items: { compile: 1, none: 1, content: 0 },
+      }),
       project(ADMIN, {
         outputType: 'WinExe',
         packageReferences: [pkg('MvvmLightLibs', '5.4.1.1')],
@@ -386,6 +434,93 @@ const resx = (value: string) => `<?xml version="1.0" encoding="utf-8"?>
 </root>
 `;
 
+const TESTS_CSPROJ = `<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="..\\..\\packages\\NUnit3TestAdapter.3.17.0\\build\\net35\\NUnit3TestAdapter.props" Condition="Exists('..\\..\\packages\\NUnit3TestAdapter.3.17.0\\build\\net35\\NUnit3TestAdapter.props')" />
+  <Import Project="$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\\$(MSBuildToolsVersion)\\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectTypeGuids>{3AC096D0-A1C2-E12C-1390-A8335801FDAB};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Tailspin.Intranet.Tests</RootNamespace>
+    <AssemblyName>Tailspin.Intranet.Tests</AssemblyName>
+    <TargetFrameworkVersion>v4.6</TargetFrameworkVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <OutputPath>bin\\Debug\\</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="nunit.framework, Version=3.13.3.0, Culture=neutral, PublicKeyToken=2638cd05610744eb, processorArchitecture=MSIL">
+      <HintPath>..\\..\\packages\\NUnit.3.13.3\\lib\\net45\\nunit.framework.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="ReportServiceTests.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\\..\\src\\Tailspin.Intranet.Core\\Tailspin.Intranet.Core.csproj" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\\Microsoft.CSharp.targets" />
+</Project>
+`;
+
+const REPORT_SERVICE_TESTS_CS = `using System.Linq;
+using NUnit.Framework;
+using Tailspin.Intranet.Core.Reports;
+
+namespace Tailspin.Intranet.Tests
+{
+    [TestFixture]
+    public class ReportServiceTests
+    {
+        [Test]
+        public void Latest_is_empty_at_first()
+        {
+            var service = new ReportService();
+            Assert.That(service.Latest(10), Is.Empty);
+        }
+
+        [TestCase(1)]
+        [TestCase(25)]
+        public void Latest_never_returns_more_than_asked(int count)
+        {
+            var service = new ReportService();
+            Assert.That(service.Latest(count).Count(), Is.LessThanOrEqualTo(count));
+        }
+
+        [Test]
+        public void Titles_have_no_hidden_characters()
+        {
+            Assert.That(ReportService.MonthlyTitle, Does.Not.Contain("\\u00a0"));
+        }
+    }
+}
+`;
+
+const SITE_WEB_CONFIG = `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <appSettings>
+    <add key="Reports.MaxResults" value="100" />
+  </appSettings>
+  <system.web>
+    <compilation debug="true" targetFramework="4.6" />
+  </system.web>
+  <system.serviceModel>
+    <services>
+      <service name="Reports">
+        <endpoint address="" binding="basicHttpBinding" contract="IReports" />
+      </service>
+    </services>
+    <serviceHostingEnvironment multipleSiteBindingsEnabled="true" />
+  </system.serviceModel>
+</configuration>
+`;
+
 const SLN = `Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 ${[
@@ -395,6 +530,8 @@ ${[
   ['9A19103F-16F7-4668-BE54-9A1E7A4F7556', CONTRACTS],
   ['FAE04EC0-301F-11D3-BF4B-00C04F79EFBC', ADMIN],
   ['00D1A9C2-B5F0-4AF3-8072-F6C62B433612', DATABASE],
+  ['E24C65DC-7377-472B-9ABA-BC803B73C61A', SITE],
+  ['FAE04EC0-301F-11D3-BF4B-00C04F79EFBC', TESTS],
 ]
   .map(
     ([kind, path], i) =>
@@ -420,6 +557,35 @@ export const NETFX_CONTENTS: Record<string, string> = {
   'src/Tailspin.Intranet.Core/Reports/ReportService.cs': REPORT_SERVICE_CS,
   'src/Tailspin.Intranet.Core/packages.config': PACKAGES_CONFIG,
   [CONTRACTS]: CONTRACTS_CSPROJ,
+  [TESTS]: TESTS_CSPROJ,
+  'tests/Tailspin.Intranet.Tests/ReportServiceTests.cs': REPORT_SERVICE_TESTS_CS,
+  'tests/Tailspin.Intranet.Tests/packages.config': `<?xml version="1.0" encoding="utf-8"?>
+<packages>
+  <package id="NUnit" version="3.13.3" targetFramework="net46" />
+  <package id="NUnit3TestAdapter" version="3.17.0" targetFramework="net46" />
+</packages>
+`,
+  [`${SITE}Web.config`]: SITE_WEB_CONFIG,
+  [`${SITE}Reports.svc`]:
+    '<%@ ServiceHost Language="C#" Debug="true" Service="Reports" CodeBehind="~/App_Code/Reports.cs" %>\n',
+  [`${SITE}App_Code/IReports.cs`]: `using System.ServiceModel;
+
+[ServiceContract]
+public interface IReports
+{
+    [OperationContract]
+    string[] Latest(int count);
+}
+`,
+  [`${SITE}App_Code/Reports.cs`]: `using System.Linq;
+using Tailspin.Intranet.Core.Reports;
+
+public class Reports : IReports
+{
+    public string[] Latest(int count) =>
+        new ReportService().Latest(count).Select(r => r.Title).ToArray();
+}
+`,
   'Tailspin.Intranet.sln': SLN,
   'src/Tailspin.Intranet.Web/Global.asax':
     '<%@ Application Codebehind="Global.asax.cs" Inherits="Tailspin.Intranet.Web.MvcApplication" Language="C#" %>\n',

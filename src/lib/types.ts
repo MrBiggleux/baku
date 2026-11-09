@@ -12,7 +12,11 @@ export interface AppInfo {
 /** What was opened (`baku_core::workspace::WorkspaceKind`). */
 export type WorkspaceKind = 'folder' | 'sln' | 'slnx' | 'project';
 
-export type ProjectKind = 'c-sharp' | 'f-sharp' | 'visual-basic' | 'other';
+/**
+ * `web-site`: a Visual Studio "Web Site" (WCF services, ASP.NET sites without a project file):
+ * its path is its folder (`Site/`).
+ */
+export type ProjectKind = 'c-sharp' | 'f-sharp' | 'visual-basic' | 'web-site' | 'other';
 
 /** Node of the solution tree, in file order; paths relative to the workspace root, `/` separators. */
 export type SolutionNode =
@@ -1286,6 +1290,14 @@ export interface InstallProgress {
   total: number;
 }
 
+/** Visual Studio's T4 tools (`netfx::msbuild::VisualStudioT4`). */
+export interface VisualStudioT4 {
+  /** `TextTransform.exe`; absent without the "Text Template Transformation" component. */
+  textTransform?: string;
+  /** Folders of the `.ttinclude` files Visual Studio's templates include (Entity Framework…). */
+  includeFolders: string[];
+}
+
 /** Events of the language servers (`baku://lsp`, `baku_core::lsp::LspEvent`). */
 export type LspEvent =
   | {
@@ -1320,7 +1332,26 @@ export type LspEvent =
       path: string;
       diagnostics: unknown[];
     }
+  | {
+      /**
+       * Problems of the latest project load (Roslyn: a missing reference, an import that
+       * failed); empty when every project loaded cleanly.
+       */
+      kind: 'load-problems';
+      tabId: string;
+      language: string;
+      problems: LspLoadProblem[];
+    }
   | { kind: 'refresh'; tabId: string; language: string; what: string };
+
+/** A problem of a language server while loading a project (`baku_core::lsp::LoadProblem`). */
+export interface LspLoadProblem {
+  /** Project file, relative to the workspace root (absolute outside it). */
+  project: string;
+  /** The project is not loaded at all (else: loaded without something). */
+  error: boolean;
+  message: string;
+}
 
 /** Incremental change of a document: 0-based lines and UTF-16 columns (LSP). */
 export interface LspTextChange {

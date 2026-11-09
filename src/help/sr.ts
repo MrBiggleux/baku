@@ -945,7 +945,7 @@ export const sr: HelpContent = {
       summary:
         'Na Windowsu se .NET Framework rešenja (stari ili net4x projekti) grade MSBuild-om Visual Studija; bez njega, i na macOS-u i Linuxu, kompajliraju se samo pomoću .NET SDK-a u prave sklopove, sa greškama u listi grešaka.',
       keywords:
-        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
+        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild roslyn nunit mstest xunit tests web site wcf svc app_code mscorlib cs0103 using',
       blocks: [
         {
           type: 'p',
@@ -981,6 +981,16 @@ export const sr: HelpContent = {
             'Preskočeni, uz napomenu u listi grešaka: projekti SQL Server baza podataka (SSDT, `.sqlproj`) i C++ projekti, koji traže Visual Studio.',
             'WPF i Windows Forms traže Microsoftov .NET SDK: SDK nekih Linux distribucija (izgrađen iz izvornog koda) nema podršku za Windows desktop, pa se ti projekti preskaču uz upozorenje koje to kaže. Na macOS-u je uvek Microsoftov SDK (instaler, `dotnet-install`, Homebrew).',
             'Windows Workflow Foundation 3 projekti se kompajliraju, ali ne i njihovi XOML tokovi rada (napomena `BAKU007`): vidite [Windows Workflow Foundation 3](#wf3).',
+          ],
+        },
+        { type: 'h', text: 'Provera tokom kucanja, testovi i veb sajtovi' },
+        {
+          type: 'list',
+          items: [
+            '**C# server** (Roslyn) dobija iste referentne sklopove kao provera kompajliranja (i, bez Visual Studija, njene prazne ciljeve): greške (`CS0103` za nepoznato ime…) i nepotrebni `using` su tačni tokom kucanja, čak i za .NET Framework 4.6 koji Visual Studio 2022 više ne instalira. Preuzimanja se obavljaju pri pokretanju servera, jednom.',
+            'Projekat koji server loše učita (referenca nije pronađena, import ne uspeva) prikazuje se u statusnoj traci (**C# · 1 projekat nije potpuno učitan**); klik daje detalje.',
+            '**Projekti testova** starih formata (`packages.config`, `<Reference Include="nunit.framework">`, MSTest iz Visual Studija, tip test projekta) pojavljuju se u panelu Testovi. Na Windowsu, `dotnet test` pokreće njihov prevedeni sklop, sa adapterom iz foldera `packages`; bez debagera i pokrivenosti.',
+            '**Veb sajtovi** Visual Studija (Web Site, WCF `.svc` servisi bez fajla projekta) prikazuju se kao svoj folder u rešenju: `Web.config`, `.svc`, `App_Code`.',
           ],
         },
         { type: 'h', text: 'Izbor' },

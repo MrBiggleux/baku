@@ -9,6 +9,7 @@ import type {
   PropertyValue,
   SolutionNode,
 } from './types';
+import { isEvaluable } from './explorerTree';
 
 export type PropertySection =
   'application' | 'build' | 'package' | 'signing' | 'debug' | 'web' | 'references';
@@ -453,7 +454,7 @@ export function referenceCandidates(
   const visit = (list: SolutionNode[]) => {
     for (const node of list)
       if (node.type === 'folder') visit(node.children);
-      else if (node.type === 'project' && node.kind !== 'other' && node.path !== projectPath) {
+      else if (node.type === 'project' && isEvaluable(node.kind) && node.path !== projectPath) {
         const relative = relativeTo(dir, node.path);
         if (!references.some((r) => sameReference(r, relative)))
           out.push({ name: node.name, path: node.path, relative });

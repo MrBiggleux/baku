@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 
 use super::{
     add_paths, normalise_answer, normalise_workspace_edit, path_to_uri, relative_path, uri_to_path,
-    EventSink, LspEvent,
+    EventSink, LoadProblem, LspEvent,
 };
 use super::{ServerState, TextChange};
 use crate::dotnet::quiet;
@@ -460,6 +460,8 @@ impl LanguageServer {
         notifier: Notifier,
     ) -> Handler {
         let titles: Mutex<HashMap<String, String>> = Mutex::default();
+        // Load problems logged since the latest `ready_notification`.
+        let problems: Mutex<Vec<LoadProblem>> = Mutex::default();
         let language = config.key.clone();
         Arc::new(move |incoming| match incoming {
             Incoming::Request { method, params } => match method.as_str() {
@@ -608,6 +610,19 @@ impl LanguageServer {
                     ),
                     "window/logMessage" | "window/showMessage" => {
                         let message = params.get("message").and_then(Value::as_str);
+                        if let Some((project, error, text)) =
+                            message.and_then(super::roslyn::load_problem)
+                        {
+                            let problem = LoadProblem {
+                                project: relative_path(&config.root, &project),
+                                error,
+                                message: text,
+                            };
+                            let mut problems = problems.lock().unwrap_or_else(|e| e.into_inner());
+                            if !problems.contains(&problem) {
+                                problems.push(problem);
+                            }
+                        }
                         match params.get("type").and_then(Value::as_u64) {
                             Some(1) => log::warn!("{}: {}", config.name, message.unwrap_or("")),
                             Some(2) => log::info!("{}: {}", config.name, message.unwrap_or("")),
@@ -629,6 +644,14 @@ impl LanguageServer {
                                 download: None,
                             });
                         }
+                        let found = std::mem::take(
+                            &mut *problems.lock().unwrap_or_else(|e| e.into_inner()),
+                        );
+                        sink(LspEvent::LoadProblems {
+                            tab_id: tab_id.clone(),
+                            language: language.clone(),
+                            problems: found,
+                        });
                         // Diagnostics of the documents opened while loading are now meaningful.
                         let _ = pull.send(Pull::All);
                     }

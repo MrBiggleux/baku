@@ -4,11 +4,12 @@
 //! Events go to the UI on `baku://lsp`.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
+use baku_core::dotnet::{netfx, DotnetInstall};
 use baku_core::lsp::schemas::SchemaStore;
 use baku_core::lsp::{
     angular, native, roslyn, typescript, web, EventSink, LspEvent, LspManager, ServerState,
@@ -222,15 +223,62 @@ fn roslyn_starter(app: AppHandle) -> Starter {
             .app_log_dir()
             .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
             .join("roslyn");
-        Ok(roslyn::config(
+        let mut config = roslyn::config(
             &dotnet,
             &entry,
             &request.root,
             &request.workspace,
             &logs,
             &state.roslyn,
-        ))
+        );
+        // .NET Framework projects: the reference assemblies (and Visual Studio's stand-ins)
+        // for Roslyn's build hosts. Without them the projects still load, badly: say why.
+        match netfx_language_service(&app, &dotnet, &request.workspace) {
+            Ok(env) => config
+                .env
+                .extend(env.into_iter().map(|(k, v)| (k, PathBuf::from(v)))),
+            Err(e) => log::warn!(
+                "C# language server: .NET Framework support of {} unavailable: {e:?}",
+                request.workspace.display()
+            ),
+        }
+        Ok(config)
     })
+}
+
+/// Environment of Roslyn LS for the .NET Framework projects of a workspace
+/// (`netfx::language_service`): empty without one; downloads what is missing first (the
+/// server waits: its projects would load without `mscorlib`).
+fn netfx_language_service(
+    app: &AppHandle,
+    dotnet: &DotnetInstall,
+    workspace: &Path,
+) -> Result<Vec<(String, String)>, Error> {
+    let host = netfx::Host::detect(Some(dotnet));
+    let Some(check) = netfx::plan(workspace, &host)? else {
+        return Ok(Vec::new());
+    };
+    let cache = crate::process::netfx_cache(app)?;
+    let options = netfx::CheckOptions {
+        cache: &cache,
+        configuration: None,
+        host,
+        env: netfx::ChainedEnvironment::current(),
+    };
+    // Roslyn LS uses Visual Studio's MSBuild for legacy projects when it finds it (Windows).
+    let visual_studio = host.windows && netfx::msbuild::locate().is_some();
+    let service = netfx::language_service(&dotnet.executable, &check, &options, visual_studio)?;
+    if let Some(restore) = &service.restore {
+        let started = Instant::now();
+        match netfx::run_restore(restore) {
+            Ok(()) => log::info!(
+                "C# language server: .NET Framework reference assemblies ready in {:?}",
+                started.elapsed()
+            ),
+            Err(e) => log::warn!("C# language server: download of the .NET Framework reference assemblies failed: {e:?}"),
+        }
+    }
+    Ok(service.env)
 }
 
 /// TypeScript / JavaScript: the system Node.js (checked before any download), then

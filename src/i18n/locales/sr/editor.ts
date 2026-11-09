@@ -93,6 +93,14 @@ export const editor: Messages['editor'] = {
     restartingTip: 'Jezički server se zaustavio: ponovo se pokreće.',
     failed: '{language} · nedostupan',
     failedTip: 'Jezički server za {language} nije dostupan; kliknite da pokušate ponovo.',
+    loadProblems: {
+      one: '{language} · {count} projekat nije potpuno učitan',
+      few: '{language} · {count} projekta nisu potpuno učitana',
+      other: '{language} · {count} projekata nije potpuno učitano',
+    },
+    loadProblemsTip:
+      'Ovi projekti su samo delimično učitani: provera tokom kucanja u njima nema sve reference. Kliknite za detalje.',
+    loadProblemsTitle: 'Projekti koje {server} nije potpuno učitao',
     restart: 'Ponovo pokreni jezički server',
     importBundle: 'Uvezi jezičke servere (paket van mreže)…',
     imported: 'Jezički serveri uvezeni: {names}.',

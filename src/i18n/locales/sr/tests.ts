@@ -69,6 +69,8 @@ export const tests: Messages['tests'] = {
     karma:
       'Ovi Karma testovi se ne mogu debagovati: bez Angularovih buildera za testove, Karma pokreće sopstveni pregledač i izvršava specifikacije čim se on poveže. Pokrenite ih kroz `ng test` (builder `:karma` ili `@angular/build:unit-test` u angular.json) da biste ih debagovali.',
     playwright: 'Playwright testovi se mogu pokrenuti, ali se još ne mogu debagovati.',
+    netfx:
+      'Ovi testovi rade na .NET Frameworku: netcoredbg debaguje samo CoreCLR. Pokrenite ih bez debagera.',
     unavailable: 'JavaScript debager nije dostupan.',
   },
   debugBusy: 'Sesija debagovanja je već otvorena u ovoj kartici.',

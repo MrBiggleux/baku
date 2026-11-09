@@ -946,7 +946,7 @@ export const en: HelpContent = {
       summary:
         'On Windows, .NET Framework solutions (legacy or net4x projects) are built with Visual Studio’s MSBuild; without it, and on macOS and Linux, they are compiled with the .NET SDK alone into real assemblies, with their errors in the Error List.',
       keywords:
-        'net framework netfx legacy net48 net472 compile check macos linux reference assemblies packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
+        'net framework netfx legacy net48 net472 compile check macos linux reference assemblies packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild roslyn nunit mstest xunit tests web site wcf svc app_code mscorlib cs0103 using',
       blocks: [
         {
           type: 'p',
@@ -982,6 +982,16 @@ export const en: HelpContent = {
             'Skipped, with a note in the Error List: SQL Server database projects (SSDT, `.sqlproj`) and C++ projects, which need Visual Studio.',
             'WPF and Windows Forms need Microsoft’s .NET SDK: the SDK of some Linux distributions (built from source) has no Windows desktop support, and those projects are skipped with a warning that says so. On macOS, it is always Microsoft’s SDK (installer, `dotnet-install`, Homebrew).',
             'Windows Workflow Foundation 3 projects compile, but not their XOML workflows (note `BAKU007`): see [Windows Workflow Foundation 3](#wf3).',
+          ],
+        },
+        { type: 'h', text: 'Checks as you type, tests and web sites' },
+        {
+          type: 'list',
+          items: [
+            'The **C# server** (Roslyn) gets the same reference assemblies as the compile check (and, without Visual Studio, its empty targets): errors (`CS0103` of an unknown name…) and unnecessary `using`s are right as you type, even for a .NET Framework 4.6 that Visual Studio 2022 no longer installs. The downloads happen when the server starts, once.',
+            'A project the server loads badly (a reference not found, an import that fails) shows in the status bar (**C# · 1 project not fully loaded**); a click gives the details.',
+            'The **test projects** of the old formats (`packages.config`, `<Reference Include="nunit.framework">`, Visual Studio’s MSTest, the test project type) appear in the Tests panel. On Windows, `dotnet test` runs their built assembly, with the adapter of the `packages` folder; without debugger or coverage.',
+            'Visual Studio’s **web sites** (Web Site, WCF `.svc` services without a project file) show as their folder in the solution: `Web.config`, `.svc`, `App_Code`.',
           ],
         },
         { type: 'h', text: 'Choose' },

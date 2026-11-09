@@ -5,9 +5,12 @@ import {
   declaredTemplates,
   directivesOf,
   outputPathOf,
+  generatedFile,
+  isLegacyProject,
   parseT4Error,
   problemsOf,
   t4Args,
+  textTransformArgs,
 } from './t4';
 
 const TEMPLATE = `<#@ template language="C#" hostspecific="true" #>
@@ -140,5 +143,25 @@ describe('dotnet-t4', () => {
       '--class=Shop.Mail',
       '--out=/w/Mail.cs',
     ]);
+  });
+  it('runs .NET Framework templates with Visual Studio and its include folders', () => {
+    const ef = 'C:/VS/Common7/IDE/Extensions/Microsoft/Entity Framework Tools/Templates/Includes';
+    expect(
+      parseT4Error(
+        "C:\\w\\Model.tt(3,4) : error : Could not read included file 'EF.Utility.CS.ttinclude'",
+      ),
+    ).toMatchObject({ fileName: 'Model.tt', line: 3, severity: 'error' });
+    expect(textTransformArgs('C:/w/Model.tt', [ef])).toEqual(['-I', ef, 'C:/w/Model.tt']);
+    expect(t4Args('/w/A.tt', undefined, undefined, ['/inc'])).toEqual(['-I', '/inc', '/w/A.tt']);
+    expect(isLegacyProject('<Project ToolsVersion="15.0" xmlns="…">')).toBe(true);
+    expect(isLegacyProject('<Project Sdk="Microsoft.NET.Sdk">')).toBe(false);
+    expect(isLegacyProject('<Project><Sdk Name="Microsoft.NET.Sdk" /></Project>')).toBe(false);
+  });
+  it('knows the file a template generates', () => {
+    expect(
+      generatedFile({ path: 'Data/Model.tt', preprocessed: false, lastGenOutput: 'Model.cs' }),
+    ).toBe('Data/Model.cs');
+    expect(generatedFile({ path: 'Mail.tt', preprocessed: true })).toBe('Mail.cs');
+    expect(generatedFile({ path: 'A.tt', preprocessed: false })).toBeNull();
   });
 });

@@ -91,6 +91,13 @@ export const editor: Messages['editor'] = {
     restartingTip: 'The language server stopped: it is restarting.',
     failed: '{language} · unavailable',
     failedTip: '{language} language server unavailable; click to try again.',
+    loadProblems: {
+      one: '{language} · {count} project not fully loaded',
+      other: '{language} · {count} projects not fully loaded',
+    },
+    loadProblemsTip:
+      'These projects are only partly loaded: checks as you type miss references there. Click for details.',
+    loadProblemsTitle: 'Projects not fully loaded by {server}',
     restart: 'Restart the language server',
     importBundle: 'Import language servers (offline bundle)…',
     imported: 'Language servers imported: {names}.',

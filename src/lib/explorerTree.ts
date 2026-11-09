@@ -88,9 +88,15 @@ export interface DependencyInfo {
 }
 
 /** Projects that MSBuild evaluates (C#, F#, Visual Basic); others have no Dependencies node. */
-export const isEvaluable = (kind: ProjectKind) => kind !== 'other';
+export const isEvaluable = (kind: ProjectKind) => kind !== 'other' && kind !== 'web-site';
 
 /** Directory of a relative file path (`src/A/A.csproj` → `src/A`, `a.sln` → ''). */
+/** Folder of a web site project (`Site/` → `Site`). */
+export const siteFolder = (path: string) => path.replace(/\/+$/, '');
+
+/** A web site on IIS known by its address only (`http://server/Site`). */
+const isAddress = (path: string) => path.includes('://');
+
 export const dirOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
 /** Last segment of a path. */
@@ -358,10 +364,17 @@ function solutionRows(
       if (open) {
         if (deps && isEvaluable(node.kind))
           dependencyRows(node.path, depth + 1, deps, expanded, out);
-        const before = out.length;
-        fileRows(dirOf(node.path), depth + 1, dirs, expanded, out, nest);
-        const own = out.findIndex((r, i) => i >= before && r.path === node.path);
-        if (own >= 0) out.splice(own, 1);
+        if (node.kind === 'web-site') {
+          // A web site is its folder: its files (`web.config`, `*.svc`, `App_Code/`…); an IIS
+          // address without a folder in the solution has nothing to list.
+          if (!isAddress(node.path))
+            fileRows(siteFolder(node.path), depth + 1, dirs, expanded, out, nest);
+        } else {
+          const before = out.length;
+          fileRows(dirOf(node.path), depth + 1, dirs, expanded, out, nest);
+          const own = out.findIndex((r, i) => i >= before && r.path === node.path);
+          if (own >= 0) out.splice(own, 1);
+        }
       }
     } else {
       out.push({
@@ -500,8 +513,10 @@ export function neededDirs(rows: ExplorerRow[], view: ExplorerView, isFolder: bo
   const dirs = (view === 'files' || isFolder) && !rooted ? [''] : [];
   for (const row of rows)
     if (row.expanded) {
-      if (row.kind === 'project' && row.path) dirs.push(dirOf(row.path));
-      else if (row.kind === 'root') dirs.push('');
+      if (row.kind === 'project' && row.path) {
+        if (row.projectKind !== 'web-site') dirs.push(dirOf(row.path));
+        else if (!isAddress(row.path)) dirs.push(siteFolder(row.path));
+      } else if (row.kind === 'root') dirs.push('');
       else if ((row.kind === 'folder' || row.kind === 'attached') && row.path) dirs.push(row.path);
     }
   return dirs;

@@ -266,6 +266,8 @@ pub fn run() {
             process::dotnet_build,
             process::dotnet_build_stamp,
             process::process_kill,
+            process::t4_visual_studio,
+            process::files_modified,
             process::dotnet_compile_check,
             process::files_save_as,
             logs::logs_open_file,

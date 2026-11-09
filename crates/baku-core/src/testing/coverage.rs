@@ -576,6 +576,7 @@ mod tests {
             manager: Some(PackageManager::Npm),
             angular: None,
             coverage: Some(coverage),
+            legacy: false,
             tests: Vec::new(),
         }
     }
@@ -589,6 +590,7 @@ mod tests {
             no_build: false,
             debug: false,
             coverage: true,
+            assembly: None,
         }
     }
 

@@ -2,6 +2,7 @@
 // (`/src/Shared/`), where an item may be dragged, names of new folders and projects. Pure
 // functions, tested; the operations are written by the host (lib/solutionActions.ts).
 import type { SolutionNode, Workspace } from './types';
+import { isEvaluable } from './explorerTree';
 
 /** The workspace is a `.sln` or a `.slnx` (a project or a folder opened alone has no solution). */
 export const hasSolutionFile = (workspace: Workspace | null | undefined) =>
@@ -162,7 +163,7 @@ export function currentProject(
   selected: string | null | undefined,
   activeFile: string | null | undefined,
 ): string | undefined {
-  const projects = allProjects(nodes).filter((p) => p.kind !== 'other');
+  const projects = allProjects(nodes).filter((p) => isEvaluable(p.kind));
   const chosen = selected?.startsWith('p:') ? selected.slice(2) : undefined;
   if (chosen && projects.some((p) => p.path === chosen)) return chosen;
   if (activeFile) {

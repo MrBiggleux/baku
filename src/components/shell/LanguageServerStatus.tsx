@@ -7,7 +7,9 @@ import { describeError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { LANGUAGES } from '../../editor/languages';
 import { attachedFolderOf } from '../../lib/locations';
+import type { LspLoadProblem } from '../../lib/types';
 import { useLsp, type ServerStatus } from '../../store/lsp';
+import { notify } from '../../store/toasts';
 
 /** Name of the attached folder of a server key (`typescript@<id>`), if any. */
 function folderOf(key: string) {
@@ -30,6 +32,16 @@ const languageName = (key: string) => {
 };
 const percent = (part: number, total: number) =>
   total > 0 ? Math.min(100, Math.round((part * 100) / total)) : 0;
+
+/** `Tests.csproj — The reference assemblies…`, one line per problem (the first ones). */
+const MAX_LISTED = 8;
+function problemLines(problems: LspLoadProblem[]) {
+  const lines = problems
+    .slice(0, MAX_LISTED)
+    .map((p) => `${p.project.split(/[\\/]/).pop()} — ${p.message}`);
+  if (problems.length > MAX_LISTED) lines.push('…');
+  return lines.join('\n');
+}
 
 export function LanguageServerStatus({ tabId }: { tabId: string }) {
   // React tip: a narrow selector; the record of a tab is replaced only when one of its
@@ -121,6 +133,26 @@ const ServerItem = memo(function ServerItem({
               : status.server
                 ? withFolder(status.server, language)
                 : name;
+      const problems = status.problems ?? [];
+      // Projects loaded with problems (a missing reference, an import that failed): checks
+      // as you type are incomplete there, and Roslyn itself only says "see the log".
+      if (!busy && problems.length) {
+        const projects = new Set(problems.map((p) => p.project)).size;
+        const title = t('editor.lsp.loadProblemsTitle', { server: status.server });
+        return (
+          <button
+            type="button"
+            className="status-item status-button warn"
+            data-tip={`${t('editor.lsp.loadProblemsTip')}\n${problemLines(problems)}`}
+            onClick={() =>
+              notify.event('warning', title, { detail: problemLines(problems), toast: true })
+            }
+          >
+            <CircleAlert size={13} />
+            {t('editor.lsp.loadProblems', { language: name, count: projects })}
+          </button>
+        );
+      }
       return (
         <span
           className="status-item lsp-status"

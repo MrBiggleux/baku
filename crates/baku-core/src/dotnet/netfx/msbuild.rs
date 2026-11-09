@@ -124,6 +124,97 @@ pub fn locate() -> Option<PathBuf> {
     path
 }
 
+/// Visual Studio's T4 command line (`TextTransform.exe`, the "Text Template Transformation"
+/// component) and the folders its templates include from (`<#@ include file="…" #>` resolved
+/// as Visual Studio does, `EF.Utility.CS.ttinclude` of Entity Framework's tools among them).
+/// It runs on the .NET Framework: templates of .NET Framework projects (Entity Framework 4 to 6
+/// models with `System.Data.Entity.Design`) work there, not with dotnet-t4.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VisualStudioT4 {
+    /// `None`: the component is not installed (the include folders still help dotnet-t4).
+    pub text_transform: Option<PathBuf>,
+    pub include_folders: Vec<PathBuf>,
+}
+
+/// Folders below `Common7/IDE/Extensions` that hold `.ttinclude` files (a few levels deep).
+fn include_folders(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut has_include = false;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if depth < 6 {
+                include_folders(&path, depth + 1, out);
+            }
+        } else if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("ttinclude"))
+        {
+            has_include = true;
+        }
+    }
+    if has_include {
+        out.push(dir.to_owned());
+    }
+}
+
+/// The T4 tools of a Visual Studio installation folder; `None` when it has neither.
+pub fn t4_of_installation(installation: &Path) -> Option<VisualStudioT4> {
+    let ide = installation.join("Common7").join("IDE");
+    let text_transform = Some(ide.join("TextTransform.exe")).filter(|p| p.is_file());
+    let mut folders = Vec::new();
+    include_folders(&ide.join("Extensions"), 0, &mut folders);
+    folders.sort();
+    (text_transform.is_some() || !folders.is_empty()).then_some(VisualStudioT4 {
+        text_transform,
+        include_folders: folders,
+    })
+}
+
+/// Last T4 tools found (searched once per installation: the include folders are a walk).
+static T4: Mutex<Option<(PathBuf, Option<VisualStudioT4>)>> = Mutex::new(None);
+
+/// The T4 tools of the latest Visual Studio (Windows); `None` elsewhere or without one.
+pub fn t4_tools() -> Option<VisualStudioT4> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let mut command = std::process::Command::new(vswhere()?);
+    command.args([
+        "-latest",
+        "-prerelease",
+        "-products",
+        "*",
+        "-property",
+        "installationPath",
+        "-utf8",
+        "-nologo",
+    ]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let output = command.output().ok()?;
+    let installation = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|l| l.trim_start_matches('\u{feff}').trim().to_owned())
+        .find(|l| !l.is_empty())
+        .map(PathBuf::from)?;
+    let mut cached = T4.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((dir, tools)) = cached.as_ref() {
+        if *dir == installation {
+            return tools.clone();
+        }
+    }
+    let tools = t4_of_installation(&installation);
+    *cached = Some((installation, tools.clone()));
+    tools
+}
+
 /// `MSBuild.exe <target> -restore -t:<action> …`, run in the folder of the target: restore
 /// (PackageReference and `packages.config`), parallel build, the solution configuration and
 /// platform, minimal verbosity with full paths and a summary, in English.
@@ -418,5 +509,30 @@ mod tests {
         assert_eq!(tool.level.as_deref(), Some("ERROR"));
         let failed = entries.iter().find(|e| e.text == "Build FAILED.").unwrap();
         assert_eq!(failed.level.as_deref(), Some("ERROR"));
+    }
+
+    #[test]
+    fn finds_the_t4_tools_of_an_installation() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        assert_eq!(t4_of_installation(root), None);
+        let ef =
+            root.join("Common7/IDE/Extensions/Microsoft/Entity Framework Tools/Templates/Includes");
+        std::fs::create_dir_all(&ef).unwrap();
+        std::fs::write(ef.join("EF.Utility.CS.ttinclude"), "").unwrap();
+        std::fs::create_dir_all(root.join("Common7/IDE/Extensions/Other")).unwrap();
+        std::fs::write(root.join("Common7/IDE/Extensions/Other/readme.txt"), "").unwrap();
+        assert_eq!(
+            t4_of_installation(root),
+            Some(VisualStudioT4 {
+                text_transform: None,
+                include_folders: vec![ef.clone()],
+            })
+        );
+        std::fs::write(root.join("Common7/IDE/TextTransform.exe"), "").unwrap();
+        assert_eq!(
+            t4_of_installation(root).unwrap().text_transform,
+            Some(root.join("Common7/IDE/TextTransform.exe"))
+        );
     }
 }

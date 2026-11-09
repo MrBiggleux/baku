@@ -45,9 +45,16 @@ export function describeError(error: unknown, t: Translate): string {
       translated(`errors.${error.code}`, { subject: error.subject ?? '' }) ||
       t('errors.unknown', { subject: error.code });
     // An EF model that cannot be read here (ADR 0018): the reason is a code, said in full.
+    // Tests of a legacy .NET Framework project that cannot run here: the same.
+    const reasons: Record<string, string> = {
+      'ef-unsupported': 'efUnsupported',
+      'tests-netfx': 'testsNetfx',
+    };
     const reason =
-      error.code === 'ef-unsupported' && error.detail
-        ? translated(`errors.efUnsupported.${error.detail}`, { subject: error.subject ?? '' })
+      error.detail && reasons[error.code]
+        ? translated(`errors.${reasons[error.code]}.${error.detail}`, {
+            subject: error.subject ?? '',
+          })
         : undefined;
     if (reason) return reason;
     if (!error.detail || error.detail === text) return text;

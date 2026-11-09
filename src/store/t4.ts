@@ -1,20 +1,30 @@
 // Generation of the T4 text templates with dotnet-t4 (Mono.TextTemplating, MIT): the project's
-// local tool (`.config/dotnet-tools.json`) or the global `t4`. A template is transformed when it
-// is saved, by a command (one, or all of the workspace), and before a .NET build for those its
-// project declares with Visual Studio's custom tool (`TextTemplatingFileGenerator`; a runtime
-// template, `TextTemplatingFilePreprocessor`, becomes a class). Its errors are shown on the
-// template (markers) and, before a build, in the Error List. Loaded by `import()` on first use.
+// local tool (`.config/dotnet-tools.json`) or the global `t4`; on Windows, a template of a
+// .NET Framework project runs with Visual Studio's own `TextTransform.exe` when it is installed
+// (Entity Framework 4 to 6 templates need the .NET Framework: `System.Data.Entity.Design`,
+// `EnvDTE`), and both get Visual Studio's include folders (`EF.Utility.CS.ttinclude`). A
+// template is transformed when it is saved, by a command (one, or all of the workspace), and
+// before a .NET build for those its project declares with Visual Studio's custom tool
+// (`TextTemplatingFileGenerator`; a runtime template, `TextTemplatingFilePreprocessor`,
+// becomes a class) when it is newer than what it generated. A failure stops the build only when
+// the generated file is missing (else it is compiled as it is, with a warning). Its errors are
+// shown on the template (markers) and, before a build, in the Error List. Loaded by `import()`
+// on first use.
 import { isEngineError, t } from '../i18n';
 import { backend } from '../lib/backend';
 import type { Diagnostic } from '../lib/diagnostics';
 import { allProjects } from '../lib/solutionEdit';
 import {
   declaredTemplates,
+  generatedFile,
+  isLegacyProject,
   parseT4Error,
   t4Args,
+  textTransformArgs,
   type DeclaredTemplate,
   type T4Error,
 } from '../lib/t4';
+import type { VisualStudioT4 } from '../lib/types';
 import { reportT4Errors } from '../lib/t4Errors';
 import { joinPath } from '../lib/tasks';
 import { useDotnet } from './dotnet';
@@ -34,8 +44,15 @@ async function readText(root: string, path: string) {
     .catch(() => null);
 }
 
+/** A declared template with what its project says (root namespace, .NET Framework). */
+type TemplateInfo = DeclaredTemplate & { rootNamespace?: string; legacy?: boolean };
+
+/** Visual Studio's T4 tools, asked once. */
+let visualStudio: Promise<VisualStudioT4 | null> | null = null;
+const visualStudioT4 = () => (visualStudio ??= backend.t4VisualStudio().catch(() => null));
+
 /** The templates the projects declare, with the root namespace of their project. */
-async function declared(tabId: string): Promise<(DeclaredTemplate & { rootNamespace?: string })[]> {
+async function declared(tabId: string): Promise<TemplateInfo[]> {
   const workspace = workspaceOf(tabId);
   if (!workspace) return [];
   const evaluated = useDotnet.getState().tabs[tabId]?.projects ?? {};
@@ -49,7 +66,8 @@ async function declared(tabId: string): Promise<(DeclaredTemplate & { rootNamesp
           .split('/')
           .pop()!
           .replace(/\.\w+$/, '');
-      return declaredTemplates(text, project.path).map((d) => ({ ...d, rootNamespace }));
+      const legacy = isLegacyProject(text);
+      return declaredTemplates(text, project.path).map((d) => ({ ...d, rootNamespace, legacy }));
     }),
   );
   return lists.flat();
@@ -63,6 +81,23 @@ async function tool(root: string): Promise<{ program: string; prefix: string[] }
     : { program: 't4', prefix: [] };
 }
 
+/** The command of a template: Visual Studio's for a .NET Framework project, else dotnet-t4. */
+async function commandOf(
+  root: string,
+  template: string,
+  info?: TemplateInfo,
+): Promise<{ program: string; args: string[] }> {
+  const vs = await visualStudioT4();
+  const includes = vs?.includeFolders ?? [];
+  if (vs?.textTransform && info?.legacy && !info.preprocessed)
+    return { program: vs.textTransform, args: textTransformArgs(template, includes) };
+  const { program, prefix } = await tool(root);
+  return {
+    program,
+    args: [...prefix, ...t4Args(template, info, info?.rootNamespace, includes)],
+  };
+}
+
 export interface TransformResult {
   ok: boolean;
   errors: T4Error[];
@@ -72,14 +107,14 @@ export interface TransformResult {
 export async function transform(
   tabId: string,
   path: string,
-  info?: DeclaredTemplate & { rootNamespace?: string },
+  info?: TemplateInfo,
 ): Promise<TransformResult> {
   const workspace = workspaceOf(tabId);
   if (!workspace) return { ok: false, errors: [] };
   const name = path.split('/').pop() ?? path;
   const absolute = joinPath(workspace.root, path);
   const found = info ?? (await declared(tabId)).find((d) => d.path === path);
-  const { program, prefix } = await tool(workspace.root);
+  const { program, args } = await commandOf(workspace.root, absolute, found);
   const errors: T4Error[] = [];
   const ok = await new Promise<boolean>((resolve) => {
     void useOutput
@@ -93,7 +128,7 @@ export async function transform(
         start: () =>
           backend.startProcess(tabId, {
             program,
-            args: [...prefix, ...t4Args(absolute, found, found?.rootNamespace)],
+            args,
             cwd: joinPath(workspace.root, dirOf(path)),
             profile: 'raw',
           }),
@@ -156,22 +191,40 @@ export async function transformAll(tabId: string) {
 }
 
 /**
- * Before a .NET build (store/build.ts): the templates the projects declare. Their errors as
- * diagnostics of the Error List; `ok` false stops the build, as Visual Studio's TransformAll.
+ * Before a .NET build (store/build.ts): the templates the projects declare that are newer than
+ * what they generated (Visual Studio transforms on save, not on build). Their errors as
+ * diagnostics of the Error List; `ok` false stops the build when a generated file is missing.
  */
 export async function beforeBuild(
   tabId: string,
 ): Promise<{ ok: boolean; diagnostics: Diagnostic[] }> {
+  const workspace = workspaceOf(tabId);
   const infos = await declared(tabId);
   const diagnostics: Diagnostic[] = [];
+  if (!workspace || !infos.length) return { ok: true, diagnostics };
+  const outputs = infos.map(generatedFile);
+  const times = await backend
+    .filesModified(
+      infos.flatMap((info, k) => [
+        joinPath(workspace.root, info.path),
+        joinPath(workspace.root, outputs[k] ?? info.path),
+      ]),
+    )
+    .catch(() => infos.flatMap(() => [null, null]));
   let ok = true;
-  for (const info of infos) {
+  for (const [k, info] of infos.entries()) {
+    const [template, output] = [times[2 * k], times[2 * k + 1]];
+    const generated = outputs[k] !== null && output !== null;
+    // Up to date: compiled as it is.
+    if (generated && template !== null && template <= output) continue;
     const result = await transform(tabId, info.path, info);
-    ok &&= result.ok;
+    // A generated file is there: the build goes on with it, the failure as warnings.
+    ok &&= result.ok || generated;
+    const severity = (s: T4Error['severity']) => (result.ok || !generated ? s : 'warning');
     for (const error of result.errors)
       diagnostics.push({
         key: ['t4', info.path, error.line, error.column, error.message].join('\n'),
-        severity: error.severity,
+        severity: severity(error.severity),
         code: 'T4',
         message: error.message,
         project: null,
@@ -180,6 +233,19 @@ export async function beforeBuild(
         printedFile: info.path,
         line: error.line,
         column: error.column,
+      });
+    if (!result.ok && generated)
+      diagnostics.push({
+        key: ['t4', info.path, 'kept'].join('\n'),
+        severity: 'warning',
+        code: 'T4',
+        message: t('t4.keptOutput', { file: outputs[k]!.split('/').pop()! }),
+        project: null,
+        projectName: '',
+        file: info.path,
+        printedFile: info.path,
+        line: 1,
+        column: 1,
       });
   }
   return { ok, diagnostics };

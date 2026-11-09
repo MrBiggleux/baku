@@ -55,6 +55,41 @@ describe('explorer tree', () => {
     expect(neededDirs(rows, 'files', false)).toEqual(['']);
   });
 
+  it('shows a web site project as its folder', () => {
+    const site = 'Services/Orders.Service/';
+    const workspace = {
+      ...shop,
+      solution: {
+        ...shop.solution!,
+        nodes: [{ type: 'project', name: 'Orders.Service', path: site, kind: 'web-site' }],
+      },
+    } as typeof shop;
+    const dirs: DirListings = {
+      'Services/Orders.Service': [
+        {
+          name: 'Orders.svc',
+          path: 'Services/Orders.Service/Orders.svc',
+          isDir: false,
+          ignored: false,
+        },
+        {
+          name: 'Web.config',
+          path: 'Services/Orders.Service/Web.config',
+          isDir: false,
+          ignored: false,
+        },
+      ],
+    };
+    const rows = explorerRows(workspace, 'solution', dirs, new Set(['sln:', `p:${site}`]));
+    expect(labels(rows)).toEqual([
+      'Contoso.Shop',
+      '  Orders.Service',
+      '    Orders.svc',
+      '    Web.config',
+    ]);
+    expect(neededDirs(rows, 'solution', false)).toEqual(['Services/Orders.Service']);
+  });
+
   it('resolves relative paths', () => {
     expect(joinPath('src/A', '../B/B.csproj')).toBe('src/B/B.csproj');
     expect(joinPath('tests/T', '../../src/./A/A.csproj')).toBe('src/A/A.csproj');

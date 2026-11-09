@@ -435,6 +435,9 @@ export const demoBackend: Backend = {
   // Profiling: a simulated .NET application with a memory leak (demoDiagnostics.ts).
   diagProcesses: () => import('./demoDiagnostics').then((m) => m.processes()),
   killProcess: (pid) => import('./demoDiagnostics').then((m) => m.kill(pid)),
+  // The demo runs "on macOS": no Visual Studio, and every generated file is up to date.
+  t4VisualStudio: async () => null,
+  filesModified: async (paths) => paths.map(() => null),
   diagRequestsStart: (pid) => import('./demoRequests').then((m) => m.start(pid)),
   diagRequestsRead: (id, since) => import('./demoRequests').then((m) => m.read(id, since)),
   diagRequestsStop: (id) => import('./demoRequests').then((m) => m.stop(id)),

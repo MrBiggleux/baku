@@ -13,6 +13,7 @@ import type {
   SolutionNode,
   Workspace,
 } from '../types';
+import { isEvaluable } from '../explorerTree';
 
 /**
  * What a startup project is (issue #67): an ASP.NET Core application (`Microsoft.NET.Sdk.Web`:
@@ -87,7 +88,7 @@ export function startupProjects(
   const visit = (nodes: SolutionNode[]) => {
     for (const node of nodes)
       if (node.type === 'folder') visit(node.children);
-      else if (node.type === 'project' && node.kind !== 'other')
+      else if (node.type === 'project' && isEvaluable(node.kind))
         projects.push({ path: node.path, name: node.name || projectName(node.path) });
   };
   visit(workspace.solution.nodes);

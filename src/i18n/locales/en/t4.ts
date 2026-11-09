@@ -13,6 +13,7 @@ export const t4: Messages['t4'] = {
   toolMissing:
     'dotnet-t4 was not found: install it from Settings › Prerequisites (dotnet tool install --global dotnet-t4).',
   installTool: 'Open the prerequisites',
+  keptOutput: 'The T4 template failed: {file} is compiled as it was last generated.',
   buildStopped: 'Build stopped: a T4 template failed',
   directives: {
     template: 'Template options: code language, access to the host (Host), debugging, base class.',

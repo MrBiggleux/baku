@@ -80,6 +80,8 @@ const PROJECT_ICONS: Record<ProjectKind, string> = {
   'c-sharp': 'project-csharp',
   'f-sharp': 'project-fsharp',
   'visual-basic': 'project-vb',
+  // A web site is a folder served by IIS (WCF `.svc`, ASP.NET pages).
+  'web-site': 'folder-server',
   other: 'project-generic',
 };
 

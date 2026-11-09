@@ -68,6 +68,8 @@ export const tests = {
     karma:
       'Ces tests Karma ne se déboguent pas : sans les builders de tests d’Angular, Karma lance son propre navigateur et exécute les specs dès qu’il se connecte. Lancez-les par `ng test` (builder `:karma` ou `@angular/build:unit-test` dans angular.json) pour les déboguer.',
     playwright: 'Les tests Playwright se lancent, mais ne se déboguent pas encore.',
+    netfx:
+      'Ces tests s’exécutent sur le .NET Framework : netcoredbg ne débogue que le CoreCLR. Lancez-les sans débogueur.',
     unavailable: 'Le débogueur JavaScript n’est pas disponible.',
   },
   debugBusy: 'Une session de débogage est déjà ouverte dans cet onglet.',

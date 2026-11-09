@@ -575,6 +575,25 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
   (`lib/settingsIndex.ts`: every setting by its title and description keys, opened in its section
   and scrolled to).
 
+### .NET Framework projects in Roslyn LS
+
+Roslyn LS evaluates a legacy project with Visual Studio's MSBuild when it finds it (Windows),
+else with the .NET SDK, which has no .NET Framework reference assemblies: the project loads
+without `mscorlib`, every type is unknown, and names that do not exist are not reported
+(Visual Studio 2022 has no targeting pack before 4.6.2 either). The C# starter
+(`src-tauri/src/lsp.rs`) plans the workspace's compile check (`netfx::plan`) and gives the
+server's build hosts its files through environment variables, which MSBuild reads as properties
+(`netfx::language_service`): `CustomAfterMicrosoftCommonTargets` (the reference assemblies, and
+without Visual Studio the workarounds of the compile check) and, without Visual Studio,
+`VSToolsPath` (empty stand-ins of its targets). Missing downloads run once before the server
+starts (`netfx::run_restore`, the `BakuPackagesConfig` target of `check.proj`). Covered by
+`tests/roslyn_netfx.rs`.
+
+Roslyn only says "There were problems loading project X" once, in a toast Baku ignores; its log
+has `Warning while loading <project>: <message>` lines. The server reads them
+(`roslyn::load_problem`) and sends them after each project load (`LspEvent::LoadProblems`); the
+status bar shows the projects loaded badly (`LanguageServerStatus.tsx`).
+
 ## .NET workspace host (sidecar)
 
 The explorer has two stages (ADR 0008, spec review §1.2). The Rust core parses `.sln`, `.slnx`
@@ -1796,6 +1815,18 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
   `crates/baku-core/tests/js_debug.rs` (`debugs_a_vitest_test`), timings in
   docs/performance.md.
 
+### Legacy .NET Framework test projects
+
+A project that is not SDK-style is a test project from its `<Reference>` items
+(`nunit.framework`, `xunit.core`, MSTest's QualityTools and TestFramework), its `packages.config`
+or the test project type GUID (`detect.rs`); `TestProject.legacy` is set and no coverage
+collector is offered. `dotnet test` cannot run such a project (no `VSTest` target), so the run
+gives it the built assembly (`command::netfx_assembly`: the project's `OutputPath` for the
+configuration, `bin/<configuration>`, or the compile check's outputs in Baku's cache, the newest)
+and the adapters of its `packages.config` (`--test-adapter-path`). VSTest runs it with the
+.NET Framework test host of Microsoft's SDK (Windows only); a debug run is refused
+(`tests-netfx`, netcoredbg debugs the CoreCLR only) and the Debug buttons say why.
+
 ## Code coverage (issue #77, ADR 0014)
 
 "Run with coverage" in the Tests panel (toolbar, context menu), the editor's **Coverage** lens
@@ -2422,6 +2453,15 @@ Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees th
   templates declared with `TextTemplatingFileGenerator` / `TextTemplatingFilePreprocessor`
   (`store/build.ts`: a failure stops the build, its errors in the Error List). dotnet-t4 reports
   errors on a temporary copy: only the file name is kept (`parseT4Error`).
+
+### Visual Studio's T4 and stale templates
+
+Before a build, only the declared templates newer than their generated file (`LastGenOutput`,
+`files_modified`) are transformed, as Visual Studio transforms on save; a failure stops the build
+only when the generated file is missing. On Windows, `msbuild::t4_tools` (vswhere) finds Visual
+Studio's `TextTransform.exe` and the folders of its `.ttinclude` files (Entity Framework's
+`EF.Utility.CS.ttinclude`): templates of legacy projects run with it (the .NET Framework that
+Entity Framework 4 to 6 templates need), and both tools get the include folders (`-I`).
 
 ## Rust and C/C++ (ADR 0021)
 

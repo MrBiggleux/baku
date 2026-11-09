@@ -62,11 +62,14 @@ export const jsTestDebugger = () => jsDebugger;
  *   configuration without one. Angular's builders are debugged through Karma's page (see
  *   docs/ARCHITECTURE.md, "Unit tests").
  * - `playwright`: listed, not debugged.
+ * - `netfx`: a legacy .NET Framework project; its test host runs on the .NET Framework, which
+ *   netcoredbg cannot debug (CoreCLR only).
  * - `unavailable`: the JavaScript debugger is not registered.
  */
 export function debugBlocker(
-  project: Pick<TestProject, 'framework' | 'angular'>,
-): 'karma' | 'playwright' | 'unavailable' | null {
+  project: Pick<TestProject, 'framework' | 'angular' | 'legacy'>,
+): DebugBlocker | null {
+  if (project.legacy) return 'netfx';
   switch (project.framework) {
     case 'playwright':
       return 'playwright';
@@ -81,8 +84,10 @@ export function debugBlocker(
   }
 }
 
+export type DebugBlocker = 'karma' | 'playwright' | 'netfx' | 'unavailable';
+
 /** A project whose tests can be debugged now. */
-export const canDebug = (project: Pick<TestProject, 'framework' | 'angular'>) =>
+export const canDebug = (project: Pick<TestProject, 'framework' | 'angular' | 'legacy'>) =>
   debugBlocker(project) === null;
 
 /** Address of Karma's page, from its start line (`… server started at http://localhost:9876/`). */

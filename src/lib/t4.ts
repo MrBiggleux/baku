@@ -305,7 +305,8 @@ export interface T4Error {
 }
 
 export function parseT4Error(line: string): T4Error | null {
-  const match = /^(.+?)\((\d+),(\d+)\):\s*(ERROR|WARNING|error|warning)\b[^:]*:\s*(.*)$/.exec(
+  // dotnet-t4: `file(1,2): ERROR: …`; Visual Studio's TextTransform.exe: `file(1,2) : error : …`.
+  const match = /^(.+?)\((\d+),(\d+)\)\s*:\s*(ERROR|WARNING|error|warning)\b[^:]*:\s*(.*)$/.exec(
     line.trim(),
   );
   if (!match) return null;
@@ -318,14 +319,47 @@ export function parseT4Error(line: string): T4Error | null {
   };
 }
 
+/** `-I <folder>` of each include folder (Visual Studio's, `EF.Utility.CS.ttinclude`…). */
+const includeArgs = (folders: readonly string[]) => folders.flatMap((f) => ['-I', f]);
+
 /** Arguments of `t4` for a template (absolute path), in its folder. */
-export function t4Args(template: string, declared?: DeclaredTemplate, rootNamespace?: string) {
+export function t4Args(
+  template: string,
+  declared?: DeclaredTemplate,
+  rootNamespace?: string,
+  includes: readonly string[] = [],
+) {
   const name = template.split('/').pop()!.replace(/\.tt$/i, '');
-  if (!declared?.preprocessed) return [template];
+  if (!declared?.preprocessed) return [...includeArgs(includes), template];
   const namespace = declared.namespace ?? rootNamespace;
   return [
+    ...includeArgs(includes),
     template,
     `--class=${namespace ? `${namespace}.${name}` : name}`,
     `--out=${template.replace(/\.tt$/i, '.cs')}`,
   ];
+}
+
+/** Arguments of Visual Studio's `TextTransform.exe` for a template (absolute path). */
+export const textTransformArgs = (template: string, includes: readonly string[]) => [
+  ...includeArgs(includes),
+  template,
+];
+
+/** A project file that is not SDK-style: its templates run on the .NET Framework. */
+export const isLegacyProject = (projectText: string) =>
+  !/<Project\b[^>]*\sSdk\s*=/i.test(projectText) &&
+  !/<Sdk\s+Name\s*=/i.test(projectText) &&
+  !/<Import\b[^>]*\sSdk\s*=/i.test(projectText);
+
+/**
+ * The file a template generates, for the staleness check before a build: `LastGenOutput`, or
+ * the class of a runtime template; `null` when unknown.
+ */
+export function generatedFile(template: DeclaredTemplate): string | null {
+  const dir = template.path.includes('/')
+    ? template.path.slice(0, template.path.lastIndexOf('/') + 1)
+    : '';
+  if (template.lastGenOutput) return `${dir}${template.lastGenOutput.replace(/\\/g, '/')}`;
+  return template.preprocessed ? template.path.replace(/\.tt$/i, '.cs') : null;
 }

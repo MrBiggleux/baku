@@ -558,6 +558,7 @@ fn debugs_a_vitest_test() {
         no_build: false,
         debug: true,
         coverage: false,
+        assembly: None,
     };
 
     // 1. A breakpoint in the test file, held longer than Vitest's default test timeout (5 s),

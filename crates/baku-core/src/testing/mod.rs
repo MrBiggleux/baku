@@ -118,6 +118,10 @@ pub struct TestProject {
     /// (Karma, Playwright Test, Angular's builders).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub coverage: Option<coverage::CoverageCollector>,
+    /// A legacy .NET Framework project (not SDK-style): `dotnet test` runs its built assembly
+    /// ([`command::netfx_assembly`]), not the project.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub legacy: bool,
     #[serde(default)]
     pub tests: Vec<TestCase>,
 }

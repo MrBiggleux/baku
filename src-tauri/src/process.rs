@@ -192,8 +192,32 @@ fn builds_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
 
 /// Folder of the compile checks in Baku's cache (generated MSBuild files, outputs, reference
 /// assemblies).
-fn netfx_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
+pub(crate) fn netfx_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
     Ok(app.path().app_cache_dir().map_err(internal)?.join("netfx"))
+}
+
+/// Visual Studio's T4 tools (`TextTransform.exe`, the include folders of its templates);
+/// `None` outside Windows or without Visual Studio.
+#[tauri::command]
+pub async fn t4_visual_studio() -> Result<Option<netfx::msbuild::VisualStudioT4>, Error> {
+    blocking(|| Ok(netfx::msbuild::t4_tools())).await
+}
+
+/// Last modification of files (milliseconds since the Unix epoch), `None` for a missing one:
+/// whether a T4 template is newer than what it generated.
+#[tauri::command]
+pub async fn files_modified(paths: Vec<String>) -> Result<Vec<Option<u64>>, Error> {
+    blocking(move || {
+        Ok(paths
+            .iter()
+            .map(|path| {
+                let modified = std::fs::metadata(path).ok()?.modified().ok()?;
+                let since = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+                u64::try_from(since.as_millis()).ok()
+            })
+            .collect())
+    })
+    .await
 }
 
 /// Stops a process by its id (the profiler's "Stop the process").
