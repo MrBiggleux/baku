@@ -142,6 +142,18 @@ export function NetfxDiagnostic({
             detail={t('netfx.diagnostic.compileCheckDetail')}
           />
         )}
+        {diagnosis.projects > diagnosis.legacy && (
+          <Row
+            state={diagnosis.dotnetSdk ? 'ok' : 'old'}
+            title={t('netfx.diagnostic.dotnetSdk')}
+            detail={t(
+              diagnosis.dotnetSdk
+                ? 'netfx.diagnostic.dotnetSdkDetail'
+                : 'netfx.diagnostic.dotnetSdkMissing',
+            )}
+            path={diagnosis.dotnetSdk}
+          />
+        )}
         {diagnosis.frameworks.length > 0 && (
           <Row
             state={missingFrameworks.length ? 'old' : 'ok'}

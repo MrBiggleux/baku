@@ -1313,6 +1313,8 @@ export interface NetfxDiagnosis {
   /** Visual Studio's T4 include folders (`EF.Utility.CS.ttinclude`…). */
   t4Includes: number;
   iisExpress?: string;
+  /** The .NET SDK given to MSBuild for SDK-style projects: `<folder> (<newest version>)`. */
+  dotnetSdk?: string;
 }
 
 /** Visual Studio's T4 tools (`netfx::msbuild::VisualStudioT4`). */

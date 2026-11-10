@@ -57,6 +57,9 @@ const NOTES = [
 /** A note of the check in the language of the UI (MSBuild prints it in English). */
 export function localizeNote(diagnostic: Diagnostic | null): Diagnostic | null {
   const code = NOTES.find((c) => c === diagnostic?.code);
+  if (diagnostic?.code === 'MSB4236')
+    // An SDK not found: MSBuild's message, then why it happens outside Visual Studio.
+    return { ...diagnostic, message: `${diagnostic.message} — ${t('netfx.sdkNotFound')}` };
   return code && diagnostic ? { ...diagnostic, message: t(`netfx.codes.${code}`) } : diagnostic;
 }
 

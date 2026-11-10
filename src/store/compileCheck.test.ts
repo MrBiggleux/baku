@@ -27,6 +27,11 @@ describe('compile check', () => {
     const compiler = note('CS0246', 'The type or namespace name…');
     expect(localizeNote(compiler)).toBe(compiler);
     expect(localizeNote(null)).toBeNull();
+    // An SDK not found by Visual Studio's MSBuild: its message, then why.
+    const sdk = note('MSB4236', "The SDK 'Microsoft.NET.Sdk' specified could not be found.");
+    expect(localizeNote(sdk)?.message).toContain(
+      `The SDK 'Microsoft.NET.Sdk' specified could not be found. — ${translate('fr', 'netfx.sdkNotFound')}`,
+    );
   });
 
   it('has a demo solution compile-checked with its SSDT project skipped', () => {

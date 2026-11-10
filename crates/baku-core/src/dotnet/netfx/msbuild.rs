@@ -84,13 +84,49 @@ fn vswhere() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
+/// Every `MSBuild.exe` printed by `vswhere -find` (one per line, newest instance first with
+/// `-sort`).
+pub fn parse_vswhere_all(output: &str) -> Vec<PathBuf> {
+    output
+        .lines()
+        .map(|line| line.trim_start_matches('\u{feff}').trim())
+        .filter(|line| {
+            let lower = line.to_ascii_lowercase().replace('/', "\\");
+            lower.ends_with("\\msbuild.exe") && (lower.contains(":\\") || lower.starts_with("\\\\"))
+        })
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// The .NET SDK resolver next to an `MSBuild.exe` (`SdkResolvers/Microsoft.DotNet.MSBuildSdkResolver`):
+/// without it (Build Tools without the .NET workload), an SDK-style project fails with MSB4236
+/// "The SDK 'Microsoft.NET.Sdk' specified could not be found".
+pub fn has_sdk_resolver(msbuild: &Path) -> bool {
+    msbuild.parent().is_some_and(|bin| {
+        bin.join("SdkResolvers")
+            .join("Microsoft.DotNet.MSBuildSdkResolver")
+            .is_dir()
+    })
+}
+
+/// The `MSBuild.exe` to use among those found (newest first): the newest with the .NET SDK
+/// resolver, else the newest.
+pub fn choose_msbuild(found: &[PathBuf]) -> Option<PathBuf> {
+    let present: Vec<&PathBuf> = found.iter().filter(|p| p.is_file()).collect();
+    present
+        .iter()
+        .find(|p| has_sdk_resolver(p))
+        .or(present.first())
+        .map(|p| (*p).clone())
+}
+
 /// Last `MSBuild.exe` found (asked again when it disappears, and while none is found: Visual
 /// Studio may be installed while Baku runs).
 static FOUND: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-/// `MSBuild.exe` of the latest Visual Studio or Build Tools (prereleases included) with the
-/// MSBuild component; `None` outside Windows or without one. Runs `vswhere` (a fraction of a
-/// second) unless the last answer still exists.
+/// `MSBuild.exe` of Visual Studio or its Build Tools (prereleases included, the newest instance
+/// with the .NET SDK resolver first: [`choose_msbuild`]); `None` outside Windows or without one. Runs
+/// `vswhere` (a fraction of a second) unless the last answer still exists.
 pub fn locate() -> Option<PathBuf> {
     if !cfg!(windows) {
         return None;
@@ -101,7 +137,7 @@ pub fn locate() -> Option<PathBuf> {
     }
     let mut command = std::process::Command::new(vswhere()?);
     command.args([
-        "-latest",
+        "-sort",
         "-prerelease",
         "-products",
         "*",
@@ -119,9 +155,19 @@ pub fn locate() -> Option<PathBuf> {
         command.creation_flags(0x0800_0000);
     }
     let output = command.output().ok()?;
-    let path = parse_vswhere(&String::from_utf8_lossy(&output.stdout)).filter(|p| p.is_file());
+    let path = choose_msbuild(&parse_vswhere_all(&String::from_utf8_lossy(&output.stdout)));
     found.clone_from(&path);
     path
+}
+
+/// Tells Visual Studio's MSBuild which .NET SDK resolves `Sdk="Microsoft.NET.Sdk"` (the
+/// installation Baku uses, which has SDKs): its resolver otherwise takes the first `dotnet` of the
+/// `PATH`, which may be the x86 one without SDK (MSB4236), while Visual Studio finds the x64 one.
+pub fn use_dotnet(spec: &mut ProcessSpec, dotnet_root: &Path) {
+    spec.env.insert(
+        "DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR".to_owned(),
+        dotnet_root.to_string_lossy().into_owned(),
+    );
 }
 
 /// Visual Studio's T4 command line (`TextTransform.exe`, the "Text Template Transformation"
@@ -533,6 +579,47 @@ mod tests {
         assert_eq!(
             t4_of_installation(root).unwrap().text_transform,
             Some(root.join("Common7/IDE/TextTransform.exe"))
+        );
+    }
+
+    #[test]
+    fn prefers_an_msbuild_with_the_dotnet_sdk_resolver() {
+        let dir = tempfile::tempdir().unwrap();
+        let tools = dir
+            .path()
+            .join("BuildTools/MSBuild/Current/Bin/MSBuild.exe");
+        let community = dir.path().join("Community/MSBuild/Current/Bin/MSBuild.exe");
+        for exe in [&tools, &community] {
+            std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+            std::fs::write(exe, "").unwrap();
+        }
+        // Build Tools without the .NET workload, newest: Community has the resolver.
+        std::fs::create_dir_all(
+            community
+                .parent()
+                .unwrap()
+                .join("SdkResolvers/Microsoft.DotNet.MSBuildSdkResolver"),
+        )
+        .unwrap();
+        let found = vec![tools.clone(), community.clone()];
+        assert!(!has_sdk_resolver(&tools));
+        assert_eq!(choose_msbuild(&found), Some(community));
+        assert_eq!(choose_msbuild(&found[..1]), Some(tools));
+        assert_eq!(choose_msbuild(&[dir.path().join("gone/MSBuild.exe")]), None);
+        let output = "C:\\VS\\18\\Insiders\\MSBuild\\Current\\Bin\\MSBuild.exe\r\nC:\\VS\\2022\\Community\\MSBuild\\Current\\Bin\\MSBuild.exe\r\nnoise\r\n";
+        assert_eq!(parse_vswhere_all(output).len(), 2);
+
+        let mut spec = command_line(
+            Path::new("MSBuild.exe"),
+            Path::new("C:/w/A.sln"),
+            BuildAction::Build,
+            None,
+            Path::new("C:/w"),
+        );
+        use_dotnet(&mut spec, Path::new("C:/Program Files/dotnet"));
+        assert_eq!(
+            spec.env["DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR"],
+            "C:/Program Files/dotnet"
         );
     }
 }

@@ -1470,6 +1470,9 @@ pub struct Diagnosis {
     pub t4_includes: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub iis_express: Option<String>,
+    /// The .NET SDK the builds give MSBuild for SDK-style projects (folder, newest version).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dotnet_sdk: Option<String>,
 }
 
 /// Folder of the Developer Pack of a moniker below `Reference Assemblies` (`net46` →
@@ -1535,6 +1538,7 @@ pub fn diagnose(
         text_transform: None,
         t4_includes: 0,
         iis_express: None,
+        dotnet_sdk: None,
     }
 }
 

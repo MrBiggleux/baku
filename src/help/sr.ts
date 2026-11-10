@@ -993,6 +993,7 @@ export const sr: HelpContent = {
             '**Veb sajtovi** Visual Studija (Web Site, WCF `.svc` servisi bez fajla projekta) prikazuju se kao svoj folder u rešenju: `Web.config`, `.svc`, `App_Code`. Izabrani kao početni projekat, služi ih **IIS Express** (Windows) na portu `VWDPort` koji im rešenje daje, bez izgradnje (ASP.NET ih kompajlira pri prvom zahtevu).',
             '**Podešavanja › Preduslovi › .NET Framework ovog radnog prostora** daje pregled: projekti i verzije, MSBuild Visual Studija, referentni sklopovi (instaliran Developer Pack ili preuzeo Baku), `packages.config` paketi u `packages/`, T4 transformacija. **Vrati** (ili komanda **Vrati .NET Framework pakete**) preuzima ono što nedostaje u panelu Izlaz, zatim C# server ponovo učitava projekte.',
             'Pri pokretanju C# servera, ono što nedostaje preuzima se jednom; statusna traka to pokazuje (**C# · Restoring the .NET Framework packages**).',
+            'Projekat u SDK formatu (`Sdk="Microsoft.NET.Sdk"`, uključujući net48) koji gradi MSBuild Visual Studija dobija .NET SDK koji Baku koristi, ne prvi `dotnet` iz PATH-a (često x86 verzija bez SDK-a); Baku bira instalaciju Visual Studija koja ima .NET SDK resolver. Greška `MSB4236` („The SDK ’Microsoft.NET.Sdk’ specified could not be found“) objašnjena je u listi grešaka.',
           ],
         },
         { type: 'h', text: 'Izbor' },

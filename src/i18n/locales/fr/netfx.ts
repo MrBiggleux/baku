@@ -39,6 +39,8 @@ export const netfx = {
     dotnet: 'dotnet build, sans traitement particulier',
   },
   /** Notes of the check in the Error List, by code (the output keeps MSBuild's English). */
+  sdkNotFound:
+    'MSBuild ne trouve pas le SDK .NET demandé par ce projet au format SDK. Baku lui indique désormais le SDK .NET qu’il utilise (Réglages › Prérequis) ; vérifiez qu’un SDK .NET x64 est installé et qu’un global.json n’exige pas une version absente.',
   codes: {
     BAKU001:
       'Ignoré : projet de base de données SQL Server (SSDT), il demande les cibles de génération de Visual Studio.',

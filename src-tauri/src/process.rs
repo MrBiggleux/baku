@@ -146,6 +146,10 @@ pub async fn dotnet_build(
                 configuration.as_deref(),
                 &cwd,
             );
+            // SDK-style projects (net48 too): the .NET SDK Baku uses, not the PATH's first one.
+            if let Some(install) = install.as_ref().filter(|i| !i.sdks.is_empty()) {
+                netfx::msbuild::use_dotnet(&mut spec, &install.root);
+            }
             options.apply(&mut spec, true);
             return app.state::<Processes>().start(&tab_id, spec);
         }
@@ -288,6 +292,9 @@ pub async fn netfx_diagnose(
             .map(|dir| PathBuf::from(dir).join("Reference Assemblies"));
         let mut diagnosis =
             netfx::diagnose(&check, &netfx_cache(&app)?, reference_assemblies.as_deref());
+        diagnosis.dotnet_sdk = install
+            .as_ref()
+            .and_then(|i| Some(format!("{} ({})", i.root.display(), i.sdks.last()?)));
         diagnosis.msbuild = netfx::msbuild::locate().map(|p| p.display().to_string());
         if let Some(t4) = netfx::msbuild::t4_tools() {
             diagnosis.text_transform = t4.text_transform.map(|p| p.display().to_string());

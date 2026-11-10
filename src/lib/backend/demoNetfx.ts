@@ -191,6 +191,7 @@ export const demoNetfx = {
       missingPackages,
       packagesFolder: `${NETFX_ROOT}/packages`,
       t4Includes: 0,
+      dotnetSdk: '/usr/local/share/dotnet (10.0.100)',
     };
   },
   /** `netfx_restore`: the downloads of the compile check. */

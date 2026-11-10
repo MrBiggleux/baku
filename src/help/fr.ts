@@ -1013,6 +1013,7 @@ export const fr: HelpContent = {
             'Les **sites web** de Visual Studio (Web Site, services WCF `.svc` sans fichier projet) s’affichent comme leur dossier dans la solution : `Web.config`, `.svc`, `App_Code`. Choisis comme projet de démarrage, ils sont servis par **IIS Express** (Windows) sur le port `VWDPort` que la solution leur donne, sans génération (ASP.NET les compile au premier appel).',
             '**Réglages › Prérequis › .NET Framework de cet espace de travail** fait le point : projets et versions, MSBuild de Visual Studio, assemblys de référence (Developer Pack installé ou téléchargées par Baku), paquets `packages.config` présents dans `packages/`, transformation T4. **Restaurer** (ou la commande **Restaurer les paquets .NET Framework**) télécharge ce qui manque dans le panneau Sortie, puis le serveur C# recharge les projets.',
             'Au démarrage du serveur C#, ce qui manque est téléchargé une fois ; la barre d’état l’indique (**C# · Restoring the .NET Framework packages**).',
+            'Un projet au format SDK (`Sdk="Microsoft.NET.Sdk"`, net48 compris) généré par le MSBuild de Visual Studio reçoit le SDK .NET que Baku utilise, pas le premier `dotnet` du PATH (souvent la version x86 sans SDK) ; Baku choisit une installation de Visual Studio qui a le résolveur de SDK .NET. L’erreur `MSB4236` (« The SDK ’Microsoft.NET.Sdk’ specified could not be found ») est expliquée dans la liste d’erreurs.',
           ],
         },
         { type: 'h', text: 'Choisir' },

@@ -47,6 +47,11 @@ export const netfx: Messages['netfx'] = {
     compileCheck: 'Provera kompajliranja (.NET SDK)',
     compileCheckDetail:
       'Van Windowsa, projekti se kompajliraju samo .NET SDK-om, u prave .NET Framework sklopove.',
+    dotnetSdk: '.NET SDK (projekti u SDK formatu)',
+    dotnetSdkDetail:
+      'Daje se MSBuild-u za projekte `Sdk="Microsoft.NET.Sdk"`, uključujući net48: onaj koji koristi Visual Studio, ne prvi dotnet iz PATH-a.',
+    dotnetSdkMissing:
+      'Nije pronađen .NET SDK: projekti u SDK formatu ne uspevaju uz MSB4236. Instalirajte x64 .NET SDK.',
     references: 'Referentni sklopovi',
     referencesDetail:
       'Za izgradnju i C# server. Visual Studio 2022 više ne instalira one pre 4.6.2: Baku preuzima one koji nedostaju (Microsoft.NETFramework.ReferenceAssemblies).',
@@ -85,6 +90,8 @@ export const netfx: Messages['netfx'] = {
     'compile-check': 'Provera kompajliranja (samo .NET SDK)',
     dotnet: 'dotnet build, bez posebne obrade',
   },
+  sdkNotFound:
+    'MSBuild ne pronalazi .NET SDK koji traži ovaj projekat u SDK formatu. Baku mu sada daje .NET SDK koji koristi (Podešavanja › Preduslovi); proverite da je instaliran x64 .NET SDK i da global.json ne traži verziju koje nema.',
   codes: {
     BAKU001:
       'Preskočeno: projekat SQL Server baze podataka (SSDT), traži ciljeve izgradnje Visual Studija.',

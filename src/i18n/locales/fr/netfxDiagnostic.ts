@@ -15,6 +15,11 @@ export const netfxDiagnostic = {
   compileCheck: 'Vérification de compilation (SDK .NET)',
   compileCheckDetail:
     'Hors de Windows, les projets sont compilés avec le SDK .NET seul, en vrais assemblys .NET Framework.',
+  dotnetSdk: 'SDK .NET (projets au format SDK)',
+  dotnetSdkDetail:
+    'Donné à MSBuild pour les projets `Sdk="Microsoft.NET.Sdk"`, net48 compris : celui de Visual Studio, pas le premier dotnet du PATH.',
+  dotnetSdkMissing:
+    'Aucun SDK .NET trouvé : les projets au format SDK échouent avec MSB4236. Installez le SDK .NET x64.',
   references: 'Assemblys de référence',
   referencesDetail:
     'Pour la génération et le serveur C#. Visual Studio 2022 n’installe plus celles d’avant 4.6.2 : Baku télécharge les manquantes (Microsoft.NETFramework.ReferenceAssemblies).',

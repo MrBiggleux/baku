@@ -41,6 +41,11 @@ export const netfx: Messages['netfx'] = {
     compileCheck: 'Compile check (.NET SDK)',
     compileCheckDetail:
       'Outside Windows, the projects are compiled with the .NET SDK alone, into real .NET Framework assemblies.',
+    dotnetSdk: '.NET SDK (SDK-style projects)',
+    dotnetSdkDetail:
+      'Given to MSBuild for `Sdk="Microsoft.NET.Sdk"` projects, net48 included: the one Visual Studio uses, not the first dotnet of the PATH.',
+    dotnetSdkMissing:
+      'No .NET SDK found: SDK-style projects fail with MSB4236. Install the x64 .NET SDK.',
     references: 'Reference assemblies',
     referencesDetail:
       'For builds and the C# server. Visual Studio 2022 no longer installs those before 4.6.2: Baku downloads the missing ones (Microsoft.NETFramework.ReferenceAssemblies).',
@@ -70,6 +75,8 @@ export const netfx: Messages['netfx'] = {
     'compile-check': 'Compile check (.NET SDK alone)',
     dotnet: 'dotnet build, nothing special',
   },
+  sdkNotFound:
+    'MSBuild cannot find the .NET SDK this SDK-style project asks for. Baku now gives it the .NET SDK it uses (Settings › Prerequisites); check that an x64 .NET SDK is installed and that no global.json asks for a missing version.',
   codes: {
     BAKU001:
       'Skipped: SQL Server database project (SSDT), it needs the build targets of Visual Studio.',
