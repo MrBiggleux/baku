@@ -51,11 +51,9 @@ long tasks, opening times, the searches that read every file). The targets of §
 never failing: the CI runs headless Chromium on Linux, the targets are checked by hand on
 Windows (WebView2) before each release.
 
-**CI** (`.github/workflows/perf.yml`, Linux only): on `main` after a merge touching the UI or the
-core, on a PR labelled `ci:perf` (drafts ignored) and on demand. The results are uploaded as an
-artifact (`bench-results-<sha>`, 90 days: the trend) and the comparison goes to the job summary.
-The baseline was taken on the development VM: a GitHub runner is another machine, so after the
-first runs on `main` replace it with a runner's artifact (`node scripts/bench-compare.mjs
+**Runs**: locally (`npm run build && node scripts/bench.mjs`, then `node
+scripts/bench-compare.mjs` against `docs/bench-baseline.json`); there is no CI run (counted Actions minutes, only the release workflow is kept).
+After a change of machine, update the baseline (`node scripts/bench-compare.mjs
 bench-results.json --update`, then commit `docs/bench-baseline.json`).
 
 2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz, shared), headless Chromium 153, production
