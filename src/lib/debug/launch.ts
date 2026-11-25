@@ -153,6 +153,22 @@ export function startupOf(projects: readonly StartupProject[], chosen: string | 
   );
 }
 
+/**
+ * A .NET Framework program (a legacy project, or an SDK-style one for `net4x` and older):
+ * netcoredbg debugs the CoreCLR only, so it is run without debugger. `framework`: the one chosen
+ * for a multi-targeted project.
+ */
+export function isNetFramework(
+  evaluation: EvaluatedProject | undefined,
+  framework?: string | null,
+): boolean {
+  if (!evaluation || evaluation.error) return false;
+  // A project file that is not SDK-style targets the .NET Framework by definition.
+  if (!evaluation.sdk) return true;
+  const target = framework ?? evaluation.targetFramework ?? evaluation.targetFrameworks[0] ?? '';
+  return /^net[1-4]\d{0,2}$/i.test(target);
+}
+
 /** Does the UI run on Windows (IIS Express exists there)? */
 export const onWindows = () =>
   typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);

@@ -348,7 +348,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Gestionnaire de configurations' },
         {
           type: 'p',
-          text: 'Le sélecteur de configuration de la barre d’état (`Debug|Any CPU`) se termine par **Gestionnaire de configurations…** (aussi dans la palette) : en haut, la configuration et la plateforme de solution actives, chacune avec **Nouveau**, **Renommer** et **Supprimer** ; en dessous, pour chaque projet, la configuration et la plateforme qu’il compile dans la configuration de solution active, et les cases **Générer** et **Déployer**. Chaque changement est écrit aussitôt dans le `.sln` ou le `.slnx`.',
+          text: 'Le sélecteur de configuration de la barre de titre (`Debug|Any CPU`, à gauche du projet de démarrage) se termine par **Gestionnaire de configurations…** (aussi dans la palette) : en haut, la configuration et la plateforme de solution actives, chacune avec **Nouveau**, **Renommer** et **Supprimer** ; en dessous, pour chaque projet, la configuration et la plateforme qu’il compile dans la configuration de solution active, et les cases **Générer** et **Déployer**. Chaque changement est écrit aussitôt dans le `.sln` ou le `.slnx`.',
         },
         {
           type: 'list',
@@ -389,6 +389,15 @@ export const fr: HelpContent = {
             'Choisir la version, puis cocher les projets : la compatibilité avec leurs frameworks s’affiche.',
             'Installer, mettre à jour ou désinstaller : les projets sont modifiés, puis les paquets restaurés dans le panneau **Sortie**.',
           ],
+        },
+        { type: 'h', text: 'Dépendances et ordre de génération' },
+        {
+          type: 'p',
+          text: '**Dépendances et ordre de génération des projets…** (menu de la solution ou d’un projet dans l’explorateur, palette), comme dans Visual Studio : pour un projet, les projets générés avant lui. Ses références de projet sont cochées et fixes ; les autres cases sont des dépendances écrites dans la solution (`ProjectDependencies` d’un `.sln`, `BuildDependency` d’un `.slnx`), que MSBuild respecte. Une case qui créerait une dépendance circulaire est désactivée ; l’onglet **Ordre de génération** montre l’ordre qui en résulte.',
+        },
+        {
+          type: 'p',
+          text: 'Après **Générer** ou **Régénérer la solution**, démarrer un projet (Déboguer, Exécuter) ne le génère pas une nouvelle fois quand rien n’a changé. Un programme **.NET Framework** démarre sans débogueur (netcoredbg ne débogue que .NET) : sa sortie va dans le panneau Sortie, sans fenêtre de console.',
         },
         { type: 'h', text: 'Formats de projet' },
         {

@@ -139,4 +139,31 @@ public class SolutionEditTests
     [InlineData("/", "/")]
     public void Normalises_folder_paths(string path, string expected) =>
         Assert.Equal(expected, SolutionEditor.FolderPath(path));
+
+    [Theory]
+    [InlineData("Contoso.sln")]
+    [InlineData("Contoso.slnx")]
+    public async Task Sets_the_project_dependencies_of_the_build_order(string solution)
+    {
+        using var workspace = Fixture.Create();
+        const string app = "src/Contoso.App/Contoso.App.csproj";
+        const string core = "src/Contoso.Core/Contoso.Core.csproj";
+        var result = await EditAsync(
+            workspace,
+            solution,
+            new SolutionOperation("setDependencies", Project: app, Dependencies: [core]));
+        Assert.Equal([core], Assert.Single(result.Projects, p => p.Path == app).Dependencies);
+        // Written in the file: loaded again as it is.
+        var loaded = await SolutionLoader.LoadAsync(Path.Combine(workspace.Root, solution), default);
+        Assert.Equal([core], Assert.Single(loaded.Projects, p => p.Path == app).Dependencies);
+        var text = await File.ReadAllTextAsync(Path.Combine(workspace.Root, solution));
+        Assert.Contains(solution.EndsWith(".slnx", StringComparison.Ordinal) ? "BuildDependency" : "ProjectDependencies", text, StringComparison.Ordinal);
+
+        result = await EditAsync(workspace, solution, new SolutionOperation("setDependencies", Project: app, Dependencies: []));
+        Assert.Empty(Assert.Single(result.Projects, p => p.Path == app).Dependencies!);
+        await Assert.ThrowsAsync<RpcException>(() => EditAsync(
+            workspace,
+            solution,
+            new SolutionOperation("setDependencies", Project: app, Dependencies: [app])));
+    }
 }

@@ -1,6 +1,26 @@
 import type { Messages } from '../../index';
 
 export const dotnet: Messages['dotnet'] = {
+  /** Project Dependencies and Build Order of a solution (as Visual Studio's dialog). */
+  dependencies: {
+    title: 'Zavisnosti projekata',
+    command: 'Zavisnosti i redosled izgradnje projekata…',
+    tab: 'Zavisnosti',
+    orderTab: 'Redosled izgradnje',
+    project: 'Projekat',
+    dependsOn: '{name} se gradi posle:',
+    reference: 'referenca na projekat',
+    cycle: 'napravila bi kružnu zavisnost',
+    orderHint:
+      'Redosled kojim se grade projekti rešenja: reference na projekte i zavisnosti postavljene ovde.',
+    cycleFound: 'Kružna zavisnost, ovi projekti ne mogu da se poređaju: {names}',
+    saved: {
+      one: 'Zavisnosti su sačuvane u rešenju ({count} projekat).',
+      few: 'Zavisnosti su sačuvane u rešenju ({count} projekta).',
+      other: 'Zavisnosti su sačuvane u rešenju ({count} projekata).',
+    },
+    failed: 'Zavisnosti projekata nisu mogle da se pročitaju ili sačuvaju',
+  },
   configurations: {
     title: 'Upravljač konfiguracijama',
     command: 'Upravljač konfiguracijama…',

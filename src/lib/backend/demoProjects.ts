@@ -18,6 +18,7 @@ import type {
   PropertyValue,
   SolutionNode,
   SolutionOperation,
+  SolutionProjectInfo,
   Workspace,
 } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
@@ -796,12 +797,40 @@ export function demoSolution(solutionPath: string): Workspace {
   return workspace;
 }
 
+/** Project Dependencies set in the demo solutions, by solution then project. */
+const DEPENDENCIES = new Map<string, Map<string, string[]>>();
+
+/** `solution/load` of a demo solution: its projects, with the dependencies set in it. */
+export async function demoSolutionProjects(solutionPath: string): Promise<SolutionProjectInfo[]> {
+  await sleep(120);
+  const workspace = demoSolution(solutionPath);
+  const set = DEPENDENCIES.get(solutionPath);
+  const out: SolutionProjectInfo[] = [];
+  const visit = (nodes: SolutionNode[]) => {
+    for (const node of nodes)
+      if (node.type === 'folder') visit(node.children);
+      else if (node.type === 'project' && node.kind !== 'web-site')
+        out.push({ path: node.path, name: node.name, dependencies: set?.get(node.path) ?? [] });
+  };
+  visit(workspace.solution.nodes);
+  return out;
+}
+
 export async function demoEditSolution(solutionPath: string, operations: SolutionOperation[]) {
   await sleep(200);
   const workspace = demoSolution(solutionPath);
   // All or nothing, as the host (it writes once at the end).
   const nodes = structuredClone(workspace.solution.nodes);
-  for (const operation of operations) apply(nodes, operation);
+  for (const operation of operations) {
+    if (operation.op !== 'setDependencies') continue;
+    if (operation.dependencies.includes(operation.project))
+      throw invalid('a project cannot depend on itself');
+    const set = DEPENDENCIES.get(solutionPath) ?? new Map<string, string[]>();
+    DEPENDENCIES.set(solutionPath, set);
+    set.set(operation.project, [...operation.dependencies]);
+  }
+  for (const operation of operations)
+    if (operation.op !== 'setDependencies') apply(nodes, operation);
   workspace.solution.nodes = nodes;
   demoFilesChanged(workspace.root, [workspace.path.slice(workspace.root.length + 1)]);
 }

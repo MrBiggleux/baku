@@ -136,6 +136,28 @@ internal static class SolutionEditor
                 folder.RemoveFile(existing);
                 break;
             }
+            case "setDependencies":
+            {
+                // Visual Studio's "Project Dependencies": the projects built before this one.
+                var project = Project(model, directory, operation.Project);
+                var wanted = (operation.Dependencies ?? [])
+                    .Select(d => Project(model, directory, d))
+                    .Distinct()
+                    .ToList();
+                if (wanted.Contains(project))
+                    throw new RpcException(RpcErrorCodes.InvalidParams, "a project cannot depend on itself");
+                foreach (var existing in (project.Dependencies ?? []).ToList())
+                {
+                    if (!wanted.Contains(existing))
+                        project.RemoveDependency(existing);
+                }
+                foreach (var dependency in wanted)
+                {
+                    if (project.Dependencies?.Contains(dependency) != true)
+                        project.AddDependency(dependency);
+                }
+                break;
+            }
             default:
                 throw new RpcException(RpcErrorCodes.InvalidParams, $"unknown operation: {operation.Op}");
         }

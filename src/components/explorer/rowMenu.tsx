@@ -4,6 +4,7 @@
 // explorer (issue #66) in emptyMenu.tsx.
 import {
   Brush,
+  ListOrdered,
   ClipboardPaste,
   FileInput,
   FileMinus,
@@ -310,6 +311,11 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         editable(tabId) && addEntries(tabId, t, ''),
         ...nugetMenuItems(tabId, row, t),
         ...retargetMenuItem(tabId, t),
+        editable(tabId) && {
+          label: t('dotnet.dependencies.command'),
+          icon: <ListOrdered size={ICON} />,
+          onClick: () => useProjectDialogs.getState().openDependencies(tabId),
+        },
         // Diagrams (issue #54).
         ...diagramMenuItems(tabId, row, t),
         kind === 'sln' && {
@@ -432,6 +438,13 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             ]
           : []),
         ...diagramMenuItems(tabId, row, t),
+        editable(tabId) &&
+          row.projectKind &&
+          isEvaluable(row.projectKind) && {
+            label: t('dotnet.dependencies.command'),
+            icon: <ListOrdered size={ICON} />,
+            onClick: () => useProjectDialogs.getState().openDependencies(tabId, path),
+          },
         row.projectKind &&
           isEvaluable(row.projectKind) && {
             label: t('explorer.menu.properties'),

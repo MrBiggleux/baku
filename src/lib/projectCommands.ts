@@ -3,6 +3,7 @@
 import {
   FileInput,
   FolderPlus,
+  ListOrdered,
   PackagePlus,
   Repeat,
   Settings2,
@@ -66,6 +67,14 @@ export function registerProjectCommands(): () => void {
       icon: icon(SlidersHorizontal),
       enabled: () => !!solutionTab(),
       run: () => dialogs().openConfigurations(solutionTab()!),
+    },
+    {
+      id: 'solution.dependencies',
+      label: (t) => t('dotnet.dependencies.command'),
+      group,
+      icon: icon(ListOrdered),
+      enabled: () => !!solutionTab(),
+      run: () => dialogs().openDependencies(solutionTab()!),
     },
     {
       id: 'solution.newProject',

@@ -346,7 +346,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Configuration Manager' },
         {
           type: 'p',
-          text: 'The configuration picker of the status bar (`Debug|Any CPU`) ends with **Configuration Manager…** (also in the palette): at the top, the active solution configuration and platform, each with **New**, **Rename** and **Remove**; below, for each project, the configuration and platform it builds in the active solution configuration, and the **Build** and **Deploy** boxes. Each change is written at once to the `.sln` or `.slnx`.',
+          text: 'The configuration picker of the title bar (`Debug|Any CPU`, left of the startup project) ends with **Configuration Manager…** (also in the palette): at the top, the active solution configuration and platform, each with **New**, **Rename** and **Remove**; below, for each project, the configuration and platform it builds in the active solution configuration, and the **Build** and **Deploy** boxes. Each change is written at once to the `.sln` or `.slnx`.',
         },
         {
           type: 'list',
@@ -387,6 +387,15 @@ export const en: HelpContent = {
             'Choose the version, then tick the projects: the compatibility with their frameworks shows.',
             'Install, update or uninstall: the projects are changed, then the packages restored in the **Output** panel.',
           ],
+        },
+        { type: 'h', text: 'Dependencies and build order' },
+        {
+          type: 'p',
+          text: '**Project dependencies and build order…** (menu of the solution or of a project in the explorer, palette), as in Visual Studio: for a project, the projects built before it. Its project references are checked and fixed; the other boxes are dependencies written in the solution (`ProjectDependencies` of a `.sln`, `BuildDependency` of a `.slnx`), which MSBuild follows. A box that would make a circular dependency is disabled; the **Build order** tab shows the resulting order.',
+        },
+        {
+          type: 'p',
+          text: 'After **Build** or **Rebuild solution**, starting a project (Debug, Run) does not build it again when nothing changed. A **.NET Framework** program starts without debugger (netcoredbg only debugs .NET): its output goes to the Output panel, without a console window.',
         },
         { type: 'h', text: 'Project formats' },
         {

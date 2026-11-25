@@ -15,6 +15,7 @@ import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import {
   demoEditSolution,
+  demoSolutionProjects,
   demoMigrateSolution,
   demoNewProject,
   demoProjectProperties,
@@ -358,6 +359,7 @@ export const demoBackend: Backend = {
   setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
     demoSetProjectProperties(solutionPath, projectPath, edit),
   editSolution: (_tabId, solutionPath, operations) => demoEditSolution(solutionPath, operations),
+  solutionProjects: (_tabId, solutionPath) => demoSolutionProjects(solutionPath),
   // No .NET in the demo: the editor's own parser is the only check.
   checkRegexes: async (_tabId, _solutionPath, patterns) => patterns.map(() => ({ ok: true })),
   createKey: async (_tabId, solutionPath, projectPath, name) => {

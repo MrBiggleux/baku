@@ -363,6 +363,25 @@ pub async fn dotnet_set_project_properties(
     .map_err(internal)?
 }
 
+/// The solution model of a tab (`solution/load`): its projects with the dependencies the
+/// solution sets (Project Dependencies, build order).
+#[tauri::command]
+pub async fn dotnet_solution_load(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+) -> Result<LoadedSolution, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        host_for(&app, &tab_id, &root)?.load_solution(&solution)
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// Applies operations to the solution of a tab (issue #34: projects, folders, items).
 #[tauri::command]
 pub async fn dotnet_solution_edit(

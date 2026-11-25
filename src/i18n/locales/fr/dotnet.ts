@@ -1,5 +1,24 @@
 /** .NET projects and solutions: properties window (issue #33), solution editing (issue #34). */
 export const dotnet = {
+  /** Project Dependencies and Build Order of a solution (as Visual Studio's dialog). */
+  dependencies: {
+    title: 'Dépendances des projets',
+    command: 'Dépendances et ordre de génération des projets…',
+    tab: 'Dépendances',
+    orderTab: 'Ordre de génération',
+    project: 'Projet',
+    dependsOn: '{name} est généré après :',
+    reference: 'référence de projet',
+    cycle: 'créerait une dépendance circulaire',
+    orderHint:
+      'Ordre dans lequel les projets de la solution sont générés : références de projet et dépendances définies ici.',
+    cycleFound: 'Dépendance circulaire, ces projets ne peuvent pas être ordonnés : {names}',
+    saved: {
+      one: 'Dépendances enregistrées dans la solution ({count} projet).',
+      other: 'Dépendances enregistrées dans la solution ({count} projets).',
+    },
+    failed: 'Les dépendances des projets n’ont pas pu être lues ou enregistrées',
+  },
   configurations: {
     title: 'Gestionnaire de configurations',
     command: 'Gestionnaire de configurations…',

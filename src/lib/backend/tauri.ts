@@ -63,6 +63,7 @@ import type {
   DiagProcess,
   DiagUnsupported,
   SolutionConfigurations,
+  SolutionProjectInfo,
   RequestsRead,
   CounterRead,
   CpuStatus,
@@ -246,6 +247,11 @@ export const tauriBackend: Backend = {
   editSolution: async (tabId, solutionPath, operations) => {
     await invoke('dotnet_solution_edit', { tabId, solutionPath, operations });
   },
+  solutionProjects: (tabId, solutionPath) =>
+    invoke<{ projects: SolutionProjectInfo[] }>('dotnet_solution_load', {
+      tabId,
+      solutionPath,
+    }).then((solution) => solution.projects),
   checkRegexes: (tabId, solutionPath, patterns) =>
     invoke<RegexCheckResult[]>('dotnet_check_regexes', { tabId, solutionPath, patterns }),
   createKey: (tabId, solutionPath, projectPath, name) =>

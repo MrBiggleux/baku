@@ -15,27 +15,33 @@ export type SolutionDialog =
   | { kind: 'newFolder'; tabId: string; folder: string }
   | { kind: 'renameFolder'; tabId: string; folder: string };
 
+/** No window open. */
+const NONE = { properties: null, solution: null, configurations: null, dependencies: null };
+
 export const useProjectDialogs = create<{
   properties: PropertiesTarget | null;
   solution: SolutionDialog | null;
   /** The configuration manager of a tab's solution. */
   configurations: { tabId: string } | null;
+  /** Project Dependencies and Build Order of a tab's solution (a project chosen first). */
+  dependencies: { tabId: string; project?: string } | null;
   /** Opened once: the chunk is loaded and stays mounted (closing animation). */
   loaded: boolean;
   openProperties(target: PropertiesTarget): void;
   openSolution(dialog: SolutionDialog): void;
   openConfigurations(tabId: string): void;
+  openDependencies(tabId: string, project?: string): void;
   close(): void;
 }>()((set) => ({
   properties: null,
   solution: null,
   configurations: null,
+  dependencies: null,
   loaded: false,
-  openProperties: (properties) =>
-    set({ properties, solution: null, configurations: null, loaded: true }),
-  openSolution: (solution) =>
-    set({ solution, properties: null, configurations: null, loaded: true }),
-  openConfigurations: (tabId) =>
-    set({ configurations: { tabId }, properties: null, solution: null, loaded: true }),
-  close: () => set({ properties: null, solution: null, configurations: null }),
+  openProperties: (properties) => set({ ...NONE, properties, loaded: true }),
+  openSolution: (solution) => set({ ...NONE, solution, loaded: true }),
+  openConfigurations: (tabId) => set({ ...NONE, configurations: { tabId }, loaded: true }),
+  openDependencies: (tabId, project) =>
+    set({ ...NONE, dependencies: { tabId, ...(project ? { project } : {}) }, loaded: true }),
+  close: () => set(NONE),
 }));

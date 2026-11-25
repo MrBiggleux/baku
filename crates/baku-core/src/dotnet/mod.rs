@@ -202,4 +202,8 @@ pub struct LoadedProject {
     pub type_id: Option<String>,
     #[serde(default)]
     pub parent: Option<String>,
+    /// Projects it is built after, set in the solution (Visual Studio's "Project Dependencies"),
+    /// relative to the solution directory; project references are not listed.
+    #[serde(default)]
+    pub dependencies: Vec<String>,
 }

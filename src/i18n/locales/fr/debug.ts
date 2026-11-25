@@ -281,6 +281,12 @@ export const debug = {
       unknownMember: '« {name} » démarre une configuration qui n’existe pas : {member}.',
     },
   },
+  /** Debugging a .NET Framework program: run without debugger. */
+  netfx: {
+    title: '{name} est lancé sans débogueur',
+    detail:
+      'C’est un programme .NET Framework : netcoredbg ne débogue que .NET (CoreCLR). Baku le lance comme Ctrl+F5, sa sortie dans le panneau Sortie.',
+  },
   startupKinds: {
     web: 'Web',
     worker: 'Worker',

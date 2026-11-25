@@ -7,7 +7,7 @@ import { isEngineError, t } from '../i18n';
 import { backend } from '../lib/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
 import { joinPath } from '../lib/tasks';
-import { buildConfiguration, programOf } from '../lib/debug/launch';
+import { buildConfiguration, programOf, startupProjects } from '../lib/debug/launch';
 import type { BuildAction, BuildOptions, ExitInfo, Workspace } from '../lib/types';
 import { compileCheckFor, localizeNote } from './compileCheck';
 import { useDotnet } from './dotnet';
@@ -248,6 +248,25 @@ export const useBuild = create<BuildState>()((set, get) => {
       const key = project ? stampKey(tabId, project, configuration, options?.framework) : '';
       if (key) stamps.delete(key);
       const before = await stampOf(inputs, false);
+      // A build of the solution builds the startup projects too: their stamps are recorded with
+      // it, so that starting one afterwards does not build again.
+      const covered =
+        !project && action !== 'clean'
+          ? await Promise.all(
+              startupProjects(workspace, useDotnet.getState().tabs[tabId]?.projects)
+                .filter((p) => p.kind !== 'web-site')
+                .map(async (p) => {
+                  const projectInputs = inputsOf(tabId, workspace, p.path, configuration);
+                  const stamp = stampKey(tabId, p.path, configuration);
+                  stamps.delete(stamp);
+                  return {
+                    key: stamp,
+                    inputs: projectInputs,
+                    before: await stampOf(projectInputs, false),
+                  };
+                }),
+            )
+          : [];
       // .NET Framework projects: the compile check (issue #37, said in the label) or Visual
       // Studio's MSBuild (issue #69, which needs no .NET SDK).
       const check = await compileCheckFor(tabId, target, workspace.path);
@@ -278,6 +297,12 @@ export const useBuild = create<BuildState>()((set, get) => {
           void stampOf(inputs, true).then((after) => {
             if (after === before) stamps.set(key, after);
           });
+        if (exit && !exit.killed && exit.code === 0)
+          for (const entry of covered)
+            if (entry.before)
+              void stampOf(entry.inputs, true).then((after) => {
+                if (after && after === entry.before) stamps.set(entry.key, after);
+              });
         // As in Visual Studio: the Error List comes forward when the build has errors.
         if (exit && !exit.killed && errors) useLayout.getState().show('errors');
         // Notification centre (issue #68): the end of the build, a toast when it failed.

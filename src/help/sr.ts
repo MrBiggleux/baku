@@ -345,7 +345,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Upravljač konfiguracijama' },
         {
           type: 'p',
-          text: 'Birač konfiguracije u statusnoj traci (`Debug|Any CPU`) završava se stavkom **Upravljač konfiguracijama…** (i u paleti): gore, aktivna konfiguracija i platforma rešenja, svaka sa **Novo**, **Preimenuj** i **Ukloni**; ispod, za svaki projekat, konfiguracija i platforma koju gradi u aktivnoj konfiguraciji rešenja, i polja **Izgradi** i **Postavi**. Svaka izmena se odmah upisuje u `.sln` ili `.slnx`.',
+          text: 'Birač konfiguracije u naslovnoj traci (`Debug|Any CPU`, levo od početnog projekta) završava se stavkom **Upravljač konfiguracijama…** (i u paleti): gore, aktivna konfiguracija i platforma rešenja, svaka sa **Novo**, **Preimenuj** i **Ukloni**; ispod, za svaki projekat, konfiguracija i platforma koju gradi u aktivnoj konfiguraciji rešenja, i polja **Izgradi** i **Postavi**. Svaka izmena se odmah upisuje u `.sln` ili `.slnx`.',
         },
         {
           type: 'list',
@@ -386,6 +386,15 @@ export const sr: HelpContent = {
             'Izaberite verziju, pa označite projekte: prikazuje se kompatibilnost sa njihovim frejmvorcima.',
             'Instalirajte, ažurirajte ili deinstalirajte: projekti se menjaju, a paketi se vraćaju u panelu **Izlaz**.',
           ],
+        },
+        { type: 'h', text: 'Zavisnosti i redosled izgradnje' },
+        {
+          type: 'p',
+          text: '**Zavisnosti i redosled izgradnje projekata…** (meni rešenja ili projekta u istraživaču, paleta), kao u Visual Studiju: za projekat, projekti koji se grade pre njega. Njegove reference na projekte su označene i fiksne; ostala polja su zavisnosti upisane u rešenje (`ProjectDependencies` u `.sln`, `BuildDependency` u `.slnx`), koje MSBuild poštuje. Polje koje bi napravilo kružnu zavisnost je onemogućeno; kartica **Redosled izgradnje** prikazuje dobijeni redosled.',
+        },
+        {
+          type: 'p',
+          text: 'Posle **Izgradi** ili **Ponovo izgradi rešenje**, pokretanje projekta (Debaguj, Pokreni) ga ne gradi ponovo kada se ništa nije promenilo. **.NET Framework** program se pokreće bez debagera (netcoredbg debaguje samo .NET): njegov izlaz ide u panel Izlaz, bez prozora konzole.',
         },
         { type: 'h', text: 'Formati projekata' },
         {

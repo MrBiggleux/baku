@@ -230,6 +230,7 @@ pub fn run() {
             // Properties window (issue #33) and solution editing (issue #34).
             dotnet_host::dotnet_project_properties,
             dotnet_host::dotnet_set_project_properties,
+            dotnet_host::dotnet_solution_load,
             dotnet_host::dotnet_solution_edit,
             dotnet_host::dotnet_solution_configurations,
             dotnet_host::dotnet_create_key,

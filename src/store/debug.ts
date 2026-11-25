@@ -63,6 +63,7 @@ import {
   buildConfiguration,
   folderOf,
   frameworkOf,
+  isNetFramework,
   launchConfig,
   onWindows,
   profileOf,
@@ -1037,6 +1038,15 @@ export const useDebug = create<DebugState>()(
         const blocker = startupBlocker(project, onWindows());
         if (blocker) {
           notify.info(t('debug.blocked', { name: project.name }), t(`debug.blockers.${blocker}`));
+          return;
+        }
+        // A .NET Framework program: netcoredbg would start it in a console of its own and
+        // fail (it debugs the CoreCLR only). It runs without debugger, its output in Baku.
+        const startEvaluation = useDotnet.getState().tabs[tabId]?.projects[project.path];
+        if (isNetFramework(startEvaluation, frameworkOf(startEvaluation, choice.framework))) {
+          notify.info(t('debug.netfx.title', { name: project.name }), t('debug.netfx.detail'));
+          const { useRun } = await import('./run');
+          await useRun.getState().run(tabId);
           return;
         }
         const id = newId(tabId);

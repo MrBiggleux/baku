@@ -42,7 +42,8 @@ internal static class SolutionLoader
                 Normalize(p.FilePath),
                 p.ActualDisplayName,
                 p.TypeId == Guid.Empty ? null : p.TypeId.ToString("D"),
-                p.Parent?.Path))
+                p.Parent?.Path,
+                (p.Dependencies ?? []).Select(d => Normalize(d.FilePath)).ToList()))
             .ToList();
         var buildTypes = model.BuildTypes.ToList();
         var platforms = model.Platforms.ToList();

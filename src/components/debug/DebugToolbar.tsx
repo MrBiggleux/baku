@@ -6,6 +6,7 @@
 // step over / into / out (on the focused session), restart and stop (all of them).
 // Issue #73: the framework of a multi-targeted startup project, "Build" (a split button), "Run
 // without debugging" and "Just My Code" (RunBuildButtons.tsx).
+import { ConfigurationSelect } from '../build/ConfigurationSelect';
 import {
   ArrowDownToDot,
   ArrowUpFromDot,
@@ -264,6 +265,7 @@ export function DebugToolbar() {
       });
     return (
       <div className="debug-toolbar" role="toolbar" aria-label={t('debug.toolbar')}>
+        <ConfigurationSelect tabId={tab.id} workspace={workspace} />
         {(startup || entries > 0) && (
           <Select
             className="debug-startup"

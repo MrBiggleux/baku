@@ -285,6 +285,12 @@ export const debug: Messages['debug'] = {
       unknownMember: '„{name}” pokreće konfiguraciju koja ne postoji: {member}.',
     },
   },
+  /** Debugging a .NET Framework program: run without debugger. */
+  netfx: {
+    title: '{name} se pokreće bez debagera',
+    detail:
+      'To je .NET Framework program: netcoredbg debaguje samo .NET (CoreCLR). Baku ga pokreće kao Ctrl+F5, a njegov izlaz je u panelu Izlaz.',
+  },
   startupKinds: {
     web: 'Veb',
     worker: 'Worker',

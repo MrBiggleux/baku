@@ -619,3 +619,76 @@ button.origin-badge:hover {
   justify-content: center;
   margin-top: 10px;
 }
+
+/* Project Dependencies and Build Order (ProjectDependenciesDialog.tsx). */
+.project-dependencies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.project-dependencies > p {
+  margin: 0;
+}
+.project-dependencies-field {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.project-dependencies-list,
+.project-build-order {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.project-dependencies-list {
+  padding: 4px 0;
+  list-style: none;
+}
+.project-dependencies-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.project-dependencies-list li:hover {
+  background: var(--bg-hover);
+}
+.project-dependencies-list li.locked label {
+  cursor: default;
+}
+.project-dependencies-list .faint {
+  margin-left: auto;
+  font-size: 12px;
+}
+.project-build-order {
+  padding: 6px 10px 6px 36px;
+}
+.project-build-order li {
+  overflow: hidden;
+  padding: 3px 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: project-order-in 200ms ease-out both;
+}
+@keyframes project-order-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+[data-motion='off'] .project-build-order li {
+  animation: none;
+}
+.project-build-order .faint {
+  margin-left: 10px;
+  font-size: 12px;
+}
+.project-dependencies-name {
+  font-weight: 500;
+}

@@ -50,6 +50,7 @@ import type {
   ProjectProperties,
   ProjectTemplate,
   SolutionOperation,
+  SolutionProjectInfo,
   FileEntry,
   FindFilesResult,
   FsEvent,
@@ -375,6 +376,8 @@ export interface Backend {
    * kept; never deletes a file. Reopen the workspace afterwards.
    */
   editSolution(tabId: string, solutionPath: string, operations: SolutionOperation[]): Promise<void>;
+  /** The projects of a solution with the dependencies it sets (Project Dependencies). */
+  solutionProjects(tabId: string, solutionPath: string): Promise<SolutionProjectInfo[]>;
   /** Project templates of `dotnet new` (listed once). */
   /**
    * Checks regular expressions with .NET itself (the C# editor's reference for what

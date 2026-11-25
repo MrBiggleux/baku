@@ -496,7 +496,21 @@ export type SolutionOperation =
   | { op: 'move'; project: string; to?: string }
   | { op: 'move'; folder: string; to?: string }
   | { op: 'addFile'; folder: string; file: string }
-  | { op: 'removeFile'; folder: string; file: string };
+  | { op: 'removeFile'; folder: string; file: string }
+  /** Visual Studio's "Project Dependencies": every project `project` is built after. */
+  | { op: 'setDependencies'; project: string; dependencies: string[] };
+
+/** A project of a solution as the workspace host reads it (`solution/load`). */
+export interface SolutionProjectInfo {
+  /** Relative to the solution directory, `/` separators. */
+  path: string;
+  name: string;
+  /**
+   * Projects it is built after, set in the solution (`ProjectDependencies`, `BuildDependency`);
+   * its project references are not listed.
+   */
+  dependencies: string[];
+}
 
 /** A project template of `dotnet new` (`dotnet new list --type project`). */
 export interface ProjectTemplate {

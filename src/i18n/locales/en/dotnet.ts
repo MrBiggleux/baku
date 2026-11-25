@@ -1,6 +1,25 @@
 import type { Messages } from '../../index';
 
 export const dotnet: Messages['dotnet'] = {
+  /** Project Dependencies and Build Order of a solution (as Visual Studio's dialog). */
+  dependencies: {
+    title: 'Project dependencies',
+    command: 'Project dependencies and build order…',
+    tab: 'Dependencies',
+    orderTab: 'Build order',
+    project: 'Project',
+    dependsOn: '{name} is built after:',
+    reference: 'project reference',
+    cycle: 'would make a circular dependency',
+    orderHint:
+      'Order in which the solution’s projects are built: project references and the dependencies set here.',
+    cycleFound: 'Circular dependency, these projects cannot be ordered: {names}',
+    saved: {
+      one: 'Dependencies saved in the solution ({count} project).',
+      other: 'Dependencies saved in the solution ({count} projects).',
+    },
+    failed: 'The project dependencies could not be read or saved',
+  },
   configurations: {
     title: 'Configuration Manager',
     command: 'Configuration Manager…',
