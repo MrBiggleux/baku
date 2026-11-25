@@ -9,8 +9,13 @@ import type {
   PropertyValue,
   SolutionNode,
 } from './types';
+import { isEvaluable } from './explorerTree';
 
-export type PropertySection = 'application' | 'build' | 'package' | 'references';
+export type PropertySection =
+  'application' | 'build' | 'package' | 'signing' | 'debug' | 'web' | 'references';
+
+/** Sections of property fields (Debug edits `launchSettings.json`, lib/launchSettings.ts). */
+export type FieldSection = Exclude<PropertySection, 'references' | 'debug'>;
 
 /**
  * How a field is edited: free text, a list of choices, a switch (`true` / `false`, or
@@ -28,14 +33,44 @@ export interface PropertyField {
   switch?: readonly [string, string];
   /** Depends on the build type: edited for all configurations or for one. */
   perConfiguration?: boolean;
+  /** Sub-heading of the section the field is under (`assembly`, `errors`…); none: the first. */
+  group?: string;
 }
 
 export const SECTIONS: readonly PropertySection[] = [
   'application',
   'build',
   'package',
+  'signing',
+  'debug',
+  'web',
   'references',
 ];
+
+/** The web application flavour of legacy ASP.NET projects (`ProjectTypeGuids`). */
+export const WEB_APPLICATION_GUID = '349c5851-65df-11da-9384-00065b846f21';
+
+/** Legacy ASP.NET project (MVC 5, Web Forms): its Web section edits the project file. */
+export const isLegacyWeb = (props: ProjectProperties) =>
+  !props.sdkStyle &&
+  !!props.properties
+    .find((p) => p.name === 'ProjectTypeGuids')
+    ?.value?.toLowerCase()
+    .includes(WEB_APPLICATION_GUID);
+
+/**
+ * Sections of a project: Debug for SDK projects (`launchSettings.json`), Web for ASP.NET Core
+ * (IIS Express of `launchSettings.json`) and legacy web projects (the project file).
+ */
+export function sectionsOf(props: ProjectProperties): PropertySection[] {
+  return SECTIONS.filter((section) =>
+    section === 'debug'
+      ? props.sdkStyle
+      : section === 'web'
+        ? props.sdk === 'Microsoft.NET.Sdk.Web' || isLegacyWeb(props)
+        : true,
+  );
+}
 
 /** Target frameworks offered by the multi-targeting editor. */
 export const FRAMEWORKS = [
@@ -49,16 +84,43 @@ export const FRAMEWORKS = [
   'net462',
 ] as const;
 
-export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, PropertyField[]>> = {
+const SWITCH = ['false', 'true'] as const;
+
+export const FIELDS: Readonly<Record<FieldSection, PropertyField[]>> = {
   application: [
     { name: 'AssemblyName', kind: 'text' },
     { name: 'RootNamespace', kind: 'text' },
     { name: 'OutputType', kind: 'choice', options: ['Library', 'Exe', 'WinExe', 'Module'] },
     { name: 'StartupObject', kind: 'text' },
+    { name: 'ApplicationIcon', kind: 'text' },
+    { name: 'ApplicationManifest', kind: 'text' },
+    { name: 'UseWPF', kind: 'switch', switch: SWITCH },
+    { name: 'UseWindowsForms', kind: 'switch', switch: SWITCH },
+    { name: 'GenerateAssemblyInfo', kind: 'switch', switch: SWITCH, group: 'assembly' },
+    { name: 'AssemblyVersion', kind: 'text', group: 'assembly' },
+    { name: 'FileVersion', kind: 'text', group: 'assembly' },
+    { name: 'InformationalVersion', kind: 'text', group: 'assembly' },
+    { name: 'Company', kind: 'text', group: 'assembly' },
+    { name: 'Product', kind: 'text', group: 'assembly' },
+    { name: 'Copyright', kind: 'text', group: 'assembly' },
+    {
+      name: 'NeutralLanguage',
+      kind: 'suggest',
+      options: ['en', 'en-US', 'fr', 'fr-FR', 'de', 'es', 'it', 'sr-Latn'],
+      group: 'assembly',
+    },
   ],
   build: [
     { name: 'TargetFrameworks', kind: 'frameworks' },
     { name: 'Configurations', kind: 'text' },
+    { name: 'Platforms', kind: 'text' },
+    {
+      name: 'PlatformTarget',
+      kind: 'choice',
+      options: ['', 'AnyCPU', 'x86', 'x64', 'ARM64', 'ARM'],
+      perConfiguration: true,
+    },
+    { name: 'Prefer32Bit', kind: 'switch', switch: SWITCH, perConfiguration: true },
     {
       name: 'Nullable',
       kind: 'choice',
@@ -80,22 +142,73 @@ export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, Pro
         '10.0',
       ],
     },
+    { name: 'AllowUnsafeBlocks', kind: 'switch', switch: SWITCH },
+    { name: 'CheckForOverflowUnderflow', kind: 'switch', switch: SWITCH, perConfiguration: true },
+    { name: 'Optimize', kind: 'switch', switch: SWITCH, perConfiguration: true },
+    { name: 'DefineConstants', kind: 'text', perConfiguration: true },
+    { name: 'Deterministic', kind: 'switch', switch: SWITCH },
+    {
+      name: 'WarningLevel',
+      kind: 'suggest',
+      options: ['0', '1', '2', '3', '4', '5', '9999'],
+      group: 'errors',
+    },
     {
       name: 'TreatWarningsAsErrors',
       kind: 'switch',
-      switch: ['false', 'true'],
+      switch: SWITCH,
       perConfiguration: true,
+      group: 'errors',
     },
-    { name: 'WarningsAsErrors', kind: 'text', perConfiguration: true },
-    { name: 'NoWarn', kind: 'text', perConfiguration: true },
-    { name: 'DefineConstants', kind: 'text', perConfiguration: true },
-    { name: 'Optimize', kind: 'switch', switch: ['false', 'true'], perConfiguration: true },
+    { name: 'WarningsAsErrors', kind: 'text', perConfiguration: true, group: 'errors' },
+    { name: 'NoWarn', kind: 'text', perConfiguration: true, group: 'errors' },
+    { name: 'BaseOutputPath', kind: 'text', group: 'output' },
+    { name: 'OutputPath', kind: 'text', perConfiguration: true, group: 'output' },
+    { name: 'GenerateDocumentationFile', kind: 'switch', switch: SWITCH, group: 'output' },
+    { name: 'DocumentationFile', kind: 'text', group: 'output' },
+    {
+      name: 'DebugType',
+      kind: 'choice',
+      options: ['', 'portable', 'embedded', 'full', 'pdbonly', 'none'],
+      perConfiguration: true,
+      group: 'output',
+    },
+    {
+      name: 'DebugSymbols',
+      kind: 'switch',
+      switch: SWITCH,
+      perConfiguration: true,
+      group: 'output',
+    },
+    { name: 'EnableNETAnalyzers', kind: 'switch', switch: SWITCH, group: 'analysis' },
+    {
+      name: 'AnalysisLevel',
+      kind: 'suggest',
+      options: [
+        'latest',
+        'latest-recommended',
+        'latest-all',
+        'latest-minimum',
+        'preview',
+        '10.0',
+        '9.0',
+        '8.0',
+      ],
+      group: 'analysis',
+    },
+    { name: 'EnforceCodeStyleInBuild', kind: 'switch', switch: SWITCH, group: 'analysis' },
   ],
   package: [
     { name: 'PackageId', kind: 'text' },
     { name: 'Version', kind: 'text' },
+    { name: 'Title', kind: 'text' },
     { name: 'Authors', kind: 'text' },
     { name: 'Description', kind: 'multiline' },
+    { name: 'PackageTags', kind: 'text' },
+    { name: 'PackageProjectUrl', kind: 'text' },
+    { name: 'PackageIcon', kind: 'text' },
+    { name: 'PackageReadmeFile', kind: 'text' },
+    { name: 'PackageReleaseNotes', kind: 'multiline' },
     {
       name: 'PackageLicenseExpression',
       kind: 'suggest',
@@ -107,9 +220,47 @@ export const FIELDS: Readonly<Record<Exclude<PropertySection, 'references'>, Pro
         'LGPL-3.0-or-later',
         'MPL-2.0',
       ],
+      group: 'license',
     },
-    { name: 'RepositoryUrl', kind: 'text' },
-    { name: 'GeneratePackageOnBuild', kind: 'switch', switch: ['false', 'true'] },
+    { name: 'PackageLicenseFile', kind: 'text', group: 'license' },
+    { name: 'PackageRequireLicenseAcceptance', kind: 'switch', switch: SWITCH, group: 'license' },
+    { name: 'RepositoryUrl', kind: 'text', group: 'repository' },
+    { name: 'RepositoryType', kind: 'suggest', options: ['git'], group: 'repository' },
+    { name: 'GeneratePackageOnBuild', kind: 'switch', switch: SWITCH, group: 'build' },
+    { name: 'IncludeSymbols', kind: 'switch', switch: SWITCH, group: 'build' },
+    {
+      name: 'SymbolPackageFormat',
+      kind: 'choice',
+      options: ['', 'snupkg', 'symbols.nupkg'],
+      group: 'build',
+    },
+  ],
+  signing: [
+    { name: 'SignAssembly', kind: 'switch', switch: SWITCH },
+    { name: 'AssemblyOriginatorKeyFile', kind: 'text' },
+    { name: 'DelaySign', kind: 'switch', switch: SWITCH },
+    { name: 'PublicSign', kind: 'switch', switch: SWITCH },
+  ],
+  // Legacy web projects: IISUrl and the server settings are in ProjectExtensions (the host's
+  // WebProjectSettings.cs), the others are properties.
+  web: [
+    { name: 'IISUrl', kind: 'text' },
+    { name: 'UseIISExpress', kind: 'switch', switch: SWITCH },
+    { name: 'UseIIS', kind: 'switch', switch: SWITCH },
+    { name: 'IISExpressSSLPort', kind: 'text' },
+    { name: 'Use64BitIISExpress', kind: 'switch', switch: SWITCH },
+    {
+      name: 'IISExpressAnonymousAuthentication',
+      kind: 'choice',
+      options: ['', 'enabled', 'disabled'],
+      group: 'authentication',
+    },
+    {
+      name: 'IISExpressWindowsAuthentication',
+      kind: 'choice',
+      options: ['', 'enabled', 'disabled'],
+      group: 'authentication',
+    },
   ],
 };
 
@@ -262,7 +413,19 @@ export function propertyChanges(
     const all = props.configurations.map((c) => current[valueKey(name, c)] ?? '');
     if (changed.length === props.configurations.length && all.every((v) => v === all[0]))
       changes.push(change(name, all[0]));
-    else for (const c of changed) changes.push(change(name, current[valueKey(name, c)] ?? '', c));
+    else
+      for (const c of changed) {
+        const value = current[valueKey(name, c)] ?? '';
+        // `Debug|x64` set as `Debug` is: writing `Debug` covers it.
+        const bar = c.indexOf('|');
+        if (
+          bar > 0 &&
+          changed.includes(c.slice(0, bar)) &&
+          current[valueKey(name, c.slice(0, bar))] === value
+        )
+          continue;
+        changes.push(change(name, value, c));
+      }
   }
   return changes;
 }
@@ -291,7 +454,7 @@ export function referenceCandidates(
   const visit = (list: SolutionNode[]) => {
     for (const node of list)
       if (node.type === 'folder') visit(node.children);
-      else if (node.type === 'project' && node.kind !== 'other' && node.path !== projectPath) {
+      else if (node.type === 'project' && isEvaluable(node.kind) && node.path !== projectPath) {
         const relative = relativeTo(dir, node.path);
         if (!references.some((r) => sameReference(r, relative)))
           out.push({ name: node.name, path: node.path, relative });

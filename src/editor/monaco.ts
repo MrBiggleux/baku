@@ -7,8 +7,8 @@ import * as monaco from 'monaco-editor/editor/editor.api.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 
 // Editor features (a subset of `features/register.all`): editing, navigation and find. Left
-// out until a provider exists: inlay hints; Monaco's rename (Baku has its own, rename.ts) and
-// command palette (F1 is the help of Baku).
+// out: Monaco's rename (Baku has its own, rename.ts) and command palette (F1 is the help of
+// Baku).
 import 'monaco-editor/editor/browser/coreCommands.js';
 import 'monaco-editor/features/codeEditor/register.js';
 import 'monaco-editor/features/codicon/register.js';
@@ -27,6 +27,8 @@ import 'monaco-editor/features/gotoLine/register.js';
 import 'monaco-editor/features/quickOutline/register.js';
 import 'monaco-editor/features/hover/register.js';
 import 'monaco-editor/features/indentation/register.js';
+// Parameter names and inferred types from the language servers (lsp.ts).
+import 'monaco-editor/features/inlayHints/register.js';
 import 'monaco-editor/features/lineSelection/register.js';
 import 'monaco-editor/features/linesOperations/register.js';
 import 'monaco-editor/features/links/register.js';
@@ -60,6 +62,8 @@ import 'monaco-editor/editor/contrib/semanticTokens/browser/documentSemanticToke
 import 'monaco-editor/features/codelens/register.js';
 // Light bulb, quick fixes and refactorings, formatting (codeActions.ts, formatting.ts, issue #50).
 import 'monaco-editor/features/codeAction/register.js';
+// Colour swatches and Monaco's picker on CSS, XAML and code colours (devTools.ts).
+import 'monaco-editor/features/colorPicker/register.js';
 import 'monaco-editor/features/format/register.js';
 
 // One worker only, the editor's own (links, Unicode highlighting, diffs later): no language

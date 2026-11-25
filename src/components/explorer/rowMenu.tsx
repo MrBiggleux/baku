@@ -4,6 +4,7 @@
 // explorer (issue #66) in emptyMenu.tsx.
 import {
   Brush,
+  ListOrdered,
   ClipboardPaste,
   FileInput,
   FileMinus,
@@ -31,6 +32,11 @@ import {
   SquareTerminal,
   Trash2,
   Unlink,
+  Package,
+  Palette,
+  Play,
+  FileCode2,
+  Binary,
 } from 'lucide-react';
 import type { Translate } from '../../i18n';
 import { attachFolder, detachFolder } from '../../lib/attachActions';
@@ -47,7 +53,12 @@ import {
   putInClipboard,
   revealEntry,
   revealLabel,
+  isWorkspaceFile,
+  openAsWorkspace,
+  absolutePathOf,
 } from '../../lib/fileActions';
+import { isAssemblyFile, queueAssemblies } from '../../lib/assemblyQueue';
+import { useLayout } from '../../store/layout';
 import { dirOf, isEvaluable, type ExplorerRow } from '../../lib/explorerTree';
 import { markedId } from '../../lib/locations';
 import {
@@ -63,6 +74,7 @@ import { useEditors } from '../../store/editors';
 import { recordNavigation } from '../../store/navigationHistory';
 import { useExplorer } from '../../store/explorer';
 import { useNewFile } from '../../store/newFile';
+import { useNpmPackages } from '../../store/npmPackages';
 import { usePatterns } from '../../store/patterns';
 import { useProjectDialogs } from '../../store/projectDialogs';
 import { nugetMenuItems } from '../nuget/nugetMenu';
@@ -70,6 +82,7 @@ import { referenceMenuItems } from './referenceMenu';
 import { retargetMenuItem } from '../retarget/retargetMenu';
 import { diagramMenuItems } from '../diagrams/diagramMenu';
 import { gitMenuItems } from '../git/gitMenu';
+import { devToolsMenuItems } from '../devtools/devToolsMenu';
 import { useWorkspace } from '../../store/workspace';
 import { isUnloaded, unloadedOf, useProjectLoad } from '../../store/projectLoad';
 
@@ -298,6 +311,11 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         editable(tabId) && addEntries(tabId, t, ''),
         ...nugetMenuItems(tabId, row, t),
         ...retargetMenuItem(tabId, t),
+        editable(tabId) && {
+          label: t('dotnet.dependencies.command'),
+          icon: <ListOrdered size={ICON} />,
+          onClick: () => useProjectDialogs.getState().openDependencies(tabId),
+        },
         // Diagrams (issue #54).
         ...diagramMenuItems(tabId, row, t),
         kind === 'sln' && {
@@ -306,6 +324,12 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
           onClick: () => void migrateSolution(tabId),
         },
         editable(tabId) && '-',
+        // The solution's folder alone: front-end work without the solution's projects.
+        {
+          label: t('explorer.menu.openAsFolder'),
+          icon: <FolderOpen size={ICON} />,
+          onClick: () => openAsWorkspace(tabId, ''),
+        },
         {
           label: t('explorer.menu.openInTerminal'),
           icon: <SquareTerminal size={ICON} />,
@@ -414,6 +438,13 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             ]
           : []),
         ...diagramMenuItems(tabId, row, t),
+        editable(tabId) &&
+          row.projectKind &&
+          isEvaluable(row.projectKind) && {
+            label: t('dotnet.dependencies.command'),
+            icon: <ListOrdered size={ICON} />,
+            onClick: () => useProjectDialogs.getState().openDependencies(tabId, path),
+          },
         row.projectKind &&
           isEvaluable(row.projectKind) && {
             label: t('explorer.menu.properties'),
@@ -444,7 +475,64 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             useEditors.getState().open(tabId, path, { pin: true, focus: true });
           },
         },
+        // An assembly: its types and members in the assembly explorer (ADR 0015).
+        ...(isAssemblyFile(path)
+          ? [
+              {
+                label: t('assemblies.explorerMenu'),
+                icon: <Binary size={ICON} />,
+                onClick: () => {
+                  useLayout.getState().show('assemblies');
+                  queueAssemblies([absolutePathOf(tabId, path)]);
+                },
+              },
+            ]
+          : []),
+        // A solution or a project found in a folder: opened as a workspace of its own.
+        ...(isWorkspaceFile(path)
+          ? [
+              {
+                label: t('explorer.menu.openAsWorkspace'),
+                icon: <FileCode2 size={ICON} />,
+                onClick: () => openAsWorkspace(tabId, path),
+              },
+            ]
+          : []),
         ...diagramMenuItems(tabId, row, t),
+        // npm packages of a package.json, in the window of the NuGet manager.
+        ...(path === 'package.json' || path.endsWith('/package.json')
+          ? [
+              {
+                label: t('npm.menu'),
+                icon: <Package size={ICON} />,
+                onClick: () =>
+                  useNpmPackages.getState().open({ tabId, project: path, view: 'installed' }),
+              },
+            ]
+          : []),
+        // T4 templates: Visual Studio's "Run Custom Tool".
+        ...(/\.tt$/i.test(path)
+          ? [
+              {
+                label: t('t4.runTool'),
+                icon: <Play size={ICON} />,
+                onClick: () => void import('../../store/t4').then((m) => m.transform(tabId, path)),
+              },
+            ]
+          : []),
+        // Sass and Less sheets: compiled by a compilerconfig.json (Web Compiler).
+        ...(/\.(scss|sass|less)$/i.test(path)
+          ? [
+              {
+                label: t('styles.add'),
+                icon: <Palette size={ICON} />,
+                onClick: () =>
+                  void import('../../store/styleCompile').then((m) =>
+                    m.addToCompilation(tabId, path),
+                  ),
+              },
+            ]
+          : []),
         '-',
         ...editing(row, path),
         '-',
@@ -454,6 +542,8 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
           icon: <FolderOpen size={ICON} />,
           onClick: () => openTerminal(tabId, dirOf(path)),
         },
+        '-',
+        ...devToolsMenuItems(tabId, path, t),
         '-',
         ...paths(path),
         ...gitMenuItems(tabId, { kind: 'file', path }, t),

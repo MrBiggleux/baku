@@ -26,7 +26,8 @@
     "prebuild": "node scripts/check-kit.mjs",
     "pretypecheck": "node scripts/check-kit.mjs",
     "tools:bundle": "node scripts/tools-bundle.mjs",
-    "plugins:build": "node scripts/build-plugins.mjs"
+    "plugins:build": "node scripts/build-plugins.mjs",
+    "licenses": "node scripts/third-party.mjs"
   },
   "publication": {
     "application": "baku",

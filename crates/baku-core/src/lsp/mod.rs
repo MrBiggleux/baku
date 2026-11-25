@@ -14,6 +14,7 @@
 //!   next to the TypeScript server (server keys `angular`, `angular@<folder>`);
 //! - `decompiled`: the documents of compiled assemblies Roslyn LS answers (decompiled C#,
 //!   metadata, embedded sources), read-only outside the workspace (issue #78);
+//! - `native`: rust-analyzer (`rust`) and clangd (`cpp`), the machine's (ADR 0021);
 //! - `web`: the HTML, CSS (SCSS, Less) and JSON servers of `vscode-langservers-extracted`
 //!   (server keys `html`, `css`, `json`), with the JSON schemas of `schemas` (SchemaStore).
 //!
@@ -24,6 +25,7 @@
 pub mod angular;
 pub mod decompiled;
 mod manager;
+pub mod native;
 pub mod roslyn;
 pub mod schemas;
 mod server;
@@ -99,6 +101,14 @@ pub enum LspEvent {
         path: String,
         diagnostics: Value,
     },
+    /// Problems of the latest project load (Roslyn LS: `Warning while loading …` in its log),
+    /// sent each time the projects are loaded; empty when they all loaded cleanly.
+    #[serde(rename_all = "camelCase")]
+    LoadProblems {
+        tab_id: String,
+        language: String,
+        problems: Vec<LoadProblem>,
+    },
     /// The server asks to refresh something (`semantic-tokens`).
     #[serde(rename_all = "camelCase")]
     Refresh {
@@ -106,6 +116,17 @@ pub enum LspEvent {
         language: String,
         what: String,
     },
+}
+
+/// A problem met by the server while loading a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadProblem {
+    /// The project file, relative to the workspace root (`/` separators) or absolute outside.
+    pub project: String,
+    /// An error (the project is not loaded) rather than a warning.
+    pub error: bool,
+    pub message: String,
 }
 
 /// Receives the events of every server (the Tauri layer emits them).

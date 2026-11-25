@@ -24,8 +24,9 @@ import {
   useEditors,
   type TextFormatStatus,
 } from '../store/editors';
-import { useSettings, type MinimapSettings } from '../store/settings';
+import { useSettings, type InlayHints, type MinimapSettings } from '../store/settings';
 import { recordJump } from '../store/navigationHistory';
+import { recordVersion } from '../store/localHistory';
 import { setDocumentPort } from '../store/documents';
 import { saveSoon, setViewStatePort, takeViewState } from '../store/editorSession';
 import { languageOverride, useLanguageOverrides } from '../store/languageOverrides';
@@ -49,15 +50,32 @@ import {
 import { ignoreSemanticTokenChanges } from './bracketPairs';
 import { installEditorKeymap } from './keybindings';
 import { renameAt } from './rename';
+// The French texts of the typing aids, loaded with the editor (i18n/editorTexts.ts).
+import '../i18n/editorTexts';
 // Code actions and formatting (issue #50): providers registered with the bridge's.
 import './codeActions';
 // "Show class diagram" and "Show usages diagram" in the editor menu (issue #54).
 import './diagrams';
+// Developer toolbox in the editor: GUID suggestions, colour swatches, context menu.
+import './devTools';
+// Regular expressions in the code: explained, checked, completed, tested.
+import './regex';
+// Configuration keys of appsettings*.json in the C# code: completion, values, definition.
+import './config';
+// Package versions in project files and package.json: updates, advisories, completion.
+import './packages';
+// Typing aids: connection strings, cron expressions, date and number formats, translation
+// keys, and the values (timestamps, JWT, GUID, Base64) explained on hover.
+import './connectionStrings';
+import './cron';
+import './formats';
+import './translations';
+import './values';
 import { applySaveRules, formatBeforeSave } from './formatting';
 // Whitespace, indentation and `.editorconfig` (issue #63).
 import { editorConfigOf, onEditorConfigChange, rulesOf } from './textRules';
 import './whitespace';
-import { installDebugGutter } from './debug';
+import { installDebugGutter, setDebuggable } from './debug';
 import { installTestLenses } from './tests';
 import { installCoverage } from './coverage';
 import { installGit } from './git';
@@ -69,6 +87,16 @@ import './snippets';
 import './ai';
 // Structural outlines of JSON and XML documents (Outline panel, issue #70).
 import './outline';
+// C# scratches and SQL queries: kernel services and Ctrl+Enter (editor/scratch.ts).
+import './scratch';
+// AngularJS (1.x) navigation in templates and scripts (editor/angularjs.ts).
+import './angularjs';
+// Sass and Less imports: Go to definition on @use / @forward / @import (editor/styles.ts).
+import './styles';
+// T4 text templates: directives, snippets, problems (editor/t4.ts).
+import './t4';
+// React snippets in .tsx / .jsx (editor/reactSnippets.ts).
+import './reactSnippets';
 // Markdown: lists, tables, pasted images, link completion, diagnostics (issue #74).
 import { installMarkdownEditing } from './markdown';
 import { monaco } from './monaco';
@@ -243,6 +271,8 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       applyRules(entry);
       // The tab of a document of an assembly shows where it comes from (its badge).
       if (origin?.kind) useEditors.getState().setOrigin(tabId, path, origin.kind);
+      // Decompiled code the debugger stops in: a source of generated symbols (ADR 0015).
+      if (origin) setDebuggable(tabId, path, !!origin.debuggable);
       // `.editorconfig` read (once per folder) without holding the opening back; none outside
       // the workspace.
       if (!origin)
@@ -281,6 +311,8 @@ export async function saveDocument(
   const text = entry.model.getValue();
   const wanted = encoding ?? entry.rules.encoding;
   const convert = wanted && wanted !== entry.info.encoding ? wanted : undefined;
+  // Local history: this version (and, the first time, the disk's) before it is written.
+  await recordVersion(tabId, root, path, text);
   await backend.writeFile(...onDisk(root, path), text, convert);
   if (convert) entry.info.encoding = convert;
   entry.savedVersion = version;
@@ -293,6 +325,11 @@ export async function saveDocument(
   useEditors.getState().setDirty(tabId, path, dirty);
   documentSaved(entry.model);
   formatChanged(entry);
+  // Sass and Less sheets listed in a compilerconfig.json (Web Compiler): compiled on save.
+  if (/\.(scss|sass|less)$|(^|\/)compilerconfig\.json$/i.test(path))
+    void import('../store/styleCompile').then((m) => m.compileOnSave(tabId, root, path));
+  // T4 templates: generated on save, as Visual Studio's custom tool (store/t4.ts).
+  if (/\.tt$/i.test(path)) void import('../store/t4').then((m) => m.transformOnSave(tabId, path));
 }
 
 // ── Indentation, line ends and encoding (issue #63) ────────────────────────────────────────
@@ -602,7 +639,13 @@ export interface ViewOptions {
   rulers: readonly number[];
   /** Minimap (issue #71): shown, side and size. */
   minimap: MinimapSettings;
+  /** Inlay hints of the language servers: always, while Ctrl+Alt is held, or never. */
+  inlayHints: InlayHints;
+  /** Code lenses: references above types and members, tests. */
+  codeLens: boolean;
 }
+
+const INLAY_MODES = { on: 'on', pressed: 'offUnlessPressed', off: 'off' } as const;
 
 /** Monaco options of the hidden symbols. */
 const symbolOptions = (
@@ -629,6 +672,8 @@ const symbolOptions = (
           : false,
   },
   rulers: [...options.rulers],
+  inlayHints: { enabled: INLAY_MODES[options.inlayHints] },
+  codeLens: options.codeLens,
   minimap: {
     enabled: options.minimap.enabled,
     side: options.minimap.side,

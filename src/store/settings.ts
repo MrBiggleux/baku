@@ -44,6 +44,13 @@ export const NETFX_BUILDS: readonly NetfxBuild[] = [
 
 export type Density = 'compact' | 'normal' | 'comfortable';
 
+/**
+ * Inlay hints of the editor (parameter names, inferred types): always, while Ctrl+Alt (⌃⌥) is
+ * held, or never (Monaco's `inlayHints.enabled`: `on`, `offUnlessPressed`, `off`).
+ */
+export const INLAY_HINTS = ['on', 'pressed', 'off'] as const;
+export type InlayHints = (typeof INLAY_HINTS)[number];
+
 /** Warning levels of arduino-cli's `compile --warnings`, in the order of the list. */
 export const ARDUINO_WARNINGS = ['none', 'default', 'more', 'all'] as const;
 export type ArduinoWarnings = (typeof ARDUINO_WARNINGS)[number];
@@ -128,6 +135,11 @@ export interface SettingsState {
    */
   netfxBuild: NetfxBuild;
   /**
+   * Fast up-to-date check (as Visual Studio's): a start does not run `dotnet build` when no
+   * input of the project changed since its last successful build.
+   */
+  upToDateCheck: boolean;
+  /**
    * Debugging (issue #73): only the user's code is stepped into, and exceptions break where it
    * does not handle them (netcoredbg `justMyCode`, js-debug's `skipFiles` of `node_modules`).
    */
@@ -152,6 +164,10 @@ export interface SettingsState {
   invisibleCharacters: boolean;
   /** Indentation guides: none, plain, or coloured by bracket pair. */
   indentGuides: IndentGuides;
+  /** Parameter names and inferred types from the language servers, in the code. */
+  inlayHints: InlayHints;
+  /** Code lenses above types and members: references (servers), tests (Baku). */
+  codeLens: boolean;
   /** Vertical rulers at these columns. */
   rulers: number[];
   /** Indentation and save rules of every document (`.editorconfig` and languages win). */
@@ -203,6 +219,7 @@ export const useSettings = create<SettingsState>()(
       fileNesting: true,
       defaultShell: '',
       netfxBuild: 'auto',
+      upToDateCheck: true,
       justMyCode: true,
       errorListSort: DEFAULT_SORT,
       errorListGroup: 'none',
@@ -214,6 +231,8 @@ export const useSettings = create<SettingsState>()(
       whitespace: 'selection',
       invisibleCharacters: true,
       indentGuides: 'plain',
+      inlayHints: 'on',
+      codeLens: true,
       rulers: [],
       indentation: DEFAULT_INDENT,
       indentOverrides: DEFAULT_OVERRIDES,
@@ -251,6 +270,8 @@ export const useSettings = create<SettingsState>()(
           keyOverrides: validOverrides(state.keyOverrides),
           whitespace: WHITESPACE_MODES.includes(state.whitespace) ? state.whitespace : 'selection',
           indentGuides: INDENT_GUIDES.includes(state.indentGuides) ? state.indentGuides : 'plain',
+          inlayHints: INLAY_HINTS.includes(state.inlayHints) ? state.inlayHints : 'on',
+          codeLens: state.codeLens !== false,
           rulers: validRulers(state.rulers),
           indentation: validIndent(state.indentation),
           indentOverrides: validIndentOverrides(state.indentOverrides),

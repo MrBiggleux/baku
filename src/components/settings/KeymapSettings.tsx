@@ -27,6 +27,7 @@ import {
 } from '../../lib/shortcuts';
 import { useSettings } from '../../store/settings';
 import { ComboKeys, Segmented, Setting } from '../ui';
+import { ImportSettingsSetting } from './ImportSettingsSetting';
 
 const IDS = Object.keys(SHORTCUTS) as ShortcutId[];
 
@@ -73,6 +74,7 @@ export function KeymapSettings() {
           options={KEYMAP_IDS.map((id) => ({ value: id, label: KEYMAP_NAMES[id] }))}
         />
       </Setting>
+      <ImportSettingsSetting />
       <div className="keymap-toolbar">
         <label className="keymap-search">
           <Search size={14} aria-hidden />

@@ -60,6 +60,7 @@ const GROUP_OF: Record<string, IndentLanguage> = {
   css: 'css',
   scss: 'css',
   less: 'css',
+  sass: 'css',
   html: 'html',
   'angular-html': 'html',
 };

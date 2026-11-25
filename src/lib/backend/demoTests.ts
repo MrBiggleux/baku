@@ -82,6 +82,19 @@ const PROJECTS: Record<string, (Omit<TestProject, 'tests'> & { files: string[] }
       ],
     },
   ],
+  // A legacy .NET Framework project (packages.config): `dotnet test` runs its built assembly.
+  '/demo/tailspin-intranet': [
+    {
+      id: 'dotnet:tests/Tailspin.Intranet.Tests/Tailspin.Intranet.Tests.csproj',
+      name: 'Tailspin.Intranet.Tests',
+      framework: 'nunit',
+      platform: 'vstest',
+      path: 'tests/Tailspin.Intranet.Tests/Tailspin.Intranet.Tests.csproj',
+      dir: 'tests/Tailspin.Intranet.Tests',
+      legacy: true,
+      files: ['tests/Tailspin.Intranet.Tests/ReportServiceTests.cs'],
+    },
+  ],
   '/demo/fabrikam-logging': [
     {
       id: 'dotnet:tests/Fabrikam.Logging.Tests/Fabrikam.Logging.Tests.fsproj',
@@ -99,7 +112,7 @@ const PROJECTS: Record<string, (Omit<TestProject, 'tests'> & { files: string[] }
 /** Tests of a C# or F# demo file: test attributes, then the method (simplified scan). */
 function dotnetTests(text: string, file: string): TestCase[] {
   const lines = text.split('\n');
-  let namespace = /^namespace ([\w.]+);/m.exec(text)?.[1] ?? '';
+  let namespace = /^namespace ([\w.]+)/m.exec(text)?.[1] ?? '';
   let module = '';
   const fsModule = /^module ([\w.]+)/m.exec(text)?.[1];
   if (fsModule) {
@@ -113,7 +126,8 @@ function dotnetTests(text: string, file: string): TestCase[] {
   lines.forEach((line, index) => {
     const declared = /\bclass (\w+)/.exec(line);
     if (declared && !fsModule) className = declared[1];
-    if (/^\s*\[<?(Fact|Theory)\b/.test(line)) attribute = { skip: line.includes('Skip') };
+    if (/^\s*\[<?(Fact|Theory|Test|TestCase|TestMethod)\b/.test(line))
+      attribute = { skip: line.includes('Skip') || (attribute?.skip ?? false) };
     if (!attribute) return;
     const method = /\bvoid (\w+)\s*\(/.exec(line) ?? /let ``(.+?)``/.exec(line);
     if (!method) return;
@@ -247,14 +261,18 @@ const plain = (text: string, extra: Omit<OutputEntry, 'text' | 'ansi'> = {}) =>
 function dotnetSimulation(run: PlannedRun, root: string): DemoSimulation {
   const { request, report } = run;
   const project = request.project;
-  const dll = `${root}/${project.dir}/bin/Debug/net9.0/${project.name}.dll`;
+  const dll = project.legacy
+    ? `${root}/${project.dir}/bin/Debug/${project.name}.dll`
+    : `${root}/${project.dir}/bin/Debug/net9.0/${project.name}.dll`;
+  const runtime = project.legacy ? '.NETFramework,Version=v4.6' : '.NETCoreApp,Version=v9.0';
+  const tfm = project.legacy ? 'net46' : 'net9.0';
   const failed = report.results.filter((r) => r.outcome === 'failed');
   const passed = report.results.filter((r) => r.outcome === 'passed').length;
   const skipped = report.results.filter((r) => r.outcome === 'skipped');
   const steps: DemoStep[] = [
     {
       lines: [
-        plain(`Test run for ${dll} (.NETCoreApp,Version=v9.0)`),
+        plain(`Test run for ${dll} (${runtime})`),
         plain('VSTest version 17.12.0 (x64)'),
         plain(''),
         plain('Starting test execution, please wait...'),
@@ -295,7 +313,7 @@ function dotnetSimulation(run: PlannedRun, root: string): DemoSimulation {
       failed.length
         ? { text: 'Failed!', fg: RED, bold: true }
         : { text: 'Passed!', fg: GREEN, bold: true },
-      `  - Failed:     ${failed.length}, Passed:     ${passed}, Skipped:     ${skipped.length}, Total:     ${report.results.length}, Duration: 61 ms - ${project.name}.dll (net9.0)`,
+      `  - Failed:     ${failed.length}, Passed:     ${passed}, Skipped:     ${skipped.length}, Total:     ${report.results.length}, Duration: 61 ms - ${project.name}.dll (${tfm})`,
     ]),
   );
   steps.push({ lines: lines.slice(0, Math.ceil(lines.length / 2)), wait: 300 });
@@ -418,6 +436,9 @@ async function command(root: string, request: TestRunRequest): Promise<TestComma
     : (all.find((p) => p.id === project.id)?.tests ?? []);
   if (request.coverage && request.debug)
     throw { code: 'coverage-unavailable', subject: project.name, detail: 'debug' };
+  // As testing/command.rs: the .NET Framework test host is not debugged by netcoredbg.
+  if (project.legacy && request.debug)
+    throw { code: 'tests-netfx', subject: project.name, detail: 'debug' };
   const coverage = request.coverage ? await demoCoverage(project.id) : null;
   if (request.coverage && !coverage) throw { code: 'coverage-unavailable', subject: project.name };
   const resultsDir = `/demo/.results/${nextRun++}`;
@@ -470,7 +491,9 @@ async function command(root: string, request: TestRunRequest): Promise<TestComma
     args: dotnet
       ? [
           'test',
-          `${root}/${project.path}`,
+          project.legacy
+            ? `${root}/${project.dir}/bin/Debug/${project.name}.dll`
+            : `${root}/${project.path}`,
           '--logger',
           'trx',
           '--results-directory',

@@ -18,6 +18,8 @@ export const HELP_TOPICS = [
   // .resx and .settings editors, effective configuration of appsettings (issue #62, resources.ts).
   'resources',
   'nuget',
+  // npm, pnpm, Yarn and Bun packages (npm.ts).
+  'npm',
   'retarget',
   'editor',
   // Editor groups, pinned tabs, language mode, minimap, restored editors (issue #71,
@@ -32,7 +34,11 @@ export const HELP_TOPICS = [
   'outline',
   // HTML, CSS, JSON, formatters and exclusions (issue #72, languages.ts).
   'languages',
+  // Sass and Less: imports, Angular's component style, Web Compiler (styles.ts).
+  'styles',
   'diagrams',
+  // Live component preview, React templates and snippets (preview.ts).
+  'preview',
   // Design pattern templates (issue #55, patterns.ts).
   'patterns',
   'markdown',
@@ -48,16 +54,32 @@ export const HELP_TOPICS = [
   'logSources',
   'build',
   'netfx',
+  // T4 text templates (t4.ts).
+  't4',
+  // IIS Express, configuration transforms, AngularJS navigation (legacy.ts).
+  'legacy',
   // Windows Workflow Foundation 3: detection, compile check, retargeting (ADR 0020, wf3.ts).
   'wf3',
   'debug',
+  // Stack trace analysis (stack.ts).
+  'stack',
+  // Developer toolbox (devtools.ts).
+  'devtools',
   'tests',
   // Code coverage of the test runs (issue #77, coverage.ts).
   'coverage',
   // Entity Framework manager (ADR 0018, ef.ts).
   'ef',
+  // C# scratches and the SQL console (scratch.ts).
+  'scratch',
   // Boards of the Arduino ecosystem (ADR 0019, boards.ts).
   'boards',
+  // Rust and C/C++: rust-analyzer, clangd, cargo and CMake tasks (ADR 0021, native.ts).
+  'native',
+  // Live counters, CPU flame graph, heap snapshots and AI analysis (ADR 0012, profiler.ts).
+  'profiler',
+  // .NET Aspire: the AppHost's resources, its dashboard, attaching to a service (aspire.ts).
+  'aspire',
   // Jira, Confluence, GitHub and webhooks (issue #49, integrations.ts).
   'integrations',
   // Git state and the Gitsune hand-off (issue #75, gitsune.ts).
@@ -69,6 +91,10 @@ export const HELP_TOPICS = [
   'analysis',
   'commands',
   'appearance',
+  // Settings, shortcuts, launch configurations and tasks of another IDE (migrate.ts).
+  'migrate',
+  // The tools Baku and the projects need (prerequisites.ts).
+  'prerequisites',
   'shortcuts',
   'releases',
 ] as const;
@@ -87,6 +113,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   projects: 'use',
   resources: 'use',
   nuget: 'use',
+  npm: 'use',
   retarget: 'use',
   editor: 'use',
   groups: 'use',
@@ -95,7 +122,9 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   decompiled: 'use',
   outline: 'use',
   languages: 'use',
+  styles: 'use',
   diagrams: 'use',
+  preview: 'use',
   patterns: 'use',
   markdown: 'use',
   search: 'use',
@@ -107,12 +136,20 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   logSources: 'use',
   build: 'use',
   netfx: 'use',
+  t4: 'use',
+  legacy: 'use',
   wf3: 'use',
   debug: 'use',
+  stack: 'use',
+  devtools: 'use',
   tests: 'use',
   coverage: 'use',
   ef: 'use',
+  scratch: 'use',
   boards: 'use',
+  native: 'use',
+  profiler: 'use',
+  aspire: 'use',
   integrations: 'use',
   git: 'use',
   plugins: 'use',
@@ -120,6 +157,8 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   analysis: 'use',
   commands: 'use',
   appearance: 'configure',
+  migrate: 'configure',
+  prerequisites: 'configure',
   shortcuts: 'reference',
   releases: 'reference',
 };

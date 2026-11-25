@@ -12,7 +12,11 @@ export interface AppInfo {
 /** What was opened (`baku_core::workspace::WorkspaceKind`). */
 export type WorkspaceKind = 'folder' | 'sln' | 'slnx' | 'project';
 
-export type ProjectKind = 'c-sharp' | 'f-sharp' | 'visual-basic' | 'other';
+/**
+ * `web-site`: a Visual Studio "Web Site" (WCF services, ASP.NET sites without a project file):
+ * its path is its folder (`Site/`).
+ */
+export type ProjectKind = 'c-sharp' | 'f-sharp' | 'visual-basic' | 'web-site' | 'other';
 
 /** Node of the solution tree, in file order; paths relative to the workspace root, `/` separators. */
 export type SolutionNode =
@@ -62,6 +66,36 @@ export interface FileEntry {
   isDir: boolean;
   /** Excluded by `.gitignore` (listed only when ignored files are shown). */
   ignored: boolean;
+}
+
+/** A version of a file in its local history (`baku_core::local_history::Entry`). */
+export interface HistoryEntry {
+  id: string;
+  /** Milliseconds since the Unix epoch. */
+  time: number;
+  /** Bytes of the text. */
+  size: number;
+  /** `original`: the disk's version before Baku's first save; `restore`: saved after a restore. */
+  label: HistoryLabel;
+}
+
+export type HistoryLabel = 'save' | 'original' | 'restore';
+
+/** A path Baku was asked to open (`baku_core::launch_args::LaunchPath`). */
+export interface LaunchPath {
+  path: string;
+  isDir: boolean;
+}
+
+/** Settings of another IDE of the machine (`baku_core::ide_import::ImportSource`). */
+export interface ImportSource {
+  ide: 'vscode' | 'rider' | 'visual-studio';
+  /** Product and version: `Visual Studio Code`, `Rider 2025.2`, `Visual Studio 17.0`. */
+  name: string;
+  /** Its settings folder, read with `readFile`. */
+  root: string;
+  /** Files of the folder that exist (relative, `/` separators). */
+  files: string[];
 }
 
 /** A file found by "Go to file" (`files_find`, issue #41). */
@@ -462,7 +496,21 @@ export type SolutionOperation =
   | { op: 'move'; project: string; to?: string }
   | { op: 'move'; folder: string; to?: string }
   | { op: 'addFile'; folder: string; file: string }
-  | { op: 'removeFile'; folder: string; file: string };
+  | { op: 'removeFile'; folder: string; file: string }
+  /** Visual Studio's "Project Dependencies": every project `project` is built after. */
+  | { op: 'setDependencies'; project: string; dependencies: string[] };
+
+/** A project of a solution as the workspace host reads it (`solution/load`). */
+export interface SolutionProjectInfo {
+  /** Relative to the solution directory, `/` separators. */
+  path: string;
+  name: string;
+  /**
+   * Projects it is built after, set in the solution (`ProjectDependencies`, `BuildDependency`);
+   * its project references are not listed.
+   */
+  dependencies: string[];
+}
 
 /** A project template of `dotnet new` (`dotnet new list --type project`). */
 export interface ProjectTemplate {
@@ -795,6 +843,375 @@ export type PackageManager = 'npm' | 'pnpm' | 'yarn';
 export type * from './tests/types';
 
 /** The scripts of one `package.json` (`tasks_discover`). */
+/** A .NET process the profiler can attach to (ADR 0012). */
+export interface DiagProcess {
+  pid: number;
+  name: string;
+  commandLine: string;
+  /** Resident memory (working set), in bytes, from the system. */
+  memory?: number;
+  /** Start, in ms since the Unix epoch, from the system. */
+  started?: number;
+}
+
+/** What a project builds with in one configuration of the solution (configuration manager). */
+export interface ConfigurationCell {
+  /** Solution build type and platform (`Debug`, `Any CPU`). */
+  buildType: string;
+  platform: string;
+  projectBuildType?: string | null;
+  projectPlatform?: string | null;
+  build: boolean;
+  deploy: boolean;
+}
+
+/** A project of the configuration manager: what its file declares, and its mapping. */
+export interface ProjectConfigurations {
+  /** Relative to the solution's folder, `/` separators. */
+  path: string;
+  name: string;
+  buildTypes: string[];
+  platforms: string[];
+  cells: ConfigurationCell[];
+}
+
+/** The configuration manager's view of a solution. */
+export interface SolutionConfigurations {
+  buildTypes: string[];
+  platforms: string[];
+  projects: ProjectConfigurations[];
+}
+
+/**
+ * An operation of the configuration manager: a build type or platform added (copying another,
+ * created in the projects too with `createInProjects`), renamed or removed, or a project's
+ * mapping in one solution configuration.
+ */
+export type ConfigurationOperation =
+  | {
+      op: 'addBuildType' | 'addPlatform';
+      name: string;
+      copyFrom?: string | null;
+      createInProjects?: boolean;
+    }
+  | { op: 'removeBuildType' | 'removePlatform'; name: string }
+  | { op: 'renameBuildType' | 'renamePlatform'; name: string; to: string }
+  | {
+      op: 'setProject';
+      project: string;
+      buildType: string;
+      platform: string;
+      projectBuildType?: string;
+      projectPlatform?: string;
+      build?: boolean;
+      deploy?: boolean;
+    };
+
+/** A SQL command of a request: EF Core's (`ef`) or SqlClient's (`ado`); times in ms. */
+export interface RequestSql {
+  text: string;
+  duration: number;
+  /** From the start of the request. */
+  offset: number;
+  rows?: number | null;
+  source: 'ef' | 'ado';
+  error?: string | null;
+}
+
+/** An outgoing HTTP call of a request (`HttpClient`). */
+export interface RequestHttp {
+  method: string;
+  uri: string;
+  /** `OK`, `NotFound`… or how the call ended (`Faulted`). */
+  status?: string | null;
+  duration: number;
+  offset: number;
+}
+
+/** An exception thrown during a request; `unhandled`: it reached ASP.NET Core. */
+export interface RequestException {
+  type: string;
+  message: string;
+  offset: number;
+  unhandled: boolean;
+}
+
+/** A log of a request (`Microsoft.Extensions.Logging` levels: 0 trace … 5 critical). */
+export interface RequestLog {
+  level: number;
+  category: string;
+  message: string;
+  offset: number;
+}
+
+/** A finished request of an ASP.NET Core process (ADR 0012, "Requests" view). */
+export interface TracedRequest {
+  /** Order of the session, from 1. */
+  seq: number;
+  method: string;
+  path: string;
+  query: string;
+  status?: number | null;
+  /** Unix ms. */
+  start: number;
+  duration: number;
+  traceId?: string | null;
+  sql: RequestSql[];
+  http: RequestHttp[];
+  exceptions: RequestException[];
+  logs: RequestLog[];
+  /** Calls beyond the 300 kept per kind. */
+  dropped: number;
+}
+
+export interface RequestsRead {
+  requests: TracedRequest[];
+  ended: boolean;
+  error: unknown;
+}
+
+/** Why a .NET process cannot be profiled (`baku_core::profiler_processes`). */
+export type DiagUnsupportedReason =
+  'netfx' | 'other-user' | 'diagnostics-disabled' | 'container' | 'other-tmpdir' | 'unreachable';
+
+/** A .NET process the profiler sees but cannot follow, with why (ADR 0012). */
+export interface DiagUnsupported {
+  pid: number;
+  name: string;
+  commandLine: string;
+  reason: DiagUnsupportedReason;
+  /** The process's `TMPDIR` (`other-tmpdir`). */
+  detail?: string;
+}
+
+/** An error of a diagnostics session (the kit's code: `processNotFound`, `attachFailed`…). */
+export interface DiagError {
+  code: string;
+  subject?: string;
+  detail?: string;
+}
+
+/** A live counter series: `[unix seconds, value]` points, the last ones. */
+export interface CounterSeries {
+  provider: string;
+  name: string;
+  displayName: string;
+  unit: string;
+  kind: string;
+  /** Tags of a meter's series (`http.route=/api/orders,…`), empty without. */
+  tags?: string;
+  points: [number, number][];
+}
+
+export interface CounterRead {
+  series: CounterSeries[];
+  ended: boolean;
+  error?: DiagError;
+  notices: DiagError[];
+}
+
+export interface CpuStatus {
+  samples: number;
+  windows: number;
+  seconds: number;
+  ended: boolean;
+  error?: DiagError;
+}
+
+/** A CPU sampling session's result: folded stacks (`root;…;leaf`), heaviest first. */
+export interface CpuProfile {
+  process: string;
+  pid: number;
+  samples: number;
+  windows: number;
+  seconds: number;
+  stacks: { frames: string; samples: number; weight: number }[];
+  error?: DiagError;
+}
+
+/** The GPU's load (`baku_core::gpu`): the process's own on Windows, else the whole GPU's. */
+export interface GpuSample {
+  percent: number;
+  perProcess: boolean;
+  memoryMb?: number;
+  source: 'windows' | 'nvidia' | 'amd' | 'macos';
+}
+
+/** A GC heap snapshot: the heaviest types first. */
+export interface HeapSnapshot {
+  path: string;
+  process: string;
+  pid: number;
+  timeUtc: string;
+  totalBytes: number;
+  objects: number;
+  sampled: boolean;
+  types: { type: string; module: string; count: number; bytes: number }[];
+}
+
+/** An assembly read by the assembly explorer (ADR 0015, the diagnostics host's decompiler). */
+export interface AssemblyInfo {
+  /** Absolute path of the file. */
+  path: string;
+  name: string;
+  version: string;
+  /** `Shop.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null`. */
+  fullName: string;
+  /** `v4.0.30319`. */
+  metadataVersion: string;
+  /** `.NETCoreApp,Version=v8.0`, `.NETFramework,Version=v4.8`, or empty. */
+  targetFramework: string;
+  /** `System.Runtime, Version=8.0.0.0`. */
+  references: string[];
+  types: AssemblyType[];
+  /** The debugging symbols Baku generated for it, while their PDB is still Baku's. */
+  symbols?: AssemblySymbols;
+}
+
+/**
+ * Debugging symbols Baku generated for an assembly without its own (ADR 0015): a PDB of the
+ * decompiled assembly written next to it, its C# sources in Baku's cache. The debug sessions
+ * started afterwards stop at breakpoints set in those sources.
+ */
+export interface AssemblySymbols {
+  /** Path of the assembly. */
+  assembly: string;
+  name: string;
+  version: string;
+  /** The PDB written next to the assembly. */
+  pdb: string;
+  pdbSize: number;
+  /** Last write of the PDB (ms since the epoch). */
+  pdbWritten: number;
+  /** `ICSharpCode.Decompiler 11.2.0.10050`. */
+  decompiler: string;
+  /** Number of source files. */
+  documents: number;
+  /** Folder of the sources. */
+  folder: string;
+}
+
+/** A decompiled document written: its absolute path, and the member's line when known. */
+export interface DecompiledFile {
+  path: string;
+  line?: number | null;
+}
+
+export type AssemblyTypeKind =
+  | 'class'
+  | 'static-class'
+  | 'record'
+  | 'struct'
+  | 'record-struct'
+  | 'interface'
+  | 'enum'
+  | 'delegate';
+
+export type AssemblyVisibility = 'public' | 'protected' | 'internal' | 'private';
+
+/** A type of an assembly; `fullName` is its reflection name (`N.List`1+Node`), its key. */
+export interface AssemblyType {
+  fullName: string;
+  namespace: string;
+  /** `List<T>`, `Node`. */
+  name: string;
+  kind: AssemblyTypeKind;
+  visibility: AssemblyVisibility;
+  /** Reflection name of the type it is nested in. */
+  declaringType?: string;
+}
+
+export type AssemblyMemberKind =
+  'constructor' | 'method' | 'operator' | 'property' | 'event' | 'field' | 'constant';
+
+/** A member of a type: `token` is its metadata token, the key of a decompiled member. */
+export interface AssemblyMember {
+  token: number;
+  name: string;
+  /** `Order Place(Cart, CancellationToken)`. */
+  signature: string;
+  kind: AssemblyMemberKind;
+  visibility: AssemblyVisibility;
+  isStatic: boolean;
+}
+
+/** A debugger frame without source, decompiled (`assemblyFrame`): its document and method. */
+export interface FrameDocument {
+  /** Absolute path of the document written (a `decompiled:` location). */
+  path: string;
+  /** Reflection name of the type. */
+  type: string;
+  member?: string | null;
+  /** 1-based line of the method in the document. */
+  line?: number | null;
+}
+
+/** A member found by `assemblySearch`, with its assembly and type. */
+export interface AssemblySearchHit {
+  path: string;
+  type: AssemblyType;
+  member: AssemblyMember;
+}
+
+/** C# or IL. */
+export type DecompileLanguage = 'csharp' | 'il';
+
+/** A Cargo workspace (`baku_core::cargo`, ADR 0021). */
+export interface CargoWorkspace {
+  /** Its root `Cargo.toml`, relative to the workspace. */
+  manifest: string;
+  /** Its folder (`''`: the root), where cargo runs. */
+  dir: string;
+  packages: CargoPackage[];
+}
+
+export interface CargoPackage {
+  name: string;
+  version: string;
+  manifest: string;
+  edition: string;
+  targets: CargoTarget[];
+  dependencies: CargoDependency[];
+}
+
+export interface CargoTarget {
+  name: string;
+  /** `bin`, `lib`, `example`, `test`, `bench`, `build-script`, `proc-macro`… */
+  kind: string;
+  src: string;
+}
+
+export interface CargoDependency {
+  name: string;
+  req: string;
+  kind?: 'dev' | 'build';
+  optional?: boolean;
+  local?: boolean;
+}
+
+/** A CMake source folder and its visible presets (`baku_core::cmake`). */
+export interface CmakeProject {
+  dir: string;
+  name?: string;
+  configure: CmakePreset[];
+  build: CmakePreset[];
+  test: CmakePreset[];
+}
+
+export interface CmakePreset {
+  name: string;
+  displayName?: string;
+  configurePreset?: string;
+}
+
+/** Rust and C/C++ projects of a workspace (Tasks panel). */
+export interface NativeProjects {
+  cargo: CargoWorkspace[];
+  /** `Cargo.toml` files found but unreadable (`native-tool-missing`: no cargo). */
+  cargoError?: unknown;
+  cmake: CmakeProject[];
+}
+
 export interface PackageTasks {
   /** The `package.json`, relative to the root, `/` separators. */
   path: string;
@@ -860,6 +1277,14 @@ export type NetfxBuild = 'auto' | 'visual-studio' | 'compile-check' | 'dotnet';
  * (issue #37: the .NET SDK alone, outputs in Baku's cache) or by Visual Studio's MSBuild
  * (issue #69, Windows).
  */
+/** Stamp of a project's inputs (`baku_core::dotnet::uptodate`, the fast up-to-date check). */
+export interface BuildStamp {
+  /** `null`: the inputs could not all be read (the build runs). */
+  hash: string | null;
+  outputsExist: boolean;
+  files: number;
+}
+
 export interface CompileCheck {
   target: string;
   projects: CompileCheckProject[];
@@ -877,6 +1302,41 @@ export interface InstallProgress {
   phase: 'download' | 'unpack';
   received: number;
   total: number;
+}
+
+/** .NET Framework diagnostic of a workspace (`netfx::Diagnosis`, Settings › Prerequisites). */
+export interface NetfxDiagnosis {
+  /** .NET Framework projects built (skipped ones apart), of which legacy (not SDK-style). */
+  projects: number;
+  legacy: number;
+  frameworks: {
+    /** `net46`. */
+    moniker: string;
+    /** Folder of the Developer Pack installed on Windows. */
+    developerPack?: string;
+    /** Baku downloaded its reference assemblies. */
+    downloaded: boolean;
+  }[];
+  skipped: { name: string; reason: CompileCheckSkip }[];
+  /** Packages of the `packages.config` files, and those missing from the `packages` folder. */
+  packages: number;
+  missingPackages: string[];
+  packagesFolder: string;
+  msbuild?: string;
+  textTransform?: string;
+  /** Visual Studio's T4 include folders (`EF.Utility.CS.ttinclude`…). */
+  t4Includes: number;
+  iisExpress?: string;
+  /** The .NET SDK given to MSBuild for SDK-style projects: `<folder> (<newest version>)`. */
+  dotnetSdk?: string;
+}
+
+/** Visual Studio's T4 tools (`netfx::msbuild::VisualStudioT4`). */
+export interface VisualStudioT4 {
+  /** `TextTransform.exe`; absent without the "Text Template Transformation" component. */
+  textTransform?: string;
+  /** Folders of the `.ttinclude` files Visual Studio's templates include (Entity Framework…). */
+  includeFolders: string[];
 }
 
 /** Events of the language servers (`baku://lsp`, `baku_core::lsp::LspEvent`). */
@@ -913,7 +1373,26 @@ export type LspEvent =
       path: string;
       diagnostics: unknown[];
     }
+  | {
+      /**
+       * Problems of the latest project load (Roslyn: a missing reference, an import that
+       * failed); empty when every project loaded cleanly.
+       */
+      kind: 'load-problems';
+      tabId: string;
+      language: string;
+      problems: LspLoadProblem[];
+    }
   | { kind: 'refresh'; tabId: string; language: string; what: string };
+
+/** A problem of a language server while loading a project (`baku_core::lsp::LoadProblem`). */
+export interface LspLoadProblem {
+  /** Project file, relative to the workspace root (absolute outside it). */
+  project: string;
+  /** The project is not loaded at all (else: loaded without something). */
+  error: boolean;
+  message: string;
+}
 
 /** Incremental change of a document: 0-based lines and UTF-16 columns (LSP). */
 export interface LspTextChange {
@@ -1044,6 +1523,23 @@ export interface BrowserInfo {
   path?: string;
 }
 
+/** A pattern of the C# editor checked by .NET (`regex/check`). */
+export interface RegexCheckResult {
+  ok: boolean;
+  /** Where .NET stopped reading the pattern. */
+  offset?: number;
+  /** `RegexParseError` (`InsufficientClosingParentheses`…). */
+  error?: string;
+  message?: string;
+}
+
+/** Hashes of a file (`baku_core::hashing`), for the developer toolbox. */
+export interface FileHashes {
+  size: number;
+  /** Algorithm (`SHA-256`…) and lower-case hexadecimal digest, in the order asked. */
+  hashes: [string, string][];
+}
+
 /** A launch profile of a project (`Properties/launchSettings.json`). */
 export interface LaunchProfile {
   name: string;
@@ -1084,6 +1580,8 @@ export interface ProcessInfo {
 export interface DapSource {
   name?: string;
   path?: string;
+  /** `decompiled`: a source of the symbols Baku generated (ADR 0015), outside the workspace. */
+  origin?: string;
 }
 
 /** DAP `StackFrame` (frame ids start at 0 with netcoredbg). */
@@ -1096,6 +1594,8 @@ export interface DapStackFrame {
   endLine?: number;
   endColumn?: number;
   presentationHint?: 'normal' | 'label' | 'subtle';
+  /** Module of the frame (netcoredbg): its file decompiles a frame without source (ADR 0015). */
+  moduleId?: string | number;
 }
 
 export interface DapThread {
@@ -1184,6 +1684,8 @@ export type DebugEvent =
       breakpoint: DapBreakpoint;
     }
   | { kind: 'thread'; sessionId: string; tabId: string; reason: string; threadId: number }
+  /** The program's process id (DAP `process` event), followed by "Debug with the profiler". */
+  | { kind: 'process'; sessionId: string; tabId: string; pid: number }
   | { kind: 'ended'; sessionId: string; tabId: string; exitCode?: number; error?: unknown };
 
 /**
@@ -1225,4 +1727,177 @@ export interface NestingInfo {
 export interface GeneratedFiles {
   written: string[];
   reason?: string;
+}
+
+/** A tool Baku or the projects need (`baku_core::prerequisites`). */
+export interface PrerequisiteProbe {
+  id:
+    | 'dotnet'
+    | 'node'
+    | 'npm'
+    | 'yarn'
+    | 'pnpm'
+    | 'git'
+    | 'docker'
+    | 'dotnet-ef'
+    | 'dotnet-t4'
+    | 'iis-express'
+    | 'wsl'
+    // Rust and C/C++ (ADR 0021).
+    | 'cargo'
+    | 'cmake'
+    | 'cpp'
+    | 'rust-analyzer'
+    | 'clangd';
+  found: boolean;
+  version?: string;
+  path?: string;
+  /** The installed .NET SDKs. */
+  versions?: string[];
+}
+
+/* C# scratches and the SQL console (`baku_core::scratch`, dotnet/Baku.Scratch). */
+
+/** What a kernel runs in: a built application (its assembly), or nothing (the runtime alone). */
+export interface ScratchSpec {
+  app?: string | null;
+  /** The project's folder (its appsettings). */
+  workingDir: string;
+}
+
+/** A kernel's `initialize` answer: what its scratches see. */
+export interface ScratchInfo {
+  /** `.NET 9.0.1`. */
+  runtime: string;
+  /** Name of the application, `null` without one. */
+  app: string | null;
+  efVersion?: string | null;
+  contexts: { name: string; fullName: string }[];
+  /** Names of `ConnectionStrings` in the application's appsettings. */
+  connections: string[];
+  /** Namespaces imported in its scratches. */
+  usings: string[];
+  /** Why the DbContexts could not be listed. */
+  contextError?: string | null;
+}
+
+/** A value shown by `.Dump()` or a result set (dotnet/Baku.Scratch/Dumper.cs). */
+export type DumpNode =
+  | { k: 'null' }
+  | { k: 's'; t: string; v: string }
+  | { k: 'o'; t: string; props: { n: string; v: DumpNode }[] }
+  | {
+      k: 'l';
+      t: string;
+      count: number;
+      more?: boolean;
+      sql?: string;
+      cols?: string[];
+      colTypes?: string[];
+      rows?: DumpNode[][];
+      items?: DumpNode[];
+    }
+  | { k: 'x'; t: string; message: string; stack: string }
+  | { k: 'cycle' | 'deep'; t: string };
+
+/** An event of a kernel (`baku://scratch`). */
+export type ScratchEvent =
+  | { kernel: string; event: 'dump'; run: number; title?: string; node: DumpNode }
+  | { kernel: string; event: 'console'; run: number; text: string; stderr: boolean }
+  | { kernel: string; event: 'exit' };
+
+export interface ScratchDiagnostic {
+  severity: 'error' | 'warning';
+  id: string;
+  message: string;
+  /** 1-based, 0: not in the user's code. */
+  line: number;
+  column: number;
+  endLine: number;
+  endColumn: number;
+}
+
+/** Answer of `run`. */
+export interface ScratchRunResult {
+  /** Compiled (it may still have failed while running). */
+  success: boolean;
+  /** Ended by an exception (dumped). */
+  failed?: boolean;
+  diagnostics?: ScratchDiagnostic[];
+  compileMs?: number;
+  durationMs?: number;
+}
+
+/** Answer of `sql`. */
+export interface SqlRunResult {
+  resultSets: number;
+  recordsAffected: number;
+  provider: string;
+  database: string;
+  durationMs: number;
+}
+
+export interface ScratchCompletion {
+  label: string;
+  kind: string;
+  detail?: string;
+  overloads: number;
+}
+
+/* npm package manager (`baku_core::npm`). */
+
+export interface NpmSearchHit {
+  name: string;
+  version: string;
+  description?: string;
+  publisher?: string;
+  date?: string;
+  keywords: string[];
+}
+
+/** The registries and `.npmrc` files of a folder (`baku_core::npm::sources`). */
+export interface NpmSources {
+  registry: string;
+  scopes: Record<string, string>;
+  /** Registries with a token (never the token). */
+  authenticated: string[];
+  files: string[];
+}
+
+/** Versions of a package: newest first, dist-tags, deprecated ones with their message. */
+export interface NpmVersions {
+  name: string;
+  versions: string[];
+  distTags: Record<string, string>;
+  deprecated: Record<string, string>;
+  registry: string;
+  error?: string;
+}
+
+/** One version of a package. */
+export interface NpmVersionDetails {
+  name: string;
+  version: string;
+  description?: string;
+  license?: string;
+  homepage?: string;
+  repository?: string;
+  author?: string;
+  maintainers: string[];
+  keywords: string[];
+  deprecated?: string;
+  dependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+  optionalDependencies: Record<string, string>;
+  /** `engines.node`. */
+  node?: string;
+  registry: string;
+}
+
+/** A known vulnerability (the registry's advisories, as `npm audit`). */
+export interface NpmAdvisory {
+  title: string;
+  severity: 'low' | 'moderate' | 'high' | 'critical';
+  vulnerableVersions: string;
+  url?: string;
 }

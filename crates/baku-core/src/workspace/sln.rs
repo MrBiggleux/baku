@@ -9,12 +9,32 @@ use super::{normalize_path, ProjectKind, Solution, SolutionNode};
 /// Type GUID of a solution folder.
 const FOLDER_TYPE: &str = "2150E333-8FDC-42A3-9474-1A3956D46DE8";
 
+/// Type GUID of a Visual Studio "Web Site" (no project file: a folder, or an IIS address).
+const WEB_SITE_TYPE: &str = "E24C65DC-7377-472B-9ABA-BC803B73C61A";
+
 struct Entry {
     guid: String,
     name: String,
     /// `None` for a solution folder.
     path: Option<String>,
     items: Vec<String>,
+    web_site: bool,
+    /// Folder of a web site (`SlnRelativePath` of its `WebsiteProperties`, else
+    /// `Debug.AspNetCompiler.PhysicalPath`), relative to the solution.
+    site_folder: Option<String>,
+}
+
+/// Folder of a web site as the solution names it: its own path when it is one (`Site\`),
+/// else the folder of its properties; `None` for an address without one (IIS site elsewhere).
+fn web_site_path(entry: &Entry) -> Option<String> {
+    let own = entry.path.as_deref().unwrap_or_default();
+    let folder = if own.contains("://") {
+        entry.site_folder.clone()?
+    } else {
+        own.to_owned()
+    };
+    let folder = folder.trim_end_matches('/');
+    (!folder.is_empty()).then(|| format!("{folder}/"))
 }
 
 /// Values between double quotes of a `Project(...)` line, in order.
@@ -32,6 +52,7 @@ pub fn parse_sln(text: &str) -> Solution {
     let mut configurations = Vec::new();
     let mut section: Option<String> = None;
     let mut in_items = false;
+    let mut in_website = false;
 
     for raw in text.lines() {
         let line = raw.trim();
@@ -44,12 +65,28 @@ pub fn parse_sln(text: &str) -> Solution {
                     name: values[1].to_owned(),
                     path: (!is_folder).then(|| normalize_path(values[2])),
                     items: Vec::new(),
+                    web_site: guid(values[0]) == WEB_SITE_TYPE,
+                    site_folder: None,
                 });
             }
         } else if line.starts_with("ProjectSection(SolutionItems)") {
             in_items = true;
+        } else if line.starts_with("ProjectSection(WebsiteProperties)") {
+            in_website = true;
         } else if line.starts_with("EndProjectSection") {
             in_items = false;
+            in_website = false;
+        } else if in_website {
+            if let (Some((key, value)), Some(entry)) = (line.split_once('='), entries.last_mut()) {
+                let value = value.trim().trim_matches('"');
+                match key.trim() {
+                    "SlnRelativePath" => entry.site_folder = Some(normalize_path(value)),
+                    "Debug.AspNetCompiler.PhysicalPath" if entry.site_folder.is_none() => {
+                        entry.site_folder = Some(normalize_path(value));
+                    }
+                    _ => {}
+                }
+            }
         } else if in_items {
             if let Some((item, _)) = line.split_once('=') {
                 if let Some(entry) = entries.last_mut() {
@@ -97,6 +134,13 @@ pub fn parse_sln(text: &str) -> Solution {
     ) -> SolutionNode {
         let entry = &entries[index];
         match &entry.path {
+            Some(_) if entry.web_site => SolutionNode::Project {
+                name: entry.name.clone(),
+                kind: ProjectKind::WebSite,
+                // An IIS site elsewhere: its address, which lists nothing.
+                path: web_site_path(entry)
+                    .unwrap_or_else(|| entry.path.clone().unwrap_or_default()),
+            },
             Some(path) => SolutionNode::Project {
                 name: entry.name.clone(),
                 kind: ProjectKind::from_path(path),
@@ -203,6 +247,41 @@ EndGlobal
             ]
         );
         assert_eq!(solution.projects().len(), 2);
+    }
+
+    #[test]
+    fn web_sites_are_their_folders() {
+        let text = r#"
+Project("{E24C65DC-7377-472B-9ABA-BC803B73C61A}") = "Orders.Service", "Services\Orders.Service\", "{55555555-0000-0000-0000-000000000005}"
+	ProjectSection(WebsiteProperties) = preProject
+		TargetFrameworkMoniker = ".NETFramework,Version%3Dv4.6"
+		Debug.AspNetCompiler.VirtualPath = "/Orders.Service"
+	EndProjectSection
+EndProject
+Project("{E24C65DC-7377-472B-9ABA-BC803B73C61A}") = "Billing", "http://localhost:8080/Billing", "{66666666-0000-0000-0000-000000000006}"
+	ProjectSection(WebsiteProperties) = preProject
+		Debug.AspNetCompiler.PhysicalPath = "..\Sites\Billing\"
+		SlnRelativePath = "Sites\Billing\"
+	EndProjectSection
+EndProject
+Project("{E24C65DC-7377-472B-9ABA-BC803B73C61A}") = "Remote", "http://server/Remote", "{77777777-0000-0000-0000-000000000007}"
+EndProject
+"#;
+        let site = |name: &str, path: &str| SolutionNode::Project {
+            name: name.into(),
+            path: path.into(),
+            kind: ProjectKind::WebSite,
+        };
+        assert_eq!(
+            parse_sln(text).nodes,
+            vec![
+                site("Orders.Service", "Services/Orders.Service/"),
+                // On IIS: the folder of its properties.
+                site("Billing", "Sites/Billing/"),
+                // Elsewhere: its address (nothing to list).
+                site("Remote", "http://server/Remote"),
+            ]
+        );
     }
 
     #[test]

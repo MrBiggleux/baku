@@ -177,6 +177,39 @@ export const ai = {
       tip: 'Rédige un message de commit d’après git diff, à coller dans Gitsune',
       command: 'IA : rédiger le message de commit',
     },
+    stack: {
+      label: 'Expliquer une exception',
+      short: 'Exception',
+      tip: 'Explique une pile d’appels collée : la cause dans votre code et la correction',
+      command: 'IA : expliquer une pile d’appels',
+    },
+    profile: {
+      label: 'Analyser un profil',
+      short: 'Profil',
+      tip: 'Analyse le profil CPU ou la comparaison mémoire du profileur : le code responsable et la correction',
+      command: 'IA : analyser un profil de performances',
+    },
+    output: {
+      label: 'Expliquer la sortie',
+      short: 'Sortie',
+      tip: 'Explique le canal affiché dans la Sortie : la cause d’un échec et sa correction',
+      command: 'IA : expliquer la sortie',
+    },
+  },
+  stack: {
+    shown: 'Pourquoi cette exception ? {error}',
+  },
+  profile: {
+    shownCpu: 'Pourquoi {process} consomme-t-il autant de CPU ?',
+    shownMemory: 'Pourquoi la mémoire de {process} grossit-elle ?',
+    shownRequest: 'Que peut-on améliorer dans {process} ?',
+  },
+  output: {
+    button: 'Expliquer',
+    buttonFailed: 'Expliquer l’échec',
+    tip: 'Demande à l’assistant d’expliquer cette sortie : erreurs uniques, avertissements regroupés, tests en échec et dernières lignes lui sont envoyés',
+    shown: 'Expliquer la sortie « {channel} »',
+    shownFailed: 'Pourquoi « {channel} » a-t-il échoué ?',
   },
   context: {
     title: 'Contexte envoyé avec le message',

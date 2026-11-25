@@ -5,11 +5,14 @@
 import { t } from '../i18n';
 import { useDotnet } from '../store/dotnet';
 import { useExplorer } from '../store/explorer';
+import { useLayout } from '../store/layout';
+import { useOutput } from '../store/output';
 import { attempt, notify } from '../store/toasts';
 import { useWorkspace } from '../store/workspace';
 import { backend } from './backend';
 import { askConfirm, askConfirmOption } from './confirm';
 import { dirOf } from './explorerTree';
+import { createViteSpec, esprojText } from './frontendTemplates';
 import { folderNames, hasSolutionFile, type SolutionItemRef } from './solutionEdit';
 import type { NewProjectSpec, SolutionOperation, Workspace } from './types';
 
@@ -134,6 +137,69 @@ export async function createProject(tabId: string, spec: NewProjectSpec): Promis
   );
   notify.success(t('dotnet.solution.created', { name: spec.name }));
   return true;
+}
+
+/**
+ * A front-end project (React with Vite, lib/frontendTemplates.ts): `npm create vite`, then
+ * `npm install`, in the Output panel; then its `.esproj` is written and added to the solution.
+ * Returns once started (the window closes; the Output panel follows the steps).
+ */
+export async function createFrontendProject(tabId: string, spec: NewProjectSpec): Promise<boolean> {
+  const workspace = workspaceOf(tabId);
+  if (!workspace) return false;
+  const label = t('dotnet.solution.frontend.channel', { name: spec.name });
+  const key = `frontend:${spec.directory}`;
+  const output = useOutput.getState();
+  const directory = `${workspace.root}/${spec.directory}`;
+  const finish = async () => {
+    const project = `${spec.directory}/${spec.name}.esproj`;
+    await attempt(t('dotnet.solution.failed.newProject', { name: spec.name }), () =>
+      backend.createFile(workspace.root, project, esprojText()),
+    );
+    if (hasSolutionFile(workspace))
+      await editSolution(
+        tabId,
+        [{ op: 'addProject', project, ...(spec.folder ? { to: spec.folder } : {}) }],
+        t('dotnet.solution.failed.newProject', { name: spec.name }),
+        `p:${project}`,
+      );
+    notify.success(t('dotnet.solution.created', { name: spec.name }));
+  };
+  useLayout.getState().show('output');
+  const failed = await output.run({
+    tabId,
+    key,
+    kind: 'task',
+    label,
+    cwd: workspace.root,
+    start: () =>
+      backend.startProcess(tabId, createViteSpec(spec.template, spec.directory, workspace.root)),
+    onExit: (exit) => {
+      if (exit?.code !== 0) return;
+      // The dependencies, in the same channel.
+      void output.run({
+        tabId,
+        key,
+        kind: 'task',
+        label,
+        cwd: directory,
+        keepOutput: true,
+        start: () =>
+          backend.startProcess(tabId, {
+            program: 'npm',
+            args: ['install'],
+            cwd: directory,
+            env: { FORCE_COLOR: '1' },
+            profile: 'npm',
+          }),
+        onExit: (installed) => {
+          if (installed?.code === 0) void finish();
+        },
+      });
+    },
+  });
+  if (failed) notify.error(t('dotnet.solution.failed.newProject', { name: spec.name }), failed);
+  return !failed;
 }
 
 /** Converts the `.sln` of the tab into a `.slnx` next to it, then opens the `.slnx` in the tab. */

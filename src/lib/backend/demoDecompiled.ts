@@ -246,6 +246,11 @@ export function demoAssemblyLocation(word: string) {
   return { uri: `file://${path}`, path, range };
 }
 
+/** A document written by the demo assembly explorer (demoAssemblies.ts), readable like the others. */
+export function registerDemoDocument(path: string, document: ExternalDocument) {
+  DOCUMENTS[path] = document;
+}
+
 export const demoDecompiled: DecompiledBackend = {
   async read(path) {
     const found = DOCUMENTS[path];

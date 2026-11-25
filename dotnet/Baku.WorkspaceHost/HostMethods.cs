@@ -53,6 +53,15 @@ internal static class HostMethods
             await ProjectProperties.WriteAsync(Parse<SetPropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
         ["solution/edit"] = async (parameters, cancellationToken) =>
             await SolutionEditor.EditAsync(Parse<SolutionEditParams>(parameters), cancellationToken).ConfigureAwait(false),
+        ["regex/check"] = (parameters, _) =>
+            Task.FromResult<object?>(RegexCheck.Check(Parse<RegexCheckParams>(parameters))),
+        ["project/createKey"] = (parameters, _) =>
+            Task.FromResult<object?>(StrongNameKey.Write(Parse<CreateKeyParams>(parameters))),
+        // Configuration manager (ConfigurationManager.cs).
+        ["solution/configurations"] = async (parameters, cancellationToken) =>
+            await ConfigurationManager.ReadAsync(Parse<ConfigurationsParams>(parameters), cancellationToken).ConfigureAwait(false),
+        ["solution/editConfigurations"] = async (parameters, cancellationToken) =>
+            await ConfigurationManager.EditAsync(Parse<ConfigurationsEditParams>(parameters), cancellationToken).ConfigureAwait(false),
         ["solution/migrate"] = async (parameters, cancellationToken) =>
             await SolutionEditor.MigrateAsync(Parse<SolutionMigrateParams>(parameters), cancellationToken).ConfigureAwait(false),
         // Retargeting of the solution (issue #36, Retarget.cs).

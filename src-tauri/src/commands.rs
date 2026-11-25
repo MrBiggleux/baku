@@ -133,6 +133,42 @@ pub async fn files_read(
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
 
+/// Paths Baku was asked to open (command line, a second launch, the system's "open with"),
+/// waiting for the UI; `launch_paths_take` hands them over once.
+#[derive(Default)]
+pub struct LaunchPaths(std::sync::Mutex<Vec<baku_core::launch_args::LaunchPath>>);
+
+impl LaunchPaths {
+    pub fn push(&self, paths: Vec<baku_core::launch_args::LaunchPath>) {
+        let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        for path in paths {
+            if !pending.contains(&path) {
+                pending.push(path);
+            }
+        }
+    }
+}
+
+/// The paths waiting to be opened (then forgotten): at start-up, and on each `baku://open`.
+#[tauri::command]
+pub fn launch_paths_take(
+    state: tauri::State<'_, LaunchPaths>,
+) -> Vec<baku_core::launch_args::LaunchPath> {
+    std::mem::take(&mut *state.0.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// Settings folders of the other IDEs of the machine (VS Code, Rider, Visual Studio), for
+/// "Import settings"; their files are then read with `files_read`.
+#[tauri::command]
+pub async fn import_sources() -> Result<Vec<baku_core::ide_import::ImportSource>, baku_core::Error>
+{
+    tauri::async_runtime::spawn_blocking(|| {
+        baku_core::ide_import::sources(&baku_core::ide_import::Places::current())
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))
+}
+
 /// Saves a text file of the workspace (atomic write; encoding of the existing file kept, or the
 /// one given: "Save with encoding" and `.editorconfig` `charset`, issue #63).
 #[tauri::command]
@@ -240,4 +276,97 @@ pub async fn templates_user_dir(app: tauri::AppHandle) -> Result<String, baku_co
         Ok(dir.to_string_lossy().into_owned())
     })
     .await
+}
+
+/// The tools Baku and the projects need, found or not (Settings › Prerequisites).
+#[tauri::command]
+pub async fn prerequisites_check() -> Result<Vec<baku_core::prerequisites::Probe>, baku_core::Error>
+{
+    tauri::async_runtime::spawn_blocking(baku_core::prerequisites::check)
+        .await
+        .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))
+}
+
+fn npm_blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, baku_core::Error> + Send + 'static,
+) -> tauri::async_runtime::JoinHandle<Result<T, baku_core::Error>> {
+    tauri::async_runtime::spawn_blocking(f)
+}
+
+fn joined<T>(
+    result: Result<Result<T, baku_core::Error>, tauri::Error>,
+) -> Result<T, baku_core::Error> {
+    result.map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// npm packages: a search of the folder's registry (`.npmrc`), `size` results from `from`.
+#[tauri::command]
+pub async fn npm_search(
+    folder: String,
+    query: String,
+    size: Option<usize>,
+    from: Option<usize>,
+) -> Result<Vec<baku_core::npm::NpmSearchHit>, baku_core::Error> {
+    joined(
+        npm_blocking(move || {
+            baku_core::npm::search_from(
+                std::path::Path::new(&folder),
+                &query,
+                size.unwrap_or(30),
+                from.unwrap_or(0),
+            )
+        })
+        .await,
+    )
+}
+
+/// npm packages: the registries and `.npmrc` files of a folder (tokens never answered).
+#[tauri::command]
+pub async fn npm_sources(folder: String) -> Result<baku_core::npm::NpmSources, baku_core::Error> {
+    joined(npm_blocking(move || Ok(baku_core::npm::sources(std::path::Path::new(&folder)))).await)
+}
+
+/// npm packages: versions, dist-tags and deprecations of each package.
+#[tauri::command]
+pub async fn npm_metadata(
+    folder: String,
+    names: Vec<String>,
+) -> Result<Vec<baku_core::npm::NpmVersions>, baku_core::Error> {
+    joined(
+        npm_blocking(move || {
+            Ok(baku_core::npm::metadata(
+                std::path::Path::new(&folder),
+                &names,
+            ))
+        })
+        .await,
+    )
+}
+
+/// npm packages: the details of one version.
+#[tauri::command]
+pub async fn npm_version(
+    folder: String,
+    name: String,
+    version: String,
+) -> Result<baku_core::npm::NpmVersionDetails, baku_core::Error> {
+    joined(
+        npm_blocking(move || {
+            baku_core::npm::version_details(std::path::Path::new(&folder), &name, &version)
+        })
+        .await,
+    )
+}
+
+/// npm packages: known vulnerabilities of the given versions (as `npm audit`).
+#[tauri::command]
+pub async fn npm_advisories(
+    folder: String,
+    packages: std::collections::BTreeMap<String, Vec<String>>,
+) -> Result<std::collections::BTreeMap<String, Vec<baku_core::npm::NpmAdvisory>>, baku_core::Error>
+{
+    joined(
+        npm_blocking(move || baku_core::npm::advisories(std::path::Path::new(&folder), &packages))
+            .await,
+    )
 }

@@ -16,6 +16,7 @@ import type { DapStackFrame, DebugType } from '../../lib/types';
 import {
   depthOf,
   frameLocation,
+  canDecompile,
   useDebug,
   useDebugSession,
   useDebugSessions,
@@ -63,6 +64,8 @@ const FrameLine = memo(function FrameLine({
   const t = useT();
   const { frame, location, session } = row;
   const file = (location ?? frame.source?.path)?.split(/[\\/]/).pop();
+  // A .NET frame without source: a click shows its method decompiled (ADR 0015).
+  const decompilable = !file && canDecompile(session, frame);
   return (
     <div
       id={id}
@@ -82,7 +85,7 @@ const FrameLine = memo(function FrameLine({
           },
         ])
       }
-      data-tip={frame.name}
+      data-tip={decompilable ? `${frame.name}\n${t('debug.stack.decompileTip')}` : frame.name}
     >
       <span className={`frame-marker${current ? ' current' : ''}`} aria-hidden />
       <span className="frame-name">{shortName(frame.name)}</span>
@@ -90,6 +93,9 @@ const FrameLine = memo(function FrameLine({
         <span className="frame-place">
           {file}:{frame.line}
         </span>
+      )}
+      {(decompilable || frame.source?.origin === 'decompiled') && (
+        <span className="frame-place frame-decompiled">{t('debug.stack.decompiled')}</span>
       )}
     </div>
   );

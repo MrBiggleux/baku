@@ -58,6 +58,11 @@ tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
 # Serial ports of the machine (ADR 0019, E-M1: the port selector; E-M2: the serial monitor).
 # MPL-2.0, used unmodified; no `libudev` on Linux (sysfs enumeration, no system dependency).
 serialport = { version = "4.10", default-features = false }
+# Hashes of files in the developer toolbox (hashing.rs): MD5, SHA-1, CRC-32 beside sha2
+# (RustCrypto and crc32fast, MIT / Apache-2.0).
+md-5 = "0.10"
+sha1 = "0.10"
+crc32fast = "1"
 
 [target.'cfg(unix)'.dependencies]
 # Signals to the process groups, death signal of the children (process/lifetime.rs).
@@ -66,7 +71,7 @@ libc = "0.2"
 [target.'cfg(windows)'.dependencies]
 # Job objects: the process trees never outlive Baku (process/lifetime.rs, issue #59; MIT /
 # Apache-2.0, already pulled by Tauri).
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile.workspace = true

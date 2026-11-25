@@ -5,6 +5,9 @@ import { useSettings } from '../store/settings';
 import { describeError, LANGUAGES, t, translate, type Translate } from './index';
 import { BLOCKED_CATEGORIES } from '@bestiaire/connectors';
 import { fr } from './locales/fr';
+// The editor's texts, which the editor loads itself.
+import './editorTexts';
+import './settingsTexts';
 
 /** Every key of a translation object (leaves: texts and plurals). */
 function keys(node: unknown, prefix = ''): string[] {
@@ -33,17 +36,25 @@ const ENGINE_CODES = [
 
 afterEach(() => useSettings.setState({ language: 'fr' }));
 
+// The texts of every language (the reference is bundled, the others are loaded on demand).
+const ALL = await Promise.all(
+  LANGUAGES.map(async (language) => ({
+    code: language.code,
+    messages: 'messages' in language ? language.messages : await language.load(),
+  })),
+);
+
 describe('i18n', () => {
   it('every language provides every key of the French reference', () => {
     const reference = keys(fr).sort();
-    for (const language of LANGUAGES)
+    for (const language of ALL)
       expect(keys(language.messages).sort(), language.code).toEqual(reference);
   });
 
   it('every language keeps the same {name} variables', () => {
     const vars = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
     for (const key of keys(fr))
-      for (const language of LANGUAGES)
+      for (const language of ALL)
         expect(vars(text(leaf(language.messages, key))), `${language.code}: ${key}`).toBe(
           vars(text(leaf(fr, key))),
         );

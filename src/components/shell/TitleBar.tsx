@@ -1,8 +1,9 @@
-import { CircleHelp, FileCode2, FolderOpen, Settings } from 'lucide-react';
+import { CircleHelp, FileCode2, FolderOpen, Settings, Wrench } from 'lucide-react';
 import { useT } from '../../i18n';
 import { useSettingsDialog } from '../../store/settingsDialog';
 import { withShortcut } from '../../lib/shortcuts';
 import { useHelp } from '../../store/help';
+import { useDevTools } from '../../store/devTools';
 import { PanelsMenu } from '../dock/PanelsMenu';
 import { PluginViewsMenu } from '../../plugins/ui/PluginViewsMenu';
 import { BoardsToolbar } from '../boards/BoardsToolbar';
@@ -39,6 +40,15 @@ export function TitleBar() {
         onClick={() => void openWorkspaceWithDialog('solution')}
       >
         <FileCode2 size={16} />
+      </button>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label={t('devtools.title')}
+        data-tip={t('devtools.title')}
+        onClick={() => useDevTools.getState().show()}
+      >
+        <Wrench size={16} />
       </button>
       <button
         type="button"

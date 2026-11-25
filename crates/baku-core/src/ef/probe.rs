@@ -134,10 +134,12 @@ pub fn command_line(
             .subject(&request.startup_assembly)
             .detail("netfx"));
     }
-    let startup = Path::new(&request.startup_assembly);
-    if !startup.is_file() {
-        return Err(Error::new(ErrorCode::EfNotBuilt).subject(&request.startup_assembly));
-    }
+    // An evaluated `.exe` whose build produced the `.dll` (see `contexts_assembly`).
+    let given = Path::new(&request.startup_assembly);
+    let startup = &[given.to_path_buf(), given.with_extension("dll")]
+        .into_iter()
+        .find(|path| path.is_file())
+        .ok_or_else(|| Error::new(ErrorCode::EfNotBuilt).subject(&request.startup_assembly))?;
     let stem = startup.with_extension("");
     let deps = PathBuf::from(format!("{}.deps.json", stem.display()));
     let runtime = PathBuf::from(format!("{}.runtimeconfig.json", stem.display()));
@@ -147,9 +149,8 @@ pub fn command_line(
             .subject(&request.startup_assembly)
             .detail("no-runtimeconfig"));
     }
-    if !Path::new(&request.assembly).is_file() {
-        return Err(Error::new(ErrorCode::EfNotBuilt).subject(&request.assembly));
-    }
+    let assembly = contexts_assembly(startup, &request.assembly)
+        .ok_or_else(|| Error::new(ErrorCode::EfNotBuilt).subject(&request.assembly))?;
     let mut args = vec!["exec".to_owned()];
     if deps.is_file() {
         args.extend(["--depsfile".into(), deps.display().to_string()]);
@@ -164,9 +165,9 @@ pub fn command_line(
     args.extend([
         probe_dll.display().to_string(),
         "--assembly".into(),
-        request.assembly.clone(),
+        assembly.display().to_string(),
         "--startup-assembly".into(),
-        request.startup_assembly.clone(),
+        startup.display().to_string(),
         "--output".into(),
         output.display().to_string(),
         "--working-dir".into(),
@@ -180,6 +181,24 @@ pub fn command_line(
         args.extend(["--context".into(), context.to_owned()]);
     }
     Ok(args)
+}
+
+/// The assembly holding the contexts, as the startup application loads it: the copy in the
+/// startup project's output folder first (built with it, matching its `.deps.json`), then the
+/// path given, then that path as a `.dll`. The path given comes from the evaluation of the
+/// project, which can name an output that the build does not produce (an `.exe` without the
+/// target framework folder when the SDK of the evaluation differs from the build's).
+fn contexts_assembly(startup: &Path, assembly: &str) -> Option<PathBuf> {
+    let given = Path::new(assembly);
+    let dll = given.with_extension("dll");
+    let copied = dll
+        .file_name()
+        .zip(startup.parent())
+        .map(|(name, folder)| folder.join(name));
+    copied
+        .into_iter()
+        .chain([given.to_path_buf(), dll])
+        .find(|path| path.is_file())
 }
 
 /// Runs the probe and reads its result; `temp` is a folder for the result file.
@@ -388,6 +407,23 @@ mod tests {
         assert_eq!(args[5], "--additionalprobingpath");
         assert_eq!(args[7], "/baku/Baku.EfProbe.dll");
         assert!(args.ends_with(&["--context".into(), "ShopContext".into()]));
+
+        // An evaluated path that the build did not produce: the copy next to the startup one.
+        let elsewhere = ProbeRequest {
+            assembly: dir
+                .path()
+                .join("Data/bin/Debug/Data.exe")
+                .display()
+                .to_string(),
+            ..request.clone()
+        };
+        let args = command_line(Path::new("p.dll"), &elsewhere, Path::new("o"), None).unwrap();
+        let at = args.iter().position(|a| a == "--assembly").unwrap();
+        assert_eq!(args[at + 1], bin.join("Data.dll").display().to_string());
+        std::fs::remove_file(bin.join("Data.dll")).unwrap();
+        let error = command_line(Path::new("p.dll"), &elsewhere, Path::new("o"), None).unwrap_err();
+        assert_eq!(error.code, ErrorCode::EfNotBuilt);
+        std::fs::write(bin.join("Data.dll"), "").unwrap();
 
         let mut missing = request.clone();
         missing.startup_assembly = bin.join("Other.dll").display().to_string();

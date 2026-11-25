@@ -39,6 +39,7 @@ describe('explorer tree', () => {
       '  Solution Items',
       '  src',
       '    Contoso.Shop.Api',
+      '    Contoso.Shop.AppHost',
       '    Contoso.Shop.Domain',
       '      Orders',
       '    Contoso.Shop.Infrastructure',
@@ -52,6 +53,41 @@ describe('explorer tree', () => {
     const rows = explorerRows(shop, 'files', { '': 'loading' }, new Set());
     expect(rows.map((r) => r.kind)).toEqual(['loading']);
     expect(neededDirs(rows, 'files', false)).toEqual(['']);
+  });
+
+  it('shows a web site project as its folder', () => {
+    const site = 'Services/Orders.Service/';
+    const workspace = {
+      ...shop,
+      solution: {
+        ...shop.solution!,
+        nodes: [{ type: 'project', name: 'Orders.Service', path: site, kind: 'web-site' }],
+      },
+    } as typeof shop;
+    const dirs: DirListings = {
+      'Services/Orders.Service': [
+        {
+          name: 'Orders.svc',
+          path: 'Services/Orders.Service/Orders.svc',
+          isDir: false,
+          ignored: false,
+        },
+        {
+          name: 'Web.config',
+          path: 'Services/Orders.Service/Web.config',
+          isDir: false,
+          ignored: false,
+        },
+      ],
+    };
+    const rows = explorerRows(workspace, 'solution', dirs, new Set(['sln:', `p:${site}`]));
+    expect(labels(rows)).toEqual([
+      'Contoso.Shop',
+      '  Orders.Service',
+      '    Orders.svc',
+      '    Web.config',
+    ]);
+    expect(neededDirs(rows, 'solution', false)).toEqual(['Services/Orders.Service']);
   });
 
   it('resolves relative paths', () => {
@@ -95,7 +131,7 @@ describe('dependencies (MSBuild evaluation)', () => {
     expect(kinds.slice(3, 6)).toEqual([
       'project:Contoso.Shop.Api',
       'dependencies:Dependencies',
-      'project:Contoso.Shop.Domain',
+      'project:Contoso.Shop.AppHost',
     ]);
     // An Angular project (`.esproj`) has none.
     const web = rows.findIndex((r) => r.label === 'shop-web');
@@ -149,7 +185,7 @@ describe('dependencies (MSBuild evaluation)', () => {
       '      Serilog',
       '    Projects',
       '      Contoso.Shop.Domain',
-      'Contoso.Shop.Domain',
+      'Contoso.Shop.AppHost',
     ]);
     const serilog = rows.find((r) => r.label === 'Serilog');
     expect(serilog).toMatchObject({ kind: 'dep-package', detail: '4.3.0' });

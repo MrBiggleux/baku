@@ -33,7 +33,7 @@
 //!   other (`didOpen` of that `file:` URI): Roslyn adds it to its metadata workspace, and hover,
 //!   definition, references and symbols work inside it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -96,9 +96,10 @@ impl Options {
     }
 }
 
-/// Answers of `workspace/configuration`: the server's defaults, except what an IDE without
-/// these features yet should not do (code lens, inlay hints), and the decompiled sources of the
-/// settings (`Options`, issue #78).
+/// Answers of `workspace/configuration`: the server's defaults, except the code lens of the
+/// tests (Baku has its own), the inlay hints Baku shows (parameter names of
+/// literals and object creations, `var` and lambda types; whether they are shown at all is the
+/// editor's setting), and the decompiled sources of the settings (`Options`, issue #78).
 pub fn configuration(section: &str, options: &Options) -> Value {
     // `csharp|completion.dotnet_…` and `visual_basic|…`: the same answers.
     let name = section.rsplit('|').next().unwrap_or(section);
@@ -111,14 +112,52 @@ pub fn configuration(section: &str, options: &Options) -> Value {
         | "completion.dotnet_show_name_completion_suggestions"
         | "completion.dotnet_provide_regex_completions"
         | "symbol_search.dotnet_search_reference_assemblies" => json!(true),
-        "code_lens.dotnet_enable_references_code_lens"
-        | "code_lens.dotnet_enable_tests_code_lens"
+        // "N references" above types and members (editor/lsp.ts shows them); the tests have
+        // Baku's own lenses (editor/tests.ts), with its Tests panel.
+        "code_lens.dotnet_enable_references_code_lens" => json!(true),
+        "code_lens.dotnet_enable_tests_code_lens"
         | "formatting.dotnet_organize_imports_on_format" => json!(false),
         "background_analysis.dotnet_analyzer_diagnostics_scope"
         | "background_analysis.dotnet_compiler_diagnostics_scope" => json!("openFiles"),
+        // Inlay hints, as Rider shows them: the name of a parameter given any argument that
+        // does not already say it, the type of a `var` or of a lambda parameter, nothing when the
+        // argument already says it (same name, a suffix, the method's intent).
+        "inlay_hints.dotnet_enable_inlay_hints_for_parameters"
+        // Every argument whose text does not already say the parameter (as Rider): without
+        // it, only literals get a name, and most calls show nothing.
+        | "inlay_hints.dotnet_enable_inlay_hints_for_other_parameters"
+        | "inlay_hints.dotnet_enable_inlay_hints_for_literal_parameters"
+        | "inlay_hints.dotnet_enable_inlay_hints_for_indexer_parameters"
+        | "inlay_hints.dotnet_enable_inlay_hints_for_object_creation_parameters"
+        | "inlay_hints.dotnet_suppress_inlay_hints_for_parameters_that_differ_only_by_suffix"
+        | "inlay_hints.dotnet_suppress_inlay_hints_for_parameters_that_match_method_intent"
+        | "inlay_hints.dotnet_suppress_inlay_hints_for_parameters_that_match_argument_name"
+        | "inlay_hints.csharp_enable_inlay_hints_for_types"
+        | "inlay_hints.csharp_enable_inlay_hints_for_implicit_variable_types"
+        | "inlay_hints.csharp_enable_inlay_hints_for_lambda_parameter_types" => json!(true),
         n if n.starts_with("inlay_hints.") => json!(false),
         _ => Value::Null,
     }
+}
+
+/// A project load problem in a line of Roslyn LS's log: `[solution/open] [LanguageServerProjectSystem]
+/// Warning while loading <project>: <message>` (or `Error while loading`), with the project's
+/// absolute path; `None` for another line. Roslyn says it in a toast only once per session,
+/// and never which project or why: Baku shows these lines instead.
+pub fn load_problem(line: &str) -> Option<(PathBuf, bool, String)> {
+    let (error, rest) = [
+        ("Error while loading ", true),
+        ("Warning while loading ", false),
+    ]
+    .into_iter()
+    .find_map(|(marker, error)| line.split_once(marker).map(|(_, rest)| (error, rest)))?;
+    // The path ends with the project's extension (a Windows path has a `:` after its drive).
+    let end = [".csproj: ", ".vbproj: ", ".fsproj: ", ".proj: "]
+        .iter()
+        .filter_map(|ext| rest.find(ext).map(|at| at + ext.len() - 2))
+        .min()?;
+    let message = rest[end + 2..].trim();
+    (!message.is_empty()).then(|| (PathBuf::from(&rest[..end]), error, message.to_owned()))
 }
 
 /// Configuration of the server for a workspace: `dotnet <dll> --stdio …` in its root.
@@ -217,12 +256,47 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_load_problems_of_its_log() {
+        let line = "[solution/open] [LanguageServerProjectSystem] Warning while loading /w/Tests/Tests.csproj: The reference assemblies for .NETFramework,Version=v4.6 were not found.";
+        assert_eq!(
+            load_problem(line),
+            Some((
+                PathBuf::from("/w/Tests/Tests.csproj"),
+                false,
+                "The reference assemblies for .NETFramework,Version=v4.6 were not found.".into()
+            ))
+        );
+        let windows = r"Error while loading C:\w\Web\Web.vbproj: The imported project C:\x.targets was not found.";
+        assert_eq!(
+            load_problem(windows),
+            Some((
+                PathBuf::from(r"C:\w\Web\Web.vbproj"),
+                true,
+                r"The imported project C:\x.targets was not found.".into()
+            ))
+        );
+        assert_eq!(
+            load_problem("Successfully completed load of /w/A.csproj"),
+            None
+        );
+        assert_eq!(load_problem("Warning while loading /w/A.csproj: "), None);
+    }
+
+    #[test]
     fn answers_the_configuration() {
         let options = Options::default();
         let answer = |section: &str| configuration(section, &options);
         assert_eq!(
             answer("csharp|code_lens.dotnet_enable_references_code_lens"),
+            json!(true)
+        );
+        assert_eq!(
+            answer("csharp|code_lens.dotnet_enable_tests_code_lens"),
             json!(false)
+        );
+        assert_eq!(
+            answer("csharp|inlay_hints.dotnet_enable_inlay_hints_for_other_parameters"),
+            json!(true)
         );
         assert_eq!(
             answer("csharp|background_analysis.dotnet_compiler_diagnostics_scope"),
@@ -230,6 +304,10 @@ mod tests {
         );
         assert_eq!(
             answer("visual_basic|inlay_hints.dotnet_enable_inlay_hints_for_parameters"),
+            json!(true)
+        );
+        assert_eq!(
+            answer("csharp|inlay_hints.csharp_enable_inlay_hints_for_implicit_object_creation"),
             json!(false)
         );
         assert_eq!(answer("projects.dotnet_binary_log_path"), Value::Null);

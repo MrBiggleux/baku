@@ -24,19 +24,33 @@ internal static partial class ProjectProperties
     public static readonly IReadOnlyList<string> DefaultNames =
     [
         // Application.
-        "AssemblyName", "RootNamespace", "OutputType", "StartupObject",
+        "AssemblyName", "RootNamespace", "OutputType", "StartupObject", "ApplicationIcon", "ApplicationManifest",
+        "UseWPF", "UseWindowsForms",
+        "GenerateAssemblyInfo", "AssemblyVersion", "FileVersion", "InformationalVersion", "Company", "Product",
+        "Copyright", "NeutralLanguage",
         // Build.
-        "TargetFramework", "TargetFrameworks", "Configurations", "Nullable", "ImplicitUsings", "LangVersion",
-        "TreatWarningsAsErrors", "WarningsAsErrors", "NoWarn", "DefineConstants", "Optimize",
+        "TargetFramework", "TargetFrameworks", "Configurations", "Platforms", "PlatformTarget", "Prefer32Bit",
+        "Nullable", "ImplicitUsings", "LangVersion", "AllowUnsafeBlocks", "CheckForOverflowUnderflow", "Deterministic",
+        "TreatWarningsAsErrors", "WarningsAsErrors", "NoWarn", "WarningLevel", "DefineConstants", "Optimize",
+        "OutputPath", "BaseOutputPath", "GenerateDocumentationFile", "DocumentationFile", "DebugType", "DebugSymbols",
+        "EnableNETAnalyzers", "AnalysisLevel", "EnforceCodeStyleInBuild",
         // Package.
-        "PackageId", "Version", "Authors", "Description", "PackageLicenseExpression", "RepositoryUrl",
-        "GeneratePackageOnBuild",
+        "PackageId", "Version", "Title", "Authors", "Description", "PackageTags", "PackageProjectUrl",
+        "PackageLicenseExpression", "PackageLicenseFile", "PackageRequireLicenseAcceptance", "PackageIcon",
+        "PackageReadmeFile", "PackageReleaseNotes", "RepositoryUrl", "RepositoryType", "GeneratePackageOnBuild",
+        "IncludeSymbols", "SymbolPackageFormat",
+        // Signing.
+        "SignAssembly", "AssemblyOriginatorKeyFile", "DelaySign", "PublicSign",
+        // Web (legacy ASP.NET projects; the address in ProjectExtensions, WebProjectSettings.cs).
+        "ProjectTypeGuids", "IISUrl", "UseIIS", "DevelopmentServerPort", "UseIISExpress", "IISExpressSSLPort",
+        "Use64BitIISExpress", "IISExpressAnonymousAuthentication", "IISExpressWindowsAuthentication",
     ];
 
     /// <summary>Properties that usually differ by configuration: read for each one.</summary>
     public static readonly IReadOnlySet<string> PerConfiguration = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "DefineConstants", "Optimize", "TreatWarningsAsErrors", "WarningsAsErrors", "NoWarn", "DebugType", "DebugSymbols",
+        "PlatformTarget", "Prefer32Bit", "CheckForOverflowUnderflow", "OutputPath",
     };
 
     public static Task<ProjectPropertiesResult> ReadAsync(PropertiesParams request, string baseDirectory, CancellationToken cancellationToken)
@@ -72,8 +86,30 @@ internal static partial class ProjectProperties
         return match.Success ? match.Groups["configuration"].Value.Trim() : null;
     }
 
-    /// <summary>Condition written for a property group of one configuration (as the .NET templates).</summary>
-    internal static string ConditionFor(string configuration) => $"'$(Configuration)' == '{configuration}'";
+    /// <summary>
+    /// Condition written for a property group of one configuration (as the .NET templates), or of
+    /// one configuration and platform (<c>Debug|x64</c>, as Visual Studio).
+    /// </summary>
+    internal static string ConditionFor(string configuration) => configuration.Contains('|')
+        ? $"'$(Configuration)|$(Platform)' == '{configuration}'"
+        : $"'$(Configuration)' == '{configuration}'";
+
+    /// <summary><c>Debug|x64</c> of <c>'$(Configuration)|$(Platform)' == 'Debug|x64'</c>; <c>null</c> otherwise.</summary>
+    internal static string? PairOf(string? condition)
+    {
+        if (string.IsNullOrWhiteSpace(condition))
+            return null;
+        var match = PairCondition().Match(condition);
+        return match.Success ? $"{match.Groups["configuration"].Value.Trim()}|{match.Groups["platform"].Value.Trim()}" : null;
+    }
+
+    /// <summary>The same scope: <c>Debug</c> and <c>debug</c>, <c>Debug|Any CPU</c> and <c>Debug|AnyCPU</c>.</summary>
+    internal static bool SameScope(string? a, string? b) =>
+        a is not null && b is not null
+        && string.Equals(a.Replace(" ", "", StringComparison.Ordinal), b.Replace(" ", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
+
+    [GeneratedRegex(@"^\s*'\s*\$\(Configuration\)\s*\|\s*\$\(Platform\)\s*'\s*==\s*'(?<configuration>[^'|]+)\|(?<platform>[^']+)'\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PairCondition();
 
     /// <summary><c>a;b;;c </c> → <c>[a, b, c]</c>.</summary>
     internal static List<string> SplitList(string? value) =>
@@ -135,6 +171,14 @@ internal static class MsBuildProperties
             var properties = new List<PropertyInfo>();
             foreach (var name in names)
             {
+                if (WebProjectSettings.Names.Contains(name))
+                {
+                    var setting = WebProjectSettings.Read(full, name);
+                    properties.Add(setting is { } found
+                        ? new PropertyInfo(name, found.Value.Length == 0 ? null : found.Value, found.Value, new PropertyOrigin("project", full, found.Line, null), null)
+                        : new PropertyInfo(name, null, null, new PropertyOrigin("none"), null));
+                    continue;
+                }
                 var value = Describe(project, name, sdk);
                 IReadOnlyDictionary<string, PropertyValue>? byConfiguration = null;
                 if (ProjectProperties.PerConfiguration.Contains(name) && perConfiguration.Count > 0)
@@ -191,7 +235,13 @@ internal static class MsBuildProperties
     {
         var global = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (configuration is not null)
-            global["Configuration"] = configuration;
+        {
+            // `Debug|x64`: the configuration and the platform.
+            var bar = configuration.IndexOf('|');
+            global["Configuration"] = bar < 0 ? configuration : configuration[..bar];
+            if (bar >= 0)
+                global["Platform"] = configuration[(bar + 1)..];
+        }
         if (solutionPath is not null)
         {
             var solution = Path.GetFullPath(solutionPath);
@@ -263,6 +313,19 @@ internal static class MsBuildProperties
             Add("Debug");
             Add("Release");
         }
+        // Several platforms: each configuration of each platform is a scope too (`Debug|x64`).
+        var platforms = new List<string>();
+        void AddPlatform(string? platform)
+        {
+            if (!string.IsNullOrWhiteSpace(platform) && !platform.Contains('$') && !platforms.Any(p => ProjectProperties.SameScope(p, platform)))
+                platforms.Add(platform.Trim());
+        }
+        foreach (var group in project.Xml.PropertyGroups)
+            AddPlatform(ProjectProperties.PairOf(group.Condition)?.Split('|')[1]);
+        foreach (var platform in ProjectProperties.SplitList(project.GetPropertyValue("Platforms")))
+            AddPlatform(platform);
+        if (platforms.Count > 1)
+            found.AddRange(found.ToList().SelectMany(c => platforms.Select(p => $"{c}|{p}")));
         return found;
     }
 
@@ -347,7 +410,13 @@ internal static class MsBuildProperties
                     if (string.IsNullOrWhiteSpace(change.Name) || !IsPropertyName(change.Name))
                         throw new RpcException(RpcErrorCodes.InvalidParams, $"invalid property name: {change.Name}");
                     string file;
-                    if (change.File is not null)
+                    if (WebProjectSettings.Names.Contains(change.Name))
+                    {
+                        if (change.Configuration is not null)
+                            throw new RpcException(RpcErrorCodes.InvalidParams, $"{change.Name} is not per configuration");
+                        file = full;
+                    }
+                    else if (change.File is not null)
                     {
                         file = Path.GetFullPath(change.File);
                         if (!allowed.Contains(file))
@@ -363,7 +432,7 @@ internal static class MsBuildProperties
                             // A change for one configuration stays where it is defined only when
                             // that definition is already for this configuration.
                             var forConfiguration = change.Configuration is null
-                                || string.Equals(ConfigurationOfElement(xml!), change.Configuration, StringComparison.OrdinalIgnoreCase);
+                                || InScope(xml!, change.Configuration);
                             if (forConfiguration)
                                 file = defining;
                         }
@@ -411,7 +480,12 @@ internal static class MsBuildProperties
                     Rename(Root(file), counterpart, change.Name);
             }
             foreach (var (change, file) in targets)
-                SetProperty(Root(file), change.Name, change.Value, change.Configuration);
+            {
+                if (WebProjectSettings.Names.Contains(change.Name))
+                    WebProjectSettings.Write(Root(file), change.Name, change.Value);
+                else
+                    SetProperty(Root(file), change.Name, change.Value, change.Configuration);
+            }
             var directory = Path.GetDirectoryName(full)!;
             foreach (var reference in request.RemoveReferences ?? [])
                 RemoveReference(Root(full), directory, reference);
@@ -465,7 +539,7 @@ internal static class MsBuildProperties
             return;
         }
 
-        var matching = elements.Where(p => string.Equals(ConfigurationOfElement(p), configuration, StringComparison.OrdinalIgnoreCase)).ToList();
+        var matching = elements.Where(p => InScope(p, configuration)).ToList();
         if (value is null)
         {
             foreach (var element in matching)
@@ -479,13 +553,40 @@ internal static class MsBuildProperties
             return;
         }
         // Groups of this configuration (one per platform in legacy projects), else a new one.
-        var groups = root.PropertyGroups
-            .Where(g => g.Parent is ProjectRootElement && string.Equals(ProjectProperties.ConfigurationOf(g.Condition), configuration, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var groups = configuration.Contains('|')
+            ? root.PropertyGroups
+                .Where(g => g.Parent is ProjectRootElement && ProjectProperties.SameScope(ProjectProperties.PairOf(g.Condition), configuration))
+                .ToList()
+            : GroupsOfConfiguration(root, configuration);
         if (groups.Count == 0)
             groups.Add(Insert(root, ProjectProperties.ConditionFor(configuration)));
         foreach (var group in groups)
             group.AddProperty(name, value);
+    }
+
+    /// <summary>
+    /// The groups a value of one configuration (every platform) goes in: those conditioned on the
+    /// configuration alone; else those of each of its platforms when they cover all of the
+    /// project's platforms (a legacy project: one group per <c>Configuration|Platform</c>); else
+    /// none (a group of the configuration alone is created).
+    /// </summary>
+    private static List<ProjectPropertyGroupElement> GroupsOfConfiguration(ProjectRootElement root, string configuration)
+    {
+        var top = root.PropertyGroups.Where(g => g.Parent is ProjectRootElement).ToList();
+        var alone = top.Where(g => ProjectProperties.PairOf(g.Condition) is null
+            && string.Equals(ProjectProperties.ConfigurationOf(g.Condition), configuration, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (alone.Count > 0)
+            return alone;
+        var pairs = top.Where(g => ProjectProperties.PairOf(g.Condition) is { } pair
+            && string.Equals(pair.Split('|')[0], configuration, StringComparison.OrdinalIgnoreCase)).ToList();
+        var platforms = top.Select(g => ProjectProperties.PairOf(g.Condition)?.Split('|')[1])
+            .Concat(root.Properties.Where(p => p.Name == "Platforms").SelectMany(p => ProjectProperties.SplitList(p.Value)))
+            .OfType<string>()
+            .Select(p => p.Replace(" ", "", StringComparison.Ordinal))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var covered = pairs.Select(g => ProjectProperties.PairOf(g.Condition)!.Split('|')[1].Replace(" ", "", StringComparison.Ordinal));
+        return platforms.All(p => covered.Contains(p, StringComparer.OrdinalIgnoreCase)) ? pairs : [];
     }
 
     private static string? Counterpart(string name) =>
@@ -532,6 +633,17 @@ internal static class MsBuildProperties
     /// <summary>Configuration a definition is for (its condition or its group's), or null.</summary>
     private static string? ConfigurationOfElement(ProjectPropertyElement element) =>
         ProjectProperties.ConfigurationOf(element.Condition) ?? ProjectProperties.ConfigurationOf(element.Parent?.Condition);
+
+    private static string? PairOfElement(ProjectPropertyElement element) =>
+        ProjectProperties.PairOf(element.Condition) ?? ProjectProperties.PairOf(element.Parent?.Condition);
+
+    /// <summary>
+    /// A definition for a scope: a configuration (<c>Debug</c>, every platform of it) or a
+    /// configuration of one platform (<c>Debug|x64</c>, that pair only).
+    /// </summary>
+    private static bool InScope(ProjectPropertyElement element, string scope) => scope.Contains('|')
+        ? ProjectProperties.SameScope(PairOfElement(element), scope)
+        : string.Equals(ConfigurationOfElement(element), scope, StringComparison.OrdinalIgnoreCase);
 
     private static void AddReference(ProjectRootElement root, string directory, string reference)
     {

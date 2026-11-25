@@ -85,6 +85,14 @@ pub enum ErrorCode {
     ArduinoCliMissing,
     /// arduino-cli failed (ADR 0019); `subject` is the command, `detail` its error.
     ArduinoCliFailed,
+    // Rust and C/C++ (ADR 0021).
+    /// A tool of the machine is missing: `cargo`, `rust-analyzer` (the rustup component),
+    /// `clangd`, `cmake`; `subject` is its id. Settings › Prerequisites installs it.
+    NativeToolMissing,
+    // Profiling (ADR 0012).
+    /// The diagnostics library failed; `subject` is its code (`processNotFound`,
+    /// `attachFailed`, `unsupportedRuntime`, `gcdumpFailed`…), `detail` its message.
+    DiagnosticsFailed,
     // Log sources (issue #60).
     /// Loginu's .NET companion (`loginu-dotnet`) was not found; `subject` is the program.
     CompanionMissing,
@@ -135,6 +143,10 @@ pub enum ErrorCode {
     /// (`detail`: `netfx`), a startup project that is not an application (`no-runtimeconfig`),
     /// or an operation EF6 does not have (`ef6-operation`); `subject` is the project.
     EfUnsupported,
+    /// Tests of a legacy .NET Framework project that cannot run here: `detail` is `not-built`
+    /// (no built assembly found), `debug` (netcoredbg debugs the CoreCLR only) or `windows`
+    /// (the .NET Framework test host needs Windows); `subject` is the project.
+    TestsNetfx,
     /// The probe failed before writing its result; `detail` has its last messages.
     EfProbeFailed,
     /// `dotnet-ef` is not installed (local tool manifest or global tool).

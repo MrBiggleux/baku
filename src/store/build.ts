@@ -7,9 +7,11 @@ import { isEngineError, t } from '../i18n';
 import { backend } from '../lib/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
 import { joinPath } from '../lib/tasks';
+import { buildConfiguration, programOf, startupProjects } from '../lib/debug/launch';
 import type { BuildAction, BuildOptions, ExitInfo, Workspace } from '../lib/types';
 import { compileCheckFor, localizeNote } from './compileCheck';
 import { useDotnet } from './dotnet';
+import { useAiSettings } from './aiSettings';
 import { useLayout } from './layout';
 import { useOutput } from './output';
 import { useSettings } from './settings';
@@ -54,6 +56,122 @@ export const isBuildable = (workspace: Workspace | null | undefined) =>
   !!workspace && workspace.kind !== 'folder';
 
 const fileName = (path: string) => path.replace(/\\/g, '/').split('/').pop()!;
+
+/* Fast up-to-date check (as Visual Studio's). */
+
+/** Stamp of the inputs at the last successful build, by `tab\nproject\nconfiguration\nframework`. */
+const stamps = new Map<string, string>();
+const stampKey = (
+  tabId: string,
+  project: string,
+  configuration: string,
+  framework?: string | null,
+) => [tabId, project, configuration, framework ?? ''].join('\n');
+
+/** `a/b/../c` → `a/c`. */
+function normalize(path: string): string {
+  const out: string[] = [];
+  for (const part of path.replace(/\\/g, '/').split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') out.pop();
+    else out.push(part);
+  }
+  return out.join('/');
+}
+
+/**
+ * What a build of a project reads and writes: the project and those it references (their
+ * folders), their imports, and its output assembly. `null` when one of them is not evaluated
+ * (yet): the build then runs.
+ */
+function inputsOf(
+  tabId: string,
+  workspace: Workspace,
+  project: string,
+  configuration: string,
+  framework?: string | null,
+): { projects: string[]; files: string[]; outputs: string[] } | null {
+  const evaluations = useDotnet.getState().tabs[tabId]?.projects ?? {};
+  const seen = new Set<string>();
+  const files = new Set<string>();
+  const queue = [normalize(project)];
+  while (queue.length) {
+    const current = queue.shift()!;
+    if (seen.has(current.toLowerCase())) continue;
+    seen.add(current.toLowerCase());
+    const key = Object.keys(evaluations).find(
+      (k) => normalize(k).toLowerCase() === current.toLowerCase(),
+    );
+    const evaluation = key ? evaluations[key] : undefined;
+    if (!evaluation || evaluation.error) return null;
+    for (const file of evaluation.imports) files.add(file);
+    const folder = current.includes('/') ? current.slice(0, current.lastIndexOf('/')) : '';
+    for (const reference of evaluation.projectReferences)
+      queue.push(normalize(folder ? `${folder}/${reference}` : reference));
+  }
+  const main = Object.keys(evaluations).find(
+    (k) => normalize(k).toLowerCase() === normalize(project).toLowerCase(),
+  );
+  const output = programOf(
+    joinPath(workspace.root, project),
+    buildConfiguration(configuration),
+    main ? evaluations[main] : undefined,
+    framework,
+  );
+  if (!output) return null;
+  return {
+    projects: [...seen].map((p) =>
+      joinPath(
+        workspace.root,
+        Object.keys(evaluations).find((k) => normalize(k).toLowerCase() === p) ?? p,
+      ),
+    ),
+    files: [...files],
+    outputs: [output],
+  };
+}
+
+/** Stamp of inputs; `null` when unknown, or when `withOutputs` and an output is missing. */
+async function stampOf(
+  inputs: ReturnType<typeof inputsOf>,
+  withOutputs: boolean,
+): Promise<string | null> {
+  if (!inputs) return null;
+  const stamp = await backend
+    .dotnetBuildStamp(inputs.projects, inputs.files, inputs.outputs)
+    .catch(() => null);
+  return stamp?.hash && (stamp.outputsExist || !withOutputs) ? stamp.hash : null;
+}
+
+/**
+ * The fast up-to-date check before a start: true when no input of the project changed since
+ * its last successful build and its output exists (`dotnet build` would have nothing to do);
+ * the Output says so. Off in the settings: always false.
+ */
+export async function upToDate(
+  tabId: string,
+  project: string,
+  framework?: string | null,
+): Promise<boolean> {
+  if (!useSettings.getState().upToDateCheck) return false;
+  const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
+  if (!workspace || !isBuildable(workspace)) return false;
+  const configuration = configurationOf(useBuild.getState().tabs[tabId], workspace);
+  const recorded = stamps.get(stampKey(tabId, project, configuration, framework));
+  if (!recorded) return false;
+  const now = await stampOf(inputsOf(tabId, workspace, project, configuration, framework), true);
+  if (now !== recorded) return false;
+  const name = fileName(project).replace(/\.\w+$/, '');
+  useOutput
+    .getState()
+    .append(
+      tabId,
+      BUILD_CHANNEL,
+      t('build.channel', { action: t('build.actions.build'), target: name }),
+      [{ text: t('build.upToDate.skipped', { name }), level: 'INFO' }],
+    );
+  return true;
+}
 
 interface BuildState {
   tabs: Record<string, TabBuild>;
@@ -107,6 +225,48 @@ export const useBuild = create<BuildState>()((set, get) => {
         diagnostics: [],
         result: null,
       }));
+      // T4 templates declared with Visual Studio's custom tool: generated first (a failure
+      // stops the build, its errors in the Error List).
+      if (action !== 'clean') {
+        const t4 = await import('./t4').then((m) => m.beforeBuild(tabId));
+        if (t4.diagnostics.length) update(tabId, () => ({ diagnostics: t4.diagnostics }));
+        if (!t4.ok) {
+          update(tabId, () => ({ running: null }));
+          notify.error(t('t4.buildStopped'));
+          return;
+        }
+        for (const d of t4.diagnostics) seen.add(d.key);
+      }
+      // Fast up-to-date check: the inputs when MSBuild starts (after T4), kept once it
+      // succeeded if nothing changed during the build; a clean forgets the tab's stamps.
+      if (action === 'clean')
+        for (const key of [...stamps.keys()]) if (key.startsWith(`${tabId}\n`)) stamps.delete(key);
+      const inputs =
+        project && action !== 'clean'
+          ? inputsOf(tabId, workspace, project, configuration, options?.framework)
+          : null;
+      const key = project ? stampKey(tabId, project, configuration, options?.framework) : '';
+      if (key) stamps.delete(key);
+      const before = await stampOf(inputs, false);
+      // A build of the solution builds the startup projects too: their stamps are recorded with
+      // it, so that starting one afterwards does not build again.
+      const covered =
+        !project && action !== 'clean'
+          ? await Promise.all(
+              startupProjects(workspace, useDotnet.getState().tabs[tabId]?.projects)
+                .filter((p) => p.kind !== 'web-site')
+                .map(async (p) => {
+                  const projectInputs = inputsOf(tabId, workspace, p.path, configuration);
+                  const stamp = stampKey(tabId, p.path, configuration);
+                  stamps.delete(stamp);
+                  return {
+                    key: stamp,
+                    inputs: projectInputs,
+                    before: await stampOf(projectInputs, false),
+                  };
+                }),
+            )
+          : [];
       // .NET Framework projects: the compile check (issue #37, said in the label) or Visual
       // Studio's MSBuild (issue #69, which needs no .NET SDK).
       const check = await compileCheckFor(tabId, target, workspace.path);
@@ -133,6 +293,16 @@ export const useBuild = create<BuildState>()((set, get) => {
             compileCheck,
           },
         }));
+        if (exit && !exit.killed && exit.code === 0 && before)
+          void stampOf(inputs, true).then((after) => {
+            if (after === before) stamps.set(key, after);
+          });
+        if (exit && !exit.killed && exit.code === 0)
+          for (const entry of covered)
+            if (entry.before)
+              void stampOf(entry.inputs, true).then((after) => {
+                if (after && after === entry.before) stamps.set(entry.key, after);
+              });
         // As in Visual Studio: the Error List comes forward when the build has errors.
         if (exit && !exit.killed && errors) useLayout.getState().show('errors');
         // Notification centre (issue #68): the end of the build, a toast when it failed.
@@ -146,9 +316,14 @@ export const useBuild = create<BuildState>()((set, get) => {
               detail: exit.killed ? undefined : t('build.summary', { errors, warnings, duration }),
               source: targetName,
               toast: failed,
-              action: failed
-                ? { label: t('ui.notifications.actions.errors'), panel: 'errors' }
-                : { label: t('ui.notifications.actions.output'), panel: 'output' },
+              // A failure without a compiler error (a restore, an SDK, a tool): the AI explains
+              // the output when it is on.
+              action:
+                failed && errors
+                  ? { label: t('ui.notifications.actions.errors'), panel: 'errors' }
+                  : failed && useAiSettings.getState().enabled
+                    ? { label: t('ui.notifications.actions.explain'), command: 'ai.output' }
+                    : { label: t('ui.notifications.actions.output'), panel: 'output' },
             },
           );
         }

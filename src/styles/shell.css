@@ -506,6 +506,10 @@
   padding: 32px 16px;
   text-align: center;
 }
+.explorer-empty .btn {
+  min-width: 220px;
+  justify-content: center;
+}
 
 /* First start: choice of the keymap (issue #28). */
 .start-keymap {

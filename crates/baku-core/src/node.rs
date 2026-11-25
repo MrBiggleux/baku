@@ -128,7 +128,7 @@ pub fn locate(minimum: &str) -> Result<NodeInstall, Error> {
         if !candidate.is_file() {
             continue;
         }
-        let executable = std::fs::canonicalize(&candidate).unwrap_or(candidate);
+        let executable = crate::paths::canonical(&candidate);
         if seen.contains(&executable) {
             continue;
         }

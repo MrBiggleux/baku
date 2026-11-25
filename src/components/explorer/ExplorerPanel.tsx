@@ -17,6 +17,7 @@ import {
   Loader2,
   RefreshCw,
   TriangleAlert,
+  FileCode2,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useThemeKind } from '../../hooks/useTheme';
@@ -79,6 +80,8 @@ const PROJECT_ICONS: Record<ProjectKind, string> = {
   'c-sharp': 'project-csharp',
   'f-sharp': 'project-fsharp',
   'visual-basic': 'project-vb',
+  // A web site is a folder served by IIS (WCF `.svc`, ASP.NET pages).
+  'web-site': 'folder-server',
   other: 'project-generic',
 };
 
@@ -124,12 +127,21 @@ export function ExplorerPanel() {
     return (
       <div className="explorer-empty">
         <p className="faint">{t('explorer.empty')}</p>
+        {/* A folder (an Angular or React application, any files) or a .NET solution. */}
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => void openWorkspaceWithDialog('folder')}
+        >
+          <FolderOpen size={14} />
+          {t('shell.start.openFolder')}
+        </button>
         <button
           type="button"
           className="btn small"
           onClick={() => void openWorkspaceWithDialog('solution')}
         >
-          <FolderOpen size={14} />
+          <FileCode2 size={14} />
           {t('shell.start.openSolution')}
         </button>
       </div>

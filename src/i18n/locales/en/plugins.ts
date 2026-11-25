@@ -70,7 +70,8 @@ export const plugins: Messages['plugins'] = {
     },
     findings: 'Publish analysis findings (Findings panel, editor)',
     decorations: 'Decorate the editor (hovers, links, comment threads)',
-    native: 'Run its native side “{value}”',
+    native:
+      'Run its native side “{value}”: full access to your computer, its files and your saved tokens',
   },
   approve: {
     title: 'Enable {name}?',

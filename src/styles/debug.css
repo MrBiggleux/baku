@@ -17,6 +17,7 @@
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);
 }
+.debug-toolbar .select.debug-configuration,
 .debug-toolbar .select.debug-startup,
 .debug-toolbar .select.debug-profile {
   width: auto;
@@ -28,6 +29,11 @@
 }
 .debug-toolbar .select.debug-profile {
   max-width: 130px;
+}
+/* The solution configuration (`Debug|Any CPU`): read at a glance, as Visual Studio's. */
+.debug-toolbar .select.debug-configuration {
+  max-width: 170px;
+  font-weight: 600;
 }
 /* Issue #73: framework, split "Build" button, "Run without debugging". */
 .debug-toolbar .select.debug-framework {
@@ -288,6 +294,13 @@
   flex: none;
   color: var(--text-muted);
   font-size: 11.5px;
+}
+/* A frame without source the assembly explorer decompiles (ADR 0015). */
+.frame-decompiled {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 10.5px;
 }
 
 /* Breakpoints. */
@@ -763,4 +776,8 @@
 }
 .exception-add .input {
   flex: 1;
+}
+.launch-import {
+  align-self: flex-start;
+  margin-top: auto;
 }

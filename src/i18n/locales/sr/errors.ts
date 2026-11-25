@@ -53,6 +53,10 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI još nije instaliran: instalirajte ga iz naslovne trake.',
   'arduino-cli-failed': 'Arduino CLI komanda „{subject}“ nije uspela.',
+  // Rust and C/C++ (ADR 0021).
+  'diagnostics-failed': 'Profilisanje nije uspelo ({subject}).',
+  'native-tool-missing':
+    '{subject} nije pronađen na ovom računaru: instalirajte ga iz Podešavanja › Preduslovi.',
   // Log sources (issue #60).
   'companion-missing':
     'Loginuov .NET pratilac nije pronađen ({subject}): instalirajte Loginu ili podesite njegovu putanju u Podešavanja › Logovi.',
@@ -75,6 +79,16 @@ export const errors: Messages['errors'] = {
   'ef-probe-missing': 'Entity Framework sonda nije instalirana uz Baku ({subject}).',
   'ef-not-built':
     'Nije izgrađeno: {subject}. Izgradite početni projekat, pa ponovo pročitajte model.',
+  'tests-netfx': 'Testovi projekta {subject} ne mogu da se pokrenu ovde.',
+  /** Razlozi za `tests-netfx` (stari .NET Framework projekat, kodirani detalj). */
+  testsNetfx: {
+    'not-built':
+      'Nije pronađen preveden sklop projekta {subject}: prevedite projekat (MSBuild iz Visual Studija ili provera prevođenja), pa pokrenite ponovo.',
+    debug:
+      '{subject} je .NET Framework projekat: njegov domaćin testova ne može da se debaguje pomoću netcoredbg (samo CoreCLR). Pokrenite testove bez debagera.',
+    windows:
+      '{subject} je .NET Framework projekat: njegovi testovi rade samo na Windowsu (.NET Framework domaćin testova iz Microsoftovog SDK-a).',
+  },
   'ef-unsupported': 'Model projekta {subject} ne može da se pročita na ovom sistemu.',
   'ef-probe-failed': 'Entity Framework sonda nije uspela.',
   'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',
@@ -125,6 +139,9 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI još nije instaliran.',
     'arduino-cli-failed': 'Arduino CLI komanda nije uspela.',
+    'diagnostics-failed': 'Profilisanje nije uspelo.',
+    'native-tool-missing':
+      'Rust ili C/C++ alat nije pronađen: pogledajte Podešavanja › Preduslovi.',
     // Log sources (issue #60).
     'companion-missing': 'Loginuov .NET pratilac nije pronađen.',
     'companion-failed': '.NET pratilac nije uspeo.',
@@ -143,6 +160,7 @@ export const errors: Messages['errors'] = {
     'coverage-target-missing': 'Izgrađeni sklop testova nije pronađen.',
     'ef-probe-missing': 'Entity Framework sonda nije instalirana uz Baku.',
     'ef-not-built': 'Početni projekat nije izgrađen.',
+    'tests-netfx': 'Ovi testovi ne mogu da se pokrenu ovde.',
     'ef-unsupported': 'Model ne može da se pročita na ovom sistemu.',
     'ef-probe-failed': 'Entity Framework sonda nije uspela.',
     'ef-tool-missing': 'dotnet-ef nije instaliran za ovaj radni prostor.',

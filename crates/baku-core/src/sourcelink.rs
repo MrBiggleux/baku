@@ -276,6 +276,7 @@ impl From<CachedOrigin> for Origin {
             decompiler: None,
             type_name: c.type_name,
             url: Some(c.url),
+            debuggable: false,
         }
     }
 }
@@ -329,14 +330,42 @@ fn net_error(e: bestiaire_net::Error) -> Error {
 }
 
 async fn download(url: &str) -> Result<Vec<u8>, Error> {
+    // Redirections followed here, each one checked before it is requested: it may only lead
+    // to another well-known host (security audit 2026-11-07).
     let client = crate::plugins::kit::client_config()
         .timeout(TIMEOUT)
-        .max_redirects(3)
+        .max_redirects(0)
         .build()
         .map_err(net_error)?;
-    let response = client.send(client.get(url)).await.map_err(net_error)?;
-    // A redirection may only lead to another well-known host.
+    let mut current = url.to_owned();
+    let mut response = client.send(client.get(&current)).await.map_err(net_error)?;
+    for _ in 0..3 {
+        if !response.status().is_redirection() {
+            break;
+        }
+        let Some(next) = response
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|location| {
+                bestiaire_net::reqwest::Url::parse(&current)
+                    .ok()?
+                    .join(location)
+                    .ok()
+            })
+        else {
+            break;
+        };
+        allowed_host(next.as_str())?;
+        current = next.to_string();
+        response = client.send(client.get(&current)).await.map_err(net_error)?;
+    }
     allowed_host(response.url().as_str())?;
+    if !response.status().is_success() {
+        return Err(Error::new(ErrorCode::Network)
+            .subject(response.url().host_str().unwrap_or_default())
+            .detail(format!("HTTP {}", response.status())));
+    }
     let host = response.url().host_str().unwrap_or_default().to_owned();
     if response
         .content_length()

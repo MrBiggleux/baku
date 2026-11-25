@@ -356,6 +356,7 @@ const API = `${SHOP}/src/Contoso.Shop.Api/Contoso.Shop.Api.csproj`;
 const DOMAIN = `${SHOP}/src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj`;
 const INFRASTRUCTURE = `${SHOP}/src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj`;
 const TESTS = `${SHOP}/tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj`;
+const APP_HOST = `${SHOP}/src/Contoso.Shop.AppHost/Contoso.Shop.AppHost.csproj`;
 
 interface DemoDiagnostic {
   project: string;
@@ -436,6 +437,9 @@ const BUILD_ORDER: Record<string, string[]> = {
   [API]: [DOMAIN, INFRASTRUCTURE, API],
   // As its project file: the tests reference the domain only.
   [TESTS]: [DOMAIN, TESTS],
+  // The Aspire AppHost (demoAspire.ts): its build stands alone in the demo, so that the
+  // application can be started while the API keeps its error for the Error List.
+  [APP_HOST]: [APP_HOST],
 };
 
 const projectName = (path: string) =>

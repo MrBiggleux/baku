@@ -1021,6 +1021,19 @@
   --cov-covered-bg: color-mix(in srgb, var(--ok) 10%, transparent);
   --cov-partial-bg: color-mix(in srgb, var(--warn) 14%, transparent);
   --cov-uncovered-bg: color-mix(in srgb, var(--error) 12%, transparent);
+  /* Flame graphs of the profiler (the Bestiaire kit's flame.css): groups (namespaces of the
+   * stacks) and kinds of operation, from the file-type colours of the family. */
+  --flame-1: var(--ft-blue);
+  --flame-2: var(--ft-green);
+  --flame-3: var(--ft-orange);
+  --flame-4: var(--ft-purple);
+  --flame-5: var(--ft-cyan);
+  --flame-6: var(--ft-pink);
+  --flame-http: var(--ft-blue);
+  --flame-db: var(--ft-orange);
+  --flame-rpc: var(--ft-purple);
+  --flame-messaging: var(--ft-green);
+  --flame-internal: var(--ft-grey);
 }
 [data-kind='light'] {
   --accent-strong: color-mix(in srgb, var(--accent) 85%, black);

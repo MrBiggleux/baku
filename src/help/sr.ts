@@ -14,6 +14,19 @@ import { sr as languages } from './languages';
 import { sr as coverage } from './coverage';
 import { sr as ef } from './ef';
 import { sr as boards } from './boards';
+import { sr as migrate } from './migrate';
+import { sr as aspire } from './aspire';
+import { sr as scratch } from './scratch';
+import { sr as stack } from './stack';
+import { sr as devtools } from './devtools';
+import { sr as npm } from './npm';
+import { sr as styles } from './styles';
+import { sr as native } from './native';
+import { sr as t4 } from './t4';
+import { sr as profiler } from './profiler';
+import { sr as legacy } from './legacy';
+import { sr as preview } from './preview';
+import { sr as prerequisites } from './prerequisites';
 import { sr as whitespace } from './whitespace';
 import { sr as wf3 } from './wf3';
 
@@ -54,7 +67,8 @@ export const sr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Kliknite na **Otvori fasciklu** da biste radili na bilo kojoj fascikli, ili na **Otvori rešenje ili projekat** da biste izabrali fajl `.sln`, `.slnx` ili `.csproj`. Oba dugmeta su na početnoj stranici i na naslovnoj traci.',
+            'Kliknite na **Otvori fasciklu** da biste radili na bilo kojoj fascikli, ili na **Otvori rešenje ili projekat** da biste izabrali fajl `.sln`, `.slnx` ili `.csproj`. Oba dugmeta su na početnoj stranici, na naslovnoj traci i u istraživaču prazne kartice. Fascikla odgovara aplikaciji koja je samo front-end (Angular, React…): nijedno rešenje se ne evaluira.',
+            'Otvoreno rešenje može da se otvori i kao obična fascikla: **Otvori samo fasciklu (bez rešenja)**, u meniju rešenja u istraživaču ili u paleti. Obrnuto, u fascikli, **Otvori kao radni prostor** (meni fajla `.sln`, `.slnx` ili `.csproj`) otvara to rešenje ili projekat.',
             'Radni prostor se otvara u sopstvenoj [kartici](#tabs): u sredini se prikazuju njegovo ime, putanja i korisne prečice.',
             '**Statusna traka**, na dnu, prikazuje vrstu radnog prostora (fascikla, rešenje, projekat), njegovo ime, broj projekata i konfiguraciju builda.',
           ],
@@ -200,7 +214,7 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Novi fajl…**: ime i šablon: C# klasa, interfejs, record, enumeracija ili struktura (imenski prostor projekta i fascikle, na nivou fajla od C# 10), Razor prikaz, TypeScript fajl, samostalna Angular komponenta (njena fascikla sa `.ts`, `.html` i `.scss`), JSON, Markdown ili prazan fajl. Otvara se u editoru.',
+            '**Novi fajl…**: ime i šablon: C# klasa, interfejs, record, enumeracija ili struktura (imenski prostor projekta i fascikle, na nivou fajla od C# 10), Razor prikaz, TypeScript fajl, samostalna Angular komponenta (njena fascikla sa `.ts`, `.html` i stilskim listom iz angular.json: CSS, SCSS, Sass ili Less, [Sass i Less](#styles)), JSON, Markdown ili prazan fajl. Otvara se u editoru.',
             '**Nova fascikla**, zatim otkucajte njeno ime.',
             '**Preimenuj** ({key:renameFile}) na licu mesta: **Enter** potvrđuje, **Escape** otkazuje; ime koje sistem odbija ili koje je zauzeto je označeno. Preimenovanje C# fajla još ne preimenuje njegovu klasu.',
             '**Obriši** ({key:deleteFile}) premešta u sistemsku kantu za otpatke, posle potvrde. Ako nije dostupna, Baku nudi trajno brisanje, uz drugo upozorenje.',
@@ -285,15 +299,18 @@ export const sr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Aplikacija**: ime asemblija, korenski imenski prostor, tip izlaza, početni objekat.',
-            '**Bildovanje**: ciljni frejmvorci (više njih: višestruko ciljanje), konfiguracije, nullable referentni tipovi, implicitni using-i, verzija jezika, upozorenja kao greške, simboli prevođenja, optimizacija.',
-            '**Paket**: identifikator, verzija, autori, opis, licenca, repozitorijum, pravljenje paketa pri bildovanju.',
+            '**Aplikacija**: ime asemblija, korenski imenski prostor, tip izlaza, početni objekat, ikona, manifest, WPF i Windows Forms; informacije o sklopu (kompanija, proizvod, autorska prava, verzije asemblija, fajla i informativna, neutralni jezik).',
+            '**Bildovanje**: ciljni frejmvorci (više njih: višestruko ciljanje), konfiguracije, nullable referentni tipovi, implicitni using-i, verzija jezika, platforme, ciljna platforma, prednost 32 bita, unsafe kod, provera prekoračenja, simboli prevođenja, optimizacija, determinističko bildovanje; **Upozorenja i greške** (nivo, upozorenja kao greške ili potisnuta); **Izlaz i simboli** (fascikle, XML dokumentacija, simboli za debagovanje); **Analiza koda** (.NET analizatori, nivo, stil koda pri bildovanju).',
+            '**Paket**: identifikator, verzija, naslov, autori, opis, beleške o izdanju, oznake, adresa projekta, ikona, README, licenca (izraz ili fajl), repozitorijum, pravljenje paketa i simbola pri bildovanju.',
+            '**Potpisivanje**: potpisivanje asemblija ključem jakog imena (`.snk`), odloženo ili javno potpisivanje; **Novi ključ…** pravi par RSA ključeva pored projekta i bira ga.',
+            '**Debagovanje** (SDK projekti): profili pokretanja iz `Properties/launchSettings.json`, oni koje Pokreni i Debaguj (F5) pokreću sa trake alata. Dodajte profil **Projekat** (kao `dotnet run`) ili **Izvršni fajl**, duplirajte ga, preimenujte ili obrišite; podesite komandu, argumente, radnu fasciklu, adrese (`ASPNETCORE_URLS`), otvaranje pregledača i promenljive okruženja. Fajl se pravi ako ne postoji; ostali ključevi se čuvaju.',
+            '**Veb**: za ASP.NET Core, adresa, SSL port i autentifikacija IIS Express-a (`iisSettings` iz `launchSettings.json`); za klasičan ASP.NET projekat (MVC 5, Web Forms), IIS Express adresa (`IISUrl`, ona koju Baku služi pri pokretanju), server, SSL port, 64-bitni IIS Express i autentifikacija, upisani u fajl projekta kao što to radi Visual Studio.',
             '**Reference**: referencirani projekti (dodaj projekat rešenja, ukloni) i spisak NuGet paketa sa verzijama; **Upravljaj** otvara [NuGet menadžer](#nuget).',
           ],
         },
         {
           type: 'p',
-          text: 'Svaka vrednost dolazi iz MSBuild-a (instaliranog .NET SDK-a) i kaže odakle potiče: **Fajl projekta**, uvezeni fajl kao `Directory.Build.props` (klik na oznaku ga otvara), **Podrazumevano (SDK)** ili **Nije postavljeno**. Simboli prevođenja, optimizacija i upozorenja podešavaju se za **sve** konfiguracije ili za jednu (Debug, Release).',
+          text: 'Svaka vrednost dolazi iz MSBuild-a (instaliranog .NET SDK-a) i kaže odakle potiče: **Fajl projekta**, uvezeni fajl kao `Directory.Build.props` (klik na oznaku ga otvara), **Podrazumevano (SDK)** ili **Nije postavljeno**. Simboli prevođenja, optimizacija, ciljna platforma, izlazna fascikla i upozorenja podešavaju se za **sve** konfiguracije ili za jednu (Debug, Release); projekat sa više platformi nudi i svaki par (`Release|x64`).',
         },
         {
           type: 'tip',
@@ -324,6 +341,19 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Fajlove `.sln` i `.slnx` upisuje biblioteka Visual Studija i .NET SDK-a: identifikatori projekata i konfiguracije se čuvaju. Izmena napravljena van Bakua (projekat ili rešenje) se sama uzima u obzir.',
+        },
+        { type: 'h', text: 'Upravljač konfiguracijama' },
+        {
+          type: 'p',
+          text: 'Birač konfiguracije u naslovnoj traci (`Debug|Any CPU`, levo od početnog projekta) završava se stavkom **Upravljač konfiguracijama…** (i u paleti): gore, aktivna konfiguracija i platforma rešenja, svaka sa **Novo**, **Preimenuj** i **Ukloni**; ispod, za svaki projekat, konfiguracija i platforma koju gradi u aktivnoj konfiguraciji rešenja, i polja **Izgradi** i **Postavi**. Svaka izmena se odmah upisuje u `.sln` ili `.slnx`.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Nova konfiguracija (Staging…) ili platforma (x64, x86, ARM64…) **kopira podešavanja** postojeće: izbor svakog projekta se zadržava.',
+            'Uz **Napravi i u projektima**, svaki projekat je deklariše (`<Configurations>`, `<Platforms>` SDK projekta) i dobija kopiju grupa svojstava kopirane (simboli, optimizacija…); klasičan projekat dobija svoje grupe `Configuration|Platform`, sa `PlatformTarget` za platformu.',
+            'Preimenovanje ili uklanjanje menja samo rešenje: konfiguracije projekata ostaju u njihovim datotekama. Poslednja konfiguracija ili platforma se ne može ukloniti.',
+          ],
         },
       ],
     },
@@ -356,6 +386,15 @@ export const sr: HelpContent = {
             'Izaberite verziju, pa označite projekte: prikazuje se kompatibilnost sa njihovim frejmvorcima.',
             'Instalirajte, ažurirajte ili deinstalirajte: projekti se menjaju, a paketi se vraćaju u panelu **Izlaz**.',
           ],
+        },
+        { type: 'h', text: 'Zavisnosti i redosled izgradnje' },
+        {
+          type: 'p',
+          text: '**Zavisnosti i redosled izgradnje projekata…** (meni rešenja ili projekta u istraživaču, paleta), kao u Visual Studiju: za projekat, projekti koji se grade pre njega. Njegove reference na projekte su označene i fiksne; ostala polja su zavisnosti upisane u rešenje (`ProjectDependencies` u `.sln`, `BuildDependency` u `.slnx`), koje MSBuild poštuje. Polje koje bi napravilo kružnu zavisnost je onemogućeno; kartica **Redosled izgradnje** prikazuje dobijeni redosled.',
+        },
+        {
+          type: 'p',
+          text: 'Posle **Izgradi** ili **Ponovo izgradi rešenje**, pokretanje projekta (Debaguj, Pokreni) ga ne gradi ponovo kada se ništa nije promenilo. **.NET Framework** program se pokreće bez debagera (netcoredbg debaguje samo .NET): njegov izlaz ide u panel Izlaz, bez prozora konzole.',
         },
         { type: 'h', text: 'Formati projekata' },
         {
@@ -427,7 +466,7 @@ export const sr: HelpContent = {
       title: 'Uređivač',
       summary: 'Kartice fajlova, pregled, isticanje, čuvanje, idi na fajl, nazad i napred.',
       keywords:
-        'pretraži svuda dvaput shift idi na sve tipovi radnje tekst nedavno uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija',
+        'pretraži svuda dvaput shift idi na sve tipovi radnje tekst nedavno uređivač fajl kartica pregled zakači sačuvaj izmenjen isticanje monaco idi na fajl brzo otvaranje simbol nazad napred istorija navigacija lokalna istorija verzije vrati timeline',
       blocks: [
         {
           type: 'p',
@@ -439,7 +478,7 @@ export const sr: HelpContent = {
             '**Sačuvaj**: {key:save}; tačka na kartici označava izmenjen fajl.',
             '**Zatvori** karticu: {key:closeTab}, krstić ili srednji klik; Baku traži potvrdu za izmenjen fajl.',
             '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve, kopiraj putanju.',
-            'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, JSON, XML (projekti), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http i .env fajlovi; jezik fajla se menja iz statusne trake ([grupe editora](#groups)).',
+            'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, Sass, Less, JSON, XML (projekti), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http i .env fajlovi; jezik fajla se menja iz statusne trake ([grupe editora](#groups)).',
             'Veoma veliki fajl se otvara samo za čitanje, bez isticanja, da bi ostao brz.',
           ],
         },
@@ -465,6 +504,11 @@ export const sr: HelpContent = {
             'Nedavno izabrane stavke dolaze prve; kada je polje prazno, prikazuju se same.',
           ],
         },
+        { type: 'h', text: 'Lokalna istorija' },
+        {
+          type: 'p',
+          text: 'Baku čuva kopiju svake datoteke pri svakom čuvanju, van radnog prostora (i, prvi put, prethodnu verziju). **Lokalna istorija…** u meniju kartice, ili komanda **Lokalna istorija datoteke** u paleti ({key:commandPalette}), prikazuje verzije i poredi izabranu sa trenutnim tekstom; **Vrati ovu verziju** je vraća u editor, kao jednu izmenu koja se može poništiti. Čuva se poslednjih 100 verzija datoteke, najviše 30 dana.',
+        },
       ],
     },
     intelligence: {
@@ -472,7 +516,7 @@ export const sr: HelpContent = {
       summary:
         'Dovršavanje, opisi, potpisi, navigacija, dijagnostika i boje C#, TypeScript / JavaScript i Angular jezičkih servera.',
       keywords:
-        'radnje radnja kod sijalica brza ispravka refaktorisanje izdvajanje uvođenje umetanje sređivanje uvoza formatiranje intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže ngserver šablon komponenta',
+        'radnje radnja kod sijalica brza ispravka refaktorisanje izdvajanje uvođenje umetanje sređivanje uvoza formatiranje intellisense dovršavanje predlog opis potpis parametri definicija implementacija reference preimenuj simboli dijagnostika greška upozorenje roslyn typescript javascript angular node tsserver semantičke boje readonly const jezički server lsp preuzimanje van mreže ngserver šablon komponenta umetnuti nagoveštaji inlay hints imena parametara izvedeni tipovi',
       blocks: [
         {
           type: 'p',
@@ -489,6 +533,8 @@ export const sr: HelpContent = {
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
             '**Preimenuj**: {key:rename} na simbolu (i u meniju desnog klika), pa novo ime: pregled navodi svaku izmenu, fajl po fajl, pre i posle; poništite izbor fajla da ga ostavite kakav jeste. Otvoreni fajlovi se menjaju u svom editoru (poništavanje tamo vraća preimenovanje), ostali se upisuju na disk.',
             'Tipovi, funkcije, metode, promenljive, parametri i svojstva koje server prepozna dobijaju boje palete; **deklaracije** su podebljane, a simboli **samo za čitanje** (`const`, `readonly`) imaju svoju boju.',
+            '**Umetnuti nagoveštaji**: ime parametra ispred argumenta koji ga već ne kaže (`quantity: 2`, `total: order.Sum()`) i tip `var` promenljive, parametra lambde ili izvedene povratne vrednosti (`: Order`), diskretno u kodu. **Podešavanja › Editor** ({key:settings}): uvek, samo dok držite {key:inlayHold}, ili nikad.',
+            '**Reference iznad članova** (C#, Rust): broj referenci svakog tipa i metode; klik ih prikazuje u pregledu. Podešava se u **Podešavanja › Editor**, zajedno sa komandama testova.',
           ],
         },
         { type: 'h', text: 'Radnje nad kodom i formatiranje' },
@@ -908,7 +954,7 @@ export const sr: HelpContent = {
       summary:
         'Na Windowsu se .NET Framework rešenja (stari ili net4x projekti) grade MSBuild-om Visual Studija; bez njega, i na macOS-u i Linuxu, kompajliraju se samo pomoću .NET SDK-a u prave sklopove, sa greškama u listi grešaka.',
       keywords:
-        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
+        'net framework netfx stari legacy net48 net472 provera kompajliranja compile check macos linux referentni sklopovi packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild roslyn nunit mstest xunit tests web site wcf svc app_code mscorlib cs0103 using',
       blocks: [
         {
           type: 'p',
@@ -944,6 +990,19 @@ export const sr: HelpContent = {
             'Preskočeni, uz napomenu u listi grešaka: projekti SQL Server baza podataka (SSDT, `.sqlproj`) i C++ projekti, koji traže Visual Studio.',
             'WPF i Windows Forms traže Microsoftov .NET SDK: SDK nekih Linux distribucija (izgrađen iz izvornog koda) nema podršku za Windows desktop, pa se ti projekti preskaču uz upozorenje koje to kaže. Na macOS-u je uvek Microsoftov SDK (instaler, `dotnet-install`, Homebrew).',
             'Windows Workflow Foundation 3 projekti se kompajliraju, ali ne i njihovi XOML tokovi rada (napomena `BAKU007`): vidite [Windows Workflow Foundation 3](#wf3).',
+          ],
+        },
+        { type: 'h', text: 'Provera tokom kucanja, testovi i veb sajtovi' },
+        {
+          type: 'list',
+          items: [
+            '**C# server** (Roslyn) dobija iste referentne sklopove kao provera kompajliranja (i, bez Visual Studija, njene prazne ciljeve): greške (`CS0103` za nepoznato ime…) i nepotrebni `using` su tačni tokom kucanja, čak i za .NET Framework 4.6 koji Visual Studio 2022 više ne instalira. Preuzimanja se obavljaju pri pokretanju servera, jednom.',
+            'Projekat koji server loše učita (referenca nije pronađena, import ne uspeva) prikazuje se u statusnoj traci (**C# · 1 projekat nije potpuno učitan**); klik daje detalje.',
+            '**Projekti testova** starih formata (`packages.config`, `<Reference Include="nunit.framework">`, MSTest iz Visual Studija, tip test projekta) pojavljuju se u panelu Testovi. Na Windowsu, `dotnet test` pokreće njihov prevedeni sklop, sa adapterom iz foldera `packages`; bez debagera i pokrivenosti.',
+            '**Veb sajtovi** Visual Studija (Web Site, WCF `.svc` servisi bez fajla projekta) prikazuju se kao svoj folder u rešenju: `Web.config`, `.svc`, `App_Code`. Izabrani kao početni projekat, služi ih **IIS Express** (Windows) na portu `VWDPort` koji im rešenje daje, bez izgradnje (ASP.NET ih kompajlira pri prvom zahtevu).',
+            '**Podešavanja › Preduslovi › .NET Framework ovog radnog prostora** daje pregled: projekti i verzije, MSBuild Visual Studija, referentni sklopovi (instaliran Developer Pack ili preuzeo Baku), `packages.config` paketi u `packages/`, T4 transformacija. **Vrati** (ili komanda **Vrati .NET Framework pakete**) preuzima ono što nedostaje u panelu Izlaz, zatim C# server ponovo učitava projekte.',
+            'Pri pokretanju C# servera, ono što nedostaje preuzima se jednom; statusna traka to pokazuje (**C# · Restoring the .NET Framework packages**).',
+            'Projekat u SDK formatu (`Sdk="Microsoft.NET.Sdk"`, uključujući net48) koji gradi MSBuild Visual Studija dobija .NET SDK koji Baku koristi, ne prvi `dotnet` iz PATH-a (često x86 verzija bez SDK-a); Baku bira instalaciju Visual Studija koja ima .NET SDK resolver. Greška `MSB4236` („The SDK ’Microsoft.NET.Sdk’ specified could not be found“) objašnjena je u listi grešaka.',
           ],
         },
         { type: 'h', text: 'Izbor' },
@@ -991,6 +1050,9 @@ export const sr: HelpContent = {
             '**Izgradi** (čekić pored početnog projekta): izgrađuje početni projekat; njegova strelica izgrađuje, ponovo izgrađuje ili čisti projekat ili celo rešenje ({key:build}).',
             '**Pokreni bez debagovanja** ({key:runWithoutDebugging}, ili ▷): izgrađuje, pa pokreće ono što bi {key:debugStart} debagovao, bez debagera: početni projekat sa njegovim profilom pokretanja (URL-ovi, promenljive, `launchBrowser`), ili svakog člana složene konfiguracije (konfiguracija pregledača otvara svoju stranicu u vašem pregledaču). Svaki program ima svoj kanal u panelu Izlaz; dugme ■ pored zaustavlja sve, sa svim procesima koje su pokrenuli.',
             '**Ciljni framework**: kada početni projekat cilja više njih (`<TargetFrameworks>net9.0;net8.0</TargetFrameworks>`), lista pored profila bira onaj koji se izgrađuje (`dotnet build -f`), pokreće i debaguje.',
+            '**Načini pokretanja** (strelica pored ▶): pokreni debagovanje, pokreni debagovanje sa profajlerom (panel Profajler prati program čim debager sazna njegov proces), pokreni bez debagovanja, ili pokreni bez debagovanja sa profajlerom. Tokom debagovanja, dugme profajlera na traci alata prati trenutnu sesiju.',
+            '**Ažuran projekat**: kao brza provera ažurnosti Visual Studija, pokretanje ne pokreće dotnet build kada se nijedna datoteka projekta, projekata koje referencira ili njihovih uvoza (Directory.Build.props, global.json, NuGet.config…) nije promenila od poslednjeg uspešnog prevođenja; kanal prevođenja to kaže. Dugmad Prevedi uvek prevode. Podešavanje: Podešavanja › Build.',
+            '**Program je već pokrenut**: prevođenje dok program kartice radi ne bi uspelo zbog zaključanih datoteka; Baku nudi da ga prvo zaustavi. Profilisanje već pokrenutog programa (debagovanog ili ne) prati njegov proces bez ponovnog pokretanja.',
           ],
         },
         { type: 'h', text: 'Node.js, pregledač i složene sesije' },
@@ -1153,11 +1215,24 @@ export const sr: HelpContent = {
     ef,
     wf3,
     boards,
+    native,
+    t4,
+    profiler,
+    aspire,
+    scratch,
+    stack,
+    devtools,
+    npm,
+    styles,
+    legacy,
+    preview,
+    prerequisites,
     integrations,
     git,
     groups,
     patterns,
     whitespace,
+    migrate,
     notifications,
     outline,
     decompiled,
@@ -1378,6 +1453,10 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: 'Posle ažuriranja, Baku jednom pri pokretanju prikazuje ove beleške; **Zatvori i ne prikazuj više** ih preskače za sledeće verzije. I dalje su dostupne ovde.',
+        },
+        {
+          type: 'p',
+          text: '**Licence i komponente** (Podešavanja › O programu): komponente koje Baku sadrži, preuzima ili koristi sa računara, i npm biblioteke i Rust krejtovi od kojih je napravljen, svaki sa svojom licencom, sa filterom po licenci.',
         },
         {
           type: 'p',

@@ -375,3 +375,320 @@ button.origin-badge:hover {
 .props-retarget {
   float: right;
 }
+
+/* Configuration manager: the active solution configuration and platform, then the projects. */
+.config-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.config-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.config-picker {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) auto auto auto;
+  align-items: center;
+  gap: 4px;
+}
+.config-picker .field-label {
+  grid-column: 1 / -1;
+}
+.config-form {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(160px, 1fr);
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev);
+  animation: config-form-in 140ms ease-out;
+}
+.config-form .check,
+.config-form .new-file-error,
+.config-form-buttons {
+  grid-column: 1 / -1;
+}
+.config-form-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@keyframes config-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .config-form {
+    animation: none;
+  }
+}
+.config-hint {
+  margin: 0;
+  font-size: 12px;
+}
+.config-grid {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: auto;
+  max-height: 52vh;
+}
+.config-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr) 70px 70px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.config-row:last-child {
+  border-bottom: none;
+}
+.config-row.skipped > span:first-child {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.config-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg-elev);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.config-check {
+  text-align: center;
+}
+
+/* Sub-headings of a section of the properties (assembly information, output…). */
+.props-group {
+  margin: 14px 0 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.props-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.props-action > .input {
+  flex: 1;
+  min-width: 0;
+}
+.props-action > .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.props-action .btn svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+/* Debug section: launch profiles of launchSettings.json (LaunchProfilesEditor.tsx). */
+.lprof-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.lprof {
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.lprof-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+}
+.lprof-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+.lprof-item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.lprof-item:hover {
+  background: var(--bg-hover);
+}
+.lprof-item.selected {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+.lprof-item.wrong .lprof-name {
+  text-decoration: underline wavy var(--error);
+}
+.lprof-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.lprof-icon {
+  grid-row: span 2;
+  color: var(--accent);
+}
+.lprof-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.lprof-command {
+  font-size: 11px;
+}
+.lprof-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lprof-actions .btn svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.lprof-actions .btn[aria-label] svg {
+  margin-right: 0;
+}
+.lprof-form {
+  min-width: 0;
+}
+.lprof-form .props-row,
+.props-panel > .lprof-row {
+  grid-template-columns: minmax(130px, 190px) minmax(0, 1fr);
+}
+.lprof-env {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.lprof-env .props-group {
+  align-self: stretch;
+}
+.lprof-env-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 4px 6px;
+  align-self: stretch;
+}
+.lprof-env-row {
+  display: contents;
+}
+.lprof-env-row .input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.empty .lprof-actions {
+  justify-content: center;
+  margin-top: 10px;
+}
+
+/* Project Dependencies and Build Order (ProjectDependenciesDialog.tsx). */
+.project-dependencies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.project-dependencies > p {
+  margin: 0;
+}
+.project-dependencies-field {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.project-dependencies-list,
+.project-build-order {
+  margin: 0;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.project-dependencies-list {
+  padding: 4px 0;
+  list-style: none;
+}
+.project-dependencies-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.project-dependencies-list li:hover {
+  background: var(--bg-hover);
+}
+.project-dependencies-list li.locked label {
+  cursor: default;
+}
+.project-dependencies-list .faint {
+  margin-left: auto;
+  font-size: 12px;
+}
+.project-build-order {
+  padding: 6px 10px 6px 36px;
+}
+.project-build-order li {
+  overflow: hidden;
+  padding: 3px 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: project-order-in 200ms ease-out both;
+}
+@keyframes project-order-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+[data-motion='off'] .project-build-order li {
+  animation: none;
+}
+.project-build-order .faint {
+  margin-left: 10px;
+  font-size: 12px;
+}
+.project-dependencies-name {
+  font-weight: 500;
+}

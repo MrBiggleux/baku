@@ -23,7 +23,9 @@ import {
   startupOf,
   startupProjects,
 } from '../lib/debug/launch';
+import { iisExpressSpec, iisUrlOf, webSiteUrlOf } from '../lib/debug/iisExpress';
 import { RUN_CHANNEL, runSpec } from '../lib/debug/run';
+import { joinPath } from '../lib/tasks';
 import type { ProcessSpec, Workspace } from '../lib/types';
 import { useBuild } from './build';
 import { buildAndWait, dotnetConfig, useDebug } from './debug';
@@ -40,14 +42,25 @@ export interface RunEntry {
   key: string;
   name: string;
   status: 'building' | 'running';
+  /** What was started (a running program): the profiler finds its process by it. */
+  program?: string;
+  args?: readonly string[];
 }
 
 const NO_RUNS: readonly RunEntry[] = [];
 
+export interface RunOptions {
+  traceEnv?: (name: string) => Promise<Record<string, string>>;
+}
+
 interface RunState {
   tabs: Record<string, readonly RunEntry[]>;
-  /** Runs what F5 would debug, without the debugger. */
-  run(tabId: string): Promise<void>;
+  /**
+   * Runs what F5 would debug, without the debugger. `traceEnv`: the startup project is traced
+   * (the profiler's requests, ADR 0012): called with its name, it gives the variables added to
+   * its environment (IIS Express included).
+   */
+  run(tabId: string, options?: RunOptions): Promise<void>;
   /** Stops every program the tab runs (and a build started for them). */
   stop(tabId: string): void;
 }
@@ -70,7 +83,7 @@ export const useRun = create<RunState>()((set, get) => {
   /** Starts a program in its channel; resolves once started. */
   async function start(tabId: string, name: string, spec: ProcessSpec) {
     const key = `${RUN_CHANNEL}:${name}`;
-    put(tabId, { key, name, status: 'running' });
+    put(tabId, { key, name, status: 'running', program: spec.program, args: spec.args });
     const error = await useOutput.getState().run({
       tabId,
       key,
@@ -129,6 +142,41 @@ export const useRun = create<RunState>()((set, get) => {
     if (browser) openWhenServing(tabId, key, browser);
   }
 
+  /** A legacy ASP.NET project served by IIS Express at its `IISUrl`, the browser opened on it. */
+  async function runIisExpress(
+    tabId: string,
+    workspace: Workspace,
+    project: string,
+    name: string,
+    env?: Record<string, string>,
+  ) {
+    // The project file; for a web site, the solution (its address).
+    const site = /\/$/.test(project);
+    const file = site ? workspace.path.replace(/\\/g, '/').split('/').pop()! : project;
+    const [text, tools] = await Promise.all([
+      backend
+        .readFile(workspace.root, file)
+        .then((f) => f.text)
+        .catch(() => ''),
+      backend.prerequisites().catch(() => []),
+    ]);
+    const executable = tools.find((tool) => tool.id === 'iis-express')?.path;
+    if (!executable) {
+      notify.info(t('debug.blocked', { name }), t('debug.iisExpress.missing'));
+      return;
+    }
+    // A web site is its folder: its address is in the solution (`VWDPort`).
+    const url = site
+      ? webSiteUrlOf(text, project, name)
+      : (iisUrlOf(text) ?? 'http://localhost:8080/');
+    const folder = site
+      ? joinPath(workspace.root, project.replace(/\/+$/, ''))
+      : joinPath(workspace.root, project).replace(/[\\/][^\\/]*$/, '');
+    const spec = iisExpressSpec(executable, folder, url);
+    const key = await start(tabId, name, env ? { ...spec, env: { ...spec.env, ...env } } : spec);
+    openWhenServing(tabId, key, url);
+  }
+
   /** Builds projects one after the other; false when one failed or was cancelled. */
   /**
    * Builds projects one after the other; false when one was cancelled, or failed and the user
@@ -155,7 +203,7 @@ export const useRun = create<RunState>()((set, get) => {
   return {
     tabs: {},
 
-    async run(tabId) {
+    async run(tabId, options = {}) {
       const workspace = tabOf(tabId)?.workspace;
       if (!workspace) return;
       const choice = useDebug.getState().choices[workspace.path];
@@ -172,6 +220,20 @@ export const useRun = create<RunState>()((set, get) => {
           return;
         }
         const blocker = startupBlocker(project, onWindows());
+        // A legacy ASP.NET application: built, then served by IIS Express (audit B2).
+        if (blocker === 'iis-express') {
+          // A web site has no project to build: ASP.NET compiles it when it is served.
+          if (project.kind !== 'web-site') {
+            put(tabId, { key: building, name: project.name, status: 'building' });
+            const built = await build(tabId, building, [{ path: project.path }]);
+            if (!alive(tabId, building)) return;
+            drop(tabId, building);
+            if (!built) return;
+          }
+          const env = await options.traceEnv?.(project.name);
+          await runIisExpress(tabId, workspace, project.path, project.name, env);
+          return;
+        }
         if (blocker) {
           notify.info(t('debug.blocked', { name: project.name }), t(`debug.blockers.${blocker}`));
           return;
@@ -183,7 +245,16 @@ export const useRun = create<RunState>()((set, get) => {
         drop(tabId, building);
         if (!built) return;
         try {
-          await runDotnet(tabId, workspace, project.path, project.name, choice?.profile, framework);
+          const env = await options.traceEnv?.(project.name);
+          await runDotnet(
+            tabId,
+            workspace,
+            project.path,
+            project.name,
+            choice?.profile,
+            framework,
+            env ? { env } : {},
+          );
         } catch (error) {
           notify.error(t('debug.run.failed'), error);
         }

@@ -1,8 +1,12 @@
 // Tasks panel (issue #22): the scripts of every package.json of the active tab's workspace
 // (npm, pnpm or yarn, from the lock file), grouped by package, and the custom tasks of the
-// workspace. Run, stop, restart; the output goes to the task's channel of the Output panel.
+// workspace, then cargo's and CMake's commands of the Rust and C/C++ projects (ADR 0021). Run,
+// stop, restart; the output goes to the task's channel of the Output panel.
 import {
+  Blocks,
+  Boxes,
   FileJson,
+  Import,
   ListTodo,
   Loader2,
   Pencil,
@@ -20,12 +24,15 @@ import { describeError, useT } from '../../i18n';
 import { askConfirm } from '../../lib/confirm';
 import { openMenu, openMenuFrom, type MenuItem } from '../../lib/contextMenu';
 import { displayPath } from '../../lib/locations';
+import type { NativeTask } from '../../lib/nativeTasks';
 import { customKey, formatArgs, scriptKey } from '../../lib/tasks';
 import type { CustomTask, PackageTasks } from '../../lib/types';
 import { useLayout } from '../../store/layout';
 import { isActive, useOutput, useRunStatuses, type RunStatus } from '../../store/output';
 import { useTabTasks, useTasks } from '../../store/tasks';
-import { useActiveTab } from '../../store/workspace';
+import { useActiveTab, useWorkspace } from '../../store/workspace';
+import { importVscodeWorkspace, readVscodeFiles } from '../../store/vscodeImport';
+import { VSCODE_TASKS } from '../../lib/import/vscodeWorkspace';
 import { Empty } from '../ui';
 import { TaskDialog } from './TaskDialog';
 import '../../styles/output.css';
@@ -54,6 +61,27 @@ function TabTasksView({ tabId }: { tabId: string }) {
   useEffect(() => {
     void useTasks.getState().load(tabId);
   }, [tabId]);
+  // `.vscode/tasks.json` of the workspace: offered to the custom tasks.
+  const root = useWorkspace((st) => st.tabs.find((tab) => tab.id === tabId)?.workspace?.root);
+  const [vscode, setVscode] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (root) void readVscodeFiles(root).then((files) => alive && setVscode(files.tasks !== null));
+    return () => {
+      alive = false;
+    };
+  }, [root, tasks.custom]);
+  const importButton = vscode && (
+    <button
+      type="button"
+      className="icon-btn small"
+      aria-label={t('imports.workspace.button')}
+      data-tip={t('imports.workspace.buttonTip', { file: VSCODE_TASKS })}
+      onClick={() => void importVscodeWorkspace(tabId, 'tasks')}
+    >
+      <Import size={14} />
+    </button>
+  );
 
   const save = async (task: CustomTask) => {
     const list = tasks.custom.some((c) => c.id === task.id)
@@ -80,7 +108,8 @@ function TabTasksView({ tabId }: { tabId: string }) {
     [custom, tabId, t],
   );
 
-  const empty = !tasks.loading && !tasks.packages.length && !tasks.custom.length;
+  const empty =
+    !tasks.loading && !tasks.packages.length && !tasks.custom.length && !tasks.native.length;
   return (
     <div className="tasks-panel">
       <div className="tasks-toolbar">
@@ -95,6 +124,7 @@ function TabTasksView({ tabId }: { tabId: string }) {
           </span>
         )}
         <span className="grow" />
+        {importButton}
         <button
           type="button"
           className="icon-btn small"
@@ -117,6 +147,11 @@ function TabTasksView({ tabId }: { tabId: string }) {
       {tasks.error != null && (
         <p className="output-notice error" role="alert">
           {describeError(tasks.error, t)}
+        </p>
+      )}
+      {tasks.nativeError != null && (
+        <p className="output-notice" role="status">
+          {describeError(tasks.nativeError, t)}
         </p>
       )}
       {empty ? (
@@ -151,6 +186,31 @@ function TabTasksView({ tabId }: { tabId: string }) {
                   command={script.command}
                   status={statuses[scriptKey(pkg, script.name)]}
                   pkg={pkg}
+                />
+              ))}
+            </section>
+          ))}
+          {tasks.native.map((group) => (
+            <section key={group.key} role="group" aria-label={group.title}>
+              <div className="tasks-group-head">
+                {group.kind === 'cargo' ? (
+                  <Boxes size={14} aria-hidden />
+                ) : (
+                  <Blocks size={14} aria-hidden />
+                )}
+                <span>{group.title}</span>
+                <span className="faint ellipsis">{displayPath(group.path)}</span>
+                <span className="tasks-badge">{group.kind === 'cargo' ? 'cargo' : 'CMake'}</span>
+              </div>
+              {group.tasks.map((task) => (
+                <TaskRow
+                  key={task.key}
+                  tabId={tabId}
+                  runKey={task.key}
+                  name={task.name}
+                  command={task.command}
+                  status={statuses[task.key]}
+                  native={task}
                 />
               ))}
             </section>
@@ -199,6 +259,8 @@ interface TaskRowProps {
   status: RunStatus | undefined;
   pkg?: PackageTasks;
   custom?: CustomTask;
+  /** A cargo or CMake command (a build: its diagnostics go to the Error List). */
+  native?: NativeTask;
   onEdit?: (task: CustomTask) => void;
   onRemove?: (task: CustomTask) => void;
 }
@@ -213,6 +275,7 @@ const TaskRow = memo(function TaskRow({
   status,
   pkg,
   custom,
+  native,
   onEdit,
   onRemove,
 }: TaskRowProps) {
@@ -221,6 +284,7 @@ const TaskRow = memo(function TaskRow({
   const run = () => {
     if (pkg) useTasks.getState().runScript(tabId, pkg, name);
     else if (custom) useTasks.getState().runCustom(tabId, custom);
+    else if (native) useTasks.getState().runNative(tabId, native);
   };
   const stop = () => useOutput.getState().stop(tabId, runKey);
   const restart = () => void useOutput.getState().restart(tabId, runKey);

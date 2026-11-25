@@ -16,6 +16,7 @@ import {
   Play,
   RotateCw,
   ScrollText,
+  Sparkles,
   Square,
   TableProperties,
   X,
@@ -34,6 +35,7 @@ import {
   type OutputChannel,
 } from '../../store/output';
 import { findTextLinks, onTextLinkClick, useTextLinks } from '../../plugins/textLinks';
+import { useAiSettings } from '../../store/aiSettings';
 import { useLogView } from '../../store/logView';
 import { notify } from '../../store/toasts';
 import { useActiveTab } from '../../store/workspace';
@@ -90,6 +92,12 @@ export function OutputPanel() {
   );
 }
 
+/** "Explain with AI": the chat comes with its lazy chunk (never on the start-up path). */
+async function explain(tabId: string, key: string) {
+  const { explainOutput } = await import('../ai/aiEntry');
+  await explainOutput(tabId, key);
+}
+
 interface ChannelViewProps {
   channel: OutputChannel;
   channels: readonly OutputChannel[];
@@ -110,6 +118,8 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
   const running = isActive(channel.status);
   const output = useOutput.getState();
   const structured = useLogView((s) => !!s.structured[key]);
+  const aiEnabled = useAiSettings((s) => s.enabled);
+  const failed = channel.status === 'failed';
 
   // React tip: `useMemo` filters again only when the lines or the filters change.
   const rows = useMemo(
@@ -215,6 +225,17 @@ function ChannelView({ channel, channels, root, attached }: ChannelViewProps) {
           </button>
         )}
         <span className="grow" />
+        {aiEnabled && !running && channel.lines.length > 0 && (
+          <button
+            type="button"
+            className={`btn small output-explain${failed ? ' failed' : ''}`}
+            data-tip={t('ai.output.tip')}
+            onClick={() => void explain(tabId, key)}
+          >
+            <Sparkles size={13} aria-hidden />
+            {t(failed ? 'ai.output.buttonFailed' : 'ai.output.button')}
+          </button>
+        )}
         <button
           type="button"
           className={`btn small output-structured${structured ? ' active' : ''}`}

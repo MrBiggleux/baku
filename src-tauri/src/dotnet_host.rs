@@ -304,6 +304,41 @@ pub async fn dotnet_project_properties(
     .map_err(internal)?
 }
 
+/// Regular expressions of the C# editor checked by .NET (`regex/check`): the reference for what
+/// `new Regex` refuses; answers one result per pattern.
+#[tauri::command]
+pub async fn dotnet_check_regexes(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    patterns: serde_json::Value,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, _, _) = workspace_of(&solution_path);
+        host_for(&app, &tab_id, &root)?.check_regexes(&patterns)
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// A new strong name key (`<name>.snk`) next to a project, for its Signing section; answers
+/// `{ path, name }` (never over an existing file).
+#[tauri::command]
+pub async fn dotnet_create_key(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_path: String,
+    name: String,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, _, _) = workspace_of(&solution_path);
+        host_for(&app, &tab_id, &root)?.create_key(&root.join(&project_path), &name)
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// Writes properties and project references of a project (`edit`: `changes`, `addReferences`,
 /// `removeReferences`); answers the files written and the properties evaluated again. The
 /// evaluation cache sees the new modification times; the file watcher reports the files.
@@ -328,6 +363,25 @@ pub async fn dotnet_set_project_properties(
     .map_err(internal)?
 }
 
+/// The solution model of a tab (`solution/load`): its projects with the dependencies the
+/// solution sets (Project Dependencies, build order).
+#[tauri::command]
+pub async fn dotnet_solution_load(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+) -> Result<LoadedSolution, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        host_for(&app, &tab_id, &root)?.load_solution(&solution)
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// Applies operations to the solution of a tab (issue #34: projects, folders, items).
 #[tauri::command]
 pub async fn dotnet_solution_edit(
@@ -342,6 +396,45 @@ pub async fn dotnet_solution_edit(
             return Err(not_a_solution(&solution));
         }
         host_for(&app, &tab_id, &root)?.edit_solution(&solution, &operations)
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// The configuration manager's view of the solution of a tab: build types, platforms and each
+/// project's mapping.
+#[tauri::command]
+pub async fn dotnet_solution_configurations(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        host_for(&app, &tab_id, &root)?.solution_configurations(&solution)
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Applies the configuration manager's operations (build types, platforms, mappings; created
+/// in the projects when asked); answers the new view.
+#[tauri::command]
+pub async fn dotnet_edit_configurations(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    operations: serde_json::Value,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        if !is_solution {
+            return Err(not_a_solution(&solution));
+        }
+        host_for(&app, &tab_id, &root)?.edit_configurations(&solution, &operations)
     })
     .await
     .map_err(internal)?

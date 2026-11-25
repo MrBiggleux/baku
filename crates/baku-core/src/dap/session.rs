@@ -19,6 +19,7 @@ use super::{
     FunctionBreakpoint, OutputSink, Runtime, SourceBreakpoint, SourceBreakpoints,
 };
 use crate::process::{self, ExitInfo, OutputDecoder, OutputEntry, ProcessEvent};
+use crate::symbols::SymbolMap;
 use crate::{Error, ErrorCode};
 
 /// `initialize` answered (netcoredbg: a few milliseconds).
@@ -41,6 +42,40 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const FLUSH_EVERY: Duration = Duration::from_millis(50);
 /// Lines of the adapter's stderr kept for error reports.
 const STDERR_LINES: usize = 40;
+/// Wait for an adapter that failed the start to exit, for its exit code in the error.
+const EXIT_WAIT: Duration = Duration::from_millis(800);
+
+/// A failure of a start step: the step named, unless the adapter's message already says it
+/// (`launch: …`).
+fn step(command: &str, error: &DapError) -> String {
+    match error {
+        DapError::Failed { .. } => error.to_string(),
+        _ => format!("{command}: {error}"),
+    }
+}
+
+/// How an adapter ended, for the error of a start it failed: its exit code, with what the usual
+/// Windows codes mean. `None` for a normal exit (code 0) or a status without a code.
+pub(crate) fn exit_description(status: &std::process::ExitStatus) -> Option<String> {
+    let code = status.code()?;
+    if code == 0 {
+        return None;
+    }
+    let hex = code as u32;
+    let meaning = match hex {
+        0xC000_0005 => " (access violation: the adapter crashed)",
+        0xC000_0135 => " (a DLL it needs was not found)",
+        0xC000_0409 => " (fail-fast: the adapter stopped itself)",
+        0xC000_00FD => " (stack overflow)",
+        0xE043_4352 => " (unhandled .NET exception)",
+        _ => "",
+    };
+    Some(if hex >= 0x8000_0000 {
+        format!("exit code 0x{hex:08X}{meaning}")
+    } else {
+        format!("exit code {code}{meaning}")
+    })
+}
 
 /// How the adapter speaks DAP.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -259,6 +294,8 @@ struct Plan {
     exception_options: Vec<ExceptionFilterOption>,
     /// The adapter may ask for child sessions (`startDebugging`: js-debug).
     children: bool,
+    /// Generated symbols whose paths are translated (.NET, ADR 0015).
+    symbols: SymbolMap,
 }
 
 impl Plan {
@@ -285,6 +322,11 @@ impl Plan {
             exception_filters: config.exception_filters.clone(),
             exception_options: config.exception_filter_options.clone(),
             children: config.kind.is_js(),
+            symbols: if config.kind.is_js() {
+                SymbolMap::default()
+            } else {
+                SymbolMap::new(runtime.symbols.clone())
+            },
         }
     }
 }
@@ -373,6 +415,14 @@ pub struct DebugSession {
     shut: AtomicBool,
     ended: AtomicBool,
     exit_code: Mutex<Option<i64>>,
+    /// Modules the adapter reported (`module` events): id → file path, for the frames without
+    /// source (decompiled, ADR 0015).
+    modules: Mutex<HashMap<String, String>>,
+    /// File of the CPU profile js-debug records (`profileStarted` event), ADR 0012.
+    profile_file: Mutex<Option<String>>,
+    /// Generated symbols (ADR 0015): their sources are known to the adapter by the PDB's
+    /// document names, to the UI by the extracted files.
+    symbols: SymbolMap,
     started: Instant,
     debug: DebugSink,
     output: OutputSink,
@@ -459,10 +509,14 @@ impl DebugSession {
         keep_lines(adapter.name.clone(), stderr, tail.clone(), |_| {});
         let exited = done.clone();
         let waited = tree.clone();
+        let status: Arc<Mutex<Option<std::process::ExitStatus>>> = Arc::default();
+        let exit_status = status.clone();
         let _ = std::thread::Builder::new()
             .name("dap-waiter".into())
             .spawn(move || {
-                let _ = child.wait();
+                if let Ok(code) = child.wait() {
+                    *lock(&exit_status) = Some(code);
+                }
                 exited.store(true, Ordering::SeqCst);
                 // What the adapter launched (the program, js-debug's Node targets and browser)
                 // never outlives it.
@@ -470,14 +524,22 @@ impl DebugSession {
                 waited.release();
             });
         let stop = |error: Error| {
+            // An adapter that went away on its own says how (a crash, a missing DLL), else the
+            // error only reads "connection closed".
+            let deadline = Instant::now() + EXIT_WAIT;
+            while !done.load(Ordering::SeqCst) && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            let exit = lock(&status).as_ref().and_then(exit_description);
             tree.kill();
-            let stderr: Vec<String> = lock(&tail).iter().cloned().collect();
-            if stderr.is_empty() {
+            let mut lines: Vec<String> = lock(&tail).iter().cloned().collect();
+            lines.extend(exit);
+            if lines.is_empty() {
                 return error;
             }
             let mut error = error;
             let detail = error.detail.take().unwrap_or_default();
-            error.detail(format!("{detail}\n{}", stderr.join("\n")))
+            error.detail(format!("{detail}\n{}", lines.join("\n")))
         };
         let connection: Result<Connection, Error> = if server {
             // js-debug: `Debug server listening at 127.0.0.1:<port>`, then a connection.
@@ -601,7 +663,7 @@ impl DebugSession {
                 }),
                 INITIALIZE_TIMEOUT,
             )
-            .map_err(|e| failed(&e))?;
+            .map_err(|e| failed(&format!("initialize: {e}")))?;
         client.set_cancellable(flag(&capabilities, "supportsCancelRequest"));
         let launch = client
             .send(&plan.command, plan.arguments.clone())
@@ -649,6 +711,9 @@ impl DebugSession {
             shut: AtomicBool::new(false),
             ended: AtomicBool::new(false),
             exit_code: Mutex::new(None),
+            modules: Mutex::default(),
+            profile_file: Mutex::default(),
+            symbols: plan.symbols.clone(),
             started: Instant::now(),
             debug: hooks.debug,
             output: hooks.output,
@@ -700,13 +765,13 @@ impl DebugSession {
             if let Err(e) = client.request("configurationDone", json!({}), CONFIGURATION_TIMEOUT) {
                 session.stopping.store(true, Ordering::SeqCst);
                 session.shutdown();
-                return Err(failed(&e));
+                return Err(failed(&step("configurationDone", &e)));
             }
         }
         if let Err(e) = client.wait(launch, LAUNCH_TIMEOUT, None) {
             session.stopping.store(true, Ordering::SeqCst);
             session.shutdown();
-            return Err(failed(&e));
+            return Err(failed(&step(&plan.command, &e)));
         }
         Ok(session)
     }
@@ -790,6 +855,7 @@ impl DebugSession {
             exception_filters: filters,
             exception_options: options,
             children: true,
+            symbols: SymbolMap::default(),
         };
         let id = super::next_session_id();
         let report = |error: &dyn std::fmt::Display| {
@@ -894,15 +960,36 @@ impl DebugSession {
                 flag(&self.capabilities, "supportsExceptionFilterOptions"),
             )
         } else {
-            arguments
+            self.to_adapter(arguments)
         };
         let pending = self
             .client
             .send(command, arguments)
             .map_err(|e| self.fail(command, e))?;
-        self.client
+        let mut answer = self
+            .client
             .wait(pending, REQUEST_TIMEOUT, cancel)
-            .map_err(|e| self.fail(command, e))
+            .map_err(|e| self.fail(command, e))?;
+        if command == "stackTrace" {
+            self.symbols.frames(&mut answer, &lock(&self.modules));
+        }
+        Ok(answer)
+    }
+
+    /// A request's `source.path` that is an extracted file of generated symbols, under the
+    /// name the adapter knows (`gotoTargets` of "set next statement"…).
+    fn to_adapter(&self, mut arguments: Value) -> Value {
+        if self.symbols.is_empty() {
+            return arguments;
+        }
+        let document = arguments
+            .pointer("/source/path")
+            .and_then(Value::as_str)
+            .and_then(|path| self.symbols.to_adapter(path));
+        if let Some(document) = document {
+            arguments["source"]["path"] = Value::String(document);
+        }
+        arguments
     }
 
     /// Replaces the breakpoints of a file (absolute path); returns the adapter's answer
@@ -952,10 +1039,15 @@ impl DebugSession {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
+        // An extracted file of generated symbols: the PDB's document name (ADR 0015).
+        let adapter_path = self
+            .symbols
+            .to_adapter(path)
+            .unwrap_or_else(|| path.to_owned());
         let answer = self.request(
             "setBreakpoints",
             json!({
-                "source": { "name": name, "path": path },
+                "source": { "name": name, "path": adapter_path },
                 "breakpoints": sent,
                 "lines": breakpoints.iter().map(|b| b.line).collect::<Vec<_>>(),
             }),
@@ -1021,13 +1113,14 @@ impl DebugSession {
         let Some(thread_id) = thread_id else {
             return Decision::Stop;
         };
-        let Ok(trace) = self.client.request(
+        let Ok(mut trace) = self.client.request(
             "stackTrace",
             json!({ "threadId": thread_id, "startFrame": 0, "levels": 1 }),
             CONFIGURATION_TIMEOUT,
         ) else {
             return Decision::Stop;
         };
+        self.symbols.frames(&mut trace, &lock(&self.modules));
         let Some(frame) = trace.pointer("/stackFrames/0") else {
             return Decision::Stop;
         };
@@ -1247,6 +1340,24 @@ impl DebugSession {
                 "exited" => {
                     *lock(&self.exit_code) = body.get("exitCode").and_then(Value::as_i64);
                 }
+                "process" => {
+                    if let Some(pid) = body
+                        .get("systemProcessId")
+                        .and_then(Value::as_u64)
+                        .and_then(|pid| u32::try_from(pid).ok())
+                    {
+                        self.emit(DebugEvent::Process {
+                            session_id: id.clone(),
+                            tab_id: tab_id.clone(),
+                            pid,
+                        });
+                    }
+                }
+                "module" => remember_module(&mut lock(&self.modules), body),
+                // js-debug's `startProfile`: the file `stopProfile` writes the profile to.
+                "profileStarted" => {
+                    *lock(&self.profile_file) = body["file"].as_str().map(str::to_owned);
+                }
                 "terminated" => {
                     terminated = true;
                     break;
@@ -1350,12 +1461,94 @@ impl DebugSession {
     pub fn children(&self) -> Vec<String> {
         lock(&self.children).iter().map(|c| c.id.clone()).collect()
     }
+
+    /// The session's title (the program or page debugged).
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The file of the CPU profile js-debug is recording (or recorded last), if any.
+    pub fn profile_file(&self) -> Option<String> {
+        lock(&self.profile_file).clone()
+    }
+
+    /// File of a module the adapter reported (a frame's `moduleId`), for a frame without source.
+    pub fn module_path(&self, id: &str) -> Option<String> {
+        lock(&self.modules).get(id).cloned()
+    }
+}
+
+/// A `module` event (netcoredbg: `{ reason, module: { id, name, path } }`): new and changed
+/// modules are kept by id, removed ones forgotten.
+fn remember_module(modules: &mut HashMap<String, String>, body: &Value) {
+    let module = &body["module"];
+    let id = match &module["id"] {
+        Value::String(id) => id.clone(),
+        Value::Number(n) => n.to_string(),
+        _ => return,
+    };
+    match body["reason"].as_str() {
+        Some("removed") => {
+            modules.remove(&id);
+        }
+        _ => {
+            if let Some(path) = module["path"].as_str().filter(|p| !p.is_empty()) {
+                modules.insert(id, path.to_owned());
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::client::tests::{pipe, FakeAdapter};
     use super::*;
+
+    #[test]
+    fn describes_how_an_adapter_ended() {
+        #[cfg(unix)]
+        let status = |code: i32| {
+            use std::os::unix::process::ExitStatusExt;
+            std::process::ExitStatus::from_raw(code << 8)
+        };
+        #[cfg(windows)]
+        let status = |code: i32| {
+            use std::os::windows::process::ExitStatusExt;
+            std::process::ExitStatus::from_raw(code as u32)
+        };
+        assert_eq!(exit_description(&status(0)), None);
+        assert_eq!(exit_description(&status(3)).as_deref(), Some("exit code 3"));
+        #[cfg(windows)]
+        assert_eq!(
+            exit_description(&status(0xC000_0135_u32 as i32)).as_deref(),
+            Some("exit code 0xC0000135 (a DLL it needs was not found)")
+        );
+        assert_eq!(
+            step("launch", &DapError::Closed),
+            "launch: connection closed"
+        );
+    }
+
+    #[test]
+    fn remembers_the_modules_of_the_adapter() {
+        let mut modules = HashMap::new();
+        let event = |reason: &str, id: Value, path: &str| json!({ "reason": reason, "module": { "id": id, "name": "System.Linq.dll", "path": path } });
+        remember_module(
+            &mut modules,
+            &event("new", json!("14fd"), "/usr/lib/dotnet/System.Linq.dll"),
+        );
+        remember_module(&mut modules, &event("new", json!(7), "/w/bin/App.dll"));
+        assert_eq!(
+            modules.get("14fd").map(String::as_str),
+            Some("/usr/lib/dotnet/System.Linq.dll")
+        );
+        assert_eq!(modules.get("7").map(String::as_str), Some("/w/bin/App.dll"));
+        remember_module(&mut modules, &event("removed", json!("14fd"), ""));
+        assert!(!modules.contains_key("14fd"));
+        // Without a path (a dynamic module): nothing to decompile.
+        remember_module(&mut modules, &event("new", json!("dyn"), ""));
+        assert!(!modules.contains_key("dyn"));
+    }
 
     #[test]
     fn exception_types_go_as_filter_options_when_supported() {

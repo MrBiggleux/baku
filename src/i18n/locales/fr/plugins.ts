@@ -71,7 +71,8 @@ export const plugins = {
     },
     findings: 'Publier des résultats d’analyse (panneau Analyse, éditeur)',
     decorations: 'Décorer l’éditeur (survols, liens, fils de commentaires)',
-    native: 'Lancer sa partie native « {value} »',
+    native:
+      'Lancer sa partie native « {value} » : accès complet à votre ordinateur, à vos fichiers et à vos jetons enregistrés',
   },
   approve: {
     title: 'Activer {name} ?',

@@ -1,0 +1,61 @@
+import type { Messages } from '../../index';
+
+/** C# scratches (LINQPad-like) and the SQL console: the Scratch panel. */
+export const scratch: Messages['scratch'] = {
+  title: 'Scratch',
+  group: 'Scratch',
+  commands: {
+    newCsharp: 'Scratch: novi C# scratch',
+    newSql: 'Scratch: novi SQL upit',
+    show: 'Scratch: prikaži rezultate',
+  },
+  noWorkspace: 'Otvorite fasciklu ili rešenje da biste pisali scratch-eve.',
+  empty: 'Nijedan scratch nije otvoren',
+  emptyHint:
+    'C# scratch se izvršava sa tipovima, paketima i DbContext-om projekta rešenja; .Dump() prikazuje vrednost kao mrežu. SQL upit ide kroz vezu projekta.',
+  newCsharp: 'Novi C# scratch',
+  newSql: 'Novi SQL upit',
+  project: 'Projekat scratch-a',
+  noProject: 'Bez projekta (samo .NET)',
+  context: 'DbContext',
+  noContext: 'Bez DbContext-a',
+  connection: 'Veza',
+  contextConnection: 'Veza DbContext-a',
+  run: 'Izvrši',
+  runTip: 'Izvrši scratch (Ctrl+Enter u uređivaču: samo izbor, ako postoji)',
+  stop: 'Zaustavi',
+  restart: 'Build i ponovno pokretanje',
+  restartTip: 'Ponovo pravi build projekta, pa ponovo pokreće scratch (posle izmene koda rešenja)',
+  clear: 'Obriši rezultate',
+  status: {
+    idle: 'Spremno. Ctrl+Enter izvršava scratch.',
+    building: 'Build projekta…',
+    starting: 'Pokretanje scratch-a…',
+    running: 'Izvršavanje… {seconds}',
+    done: 'Završeno za {ms} ms (kompajliranje {compile} ms)',
+    failed: 'Zaustavljeno izuzetkom posle {ms} ms',
+    compileErrors: {
+      one: '{count} greška kompajliranja',
+      few: '{count} greške kompajliranja',
+      other: '{count} grešaka kompajliranja',
+    },
+    sql: {
+      one: '{sets} rezultat za {ms} ms · {database}',
+      few: '{sets} rezultata za {ms} ms · {database}',
+      other: '{sets} rezultata za {ms} ms · {database}',
+    },
+  },
+  items: { one: '{count} stavka', few: '{count} stavke', other: '{count} stavki' },
+  more: 'sledeće nisu prikazane',
+  sql: 'Generisani SQL',
+  copySql: 'Kopiraj SQL',
+  copyGrid: 'Kopiraj mrežu (za tabelu)',
+  copied: 'Kopirano',
+  line: 'Red {line}, kol. {column}:',
+  recordsAffected: {
+    one: '{count} izmenjen red',
+    few: '{count} izmenjena reda',
+    other: '{count} izmenjenih redova',
+  },
+  contextError: 'DbContext-i nisu mogli da se pročitaju: {error}',
+};

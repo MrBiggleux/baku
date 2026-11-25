@@ -4,7 +4,7 @@
 // path. A closed tab stops its servers.
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
-import type { InstallProgress, LspEvent, LspServerState } from '../lib/types';
+import type { InstallProgress, LspEvent, LspLoadProblem, LspServerState } from '../lib/types';
 import { useWorkspace } from './workspace';
 
 export interface ServerProgress {
@@ -22,6 +22,8 @@ export interface ServerStatus {
   download?: InstallProgress;
   /** Latest work in progress of the server (loading projects, restore…). */
   progress?: ServerProgress;
+  /** Problems of its latest project load (Roslyn): the status bar shows them. */
+  problems?: LspLoadProblem[];
 }
 
 interface LspState {
@@ -31,19 +33,27 @@ interface LspState {
   apply(event: LspEvent): void;
 }
 
+const sameProblems = (a: LspLoadProblem[], b: LspLoadProblem[]) =>
+  a.length === b.length &&
+  a.every((p, i) => p.project === b[i].project && p.message === b[i].message);
+
 /** Work in progress by tab, language and token: the status bar shows the latest one. */
 const progress = new Map<string, Map<string, ServerProgress>>();
 
 export const useLsp = create<LspState>()((set, get) => ({
   tabs: {},
   apply(event) {
-    if (event.kind !== 'state' && event.kind !== 'progress') return;
+    if (event.kind !== 'state' && event.kind !== 'progress' && event.kind !== 'load-problems')
+      return;
     // A closed tab is not brought back by a late event.
     if (!useWorkspace.getState().tabs.some((t) => t.id === event.tabId)) return;
     const key = `${event.tabId}\n${event.language}`;
     const current = get().tabs[event.tabId]?.[event.language];
     let next: ServerStatus;
-    if (event.kind === 'state') {
+    if (event.kind === 'load-problems') {
+      if (!current || sameProblems(current.problems ?? [], event.problems)) return;
+      next = { ...current, problems: event.problems.length ? event.problems : undefined };
+    } else if (event.kind === 'state') {
       if (event.state !== 'loading' && event.state !== 'ready') progress.delete(key);
       next = {
         state: event.state,
@@ -52,6 +62,9 @@ export const useLsp = create<LspState>()((set, get) => ({
         download: event.download,
         progress:
           event.state === 'loading' || event.state === 'ready' ? current?.progress : undefined,
+        // Kept while the same process runs: the next load says again.
+        problems:
+          event.state === 'loading' || event.state === 'ready' ? current?.problems : undefined,
       };
     } else {
       if (!current) return;

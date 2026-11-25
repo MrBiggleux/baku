@@ -333,6 +333,21 @@ export function copyPath(tabId: string, path: string, relative: boolean) {
   copyText(relative ? relativePath(path) : absolutePath(root, path), t('explorer.pathCopied'));
 }
 
+/**
+ * Opens a folder or a solution of the workspace as a workspace of its own ('' = the root): a
+ * solution's folder without its solution (front-end only work, no MSBuild evaluation), or a
+ * `.sln` / `.slnx` / project found in a folder. In a new main tab when they are on.
+ */
+export function openAsWorkspace(tabId: string, path: string) {
+  void useWorkspace.getState().open(absolutePath(rootOf(tabId), path));
+}
+
+/** Absolute path of an entry of the workspace of a tab ('' = the root). */
+export const absolutePathOf = (tabId: string, path: string) => absolutePath(rootOf(tabId), path);
+
+/** A file a workspace can be opened from (`workspace::open`). */
+export const isWorkspaceFile = (path: string) => /\.(sln|slnx|csproj|fsproj|vbproj)$/i.test(path);
+
 /** A new terminal in a folder of the workspace. */
 export function openTerminal(tabId: string, dir: string) {
   const root = rootOf(tabId);

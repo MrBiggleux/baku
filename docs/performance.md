@@ -51,11 +51,9 @@ long tasks, opening times, the searches that read every file). The targets of §
 never failing: the CI runs headless Chromium on Linux, the targets are checked by hand on
 Windows (WebView2) before each release.
 
-**CI** (`.github/workflows/perf.yml`, Linux only): on `main` after a merge touching the UI or the
-core, on a PR labelled `ci:perf` (drafts ignored) and on demand. The results are uploaded as an
-artifact (`bench-results-<sha>`, 90 days: the trend) and the comparison goes to the job summary.
-The baseline was taken on the development VM: a GitHub runner is another machine, so after the
-first runs on `main` replace it with a runner's artifact (`node scripts/bench-compare.mjs
+**Runs**: locally (`npm run build && node scripts/bench.mjs`, then `node
+scripts/bench-compare.mjs` against `docs/bench-baseline.json`); there is no CI run (counted Actions minutes, only the release workflow is kept).
+After a change of machine, update the baseline (`node scripts/bench-compare.mjs
 bench-results.json --update`, then commit `docs/bench-baseline.json`).
 
 2026-11-02, Linux cloud VM (4 vCPU Xeon 2.1 GHz, shared), headless Chromium 153, production
@@ -540,6 +538,32 @@ The first decompilation pays for the decompiler's JIT and the type system of the
 assemblies; the editor shows the decompiled tab as soon as the answer comes. Reopening a cached
 SourceLink file makes no request.
 
+### .NET Framework solutions
+
+`crates/baku-core/tests/netfx_large.rs` (ignored by default) on a solution of
+`scripts/netfx-large-solution.py`: 120 legacy projects (Visual Studio 2017 format, v4.6 and v4.8,
+two project references each), 4,800 C# files, 12 NUnit 3 test projects with `packages.config`.
+Release build, Linux container, .NET 10 SDK, Roslyn LS 5.13.0-1.26514.10:
+
+| Step                                                                |            Time |
+| ------------------------------------------------------------------- | --------------: |
+| Compile check plan (every project file read)                        |            6 ms |
+| Diagnostic of Settings › Prerequisites                              |          < 1 ms |
+| Files of the language service written                               |          < 1 ms |
+| Downloads, first time only (two reference assembly packages, NUnit) |          17.3 s |
+| Downloads checked again (nothing missing)                           |          < 1 ms |
+| Test discovery, first / cached                                      |    10 ms / 6 ms |
+| Up-to-date stamp of every project                                   |           13 ms |
+| Workspace host: every project evaluated (explorer), cold / warm     | 787 ms / 622 ms |
+| Roslyn LS: projects loaded (`projectInitializationComplete`)        |          22.0 s |
+| Roslyn LS: first diagnostics of a document                          |          24.9 s |
+
+Baku's own work stays in milliseconds; the load is Roslyn's design-time builds (about 180 ms per
+legacy project through its .NET SDK build host), which the editor does not wait for: the documents
+open at once, their diagnostics come when their project is loaded. Without the reference
+assemblies the same load reports `CS0518` everywhere. Before a build, T4 reads only the project
+files that changed since the previous build (one `files_modified` for all).
+
 ## TypeScript / JavaScript server (typescript-language-server, issue #27)
 
 ```bash
@@ -803,3 +827,55 @@ runs each:
 Compound layouts (groups) cost about four times as much: above 220 nodes the biggest groups are
 folded (one node each, unfolded on demand) and the drawing only renders what is in view. The
 layout runs in the worker: the window stays responsive meanwhile, a newer layout stops the older.
+
+## Audit of 2026-11-07
+
+Same VM and method as the baseline above (`scripts/bench.mjs`, demo mode, median of 5 starts).
+Between 2026-11-02 and 2026-11-07 many features landed (scratches, Aspire, previews, npm, Rust
+and C/C++, T4…); the audit measured what they cost and fixed the regressions.
+
+| Metric                          | Baseline 11-02 | Before the audit | After the audit |
+| ------------------------------- | -------------- | ---------------- | --------------- |
+| First contentful paint          | 76 ms          | 84 ms            | 56 ms           |
+| Cold start → start page painted | 232 ms         | 453 ms           | 357 ms          |
+| First file opened (Monaco)      | 611 ms         | 717 ms           | 580 ms          |
+| 50 000-line file opened         | 1.25 s         | 1.24 s           | 1.13 s          |
+| Keystroke-to-paint p95          | 26 ms          | 27.7 ms          | 25.5 ms         |
+| Frame work per key p95          | 5.7 ms         | 7.8 ms           | 6.5 ms          |
+| Explorer of 100 projects        | 76 ms          | 125 ms           | 84 ms           |
+| JavaScript loaded at start-up   | —              | 2.21 MB          | 1.53 MB         |
+
+**Found and fixed**
+
+1. **Lazy libraries in the start-up chunk.** The "app" code-splitting group takes the
+   dependencies of the modules it captures (rolldown's default): the terminal's sessions, the
+   Markdown renderer and Mermaid's theme, shared by two lazy views each, dragged xterm.js,
+   markdown-it, d3, dagre-d3-es and lodash-es into start-up (≈ 370 KB). They are now out of the
+   group (`LAZY_LIBRARY_USERS` in `vite.config.ts`).
+2. **Two unused UI languages parsed at start-up** (≈ 300 KB). French, the reference, stays
+   bundled; English and Serbian are loaded by `loadLanguage` before the first render and when
+   the user picks another (`i18n/languages.ts`, `engine.ts`).
+3. **Monaco pulled into start-up** by the T4 store importing an editor module: the store now
+   reports the errors through `lib/t4Errors.ts`, which the editor reads.
+4. **A budget**: `scripts/check-bundle.mjs` fails the build when start-up loads more than
+   1.7 MB of JavaScript, so that such a regression cannot pass unnoticed again.
+5. **clangd**: precompiled headers back on disk (its default) and `--malloc-trim` on Linux, for a
+   smaller resident memory.
+
+**Where the remaining start-up time goes** (CPU profile of a cold start): about 110 ms of
+JavaScript in all (parsing and compiling included), the rest is the chain of chunk loads (entry →
+app → engine → language). The demo engine (`demo*.js`, ≈ 600 KB of simulated workspaces) is on
+that chain in the benchmark only: the desktop app loads `tauri.ts` instead, so the real start-up
+is shorter than the measure.
+
+**Recommendations, by expected gain**
+
+| #   | What                                                                                                                                                                                                           | Gain                                  | Effort |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------ |
+| 1   | Stop the language servers of background tabs after a few idle minutes (Roslyn LS often holds 0.5–1.5 GB, rust-analyzer and clangd hundreds of MB), restarted on the next request; a setting with the delay     | Memory: by far the largest            | Medium |
+| 2   | Measure the desktop app itself before each release (WebView2 on Windows: private bytes of Baku and its children, start-up to start page), as ADR 0008 plans, with a script reading the process tree            | Visibility                            | Small  |
+| 3   | Engine benchmark in release on every perf run (`cargo run --release --example bench`): not re-run in this audit (disk space of the VM), the engine's hot paths did not change                                  | Regression safety                     | Small  |
+| 4   | Lazy-load the views of the start page's side features (recents with Git status, updates) after the first paint (`requestIdleCallback`)                                                                         | 20–40 ms at start-up                  | Small  |
+| 5   | `motion`: `LazyMotion` with `domMax` (layout animations are used: `layoutId`, `layout`) and `m.*` components                                                                                                   | ≈ 30 KB of start-up JavaScript        | Small  |
+| 6   | Help texts (≈ 680 KB of source in three languages, already lazy with the help window): one chunk per language, as the UI texts                                                                                 | Help window opens faster, less memory | Small  |
+| 7   | Rust side: `cargo bloat` on the release binary to find the largest dependencies; `panic = "abort"` would shrink it, once checked that no thread relies on unwinding (`catch_unwind`, poisoned locks recovered) | Binary size                           | Medium |

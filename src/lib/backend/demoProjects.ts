@@ -18,6 +18,7 @@ import type {
   PropertyValue,
   SolutionNode,
   SolutionOperation,
+  SolutionProjectInfo,
   Workspace,
 } from '../types';
 import { DEMO_FILES, DEMO_WORKSPACES } from './demoData';
@@ -33,31 +34,130 @@ const NAMES = [
   'RootNamespace',
   'OutputType',
   'StartupObject',
+  'ApplicationIcon',
+  'ApplicationManifest',
+  'UseWPF',
+  'UseWindowsForms',
+  'GenerateAssemblyInfo',
+  'AssemblyVersion',
+  'FileVersion',
+  'InformationalVersion',
+  'Company',
+  'Product',
+  'Copyright',
+  'NeutralLanguage',
   'TargetFramework',
   'TargetFrameworks',
   'Configurations',
+  'Platforms',
+  'PlatformTarget',
+  'Prefer32Bit',
   'Nullable',
   'ImplicitUsings',
   'LangVersion',
+  'AllowUnsafeBlocks',
+  'CheckForOverflowUnderflow',
+  'Deterministic',
   'TreatWarningsAsErrors',
   'WarningsAsErrors',
   'NoWarn',
+  'WarningLevel',
   'DefineConstants',
   'Optimize',
+  'OutputPath',
+  'BaseOutputPath',
+  'GenerateDocumentationFile',
+  'DocumentationFile',
+  'DebugType',
+  'DebugSymbols',
+  'EnableNETAnalyzers',
+  'AnalysisLevel',
+  'EnforceCodeStyleInBuild',
   'PackageId',
   'Version',
+  'Title',
   'Authors',
   'Description',
+  'PackageTags',
+  'PackageProjectUrl',
   'PackageLicenseExpression',
+  'PackageLicenseFile',
+  'PackageRequireLicenseAcceptance',
+  'PackageIcon',
+  'PackageReadmeFile',
+  'PackageReleaseNotes',
   'RepositoryUrl',
+  'RepositoryType',
   'GeneratePackageOnBuild',
+  'IncludeSymbols',
+  'SymbolPackageFormat',
+  'SignAssembly',
+  'AssemblyOriginatorKeyFile',
+  'DelaySign',
+  'PublicSign',
+  'ProjectTypeGuids',
+  'IISUrl',
+  'UseIIS',
+  'DevelopmentServerPort',
+  'UseIISExpress',
+  'IISExpressSSLPort',
+  'Use64BitIISExpress',
+  'IISExpressAnonymousAuthentication',
+  'IISExpressWindowsAuthentication',
 ];
+
+/** Settings of `WebProjectProperties` (ProjectExtensions), as the host's WebProjectSettings.cs. */
+const WEB_SETTINGS = new Set([
+  'IISUrl',
+  'UseIIS',
+  'DevelopmentServerPort',
+  'AutoAssignPort',
+  'DevelopmentServerVPath',
+]);
+const WEB_BLOCK = /(<WebProjectProperties>)([\s\S]*?)(\n[ \t]*<\/WebProjectProperties>)/;
+
+function webSetting(text: string, name: string): { raw: string; line: number } | null {
+  const block = WEB_BLOCK.exec(text);
+  if (!block) return null;
+  const match = new RegExp(`<${name}>([^<]*)</${name}>`).exec(block[2]);
+  if (!match) return null;
+  const at = block.index + block[1].length + match.index;
+  return { raw: unescape(match[1]), line: lineAt(text, at) };
+}
+
+function setWebSetting(text: string, name: string, value: string | null): string {
+  const block = WEB_BLOCK.exec(text);
+  if (!block) return text;
+  const element = new RegExp(`\\n[ \\t]*<${name}>[^<]*</${name}>`);
+  let body = block[2];
+  if (element.test(body))
+    body =
+      value === null
+        ? body.replace(element, '')
+        : body.replace(
+            new RegExp(`<${name}>[^<]*</${name}>`),
+            `<${name}>${escape(value)}</${name}>`,
+          );
+  else if (value !== null) body += `\n          <${name}>${escape(value)}</${name}>`;
+  return (
+    text.slice(0, block.index) +
+    block[1] +
+    body +
+    text.slice(block.index + block[1].length + block[2].length)
+  );
+}
 const PER_CONFIGURATION = new Set([
   'DefineConstants',
   'Optimize',
   'TreatWarningsAsErrors',
   'WarningsAsErrors',
   'NoWarn',
+  'DebugType',
+  'DebugSymbols',
+  'PlatformTarget',
+  'Prefer32Bit',
+  'CheckForOverflowUnderflow',
+  'OutputPath',
 ]);
 const PROPS = 'Directory.Build.props';
 
@@ -320,6 +420,16 @@ interface Files {
 
 /** A property in one configuration: the project, then `Directory.Build.props`, then the SDK. */
 function describe(files: Files, sdk: string, name: string, configuration: string): PropertyValue {
+  if (WEB_SETTINGS.has(name)) {
+    const found = webSetting(files.projectText, name);
+    return found
+      ? {
+          value: found.raw || undefined,
+          raw: found.raw,
+          origin: { kind: 'project', file: `${files.root}/${files.project}`, line: found.line },
+        }
+      : { origin: { kind: 'none' } };
+  }
   const layers: { kind: PropertyOriginKind; path: string; text: string | undefined }[] = [
     { kind: 'project', path: files.project, text: files.projectText },
     { kind: 'import', path: PROPS, text: files.props },
@@ -464,7 +574,9 @@ export async function demoSetProjectProperties(
   for (const change of planned)
     texts.set(
       change.path,
-      setProperty(texts.get(change.path)!, change.name, change.value, change.configuration),
+      WEB_SETTINGS.has(change.name)
+        ? setWebSetting(texts.get(change.path)!, change.name, change.value)
+        : setProperty(texts.get(change.path)!, change.name, change.value, change.configuration),
     );
   let projectText = texts.get(project)!;
   for (const reference of edit.removeReferences)
@@ -678,11 +790,30 @@ function apply(nodes: SolutionNode[], operation: SolutionOperation) {
   }
 }
 
-function demoSolution(solutionPath: string): Workspace {
+export function demoSolution(solutionPath: string): Workspace {
   const workspace = DEMO_WORKSPACES.find((w) => w.path === solutionPath);
   if (!workspace || (workspace.kind !== 'sln' && workspace.kind !== 'slnx'))
     throw { code: 'not-found', subject: solutionPath };
   return workspace;
+}
+
+/** Project Dependencies set in the demo solutions, by solution then project. */
+const DEPENDENCIES = new Map<string, Map<string, string[]>>();
+
+/** `solution/load` of a demo solution: its projects, with the dependencies set in it. */
+export async function demoSolutionProjects(solutionPath: string): Promise<SolutionProjectInfo[]> {
+  await sleep(120);
+  const workspace = demoSolution(solutionPath);
+  const set = DEPENDENCIES.get(solutionPath);
+  const out: SolutionProjectInfo[] = [];
+  const visit = (nodes: SolutionNode[]) => {
+    for (const node of nodes)
+      if (node.type === 'folder') visit(node.children);
+      else if (node.type === 'project' && node.kind !== 'web-site')
+        out.push({ path: node.path, name: node.name, dependencies: set?.get(node.path) ?? [] });
+  };
+  visit(workspace.solution.nodes);
+  return out;
 }
 
 export async function demoEditSolution(solutionPath: string, operations: SolutionOperation[]) {
@@ -690,7 +821,16 @@ export async function demoEditSolution(solutionPath: string, operations: Solutio
   const workspace = demoSolution(solutionPath);
   // All or nothing, as the host (it writes once at the end).
   const nodes = structuredClone(workspace.solution.nodes);
-  for (const operation of operations) apply(nodes, operation);
+  for (const operation of operations) {
+    if (operation.op !== 'setDependencies') continue;
+    if (operation.dependencies.includes(operation.project))
+      throw invalid('a project cannot depend on itself');
+    const set = DEPENDENCIES.get(solutionPath) ?? new Map<string, string[]>();
+    DEPENDENCIES.set(solutionPath, set);
+    set.set(operation.project, [...operation.dependencies]);
+  }
+  for (const operation of operations)
+    if (operation.op !== 'setDependencies') apply(nodes, operation);
   workspace.solution.nodes = nodes;
   demoFilesChanged(workspace.root, [workspace.path.slice(workspace.root.length + 1)]);
 }

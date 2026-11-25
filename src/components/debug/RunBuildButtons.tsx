@@ -4,11 +4,13 @@
 // "Just My Code" toggle. Keys follow the keymap preset (Ctrl+F5 / Ctrl+Shift+B in Visual
 // Studio's, Shift+F10 / Ctrl+F9 in Rider's).
 import {
+  Activity,
   Brush,
   ChevronDown,
   CirclePlay,
   Hammer,
   Loader2,
+  Play,
   RotateCw,
   Square,
   UserCheck,
@@ -142,6 +144,86 @@ export function BuildButton({
         <ChevronDown size={14} />
       </button>
     </span>
+  );
+}
+
+/** The profiler's store, loaded with its panel (off the start-up path). */
+const profiler = () => import('../../store/profiler').then((m) => m.useProfiler.getState());
+
+/**
+ * Split button: "Start debugging"; its menu starts with the profiler following the program,
+ * or without debugging (with or without the profiler).
+ */
+export function StartButton({ tabId, disabled }: { tabId: string; disabled: boolean }) {
+  const t = useT();
+  const label = t('debug.start');
+  const menu = (): MenuItem[] => [
+    {
+      label,
+      icon: <Play size={14} />,
+      shortcut: 'debugStart',
+      onClick: () => void useDebug.getState().start(tabId),
+    },
+    {
+      label: t('debug.startMenu.debugProfiler'),
+      icon: <Activity size={14} />,
+      onClick: () => void profiler().then((p) => p.profileDebug(tabId)),
+    },
+    '-',
+    {
+      label: t('debug.run.start'),
+      icon: <CirclePlay size={14} />,
+      shortcut: 'runWithoutDebugging',
+      onClick: () => void useRun.getState().run(tabId),
+    },
+    {
+      label: t('debug.startMenu.runProfiler'),
+      icon: <Activity size={14} />,
+      onClick: () => void profiler().then((p) => p.profileRun(tabId)),
+    },
+  ];
+  return (
+    <span className="split-btn debug-start-split">
+      <button
+        type="button"
+        className="icon-btn debug-start"
+        aria-label={label}
+        data-tip={withShortcut(label, 'debugStart', t)}
+        disabled={disabled}
+        onClick={() => void useDebug.getState().start(tabId)}
+      >
+        <Play size={15} />
+      </button>
+      <button
+        type="button"
+        className="icon-btn split-btn-arrow"
+        aria-label={t('debug.startMenu.more')}
+        aria-haspopup="menu"
+        data-tip={t('debug.startMenu.more')}
+        disabled={disabled}
+        onClick={(e) => openMenuBelow(e.currentTarget, menu(), e.detail === 0)}
+      >
+        <ChevronDown size={14} />
+      </button>
+    </span>
+  );
+}
+
+/** While debugging: the profiler follows the program (its process, once the debugger knows it). */
+export function ProfileSessionButton({ pid }: { pid: number | null }) {
+  const t = useT();
+  if (pid === null) return null;
+  const label = t('debug.startMenu.followProfiler');
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={label}
+      data-tip={`${label} (${pid})`}
+      onClick={() => void profiler().then((p) => p.follow(pid))}
+    >
+      <Activity size={15} />
+    </button>
   );
 }
 

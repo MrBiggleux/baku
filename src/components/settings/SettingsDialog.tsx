@@ -22,6 +22,8 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  PackageCheck,
+  Scale,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
@@ -51,6 +53,7 @@ import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { EditorSettings } from './EditorSettings';
 import { LanguagesSettings } from './LanguagesSettings';
+import { ImportSettingsSetting } from './ImportSettingsSetting';
 import { KeymapSettings } from './KeymapSettings';
 import { LogSettings } from './LogSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
@@ -59,6 +62,8 @@ import { Segmented, Setting, Switch } from '../ui';
 import { UpdateSettings } from '../updates/UpdateSettings';
 import { PluginsSettings } from '../../plugins/ui/PluginsSettings';
 
+// Settings › Prerequisites: loaded when the section is opened.
+const PrerequisitesSettings = lazy(() => import('./PrerequisitesSettings'));
 // Settings › AI (issue #58), with the kit's catalogue: loaded when the section is opened.
 const AiSettings = lazy(() => import('../ai/aiEntry').then((m) => ({ default: m.AiSettings })));
 
@@ -72,6 +77,7 @@ const SECTIONS: { id: SettingsSection; icon: ReactNode }[] = [
   { id: 'plugins', icon: <Puzzle size={16} /> },
   { id: 'logs', icon: <Radio size={16} /> },
   { id: 'ai', icon: <Sparkles size={16} /> },
+  { id: 'prerequisites', icon: <PackageCheck size={16} /> },
   { id: 'about', icon: <Info size={16} /> },
 ];
 
@@ -131,6 +137,11 @@ export default function SettingsDialog() {
                   <AiSettings />
                 </Suspense>
               )}
+              {section === 'prerequisites' && (
+                <Suspense fallback={null}>
+                  <PrerequisitesSettings />
+                </Suspense>
+              )}
               {section === 'about' && <About />}
             </motion.div>
           </AnimatePresence>
@@ -171,11 +182,13 @@ function General() {
   const workspaceTabs = useSettings((s) => s.workspaceTabs);
   const fileNesting = useSettings((s) => s.fileNesting);
   const justMyCode = useSettings((s) => s.justMyCode);
+  const upToDateCheck = useSettings((s) => s.upToDateCheck);
   return (
     <div className="settings-section">
       <Setting title={t('settings.language')} desc={t('settings.languageDesc')}>
         <LanguageSelect />
       </Setting>
+      <ImportSettingsSetting />
       <h3>{t('settings.workspaces')}</h3>
       <Setting title={t('settings.workspaceTabs')} desc={t('settings.workspaceTabsDesc')}>
         <Switch
@@ -198,6 +211,13 @@ function General() {
       <h3>{t('build.group')}</h3>
       <Setting title={t('netfx.setting')} desc={t('netfx.settingDesc')}>
         <CompileCheckSetting />
+      </Setting>
+      <Setting title={t('build.upToDate.label')} desc={t('build.upToDate.desc')}>
+        <Switch
+          label={t('build.upToDate.label')}
+          on={upToDateCheck}
+          onChange={(on) => useSettings.getState().set({ upToDateCheck: on })}
+        />
       </Setting>
       <h3>{t('debug.group')}</h3>
       <Setting title={t('debug.justMyCode.label')} desc={t('debug.justMyCode.desc')}>
@@ -597,11 +617,15 @@ function AccessibilitySection() {
   );
 }
 
+// Licences and components: loaded when first opened.
+const LicensesDialog = lazy(() => import('./LicensesDialog'));
+
 /* ── About ───────────────────────────────────────────────────────────────── */
 
 function About() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [licenses, setLicenses] = useState(false);
   useEffect(() => {
     void backend.appInfo().then(setInfo);
   }, []);
@@ -613,6 +637,14 @@ function About() {
       {info && <p className="faint">{t('common.version', { version: info.version })}</p>}
       <p className="faint">{t('settings.aboutLicence')}</p>
       <p className="faint">{t('settings.aboutIcons')}</p>
+      <button type="button" className="btn small" onClick={() => setLicenses(true)}>
+        <Scale size={14} aria-hidden /> {t('settings.licenses.open')}
+      </button>
+      {licenses && (
+        <Suspense fallback={null}>
+          <LicensesDialog open onClose={() => setLicenses(false)} />
+        </Suspense>
+      )}
       <UpdateSettings />
     </div>
   );

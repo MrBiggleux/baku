@@ -25,6 +25,15 @@ export const isMac =
       navigator.userAgent,
   );
 
+/** Windows (MSVC's messages, `.exe`…). */
+export const isWindows =
+  typeof navigator !== 'undefined' &&
+  /Win/i.test(
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ??
+      navigator.platform ??
+      navigator.userAgent,
+  );
+
 /** One key press with its modifiers. */
 export interface Stroke {
   /** Ctrl (Windows, Linux) or ⌘ (macOS). */

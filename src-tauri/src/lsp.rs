@@ -4,15 +4,16 @@
 //! Events go to the UI on `baku://lsp`.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
+use baku_core::dotnet::{netfx, DotnetInstall};
 use baku_core::lsp::schemas::SchemaStore;
 use baku_core::lsp::{
-    angular, roslyn, typescript, web, EventSink, LspEvent, LspManager, ServerState, StartRequest,
-    Starter, TextChange,
+    angular, native, roslyn, typescript, web, EventSink, LspEvent, LspManager, ServerState,
+    StartRequest, Starter, TextChange,
 };
 use baku_core::node::NodeInstall;
 use baku_core::tools::{InstallProgress, Manifest, ToolSpec, ToolStatus, ToolStore};
@@ -36,6 +37,7 @@ fn allowed(method: &str) -> bool {
                 | "workspace/symbol"
                 | "codeAction/resolve"
                 | "codeAction/resolveFixAll"
+                | "codeLens/resolve"
                 | "workspace/executeCommand"
                 | "typeHierarchy/supertypes"
                 | "typeHierarchy/subtypes"
@@ -95,6 +97,9 @@ impl LanguageServers {
                 ("csharp".to_owned(), roslyn_starter(app.clone())),
                 ("typescript".to_owned(), typescript_starter(app.clone())),
                 ("angular".to_owned(), angular_starter(app.clone())),
+                // Rust and C/C++ (ADR 0021): the machine's rust-analyzer and clangd.
+                (native::RUST.to_owned(), rust_starter()),
+                (native::CPP.to_owned(), clangd_starter()),
             ]);
             // HTML, CSS and JSON (issue #72).
             let web = web::LANGUAGES
@@ -218,15 +223,88 @@ fn roslyn_starter(app: AppHandle) -> Starter {
             .app_log_dir()
             .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
             .join("roslyn");
-        Ok(roslyn::config(
+        let mut config = roslyn::config(
             &dotnet,
             &entry,
             &request.root,
             &request.workspace,
             &logs,
             &state.roslyn,
-        ))
+        );
+        // .NET Framework projects: the reference assemblies (and Visual Studio's stand-ins)
+        // for Roslyn's build hosts. Without them the projects still load, badly: say why.
+        match netfx_language_service(&app, &dotnet, request, sink) {
+            Ok(env) => config
+                .env
+                .extend(env.into_iter().map(|(k, v)| (k, PathBuf::from(v)))),
+            Err(e) => log::warn!(
+                "C# language server: .NET Framework support of {} unavailable: {e:?}",
+                request.workspace.display()
+            ),
+        }
+        Ok(config)
     })
+}
+
+/// Environment of Roslyn LS for the .NET Framework projects of a workspace
+/// (`netfx::language_service`): empty without one; downloads what is missing first (the
+/// server waits: its projects would load without `mscorlib`).
+fn netfx_language_service(
+    app: &AppHandle,
+    dotnet: &DotnetInstall,
+    request: &StartRequest,
+    sink: &EventSink,
+) -> Result<Vec<(String, String)>, Error> {
+    let workspace: &Path = &request.workspace;
+    let host = netfx::Host::detect(Some(dotnet));
+    let Some(check) = netfx::plan(workspace, &host)? else {
+        return Ok(Vec::new());
+    };
+    let cache = crate::process::netfx_cache(app)?;
+    let options = netfx::CheckOptions {
+        cache: &cache,
+        configuration: None,
+        host,
+        env: netfx::ChainedEnvironment::current(),
+    };
+    // Roslyn LS uses Visual Studio's MSBuild for legacy projects when it finds it (Windows).
+    let visual_studio = host.windows && netfx::msbuild::locate().is_some();
+    let service = netfx::language_service(&dotnet.executable, &check, &options, visual_studio)?;
+    if let Some(restore) = &service.restore {
+        let started = Instant::now();
+        // In the status bar: "C# · Restoring the .NET Framework packages…".
+        sink(LspEvent::State {
+            tab_id: request.tab_id.clone(),
+            language: request.language.clone(),
+            state: ServerState::Starting,
+            server: "Roslyn".into(),
+            error: None,
+            restarted: false,
+            download: None,
+        });
+        let progress = |done: bool| {
+            sink(LspEvent::Progress {
+                tab_id: request.tab_id.clone(),
+                language: request.language.clone(),
+                token: "baku-netfx-restore".into(),
+                title: "Restoring the .NET Framework packages".into(),
+                message: None,
+                percentage: None,
+                done,
+            })
+        };
+        progress(false);
+        let result = netfx::run_restore(restore);
+        progress(true);
+        match result {
+            Ok(()) => log::info!(
+                "C# language server: .NET Framework reference assemblies ready in {:?}",
+                started.elapsed()
+            ),
+            Err(e) => log::warn!("C# language server: download of the .NET Framework reference assemblies failed: {e:?}"),
+        }
+    }
+    Ok(service.env)
 }
 
 /// TypeScript / JavaScript: the system Node.js (checked before any download), then
@@ -251,6 +329,40 @@ fn typescript_starter(app: AppHandle) -> Starter {
             &cli,
             &tsserver,
             &request.root,
+        ))
+    })
+}
+
+/// Rust: the toolchain's rust-analyzer (rustup component), with the Cargo workspaces it would
+/// not find alone (`cargo metadata`, no build script run).
+fn rust_starter() -> Starter {
+    Arc::new(move |request, _sink| {
+        let program = baku_core::native::rust_analyzer()?;
+        let manifests: Vec<PathBuf> = baku_core::cargo::discover(&request.root)
+            .unwrap_or_default()
+            .iter()
+            .map(|w| request.root.join(&w.manifest))
+            .collect();
+        let linked = native::linked_projects(&request.root, &manifests);
+        Ok(native::rust_config(&program, &request.root, &linked, false))
+    })
+}
+
+/// C and C++: the machine's clangd, with the newest `compile_commands.json` of the workspace's
+/// build folders (or of its CMake projects' build folders).
+fn clangd_starter() -> Starter {
+    Arc::new(move |request, _sink| {
+        let program = baku_core::native::clangd()?;
+        let commands = baku_core::native::compile_commands_dir(&request.root).or_else(|| {
+            baku_core::cmake::discover(&request.root)
+                .unwrap_or_default()
+                .iter()
+                .find_map(|p| baku_core::native::compile_commands_dir(&request.root.join(&p.dir)))
+        });
+        Ok(native::clangd_config(
+            &program,
+            &request.root,
+            commands.as_deref(),
         ))
     })
 }

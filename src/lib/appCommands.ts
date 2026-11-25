@@ -11,6 +11,7 @@ import {
   FolderOpen,
   FolderSymlink,
   Hammer,
+  Import,
   Pilcrow,
   RotateCw,
   FileCode2,
@@ -23,10 +24,22 @@ import {
   SquareTerminal,
   Upload,
   X,
+  Boxes,
+  Braces,
+  Eye,
+  Package,
+  Bug,
+  Database,
+  Palette,
+  Activity,
+  Binary,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
 import { openWorkspaceWithDialog } from '../components/shell/openWorkspace';
+import { openAsWorkspace } from './fileActions';
+import { queueAssemblies } from './assemblyQueue';
+import { requestProfiledRun } from './profilerQueue';
 import { attachFolder } from './attachActions';
 import { useAiSettings } from '../store/aiSettings';
 import { activeSketch, useBoards } from '../store/boards';
@@ -37,9 +50,13 @@ import { canStep, stepHistory } from '../store/navigationHistory';
 import { focusSearch } from '../store/search';
 import { toggleWhitespace, useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
+import { useSettingsImport } from '../store/settingsImport';
+import { importVscodeWorkspace } from '../store/vscodeImport';
 import { useUpdates } from '../store/updates';
 import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
+import { useEditors } from '../store/editors';
+import { useNpmPackages } from '../store/npmPackages';
 import { useWorkspace } from '../store/workspace';
 import type { BuildAction } from './types';
 import { backend } from './backend';
@@ -70,6 +87,11 @@ const PANEL_SHORTCUTS: Partial<Record<PanelId, ShortcutId>> = {
 };
 
 /** Registers the shell commands; returns the function that unregisters them. */
+const activeWorkspace = () => {
+  const { tabs, activeId } = useWorkspace.getState();
+  return tabs.find((tab) => tab.id === activeId)?.workspace ?? null;
+};
+
 export function registerShellCommands(): () => void {
   const workspace = (t: Translate) => t('shell.groups.workspace');
   const view = (t: Translate) => t('shell.groups.view');
@@ -87,6 +109,18 @@ export function registerShellCommands(): () => void {
       group: workspace,
       icon: icon(FileCode2),
       run: () => openWorkspaceWithDialog('solution'),
+    },
+    {
+      id: 'workspace.openAsFolder',
+      label: (t) => t('explorer.menu.openAsFolder'),
+      group: workspace,
+      icon: icon(FolderOpen),
+      // A solution or a project open: its folder alone, in a workspace of its own.
+      enabled: () => {
+        const kind = activeWorkspace()?.kind;
+        return !!kind && kind !== 'folder';
+      },
+      run: () => openAsWorkspace(useWorkspace.getState().activeId, ''),
     },
     {
       id: 'workspace.attachFolder',
@@ -185,11 +219,41 @@ export function registerShellCommands(): () => void {
       run: () => useBuild.getState().cancel(useWorkspace.getState().activeId),
     },
     {
+      // Reference assemblies and packages.config packages of .NET Framework projects.
+      id: 'build.restoreNetfx',
+      label: (t) => t('netfx.restore.action'),
+      group: (t) => t('build.group'),
+      icon: icon(PackageOpen),
+      enabled: canBuild,
+      run: async () => {
+        const { restore } = await import('../store/netfx');
+        await restore(useWorkspace.getState().activeId);
+      },
+    },
+    {
       id: 'build.errors',
       label: (t) => t('build.showErrors'),
       group: (t) => t('build.group'),
       icon: icon(CircleX),
       run: () => useLayout.getState().show('errors'),
+    },
+    {
+      // Settings of VS Code, Rider or Visual Studio (store/settingsImport.ts).
+      id: 'app.importSettings',
+      label: (t) => t('imports.settings.command'),
+      icon: icon(Import),
+      run: () => useSettingsImport.getState().show(),
+    },
+    {
+      // `.vscode/launch.json` and `.vscode/tasks.json` of the active workspace.
+      id: 'workspace.importVscode',
+      label: (t) => t('imports.workspace.command'),
+      group: workspace,
+      icon: icon(Import),
+      enabled: () =>
+        !!useWorkspace.getState().tabs.find((tab) => tab.id === useWorkspace.getState().activeId)
+          ?.workspace,
+      run: () => importVscodeWorkspace(useWorkspace.getState().activeId),
     },
     {
       id: 'app.settings',
@@ -286,6 +350,179 @@ export function registerShellCommands(): () => void {
       icon: icon(Cpu),
       enabled: () => hasSketch() && !boardsOf().status?.installed,
       run: () => void useBoards.getState().install(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'preview.show',
+      label: (t) => t('preview.command'),
+      group: (t) => t('preview.group'),
+      icon: icon(Eye),
+      enabled: () => !!activeWorkspace(),
+      run: () => useLayout.getState().show('preview'),
+    },
+    {
+      id: 't4.transform',
+      label: (t) => t('t4.transform'),
+      group: (t) => t('t4.group'),
+      icon: icon(FileCode2),
+      enabled: () => {
+        const { activeId } = useWorkspace.getState();
+        return /\.tt$/i.test(useEditors.getState().tabs[activeId]?.active ?? '');
+      },
+      run: async () => {
+        const { activeId } = useWorkspace.getState();
+        const active = useEditors.getState().tabs[activeId]?.active;
+        if (!active) return;
+        const { transform } = await import('../store/t4');
+        await transform(activeId, active);
+      },
+    },
+    {
+      id: 't4.transformAll',
+      label: (t) => t('t4.transformAll'),
+      group: (t) => t('t4.group'),
+      icon: icon(FileCode2),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { transformAll } = await import('../store/t4');
+        await transformAll(useWorkspace.getState().activeId);
+      },
+    },
+    {
+      id: 'styles.compileAll',
+      label: (t) => t('styles.compileAll'),
+      group: (t) => t('styles.group'),
+      icon: icon(Palette),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { compileAll } = await import('../store/styleCompile');
+        await compileAll(useWorkspace.getState().activeId);
+      },
+    },
+    {
+      id: 'styles.add',
+      label: (t) => t('styles.addCommand'),
+      group: (t) => t('styles.group'),
+      icon: icon(Palette),
+      enabled: () => {
+        const { activeId } = useWorkspace.getState();
+        return /\.(scss|sass|less)$/i.test(useEditors.getState().tabs[activeId]?.active ?? '');
+      },
+      run: async () => {
+        const { activeId } = useWorkspace.getState();
+        const active = useEditors.getState().tabs[activeId]?.active;
+        if (!active) return;
+        const { addToCompilation } = await import('../store/styleCompile');
+        await addToCompilation(activeId, active);
+      },
+    },
+    {
+      id: 'npm.manage',
+      label: (t) => t('npm.command'),
+      group: (t) => t('npm.group'),
+      icon: icon(Package),
+      enabled: () => !!activeWorkspace(),
+      run: () => {
+        const { activeId } = useWorkspace.getState();
+        const active = useEditors.getState().tabs[activeId]?.active ?? undefined;
+        useNpmPackages.getState().open({
+          tabId: activeId,
+          view: 'installed',
+          project: active?.endsWith('package.json') ? active : undefined,
+        });
+      },
+    },
+    {
+      id: 'stack.analyze',
+      label: (t) => t('stack.command'),
+      group: (t) => t('stack.group'),
+      icon: icon(Bug),
+      run: async () => {
+        const { useStackTrace } = await import('../store/stackTrace');
+        const { looksLikeStackTrace } = await import('./stackTrace');
+        // A trace in the clipboard is analysed at once.
+        const clip = await navigator.clipboard.readText().catch(() => '');
+        useStackTrace.getState().show(looksLikeStackTrace(clip) ? clip : undefined);
+      },
+    },
+    {
+      id: 'scratch.newCsharp',
+      label: (t) => t('scratch.commands.newCsharp'),
+      group: (t) => t('scratch.group'),
+      icon: icon(Braces),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { newScratch } = await import('../store/scratch');
+        const workspace = activeWorkspace();
+        if (workspace) void newScratch(useWorkspace.getState().activeId, workspace.root, 'csharp');
+      },
+    },
+    {
+      id: 'scratch.newSql',
+      label: (t) => t('scratch.commands.newSql'),
+      group: (t) => t('scratch.group'),
+      icon: icon(Database),
+      enabled: () => !!activeWorkspace(),
+      run: async () => {
+        const { newScratch } = await import('../store/scratch');
+        const workspace = activeWorkspace();
+        if (workspace) void newScratch(useWorkspace.getState().activeId, workspace.root, 'sql');
+      },
+    },
+    {
+      id: 'scratch.show',
+      label: (t) => t('scratch.commands.show'),
+      group: (t) => t('scratch.group'),
+      icon: icon(Braces),
+      run: () => useLayout.getState().show('scratch'),
+    },
+    {
+      id: 'aspire.show',
+      label: (t) => t('aspire.commands.show'),
+      group: (t) => t('aspire.group'),
+      icon: icon(Boxes),
+      enabled: () =>
+        !!useWorkspace.getState().tabs.find((tab) => tab.id === useWorkspace.getState().activeId)
+          ?.workspace,
+      run: () => useLayout.getState().show('aspire'),
+    },
+    {
+      id: 'profiler.show',
+      label: (t) => t('profiler.command'),
+      group: (t) => t('profiler.group'),
+      icon: icon(Activity),
+      // The panel (lazy) loads its store and the process list: nothing of it at start-up.
+      run: () => useLayout.getState().show('profiler'),
+    },
+    {
+      id: 'profiler.run',
+      label: (t) => t('profiler.commandRun'),
+      group: (t) => t('profiler.group'),
+      icon: icon(Activity),
+      enabled: () => !!activeWorkspace()?.solution.nodes.length,
+      // The panel (lazy) takes the request (lib/profilerQueue.ts) and follows the process.
+      run: () => {
+        useLayout.getState().show('profiler');
+        requestProfiledRun(useWorkspace.getState().activeId);
+      },
+    },
+    {
+      id: 'assemblies.show',
+      label: (t) => t('assemblies.command'),
+      group: (t) => t('assemblies.group'),
+      icon: icon(Binary),
+      run: () => useLayout.getState().show('assemblies'),
+    },
+    {
+      id: 'assemblies.open',
+      label: (t) => t('assemblies.openCommand'),
+      group: (t) => t('assemblies.group'),
+      icon: icon(Binary),
+      run: async () => {
+        const picked = await backend.pickFiles(activeWorkspace()?.root ?? '', 'assembly');
+        if (!picked?.length) return;
+        useLayout.getState().show('assemblies');
+        queueAssemblies(picked);
+      },
     },
     {
       id: 'boards.manager',

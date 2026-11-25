@@ -1107,6 +1107,7 @@ test.describe('checkout', () => {
             manager: None,
             angular: None,
             coverage: None,
+            legacy: false,
             tests: Vec::new(),
         };
         let cache = DiscoveryCache::default();

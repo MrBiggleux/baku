@@ -15,6 +15,7 @@ describe('.NET of the main tabs', () => {
       'src/Contoso.Shop.Api/Contoso.Shop.Api.csproj',
       'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj',
       'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj',
+      'src/Contoso.Shop.AppHost/Contoso.Shop.AppHost.csproj',
       'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj',
     ]);
   });
@@ -33,7 +34,7 @@ describe('.NET of the main tabs', () => {
     const state = useDotnet.getState().tabs[tab.id];
     expect(state.running).toBe(false);
     expect(state.error).toBeNull();
-    expect(Object.keys(state.projects)).toHaveLength(4);
+    expect(Object.keys(state.projects)).toHaveLength(5);
     expect(state.projects['src/Contoso.Shop.Api/Contoso.Shop.Api.csproj'].targetFrameworks).toEqual(
       ['net9.0', 'net8.0'],
     );

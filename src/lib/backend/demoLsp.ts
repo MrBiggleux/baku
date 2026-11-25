@@ -11,6 +11,8 @@
 import type { LspEvent, LspTextChange, ToolStatus } from '../types';
 import { DEMO_FILES } from './demoData';
 import { demoContent } from './demoFs';
+import { NETFX_ROOT } from './demoNetfxData';
+import { demoInlayHints } from './demoInlayHints';
 import {
   tsCompletion,
   tsDeclarations,
@@ -618,6 +620,24 @@ function startServer(tabId: string, language: string): Promise<void> {
       }
       progress(100, true);
       state('ready');
+      // What Roslyn logs when a project loads without something (Baku shows it): a reference
+      // of the legacy WPF tool that is not on this machine.
+      emit({
+        kind: 'load-problems',
+        tabId,
+        language,
+        problems:
+          serverRoots.get(key) === NETFX_ROOT
+            ? [
+                {
+                  project: 'tools/Tailspin.Intranet.Admin/Tailspin.Intranet.Admin.csproj',
+                  error: false,
+                  message:
+                    'Could not resolve this reference. Could not locate the assembly "Tailspin.Interop.Printing". Check to make sure the assembly exists on disk.',
+                },
+              ]
+            : [],
+      });
     })();
     servers.set(key, started);
   }
@@ -795,6 +815,24 @@ export const demoLsp = {
         documentation: doc ? { kind: 'markdown', value: doc } : undefined,
       };
     }
+    // Code lenses as Roslyn resolves them: "N references" of a declaration of the workspace.
+    if (method === 'codeLens/resolve') {
+      const lens = params as { data?: { name: string; root: string } };
+      const name = lens.data?.name ?? '';
+      const sources = lens.data ? await sourcesOf(tabId, language, lens.data.root) : [];
+      const pattern = new RegExp(`\\b${name}\\b`, 'g');
+      const count = Math.max(
+        0,
+        sources.reduce((n, source) => n + (source.text.match(pattern)?.length ?? 0), 0) - 1,
+      );
+      return {
+        ...lens,
+        command: {
+          title: `${count} ${count === 1 ? 'reference' : 'references'}`,
+          command: 'roslyn.client.peekReferences',
+        },
+      };
+    }
     if (method === 'workspace/symbol') {
       const root = serverRoots.get(`${tabId}\n${language}`);
       const query = (params as { query?: string })?.query ?? '';
@@ -879,6 +917,25 @@ export const demoLsp = {
       }
       case 'textDocument/documentSymbol':
         return demoDocumentSymbols(doc.text);
+      case 'textDocument/codeLens': {
+        if (languageOf(language) !== 'csharp') return [];
+        // Types and members declared in the file (their name), resolved later.
+        const declaration =
+          /\b(?:class|record|interface|struct|enum)\s+(\w+)|\b(?:public|internal|private|protected)\s+(?:static\s+|async\s+|virtual\s+|override\s+)*[\w<>?,[\] ]+?\s+(\w+)\s*\(/g;
+        return [...doc.text.matchAll(declaration)].map((m) => {
+          const name = m[1] ?? m[2];
+          const index = m.index + m[0].lastIndexOf(name);
+          return { range: rangeOf(doc.text, index, name.length), data: { name, root: doc.root } };
+        });
+      }
+      case 'textDocument/inlayHint': {
+        // Types of `var` and names of literal arguments (demoInlayHints.ts).
+        const range = (params as { range?: { start: Position; end: Position } }).range;
+        const from = range ? offsetAt(doc.text, range.start) : 0;
+        const to = range ? offsetAt(doc.text, range.end) : doc.text.length;
+        const sources = (await sourcesOf(tabId, language, doc.root)).map((source) => source.text);
+        return demoInlayHints(doc.text, from, to, sources);
+      }
       case 'textDocument/semanticTokens/full':
       case 'textDocument/semanticTokens/full/delta':
         return { resultId: String(Date.now()), data: demoSemanticTokens(doc.text) };
@@ -921,6 +978,8 @@ export const demoLsp = {
       documentSymbolProvider: true,
       workspaceSymbolProvider: true,
       renameProvider: { prepareProvider: true },
+      inlayHintProvider: true,
+      codeLensProvider: { resolveProvider: true },
       semanticTokensProvider: {
         legend: { tokenTypes: TOKEN_TYPES, tokenModifiers: ['static', 'deprecated'] },
         full: { delta: true },

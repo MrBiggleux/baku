@@ -6,7 +6,13 @@ import { useEffect, useId, useMemo, useState, type FormEvent, type KeyboardEvent
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { baseName } from '../../lib/explorerTree';
-import { createProject, editSolution, expandFolder } from '../../lib/solutionActions';
+import { FRONTEND_TEMPLATES, isFrontendTemplate } from '../../lib/frontendTemplates';
+import {
+  createFrontendProject,
+  createProject,
+  editSolution,
+  expandFolder,
+} from '../../lib/solutionActions';
 import {
   allFolders,
   allProjects,
@@ -173,7 +179,8 @@ function NewProjectForm({
   useEffect(() => {
     let cancelled = false;
     backend.projectTemplates(workspace.path).then(
-      (list) => !cancelled && setTemplates(list),
+      // React with Vite beside the .NET templates (lib/frontendTemplates.ts).
+      (list) => !cancelled && setTemplates([...list, ...FRONTEND_TEMPLATES]),
       (error: unknown) => !cancelled && setFailure(error),
     );
     return () => {
@@ -211,7 +218,8 @@ function NewProjectForm({
     setTried(true);
     if (error || busy || !template) return;
     setBusy(true);
-    const ok = await createProject(dialog.tabId, {
+    const create = isFrontendTemplate(template.shortName) ? createFrontendProject : createProject;
+    const ok = await create(dialog.tabId, {
       template: template.shortName,
       name: name.trim(),
       directory: dir,

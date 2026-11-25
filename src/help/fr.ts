@@ -14,6 +14,19 @@ import { fr as languages } from './languages';
 import { fr as coverage } from './coverage';
 import { fr as ef } from './ef';
 import { fr as boards } from './boards';
+import { fr as migrate } from './migrate';
+import { fr as aspire } from './aspire';
+import { fr as scratch } from './scratch';
+import { fr as stack } from './stack';
+import { fr as devtools } from './devtools';
+import { fr as npm } from './npm';
+import { fr as styles } from './styles';
+import { fr as native } from './native';
+import { fr as t4 } from './t4';
+import { fr as profiler } from './profiler';
+import { fr as legacy } from './legacy';
+import { fr as preview } from './preview';
+import { fr as prerequisites } from './prerequisites';
 import { fr as whitespace } from './whitespace';
 import { fr as wf3 } from './wf3';
 
@@ -55,7 +68,8 @@ export const fr: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Cliquez sur **Ouvrir un dossier** pour travailler sur un dossier quelconque, ou sur **Ouvrir une solution ou un projet** pour choisir un fichier `.sln`, `.slnx` ou `.csproj`. Les deux boutons sont sur la page d’accueil et dans la barre de titre.',
+            'Cliquez sur **Ouvrir un dossier** pour travailler sur un dossier quelconque, ou sur **Ouvrir une solution ou un projet** pour choisir un fichier `.sln`, `.slnx` ou `.csproj`. Les deux boutons sont sur la page d’accueil, dans la barre de titre et dans l’explorateur d’un onglet vide. Un dossier convient à une application seulement front-end (Angular, React…) : aucune solution n’est évaluée.',
+            'Une solution déjà ouverte peut aussi l’être comme simple dossier : **Ouvrir le dossier seul (sans la solution)**, au menu de la solution dans l’explorateur ou dans la palette. À l’inverse, dans un dossier, **Ouvrir comme espace de travail** (menu d’un `.sln`, `.slnx` ou `.csproj`) ouvre cette solution ou ce projet.',
             'L’espace de travail s’ouvre dans son propre [onglet](#tabs) : son nom, son chemin et les raccourcis utiles s’affichent au centre.',
             'La **barre d’état**, en bas, rappelle le type d’espace (dossier, solution, projet), son nom, le nombre de projets et la configuration de build.',
           ],
@@ -202,7 +216,7 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Nouveau fichier…** : un nom et un modèle : classe, interface, record, énumération ou structure C# (espace de noms du projet et du dossier, à portée de fichier dès C# 10), vue Razor, fichier TypeScript, composant Angular autonome (son dossier avec `.ts`, `.html` et `.scss`), JSON, Markdown ou fichier vide. Il s’ouvre dans l’éditeur.',
+            '**Nouveau fichier…** : un nom et un modèle : classe, interface, record, énumération ou structure C# (espace de noms du projet et du dossier, à portée de fichier dès C# 10), vue Razor, fichier TypeScript, composant Angular autonome (son dossier avec `.ts`, `.html` et la feuille de style d’angular.json : CSS, SCSS, Sass ou Less, [Sass et Less](#styles)), JSON, Markdown ou fichier vide. Il s’ouvre dans l’éditeur.',
             '**Nouveau dossier**, puis tapez son nom.',
             '**Renommer** ({key:renameFile}) sur place : **Entrée** valide, **Échap** annule ; un nom refusé par un système ou déjà pris est signalé. Renommer un fichier C# ne renomme pas encore sa classe.',
             '**Supprimer** ({key:deleteFile}) met à la corbeille du système, après confirmation. Si elle n’est pas disponible, Baku propose une suppression définitive, avec un second avertissement.',
@@ -288,15 +302,18 @@ export const fr: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Application** : nom de l’assembly, espace de noms racine, type de sortie, objet de démarrage.',
-            '**Génération** : frameworks cibles (plusieurs : multi-ciblage), configurations, types référence nullables, usings implicites, version du langage, avertissements en erreur, symboles de compilation, optimisation.',
-            '**Paquet** : identifiant, version, auteurs, description, licence, dépôt, création du paquet à chaque génération.',
+            '**Application** : nom de l’assembly, espace de noms racine, type de sortie, objet de démarrage, icône, manifeste, WPF et Windows Forms ; informations de l’assembly (société, produit, copyright, versions de l’assembly, du fichier et informative, langue neutre).',
+            '**Génération** : frameworks cibles (plusieurs : multi-ciblage), configurations, types référence nullables, usings implicites, version du langage, plateformes, plateforme cible, préférer 32 bits, code unsafe, vérification des dépassements, symboles de compilation, optimisation, génération déterministe ; **Avertissements et erreurs** (niveau, avertissements en erreur ou supprimés) ; **Sortie et symboles** (dossiers, documentation XML, symboles de débogage) ; **Analyse du code** (analyseurs .NET, niveau, style de code à la génération).',
+            '**Paquet** : identifiant, version, titre, auteurs, description, notes de version, mots-clés, adresse du projet, icône, README, licence (expression ou fichier), dépôt, création du paquet et des symboles à chaque génération.',
+            '**Signature** : signer l’assembly avec une clé à nom fort (`.snk`), signature différée ou publique ; **Nouvelle clé…** crée une paire de clés RSA à côté du projet et la choisit.',
+            '**Débogage** (projets SDK) : les profils de lancement de `Properties/launchSettings.json`, ceux qu’Exécuter et Déboguer (F5) lancent depuis la barre d’outils. Ajouter un profil **Projet** (comme `dotnet run`) ou **Exécutable**, le dupliquer, le renommer ou le supprimer ; régler sa commande, ses arguments, son dossier de travail, ses adresses (`ASPNETCORE_URLS`), l’ouverture du navigateur et ses variables d’environnement. Le fichier est créé s’il manque ; ses autres clés sont gardées.',
+            '**Web** : pour ASP.NET Core, l’adresse et le port SSL d’IIS Express et son authentification (`iisSettings` de `launchSettings.json`) ; pour un projet ASP.NET classique (MVC 5, Web Forms), l’adresse IIS Express (`IISUrl`, celle que Baku sert au lancement), le serveur, le port SSL, IIS Express 64 bits et l’authentification, écrits dans le fichier projet comme Visual Studio le fait.',
             '**Références** : les projets référencés (ajouter un projet de la solution, retirer) et la liste des paquets NuGet avec leur version ; **Gérer** ouvre le [gestionnaire NuGet](#nuget).',
           ],
         },
         {
           type: 'p',
-          text: 'Chaque valeur vient de MSBuild (le SDK .NET installé) et dit d’où elle vient : **Fichier projet**, un fichier importé comme `Directory.Build.props` (cliquer sur l’étiquette l’ouvre), **Défaut du SDK** ou **Non défini**. Les symboles de compilation, l’optimisation et les avertissements se règlent pour **toutes** les configurations ou pour une seule (Debug, Release).',
+          text: 'Chaque valeur vient de MSBuild (le SDK .NET installé) et dit d’où elle vient : **Fichier projet**, un fichier importé comme `Directory.Build.props` (cliquer sur l’étiquette l’ouvre), **Défaut du SDK** ou **Non défini**. Les symboles de compilation, l’optimisation, la plateforme cible, le dossier de sortie et les avertissements se règlent pour **toutes** les configurations ou pour une seule (Debug, Release) ; un projet à plusieurs plateformes propose aussi chaque paire (`Release|x64`).',
         },
         {
           type: 'tip',
@@ -327,6 +344,19 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Les `.sln` et `.slnx` sont écrits par la bibliothèque de Visual Studio et du SDK .NET : les identifiants des projets et les configurations sont gardés. Une modification faite hors de Baku (projet ou solution) est prise en compte d’elle-même.',
+        },
+        { type: 'h', text: 'Gestionnaire de configurations' },
+        {
+          type: 'p',
+          text: 'Le sélecteur de configuration de la barre de titre (`Debug|Any CPU`, à gauche du projet de démarrage) se termine par **Gestionnaire de configurations…** (aussi dans la palette) : en haut, la configuration et la plateforme de solution actives, chacune avec **Nouveau**, **Renommer** et **Supprimer** ; en dessous, pour chaque projet, la configuration et la plateforme qu’il compile dans la configuration de solution active, et les cases **Générer** et **Déployer**. Chaque changement est écrit aussitôt dans le `.sln` ou le `.slnx`.',
+        },
+        {
+          type: 'list',
+          items: [
+            'Une nouvelle configuration (Staging…) ou plateforme (x64, x86, ARM64…) **copie les paramètres** d’une existante : le choix de chaque projet est repris.',
+            'Avec **Créer aussi dans les projets**, chaque projet la déclare (`<Configurations>`, `<Platforms>` d’un projet SDK) et reçoit une copie des groupes de propriétés de celle copiée (symboles, optimisation…) ; un projet classique reçoit ses groupes `Configuration|Plateforme`, avec `PlatformTarget` pour la plateforme.',
+            'Renommer ou supprimer ne touche que la solution : les configurations des projets restent dans leurs fichiers. La dernière configuration ou plateforme ne se supprime pas.',
+          ],
         },
       ],
     },
@@ -359,6 +389,15 @@ export const fr: HelpContent = {
             'Choisir la version, puis cocher les projets : la compatibilité avec leurs frameworks s’affiche.',
             'Installer, mettre à jour ou désinstaller : les projets sont modifiés, puis les paquets restaurés dans le panneau **Sortie**.',
           ],
+        },
+        { type: 'h', text: 'Dépendances et ordre de génération' },
+        {
+          type: 'p',
+          text: '**Dépendances et ordre de génération des projets…** (menu de la solution ou d’un projet dans l’explorateur, palette), comme dans Visual Studio : pour un projet, les projets générés avant lui. Ses références de projet sont cochées et fixes ; les autres cases sont des dépendances écrites dans la solution (`ProjectDependencies` d’un `.sln`, `BuildDependency` d’un `.slnx`), que MSBuild respecte. Une case qui créerait une dépendance circulaire est désactivée ; l’onglet **Ordre de génération** montre l’ordre qui en résulte.',
+        },
+        {
+          type: 'p',
+          text: 'Après **Générer** ou **Régénérer la solution**, démarrer un projet (Déboguer, Exécuter) ne le génère pas une nouvelle fois quand rien n’a changé. Un programme **.NET Framework** démarre sans débogueur (netcoredbg ne débogue que .NET) : sa sortie va dans le panneau Sortie, sans fenêtre de console.',
         },
         { type: 'h', text: 'Formats de projet' },
         {
@@ -431,7 +470,7 @@ export const fr: HelpContent = {
       summary:
         'Onglets de fichiers, aperçu, coloration, enregistrement, aller au fichier, revenir et avancer.',
       keywords:
-        'rechercher partout double maj shift aller à tout types actions texte récents éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco aller au fichier ouverture rapide symbole revenir avancer historique navigation',
+        'rechercher partout double maj shift aller à tout types actions texte récents éditeur fichier onglet aperçu épingler enregistrer modifié coloration monaco aller au fichier ouverture rapide symbole revenir avancer historique navigation historique local versions restaurer timeline',
       blocks: [
         {
           type: 'p',
@@ -443,7 +482,7 @@ export const fr: HelpContent = {
             '**Enregistrer** : {key:save} ; un point sur l’onglet signale un fichier modifié.',
             '**Fermer** l’onglet : {key:closeTab}, la croix ou un clic du milieu ; Baku demande confirmation pour un fichier modifié.',
             '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer, copier le chemin.',
-            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
+            'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, Sass, Less, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
             'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
           ],
         },
@@ -469,6 +508,11 @@ export const fr: HelpContent = {
             'Les éléments choisis récemment viennent en premier ; le champ vide, ils sont listés seuls.',
           ],
         },
+        { type: 'h', text: 'Historique local' },
+        {
+          type: 'p',
+          text: 'Baku garde une copie de chaque fichier à chaque enregistrement, en dehors de l’espace de travail (et, la première fois, la version d’avant). **Historique local…** dans le menu de l’onglet, ou la commande **Historique local du fichier** de la palette ({key:commandPalette}), liste les versions et compare celle choisie au texte actuel ; **Restaurer cette version** la remet dans l’éditeur, en une modification annulable. Les 100 dernières versions d’un fichier sont gardées, 30 jours au plus.',
+        },
       ],
     },
     intelligence: {
@@ -476,7 +520,7 @@ export const fr: HelpContent = {
       summary:
         'Complétion, infobulles, signatures, navigation, diagnostics et couleurs des serveurs de langage C#, TypeScript / JavaScript et Angular.',
       keywords:
-        'action actions code ampoule correction rapide refactorisation extraire introduire incorporer organiser imports mise en forme formater intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne ngserver template composant',
+        'action actions code ampoule correction rapide refactorisation extraire introduire incorporer organiser imports mise en forme formater intellisense complétion suggestion infobulle signature paramètres définition implémentation références renommer symboles diagnostic erreur avertissement roslyn typescript javascript angular node tsserver couleurs sémantiques readonly const serveur de langage lsp téléchargement hors ligne ngserver template composant indications en ligne inlay hints noms des paramètres types déduits',
       blocks: [
         {
           type: 'p',
@@ -493,6 +537,8 @@ export const fr: HelpContent = {
             '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
             '**Renommer** : {key:rename} sur un symbole (aussi dans le menu du clic droit), puis le nouveau nom : l’aperçu liste chaque modification, fichier par fichier, avant et après ; décochez un fichier pour le laisser tel quel. Les fichiers ouverts changent dans leur éditeur (y annuler défait le renommage), les autres sont écrits sur le disque.',
             'Les types, fonctions, méthodes, variables, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette ; les **déclarations** sont en gras et les symboles en **lecture seule** (`const`, `readonly`) ont leur propre couleur.',
+            '**Indications en ligne** : le nom du paramètre devant un argument qui ne le dit pas déjà (`quantity: 2`, `total: order.Sum()`) et le type d’un `var`, d’un paramètre de lambda ou d’un retour déduit (`: Order`), en discret dans le code. **Réglages › Éditeur** ({key:settings}) : toujours, seulement en maintenant {key:inlayHold}, ou jamais.',
+            '**Références au-dessus des membres** (C#, Rust) : le nombre de références de chaque type et méthode ; un clic les montre dans l’aperçu. Réglable dans **Réglages › Éditeur**, avec les commandes des tests.',
           ],
         },
         { type: 'h', text: 'Actions de code et mise en forme' },
@@ -928,7 +974,7 @@ export const fr: HelpContent = {
       summary:
         'Sous Windows, les solutions .NET Framework (anciens projets ou net4x) sont générées avec le MSBuild de Visual Studio ; sans lui, et sous macOS et Linux, elles sont compilées avec le SDK .NET seul, en vrais assemblys, avec leurs erreurs dans la liste d’erreurs.',
       keywords:
-        'net framework netfx ancien legacy net48 net472 vérification compilation compile check macos linux assemblys de référence packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
+        'net framework netfx ancien legacy net48 net472 vérification compilation compile check macos linux assemblys de référence packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild roslyn nunit mstest xunit tests web site wcf svc app_code mscorlib cs0103 using',
       blocks: [
         {
           type: 'p',
@@ -964,6 +1010,19 @@ export const fr: HelpContent = {
             'Ignorés, avec une note dans la liste d’erreurs : les projets de base de données SQL Server (SSDT, `.sqlproj`) et les projets C++, qui demandent Visual Studio.',
             'WPF et Windows Forms demandent le SDK .NET de Microsoft : celui de certaines distributions Linux (recompilé depuis les sources) n’a pas la prise en charge du bureau Windows, et ces projets sont ignorés avec un avertissement qui le dit. Sous macOS, c’est toujours le SDK de Microsoft (installateur, `dotnet-install`, Homebrew).',
             'Les projets Windows Workflow Foundation 3 sont compilés, mais pas leurs workflows XOML (note `BAKU007`) : voir [Windows Workflow Foundation 3](#wf3).',
+          ],
+        },
+        { type: 'h', text: 'Analyse à la saisie, tests et sites web' },
+        {
+          type: 'list',
+          items: [
+            'Le **serveur C#** (Roslyn) reçoit les mêmes assemblys de référence que la vérification de compilation (et, sans Visual Studio, ses cibles vides) : les erreurs (`CS0103` d’un nom inconnu…) et les `using` inutiles sont justes pendant la saisie, même pour un .NET Framework 4.6 que Visual Studio 2022 n’installe plus. Les téléchargements se font au démarrage du serveur, une seule fois.',
+            'Un projet que le serveur charge mal (une référence introuvable, un import qui échoue) s’affiche dans la barre d’état (**C# · 1 projet mal chargé**) ; un clic en donne le détail.',
+            'Les **projets de tests** des anciens formats (`packages.config`, `<Reference Include="nunit.framework">`, MSTest de Visual Studio, type de projet de test) apparaissent dans le panneau Tests. Sous Windows, `dotnet test` exécute leur assembly compilée, avec l’adaptateur du dossier `packages` ; sans débogueur ni couverture.',
+            'Les **sites web** de Visual Studio (Web Site, services WCF `.svc` sans fichier projet) s’affichent comme leur dossier dans la solution : `Web.config`, `.svc`, `App_Code`. Choisis comme projet de démarrage, ils sont servis par **IIS Express** (Windows) sur le port `VWDPort` que la solution leur donne, sans génération (ASP.NET les compile au premier appel).',
+            '**Réglages › Prérequis › .NET Framework de cet espace de travail** fait le point : projets et versions, MSBuild de Visual Studio, assemblys de référence (Developer Pack installé ou téléchargées par Baku), paquets `packages.config` présents dans `packages/`, transformation T4. **Restaurer** (ou la commande **Restaurer les paquets .NET Framework**) télécharge ce qui manque dans le panneau Sortie, puis le serveur C# recharge les projets.',
+            'Au démarrage du serveur C#, ce qui manque est téléchargé une fois ; la barre d’état l’indique (**C# · Restoring the .NET Framework packages**).',
+            'Un projet au format SDK (`Sdk="Microsoft.NET.Sdk"`, net48 compris) généré par le MSBuild de Visual Studio reçoit le SDK .NET que Baku utilise, pas le premier `dotnet` du PATH (souvent la version x86 sans SDK) ; Baku choisit une installation de Visual Studio qui a le résolveur de SDK .NET. L’erreur `MSB4236` (« The SDK ’Microsoft.NET.Sdk’ specified could not be found ») est expliquée dans la liste d’erreurs.',
           ],
         },
         { type: 'h', text: 'Choisir' },
@@ -1011,6 +1070,9 @@ export const fr: HelpContent = {
             '**Générer** (marteau à côté du projet de démarrage) : génère le projet de démarrage ; sa flèche génère, regénère ou nettoie le projet ou toute la solution ({key:build}).',
             '**Exécuter sans débogage** ({key:runWithoutDebugging}, ou ▷) : génère, puis démarre ce que {key:debugStart} déboguerait, sans le débogueur : le projet de démarrage avec son profil de lancement (URL, variables, `launchBrowser`), ou chaque membre d’une configuration composée (une configuration de navigateur ouvre sa page dans votre navigateur). Chaque programme a son canal dans le panneau Sortie ; le bouton ■ à côté les arrête tous, avec tous les processus qu’ils ont lancés.',
             '**Framework cible** : quand le projet de démarrage en cible plusieurs (`<TargetFrameworks>net9.0;net8.0</TargetFrameworks>`), une liste à côté du profil choisit celui qui est généré (`dotnet build -f`), exécuté et débogué.',
+            '**Façons de démarrer** (flèche à côté de ▶) : démarrer le débogage, démarrer le débogage avec le profiler (le panneau Profiler suit le programme dès que le débogueur connaît son processus), exécuter sans débogage, ou exécuter sans débogage avec le profiler. Pendant le débogage, le bouton du profiler de la barre d’outils suit la session en cours.',
+            '**Projet à jour** : comme la vérification rapide de Visual Studio, un démarrage ne lance pas dotnet build quand aucun fichier du projet, des projets qu’il référence ou de leurs imports (Directory.Build.props, global.json, NuGet.config…) n’a changé depuis sa dernière génération réussie ; le canal de génération le dit. Les boutons Générer génèrent toujours. Réglage : Paramètres › Génération.',
+            '**Programme déjà lancé** : une génération pendant qu’un programme de l’onglet tourne échouerait sur ses fichiers verrouillés ; Baku propose de l’arrêter d’abord. Profiler un programme déjà lancé (débogué ou non) suit son processus sans le relancer.',
           ],
         },
         { type: 'h', text: 'Node.js, le navigateur et les sessions composées' },
@@ -1173,11 +1235,24 @@ export const fr: HelpContent = {
     ef,
     wf3,
     boards,
+    native,
+    t4,
+    profiler,
+    aspire,
+    scratch,
+    stack,
+    devtools,
+    npm,
+    styles,
+    legacy,
+    preview,
+    prerequisites,
     integrations,
     git,
     groups,
     patterns,
     whitespace,
+    migrate,
     notifications,
     outline,
     decompiled,
@@ -1398,6 +1473,10 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: 'Après une mise à jour, Baku affiche ces notes une fois au démarrage ; **Fermer et ne plus montrer** l’en dispense pour les versions suivantes. Elles restent consultables ici.',
+        },
+        {
+          type: 'p',
+          text: '**Licences et composants** (Réglages › À propos) : les composants que Baku embarque, télécharge ou utilise sur la machine, et les bibliothèques npm et crates Rust dont il est construit, chacun avec sa licence, filtrables par licence.',
         },
         {
           type: 'p',

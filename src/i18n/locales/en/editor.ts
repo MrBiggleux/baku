@@ -91,6 +91,13 @@ export const editor: Messages['editor'] = {
     restartingTip: 'The language server stopped: it is restarting.',
     failed: '{language} · unavailable',
     failedTip: '{language} language server unavailable; click to try again.',
+    loadProblems: {
+      one: '{language} · {count} project not fully loaded',
+      other: '{language} · {count} projects not fully loaded',
+    },
+    loadProblemsTip:
+      'These projects are only partly loaded: checks as you type miss references there. Click for details.',
+    loadProblemsTitle: 'Projects not fully loaded by {server}',
     restart: 'Restart the language server',
     importBundle: 'Import language servers (offline bundle)…',
     imported: 'Language servers imported: {names}.',
@@ -137,6 +144,35 @@ export const editor: Messages['editor'] = {
     failed: '“{title}” could not be applied',
   },
   /** Hidden symbols and indentation (issue #63). */
+  reactSnippets: {
+    rfc: 'React function component',
+    us: 'useState: state',
+    ue: 'useEffect: effect and cleanup',
+    um: 'useMemo: memoised value',
+    ucb: 'useCallback: stable function',
+    ur: 'useRef: reference',
+    uctx: 'useContext: context',
+  },
+  transform: {
+    command: 'Preview the configuration transformation',
+    title: 'Transformation: {file}',
+    after: 'After {file}',
+  },
+  history: {
+    command: 'Local history of the file',
+    menu: 'Local history…',
+    title: 'Local history: {file}',
+    versions: 'Versions',
+    empty: 'No version yet: Baku keeps one each time the file is saved.',
+    same: 'This version is the same as the current text.',
+    left: 'Chosen version',
+    right: 'Current text',
+    restore: 'Restore this version',
+    restored: 'Version restored in the editor',
+    restoredHint: 'Undo reverts it; save to write it to the disk.',
+    restoreFailed: 'Cannot restore this version',
+    labels: { save: 'Saved', original: 'Before Baku', restore: 'Restored' },
+  },
   whitespace: {
     toggle: 'Show whitespace',
     toggleInvisible: 'Show invisible characters',
@@ -184,6 +220,11 @@ export const editor: Messages['editor'] = {
     fromConfig: '.editorconfig: saved as {encoding}',
     failed: 'Could not save with this encoding',
   },
+  /** Code lenses of the language servers above types and members (editor/lsp.ts). */
+  codeLens: {
+    references: { one: '{count} reference', other: '{count} references' },
+    implementations: { one: '{count} implementation', other: '{count} implementations' },
+  },
   settings: {
     desc: 'The .editorconfig files of the project win over these settings, then come those of the language, then the general ones.',
     symbols: 'Hidden symbols',
@@ -199,6 +240,13 @@ export const editor: Messages['editor'] = {
     rulersDesc: 'Columns separated by commas, for example 80, 120.',
     rulersPlaceholder: 'None',
     rulersInvalid: 'Columns from 1 to 500, separated by commas.',
+    inlayHints: 'Inlay hints',
+    inlayHintsDesc:
+      'Parameter names and inferred types, shown in the code by the language server (C#, TypeScript). “While holding {keys}”: visible only as long as those keys are held.',
+    codeLens: 'References above members',
+    codeLensDesc:
+      'Above types and methods: the number of references (a click shows them) and the tests to run.',
+    inlayHintModes: { on: 'Always', pressed: 'While holding {keys}', off: 'Never' },
     indentation: 'Indentation',
     insertSpaces: 'Indent with',
     insertSpacesDesc: 'The Tab key inserts spaces or a tab.',

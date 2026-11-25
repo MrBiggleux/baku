@@ -30,6 +30,12 @@ export interface DiffView {
   update(original: string, modified: string, path: string): void;
   /** Goes to a line of the modified side (1-based). */
   reveal(line: number): void;
+  /** The texts shown (edited, with `editable`). */
+  texts(): { original: string; modified: string };
+  /** Number of changed blocks once computed (`null` while computing). */
+  changes(): number | null;
+  /** Called when the diff is computed again (after an edit). */
+  onUpdate(listener: () => void): void;
   dispose(): void;
 }
 
@@ -38,6 +44,8 @@ export interface AiEditorPort {
   selection(tabId: string): EditorSelection | null;
   /** Text of an open document (unsaved edits included); `undefined` when not open. */
   documentText(tabId: string, path: string): string | undefined;
+  /** Calls `listener` at each change of an open document; returns the function that stops. */
+  onDocumentChange(tabId: string, path: string, listener: () => void): () => void;
   /** Language-server diagnostics of a tab's documents (one file, or all). */
   markers(tabId: string, path?: string): EditorMarker[];
   /**
@@ -65,7 +73,7 @@ export interface AiEditorPort {
   createDiff(
     container: HTMLElement,
     texts: { original: string; modified: string; path: string },
-    options: { fontSize: number; inline: boolean },
+    options: { fontSize: number; inline: boolean; ignoreWhitespace?: boolean; editable?: boolean },
   ): DiffView;
   /** Rebuilds Monaco's theme from the palette (the editor area may not be shown yet). */
   applyTheme(kind: 'dark' | 'light', highContrast: boolean): void;

@@ -74,6 +74,7 @@ export const ui = {
       updateFailed: 'La mise à jour a échoué',
     },
     actions: {
+      explain: 'Expliquer avec l’IA',
       output: 'Afficher la sortie',
       errors: 'Afficher la liste d’erreurs',
       tests: 'Afficher les tests',

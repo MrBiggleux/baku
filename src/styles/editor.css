@@ -227,6 +227,14 @@
   margin-right: 4px;
   vertical-align: -2px;
 }
+/* Sources of generated symbols (ADR 0015): the debugger stops in them. */
+.decompiled-debuggable {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 10px;
+  color: var(--ok);
+}
 .editor-disk-notice {
   display: flex;
   align-items: center;
@@ -359,4 +367,19 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Package versions (editor/packages.ts): the update, vulnerability or deprecation at the end
+   of a reference's line. */
+.monaco-editor .pkg-hint {
+  color: var(--info);
+  font-style: italic;
+  opacity: 0.85;
+}
+.monaco-editor .pkg-hint-vulnerable {
+  color: var(--warn);
+  opacity: 1;
+}
+.monaco-editor .pkg-hint-deprecated {
+  color: var(--text-faint);
 }

@@ -59,13 +59,26 @@ fn remotes(config: &str) -> Vec<Remote> {
         if key.trim() == "url" && !out.iter().any(|r| r.name == *name) {
             out.push(Remote {
                 name: name.clone(),
-                url: value.trim().to_owned(),
+                url: without_credentials(value.trim()),
             });
         }
     }
     // `origin` first: the repository of the panel.
     out.sort_by_key(|r| r.name != "origin");
     out
+}
+
+/// `https://user:token@host/…` → `https://host/…`: a token kept in a remote URL never reaches
+/// the UI or the plugins (security audit 2026-11-07); `git@host:…` (SSH) is left as it is.
+fn without_credentials(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let authority_end = rest.find('/').unwrap_or(rest.len());
+    match rest[..authority_end].rsplit_once('@') {
+        Some((_, host)) => format!("{scheme}://{host}{}", &rest[authority_end..]),
+        None => url.to_owned(),
+    }
 }
 
 /// Branch, remotes and place of a workspace in its repository; empty outside a repository.
@@ -105,6 +118,22 @@ pub async fn git_repo_info(root: String) -> Result<RepoInfo, baku_core::Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remote_urls_lose_their_credentials() {
+        assert_eq!(
+            without_credentials("https://bot:ghp_x@github.com/o/r.git"),
+            "https://github.com/o/r.git"
+        );
+        assert_eq!(
+            without_credentials("git@github.com:o/r.git"),
+            "git@github.com:o/r.git"
+        );
+        assert_eq!(
+            without_credentials("https://github.com/o/r"),
+            "https://github.com/o/r"
+        );
+    }
 
     #[test]
     fn reads_branch_remotes_and_prefix() {

@@ -147,6 +147,10 @@ pub async fn tests_list(
     blocking(move || {
         let root = Path::new(&root);
         let file = root.join(&project.path);
+        // `dotnet test --list-tests` needs an SDK-style project: the sources say it all here.
+        if project.legacy {
+            return Ok(Vec::new());
+        }
         let Some(stamp) = listing::build_stamp(&file) else {
             return Ok(Vec::new());
         };
@@ -172,12 +176,23 @@ pub async fn tests_list(
 pub async fn tests_command(
     app: tauri::AppHandle,
     root: String,
-    request: command::RunRequest,
+    mut request: command::RunRequest,
     tab_id: Option<String>,
 ) -> Result<TestCommand, Error> {
     blocking(move || {
         let dotnet = dotnet(&app);
         let root = Path::new(&root);
+        // A legacy .NET Framework project runs from its assembly, built by Visual Studio's
+        // MSBuild (its own bin folder) or by the compile check (Baku's cache).
+        if request.project.legacy {
+            let cache = crate::process::netfx_cache(&app).ok();
+            request.assembly = command::netfx_assembly(
+                root,
+                &request.project,
+                request.configuration.as_deref(),
+                cache.as_deref(),
+            );
+        }
         let spec_of = |results_dir: &Path| {
             if !request.coverage {
                 return command::run_spec(dotnet.as_deref(), root, &request, results_dir);

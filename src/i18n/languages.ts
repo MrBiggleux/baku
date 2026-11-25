@@ -3,15 +3,29 @@
 import { FR, GB, RS } from 'country-flag-icons/react/3x2';
 import { systemLanguage as pickSystemLanguage, type LanguageInfo } from './engine';
 import type { Messages } from './index';
-import { en } from './locales/en';
 import { fr } from './locales/fr';
-import { sr } from './locales/sr';
 
-/** Languages of the UI (the same as the whole Bestiaire suite). French is the reference. */
+/**
+ * Languages of the UI (the same as the whole Bestiaire suite). French is the reference, always
+ * there; the others are loaded on first use (`loadLanguage`, before the first render): about
+ * 290 KB of texts each that start-up does not parse for nothing.
+ */
 export const LANGUAGES = [
   { code: 'fr', name: 'Français', locale: 'fr-FR', flag: FR, messages: fr },
-  { code: 'en', name: 'English', locale: 'en-GB', flag: GB, messages: en },
-  { code: 'sr', name: 'Srpski', locale: 'sr-Latn-RS', flag: RS, messages: sr },
+  {
+    code: 'en',
+    name: 'English',
+    locale: 'en-GB',
+    flag: GB,
+    load: () => import('./locales/en').then((m) => m.en),
+  },
+  {
+    code: 'sr',
+    name: 'Srpski',
+    locale: 'sr-Latn-RS',
+    flag: RS,
+    load: () => import('./locales/sr').then((m) => m.sr),
+  },
 ] as const satisfies readonly LanguageInfo<Messages>[];
 
 export type Language = (typeof LANGUAGES)[number]['code'];

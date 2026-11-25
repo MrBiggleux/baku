@@ -38,6 +38,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { t } from '../i18n';
 import { askConfirm } from '../lib/confirm';
+import { decompiledLocation } from '../lib/decompiled';
+import { decompileAccepted } from '../lib/decompileNotice';
 import { backend } from '../lib/backend';
 import {
   byFile,
@@ -61,6 +63,7 @@ import {
   buildConfiguration,
   folderOf,
   frameworkOf,
+  isNetFramework,
   launchConfig,
   onWindows,
   profileOf,
@@ -92,8 +95,9 @@ import type {
   Workspace,
 } from '../lib/types';
 import { breakpointsOf, useBreakpoints } from './breakpoints';
-import { configurationOf, useBuild } from './build';
+import { configurationOf, upToDate, useBuild } from './build';
 import { useDotnet } from './dotnet';
+import { useLanguages } from './languages';
 import { useLaunchConfigs } from './launchConfigs';
 import { useLayout } from './layout';
 import { useOutput } from './output';
@@ -140,6 +144,8 @@ export interface DebugSession {
   frameId: number | null;
   /** Incremented when the program stops or runs again: values read before are outdated. */
   generation: number;
+  /** Process id of the program (the adapter's `process` event); `null` until it is known. */
+  pid: number | null;
   /** Compound configuration the session belongs to (its name). */
   group: string | null;
   /** Stopping or ending one session of the group stops the others. */
@@ -290,10 +296,18 @@ function dap<T>(sessionId: string, command: string, args: unknown = {}): Promise
   return backend.debugRequest(sessionId, command, args, nextRequest++) as Promise<T>;
 }
 
-/** Location of a frame in the workspace of a tab (`null`: outside, or no source). */
+/** A .NET frame without source the assembly explorer can decompile (ADR 0015). */
+export const canDecompile = (session: DebugSession, frame: DapStackFrame) =>
+  session.type === 'dotnet' && !frame.source?.path && frame.moduleId !== undefined;
+
+/**
+ * Location of a frame in the workspace of a tab (`null`: outside, or no source); a source of
+ * generated symbols (ADR 0015) is a read-only `decompiled:` document.
+ */
 export function frameLocation(workspace: Workspace | null | undefined, frame: DapStackFrame) {
   const path = frame.source?.path;
   if (!workspace || !path) return null;
+  if (frame.source?.origin === 'decompiled') return decompiledLocation(path);
   return toWorkspacePath(workspace.root, workspace.root, path, workspace.attached);
 }
 
@@ -381,7 +395,50 @@ function publishRuntime() {
  * Waits for the end of the build of a project of a tab (`framework`: of a multi-targeted one);
  * its result (`null`: it did not run).
  */
-export function buildAndWait(
+export async function buildAndWait(
+  tabId: string,
+  project: string,
+  framework?: string | null,
+): Promise<'succeeded' | 'failed' | null> {
+  // Nothing changed since the last successful build: no `dotnet build` at all.
+  if (await upToDate(tabId, project, framework)) return 'succeeded';
+  if (!(await freeOutputs(tabId))) return null;
+  return runBuild(tabId, project, framework);
+}
+
+/** Longest wait for the programs stopped before a build to end. */
+const STOP_WAIT_MS = 15_000;
+
+/**
+ * The programs of a tab that run (debugged or run without debugging) lock their files: a build
+ * would fail on them. As Visual Studio does, the user is asked to stop them first; false when
+ * they keep running (the start is given up).
+ */
+async function freeOutputs(tabId: string): Promise<boolean> {
+  const { useRun } = await import('./run');
+  const sessions = () =>
+    (useDebug.getState().tabs[tabId]?.sessions ?? []).filter(
+      (s) => !s.parentId && !s.attach && s.type === 'dotnet' && s.status !== 'building',
+    );
+  const runs = () => (useRun.getState().tabs[tabId] ?? []).filter((r) => r.status === 'running');
+  if (!sessions().length && !runs().length) return true;
+  const names = [...sessions().map((s) => s.target || s.name), ...runs().map((r) => r.name)];
+  const stop = await askConfirm({
+    title: t('debug.locked.title'),
+    message: t('debug.locked.message', { names: [...new Set(names)].join(', ') }),
+    confirmLabel: t('debug.locked.stop'),
+  });
+  if (!stop) return false;
+  for (const session of sessions()) useDebug.getState().stopSession(tabId, session.id);
+  if (runs().length) useRun.getState().stop(tabId);
+  const deadline = Date.now() + STOP_WAIT_MS;
+  while ((sessions().length || runs().length) && Date.now() < deadline)
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  return true;
+}
+
+/** Runs the build of a project and waits for its end. */
+function runBuild(
   tabId: string,
   project: string,
   framework?: string | null,
@@ -608,12 +665,36 @@ export const useDebug = create<DebugState>()(
         return Promise.all(pending).then(() => {});
       }
 
-      /** Shows the selected frame of the focused session in the editor (when it is in the workspace). */
-      function reveal(tabId: string) {
+      /**
+       * Shows the selected frame of the focused session in the editor: in the workspace, or a
+       * .NET frame without source decompiled (ADR 0015) when the user chose it (`asked`), or at
+       * a stop once decompiling was accepted (no notice popping up at a pause).
+       */
+      function reveal(tabId: string, asked = false) {
         const session = focused(tabId);
         const frame = session?.frames.find((f) => f.id === session.frameId);
         const location = frame && frameLocation(tabOf(tabId)?.workspace, frame);
         if (frame && location) openLocation(tabId, location, frame.line, Math.max(1, frame.column));
+        else if (session && frame && canDecompile(session, frame))
+          if (asked || useLanguages.getState().decompileNoticeAccepted)
+            void revealDecompiled(tabId, session, frame);
+      }
+
+      /** The frame's method decompiled from its module (netcoredbg's `module` events). */
+      async function revealDecompiled(tabId: string, session: DebugSession, frame: DapStackFrame) {
+        if (!(await decompileAccepted('debug.stack.notice'))) return;
+        const generation = session.generation;
+        try {
+          const path = await backend.debugModulePath(session.id, String(frame.moduleId));
+          if (!path) throw { code: 'not-found', subject: frame.name };
+          const document = await backend.assemblyFrame(path, frame.name);
+          // Still the frame shown (another stop or frame chosen meanwhile: nothing opens).
+          const now = sessionIn(tabId, session.id);
+          if (now?.generation !== generation || now.frameId !== frame.id) return;
+          openLocation(tabId, decompiledLocation(document.path), document.line ?? 1, 1);
+        } catch (error) {
+          notify.error(t('debug.stack.decompileFailed'), error);
+        }
       }
 
       async function loadFrames(tabId: string, sessionId: string, threadId: number) {
@@ -807,6 +888,9 @@ export const useDebug = create<DebugState>()(
                   : { threads: [...s.threads, { id: event.threadId, name: `#${event.threadId}` }] },
             );
             break;
+          case 'process':
+            patch(tabId, session.id, () => ({ pid: event.pid }));
+            break;
           case 'ended':
             onEnded(tabId, event);
             break;
@@ -878,6 +962,7 @@ export const useDebug = create<DebugState>()(
         stopAll: boolean;
         launch: LaunchKey | null;
         status?: DebugStatus;
+        pid?: number | null;
       }): DebugSession => ({
         parentId: null,
         status: 'building',
@@ -890,6 +975,7 @@ export const useDebug = create<DebugState>()(
         frames: [],
         frameId: null,
         generation: 0,
+        pid: null,
         ...fields,
       });
 
@@ -952,6 +1038,15 @@ export const useDebug = create<DebugState>()(
         const blocker = startupBlocker(project, onWindows());
         if (blocker) {
           notify.info(t('debug.blocked', { name: project.name }), t(`debug.blockers.${blocker}`));
+          return;
+        }
+        // A .NET Framework program: netcoredbg would start it in a console of its own and
+        // fail (it debugs the CoreCLR only). It runs without debugger, its output in Baku.
+        const startEvaluation = useDotnet.getState().tabs[tabId]?.projects[project.path];
+        if (isNetFramework(startEvaluation, frameworkOf(startEvaluation, choice.framework))) {
+          notify.info(t('debug.netfx.title', { name: project.name }), t('debug.netfx.detail'));
+          const { useRun } = await import('./run');
+          await useRun.getState().run(tabId);
           return;
         }
         const id = newId(tabId);
@@ -1192,6 +1287,7 @@ export const useDebug = create<DebugState>()(
                 name: process.name,
                 target: `${process.name} (${process.pid})`,
                 attach: true,
+                pid: process.pid,
                 group: null,
                 stopAll: false,
                 launch: null,
@@ -1332,7 +1428,7 @@ export const useDebug = create<DebugState>()(
             focus: target.id,
             sessions: t.sessions.map((s) => (s.id === target.id ? { ...s, frameId } : s)),
           }));
-          if (show) reveal(tabId);
+          if (show) reveal(tabId, true);
         },
 
         async evaluate(tabId, expression, context) {

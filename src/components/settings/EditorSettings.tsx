@@ -17,7 +17,8 @@ import {
   type IndentSettings,
   type WhitespaceMode,
 } from '../../lib/textRules';
-import { useSettings } from '../../store/settings';
+import { INLAY_HINTS, useSettings, type InlayHints } from '../../store/settings';
+import { isMac } from '../../lib/shortcuts';
 import { Select, type SelectOption } from '../Select';
 import { MinimapSettings } from './MinimapSettings';
 import { Segmented, Setting, Switch } from '../ui';
@@ -153,6 +154,10 @@ export function EditorSettings() {
   const whitespace = useSettings((s) => s.whitespace);
   const invisibleCharacters = useSettings((s) => s.invisibleCharacters);
   const indentGuides = useSettings((s) => s.indentGuides);
+  const inlayHints = useSettings((s) => s.inlayHints);
+  const codeLens = useSettings((s) => s.codeLens);
+  // Monaco's own keys to show the hints while held: Ctrl+Alt, ⌃⌥ on macOS.
+  const inlayKeys = isMac ? '⌃⌥' : `${t('ui.keys.ctrl')}+${t('ui.keys.alt')}`;
   const indentation = useSettings((s) => s.indentation);
   const overrides = useSettings((s) => s.indentOverrides);
   const formatOnSave = useSettings((s) => s.formatOnSave);
@@ -213,6 +218,27 @@ export function EditorSettings() {
       </Setting>
       <Setting title={t('editor.settings.rulers')} desc={t('editor.settings.rulersDesc')}>
         <RulersInput />
+      </Setting>
+      <Setting
+        title={t('editor.settings.inlayHints')}
+        desc={t('editor.settings.inlayHintsDesc', { keys: inlayKeys })}
+      >
+        <Segmented<InlayHints>
+          aria-label={t('editor.settings.inlayHints')}
+          value={inlayHints}
+          options={INLAY_HINTS.map((value) => ({
+            value,
+            label: t(`editor.settings.inlayHintModes.${value}`, { keys: inlayKeys }),
+          }))}
+          onChange={(value) => useSettings.getState().set({ inlayHints: value })}
+        />
+      </Setting>
+      <Setting title={t('editor.settings.codeLens')} desc={t('editor.settings.codeLensDesc')}>
+        <Switch
+          label={t('editor.settings.codeLens')}
+          on={codeLens}
+          onChange={(on) => useSettings.getState().set({ codeLens: on })}
+        />
       </Setting>
       <MinimapSettings />
 

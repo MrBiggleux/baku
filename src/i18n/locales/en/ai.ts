@@ -175,6 +175,39 @@ export const ai: Messages['ai'] = {
       tip: 'Writes a commit message from git diff, to paste in Gitsune',
       command: 'AI: write the commit message',
     },
+    stack: {
+      label: 'Explain an exception',
+      short: 'Exception',
+      tip: 'Explains a pasted stack trace: the cause in your code and the fix',
+      command: 'AI: explain a stack trace',
+    },
+    profile: {
+      label: 'Analyse a profile',
+      short: 'Profile',
+      tip: 'Analyses the CPU profile or the memory comparison of the profiler: the code responsible and the fix',
+      command: 'AI: analyse a performance profile',
+    },
+    output: {
+      label: 'Explain the output',
+      short: 'Output',
+      tip: 'Explains the channel shown in the Output panel: why a run failed and how to fix it',
+      command: 'AI: explain the output',
+    },
+  },
+  profile: {
+    shownCpu: 'Why does {process} use so much CPU?',
+    shownMemory: 'Why does the memory of {process} grow?',
+    shownRequest: 'What can be improved in {process}?',
+  },
+  stack: {
+    shown: 'Why this exception? {error}',
+  },
+  output: {
+    button: 'Explain',
+    buttonFailed: 'Explain the failure',
+    tip: 'Asks the assistant to explain this output: the unique errors, grouped warnings, failing tests and last lines are sent',
+    shown: 'Explain the output of “{channel}”',
+    shownFailed: 'Why did “{channel}” fail?',
   },
   context: {
     title: 'Context sent with the message',

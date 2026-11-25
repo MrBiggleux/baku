@@ -145,6 +145,7 @@ fn request(
         no_build: false,
         debug,
         coverage: false,
+        assembly: None,
     }
 }
 

@@ -178,6 +178,39 @@ export const ai: Messages['ai'] = {
       tip: 'Piše poruku komita iz git diff, za lepljenje u Gitsune',
       command: 'AI: napiši poruku komita',
     },
+    stack: {
+      label: 'Objasni izuzetak',
+      short: 'Izuzetak',
+      tip: 'Objašnjava nalepljeni stek poziva: uzrok u vašem kodu i ispravku',
+      command: 'AI: objasni stek poziva',
+    },
+    profile: {
+      label: 'Analiziraj profil',
+      short: 'Profil',
+      tip: 'Analizira CPU profil ili poređenje memorije iz profilera: odgovorni kod i ispravku',
+      command: 'AI: analiziraj profil performansi',
+    },
+    output: {
+      label: 'Objasni izlaz',
+      short: 'Izlaz',
+      tip: 'Objašnjava kanal prikazan u panelu Izlaz: zašto pokretanje nije uspelo i kako to ispraviti',
+      command: 'AI: objasni izlaz',
+    },
+  },
+  profile: {
+    shownCpu: 'Zašto {process} troši toliko procesora?',
+    shownMemory: 'Zašto memorija procesa {process} raste?',
+    shownRequest: 'Šta se može poboljšati u {process}?',
+  },
+  stack: {
+    shown: 'Zašto ovaj izuzetak? {error}',
+  },
+  output: {
+    button: 'Objasni',
+    buttonFailed: 'Objasni neuspeh',
+    tip: 'Traži od asistenta da objasni ovaj izlaz: šalju se jedinstvene greške, grupisana upozorenja, neuspeli testovi i poslednji redovi',
+    shown: 'Objasni izlaz „{channel}”',
+    shownFailed: 'Zašto „{channel}” nije uspelo?',
   },
   context: {
     title: 'Kontekst poslat sa porukom',

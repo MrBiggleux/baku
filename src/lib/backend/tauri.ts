@@ -15,9 +15,18 @@ import type { Wf3Conversion } from '../wf3/conversion';
 import type { Wf3HostsResult } from '../wf3/host';
 import type { Wf3ReadResult } from '../wf3/types';
 import type {
+  NpmAdvisory,
+  NpmSearchHit,
+  NpmSources,
+  NpmVersionDetails,
+  NpmVersions,
+  PrerequisiteProbe,
+  ScratchEvent,
+  ScratchInfo,
   AppInfo,
   FileReplacements,
   ReplaceApplied,
+  BuildStamp,
   CompileCheck,
   CustomTask,
   DapBreakpoint,
@@ -50,6 +59,23 @@ import type {
   DotnetProcessInfo,
   CompanionSession,
   LspEvent,
+  NativeProjects,
+  DiagProcess,
+  DiagUnsupported,
+  SolutionConfigurations,
+  SolutionProjectInfo,
+  RequestsRead,
+  CounterRead,
+  CpuStatus,
+  CpuProfile,
+  HeapSnapshot,
+  GpuSample,
+  AssemblyInfo,
+  AssemblySymbols,
+  DecompiledFile,
+  AssemblyMember,
+  FrameDocument,
+  AssemblySearchHit,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -65,8 +91,15 @@ import type {
   BranchChanges,
   TestsEvent,
   TextFile,
+  FileHashes,
+  RegexCheckResult,
+  ImportSource,
+  HistoryEntry,
+  LaunchPath,
   ToolStatus,
   UpdateInfo,
+  VisualStudioT4,
+  NetfxDiagnosis,
   Workspace,
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
@@ -145,6 +178,41 @@ export const tauriBackend: Backend = {
   applyReplace: (root, path, digest, edits) =>
     invoke<ReplaceApplied>('search_replace_apply', { root, path, digest, edits }),
   readFile: (root, path) => invoke<TextFile>('files_read', { root, path }),
+  hashFile: (path, algorithms) => invoke<FileHashes>('tools_hash_file', { path, algorithms }),
+  cancelHash: () => invoke<void>('tools_hash_cancel'),
+  importSources: () => invoke<ImportSource[]>('import_sources'),
+  takeLaunchPaths: () => invoke<LaunchPath[]>('launch_paths_take'),
+  historyRecord: (root, path, text, label) =>
+    invoke<HistoryEntry | null>('history_record', { root, path, text, label }),
+  historyList: (root, path) => invoke<HistoryEntry[]>('history_list', { root, path }),
+  historyRead: (root, path, id) => invoke<string>('history_read', { root, path, id }),
+  prerequisites: () => invoke<PrerequisiteProbe[]>('prerequisites_check'),
+  npmSearch: (folder, query, size, from) =>
+    invoke<NpmSearchHit[]>('npm_search', { folder, query, size, from }),
+  npmSources: (folder) => invoke<NpmSources>('npm_sources', { folder }),
+  npmMetadata: (folder, names) => invoke<NpmVersions[]>('npm_metadata', { folder, names }),
+  npmVersion: (folder, name, version) =>
+    invoke<NpmVersionDetails>('npm_version', { folder, name, version }),
+  npmAdvisories: (folder, packages) =>
+    invoke<Record<string, NpmAdvisory[]>>('npm_advisories', { folder, packages }),
+  scratchStart: (id, spec) => invoke<ScratchInfo>('scratch_start', { id, spec }),
+  scratchRequest: <T>(id: string, method: string, params: Record<string, unknown>) =>
+    invoke<T>('scratch_request', { id, method, params }),
+  scratchStop: (id) => invoke<void>('scratch_stop', { id }),
+  onScratchEvent: (listener) => {
+    const stop = listen<ScratchEvent>('baku://scratch', (event) => listener(event.payload));
+    return () => void stop.then((unlisten) => unlisten());
+  },
+  onOpenRequest: (listener) => {
+    const stop = listen('baku://open', () => listener());
+    return () => void stop.then((unlisten) => unlisten());
+  },
+  pickSettingsFile: async () => {
+    const picked = await open({
+      filters: [{ name: 'Settings', extensions: ['json', 'vssettings', 'xml'] }],
+    });
+    return typeof picked === 'string' ? picked : null;
+  },
   writeFile: (root, path, text, encoding) =>
     invoke<void>('files_write', { root, path, text, encoding: encoding ?? null }),
   // File operations of the explorer (`commands.rs`, issue #31).
@@ -179,6 +247,28 @@ export const tauriBackend: Backend = {
   editSolution: async (tabId, solutionPath, operations) => {
     await invoke('dotnet_solution_edit', { tabId, solutionPath, operations });
   },
+  solutionProjects: (tabId, solutionPath) =>
+    invoke<{ projects: SolutionProjectInfo[] }>('dotnet_solution_load', {
+      tabId,
+      solutionPath,
+    }).then((solution) => solution.projects),
+  checkRegexes: (tabId, solutionPath, patterns) =>
+    invoke<RegexCheckResult[]>('dotnet_check_regexes', { tabId, solutionPath, patterns }),
+  createKey: (tabId, solutionPath, projectPath, name) =>
+    invoke<{ path: string; name: string }>('dotnet_create_key', {
+      tabId,
+      solutionPath,
+      projectPath,
+      name,
+    }),
+  solutionConfigurations: (tabId, solutionPath) =>
+    invoke<SolutionConfigurations>('dotnet_solution_configurations', { tabId, solutionPath }),
+  editConfigurations: (tabId, solutionPath, operations) =>
+    invoke<SolutionConfigurations>('dotnet_edit_configurations', {
+      tabId,
+      solutionPath,
+      operations,
+    }),
   projectTemplates: (solutionPath) =>
     invoke<ProjectTemplate[]>('dotnet_project_templates', { solutionPath }),
   newProject: (tabId, solutionPath, spec) =>
@@ -271,6 +361,45 @@ export const tauriBackend: Backend = {
   locateLoginu: () => invoke<string | null>('loginu_locate'),
   openInLoginu: (root, path) => invoke<void>('loginu_open', { root, path }),
   discoverTasks: (root) => invoke<PackageTasks[]>('tasks_discover', { root }),
+  nativeProjects: (root) => invoke<NativeProjects>('native_projects', { root }),
+  diagProcesses: () => invoke<DiagProcess[]>('diagnostics_processes'),
+  diagRequestsStart: (pid) => invoke<{ id: string }>('diagnostics_requests_start', { pid }),
+  diagRequestsRead: (id, since) => invoke<RequestsRead>('diagnostics_requests_read', { id, since }),
+  diagRequestsStop: (id) => invoke<void>('diagnostics_requests_stop', { id }),
+  tracedEnv: (service) => invoke<Record<string, string>>('traced_env', { service }),
+  tracedStart: (service) => invoke<{ id: string }>('traced_start', { service }),
+  tracedRead: (id, since) => invoke<RequestsRead>('traced_read', { id, since }),
+  tracedStop: (id) => invoke<void>('traced_stop', { id }),
+  diagUnsupported: (supported) =>
+    invoke<DiagUnsupported[]>('diagnostics_unsupported', { supported }),
+  diagCountersStart: (pid, meters) =>
+    invoke<{ id: string }>('diagnostics_counters_start', { pid, meters: meters ?? null }),
+  diagCountersRead: (id) => invoke<CounterRead>('diagnostics_counters_read', { id }),
+  diagCountersStop: (id) => invoke<void>('diagnostics_counters_stop', { id }),
+  diagCpuStart: (pid) => invoke<{ id: string }>('diagnostics_cpu_start', { pid }),
+  diagCpuStatus: (id) => invoke<CpuStatus>('diagnostics_cpu_status', { id }),
+  diagCpuStop: (id) => invoke<CpuProfile>('diagnostics_cpu_stop', { id }),
+  diagGpu: (pid) => invoke<GpuSample | null>('diagnostics_gpu', { pid }),
+  diagGcdump: (pid) => invoke<HeapSnapshot>('diagnostics_gcdump', { pid }),
+  assemblyOutputs: (root, projects) => invoke<string[]>('decompiler_outputs', { root, projects }),
+  assemblyLoad: (path) => invoke<AssemblyInfo>('decompiler_load', { path }),
+  assemblyMembers: (path, typeName) =>
+    invoke<AssemblyMember[]>('decompiler_members', { path, typeName }),
+  assemblySearch: (paths, query) =>
+    invoke<AssemblySearchHit[]>('decompiler_search', { paths, query }),
+  assemblySaveProject: (path, directory) =>
+    invoke<string>('decompiler_save_project', { path, directory }),
+  assemblyFrame: (path, frame) => invoke<FrameDocument>('decompiler_frame', { path, frame }),
+  assemblySymbols: (path) => invoke<AssemblySymbols>('decompiler_symbols', { path }),
+  assemblySymbolsRemove: (path) => invoke<void>('decompiler_symbols_remove', { path }),
+  assemblyDecompile: (path, typeName, language, member) =>
+    invoke<DecompiledFile>('decompiler_open', {
+      path,
+      typeName,
+      language,
+      member: member?.token ?? null,
+      memberName: member?.name ?? null,
+    }),
   readCustomTasks: (root) => invoke<CustomTask[]>('tasks_custom_read', { root }),
   writeCustomTasks: (root, tasks) => invoke<void>('tasks_custom_write', { root, tasks }),
   dotnetBuild: (tabId, target, action, configuration, netfx, options) =>
@@ -282,8 +411,15 @@ export const tauriBackend: Backend = {
       netfx: netfx ?? null,
       options: options ?? null,
     }),
+  killProcess: (pid) => invoke<void>('process_kill', { pid }),
+  t4VisualStudio: () => invoke<VisualStudioT4 | null>('t4_visual_studio'),
+  filesModified: (paths) => invoke<(number | null)[]>('files_modified', { paths }),
+  dotnetBuildStamp: (projects, files, outputs) =>
+    invoke<BuildStamp>('dotnet_build_stamp', { projects, files, outputs }),
   dotnetCompileCheck: (target, netfx) =>
     invoke<CompileCheck | null>('dotnet_compile_check', { target, netfx: netfx ?? null }),
+  netfxDiagnose: (target) => invoke<NetfxDiagnosis | null>('netfx_diagnose', { target }),
+  netfxRestore: (tabId, target) => invoke<string | null>('netfx_restore', { tabId, target }),
   saveText: async (defaultName, text) => {
     // Permission `dialog:allow-save` (capabilities/default.json).
     const path = await save({ defaultPath: defaultName });
@@ -366,6 +502,10 @@ export const tauriBackend: Backend = {
   debugCancelStart: (tabId) => invoke<void>('debug_cancel_start', { tabId }),
   debugStop: (sessionId) => invoke<void>('debug_stop', { sessionId }),
   debugStopTab: (tabId) => invoke<void>('debug_stop_tab', { tabId }),
+  debugProfileStart: (sessionId) => invoke<void>('debug_profile_start', { sessionId }),
+  debugProfileStop: (sessionId) => invoke<CpuProfile>('debug_profile_stop', { sessionId }),
+  debugModulePath: (sessionId, moduleId) =>
+    invoke<string | null>('debug_module_path', { sessionId, moduleId }),
   debugRequest: (sessionId, command, args, requestId) =>
     invoke<unknown>('debug_request', { sessionId, command, arguments: args ?? {}, requestId }),
   debugCancel: (requestId) => invoke<void>('debug_cancel', { requestId }),

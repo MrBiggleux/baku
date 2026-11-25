@@ -7,7 +7,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Aller à la définition d’un type du framework ou d’un paquet NuGet ouvre son code C# décompilé, en lecture seule ; SourceLink peut apporter la source d’origine.',
   keywords:
-    'décompiler décompilé décompilation assembly dll nuget framework métadonnées metadata as source sourcelink source link pdb source d’origine github ilspy icsharpcode lecture seule',
+    'décompiler décompilé décompilation assembly dll nuget framework métadonnées metadata as source sourcelink source link pdb source d’origine github ilspy icsharpcode lecture seule explorateur d’assemblys il msil types membres points d’arrêt symboles pdb débogage',
   blocks: [
     {
       type: 'p',
@@ -25,6 +25,36 @@ export const fr: HelpTopicContent = {
     {
       type: 'tip',
       text: 'La licence d’un assembly tiers peut interdire sa décompilation : au premier document décompilé, Baku le rappelle et vous demande de confirmer ; vous êtes responsable d’en avoir le droit. **Réglages › Langages et fichiers** désactive les sources décompilées : la définition montre alors les signatures seules (métadonnées).',
+    },
+    { type: 'h', text: 'Explorateur d’assemblys' },
+    {
+      type: 'p',
+      text: 'Le panneau **Assemblys** (palette : « Décompilation : ouvrir l’explorateur d’assemblys ») parcourt n’importe quel assembly .NET, .NET Framework compris, sous Windows, macOS et Linux : **Ouvrir un assembly…**, **Ajouter les sorties de génération de l’espace de travail** (le `.dll` le plus récent de chaque projet, sous `bin/`), ou **Ouvrir dans l’explorateur d’assemblys** au menu d’un `.dll` ou d’un `.exe` de l’explorateur. La liste est gardée d’une session à l’autre.',
+    },
+    {
+      type: 'list',
+      items: [
+        'L’arbre montre les espaces de noms, les types (types imbriqués sous le leur) et, en dépliant un type, ses membres avec leur signature. Le champ du haut filtre les types par nom (avec un point : par nom complet) et cherche aussi les **membres** de tous les assemblys ouverts (méthodes, propriétés, champs…), affichés avec leur type.',
+        'Un clic sur un type ou un membre l’ouvre décompilé dans un onglet en lecture seule ; **C#** ou **IL** en haut du panneau choisit le langage, et le menu contextuel propose les deux.',
+        'Clavier : flèches pour parcourir, → et ← pour déplier et replier, Entrée pour ouvrir, Suppr pour retirer un assembly, Maj+F10 pour le menu.',
+        'Après une nouvelle génération, **Relire l’assembly** (menu de l’assembly) prend la nouvelle version.',
+        '**Enregistrer comme projet…** (menu de l’assembly) écrit un `.csproj` et un fichier par type dans un dossier vide, que Baku propose d’ouvrir. Les références au .NET Framework sont résolues aussi sous macOS et Linux, avec les assemblys de référence que NuGet a restaurés.',
+        '**En débogage** : dans la [Pile des appels](#debug), cochez **Code externe** ; un cadre du framework ou d’un paquet NuGet porte le badge **décompilé**, et un clic ouvre sa méthode décompilée, à sa ligne (une lambda ou une méthode `async` : la méthode qui la contient). Pour y poser des points d’arrêt, générez les symboles de débogage de son assembly (ci-dessous).',
+      ],
+    },
+    { type: 'h', text: 'Points d’arrêt dans le code décompilé' },
+    {
+      type: 'p',
+      text: '**Générer les symboles de débogage** (menu de l’assembly) écrit à côté de l’assembly un PDB de son code décompilé, sources incluses, et range ces sources dans le cache de Baku. L’assembly porte alors une icône d’insecte ; ses types s’ouvrent dans ces sources, que le bandeau dit **débogables**. Les sessions .NET démarrées ensuite s’arrêtent aux points d’arrêt posés dedans : pile des appels, variables locales, pas à pas, comme dans votre code.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Le débogueur ne cherche un PDB qu’à côté de l’assembly : un dossier en lecture seule (le framework installé dans Program Files, par exemple) est refusé, avec la raison.',
+        'Un PDB de la génération déjà présent n’est jamais remplacé : il donne déjà les symboles. Baku ne supprime que son propre PDB (**Supprimer les symboles de débogage**), et l’oublie si le projet le régénère.',
+        'Générez les symboles avant de démarrer la session : un module déjà chargé garde ceux qu’il avait. Le code optimisé (Release) peut masquer certaines variables locales.',
+        'Un point d’arrêt ne se pose pas dans un autre document décompilé : ses lignes ne sont pas celles du PDB ; Baku dit comment obtenir les symboles.',
+      ],
     },
     { type: 'h', text: 'Source d’origine (SourceLink)' },
     {
@@ -48,7 +78,7 @@ export const en: HelpTopicContent = {
   summary:
     'Go to definition on a type of the framework or of a NuGet package opens its decompiled C#, read-only; SourceLink can bring the original source.',
   keywords:
-    'decompile decompiled decompilation assembly dll nuget framework metadata as source sourcelink source link pdb original source github ilspy icsharpcode read-only',
+    'decompile decompiled decompilation assembly dll nuget framework metadata as source sourcelink source link pdb original source github ilspy icsharpcode read-only assembly explorer il msil types members breakpoints symbols pdb debugging',
   blocks: [
     {
       type: 'p',
@@ -66,6 +96,36 @@ export const en: HelpTopicContent = {
     {
       type: 'tip',
       text: 'The licence of a third-party assembly may forbid decompiling it: at the first decompiled document, Baku reminds you and asks you to confirm; you are responsible for having the right to. **Settings › Languages and files** turns decompiled sources off: go to definition then shows the signatures only (metadata).',
+    },
+    { type: 'h', text: 'Assembly explorer' },
+    {
+      type: 'p',
+      text: 'The **Assemblies** panel (palette: “Decompilation: open the assembly explorer”) browses any .NET assembly, .NET Framework included, on Windows, macOS and Linux: **Open an assembly…**, **Add the workspace’s build outputs** (the newest `.dll` of each project, under `bin/`), or **Open in the assembly explorer** in the menu of a `.dll` or `.exe` of the explorer. The list is kept from one session to the next.',
+    },
+    {
+      type: 'list',
+      items: [
+        'The tree shows the namespaces, the types (nested types under theirs) and, when a type is expanded, its members with their signature. The field at the top filters the types by name (with a dot: by full name) and also searches the **members** of every open assembly (methods, properties, fields…), shown with their type.',
+        'A click on a type or a member opens it decompiled in a read-only tab; **C#** or **IL** at the top of the panel picks the language, and the context menu offers both.',
+        'Keyboard: arrows to move, → and ← to expand and collapse, Enter to open, Delete to remove an assembly, Shift+F10 for the menu.',
+        'After a new build, **Read the assembly again** (menu of the assembly) takes the new version.',
+        '**Save as a project…** (menu of the assembly) writes a `.csproj` and a file per type into an empty folder, which Baku offers to open. References to the .NET Framework are resolved on macOS and Linux too, with the reference assemblies NuGet restored.',
+        '**While debugging**: in the [Call Stack](#debug), tick **External code**; a frame of the framework or of a NuGet package carries the **decompiled** badge, and a click opens its method decompiled, at its line (a lambda or an `async` method: the method that holds it). To set breakpoints there, generate its assembly’s debugging symbols (below).',
+      ],
+    },
+    { type: 'h', text: 'Breakpoints in decompiled code' },
+    {
+      type: 'p',
+      text: '**Generate debugging symbols** (menu of the assembly) writes next to the assembly a PDB of its decompiled code, sources embedded, and puts those sources in Baku’s cache. The assembly then shows a bug icon; its types open in those sources, which the banner calls **debuggable**. .NET sessions started afterwards stop at breakpoints set in them: call stack, locals, stepping, as in your code.',
+    },
+    {
+      type: 'list',
+      items: [
+        'The debugger looks for a PDB only next to the assembly: a read-only folder (the framework installed in Program Files, for instance) is refused, with the reason.',
+        'A PDB of the build already there is never replaced: it already gives the symbols. Baku removes only its own PDB (**Remove debugging symbols**), and forgets it if the project rebuilds it.',
+        'Generate the symbols before starting the session: a module already loaded keeps the ones it had. Optimised (Release) code may hide some locals.',
+        'A breakpoint cannot go in another decompiled document: its lines are not the PDB’s; Baku tells how to get the symbols.',
+      ],
     },
     { type: 'h', text: 'Original source (SourceLink)' },
     {
@@ -89,7 +149,7 @@ export const sr: HelpTopicContent = {
   summary:
     'Idi na definiciju tipa iz frameworka ili NuGet paketa otvara njegov dekompajlirani C#, samo za čitanje; SourceLink može da donese izvorni kod.',
   keywords:
-    'dekompajliraj dekompajlirano dekompajliranje asembli dll nuget framework metapodaci metadata as source sourcelink source link pdb izvorni kod github ilspy icsharpcode samo za čitanje',
+    'dekompajliraj dekompajlirano dekompajliranje asembli dll nuget framework metapodaci metadata as source sourcelink source link pdb izvorni kod github ilspy icsharpcode samo za čitanje istraživač sklopova sklop il msil tipovi članovi tačke prekida simboli pdb debagovanje',
   blocks: [
     {
       type: 'p',
@@ -107,6 +167,36 @@ export const sr: HelpTopicContent = {
     {
       type: 'tip',
       text: 'Licenca asemblija treće strane može da zabrani dekompajliranje: pri prvom dekompajliranom dokumentu Baku vas podseća i traži potvrdu; vi ste odgovorni da imate to pravo. **Podešavanja › Jezici i fajlovi** isključuju dekompajlirane izvore: definicija tada prikazuje samo potpise (metapodatke).',
+    },
+    { type: 'h', text: 'Istraživač sklopova' },
+    {
+      type: 'p',
+      text: 'Panel **Sklopovi** (paleta: „Dekompilacija: otvori istraživač sklopova”) pregleda bilo koji .NET sklop, uključujući .NET Framework, na Windowsu, macOS-u i Linuxu: **Otvori sklop…**, **Dodaj izlaze izgradnje radnog prostora** (najnoviji `.dll` svakog projekta, u `bin/`), ili **Otvori u istraživaču sklopova** u meniju `.dll` ili `.exe` fajla u istraživaču. Lista se čuva od jedne sesije do druge.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Stablo prikazuje imenske prostore, tipove (ugnežđeni tipovi ispod svog) i, kada se tip proširi, njegove članove sa potpisom. Polje na vrhu filtrira tipove po imenu (sa tačkom: po punom imenu) i pretražuje i **članove** svih otvorenih sklopova (metode, svojstva, polja…), prikazane sa njihovim tipom.',
+        'Klik na tip ili člana otvara ga dekompilovanog u kartici samo za čitanje; **C#** ili **IL** na vrhu panela bira jezik, a kontekstni meni nudi oba.',
+        'Tastatura: strelice za kretanje, → i ← za proširivanje i skupljanje, Enter za otvaranje, Delete za uklanjanje sklopa, Shift+F10 za meni.',
+        'Posle nove izgradnje, **Ponovo pročitaj sklop** (meni sklopa) uzima novu verziju.',
+        '**Sačuvaj kao projekat…** (meni sklopa) upisuje `.csproj` i po jedan fajl za svaki tip u praznu fasciklu, koju Baku nudi da otvori. Reference na .NET Framework se razrešavaju i na macOS-u i Linuxu, pomoću referentnih sklopova koje je NuGet vratio.',
+        '**Tokom debagovanja**: u [Steku poziva](#debug) označite **Spoljni kod**; okvir framework-a ili NuGet paketa nosi oznaku **dekompilovano**, a klik otvara njegovu dekompilovanu metodu, na njenoj liniji (lambda ili `async` metoda: metoda koja je sadrži). Da biste tamo postavili tačke prekida, generišite simbole za otklanjanje grešaka njegovog sklopa (ispod).',
+      ],
+    },
+    { type: 'h', text: 'Tačke prekida u dekompilovanom kodu' },
+    {
+      type: 'p',
+      text: '**Generiši simbole za otklanjanje grešaka** (meni sklopa) upisuje pored sklopa PDB njegovog dekompilovanog koda, sa ugrađenim izvorima, i smešta te izvore u Baku keš. Sklop tada nosi ikonu bube; njegovi tipovi se otvaraju u tim izvorima, koje traka naziva **pogodnim za debagovanje**. .NET sesije pokrenute posle toga zaustavljaju se na tačkama prekida postavljenim u njima: stek poziva, lokalne promenljive, korak po korak, kao u vašem kodu.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Debager traži PDB samo pored sklopa: fascikla samo za čitanje (framework instaliran u Program Files, na primer) se odbija, uz razlog.',
+        'PDB iz build-a koji je već tu nikada se ne zamenjuje: on već daje simbole. Baku uklanja samo svoj PDB (**Ukloni simbole za otklanjanje grešaka**) i zaboravlja ga ako ga projekat ponovo izgradi.',
+        'Generišite simbole pre pokretanja sesije: već učitan modul zadržava one koje je imao. Optimizovan (Release) kod može da sakrije neke lokalne promenljive.',
+        'Tačka prekida ne može u drugi dekompilovani dokument: njegove linije nisu linije PDB-a; Baku kaže kako da dobijete simbole.',
+      ],
     },
     { type: 'h', text: 'Izvorni kod (SourceLink)' },
     {

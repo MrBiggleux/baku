@@ -31,15 +31,18 @@ fn cache(app: &tauri::AppHandle) -> PathBuf {
 }
 
 /// Text and origin of a document of an assembly (absolute path in Roslyn's `MetadataAsSource`
-/// folder or in the SourceLink cache; any other path is refused).
+/// folder, the SourceLink cache or the assembly explorer's folder; any other path is refused).
 #[tauri::command]
 pub async fn decompiled_read(
     app: tauri::AppHandle,
     path: String,
 ) -> Result<ExternalDocument, Error> {
-    tauri::async_runtime::spawn_blocking(move || decompiled::read(Path::new(&path), &cache(&app)))
-        .await
-        .map_err(internal)?
+    let explorer = crate::decompiler::explorer_folder(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        decompiled::read_with_explorer(Path::new(&path), &cache(&app), &explorer)
+    })
+    .await
+    .map_err(internal)?
 }
 
 /// Source files of a type of an assembly with their SourceLink addresses, from its PDB (read by

@@ -15,6 +15,8 @@ export const decompiled = {
     'source-link':
       'Source d’origine de {assembly}, téléchargée de {host} (SourceLink), en lecture seule.',
   },
+  debuggable:
+    'Symboles de débogage générés par Baku : les points d’arrêt posés ici arrêtent le débogueur.',
   unknownAssembly: 'un assembly',
   decompiler: 'le décompilateur de Roslyn',
   original: 'Source d’origine',

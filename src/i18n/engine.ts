@@ -1,7 +1,7 @@
 // From Inkoi d5ddf2a `src/bestiaire/i18n/index.ts` (itself from Gitsune `src/i18n/index.ts` and
 // `languages.ts`); differences: English comments, lives in `src/i18n/` until the shared
 // Bestiaire packages exist (ADR 0004). Texts, flags and the language setting stay in the app.
-import { useCallback, type ComponentType } from 'react';
+import { useCallback, useSyncExternalStore, type ComponentType } from 'react';
 
 /**
  * Typed translations: the reference language (French) defines the keys.
@@ -39,7 +39,10 @@ export interface LanguageInfo<M = unknown> {
    * which shows two letters instead).
    */
   flag: ComponentType<{ title?: string; className?: string }>;
-  messages: M;
+  /** Its texts: given (the reference), or loaded by `load` on first use. */
+  messages?: M;
+  /** Loads the texts of a language that is not bundled at start-up (`import()`). */
+  load?: () => Promise<M>;
 }
 
 export interface I18nOptions<Ref, Code extends string> {
@@ -78,10 +81,32 @@ export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, C
   const pluralRules = new Map<string, Intl.PluralRules>();
 
   const languageInfo = (code: string) => languages.find((l) => l.code === code) ?? languages[0];
+  // Texts loaded on demand (`load`), and a version for the components to re-render then.
+  const loaded = new Map<string, unknown>();
+  let version = 0;
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const messagesOf = (info: (typeof languages)[number]) => info.messages ?? loaded.get(info.code);
+
+  /**
+   * Loads the texts of a language (before the first render, and when the user picks another):
+   * until then the reference's texts are shown.
+   */
+  async function loadLanguage(code: string): Promise<void> {
+    const info = languageInfo(code);
+    if (messagesOf(info) || !info.load) return;
+    loaded.set(info.code, await info.load());
+    version++;
+    listeners.forEach((listener) => listener());
+  }
 
   function translate(language: string, key: Key, params?: Params): string {
     const info = languageInfo(language);
-    let value = lookup(info.messages, key) ?? lookup(reference, key);
+    const messages = messagesOf(info);
+    let value = (messages ? lookup(messages, key) : undefined) ?? lookup(reference, key);
     if (value === undefined) return key;
     if (typeof value !== 'string') {
       let rules = pluralRules.get(info.locale);
@@ -112,7 +137,14 @@ export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, C
    */
   function useT(): Translate {
     const language = useLanguage();
-    return useCallback((key, params) => translate(language, key, params), [language]);
+    // React tip: `useSyncExternalStore` subscribes to a value outside React (the loaded texts).
+    const loadedVersion = useSyncExternalStore(subscribe, () => version);
+    return useCallback(
+      (key, params) => translate(language, key, params),
+      // A new function once the texts are loaded: memoised children translate again.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [language, loadedVersion],
+    );
   }
 
   /** Current locale in a component (dates, numbers), re-rendered when the language changes. */
@@ -120,5 +152,5 @@ export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, C
     return languageInfo(useLanguage()).locale;
   }
 
-  return { translate, t, useT, useLocale, currentLocale, languageInfo };
+  return { translate, t, useT, useLocale, currentLocale, languageInfo, loadLanguage };
 }

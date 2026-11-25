@@ -14,6 +14,19 @@ import { en as languages } from './languages';
 import { en as coverage } from './coverage';
 import { en as ef } from './ef';
 import { en as boards } from './boards';
+import { en as migrate } from './migrate';
+import { en as aspire } from './aspire';
+import { en as scratch } from './scratch';
+import { en as stack } from './stack';
+import { en as devtools } from './devtools';
+import { en as npm } from './npm';
+import { en as styles } from './styles';
+import { en as native } from './native';
+import { en as t4 } from './t4';
+import { en as profiler } from './profiler';
+import { en as legacy } from './legacy';
+import { en as preview } from './preview';
+import { en as prerequisites } from './prerequisites';
 import { en as whitespace } from './whitespace';
 import { en as wf3 } from './wf3';
 
@@ -54,7 +67,8 @@ export const en: HelpContent = {
         {
           type: 'steps',
           items: [
-            'Click **Open folder** to work on any folder, or **Open solution or project** to pick a `.sln`, `.slnx` or `.csproj` file. Both buttons are on the start page and in the title bar.',
+            'Click **Open folder** to work on any folder, or **Open solution or project** to pick a `.sln`, `.slnx` or `.csproj` file. Both buttons are on the start page, in the title bar and in the explorer of an empty tab. A folder suits a front-end only application (Angular, React…): no solution is evaluated.',
+            'An open solution can also be opened as a plain folder: **Open the folder alone (without the solution)**, in the solution’s menu in the explorer or in the palette. The other way round, in a folder, **Open as a workspace** (menu of a `.sln`, `.slnx` or `.csproj`) opens that solution or project.',
             'The workspace opens in its own [tab](#tabs): its name, its path and useful shortcuts are shown in the centre.',
             'The **status bar**, at the bottom, shows the kind of workspace (folder, solution, project), its name, the number of projects and the build configuration.',
           ],
@@ -201,7 +215,7 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**New file…**: a name and a template: C# class, interface, record, enum or struct (namespace of the project and folder, file-scoped from C# 10), Razor view, TypeScript file, standalone Angular component (its folder with `.ts`, `.html` and `.scss`), JSON, Markdown or empty file. It opens in the editor.',
+            '**New file…**: a name and a template: C# class, interface, record, enum or struct (namespace of the project and folder, file-scoped from C# 10), Razor view, TypeScript file, standalone Angular component (its folder with `.ts`, `.html` and the style sheet of angular.json: CSS, SCSS, Sass or Less, [Sass and Less](#styles)), JSON, Markdown or empty file. It opens in the editor.',
             '**New folder**, then type its name.',
             '**Rename** ({key:renameFile}) in place: **Enter** confirms, **Escape** cancels; a name refused by a system or already taken is flagged. Renaming a C# file does not rename its class yet.',
             '**Delete** ({key:deleteFile}) moves to the system trash, after a confirmation. If it is unavailable, Baku offers a permanent delete, with a second warning.',
@@ -286,15 +300,18 @@ export const en: HelpContent = {
         {
           type: 'list',
           items: [
-            '**Application**: assembly name, root namespace, output type, startup object.',
-            '**Build**: target frameworks (several: multi-targeting), configurations, nullable reference types, implicit usings, language version, warnings as errors, compilation symbols, optimization.',
-            '**Package**: id, version, authors, description, license, repository, package generated on build.',
+            '**Application**: assembly name, root namespace, output type, startup object, icon, manifest, WPF and Windows Forms; assembly information (company, product, copyright, assembly, file and informational versions, neutral language).',
+            '**Build**: target frameworks (several: multi-targeting), configurations, nullable reference types, implicit usings, language version, platforms, platform target, prefer 32-bit, unsafe code, overflow checking, compilation symbols, optimization, deterministic build; **Warnings and errors** (level, warnings as errors or suppressed); **Output and symbols** (folders, XML documentation, debug symbols); **Code analysis** (.NET analyzers, level, code style on build).',
+            '**Package**: id, version, title, authors, description, release notes, tags, project URL, icon, README, license (expression or file), repository, package and symbols generated on build.',
+            '**Signing**: sign the assembly with a strong name key (`.snk`), delay or public signing; **New key…** creates an RSA key pair next to the project and selects it.',
+            '**Debug** (SDK projects): the launch profiles of `Properties/launchSettings.json`, those Run and Debug (F5) start from the toolbar. Add a **Project** profile (as `dotnet run`) or an **Executable** one, duplicate, rename or delete it; set its command, arguments, working directory, addresses (`ASPNETCORE_URLS`), browser launch and environment variables. The file is created when missing; its other keys are kept.',
+            '**Web**: for ASP.NET Core, the IIS Express address, SSL port and authentication (`iisSettings` of `launchSettings.json`); for a classic ASP.NET project (MVC 5, Web Forms), the IIS Express address (`IISUrl`, the one Baku serves on launch), the server, SSL port, 64-bit IIS Express and authentication, written in the project file as Visual Studio does.',
             '**References**: the referenced projects (add a project of the solution, remove) and the list of NuGet packages with their versions; **Manage** opens the [NuGet manager](#nuget).',
           ],
         },
         {
           type: 'p',
-          text: 'Each value comes from MSBuild (the installed .NET SDK) and says where it comes from: **Project file**, an imported file such as `Directory.Build.props` (clicking the badge opens it), **SDK default** or **Not set**. Compilation symbols, optimization and warnings are set for **all** configurations or for one (Debug, Release).',
+          text: 'Each value comes from MSBuild (the installed .NET SDK) and says where it comes from: **Project file**, an imported file such as `Directory.Build.props` (clicking the badge opens it), **SDK default** or **Not set**. Compilation symbols, optimization, platform target, output folder and warnings are set for **all** configurations or for one (Debug, Release); a project with several platforms also offers each pair (`Release|x64`).',
         },
         {
           type: 'tip',
@@ -325,6 +342,19 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'The `.sln` and `.slnx` files are written by the library of Visual Studio and of the .NET SDK: project ids and configurations are kept. A change made outside Baku (project or solution) is picked up by itself.',
+        },
+        { type: 'h', text: 'Configuration Manager' },
+        {
+          type: 'p',
+          text: 'The configuration picker of the title bar (`Debug|Any CPU`, left of the startup project) ends with **Configuration Manager…** (also in the palette): at the top, the active solution configuration and platform, each with **New**, **Rename** and **Remove**; below, for each project, the configuration and platform it builds in the active solution configuration, and the **Build** and **Deploy** boxes. Each change is written at once to the `.sln` or `.slnx`.',
+        },
+        {
+          type: 'list',
+          items: [
+            'A new configuration (Staging…) or platform (x64, x86, ARM64…) **copies the settings** of an existing one: each project’s choice is kept.',
+            'With **Also create in the projects**, each project declares it (`<Configurations>`, `<Platforms>` of an SDK project) and gets a copy of the property groups of the copied one (symbols, optimisation…); a legacy project gets its `Configuration|Platform` groups, with `PlatformTarget` for the platform.',
+            'Renaming or removing only changes the solution: the projects’ configurations stay in their files. The last configuration or platform cannot be removed.',
+          ],
         },
       ],
     },
@@ -357,6 +387,15 @@ export const en: HelpContent = {
             'Choose the version, then tick the projects: the compatibility with their frameworks shows.',
             'Install, update or uninstall: the projects are changed, then the packages restored in the **Output** panel.',
           ],
+        },
+        { type: 'h', text: 'Dependencies and build order' },
+        {
+          type: 'p',
+          text: '**Project dependencies and build order…** (menu of the solution or of a project in the explorer, palette), as in Visual Studio: for a project, the projects built before it. Its project references are checked and fixed; the other boxes are dependencies written in the solution (`ProjectDependencies` of a `.sln`, `BuildDependency` of a `.slnx`), which MSBuild follows. A box that would make a circular dependency is disabled; the **Build order** tab shows the resulting order.',
+        },
+        {
+          type: 'p',
+          text: 'After **Build** or **Rebuild solution**, starting a project (Debug, Run) does not build it again when nothing changed. A **.NET Framework** program starts without debugger (netcoredbg only debugs .NET): its output goes to the Output panel, without a console window.',
         },
         { type: 'h', text: 'Project formats' },
         {
@@ -428,7 +467,7 @@ export const en: HelpContent = {
       title: 'Editor',
       summary: 'File tabs, preview, highlighting, saving, go to file and back / forward.',
       keywords:
-        'search everywhere double shift go to all types actions text recent editor file tab preview pin save modified highlighting monaco go to file quick open fuzzy symbol back forward history navigation',
+        'search everywhere double shift go to all types actions text recent editor file tab preview pin save modified highlighting monaco go to file quick open fuzzy symbol back forward history navigation local history versions restore timeline',
       blocks: [
         {
           type: 'p',
@@ -440,7 +479,7 @@ export const en: HelpContent = {
             '**Save**: {key:save}; a dot on the tab shows a modified file.',
             '**Close** the tab: {key:closeTab}, its cross or a middle click; Baku asks for confirmation for a modified file.',
             '**Right click** on a tab: close, close others, close all, copy path.',
-            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, JSON, XML (projects), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http and .env files; the language of a file is changed from the status bar ([editor groups](#groups)).',
+            'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, Sass, Less, JSON, XML (projects), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http and .env files; the language of a file is changed from the status bar ([editor groups](#groups)).',
             'A very large file opens read-only, without highlighting, to stay fluid.',
           ],
         },
@@ -466,6 +505,11 @@ export const en: HelpContent = {
             'The items chosen recently come first; with an empty field, they are listed alone.',
           ],
         },
+        { type: 'h', text: 'Local history' },
+        {
+          type: 'p',
+          text: 'Baku keeps a copy of each file each time it is saved, outside the workspace (and, the first time, the version before). **Local history…** in the tab menu, or the **Local history of the file** command of the palette ({key:commandPalette}), lists the versions and compares the chosen one with the current text; **Restore this version** puts it back in the editor, as one undoable edit. The last 100 versions of a file are kept, for 30 days at most.',
+        },
       ],
     },
     intelligence: {
@@ -473,7 +517,7 @@ export const en: HelpContent = {
       summary:
         'Completion, hovers, signatures, navigation, diagnostics and colours of the C#, TypeScript / JavaScript and Angular language servers.',
       keywords:
-        'code action actions light bulb quick fix refactoring extract introduce inline organize imports format formatting intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline ngserver template component',
+        'code action actions light bulb quick fix refactoring extract introduce inline organize imports format formatting intellisense completion suggestion hover tooltip signature parameters definition implementation references rename symbols diagnostic error warning roslyn typescript javascript angular node tsserver semantic colours readonly const language server lsp download offline ngserver template component inlay hints parameter names inferred types',
       blocks: [
         {
           type: 'p',
@@ -490,6 +534,8 @@ export const en: HelpContent = {
             '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
             '**Rename**: {key:rename} on a symbol (also in the right-click menu), type the new name: the preview lists every change, file by file, before and after; uncheck a file to leave it as it is. Open files change in their editor (undo there takes the rename back), the others are written to the disk.',
             'Types, functions, methods, variables, parameters and properties recognised by the server take the colours of the palette; **declarations** are in bold, and **read-only** symbols (`const`, `readonly`) take their own colour.',
+            '**Inlay hints**: the name of the parameter before an argument that does not already say it (`quantity: 2`, `total: order.Sum()`) and the type of a `var`, a lambda parameter or an inferred return (`: Order`), discreetly in the code. **Settings › Editor** ({key:settings}): always, only while holding {key:inlayHold}, or never.',
+            '**References above members** (C#, Rust): the number of references of each type and method; a click shows them in the peek view. Set in **Settings › Editor**, with the commands of the tests.',
           ],
         },
         { type: 'h', text: 'Code actions and formatting' },
@@ -909,7 +955,7 @@ export const en: HelpContent = {
       summary:
         'On Windows, .NET Framework solutions (legacy or net4x projects) are built with Visual Studio’s MSBuild; without it, and on macOS and Linux, they are compiled with the .NET SDK alone into real assemblies, with their errors in the Error List.',
       keywords:
-        'net framework netfx legacy net48 net472 compile check macos linux reference assemblies packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild',
+        'net framework netfx legacy net48 net472 compile check macos linux reference assemblies packages.config wpf ssdt sqlproj msbuild windows mvc visual studio build tools vswhere msb4019 vstoolspath t4 texttemplating transformonbuild roslyn nunit mstest xunit tests web site wcf svc app_code mscorlib cs0103 using',
       blocks: [
         {
           type: 'p',
@@ -945,6 +991,19 @@ export const en: HelpContent = {
             'Skipped, with a note in the Error List: SQL Server database projects (SSDT, `.sqlproj`) and C++ projects, which need Visual Studio.',
             'WPF and Windows Forms need Microsoft’s .NET SDK: the SDK of some Linux distributions (built from source) has no Windows desktop support, and those projects are skipped with a warning that says so. On macOS, it is always Microsoft’s SDK (installer, `dotnet-install`, Homebrew).',
             'Windows Workflow Foundation 3 projects compile, but not their XOML workflows (note `BAKU007`): see [Windows Workflow Foundation 3](#wf3).',
+          ],
+        },
+        { type: 'h', text: 'Checks as you type, tests and web sites' },
+        {
+          type: 'list',
+          items: [
+            'The **C# server** (Roslyn) gets the same reference assemblies as the compile check (and, without Visual Studio, its empty targets): errors (`CS0103` of an unknown name…) and unnecessary `using`s are right as you type, even for a .NET Framework 4.6 that Visual Studio 2022 no longer installs. The downloads happen when the server starts, once.',
+            'A project the server loads badly (a reference not found, an import that fails) shows in the status bar (**C# · 1 project not fully loaded**); a click gives the details.',
+            'The **test projects** of the old formats (`packages.config`, `<Reference Include="nunit.framework">`, Visual Studio’s MSTest, the test project type) appear in the Tests panel. On Windows, `dotnet test` runs their built assembly, with the adapter of the `packages` folder; without debugger or coverage.',
+            'Visual Studio’s **web sites** (Web Site, WCF `.svc` services without a project file) show as their folder in the solution: `Web.config`, `.svc`, `App_Code`. Chosen as the startup project, they are served by **IIS Express** (Windows) on the `VWDPort` the solution gives them, without a build (ASP.NET compiles them on the first request).',
+            '**Settings › Prerequisites › .NET Framework of this workspace** sums it up: projects and versions, Visual Studio’s MSBuild, reference assemblies (Developer Pack installed or downloaded by Baku), `packages.config` packages present in `packages/`, T4 transformation. **Restore** (or the **Restore the .NET Framework packages** command) downloads what is missing in the Output panel, then the C# server loads the projects again.',
+            'When the C# server starts, what is missing is downloaded once; the status bar says so (**C# · Restoring the .NET Framework packages**).',
+            'An SDK-style project (`Sdk="Microsoft.NET.Sdk"`, net48 included) built by Visual Studio’s MSBuild gets the .NET SDK Baku uses, not the first `dotnet` of the PATH (often the x86 one without SDK); Baku picks a Visual Studio installation that has the .NET SDK resolver. Error `MSB4236` (“The SDK ’Microsoft.NET.Sdk’ specified could not be found”) is explained in the Error List.',
           ],
         },
         { type: 'h', text: 'Choose' },
@@ -992,6 +1051,9 @@ export const en: HelpContent = {
             '**Build** (hammer next to the startup project): builds the startup project; its arrow builds, rebuilds or cleans the project or the whole solution ({key:build}).',
             '**Run without debugging** ({key:runWithoutDebugging}, or ▷): builds, then starts what {key:debugStart} would debug, without the debugger: the startup project with its launch profile (URLs, variables, `launchBrowser`), or every member of a compound configuration (a browser configuration opens its page in your browser). Each program has its channel in the Output panel; the ■ button next to it stops them all, with every process they started.',
             '**Target framework**: when the startup project targets several (`<TargetFrameworks>net9.0;net8.0</TargetFrameworks>`), a list next to the profile chooses the one built (`dotnet build -f`), run and debugged.',
+            '**Ways to start** (arrow next to ▶): start debugging, start debugging with the profiler (the Profiler panel follows the program as soon as the debugger knows its process), run without debugging, or run without debugging with the profiler. While debugging, the toolbar’s profiler button follows the current session.',
+            '**Up-to-date project**: as Visual Studio’s fast up-to-date check, a start does not run dotnet build when no file of the project, of the projects it references or of their imports (Directory.Build.props, global.json, NuGet.config…) changed since its last successful build; the build channel says so. The Build buttons always build. Setting: Settings › Build.',
+            '**Program already running**: a build while a program of the tab runs would fail on its locked files; Baku offers to stop it first. Profiling a program already running (debugged or not) follows its process without starting it again.',
           ],
         },
         { type: 'h', text: 'Node.js, the browser and compound sessions' },
@@ -1154,11 +1216,24 @@ export const en: HelpContent = {
     ef,
     wf3,
     boards,
+    native,
+    t4,
+    profiler,
+    aspire,
+    scratch,
+    stack,
+    devtools,
+    npm,
+    styles,
+    legacy,
+    preview,
+    prerequisites,
     integrations,
     git,
     groups,
     patterns,
     whitespace,
+    migrate,
     notifications,
     outline,
     decompiled,
@@ -1379,6 +1454,10 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: 'After an update, Baku shows these notes once at start-up; **Close and don’t show again** skips them for the next versions. They remain available here.',
+        },
+        {
+          type: 'p',
+          text: '**Licences and components** (Settings › About): the components Baku bundles, downloads or uses on the machine, and the npm libraries and Rust crates it is built from, each with its licence, filtered by licence.',
         },
         {
           type: 'p',

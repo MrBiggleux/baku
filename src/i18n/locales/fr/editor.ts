@@ -94,6 +94,13 @@ export const editor = {
     restartingTip: 'Le serveur de langage s’est arrêté : il redémarre.',
     failed: '{language} · indisponible',
     failedTip: 'Serveur de langage {language} indisponible ; cliquez pour réessayer.',
+    loadProblems: {
+      one: '{language} · {count} projet mal chargé',
+      other: '{language} · {count} projets mal chargés',
+    },
+    loadProblemsTip:
+      'Ces projets sont chargés incomplètement : l’analyse à la saisie y manque des références. Cliquez pour le détail.',
+    loadProblemsTitle: 'Projets mal chargés par {server}',
     restart: 'Redémarrer le serveur de langage',
     importBundle: 'Importer les serveurs de langage (paquet hors ligne)…',
     imported: 'Serveurs de langage importés : {names}.',
@@ -141,6 +148,36 @@ export const editor = {
     failed: '« {title} » n’a pas pu être appliquée',
   },
   /** Symboles masqués et indentation (issue #63). */
+  /** Historique local des fichiers : une version à chaque enregistrement. */
+  reactSnippets: {
+    rfc: 'Composant fonction React',
+    us: 'useState : état',
+    ue: 'useEffect : effet et nettoyage',
+    um: 'useMemo : valeur mémorisée',
+    ucb: 'useCallback : fonction stable',
+    ur: 'useRef : référence',
+    uctx: 'useContext : contexte',
+  },
+  transform: {
+    command: 'Aperçu de la transformation de configuration',
+    title: 'Transformation : {file}',
+    after: 'Après {file}',
+  },
+  history: {
+    command: 'Historique local du fichier',
+    menu: 'Historique local…',
+    title: 'Historique local : {file}',
+    versions: 'Versions',
+    empty: 'Aucune version pour l’instant : Baku en garde une à chaque enregistrement.',
+    same: 'Cette version est identique au texte actuel.',
+    left: 'Version choisie',
+    right: 'Texte actuel',
+    restore: 'Restaurer cette version',
+    restored: 'Version restaurée dans l’éditeur',
+    restoredHint: 'Annuler la défait ; enregistrez pour l’écrire sur le disque.',
+    restoreFailed: 'Impossible de restaurer cette version',
+    labels: { save: 'Enregistrée', original: 'Avant Baku', restore: 'Restaurée' },
+  },
   whitespace: {
     toggle: 'Afficher les espaces',
     toggleInvisible: 'Afficher les caractères invisibles',
@@ -188,6 +225,11 @@ export const editor = {
     fromConfig: '.editorconfig : enregistré en {encoding}',
     failed: 'Impossible d’enregistrer avec cet encodage',
   },
+  /** Code lenses of the language servers above types and members (editor/lsp.ts). */
+  codeLens: {
+    references: { one: '{count} référence', other: '{count} références' },
+    implementations: { one: '{count} implémentation', other: '{count} implémentations' },
+  },
   settings: {
     desc: 'Les fichiers .editorconfig du projet l’emportent sur ces réglages, puis viennent ceux du langage, puis les réglages généraux.',
     symbols: 'Symboles masqués',
@@ -203,6 +245,13 @@ export const editor = {
     rulersDesc: 'Colonnes séparées par des virgules, par exemple 80, 120.',
     rulersPlaceholder: 'Aucune',
     rulersInvalid: 'Des colonnes de 1 à 500, séparées par des virgules.',
+    inlayHints: 'Indications en ligne',
+    inlayHintsDesc:
+      'Noms des paramètres et types déduits, affichés dans le code par le serveur de langage (C#, TypeScript). « En maintenant {keys} » : visibles seulement tant que ces touches sont enfoncées.',
+    codeLens: 'Références au-dessus des membres',
+    codeLensDesc:
+      'Au-dessus des types et des méthodes : le nombre de références (un clic les montre) et les tests à lancer.',
+    inlayHintModes: { on: 'Toujours', pressed: 'En maintenant {keys}', off: 'Jamais' },
     indentation: 'Indentation',
     insertSpaces: 'Indenter avec',
     insertSpacesDesc: 'La touche Tab insère des espaces ou une tabulation.',

@@ -33,11 +33,15 @@ internal static class ProjectEvaluator
 /// <summary>The only class touching MSBuild types (see <see cref="MsBuildLocation"/>).</summary>
 internal static class MsBuildEvaluator
 {
+    // An unresolved SDK fails the evaluation with MSBuild's message (`FailOnUnresolvedSdk`): with
+    // missing imports ignored, it was skipped silently, and the project failed further on with an
+    // error of a package that relies on the SDK (`[System.Version]::Parse('')` of coverlet).
     private const ProjectLoadSettings LoadSettings =
         ProjectLoadSettings.IgnoreMissingImports
         | ProjectLoadSettings.IgnoreInvalidImports
         | ProjectLoadSettings.IgnoreEmptyImports
-        | ProjectLoadSettings.RecordDuplicateButNotCircularImports;
+        | ProjectLoadSettings.RecordDuplicateButNotCircularImports
+        | ProjectLoadSettings.FailOnUnresolvedSdk;
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static async Task<EvaluateManyResult> EvaluateManyAsync(EvaluateManyParams request, string baseDirectory, CancellationToken cancellationToken)
@@ -99,15 +103,27 @@ internal static class MsBuildEvaluator
             Set("SolutionExt", Path.GetExtension(solutionFull));
         }
 
+        Project Load() => Project.FromFile(full, new ProjectOptions
+        {
+            ProjectCollection = collection,
+            GlobalProperties = global,
+            LoadSettings = LoadSettings,
+            EvaluationContext = context,
+        });
         try
         {
-            var project = Project.FromFile(full, new ProjectOptions
+            Project project;
+            try
             {
-                ProjectCollection = collection,
-                GlobalProperties = global,
-                LoadSettings = LoadSettings,
-                EvaluationContext = context,
-            });
+                project = Load();
+            }
+            catch (InvalidProjectFileException e) when (ParsesEmptyVersion(e) && MsBuildLocation.Info?.SdkVersion is { Length: > 0 } sdk && !global.ContainsKey("NETCoreSdkVersion"))
+            {
+                // coverlet.collector and Microsoft.CodeCoverage parse `$(NETCoreSdkVersion)`
+                // without a guard: where the SDK did not set it, the registered SDK's version.
+                global["NETCoreSdkVersion"] = sdk;
+                project = Load();
+            }
             return Describe(item.Path, project, root, watch);
         }
         catch (InvalidProjectFileException e)
@@ -119,6 +135,10 @@ internal static class MsBuildEvaluator
             return new EvaluatedProject(item.Path, Error: e.Message, DurationMs: watch.ElapsedMilliseconds);
         }
     }
+
+    /// <summary>MSB4184 on <c>[System.Version]::Parse('')</c>: a package read an empty SDK version.</summary>
+    internal static bool ParsesEmptyVersion(InvalidProjectFileException e) =>
+        e.ErrorCode == "MSB4184" && e.BaseMessage.Contains("[System.Version]::Parse('')", StringComparison.Ordinal);
 
     private static EvaluatedProject Describe(string requested, Project project, string root, Stopwatch watch)
     {

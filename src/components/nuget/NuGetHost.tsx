@@ -1,5 +1,6 @@
 // NuGet package manager (issue #35): its commands in the palette, and its window, loaded on the
-// first opening (React tip: `lazy` + `Suspense`, nothing on the start-up path).
+// first opening (React tip: `lazy` + `Suspense`, nothing on the start-up path). The same window
+// shows the npm packages (store/npmPackages.ts), opened by the `npm.manage` command.
 import { Package } from 'lucide-react';
 import { createElement, lazy, Suspense, useEffect } from 'react';
 import type { Translate } from '../../i18n';
@@ -7,10 +8,14 @@ import { registerCommands } from '../../lib/commands';
 import { currentProject } from '../../lib/solutionEdit';
 import { useEditors } from '../../store/editors';
 import { useExplorer } from '../../store/explorer';
+import { useNpmPackages } from '../../store/npmPackages';
 import { nugetContext, useNuget } from '../../store/nuget';
 import { useWorkspace } from '../../store/workspace';
 
 const NuGetManager = lazy(() => import('./NuGetManager'));
+const NpmPackageManager = lazy(() =>
+  import('./NuGetManager').then((m) => ({ default: m.NpmPackageManager })),
+);
 
 const activeTab = () => {
   const { tabs, activeId } = useWorkspace.getState();
@@ -83,11 +88,20 @@ function registerNugetCommands() {
 
 export function NuGetHost() {
   const loaded = useNuget((s) => s.loaded);
+  const npmLoaded = useNpmPackages((s) => s.loaded);
   useEffect(registerNugetCommands, []);
-  if (!loaded) return null;
   return (
-    <Suspense fallback={null}>
-      <NuGetManager />
-    </Suspense>
+    <>
+      {loaded && (
+        <Suspense fallback={null}>
+          <NuGetManager />
+        </Suspense>
+      )}
+      {npmLoaded && (
+        <Suspense fallback={null}>
+          <NpmPackageManager />
+        </Suspense>
+      )}
+    </>
   );
 }

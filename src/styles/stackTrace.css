@@ -1,0 +1,97 @@
+/* Stack trace analysis (components/stack/StackTraceDialog.tsx). Theme variables only. */
+
+.stack-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.stack-input {
+  padding: 0 0 8px;
+}
+.stack-text {
+  width: 100%;
+  min-height: 80px;
+  font: 12px/1.45 var(--font-code);
+  resize: vertical;
+}
+.stack-trace {
+  flex: 1;
+  min-height: 120px;
+  max-height: 52vh;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elev);
+  overflow: auto;
+  font: 12px/1.55 var(--font-code);
+}
+.stack-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.stack-line.header {
+  color: var(--error);
+  font-weight: 600;
+}
+.stack-line.frame {
+  color: var(--text-muted);
+}
+.stack-line.external {
+  color: var(--text-faint);
+}
+.stack-line.found {
+  color: var(--text);
+}
+.stack-frame-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.stack-frame-link:hover,
+.stack-frame-link:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  outline: none;
+}
+.stack-place {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+}
+.stack-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font: inherit;
+  cursor: pointer;
+}
+.stack-fold:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.stack-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+}
+.stack-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}

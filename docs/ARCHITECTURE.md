@@ -304,6 +304,23 @@ next to an API) joins the workspace of a tab.
   the Search panel after 250 ms (streamed batches). Ranking `lib/everywhere.ts` (recent items first,
   per workspace root, `store/searchEverywhere.ts`); the list is virtualised.
 
+### Inlay hints
+
+- Monaco's `inlayHints` feature is loaded (`editor/monaco.ts`); `editor/lsp.ts` registers an
+  inlay hints provider per language: `textDocument/inlayHint` for the visible range when the
+  server declares `inlayHintProvider`, converted by `toInlayHints` (`lspConvert.ts`: label parts
+  kept with their tooltip, locations and commands dropped). `workspace/inlayHint/refresh` from a
+  server becomes a `refresh` event (`what: inlay-hints`); a server ready or a document opened
+  asks again.
+- Servers: Roslyn answers `workspace/configuration` with the hints of Rider and Visual Studio
+  (parameter names of literals and `new`, `var` and lambda types, suppressed when the argument
+  says it; `lsp/roslyn.rs`); typescript-language-server gets the `includeInlay…` preferences in
+  its initialization options (`lsp/typescript.rs`). Whether hints show is the editor's setting
+  `inlayHints` (`on`, `pressed`: while Ctrl+Alt / ⌃⌥ is held, `off`), Monaco's
+  `inlayHints.enabled`; colours `editorInlayHint.*` from the palette (`editor/theme.ts`).
+- Demo: `lib/backend/demoInlayHints.ts` (types of literal `var`s and of a few known calls,
+  parameter names of literal arguments of the methods of the workspace).
+
 ### Decompiled sources and SourceLink (issue #78, ADR 0015)
 
 - **Roslyn decompiles** (`crates/baku-core/src/lsp/roslyn.rs`): Baku answers
@@ -558,6 +575,34 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
   (`lib/settingsIndex.ts`: every setting by its title and description keys, opened in its section
   and scrolled to).
 
+### .NET Framework projects in Roslyn LS
+
+Roslyn LS evaluates a legacy project with Visual Studio's MSBuild when it finds it (Windows),
+else with the .NET SDK, which has no .NET Framework reference assemblies: the project loads
+without `mscorlib`, every type is unknown, and names that do not exist are not reported
+(Visual Studio 2022 has no targeting pack before 4.6.2 either). The C# starter
+(`src-tauri/src/lsp.rs`) plans the workspace's compile check (`netfx::plan`) and gives the
+server's build hosts its files through environment variables, which MSBuild reads as properties
+(`netfx::language_service`): `CustomAfterMicrosoftCommonTargets` (the reference assemblies, and
+without Visual Studio the workarounds of the compile check) and, without Visual Studio,
+`VSToolsPath` (empty stand-ins of its targets). Missing downloads run once before the server
+starts (`netfx::run_restore`, the `BakuPackagesConfig` target of `check.proj`). Covered by
+`tests/roslyn_netfx.rs`.
+
+The diagnostic of Settings › Prerequisites (`netfx::diagnose`, `NetfxDiagnostic.tsx`) lists the
+.NET Framework projects and versions, the Developer Packs installed (`Reference Assemblies` of
+Windows) or the reference assemblies Baku downloaded, the `packages.config` packages missing from
+the solution's `packages` folder, and Visual Studio's MSBuild and T4. Its **Restore** and the
+palette's command run `netfx::restore_spec` (the `BakuPackagesConfig` target, read as a build in
+the Output panel, `store/netfx.ts`), then restart the C# server and the explorer's evaluations.
+The restore Roslyn's starter runs before the server shows as a `$/progress` of its own. Timings of
+a 120-project solution: docs/performance.md.
+
+Roslyn only says "There were problems loading project X" once, in a toast Baku ignores; its log
+has `Warning while loading <project>: <message>` lines. The server reads them
+(`roslyn::load_problem`) and sends them after each project load (`LspEvent::LoadProblems`); the
+status bar shows the projects loaded badly (`LanguageServerStatus.tsx`).
+
 ## .NET workspace host (sidecar)
 
 The explorer has two stages (ADR 0008, spec review §1.2). The Rust core parses `.sln`, `.slnx`
@@ -585,19 +630,23 @@ and project files at once (`crates/baku-core/src/workspace/`); the **.NET worksp
   `dotnet/rpc.rs` in Rust): five methods do not justify StreamJsonRpc's dependencies and
   start-up cost, and the framing is the one Baku's LSP client will use anyway.
 
-| Method                  | Parameters                                                                                                                                                                      | Result                                                                                                                                                                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `initialize`            | `{ processId? }`                                                                                                                                                                | `{ hostVersion, runtimeVersion, msbuild?: { version, sdkVersion, path }, msbuildError? }`                                                                                                                                                                                                            |
-| `solution/load`         | `{ path }`                                                                                                                                                                      | `.sln` / `.slnx` through Microsoft.VisualStudio.SolutionPersistence: `{ format, folders[{ path, name, parent?, files }], projects[{ path, name, typeId?, parent? }], buildTypes, platforms, configurations }`                                                                                        |
-| `project/evaluate`      | `{ path, configuration?, platform?, targetFramework?, solutionPath? }`                                                                                                          | One evaluated project (below)                                                                                                                                                                                                                                                                        |
-| `project/evaluateMany`  | `{ projects: [same], configuration?, platform?, solutionPath? }`                                                                                                                | `{ projects: [...], durationMs }`, in request order; a failing project has `error` and does not fail the batch                                                                                                                                                                                       |
-| `project/properties`    | `{ path, solutionPath?, names? }`                                                                                                                                               | Properties window (#33): `{ sdkStyle, sdk?, configurations, properties[{ name, value?, raw?, origin: { kind: project \| import \| sdk \| global \| environment \| none, file?, line?, condition? }, configurations? }], projectReferences[{ path, inProject }], packages, packagesConfig, imports }` |
-| `project/setProperties` | `{ path, changes?[{ name, value \| null, configuration?, file? }], addReferences?, removeReferences?, addAssemblies?, removeAssemblies?, solutionPath? }`                       | `{ written, properties }`: written with `ProjectRootElement` (`preserveFormatting`), where the property is defined in the workspace, else in the project file; one configuration in a `'$(Configuration)' == 'X'` group                                                                              |
-| `solution/edit`         | `{ path, operations[{ op: addProject \| removeProject \| addFolder \| renameFolder \| removeFolder \| move \| addFile \| removeFile, project?, folder?, name?, to?, file? }] }` | The new solution model (as `solution/load`); all or nothing, files on disk never touched (#34)                                                                                                                                                                                                       |
-| `resx/generate`         | `{ path, root }`                                                                                                                                                                | `Designer.cs` of a `.resx` (issue #62): `{ written[], reason? }` (`no-project`, `no-generator`, `unsupported-language`)                                                                                                                                                                              |
-| `settings/generate`     | `{ path, root }`                                                                                                                                                                | `App.config` / `Web.config` and `Settings.Designer.cs` of a `.settings` (issue #62): `{ written[], reason? }`                                                                                                                                                                                        |
-| `solution/migrate`      | `{ path }`                                                                                                                                                                      | The `.slnx` written next to the `.sln` (Baku uses `dotnet sln migrate` from SDK 9.0.200 on)                                                                                                                                                                                                          |
-| `shutdown`, `exit`      | —                                                                                                                                                                               | As in LSP; `$/cancelRequest { id }` cancels a request (error `-32800`)                                                                                                                                                                                                                               |
+| Method                        | Parameters                                                                                                                                                                                                                                                                           | Result                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initialize`                  | `{ processId? }`                                                                                                                                                                                                                                                                     | `{ hostVersion, runtimeVersion, msbuild?: { version, sdkVersion, path }, msbuildError? }`                                                                                                                                                                                                                                                                       |
+| `solution/load`               | `{ path }`                                                                                                                                                                                                                                                                           | `.sln` / `.slnx` through Microsoft.VisualStudio.SolutionPersistence: `{ format, folders[{ path, name, parent?, files }], projects[{ path, name, typeId?, parent? }], buildTypes, platforms, configurations }`                                                                                                                                                   |
+| `project/evaluate`            | `{ path, configuration?, platform?, targetFramework?, solutionPath? }`                                                                                                                                                                                                               | One evaluated project (below)                                                                                                                                                                                                                                                                                                                                   |
+| `project/evaluateMany`        | `{ projects: [same], configuration?, platform?, solutionPath? }`                                                                                                                                                                                                                     | `{ projects: [...], durationMs }`, in request order; a failing project has `error` and does not fail the batch                                                                                                                                                                                                                                                  |
+| `project/properties`          | `{ path, solutionPath?, names? }`                                                                                                                                                                                                                                                    | Properties window (#33): `{ sdkStyle, sdk?, configurations, properties[{ name, value?, raw?, origin: { kind: project \| import \| sdk \| global \| environment \| none, file?, line?, condition? }, configurations? }], projectReferences[{ path, inProject }], packages, packagesConfig, imports }`                                                            |
+| `project/setProperties`       | `{ path, changes?[{ name, value \| null, configuration?, file? }], addReferences?, removeReferences?, addAssemblies?, removeAssemblies?, solutionPath? }`                                                                                                                            | `{ written, properties }`: written with `ProjectRootElement` (`preserveFormatting`), where the property is defined in the workspace, else in the project file; one configuration in a `'$(Configuration)' == 'X'` group; the web settings of legacy projects (`IISUrl`, `UseIIS`, `DevelopmentServerPort`…) go to `ProjectExtensions` (`WebProjectSettings.cs`) |
+| `project/createKey`           | `{ path, name }`                                                                                                                                                                                                                                                                     | A strong name key pair (`.snk`, RSA 1024, CryptoAPI private key blob) written next to the project, never over an existing file: `{ path, name }` (`StrongNameKey.cs`); the properties window then sets `SignAssembly` and `AssemblyOriginatorKeyFile`                                                                                                           |
+| `regex/check`                 | `{ patterns[{ pattern, options[] }] }`                                                                                                                                                                                                                                               | The C# editor's patterns checked by .NET (`RegexCheck.cs`): `[{ ok, offset?, error?, message? }]`, `error` the `RegexParseError` name                                                                                                                                                                                                                           |
+| `solution/edit`               | `{ path, operations[{ op: addProject \| removeProject \| addFolder \| renameFolder \| removeFolder \| move \| addFile \| removeFile, project?, folder?, name?, to?, file? }] }`                                                                                                      | The new solution model (as `solution/load`); all or nothing, files on disk never touched (#34)                                                                                                                                                                                                                                                                  |
+| `solution/configurations`     | `{ path }`                                                                                                                                                                                                                                                                           | The configuration manager's view: the solution's build types and platforms, each project's declared ones (`<Configurations>` / `<Platforms>`, or its conditioned groups) and its cell per solution configuration (project configuration, platform, build, deploy)                                                                                               |
+| `solution/editConfigurations` | `{ path, operations[{ op: addBuildType \| addPlatform \| renameBuildType \| renamePlatform \| removeBuildType \| removePlatform \| setProject, name?, to?, copyFrom?, createInProjects?, project?, buildType?, platform?, projectBuildType?, projectPlatform?, build?, deploy? }] }` | The new view; the mapping rewritten as explicit rules, then distilled by SolutionPersistence; `createInProjects` declares the new one in each project and copies the conditioned property groups of `copyFrom` (MSBuild construction API, `ConfigurationManager.cs`)                                                                                            |
+| `resx/generate`               | `{ path, root }`                                                                                                                                                                                                                                                                     | `Designer.cs` of a `.resx` (issue #62): `{ written[], reason? }` (`no-project`, `no-generator`, `unsupported-language`)                                                                                                                                                                                                                                         |
+| `settings/generate`           | `{ path, root }`                                                                                                                                                                                                                                                                     | `App.config` / `Web.config` and `Settings.Designer.cs` of a `.settings` (issue #62): `{ written[], reason? }`                                                                                                                                                                                                                                                   |
+| `solution/migrate`            | `{ path }`                                                                                                                                                                                                                                                                           | The `.slnx` written next to the `.sln` (Baku uses `dotnet sln migrate` from SDK 9.0.200 on)                                                                                                                                                                                                                                                                     |
+| `shutdown`, `exit`            | —                                                                                                                                                                                                                                                                                    | As in LSP; `$/cancelRequest { id }` cancels a request (error `-32800`)                                                                                                                                                                                                                                                                                          |
 
 An evaluated project has `sdk`, `targetFramework` (inner evaluation or single target),
 `targetFrameworks`, `outputType`, `assemblyName`, `rootNamespace`, `langVersion`, `nullable`,
@@ -1142,6 +1191,15 @@ MSBuild\**\Bin\MSBuild.exe` (`parse_vswhere`, pure; a found path is kept while i
 - **Demo** (`lib/backend/demoProcess.ts`): `ng build` with a warning, `ng serve` that keeps
   running, `ng test`, `ng lint`, two custom tasks, and `dotnet build` of Contoso.Shop with one
   error and two warnings located in real demo files.
+- **Fast up-to-date check** (as Visual Studio's): `baku_core::dotnet::uptodate::build_stamp`
+  sums the inputs of a project and of the projects it references (size and modification time of
+  every file of their folders, `bin/`, `obj/`, `node_modules/`… left out, plus their imports and
+  the `global.json`, `NuGet.config`, `Directory.*.props` above them). `store/build.ts` keeps the
+  stamp taken when MSBuild starts (after T4) once the build succeeded with the same stamp at its
+  end; `buildAndWait` (every start: debug, run, profiler) skips `dotnet build` when the stamp
+  is the same and the output exists (setting `upToDateCheck`). The Build buttons always build.
+- **Locked outputs**: before a build a start needs, `freeOutputs` (store/debug.ts) asks to stop
+  the programs of the tab that run (debugged or run), whose files the build would fail on.
 
 ## Environment of the login shell (macOS, Linux)
 
@@ -1593,6 +1651,11 @@ vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debu
 - **Demo**: Contoso.Shop.Api targets `net9.0;net8.0`; a program run without debugging prints the
   ASP.NET Core host's start-up lines; `dotnet build` in a demo terminal prints file paths.
   Screenshots `run-build-buttons`, `exception-settings`, `terminal-split`.
+- **Process id**: the adapter's `process` event (`systemProcessId`) becomes
+  `DebugEvent::Process`; the UI keeps it on the session (`pid`), for the profiler to follow a
+  program being debugged ("Start debugging with the profiler", the toolbar's profiler button).
+- **Start menu** (`StartButton`, RunBuildButtons.tsx): debug, debug with the profiler, run, run
+  with the profiler; the profiler's store is loaded with its panel (dynamic import).
 
 ## Unit tests (issues #45, #48)
 
@@ -1760,6 +1823,18 @@ FullyQualifiedName=<id>|…` (`~` for NUnit, which names a parameterised test wi
   project 1.2 to 2.1 s (VSTest) and 1.2 s (platform), Vitest 0.8 s. A debugged Vitest run:
   `crates/baku-core/tests/js_debug.rs` (`debugs_a_vitest_test`), timings in
   docs/performance.md.
+
+### Legacy .NET Framework test projects
+
+A project that is not SDK-style is a test project from its `<Reference>` items
+(`nunit.framework`, `xunit.core`, MSTest's QualityTools and TestFramework), its `packages.config`
+or the test project type GUID (`detect.rs`); `TestProject.legacy` is set and no coverage
+collector is offered. `dotnet test` cannot run such a project (no `VSTest` target), so the run
+gives it the built assembly (`command::netfx_assembly`: the project's `OutputPath` for the
+configuration, `bin/<configuration>`, or the compile check's outputs in Baku's cache, the newest)
+and the adapters of its `packages.config` (`--test-adapter-path`). VSTest runs it with the
+.NET Framework test host of Microsoft's SDK (Windows only); a debug run is refused
+(`tests-netfx`, netcoredbg debugs the CoreCLR only) and the Debug buttons say why.
 
 ## Code coverage (issue #77, ADR 0014)
 
@@ -1941,7 +2016,9 @@ start-up path; the **EF** dock panel (`components/ef/EfPanel.tsx`), the document
 - **Probe** (`dotnet/Baku.EfProbe`, decision 18; published by `scripts/dotnet-build.mjs` into
   `resources/dotnet/efprobe/`): net6.0, no EF reference. Baku builds the startup project
   through `useBuild` (the Error List and the Output panel as for any build), finds both
-  assemblies from the MSBuild evaluation (`TargetPath`, `programOf`), then runs
+  assemblies from the MSBuild evaluation (`TargetPath`, `programOf`; the assembly of the
+  contexts is taken first from the startup project's output folder, where the build copied
+  it, since an evaluated `TargetPath` can name an output the build does not produce), then runs
   `dotnet exec --depsfile <startup>.deps.json --runtimeconfig <startup>.runtimeconfig.json
 --additionalprobingpath <NuGet packages> Baku.EfProbe.dll --assembly … --startup-assembly …
 --output <file> --working-dir <startup project>` in the startup project's folder
@@ -2106,6 +2183,143 @@ snippets.ts` for C#, TypeScript and Angular TypeScript (first word of a line onl
 - **Demo**: `lib/backend/demoTemplates.ts` (a user template and a workspace template of
   Contoso.Shop); Contoso.Shop's Program.cs is the registration site of the screenshots.
 
+## Coming from another IDE: settings, launch configurations, tasks
+
+Help topic `migrate`. Nothing is written in the other IDE's files; Baku keeps its own.
+
+- **Settings and shortcuts**: `baku_core::ide_import` (command `import_sources`) finds the
+  settings folders of the machine: VS Code / Insiders / VSCodium (`<config>/Code/User`), Rider
+  (`<config>/JetBrains/Rider<version>`, newest first) and Visual Studio on Windows
+  (`%LOCALAPPDATA%\Microsoft\VisualStudio\<version>_<id>\Settings\CurrentSettings.vssettings`).
+  The UI reads the files with `files_read` against that folder and converts them in pure
+  TypeScript (`src/lib/import/`): `vscodeSettings.ts` (`settings.json`, `keybindings.json`, JSONC
+  by `jsonc.ts`), `visualStudio.ts` (`.vssettings`: `<UserShortcuts>`, Fonts and Colors, Text
+  Editor tabs) and `rider.ts` (`options/*.xml`, custom keymaps and their parents), the XML read
+  with regular expressions (no DOM in the tests). Key formats of the three IDEs: `keys.ts`. Each
+  reader returns a `SettingsImport` (values, keymap preset, bindings, settings left aside);
+  `settingsImport.ts` turns it into the lines of the window and the change of `useSettings`
+  (`applyImport`: partial values merged, bindings equal to the preset's dropped).
+- **UI**: `store/settingsImport.ts` and `components/settings/ImportSettingsDialog.tsx` (lazy,
+  mounted by `App.tsx` while open); entry points on the start page (first-start keymap question),
+  Settings › General and Keymap (`ImportSettingsSetting.tsx`) and the palette
+  (`app.importSettings`). A file can also be chosen (`pickSettingsFile`).
+- **VS Code launch configurations and tasks**: `lib/import/vscodeWorkspace.ts` converts
+  `.vscode/launch.json` (coreclr → the solution's project of the assembly, C# Dev Kit `dotnet`,
+  node / chrome / msedge and `pwa-*`, compounds) and `.vscode/tasks.json` (`shell` through
+  `cmd /c` or `sh -c` when the line needs a shell, `process`, platform sections, `$msCompile` /
+  `$tsc` profiles); `${workspaceFolder}` is the root, other variables leave the entry out with a
+  reason. `store/vscodeImport.ts` offers the import once per workspace (notification, remembered
+  under `baku.vscodeImport`) when Baku has neither configurations nor tasks, writes
+  `.baku/launch.json` / `.baku/tasks.json`, and backs the buttons of the launch configurations
+  editor (entries added to the draft) and of the Tasks panel, and the palette command
+  `workspace.importVscode`.
+- **Demo**: `lib/backend/demoImport.ts` (a machine with VS Code, Rider and Visual Studio settings;
+  `.vscode/` files in Contoso.Shop and Fabrikam.Logging).
+- **Opening from the system**: `baku_core::launch_args` keeps the existing paths of a command line
+  (`baku .`, `baku Shop.sln`); `src-tauri` stores them in `LaunchPaths` at start-up, from the
+  single-instance callback (a second launch) and from macOS's `RunEvent::Opened`, then emits
+  `baku://open`. `store/launchPaths.ts` takes them (`launch_paths_take`) at start-up and on each
+  event: a folder, solution or project opens as a workspace, another file opens its folder then
+  the file (or the open workspace that holds it). `tauri.conf.json` associates `.sln` / `.slnx`
+  (`bundle.fileAssociations`).
+
+## Local history
+
+- **Engine**: `baku_core::local_history` keeps a version of a file per save in
+  `<app data>/history/<16 hex digits of the SHA-256 of its absolute path>/` (`index.json` and one
+  `<id>.txt` per version). The first save also keeps the disk's previous text (`original`); a
+  text equal to the last version or above 2 MB is not stored; at most 100 versions and 30 days
+  per file (the last one stays). Commands `history_record`, `history_list`, `history_read`
+  (`src-tauri/src/history.rs`, one writer at a time).
+- **UI**: `saveDocument` (`editor/index.ts`) calls `recordVersion` (`store/localHistory.ts`) before
+  writing, so the baseline is read before the disk changes; a failure never blocks the save.
+  `components/editor/LocalHistoryDialog.tsx` (lazy, mounted by `App.tsx`) lists the versions,
+  shows Monaco's diff editor through the editor port (`lib/ai/editorPort.ts` `createDiff`) and
+  restores a version as one edit of the document (`applyEdits`); the next save is labelled
+  `restore`. Entry points: the tab menu and the palette command `editor.localHistory`.
+- **Demo**: `lib/backend/demoHistory.ts` (in memory; Order.cs has three earlier versions).
+
+## Developer toolbox
+
+- **UI**: `components/devtools/` (lazy window, mounted by `DevToolsHost` in `App.tsx`; button in
+  the title bar, palette commands `devtools.*`). Every tool is pure logic in `lib/devtools/`
+  (tested): `json.ts` (own parser: line and column of errors in every web view, numbers kept as
+  written, JSONC, C# classes), `xml.ts` (own well-formedness check, formatting that keeps mixed
+  content and `xml:space`, XPath through the web view), `hash.ts` (MD5 and CRC-32 here, SHA through
+  WebCrypto, HMAC), `guid.ts` (v4, v7, .NET and Visual Studio formats), `color.ts` (CSS, XAML
+  `#AARRGGBB`, `Color.FromArgb`, OKLCH, WCAG contrast), `encode.ts` (Base64, URL, HTML, string
+  literals, JWT, timestamps with .NET ticks, case, number bases), `regex.ts` (matches, .NET
+  differences, C# code) run in `regex.worker.ts`, stopped after 1.5 s (`regexClient.ts`).
+  Inputs live in `store/devTools.ts` only (never written to disk: tokens, HMAC keys).
+- **Compare**: Monaco's diff editor through the editor port (`createDiff`, editable both sides,
+  `ignoreWhitespace`); the explorer's "Select for compare" / "Compare with…" and the editor's
+  "Compare with clipboard" fill it.
+- **Engine**: `baku_core::hashing` hashes a file by blocks with MD5, SHA-1, SHA-2 and CRC-32 in
+  one reading (`md-5`, `sha1`, `sha2`, `crc32fast`); commands `tools_hash_file` and
+  `tools_hash_cancel` (`src-tauri/src/devtools.rs`, a new request stops the running one).
+- **Editor** (`editor/devTools.ts`): `guid` / `uuid` completion per language (always
+  "incomplete" and with the servers' trigger characters, else Monaco never asks it again in a
+  session), colour swatches and Monaco's picker (`features/colorPicker`, `findColors`), context
+  menu "Insert new GUID", "Open selection in developer tools" (`lib/devtools/guess.ts`) and
+  "Compare with clipboard".
+- **Demo**: `hashFile` hashes the simulated files; the other tools need no engine.
+- **Regular expressions in the code** (`lib/regex/`, `editor/regex.ts`): `locate.ts` finds the
+  patterns (C# `new Regex`, `Regex.*` statics, `[GeneratedRegex]`, `[RegularExpression]`,
+  `// lang=regex`; TS/JS `/…/` literals, `new RegExp`, `Validators.pattern`; HTML `pattern`,
+  `ng-pattern`) and the replacement of `Regex.Replace` / `.replace`; `literal.ts` decodes each
+  literal (C# regular, verbatim, raw; JS literal and strings; HTML attribute) with an offset map
+  and encodes back; `parse.ts` parses both flavours (.NET numbering, faults with positions),
+  `explain.ts` / `describe.ts` explain them, `complete.ts` / `library.ts` complete them. The
+  editor shows the explanation on hover, underlines faults (owner `baku-regex`), completes inside
+  the pattern (written with the literal's escaping), offers quick actions (test, verbatim, raw,
+  lost JS backslashes) and opens the tester, which writes the pattern back (`applyEdits`,
+  checked against the text it was opened from). For C#, the host's `regex/check`
+  (`RegexCheck.cs`: `new Regex` and `RegexParseException`) is the reference when Baku's parser
+  sees no fault.
+- **Configuration keys** (`lib/config/keys.ts`, `editor/config.ts`): `findConfigUses` finds the
+  keys C# reads (`configuration["A:B"]`, `GetValue<T>`, `GetSection` chains, `GetRequiredSection`,
+  `GetConnectionString`) in the literals of `locate.ts`; `jsonKeys` reads every key of a JSONC
+  file with its offset (tolerant of a file being typed), `indexConfig` merges the
+  `appsettings*.json` files (case-insensitive keys, base file first), `maskValue` hides secrets.
+  The files are those of the nearest folder above the document with an `appsettings.json`, else
+  those of the sibling projects; listings and texts are kept until the file watcher reports a
+  change of an appsettings or project file, and an open appsettings document is read from its
+  model. Completion level by level, hover with each file's value, definition into the files,
+  Info marker for a key no file has (owner `baku-config`).
+- **Package versions** (`lib/packages/`, `editor/packages.ts`): `references.ts` finds the
+  references with the offsets of their name and version (`PackageReference`, `PackageVersion`,
+  `GlobalPackageReference`, `Version` / `VersionOverride` attribute or element; the dependency
+  sections of a package.json, tolerant of an entry being typed); `advice.ts` turns the feeds'
+  answers into the update to propose (npm keeps `^` / `~`, prereleases only for a range that
+  names one, no step back from an unpublished version), vulnerabilities and deprecation. The
+  editor asks NuGet through the workspace host (`nuget/metadata`, `nuget/search`) and npm
+  through the engine (`npmMetadata`, `npmAdvisories`, `npmSearch`), batched and kept per tab for
+  the session, 800 ms after the last edit; hints at the end of the line (`pkg-hint*` classes),
+  markers (owner `baku-packages`), hover, quick fixes ("Update to…", every package of the file),
+  completion of names and versions.
+- **Typing aids** (`lib/assist/`, `editor/assistShared.ts` and one editor module each): pure
+  logic tested apart, the editor modules only find the strings (`codeStrings`: C#, script and
+  JSON literals decoded with their offset map, `plainString` for YAML values and attributes) and
+  turn the answers into hovers, markers and completions.
+  - `connection.ts` / `editor/connectionStrings.ts`: ADO.NET connection strings in C# literals,
+    JSON values and web.config `connectionString`; the provider from the call (`UseNpgsql`,
+    `new SqlConnection`), `providerName` or the keys; keys checked against each provider's list
+    (owner `baku-connection-strings`, clear passwords reported).
+  - `cron.ts` / `editor/cron.ts`: 5-field, 6-field (seconds first: NCRONTAB, Cronos) and Quartz
+    expressions; described as data (`describeCron`) that the editor turns into phrases; next runs
+    computed day by day over five years, in UTC for the schedulers that work in UTC.
+  - `formats.ts` / `editor/formats.ts`: .NET date and numeric formats (standard and custom,
+    sections, digit placement) and Angular pipes previewed in the UI's culture (names and
+    separators from Intl, .NET's patterns for fr-FR, en-GB, en-US, sr-Latn-RS); the slips
+    (`mm` for the month, `YYYY`, `hh` without AM/PM) as markers (owner `baku-formats`).
+  - `translations.ts` / `editor/translations.ts`: ngx-translate, Transloco and angular-translate
+    keys in templates and scripts, the `<lang>.json` files of the usual folders of the project
+    (nearest package.json), cached until the file watcher reports a change.
+  - `values.ts` / `editor/values.ts`: hover of timestamps, ticks, JWT, GUID, Base64 and `0x…`
+    literals in any document, decoded with the toolbox (`lib/devtools`).
+    Monaco hides completion items of kind `Text` (Baku sets `suggest.showWords: false`): the aids
+    use other kinds.
+
 ## AI chat panel (issue #58)
 
 Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit's
@@ -2143,6 +2357,282 @@ Conventions, providers and what is sent: [AI.md](AI.md). The AI layer is the kit
   exports), `store/specReviewRun.ts` (the run on the kit's tool calling, budgets, cancellation),
   `aiChat.reviewSpec` (a `review` item of the conversation, `runGit`), `SpecReviewSetup`,
   `SpecReviewView`; demo `lib/backend/demoSpecReview.ts`.
+- **Explain the Output** (`ai.output`, the Output toolbar's "Explain" button, the notification of
+  a failed build without compiler error or of a failed restore): `lib/ai/outputDigest.ts` (pure,
+  tested) turns a channel into a digest within the context budget (status and exit code, unique
+  errors with their count, warnings grouped by code with their projects, failing tests with the
+  lines that follow them, the output around the first error without a location, the last lines
+  without the coded diagnostics already listed) and tells the kind of run (`build`, `restore`,
+  `tests`, `npm`, `generic`); `prompts.ts` `outputPrompt` asks for the root cause and the fix
+  (or, after a success, what is worth acting on) with hints per kind. No chip is sent: the
+  model reads the files at the locations through its tools.
+
+## .NET Aspire
+
+- **Model** (`lib/aspire/appModel.ts`, pure, tested): an AppHost is a project whose file names
+  `Aspire.AppHost.Sdk`, `IsAspireHost` or `Aspire.Hosting.AppHost`; its model is read from
+  `AppHost.cs`, else `Program.cs` (the file that calls `DistributedApplication.CreateBuilder`):
+  comments blanked, top-level statements, then each call chain (`var x = builder.AddY("n")
+.WithZ(…)`): `Add*` with a name is a resource (kind from the method: projects, Node.js,
+  Python, containers, executables, parameters, connection strings, databases, any other
+  integration as a service named after its method), called on a resource it is its child;
+  `WithReference`, `WaitFor*`, `WithParentRelationship`, `WithReplicas`, `WithLifetime`,
+  `With*Endpoint(port:)`, `WithExternalHttpEndpoints` are read, other `With*` listed. Project
+  resources are matched to the solution by the class Aspire generates (`Projects.A_B`) or their
+  path. `startOrder` puts each resource after its parent, what it waits for and references.
+  Not a compiler: resources added by helper methods or loops are not seen (said in the help).
+- **Run time** (`lib/aspire/runtime.ts`, pure, tested): from the first 400 lines of the run's
+  output, the version, the dashboard's login address (`Login to the dashboard at …`, token
+  included), started, a missing container runtime; from `listProcesses`, the processes of a
+  project resource (its assembly name as process name or as the first words of the command
+  line, the user's own).
+- **Store and UI**: `store/aspire.ts` (discovery, start as F5 / Ctrl+F5 after making the AppHost
+  the startup project, process polling every 4 s while the application runs and the panel is
+  shown, attach through `useDebug.attach`), `components/aspire/AspirePanel.tsx` (lazy dock panel
+  `aspire`, hidden until "Aspire: show the panel"), `store/aspireWatch.ts` (started by `App`:
+  the notification offering the dashboard once per run).
+- **Not done**: the resource states of the dashboard's gRPC resource service, the IDE execution
+  protocol (`DEBUG_SESSION_PORT`, where the IDE launches the project resources itself and debugs
+  them all at once) and sending the resources' telemetry to Baku's receiver instead of the
+  dashboard. Attaching needs the AppHost run without debugging (one session at a time).
+- **Demo**: `lib/backend/demoAspireFiles.ts` (an AppHost in Contoso.Shop: Redis, SQL Server and
+  its database, a parameter, a container, the API with two replicas, the Angular app),
+  `demoAspire.ts` (its run's output); the API's process is among the demo processes.
+
+## C# scratches and the SQL console
+
+- **Host** (`dotnet/Baku.Scratch`, net8.0, roll-forward): run alone, or like the EF probe with an
+  application's deps file and runtime configuration (`dotnet exec --depsfile … --runtimeconfig …
+Baku.Scratch.dll --app <app>.dll --working-dir <project>`), so a scratch sees the
+  application's assemblies (the trusted platform assemblies), its namespaces (imported), its
+  DbContexts (found and created by the EF probe's `Contexts.cs`, linked) and its appsettings'
+  connection strings. Protocol: JSON lines; `run` and `sql` one at a time, `complete`,
+  `diagnose`, `hover` beside them; `dump` and `console` events during a run (the scratch's
+  console is captured, stdout belongs to the protocol). A run is stopped by ending the process.
+- **Compiler** (`dotnet/Baku.Scratch.Compiler`, Roslyn 5.0): loaded in its own assembly load
+  context from the host's folder (an application's own Roslyn, EF Core Design's, stays in the
+  default one), called by reflection with JSON strings. A scratch is a C# script compilation
+  (top-level statements and await, the trailing expression as its value) with a `db` prologue
+  (`#line 1` keeps the user's lines), emitted and run in a collectible load context
+  (`Submission#0.<Factory>`). Completion through `SemanticModel.LookupSymbols` (members after a
+  dot, extension methods included), quick info with the XML documentation next to each
+  assembly. `.Dump()` (`Dumper`): grids of sequences of objects, tables of objects, nested
+  values, an EF query's `ToQueryString`, bounded (1 000 rows, depth 6, 60 000 nodes).
+- **SQL console** (`Sql.cs`): the DbContext's connection (`GetDbConnection`, EF6's
+  `Database.Connection`), or a provider factory of the application (SqlClient, Npgsql, SQLite,
+  MySQL) with a connection string of its appsettings; each result set a grid of 5 000 rows.
+- **Engine** (`baku_core::scratch`, `src-tauri/src/scratch.rs`): one kernel per scratch
+  document, `scratch_start` / `scratch_request` / `scratch_stop`, events `baku://scratch`.
+- **UI**: `.csx` is the language `csharp-scratch` (C#'s grammar, no language server);
+  `editor/scratch.ts` (completion, hover, live diagnostics, Ctrl+Enter), `store/scratch.ts`
+  (choices per workspace, the project built when the kernel starts, a later build restarts it),
+  `components/scratch/` (Scratch panel, `DumpView`). Tests: `dotnet/Baku.Scratch.Tests` (runs,
+  compile errors, completion, an EF Core query with its SQL, the SQL console on SQLite).
+
+## Stack trace analysis, prerequisites, npm packages
+
+- **Stack traces** (`lib/stackTrace.ts`, `store/stackTrace.ts`, `StackTraceDialog`): the log
+  viewer's frame parsing, frames of the user's code without location kept; build-machine paths
+  matched to the workspace by their longest common end ("Go to file" index), frames without a
+  file by `Type.cs` and the method's declaration; "Explain with AI" (`aiChat` action `stack`).
+- **Prerequisites** (`baku_core::prerequisites`, `prerequisites_check`; `lib/prerequisites.ts`,
+  Settings › Prerequisites): tools found on the PATH and their usual folders, `--version` with a
+  timeout, in parallel; install commands per system run in the Output panel or copied when they
+  need administrator rights; the tools the workspace needs first. Rust and C/C++ are listed
+  apart (ADR 0021).
+- **npm packages** in the window of the NuGet manager: `store/nuget.ts` is a factory
+  (`createPackageStore(adapter)`); the window reads its store from a React context, so the same
+  views, filter chips (updates by kind, vulnerabilities by severity, deprecations), Update all,
+  Consolidate and Export serve both. The npm adapter (`store/npmPackages.ts`) answers the
+  `nuget/*` methods from the workspace's `package.json` files (installed version read in
+  node_modules, written range kept) and `baku_core::npm`: `.npmrc` registries, scoped registries
+  and tokens; search; abbreviated metadata (versions and deprecation messages); the registry's
+  bulk advisories (`-/npm/v1/security/advisories/bulk`, the source of `npm audit`) matched to the
+  installed versions by `lib/npm/semver.ts`. Edits run the project's package manager (from
+  `packageManager` or the lock file, `lib/npm/packages.ts`) in the Output panel.
+
+## T4 text templates
+
+- **Editor**: Baku's own grammar (`src/editor/grammars/t4.json`: directives, the three kinds of
+  blocks with a one-line C# subset, since a C# block opened in one `<# … #>` may close in
+  another); `lib/t4.ts` (pure, tested) reads blocks and directives, finds the problems and the
+  context of the cursor; `editor/t4.ts` registers completion, hover and markers.
+- **Generation**: `store/t4.ts` runs dotnet-t4 (the local tool of `.config/dotnet-tools.json`,
+  else the global `t4`) on save (`saveDocument`), by command, and before a .NET build for the
+  templates declared with `TextTemplatingFileGenerator` / `TextTemplatingFilePreprocessor`
+  (`store/build.ts`: a failure stops the build, its errors in the Error List). dotnet-t4 reports
+  errors on a temporary copy: only the file name is kept (`parseT4Error`).
+
+### Visual Studio's T4 and stale templates
+
+Before a build, only the declared templates newer than their generated file (`LastGenOutput`,
+`files_modified`) are transformed, as Visual Studio transforms on save; a failure stops the build
+only when the generated file is missing. On Windows, `msbuild::t4_tools` (vswhere) finds Visual
+Studio's `TextTransform.exe` and the folders of its `.ttinclude` files (Entity Framework's
+`EF.Utility.CS.ttinclude`): templates of legacy projects run with it (the .NET Framework that
+Entity Framework 4 to 6 templates need), and both tools get the include folders (`-I`).
+
+## Rust and C/C++ (ADR 0021)
+
+- **Servers**: rust-analyzer (key `rust`) and clangd (key `cpp`, for C and C++; `.ino` stays
+  with arduino-cli) are the machine's (`baku_core::native`: `rustup which rust-analyzer`,
+  LLVM's and Visual Studio's folders, `xcrun`), configured in `lsp/native.rs`: deep Cargo
+  workspaces as `linkedProjects`, clangd's `--compile-commands-dir` from the newest
+  `compile_commands.json` of the usual build folders. Integration test:
+  `crates/baku-core/tests/native_servers.rs` (ignored, needs the tools).
+- **Projects**: `native_projects` reads the Cargo workspaces (`baku_core::cargo`:
+  `cargo metadata --no-deps --offline`) and the CMake projects (`baku_core::cmake`: the
+  top-level `CMakeLists.txt` with a `project()`, presets with their `include`s);
+  `lib/nativeTasks.ts` turns them into tasks of the Tasks panel (`store/tasks.ts runNative`, a
+  build whose diagnostics go to the Error List through `reportBuild`).
+- **Output**: the `cargo` profile of `baku_core::process` decodes cargo's JSON messages
+  (`--message-format=json-diagnostic-rendered-ansi`) into rustc's rendered lines, the first
+  carrying the primary span; CMake builds use the kit's `gcc` profile (MSBuild's on Windows,
+  which reads MSVC's messages).
+
+## Profiler (ADR 0012)
+
+- **Host**: `dotnet/Baku.DiagnosticsHost` (net8.0, `RollForward=LatestMajor`, the workspace
+  host's JSON-RPC framing linked from `Baku.WorkspaceHost/Protocol`), one per Baku, started on
+  the first profiler call and stopped with Baku. It wraps the kit's `Bestiaire.Diagnostics`:
+  `processes/list`, `counters/start|read|stop` (the last 600 points per series),
+  `cpu/start|status|stop` (2 s sampling windows aggregated into folded stacks, the heaviest
+  returned at the end), `gcdump/collect` and `gcdump/read` (type statistics, 400 types at
+  most). The kit's errors become `{ code: 'diagnostics-failed', subject: <kit code> }`
+  (`processNotFound`, `attachFailed`, `unsupportedRuntime`…).
+- **Rust**: `baku_core::diagnostics::DiagnosticsHost` (start, call with a timeout);
+  `src-tauri/src/diagnostics.rs` holds the host and exposes `diagnostics_*` commands; snapshots
+  go to the app cache (`snapshots/`). Published by `scripts/dotnet-build.mjs` into
+  `resources/dotnet/diagnostics` (the script fails if TraceEvent's native DLLs reach it).
+- **UI**: `store/profiler.ts` (process, counters polled every second, CPU recording, the last
+  ten snapshots, the two chosen ones), `components/profiler/ProfilerPanel.tsx` (lazy bottom
+  panel: counter cards with sparklines, the kit's `FlameGraph` / `CallTree` and a hot-spot
+  table, snapshot types and comparison). `lib/profiler.ts` is pure and tested: formats, trend
+  per minute, snapshot comparison and leak suspects (application types first), hot spots, and
+  the summaries sent to the AI. Flame colours are the `--flame-*` variables of `themes.css`.
+- **Unsupported processes**: `baku_core::profiler_processes::unsupported` (command
+  `diagnostics_unsupported`, the host's pid left out) gives the .NET processes missing from
+  the host's list with a reason (`netfx`, `other-user`, `diagnostics-disabled`, `container`,
+  `other-tmpdir`, `unreachable`); `store/profiler.ts` reads them after the list, the picker
+  greys them, `UnsupportedList` explains them.
+- **Requests**: host `Requests.cs` (`RequestTracer`: EventPipe providers and the
+  correlation of events to requests by EventSource activities; `RequestSessions`: the last
+  1000 requests of a session, read by `seq`), commands `diagnostics_requests_*`,
+  `store/profiler.ts` (session started when the view opens, polled every second, paused,
+  cleared), `lib/requests.ts` (N+1, flags, timeline, filter, AI summary), `RequestsView.tsx`.
+  Demo: `lib/backend/demoRequests.ts`.
+- **Traced runs** (.NET Framework requests): `src-tauri/src/traced.rs` (`traced_env`: the
+  OpenTelemetry instrumentation of `tools.json` installed, `Ingest::trace_port`,
+  `otel_requests::instrumentation_env`; `traced_start` / `_read` / `_stop`: `Requests` over the
+  stream `otel-<service>`), `store/run.ts` (`run(tabId, { traceEnv })`: the variables added to
+  the startup project, IIS Express included), `store/profiler.ts` (`traceRun`, one poll for both
+  sources).
+- **AI**: "Analyse with AI" calls `explainProfile` (`store/aiChat.ts`, chat action `profile`):
+  the summary (top lists only, redacted) is wrapped as data in `profilePrompt`, and the
+  assistant searches the workspace and proposes the fix with `propose_edit`.
+- **Demo**: `lib/backend/demoDiagnostics.ts` simulates two processes of Contoso.Shop, one of
+  them leaking (`OrderSnapshot` kept by an event handler), with plausible CPU stacks.
+- **Picker**: `describeProcess` (lib/profiler.ts) tells applications from tools by their
+  command line (MSBuild nodes, compiler server, language servers, Baku's hosts, test hosts, the
+  .NET CLI); tools are hidden unless asked (`showTools`, kept in `localStorage`). "Run and
+  profile" and "Debug with the profiler" follow a program the tab already runs instead of
+  starting it again. "Stop the process": a debugged program ends its session, another is
+  stopped by `baku_core::process::kill_pid` (`process_kill`) after a confirmation.
+  The memory and start time of each process come from the system
+  (`baku_core::process_details`: `ps` on Linux and macOS, `GetProcessTimes` /
+  `GetProcessMemoryInfo` on Windows), added by `diagnostics_processes` to the host's list.
+
+## Assembly explorer (ADR 0015)
+
+- **Host**: the diagnostics host (ADR 0012, one per Baku) references ICSharpCode.Decompiler;
+  `Decompiler.cs` keeps one `CSharpDecompiler` per assembly file (the eight last used, dropped
+  when the file changes) and answers `assembly/load` (types without the compiler's own),
+  `assembly/members` (signatures by `CSharpAmbience`), `assembly/decompile` (C# by the
+  decompiler, IL by `ReflectionDisassembler`), with Roslyn's `#region Assembly …` header,
+  `assembly/search` (members by name, 200 at most) and `assembly/saveProject`
+  (`WholeProjectDecompiler`; `FrameworkReferences` writes the framework's references as plain
+  `<Reference>`). .NET Framework assemblies resolve against NuGet's reference assemblies.
+  Errors are coded (`notAnAssembly`, `typeNotFound`, `memberNotFound`, `decompileFailed`) and
+  arrive as `diagnostics-failed` with that subject.
+- **Rust**: `src-tauri/src/decompiler.rs` (`decompiler_outputs`, `_load`, `_members`, `_open`);
+  `_open` writes the text at `baku_core::lsp::decompiled::explorer_document` (`<app
+cache>/decompiled/<assembly>-<hash>/<namespace>/<type>.cs|.il`), which `decompiled_read`
+  accepts like Roslyn's folder and the SourceLink cache. `baku_core::assemblies` finds the
+  newest build output of each project (`bin/<configuration>[/<framework>]/<project>.dll`).
+- **UI**: `store/assemblies.ts` (the list, persisted; entries, members loaded on expansion,
+  the C# / IL choice; the first decompilation asks for the notice of P2-M1),
+  `lib/assemblies.ts` (pure, tested: the tree's rows, filter, member order),
+  `components/assemblies/AssembliesPanel.tsx` (lazy side panel, virtualised tree, keyboard and
+  context menus). The palette and the explorer's menu of a `.dll` hand paths over through
+  `lib/assemblyQueue.ts`, so the store stays out of the start-up chunk.
+- **Debugger frames without source**: `DebugSession::module_path` (netcoredbg's `module`
+  events), `debug_module_path`, `decompiler_frame` (host `assembly/frame`: type and method from
+  the frame's name, the method's line); `store/debug.ts` `reveal` decompiles a .NET frame
+  without source when the user picks it (or at a stop once the notice is accepted, never a
+  dialog at a pause), and the Call Stack marks such frames **decompiled**. The notice is shared
+  (`lib/decompileNotice.ts`).
+- **Breakpoints in decompiled code**: host `assembly/symbols` writes a portable PDB of the
+  decompiled assembly (`PortablePdbWriter`, sources embedded) next to it, under the name of its
+  CodeView entry (netcoredbg looks nowhere else), then extracts the sources into `<app
+cache>/decompiled/symbols/<assembly>-<hash>/` with `symbols.json` (assembly, PDB size and
+  time, top-level type → document). A PDB is Baku's only while the manifest matches it: one of
+  the build is never overwritten (`symbolsExist`) nor removed. `baku_core::symbols` reads the
+  manifests; `SymbolMap` (in `Runtime`, loaded by `debug.rs` for .NET sessions) sends a
+  breakpoint of an extracted file under its document name (`Shop.Lib/Pricing.cs`) and turns the
+  frames of `stackTrace` back into the extracted file, `source.origin = "decompiled"`, which
+  `frameLocation` opens as a `decompiled:` document. `decompiler_load` reports the symbols,
+  `decompiler_open` opens a type in its generated source (a member at its first sequence point,
+  host `assembly/symbolLine`), and `read_in` marks those documents `debuggable` (the banner;
+  `editor/debug.ts` refuses a breakpoint in any other decompiled document, with the hint).
+- **Demo**: `lib/backend/demoAssemblies.ts`: Contoso.Shop's API and domain, their types and
+  members, C# and IL documents registered with `demoDecompiled.ts`; framework frames of the
+  demo debugger (`demoDebug.ts`) carry modules and decompile to plausible types; symbols are
+  kept in memory.
+
+## Classic ASP.NET, AngularJS and React
+
+- **Sass and Less** (`lib/styles.ts`, pure and tested): `.sass` highlighted with tm-grammars'
+  grammar (SCSS and Less also go to the CSS server). `editor/styles.ts` answers "Go to
+  definition" on `@use` / `@forward` / `@import` (partials, `_index`, `~package` and bare
+  packages of node_modules, angular.json's `stylePreprocessorOptions.includePaths`), the first
+  candidate that reads. New Angular components take angular.json's component style
+  (`schematics`, else `inlineStyleLanguage`). Sites without a CLI (AngularJS, ASP.NET MVC):
+  `store/styleCompile.ts` reads Web Compiler's `compilerconfig.json` files and, after a save
+  (`saveDocument`, loaded by `import()`), runs `npx sass` / `npx lessc` for the entry saved (or
+  the entries of the same family for a partial) in the Output panel; commands compile them all
+  and add a sheet. The AngularJS preview links the page's sheets, a source replaced by its
+  compiled CSS; React and Angular previews import global Sass / Less sheets when `sass` / `less`
+  is installed.
+
+- **IIS Express** (audit B2): a legacy web project run with Ctrl+F5 is built, then served by
+  `iisexpress.exe /path: /port:` at its `IISUrl` (`lib/debug/iisExpress.ts`, `store/run.ts`).
+  A Visual Studio "Web Site" (startup kind `web-site`, its folder) is served the same way without
+  a build, on the `VWDPort` of its `WebsiteProperties` in the solution (`webSiteUrlOf`).
+- **Configuration transforms** (`lib/xdt.ts`: a small XML tree keeping the text, XDT
+  transforms and Match / Condition locators; `TransformPreviewDialog`): `Web.Release.config`
+  applied to `Web.config` in Monaco's diff editor.
+- **AngularJS navigation** (`lib/angularjs.ts`, `editor/angularjs.ts`): registrations found by
+  one search, cached 30 s; definitions from templates and scripts.
+- **React**: file templates (component with CSS module and test, hook, context), snippets
+  (`editor/reactSnippets.ts`), "New project" React + Vite (`lib/frontendTemplates.ts`: `npm
+create vite`, `npm install`, an `.esproj` added to the solution).
+- **Live component preview** (`lib/preview/harness.ts`, `store/preview.ts`,
+  `components/preview/PreviewPanel.tsx`): a page written in the project
+  (`node_modules/.baku-preview/react|angular`, `.baku/preview/angularjs` for AngularJS) and
+  served by the project's own Vite (React: its config; Angular: Analog's plugin, the component
+  created by `createComponent` and `setInput`; AngularJS: angular.js and the module's scripts
+  with a `<base>` at the web project). Props as JSON sent by `postMessage` (no reload), `"action"`
+  values reported, errors shown; Vite's hot reload applies the saved file. The CSP allows frames
+  of `localhost`. Checked against a real Vite + React project during development.
+- **Blazor** (`.razor`): `blazorHarness` writes a Blazor Web App in `.baku/preview/blazor`
+  (`BakuPreview.csproj` referencing the nearest `.csproj`, the component found by its full name
+  in that assembly, then by its simple name) run by `dotnet watch` (Development: the library's
+  static web assets and scoped CSS; no browser refresh script). `PreviewHost` is the interactive
+  server page: `DynamicComponent` with the props converted to the `[Parameter]` types
+  (`EventCallback` → an action, `RenderFragment` → text) through JS interop. Shown in Baku's
+  frame: antiforgery's `X-Frame-Options` suppressed, WebSocket compression off (no
+  `frame-ancestors 'self'`). Checked against a real Blazor project and a Razor class library
+  (rendering, actions, props without reload, hot reload).
 
 ## File nesting and .NET resource editors (issues #61, #62)
 

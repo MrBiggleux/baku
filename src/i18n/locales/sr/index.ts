@@ -1,11 +1,14 @@
 import type { Messages } from '../../index';
 import { ai } from './ai';
+import { assist } from './assist';
+import { aspire } from './aspire';
 import { boards } from './boards';
 import { build } from './build';
 import { common } from './common';
 import { coverage } from './coverage';
 import { debug } from './debug';
 import { decompiled } from './decompiled';
+import { devtools } from './devtools';
 import { diagrams } from './diagrams';
 import { dock } from './dock';
 import { dotnet } from './dotnet';
@@ -16,8 +19,10 @@ import { explorer } from './explorer';
 import { git } from './git';
 import { groups } from './groups';
 import { help } from './help';
+import { imports } from './imports';
 import { languages } from './languages';
 import { logs } from './logs';
+import { npm } from './npm';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
 import { outline } from './outline';
@@ -25,9 +30,18 @@ import { output } from './output';
 import { patterns } from './patterns';
 import { plugins } from './plugins';
 import { references } from './references';
+import { regex } from './regex';
 import { resx } from './resx';
+import { prerequisites } from './prerequisites';
+import { preview } from './preview';
 import { retarget } from './retarget';
+import { scratch } from './scratch';
 import { search } from './search';
+import { stack } from './stack';
+import { styles } from './styles';
+import { t4 } from './t4';
+import { profiler } from './profiler';
+import { assemblies } from './assemblies';
 import { settings } from './settings';
 import { shell } from './shell';
 import { tasks } from './tasks';
@@ -39,12 +53,15 @@ import { wf3 } from './wf3';
 
 export const sr: Messages = {
   ai,
+  assist,
+  aspire,
   boards,
   build,
   common,
   coverage,
   debug,
   decompiled,
+  devtools,
   diagrams,
   dock,
   dotnet,
@@ -55,8 +72,10 @@ export const sr: Messages = {
   git,
   groups,
   help,
+  imports,
   languages,
   logs,
+  npm,
   nuget,
   netfx,
   outline,
@@ -64,9 +83,18 @@ export const sr: Messages = {
   patterns,
   plugins,
   references,
+  regex,
   resx,
+  prerequisites,
+  preview,
   retarget,
+  scratch,
   search,
+  stack,
+  styles,
+  t4,
+  profiler,
+  assemblies,
   settings,
   shell,
   tasks,

@@ -6,6 +6,18 @@ export const debug: Messages['debug'] = {
   startup: 'Početni projekat',
   profile: 'Profil pokretanja',
   start: 'Pokreni debagovanje',
+  startMenu: {
+    more: 'Drugi načini pokretanja',
+    debugProfiler: 'Pokreni debagovanje sa profajlerom',
+    runProfiler: 'Pokreni bez debagovanja sa profajlerom',
+    followProfiler: 'Prati program profajlerom',
+  },
+  locked: {
+    title: 'Program je pokrenut',
+    message:
+      '{names} radi i zaključava svoje datoteke: prevođenje ne bi uspelo. Zaustaviti ga radi prevođenja i pokretanja?',
+    stop: 'Zaustavi i prevedi',
+  },
   framework: 'Ciljni framework',
   runToCursor: 'Izvrši do kursora',
   run: {
@@ -180,6 +192,11 @@ export const debug: Messages['debug'] = {
       other: '[Spoljni kod: {count} okvira]',
     },
     copy: 'Kopiraj okvir',
+    decompiled: 'dekompilovano',
+    decompileTip: 'Nema izvora: klik ga prikazuje dekompilovanog (ICSharpCode.Decompiler)',
+    notice:
+      'Debager je zaustavljen u sklopu bez izvora (framework, NuGet paket): Baku dekompiluje njegovu metodu pomoću ICSharpCode.Decompiler, na vašem računaru. Licenca sklopa treće strane može da zabrani njegovu dekompilaciju: vi ste odgovorni da imate to pravo. Ova poruka se prikazuje samo jednom.',
+    decompileFailed: 'Ovaj okvir ne može da se dekompiluje',
   },
   console: {
     idle: 'Nema sesije',
@@ -268,18 +285,29 @@ export const debug: Messages['debug'] = {
       unknownMember: '„{name}” pokreće konfiguraciju koja ne postoji: {member}.',
     },
   },
+  /** Debugging a .NET Framework program: run without debugger. */
+  netfx: {
+    title: '{name} se pokreće bez debagera',
+    detail:
+      'To je .NET Framework program: netcoredbg debaguje samo .NET (CoreCLR). Baku ga pokreće kao Ctrl+F5, a njegov izlaz je u panelu Izlaz.',
+  },
   startupKinds: {
     web: 'Veb',
     worker: 'Worker',
     'legacy-web': 'ASP.NET (IIS Express)',
+    'web-site': 'Web Site (IIS Express)',
     app: '.NET',
     test: 'Testovi',
     unknown: '.NET',
   },
   blocked: 'Baku ne može da pokrene {name}',
+  iisExpress: {
+    missing:
+      'IIS Express nije instaliran: instalirajte ga iz Podešavanja › Preduslovi, pa ponovo pokrenite (Ctrl+F5).',
+  },
   blockers: {
     'needs-windows': 'Zahteva Windows i IIS Express',
-    'iis-express': 'IIS Express: Baku ga još ne pokreće',
+    'iis-express': 'IIS Express: Ctrl+F5 ga pokreće (debager ne prati .NET Framework)',
     unsupported: 'Baku ga ne pokreće',
   },
   attach: {

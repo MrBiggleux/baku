@@ -58,6 +58,9 @@ fn runtime() -> Result<&'static tokio::runtime::Runtime, Error> {
 #[derive(Default)]
 pub struct Ingest {
     listener: Mutex<Listener>,
+    /// OTLP on a free loopback port for the runs Baku traces (the profiler's requests of a
+    /// .NET Framework application, ADR 0012), whatever the user's reception settings.
+    traces: Mutex<Option<Listener>>,
 }
 
 impl Ingest {
@@ -91,9 +94,39 @@ impl Ingest {
     /// Closes every port (Baku exits).
     pub fn stop(&self) {
         let listener = std::mem::take(&mut *self.lock());
+        let traces = self.traces.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Ok(runtime) = runtime() {
             runtime.block_on(listener.shutdown());
+            if let Some(traces) = traces {
+                runtime.block_on(traces.shutdown());
+            }
         }
+    }
+
+    /// The OTLP/HTTP port a traced run exports to: the user's OTLP reception when it listens,
+    /// else Baku's own, opened on a free loopback port on first use and kept.
+    pub fn trace_port(&self) -> Result<u16, Error> {
+        if let Some(address) = self.lock().status().otlp {
+            return Ok(address.port());
+        }
+        let mut traces = self.traces.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(address) = traces.as_ref().and_then(|l| l.status().otlp) {
+            return Ok(address.port());
+        }
+        let mut listener = Listener::default();
+        let config = bestiaire_logingest::listen::IngestConfig {
+            otlp: Some(std::net::SocketAddr::from((
+                std::net::Ipv4Addr::LOCALHOST,
+                0,
+            ))),
+            ..Default::default()
+        };
+        let status = runtime()?.block_on(listener.reconfigure(&config)).clone();
+        let port = status.otlp.map(|a| a.port()).ok_or_else(|| {
+            Error::new(ErrorCode::Internal).detail(status.error.unwrap_or_default())
+        })?;
+        *traces = Some(listener);
+        Ok(port)
     }
 
     pub fn status(&self) -> IngestStatus {

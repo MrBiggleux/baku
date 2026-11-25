@@ -5,6 +5,18 @@ export const debug = {
   startup: 'Projet de démarrage',
   profile: 'Profil de lancement',
   start: 'Démarrer le débogage',
+  startMenu: {
+    more: 'Autres façons de démarrer',
+    debugProfiler: 'Démarrer le débogage avec le profiler',
+    runProfiler: 'Exécuter sans débogage avec le profiler',
+    followProfiler: 'Suivre le programme avec le profiler',
+  },
+  locked: {
+    title: 'Programme en cours d’exécution',
+    message:
+      '{names} tourne et verrouille ses fichiers : la génération échouerait. L’arrêter pour générer et démarrer ?',
+    stop: 'Arrêter et générer',
+  },
   framework: 'Framework cible',
   runToCursor: 'Exécuter jusqu’au curseur',
   run: {
@@ -175,6 +187,11 @@ export const debug = {
     showExternal: 'Code externe',
     external: { one: '[Code externe]', other: '[Code externe : {count} cadres]' },
     copy: 'Copier le cadre',
+    decompiled: 'décompilé',
+    decompileTip: 'Pas de source : un clic l’affiche décompilé (ICSharpCode.Decompiler)',
+    notice:
+      'Le débogueur est arrêté dans un assembly sans source (framework, paquet NuGet) : Baku décompile sa méthode avec ICSharpCode.Decompiler, sur votre machine. La licence d’un assembly tiers peut interdire sa décompilation : vous êtes responsable d’en avoir le droit. Ce message ne s’affiche qu’une fois.',
+    decompileFailed: 'Impossible de décompiler ce cadre',
   },
   console: {
     idle: 'Aucune session',
@@ -264,18 +281,29 @@ export const debug = {
       unknownMember: '« {name} » démarre une configuration qui n’existe pas : {member}.',
     },
   },
+  /** Debugging a .NET Framework program: run without debugger. */
+  netfx: {
+    title: '{name} est lancé sans débogueur',
+    detail:
+      'C’est un programme .NET Framework : netcoredbg ne débogue que .NET (CoreCLR). Baku le lance comme Ctrl+F5, sa sortie dans le panneau Sortie.',
+  },
   startupKinds: {
     web: 'Web',
     worker: 'Worker',
     'legacy-web': 'ASP.NET (IIS Express)',
+    'web-site': 'Web Site (IIS Express)',
     app: '.NET',
     test: 'Tests',
     unknown: '.NET',
   },
   blocked: 'Baku ne peut pas démarrer {name}',
+  iisExpress: {
+    missing:
+      'IIS Express n’est pas installé : installez-le depuis Réglages › Prérequis, puis relancez (Ctrl+F5).',
+  },
   blockers: {
     'needs-windows': 'Exige Windows et IIS Express',
-    'iis-express': 'IIS Express : pas encore lancé par Baku',
+    'iis-express': 'IIS Express : Ctrl+F5 l’exécute (le débogueur ne suit pas le .NET Framework)',
     unsupported: 'Pas lancé par Baku',
   },
   attach: {

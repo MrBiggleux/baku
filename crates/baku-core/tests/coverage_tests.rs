@@ -183,6 +183,7 @@ fn request(project: &TestProject) -> RunRequest {
         no_build: true,
         debug: false,
         coverage: true,
+        assembly: None,
     }
 }
 

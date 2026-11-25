@@ -40,6 +40,41 @@ pub struct ProjectFacts {
     /// `<TestingExtensionsProfile>None</TestingExtensionsProfile>` (MSTest.Sdk without its
     /// extensions, Microsoft's coverage among them).
     pub no_extensions: bool,
+    /// The test project type of Visual Studio's legacy projects in `ProjectTypeGuids`.
+    pub test_type_guid: bool,
+    /// Not SDK-style (`<Project ToolsVersion=…>` with `<Reference>` items and
+    /// `packages.config`): a .NET Framework project, run from its built assembly.
+    pub legacy: bool,
+}
+
+/// Project type GUID of Visual Studio's (legacy) test projects.
+const TEST_PROJECT_GUID: &str = "3ac096d0-a1c2-e12c-1390-a8335801fdab";
+
+/// The package a legacy project's `<Reference Include="nunit.framework, Version=…">` stands
+/// for (its `packages.config` may be gone, or the assembly copied into a `lib` folder).
+fn package_of_reference(include: &str) -> Option<&'static str> {
+    let name = include.split(',').next()?.trim().to_ascii_lowercase();
+    Some(match name.as_str() {
+        "nunit.framework" => "NUnit",
+        "nunitlite" => "NUnitLite",
+        "xunit" | "xunit.core" | "xunit.assert" => "xunit.core",
+        // MSTest v1 (Visual Studio's QualityTools) and v2.
+        "microsoft.visualstudio.qualitytools.unittestframework"
+        | "microsoft.visualstudio.testplatform.testframework" => "MSTest.TestFramework",
+        _ => return None,
+    })
+}
+
+/// A project file that is not SDK-style (no `Sdk` attribute, `<Sdk>` or `<Import Sdk>`).
+pub fn is_legacy(text: &str) -> bool {
+    let Ok(document) = roxmltree::Document::parse(text) else {
+        return false;
+    };
+    let root = document.root_element();
+    root.attribute("Sdk").is_none()
+        && !root.children().any(|n| {
+            n.has_tag_name("Sdk") || (n.has_tag_name("Import") && n.attribute("Sdk").is_some())
+        })
 }
 
 /// Reads the facts of MSBuild XML text; unreadable XML gives nothing.
@@ -65,6 +100,16 @@ pub fn project_facts(text: &str, facts: &mut ProjectFacts) {
                 if let Some(package) = node.attribute("Include").or(node.attribute("Update")) {
                     facts.packages.push(package.trim().to_owned());
                 }
+            }
+            "Reference" => {
+                if let Some(package) = node.attribute("Include").and_then(package_of_reference) {
+                    facts.packages.push(package.to_owned());
+                }
+            }
+            "ProjectTypeGuids" => {
+                facts.test_type_guid |= node
+                    .text()
+                    .is_some_and(|t| t.to_ascii_lowercase().contains(TEST_PROJECT_GUID));
             }
             "IsTestProject" => facts.is_test_project = Some(is_true()),
             "UseVSTest" => facts.use_vstest |= is_true(),
@@ -120,11 +165,38 @@ pub fn global_json_mtp(root: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Package ids of a `packages.config` file (none when it is missing or unreadable).
+pub fn packages_config(path: &Path) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let Ok(document) = roxmltree::Document::parse(&text) else {
+        return Vec::new();
+    };
+    document
+        .descendants()
+        .filter(|n| n.has_tag_name("package"))
+        .filter_map(|n| n.attribute("id"))
+        .map(|id| id.trim().to_owned())
+        .filter(|id| !id.is_empty())
+        .collect()
+}
+
 /// Facts of a project: its file, then the nearest `Directory.Build.props` up to the root.
 pub fn read_facts(root: &Path, project_file: &Path) -> ProjectFacts {
     let mut facts = ProjectFacts::default();
     if let Ok(text) = std::fs::read_to_string(project_file) {
         project_facts(&text, &mut facts);
+        facts.legacy = is_legacy(&text);
+    }
+    // The packages of a legacy project.
+    if let Some(dir) = project_file.parent() {
+        facts
+            .packages
+            .extend(packages_config(&dir.join("packages.config")));
+    }
+    if facts.test_type_guid {
+        facts.is_test_project = facts.is_test_project.or(Some(true));
     }
     let mut dir = project_file.parent();
     while let Some(folder) = dir {
@@ -176,12 +248,16 @@ pub fn dotnet_project(root: &Path, hint: &DotnetProjectHint) -> Option<TestProje
             dir,
             manager: None,
             angular: None,
-            coverage: Some(super::coverage::dotnet_collector(
-                &facts.packages,
-                platform,
-                facts.mstest_sdk,
-                !facts.no_extensions,
-            )),
+            // A .NET Framework assembly: no collector Baku drives (coverlet needs .NET).
+            coverage: (!facts.legacy).then(|| {
+                super::coverage::dotnet_collector(
+                    &facts.packages,
+                    platform,
+                    facts.mstest_sdk,
+                    !facts.no_extensions,
+                )
+            }),
+            legacy: facts.legacy,
             tests: Vec::new(),
         }
     })
@@ -540,6 +616,7 @@ pub fn js_projects(root: &Path) -> Result<Vec<TestProject>, Error> {
                     angular.is_some(),
                 ),
                 angular,
+                legacy: false,
                 tests: Vec::new(),
             });
         }
@@ -624,6 +701,92 @@ mod tests {
             r#"<Project><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup></Project>"#,
         );
         assert_eq!(classify(&marked, false).unwrap().0, TestFramework::Dotnet);
+    }
+
+    #[test]
+    fn legacy_net_framework_test_projects() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let project = |name: &str, text: &str, packages: Option<&str>| {
+            std::fs::create_dir_all(root.join(name)).unwrap();
+            std::fs::write(root.join(format!("{name}/{name}.csproj")), text).unwrap();
+            if let Some(packages) = packages {
+                std::fs::write(root.join(format!("{name}/packages.config")), packages).unwrap();
+            }
+            dotnet_project(
+                root,
+                &DotnetProjectHint {
+                    path: format!("{name}/{name}.csproj"),
+                    packages: Vec::new(),
+                },
+            )
+        };
+        // Visual Studio 2015's NUnit project: a `<Reference>` and `packages.config`.
+        let nunit = project(
+            "Shop.Tests",
+            r#"<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup><TargetFrameworkVersion>v4.6</TargetFrameworkVersion></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="nunit.framework, Version=3.13.3.0, Culture=neutral, PublicKeyToken=2638cd05610744eb, processorArchitecture=MSIL">
+      <HintPath>..\packages\NUnit.3.13.3\lib\net45\nunit.framework.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>"#,
+            Some(r#"<packages><package id="NUnit" version="3.13.3" targetFramework="net46" /></packages>"#),
+        )
+        .unwrap();
+        assert_eq!(nunit.framework, TestFramework::Nunit);
+        assert_eq!(nunit.platform, TestPlatform::Vstest);
+        assert!(nunit.legacy);
+        assert_eq!(nunit.coverage, None, "no collector for the .NET Framework");
+        // `packages.config` alone (the reference lost its version).
+        let xunit = project(
+            "Xunit.Tests",
+            r#"<Project ToolsVersion="4.0"><ItemGroup><Reference Include="System" /></ItemGroup></Project>"#,
+            Some(r#"<packages><package id="xunit.core" version="2.4.1" /></packages>"#),
+        )
+        .unwrap();
+        assert_eq!(xunit.framework, TestFramework::Xunit);
+        // MSTest v1: Visual Studio's QualityTools and the test project type.
+        let mstest = project(
+            "Old.Tests",
+            r#"<Project ToolsVersion="4.0">
+  <PropertyGroup><ProjectTypeGuids>{3AC096D0-A1C2-E12C-1390-A8335801FDAB};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids></PropertyGroup>
+  <ItemGroup><Reference Include="Microsoft.VisualStudio.QualityTools.UnitTestFramework, Version=10.1.0.0" /></ItemGroup>
+</Project>"#,
+            None,
+        )
+        .unwrap();
+        assert_eq!(mstest.framework, TestFramework::Mstest);
+        // The test project type alone.
+        let typed = project(
+            "Typed.Tests",
+            r#"<Project ToolsVersion="4.0"><PropertyGroup><ProjectTypeGuids>{3AC096D0-A1C2-E12C-1390-A8335801FDAB}</ProjectTypeGuids></PropertyGroup></Project>"#,
+            None,
+        )
+        .unwrap();
+        assert_eq!(typed.framework, TestFramework::Dotnet);
+        // A legacy library is not a test project; an SDK-style one is not legacy.
+        assert!(project(
+            "Core",
+            r#"<Project ToolsVersion="15.0"><ItemGroup><Reference Include="System" /></ItemGroup></Project>"#,
+            Some(r#"<packages><package id="Newtonsoft.Json" version="13.0.3" /></packages>"#),
+        )
+        .is_none());
+        let sdk = project(
+            "Sdk.Tests",
+            r#"<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="NUnit" Version="4.0.0" /></ItemGroup></Project>"#,
+            None,
+        )
+        .unwrap();
+        assert!(!sdk.legacy);
+        assert!(sdk.coverage.is_some());
+        assert!(!is_legacy(
+            r#"<Project><Sdk Name="Microsoft.NET.Sdk" /></Project>"#
+        ));
+        assert!(!is_legacy(
+            r#"<Project><Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" /></Project>"#
+        ));
     }
 
     #[test]

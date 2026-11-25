@@ -21,3 +21,9 @@ The keystroke target is split in two measurable parts: main-thread work per keys
 measures 16.3 ms p95 keystroke-to-paint in headless Chromium, so "< 16 ms end to end" cannot be
 met by any editor. Measured after #41: frame work p95 5.7 ms, keystroke-to-paint p95 26 ms, no
 long task while typing.
+
+## Amendment (2026-11-25)
+
+The CI runs of commits and PRs are removed (counted Actions minutes): the benchmarks run on the
+author's machine (`node scripts/bench.mjs`, `node scripts/bench-compare.mjs`) before a release,
+and only the release workflow stays on Actions.

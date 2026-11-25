@@ -85,10 +85,62 @@ fn is_stale(path: &Path) -> bool {
         .is_none_or(|age| age > MAX_AGE)
 }
 
+/// A schema address Baku may download by itself (security audit 2026-11-07): http(s) on a public
+/// host name; no IP address of the machine or of the local network, no `localhost`, `.local` or
+/// single-label name (a repository's `"$schema"` must not make Baku call an intranet service).
+pub fn public_schema_url(url: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    if !matches!(parsed.scheme(), "https" | "http") {
+        return false;
+    }
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    match host.trim_matches(['[', ']']).parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => {
+            let [a, b, ..] = ip.octets();
+            !(ip.is_private()
+                || ip.is_loopback()
+                || ip.is_link_local()
+                || ip.is_unspecified()
+                || ip.is_broadcast()
+                || (a == 100 && (64..128).contains(&b)))
+        }
+        Ok(std::net::IpAddr::V6(ip)) => {
+            !(ip.is_loopback()
+                || ip.is_unspecified()
+                || (ip.segments()[0] & 0xfe00) == 0xfc00
+                || (ip.segments()[0] & 0xffc0) == 0xfe80)
+        }
+        Err(_) => {
+            let name = host.trim_end_matches('.').to_ascii_lowercase();
+            name.contains('.')
+                && name != "localhost"
+                && !name.ends_with(".localhost")
+                && !name.ends_with(".local")
+                && !name.ends_with(".internal")
+                && !name.ends_with(".lan")
+        }
+    }
+}
+
 /// Downloads a JSON document (at most `MAX_BYTES`, valid JSON) to `path`, atomically.
 fn fetch(url: &str, path: &Path, timeout: Duration) -> Result<String, String> {
+    if !public_schema_url(url) {
+        return Err("not a public address".into());
+    }
     let client = reqwest::blocking::Client::builder()
         .user_agent(concat!("Baku/", env!("CARGO_PKG_VERSION")))
+        // Each redirect checked like the first address.
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 || !public_schema_url(attempt.url().as_str()) {
+                attempt.stop()
+            } else {
+                attempt.follow()
+            }
+        }))
         .connect_timeout(Duration::from_secs(10))
         .timeout(timeout)
         .build()
@@ -205,7 +257,7 @@ impl SchemaStore {
         uri: &str,
         notifier: &Notifier,
     ) -> Result<Value, (i64, String)> {
-        if !(uri.starts_with("https://") || uri.starts_with("http://")) {
+        if !public_schema_url(uri) {
             return Err((UNAVAILABLE, format!("unsupported schema location {uri}")));
         }
         let path = self.schema_path(uri);
@@ -238,6 +290,27 @@ impl SchemaStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn downloads_public_schemas_only() {
+        assert!(public_schema_url(
+            "https://json.schemastore.org/package.json"
+        ));
+        assert!(public_schema_url("http://json-schema.org/draft-07/schema#"));
+        for url in [
+            "http://192.168.1.1/cgi-bin/reboot",
+            "http://127.0.0.1:8080/x",
+            "http://localhost/x",
+            "https://intranet/x",
+            "https://printer.local/x",
+            "http://[::1]/x",
+            "http://10.0.0.5/x",
+            "http://169.254.169.254/latest",
+            "file:///etc/passwd",
+        ] {
+            assert!(!public_schema_url(url), "{url}");
+        }
+    }
 
     #[test]
     fn associations_of_the_catalogue() {

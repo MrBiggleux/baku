@@ -74,6 +74,10 @@ export const explorer = {
     copyRelativePath: 'Copier le chemin relatif',
     copyName: 'Copier le nom',
     properties: 'Propriétés',
+    /** The solution's folder as a workspace of its own (front-end work, no MSBuild). */
+    openAsFolder: 'Ouvrir le dossier seul (sans la solution)',
+    /** A .sln / .slnx / project file of a folder, opened as a workspace. */
+    openAsWorkspace: 'Ouvrir comme espace de travail',
     /** Empty area of the explorer (issue #66). */
     openFilesView: 'Ouvrir dans la vue Fichiers',
     sortAsFile: 'Ordre du fichier de solution',
@@ -97,7 +101,9 @@ export const explorer = {
     location: 'Dans {folder}',
     root: 'la racine de l’espace de travail',
     namespace: 'Espace de noms : {namespace}',
-    angularFolder: 'Crée le dossier {folder} avec les fichiers .ts, .html et .scss.',
+    angularFolder: 'Crée le dossier {folder} avec les fichiers .ts, .html et .{style}.',
+    reactFolder: 'Crée le dossier {folder} avec le composant .tsx, son module CSS et son test.',
+    style: 'Feuille de style',
     sketchFolder: 'Crée le dossier {folder} avec {folder}.ino et sketch.yaml.',
     create: 'Créer',
     templates: {
@@ -109,6 +115,10 @@ export const explorer = {
       razor: 'Vue Razor',
       typescript: 'Fichier TypeScript',
       angular: 'Composant Angular',
+      react: 'Composant React',
+      reactHook: 'Hook React',
+      reactContext: 'Contexte React',
+      angularjs: 'Composant AngularJS',
       json: 'Fichier JSON',
       markdown: 'Document Markdown',
       sketch: 'Sketch Arduino',

@@ -55,6 +55,10 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI is not installed yet: install it from the title bar.',
   'arduino-cli-failed': 'The Arduino CLI command “{subject}” failed.',
+  // Rust and C/C++ (ADR 0021).
+  'diagnostics-failed': 'Profiling failed ({subject}).',
+  'native-tool-missing':
+    '{subject} was not found on this machine: install it from Settings › Prerequisites.',
   // Log sources (issue #60).
   'companion-missing':
     'Loginu’s .NET companion was not found ({subject}): install Loginu, or set its path in Settings › Logs.',
@@ -75,6 +79,16 @@ export const errors: Messages['errors'] = {
     'coverlet.console needs the built test assembly of {subject}: build the project, then run again.',
   'ef-probe-missing': 'The Entity Framework probe is not installed with Baku ({subject}).',
   'ef-not-built': 'Not built: {subject}. Build the startup project, then read the model again.',
+  'tests-netfx': 'The tests of {subject} cannot run here.',
+  /** Reasons of `tests-netfx` (a legacy .NET Framework project, coded detail). */
+  testsNetfx: {
+    'not-built':
+      'No built assembly of {subject} was found: build the project (Visual Studio’s MSBuild or the compile check), then run again.',
+    debug:
+      '{subject} is a .NET Framework project: its test host cannot be debugged with netcoredbg (CoreCLR only). Run the tests without the debugger.',
+    windows:
+      '{subject} is a .NET Framework project: its tests only run on Windows (the .NET Framework test host of Microsoft’s SDK).',
+  },
   'ef-unsupported': 'The model of {subject} cannot be read on this system.',
   'ef-probe-failed': 'The Entity Framework probe failed.',
   'ef-tool-missing': 'dotnet-ef is not installed for this workspace.',
@@ -127,6 +141,8 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI is not installed yet.',
     'arduino-cli-failed': 'An Arduino CLI command failed.',
+    'diagnostics-failed': 'Profiling failed.',
+    'native-tool-missing': 'Rust or C/C++ tool not found: see Settings › Prerequisites.',
     // Log sources (issue #60).
     'companion-missing': 'Loginu’s .NET companion was not found.',
     'companion-failed': 'The .NET companion failed.',
@@ -145,6 +161,7 @@ export const errors: Messages['errors'] = {
     'coverage-target-missing': 'The built test assembly was not found.',
     'ef-probe-missing': 'The Entity Framework probe is not installed with Baku.',
     'ef-not-built': 'The startup project is not built.',
+    'tests-netfx': 'These tests cannot run here.',
     'ef-unsupported': 'The model cannot be read on this system.',
     'ef-probe-failed': 'The Entity Framework probe failed.',
     'ef-tool-missing': 'dotnet-ef is not installed for this workspace.',

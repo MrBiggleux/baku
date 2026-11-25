@@ -14,6 +14,7 @@ import type {
 } from '../types';
 import { markCycles } from './graph';
 import type { DiagramEdge, DiagramGraph, DiagramGroup, DiagramNode } from './model';
+import { isEvaluable } from '../explorerTree';
 
 /** The `package.json` of the workspace root or of an attached folder. */
 export interface NpmManifest {
@@ -127,7 +128,10 @@ export function buildProjectGraph(input: ProjectGraphInput): DiagramGraph {
     const sdk = evaluated?.sdk ?? fact?.sdk ?? undefined;
     // A project MSBuild does not evaluate (`.esproj`, `.sqlproj`…): its file may hold no
     // reference, not an error.
-    const failed = !!(evaluated?.error || (fact?.error && project?.kind !== 'other'));
+    const failed = !!(
+      evaluated?.error ||
+      (fact?.error && project !== undefined && isEvaluable(project.kind))
+    );
     const output = evaluated?.outputType ?? fact?.outputType ?? undefined;
     const badges = [
       output && /exe/i.test(output) ? 'Exe' : null,

@@ -2,6 +2,11 @@ import type { Messages } from '../../index';
 
 export const build: Messages['build'] = {
   group: 'Build',
+  upToDate: {
+    label: 'Skip the build of an up-to-date project',
+    desc: 'On start (debugging, run, profiler), dotnet build is not run when no file of the project, of the projects it references or of their imports (Directory.Build.props, global.json…) changed since its last successful build, as Visual Studio’s fast up-to-date check.',
+    skipped: '{name} is up to date: build skipped (no change since the last successful build).',
+  },
   actions: {
     build: 'Build',
     rebuild: 'Rebuild',

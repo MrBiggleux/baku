@@ -74,7 +74,7 @@ WebKitGTK development packages.
 ## GitHub and CI
 
 - Issues and epics on GitHub (no Project board). PR titles and commits in Conventional Commits.
-- **Private repository, counted Actions minutes** (macOS ×10, Windows ×2): verify everything
-  locally, group commits in one push, never push an empty commit or rerun a job for nothing,
-  keep PRs in draft until ready (CI ignores drafts).
+- **Private repository, counted Actions minutes**: no CI on commits or PRs, only the release
+  workflow (`release.yml`: release-please on `main`). Verify everything locally (the checks
+  above) before a push, group commits in one push, never push an empty commit.
 - Installers: Windows, Linux and macOS Apple Silicon only; never macOS Intel nor universal.

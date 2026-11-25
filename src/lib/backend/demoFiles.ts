@@ -3,6 +3,7 @@
  * first time a file is opened. Fictitious code, written to show the editor and its
  * highlighting: a .NET API with its domain, an Angular front end, project files, CI.
  */
+import { DEMO_ASPIRE_CONTENTS } from './demoAspireFiles';
 import { NETFX_CONTENTS, NETFX_ROOT } from './demoNetfxData';
 import { UI_CONTENTS } from './demoUiFiles';
 import {
@@ -12,6 +13,26 @@ import {
   VITEST_CONFIG_TS,
 } from './demoTestFiles';
 import { CHECKOUT_CONTROLLER_CS, ORDER_SERVICE_CS } from './demoDiagramFiles';
+
+/** A Blazor component (live preview of `.razor` files). */
+const ORDER_BADGE_RAZOR = `<span class="badge @(Paid ? "paid" : "pending")" title="Order @Number">
+    @Number · @Total.ToString("0.00") €
+    @if (!Paid)
+    {
+        <button @onclick="() => OnPay.InvokeAsync(Number)">Pay</button>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Number { get; set; } = "";
+
+    [Parameter] public decimal Total { get; set; }
+
+    [Parameter] public bool Paid { get; set; }
+
+    [Parameter] public EventCallback<string> OnPay { get; set; }
+}
+`;
 
 const PROGRAM_CS = `using Contoso.Shop.Domain.Orders;
 using Contoso.Shop.Infrastructure;
@@ -28,6 +49,12 @@ builder.Services.AddDbContext<ShopDbContext>(options =>
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins("http://localhost:4200").AllowAnyHeader().AllowAnyMethod()));
+
+// Settings of appsettings.json: hover a key for its values, Go to definition opens it.
+var currency = builder.Configuration["Shop:Currency"] ?? "EUR";
+var maxLines = builder.Configuration.GetValue<int>("Shop:MaxOrderLines");
+var freeShipping = builder.Configuration.GetSection("Shop").GetValue<decimal>("FreeShippingFrom");
+var paymentKey = builder.Configuration["Payments:ApiKey"];
 
 var app = builder.Build();
 
@@ -227,6 +254,74 @@ public interface IOrderRepository
 }
 `;
 
+// Regular expressions in the code (the editor explains, checks and completes them).
+const NIGHTLY_REPORT_CS = `using Hangfire;
+using Npgsql;
+
+namespace Contoso.Shop.Infrastructure.Jobs;
+
+/// <summary>Sends the sales report of the day before (Hangfire recurring job).</summary>
+public sealed class NightlyReport(ILogger<NightlyReport> logger)
+{
+    // Reporting database (PostgreSQL); hover a key for its meaning, a typo is underlined.
+    private const string ReportingDb =
+        "Host=reports.contoso.local;Port=5432;Database=reporting;Username=report;Password=Sup3rS3cret!;SSL Mode=Require;Timout=30";
+
+    public static void Register() =>
+        RecurringJob.AddOrUpdate<NightlyReport>("nightly-report", job => job.RunAsync(), "30 2 * * 1-6");
+
+    public async Task RunAsync()
+    {
+        await using var connection = new NpgsqlConnection(ReportingDb);
+        await connection.OpenAsync();
+        var day = DateTime.Today.AddDays(-1);
+        var (total, lines) = await SalesOf(connection, day);
+        logger.LogInformation("Report of {Day:dddd d MMMM} sent: {Total:C} in {Lines:N0} lines", day, total, lines);
+        var file = $"sales-{day:yyyy-MM-dd}.csv";
+        var title = $"Sales of {day:dd/mm/yyyy}";
+        var share = (total / 1250m).ToString("P1");
+        // Reports before this date (Unix seconds) are archived.
+        var archivedBefore = DateTimeOffset.FromUnixTimeSeconds(1767225600);
+    }
+
+    private static Task<(decimal Total, int Lines)> SalesOf(NpgsqlConnection connection, DateTime day) =>
+        Task.FromResult((1234.56m, 42));
+}
+`;
+const SKU_RULES_CS = `using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
+
+namespace Contoso.Shop.Domain.Products;
+
+/// <summary>Rules of the catalogue codes.</summary>
+public static partial class SkuRules
+{
+    // Two letters, a dash, three digits: BK-042.
+    private static readonly Regex Sku = new(@"^(?<family>[A-Z]{2})-(?<number>\\d{3})$", RegexOptions.IgnoreCase);
+
+    [GeneratedRegex("^(?<year>\\\\d{4})-(?<month>0[1-9]|1[0-2])$")]
+    private static partial Regex Month();
+
+    public static bool IsSku(string value) => Regex.IsMatch(value, @"^[A-Z]{2}-\\d{3}$");
+
+    // The family first: "BK-042" becomes "042 (BK)".
+    public static string Display(string sku) =>
+        Regex.Replace(sku, @"^(?<family>[A-Z]{2})-(?<number>\\d{3})$", "\${number} (\${family})");
+
+    // lang=regex
+    public const string Ean13 = @"^\\d{13}$";
+
+    // An unclosed group: underlined as you type.
+    public static bool Broken(string s) => Regex.IsMatch(s, @"^(\\d+-[a-z]$");
+}
+
+public sealed class NewProduct
+{
+    [RegularExpression(@"[A-Z]{2}-\\d{3}")]
+    public string Sku { get; set; } = "";
+}
+`;
+
 const PRODUCT_CS = `namespace Contoso.Shop.Domain.Products;
 
 public sealed record Product(Guid Id, string Sku, string Name, decimal Price)
@@ -370,6 +465,7 @@ const API_CSPROJ = csproj(
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
+    <PackageReference Include="Newtonsoft.Json" Version="12.0.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -388,6 +484,7 @@ const INFRASTRUCTURE_CSPROJ = csproj(
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
     <!-- Migrations are created from the API project. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.10" PrivateAssets="all" />
+    <PackageReference Include="WindowsAzure.Storage" Version="9.3.3" />
   </ItemGroup>
 
   <ItemGroup>
@@ -662,6 +759,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '0 3 * * 1' # dependency audit on Mondays
 
 jobs:
   api:
@@ -761,6 +860,8 @@ const PACKAGE_JSON = `{
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
+    "axios": "^0.27.2",
+    "lodash": "^4.17.20",
     "rxjs": "~7.8.0",
     "tslib": "^2.8.0"
   },
@@ -770,6 +871,7 @@ const PACKAGE_JSON = `{
     "@angular/build": "^20.3.0",
     "@angular/cli": "^20.3.0",
     "jsdom": "^27.0.0",
+    "request": "^2.88.0",
     "typescript": "~5.9.0",
     "vitest": "^3.2.4"
   }
@@ -848,18 +950,21 @@ body {
 }
 `;
 
-const APP_COMPONENT_TS = `import { Component, signal } from '@angular/core';
+const APP_COMPONENT_TS = `import { DatePipe } from '@angular/common';
+import { Component, signal } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { TranslatePipe } from '@ngx-translate/core';
 import { OrdersComponent } from './orders/orders.component';
 
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, OrdersComponent],
+  imports: [RouterOutlet, RouterLink, OrdersComponent, DatePipe, TranslatePipe],
   templateUrl: './app.component.html',
 })
 export class AppComponent {
   protected readonly title = signal('Contoso Shop');
   protected readonly menuOpen = signal(false);
+  protected readonly today = new Date();
 
   toggleMenu(): void {
     this.menuOpen.update((open) => !open);
@@ -871,11 +976,12 @@ const APP_COMPONENT_HTML = `<header class="toolbar">
   <button type="button" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     Menu
   </button>
-  <h1>{{ title() }}</h1>
+  <h1>{{ 'HOME.TITLE' | translate }}</h1>
   <nav>
-    <a routerLink="/orders" routerLinkActive="active">Orders</a>
-    <a routerLink="/products">Products</a>
+    <a routerLink="/orders" routerLinkActive="active">{{ 'MENU.ORDERS' | translate }}</a>
+    <a routerLink="/products">{{ 'MENU.PRODUCTS' | translate }}</a>
   </nav>
+  <small>{{ 'HOME.TODAY' | translate }} {{ today | date: 'dd/MM/YYYY' }}</small>
 </header>
 
 @if (menuOpen()) {
@@ -1267,6 +1373,7 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
   },
   '/demo/contoso-shop': {
     'src/Contoso.Shop.Infrastructure/Legacy/Pricing.edmx': PRICING_EDMX,
+    ...DEMO_ASPIRE_CONTENTS,
     '.editorconfig': EDITORCONFIG,
     '.gitignore': GITIGNORE,
     'Contoso.Shop.sln': SHOP_SLN,
@@ -1281,6 +1388,7 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/Contoso.Shop.Api/appsettings.Development.json': APPSETTINGS_DEV_JSON,
     'src/Contoso.Shop.Api/Controllers/OrdersController.cs': ORDERS_CONTROLLER_CS,
     'src/Contoso.Shop.Api/Controllers/ProductsController.cs': PRODUCTS_CONTROLLER_CS,
+    'src/Contoso.Shop.Api/Components/OrderBadge.razor': ORDER_BADGE_RAZOR,
     'src/Contoso.Shop.Api/Properties/launchSettings.json': LAUNCH_SETTINGS_JSON,
     'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj': DOMAIN_CSPROJ,
     'src/Contoso.Shop.Domain/Orders/Order.cs': ORDER_CS,
@@ -1290,6 +1398,8 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/Contoso.Shop.Domain/Orders/OrderService.cs': ORDER_SERVICE_CS,
     'src/Contoso.Shop.Api/Controllers/CheckoutController.cs': CHECKOUT_CONTROLLER_CS,
     'src/Contoso.Shop.Domain/Products/Product.cs': PRODUCT_CS,
+    'src/Contoso.Shop.Domain/Products/SkuRules.cs': SKU_RULES_CS,
+    'src/Contoso.Shop.Infrastructure/Jobs/NightlyReport.cs': NIGHTLY_REPORT_CS,
     'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj': INFRASTRUCTURE_CSPROJ,
     'src/Contoso.Shop.Infrastructure/ShopDbContext.cs': DB_CONTEXT_CS,
     'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs': MIGRATION_CS,
@@ -1301,6 +1411,27 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/shop-web/src/styles.scss': STYLES_SCSS,
     'src/shop-web/src/app/app.component.ts': APP_COMPONENT_TS,
     'src/shop-web/src/app/app.component.html': APP_COMPONENT_HTML,
+    'src/shop-web/src/assets/i18n/fr.json': `{
+  "HOME": {
+    "TITLE": "Boutique Contoso",
+    "TODAY": "Aujourd’hui :"
+  },
+  "MENU": {
+    "ORDERS": "Commandes",
+    "PRODUCTS": "Produits"
+  }
+}
+`,
+    'src/shop-web/src/assets/i18n/en.json': `{
+  "HOME": {
+    "TITLE": "Contoso shop",
+    "TODAY": "Today:"
+  },
+  "MENU": {
+    "ORDERS": "Orders"
+  }
+}
+`,
     'src/shop-web/src/app/orders/orders.component.ts': ORDERS_COMPONENT_TS,
     'src/shop-web/src/app/orders/orders.service.ts': ORDERS_SERVICE_TS,
     'src/shop-web/proxy.conf.js': PROXY_CONF_JS,

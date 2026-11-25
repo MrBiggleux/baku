@@ -69,6 +69,11 @@ export interface TestProject {
   angular?: AngularTarget;
   /** The coverage collector Baku drives (issue #77); absent: no coverage for this runner. */
   coverage?: CoverageCollector;
+  /**
+   * A legacy .NET Framework project (not SDK-style): `dotnet test` runs its built assembly
+   * (Windows), without debugger nor coverage.
+   */
+  legacy?: boolean;
   tests: TestCase[];
 }
 

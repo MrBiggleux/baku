@@ -7,6 +7,7 @@
  */
 import type { AppInfo, AttachedFolder, TextEncoding } from '../types';
 import { DEMO_ATTACHED, DEMO_FILES, DEMO_WORKSPACES } from './demoData';
+import { digest, toHex, type HashAlgorithm } from '../devtools/hash';
 import { generatedSolution } from './demoGenerated';
 import { demoTerminal } from './demoTerminal';
 import { demoApplied, demoApplyEdits, demoDigest, demoOccurrences } from './demoReplace';
@@ -14,13 +15,14 @@ import { demoSearch } from './demoSearch';
 import { demoDotnetStatus, demoDotnetStop, demoEvaluateProjects } from './demoDotnet';
 import {
   demoEditSolution,
+  demoSolutionProjects,
   demoMigrateSolution,
   demoNewProject,
   demoProjectProperties,
   demoProjectTemplates,
   demoSetProjectProperties,
 } from './demoProjects';
-import { demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
+import { demoChangesOf, demoFilesChanged, demoWatch, emitDemoFsEvent } from './demoWatch';
 import { demoProcess } from './demoProcess';
 import { demoLogs } from './demoLogs';
 import { demoLogSources } from './demoLogSources';
@@ -28,6 +30,8 @@ import { demoNetfx } from './demoNetfx';
 import { NETFX_ROOT } from './demoNetfxData';
 import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } from './demoFs';
 import { bestPaths } from './demoFuzzy';
+import { demoImportSources } from './demoImport';
+import { demoHistory } from './demoHistory';
 import { demoAngular } from './demoAngular';
 import { demoLsp } from './demoLsp';
 import { demoDecompiled } from './demoDecompiled';
@@ -41,6 +45,9 @@ import { demoEf } from './demoEf';
 import { demoWf3Convert, demoWf3Hosts, demoWf3Read } from './demoWf3';
 import { demoPlugins } from './demoPlugins';
 import { demoAi } from './demoAi';
+import { demoNpm } from './demoNpm';
+import { demoScratch } from './demoScratch';
+import './demoAspire';
 import { demoGit } from './demoGit';
 import { demoExcluded, demoLanguages } from './demoLanguages';
 import { demoWeb } from './demoWeb';
@@ -130,6 +137,16 @@ export const demoBackend: Backend = {
       DEMO_FILES[generated.workspace.root] = generated.files;
       workspace = generated.workspace;
     }
+    // The folder of a demo solution, opened alone (its files, no solution).
+    const solution = workspace ? null : DEMO_WORKSPACES.find((w) => w.root === path);
+    if (solution)
+      workspace = {
+        ...solution,
+        kind: 'folder',
+        name: path.split('/').pop() ?? path,
+        path,
+        solution: { nodes: [], configurations: [] },
+      };
     if (!workspace) throw { code: 'not-found', subject: path };
     return structuredClone({ ...workspace, attached: demoAttached()[path] ?? [] });
   },
@@ -233,6 +250,78 @@ export const demoBackend: Backend = {
     demoFilesChanged(root, [path]);
     return demoApplied(result.text, result.undo);
   },
+  // The other IDEs of a simulated machine (demoImport.ts); no file dialog in the browser.
+  importSources: demoImportSources,
+  pickSettingsFile: async () => null,
+  // No command line in the browser.
+  takeLaunchPaths: async () => [],
+  // Local history in memory (demoHistory.ts).
+  historyRecord: demoHistory.record,
+  historyList: demoHistory.list,
+  historyRead: demoHistory.read,
+  npmSearch: demoNpm.search,
+  npmSources: demoNpm.sources,
+  npmMetadata: demoNpm.metadata,
+  npmVersion: demoNpm.version,
+  npmAdvisories: demoNpm.advisories,
+  prerequisites: async () => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return [
+      {
+        id: 'dotnet',
+        found: true,
+        version: '9.0.306',
+        path: '/usr/share/dotnet/dotnet',
+        versions: ['8.0.415', '9.0.306'],
+      },
+      { id: 'node', found: true, version: '22.11.0', path: '/usr/bin/node' },
+      { id: 'npm', found: true, version: '10.9.0', path: '/usr/bin/npm' },
+      { id: 'yarn', found: false },
+      { id: 'pnpm', found: true, version: '9.12.3', path: '/home/dev/.local/share/pnpm/pnpm' },
+      { id: 'git', found: true, version: '2.47.1', path: '/usr/bin/git' },
+      { id: 'docker', found: false },
+      {
+        id: 'dotnet-ef',
+        found: true,
+        version: '9.0.10',
+        path: '/home/dev/.dotnet/tools/dotnet-ef',
+      },
+      { id: 'dotnet-t4', found: false },
+      { id: 'iis-express', found: false },
+      { id: 'cargo', found: true, version: '1.91.0', path: '/home/dev/.cargo/bin/cargo' },
+      { id: 'cmake', found: false },
+      { id: 'cpp', found: true, version: '14.2.0', path: '/usr/bin/g++' },
+      { id: 'rust-analyzer', found: false },
+      { id: 'clangd', found: true, version: '18.1.3', path: '/usr/bin/clangd' },
+      { id: 'wsl', found: false },
+    ];
+  },
+  scratchStart: demoScratch.start,
+  scratchRequest: demoScratch.request,
+  scratchStop: demoScratch.stop,
+  onScratchEvent: (listener) => {
+    const stop = demoScratch.onEvent(listener);
+    return () => void stop();
+  },
+  onOpenRequest: () => () => {},
+  // The simulated disk's files, hashed as the engine would (UTF-8 text).
+  hashFile: async (path, algorithms) => {
+    await sleep(200);
+    const root = Object.keys(DEMO_FILES).find((r) => path.startsWith(`${r}/`));
+    const text =
+      root === undefined ? undefined : await demoContent(root, path.slice(root.length + 1));
+    if (text === undefined) throw { code: 'not-found', subject: path };
+    const bytes = new TextEncoder().encode(text);
+    return {
+      size: bytes.length,
+      hashes: await Promise.all(
+        algorithms.map(
+          async (a) => [a, toHex(await digest(a as HashAlgorithm, bytes))] as [string, string],
+        ),
+      ),
+    };
+  },
+  cancelHash: async () => {},
   readFile: async (root, path) => {
     checkInside(path);
     if (path.endsWith('.dll')) throw { code: 'invalid-data', subject: path, detail: 'binary file' };
@@ -270,6 +359,18 @@ export const demoBackend: Backend = {
   setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
     demoSetProjectProperties(solutionPath, projectPath, edit),
   editSolution: (_tabId, solutionPath, operations) => demoEditSolution(solutionPath, operations),
+  solutionProjects: (_tabId, solutionPath) => demoSolutionProjects(solutionPath),
+  // No .NET in the demo: the editor's own parser is the only check.
+  checkRegexes: async (_tabId, _solutionPath, patterns) => patterns.map(() => ({ ok: true })),
+  createKey: async (_tabId, solutionPath, projectPath, name) => {
+    const folder = projectPath.split('/').slice(0, -1).join('/');
+    const root = solutionPath.split('/').slice(0, -1).join('/');
+    return { path: `${root}/${folder}/${name}.snk`, name: `${name}.snk` };
+  },
+  solutionConfigurations: (_tabId, solutionPath) =>
+    import('./demoConfigurations').then((m) => m.read(solutionPath)),
+  editConfigurations: (_tabId, solutionPath, operations) =>
+    import('./demoConfigurations').then((m) => m.edit(solutionPath, operations)),
   projectTemplates: () => demoProjectTemplates(),
   newProject: (_tabId, solutionPath, spec) => demoNewProject(solutionPath, spec),
   migrateSolution: (_tabId, solutionPath) => demoMigrateSolution(solutionPath),
@@ -332,11 +433,55 @@ export const demoBackend: Backend = {
   locateLoginu: async () => null,
   openInLoginu: async () => {},
   discoverTasks: demoProcess.discover,
+  nativeProjects: async () => ({ cargo: [], cmake: [] }),
+  // Profiling: a simulated .NET application with a memory leak (demoDiagnostics.ts).
+  diagProcesses: () => import('./demoDiagnostics').then((m) => m.processes()),
+  killProcess: (pid) => import('./demoDiagnostics').then((m) => m.kill(pid)),
+  // The demo runs "on macOS": no Visual Studio, and every generated file is up to date.
+  t4VisualStudio: async () => null,
+  filesModified: async (paths) => paths.map(() => null),
+  diagRequestsStart: (pid) => import('./demoRequests').then((m) => m.start(pid)),
+  diagRequestsRead: (id, since) => import('./demoRequests').then((m) => m.read(id, since)),
+  diagRequestsStop: (id) => import('./demoRequests').then((m) => m.stop(id)),
+  // The demo traces nothing for real: the same simulated requests, as if exported.
+  tracedEnv: async () => ({}),
+  tracedStart: () => import('./demoRequests').then((m) => m.start(0)),
+  tracedRead: (id, since) => import('./demoRequests').then((m) => m.read(id, since)),
+  tracedStop: (id) => import('./demoRequests').then((m) => m.stop(id)),
+  diagUnsupported: (supported) => import('./demoDiagnostics').then((m) => m.unsupported(supported)),
+  diagCountersStart: (pid, meters) =>
+    import('./demoDiagnostics').then((m) => m.countersStart(pid, meters)),
+  diagCountersRead: (id) => import('./demoDiagnostics').then((m) => m.countersRead(id)),
+  diagCountersStop: async () => {},
+  diagCpuStart: (pid) => import('./demoDiagnostics').then((m) => m.cpuStart(pid)),
+  diagCpuStatus: (id) => import('./demoDiagnostics').then((m) => m.cpuStatus(id)),
+  diagCpuStop: (id) => import('./demoDiagnostics').then((m) => m.cpuStop(id)),
+  diagGpu: (pid) => import('./demoDiagnostics').then((m) => m.gpu(pid)),
+  diagGcdump: (pid) => import('./demoDiagnostics').then((m) => m.gcdump(pid)),
+  assemblyOutputs: (root) => import('./demoAssemblies').then((m) => m.outputs(root)),
+  assemblyLoad: (path) => import('./demoAssemblies').then((m) => m.load(path)),
+  assemblyMembers: (path, typeName) =>
+    import('./demoAssemblies').then((m) => m.members(path, typeName)),
+  assemblySearch: (paths, query) => import('./demoAssemblies').then((m) => m.search(paths, query)),
+  assemblySaveProject: (path, directory) =>
+    import('./demoAssemblies').then((m) => m.saveProject(path, directory)),
+  assemblyFrame: (path, frame) => import('./demoAssemblies').then((m) => m.frame(path, frame)),
+  assemblySymbols: (path) => import('./demoAssemblies').then((m) => m.symbols(path)),
+  assemblySymbolsRemove: (path) => import('./demoAssemblies').then((m) => m.removeSymbols(path)),
+  assemblyDecompile: (path, typeName, language, member) =>
+    import('./demoAssemblies').then((m) => m.decompile(path, typeName, language, member)),
   readCustomTasks: demoProcess.readCustom,
   writeCustomTasks: demoProcess.writeCustom,
   // .NET Framework outside Windows: the compile check of Tailspin.Intranet (demoNetfx.ts).
   dotnetBuild: demoNetfx.build,
+  // The fast up-to-date check: the demo's inputs change with each write to the simulated disk.
+  dotnetBuildStamp: async (projects) => {
+    const root = Object.keys(DEMO_FILES).find((r) => projects[0]?.startsWith(`${r}/`)) ?? '';
+    return { hash: `demo-${demoChangesOf(root)}`, outputsExist: true, files: 120 };
+  },
   dotnetCompileCheck: demoNetfx.check,
+  netfxDiagnose: demoNetfx.diagnose,
+  netfxRestore: demoNetfx.restore,
   // A download of the browser instead of the save dialog.
   saveText: async (defaultName, text) => {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -420,6 +565,9 @@ export const demoBackend: Backend = {
       await demoDebug.request(sessionId, command, (args ?? {}) as Record<string, unknown>),
     ),
   debugCancel: async () => {},
+  debugProfileStart: async () => {},
+  debugProfileStop: () => import('./demoDiagnostics').then((m) => m.jsProfile()),
+  debugModulePath: async (_sessionId, moduleId) => demoDebug.modulePath(moduleId),
   debugSetBreakpoints: async (sessionId, path, breakpoints) =>
     structuredClone(await demoDebug.setBreakpoints(sessionId, path, breakpoints)),
   launchProfiles: demoDebug.launchProfiles,

@@ -3260,6 +3260,89 @@ scenarios.decompiled = async () => {
   }
 };
 
+/** Like `session`, with a query of the address (`?keymap`, `?import`: shown for Playwright too). */
+async function sessionWith(colorScheme, query) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme,
+    locale: 'fr-FR',
+  });
+  await page.goto(`${url}?${query}`);
+  await page.waitForTimeout(800);
+  return page;
+}
+
+// Settings of another IDE (VS Code, Rider, Visual Studio) from the first-start question.
+scenarios.importSettings = async () => {
+  const page = await sessionWith('dark', 'keymap');
+  await page.getByRole('button', { name: 'Importer les réglages d’un autre IDE…' }).click();
+  await page.getByRole('option', { name: /Visual Studio Code/ }).waitFor();
+  await page.waitForTimeout(900);
+  await shot(page, 'import-settings-vscode');
+  await page.getByRole('option', { name: /Rider/ }).click();
+  await page.waitForTimeout(700);
+  await shot(page, 'import-settings-rider');
+  await page.close();
+};
+
+// VS Code's launch configurations and tasks of a workspace: the offer, then the launch editor.
+scenarios.importVscode = async () => {
+  let page = await sessionWith('dark', 'import');
+  await page.getByText('Fabrikam.Logging').first().click();
+  await page.getByText('Configurations VS Code trouvées').waitFor();
+  await page.waitForTimeout(400);
+  await shot(page, 'import-vscode-offer');
+  await page.close();
+  // A new session: no offer over the launch configurations editor.
+  page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('Configurations de lancement');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.locator('.launch-import').click();
+  await page.waitForTimeout(900);
+  await shot(page, 'import-vscode-launch');
+  await page.close();
+};
+
+// Inlay hints of the C# server: parameter names of literals, types of `var`.
+scenarios.inlayHints = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type('OrderTests');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  // The server loads its projects (the status bar then names it), then the hints come.
+  await page.getByText('Roslyn', { exact: true }).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(1500);
+  await shot(page, 'inlay-hints');
+  await page.close();
+};
+
+// Local history of a file: its versions and the diff with the current text.
+scenarios.localHistory = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+P');
+  await page.keyboard.type('Order.cs');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('Historique local');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.getByRole('option', { name: /il y a 2 heures/ }).click();
+  await page.waitForTimeout(1500);
+  await shot(page, 'local-history');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

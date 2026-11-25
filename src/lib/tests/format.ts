@@ -1,4 +1,5 @@
 import type { Translate } from '../../i18n';
+import type { DebugBlocker } from './debug';
 
 /** Duration of a test or a run, as test runners show it (`< 1 ms`, `14 ms`, `1.25 s`). */
 export function formatDuration(ms: number | undefined, t: Translate): string {
@@ -9,10 +10,7 @@ export function formatDuration(ms: number | undefined, t: Translate): string {
 }
 
 /** Why "Debug" is disabled for a project (`debugBlocker` of lib/tests/debug.ts; `null`: it is not). */
-export function debugUnavailableText(
-  blocker: 'karma' | 'playwright' | 'unavailable' | null,
-  t: Translate,
-): string | null {
+export function debugUnavailableText(blocker: DebugBlocker | null, t: Translate): string | null {
   switch (blocker) {
     case null:
       return null;
@@ -20,6 +18,8 @@ export function debugUnavailableText(
       return t('tests.debugUnavailable.karma');
     case 'playwright':
       return t('tests.debugUnavailable.playwright');
+    case 'netfx':
+      return t('tests.debugUnavailable.netfx');
     default:
       return t('tests.debugUnavailable.unavailable');
   }

@@ -558,6 +558,7 @@ fn debugs_a_vitest_test() {
         no_build: false,
         debug: true,
         coverage: false,
+        assembly: None,
     };
 
     // 1. A breakpoint in the test file, held longer than Vitest's default test timeout (5 s),
@@ -662,4 +663,88 @@ fn debugs_a_vitest_test() {
         "cancel while paused (session and runner's tree stopped): {} ms",
         stopping.elapsed().as_millis()
     );
+}
+
+/// CPU profile of a Node process (ADR 0012): js-debug's `startProfile` on the child session,
+/// `stopProfile`, the `.cpuprofile` it wrote folded by `js_profile` with the busy function.
+#[test]
+#[ignore = "downloads js-debug and needs Node.js"]
+fn profiles_a_node_program() {
+    let Some(tools) = tools() else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let dir = std::fs::canonicalize(temp.path()).unwrap();
+    std::fs::write(
+        dir.join("busy.js"),
+        "function spin(ms) {\n  const end = Date.now() + ms;\n  let x = 0;\n  while (Date.now() < end) x += Math.sqrt(x + 1);\n  return x;\n}\nfor (let i = 0; i < 12; i++) console.log('round', i, spin(500));\n",
+    )
+    .unwrap();
+    let seen: Arc<Mutex<Seen>> = Arc::default();
+    let sessions = sessions(&seen);
+    let config = DebugConfig {
+        name: "busy".into(),
+        kind: AdapterKind::Node,
+        program: dir.join("busy.js").to_string_lossy().into_owned(),
+        cwd: dir.to_string_lossy().into_owned(),
+        just_my_code: true,
+        ..Default::default()
+    };
+    let runtime = Runtime {
+        node: Some(tools.node.clone()),
+        ..Default::default()
+    };
+    let id = sessions
+        .start("t1", "d-busy", &adapter(&tools), &config, &runtime)
+        .unwrap();
+    let child = |seen: &Seen| {
+        seen.debug.iter().find_map(|e| match e {
+            DebugEvent::Started {
+                session_id,
+                parent_id: Some(parent),
+                ..
+            } if *parent == id => Some(session_id.clone()),
+            _ => None,
+        })
+    };
+    assert!(wait(&seen, Duration::from_secs(30), |s| child(s).is_some()));
+    let child = child(&seen.lock().unwrap()).unwrap();
+    let session = sessions.get(&child).unwrap();
+    session
+        .request("startProfile", json!({ "type": "cpu" }), None)
+        .unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    session.request("stopProfile", json!({}), None).unwrap();
+    let file = session
+        .profile_file()
+        .expect("profileStarted gave the file");
+    let started = Instant::now();
+    let profile = loop {
+        match baku_core::js_profile::read(Path::new(&file), session.title()) {
+            Ok(profile) => break profile,
+            Err(e) if started.elapsed() > Duration::from_secs(15) => panic!("no profile: {e:?}"),
+            Err(_) => std::thread::sleep(Duration::from_millis(200)),
+        }
+    };
+    println!(
+        "profile: {} samples over {:.2} s, {} stacks",
+        profile.samples,
+        profile.seconds,
+        profile.stacks.len()
+    );
+    assert!(profile.samples > 100);
+    assert!(profile.seconds > 1.0);
+    // The busy function is the heaviest stack's leaf or near it.
+    let spin: u64 = profile
+        .stacks
+        .iter()
+        .filter(|s| s.frames.contains("spin"))
+        .map(|s| s.samples)
+        .sum();
+    assert!(
+        spin * 2 > profile.samples,
+        "spin {spin} of {}",
+        profile.samples
+    );
+    sessions.stop("d-busy");
 }

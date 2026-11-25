@@ -58,6 +58,9 @@ import {
   type TextFormatPort,
   type TextFormatStatus,
 } from '../../store/editors';
+import { useLocalHistory } from '../../store/localHistory';
+import { useTransformPreview } from '../../store/transformPreview';
+import { transformBase } from '../../lib/xdt';
 import { useLanguagePicker } from '../../store/languageOverrides';
 import { isLogPath, useLogView, type LogFileMode } from '../../store/logView';
 import { isMarkdownPath, useMarkdownView, type MarkdownMode } from '../../store/markdownView';
@@ -141,6 +144,8 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   const indentGuides = useSettings((s) => s.indentGuides);
   const rulers = useSettings((s) => s.rulers);
   const minimap = useSettings((s) => s.minimap);
+  const inlayHints = useSettings((s) => s.inlayHints);
+  const codeLens = useSettings((s) => s.codeLens);
   const options = useMemo(
     // `codeFont` is a dependency: `--font-code` changes with it (hooks/useTheme.ts).
     () => ({
@@ -153,6 +158,8 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
       indentGuides,
       rulers,
       minimap,
+      inlayHints,
+      codeLens,
     }),
     [
       codeFont,
@@ -163,6 +170,8 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
       indentGuides,
       rulers,
       minimap,
+      inlayHints,
+      codeLens,
     ],
   );
 
@@ -278,6 +287,30 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
     const hasActive = () => isActiveTab() && current().active !== null;
     const several = () => isActiveTab() && current().groups.length > 1;
     return registerCommands(
+      {
+        // Local history of the shown file (store/localHistory.ts).
+        id: 'editor.localHistory',
+        label: (tr) => tr('editor.history.command'),
+        group,
+        enabled: hasActive,
+        run: () => {
+          const path = current().active;
+          if (path) useLocalHistory.getState().show({ tabId, root, path });
+        },
+      },
+      {
+        // Preview of a Web.Release.config / App.Debug.config (lib/xdt.ts).
+        id: 'editor.previewTransform',
+        label: (tr) => tr('editor.transform.command'),
+        group,
+        enabled: () => hasActive() && transformBase(current().active ?? '') !== null,
+        run: () => {
+          const transform = current().active;
+          const base = transform && transformBase(transform);
+          if (transform && base)
+            useTransformPreview.getState().show({ tabId, root, transform, base });
+        },
+      },
       {
         // Rename symbol (issue #41). Its key (F2) is the editor's own binding only: the same key
         // renames a file in the explorer.
@@ -1187,6 +1220,10 @@ function tabMenu(
       onClick: () => moveTab(tabId, groupId, path, -1),
     },
     '-',
+    {
+      label: translate('editor.history.menu'),
+      onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
+    },
     { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
     { label: translate('editor.copyRelativePath'), onClick: () => copy(relativePath(path)) },
   ];

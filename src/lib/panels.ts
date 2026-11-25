@@ -22,6 +22,16 @@ export const PANEL_IDS = [
   'wf3',
   // Boards manager of the Arduino ecosystem (ADR 0019): the cores.
   'boards',
+  // Live component preview (React, Angular, AngularJS), beside the editor.
+  'preview',
+  // C# scratches and the SQL console: the results of the scratch shown.
+  'scratch',
+  // .NET Aspire: the AppHost's resources, its dashboard, attach to a service.
+  'aspire',
+  // Profiler (ADR 0012): live counters, CPU flame graph, GC heap snapshots, AI analysis.
+  'profiler',
+  // Assembly explorer (ADR 0015): types and members of assemblies, decompiled to C# or IL.
+  'assemblies',
   // Debugging (issue #42).
   'variables',
   'watch',
@@ -43,8 +53,10 @@ export const isPanelId = (value: unknown): value is PanelId =>
 
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
-    left: [dockGroup('left', ['explorer', 'search', 'ef', 'wf3', 'boards'])],
-    right: [dockGroup('right', ['outline', 'pluginViews', 'ai'])],
+    left: [
+      dockGroup('left', ['explorer', 'search', 'ef', 'wf3', 'boards', 'aspire', 'assemblies']),
+    ],
+    right: [dockGroup('right', ['outline', 'pluginViews', 'ai', 'preview'])],
     bottom: [
       dockGroup('bottom', [
         'output',
@@ -56,6 +68,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
         'debugConsole',
         'findings',
         'logs',
+        'scratch',
+        'profiler',
       ]),
       // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
       // right, next to the output (closed until a session needs them).
@@ -76,6 +90,16 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'wf3',
     // Shown from the palette ("Boards: manage the cores").
     'boards',
+    // Shown from the palette ("Preview: show the component preview").
+    'preview',
+    // Shown by the first run of a scratch.
+    'scratch',
+    // Shown from the palette ("Aspire: show the panel").
+    'aspire',
+    // Shown from the palette or the title bar ("Profiler: open the profiler").
+    'profiler',
+    // Shown from the palette or the explorer ("Open in the assembly explorer").
+    'assemblies',
     'variables',
     'watch',
     'callStack',

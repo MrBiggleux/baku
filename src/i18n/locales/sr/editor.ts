@@ -93,6 +93,14 @@ export const editor: Messages['editor'] = {
     restartingTip: 'Jezički server se zaustavio: ponovo se pokreće.',
     failed: '{language} · nedostupan',
     failedTip: 'Jezički server za {language} nije dostupan; kliknite da pokušate ponovo.',
+    loadProblems: {
+      one: '{language} · {count} projekat nije potpuno učitan',
+      few: '{language} · {count} projekta nisu potpuno učitana',
+      other: '{language} · {count} projekata nije potpuno učitano',
+    },
+    loadProblemsTip:
+      'Ovi projekti su samo delimično učitani: provera tokom kucanja u njima nema sve reference. Kliknite za detalje.',
+    loadProblemsTitle: 'Projekti koje {server} nije potpuno učitao',
     restart: 'Ponovo pokreni jezički server',
     importBundle: 'Uvezi jezičke servere (paket van mreže)…',
     imported: 'Jezički serveri uvezeni: {names}.',
@@ -149,6 +157,35 @@ export const editor: Messages['editor'] = {
     failed: '„{title}“ nije moguće primeniti',
   },
   /** Skriveni simboli i uvlačenje (issue #63). */
+  reactSnippets: {
+    rfc: 'React funkcijska komponenta',
+    us: 'useState: stanje',
+    ue: 'useEffect: efekat i čišćenje',
+    um: 'useMemo: zapamćena vrednost',
+    ucb: 'useCallback: stabilna funkcija',
+    ur: 'useRef: referenca',
+    uctx: 'useContext: kontekst',
+  },
+  transform: {
+    command: 'Pregled transformacije konfiguracije',
+    title: 'Transformacija: {file}',
+    after: 'Posle {file}',
+  },
+  history: {
+    command: 'Lokalna istorija datoteke',
+    menu: 'Lokalna istorija…',
+    title: 'Lokalna istorija: {file}',
+    versions: 'Verzije',
+    empty: 'Još nema verzija: Baku čuva po jednu pri svakom čuvanju datoteke.',
+    same: 'Ova verzija je ista kao trenutni tekst.',
+    left: 'Izabrana verzija',
+    right: 'Trenutni tekst',
+    restore: 'Vrati ovu verziju',
+    restored: 'Verzija vraćena u editor',
+    restoredHint: 'Poništavanje je opoziva; sačuvajte da biste je upisali na disk.',
+    restoreFailed: 'Nije moguće vratiti ovu verziju',
+    labels: { save: 'Sačuvana', original: 'Pre Baku-a', restore: 'Vraćena' },
+  },
   whitespace: {
     toggle: 'Prikaži razmake',
     toggleInvisible: 'Prikaži nevidljive znakove',
@@ -196,6 +233,15 @@ export const editor: Messages['editor'] = {
     fromConfig: '.editorconfig: čuva se kao {encoding}',
     failed: 'Čuvanje sa ovim kodiranjem nije uspelo',
   },
+  /** Code lenses of the language servers above types and members (editor/lsp.ts). */
+  codeLens: {
+    references: { one: '{count} referenca', few: '{count} reference', other: '{count} referenci' },
+    implementations: {
+      one: '{count} implementacija',
+      few: '{count} implementacije',
+      other: '{count} implementacija',
+    },
+  },
   settings: {
     desc: 'Fajlovi .editorconfig projekta imaju prednost nad ovim podešavanjima, zatim dolaze podešavanja jezika, pa opšta.',
     symbols: 'Skriveni simboli',
@@ -211,6 +257,13 @@ export const editor: Messages['editor'] = {
     rulersDesc: 'Kolone odvojene zarezima, na primer 80, 120.',
     rulersPlaceholder: 'Bez',
     rulersInvalid: 'Kolone od 1 do 500, odvojene zarezima.',
+    inlayHints: 'Umetnuti nagoveštaji',
+    inlayHintsDesc:
+      'Imena parametara i izvedeni tipovi koje jezički server (C#, TypeScript) prikazuje u kodu. „Dok držite {keys}”: vidljivi samo dok su ti tasteri pritisnuti.',
+    codeLens: 'Reference iznad članova',
+    codeLensDesc:
+      'Iznad tipova i metoda: broj referenci (klik ih prikazuje) i testovi za pokretanje.',
+    inlayHintModes: { on: 'Uvek', pressed: 'Dok držite {keys}', off: 'Nikad' },
     indentation: 'Uvlačenje',
     insertSpaces: 'Uvlači pomoću',
     insertSpacesDesc: 'Taster Tab umeće razmake ili tabulator.',

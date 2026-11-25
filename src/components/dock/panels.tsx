@@ -1,6 +1,7 @@
 // From Loginu d1cbe0a `src/components/dock/panels.tsx` (registry pattern); differences: English
 // comments, Baku panels.
 import {
+  Activity,
   Cpu,
   CircleDot,
   CircleX,
@@ -23,6 +24,9 @@ import {
   Search,
   SquareTerminal,
   type LucideIcon,
+  Boxes,
+  Braces,
+  Binary,
 } from 'lucide-react';
 import { lazy, Suspense, type ComponentType } from 'react';
 import type { MessageKey } from '../../i18n';
@@ -72,6 +76,15 @@ const EfPanel = lazyPanel(() => import('../ef/EfPanel'));
 const Wf3Panel = lazyPanel(() => import('../wf3/Wf3Panel'));
 // Boards manager (ADR 0019), loaded when first shown.
 const BoardsPanel = lazyPanel(() => import('../boards/BoardsPanel'));
+// Profiler (ADR 0012): loaded when first shown, with the kit's flame graph.
+const ProfilerPanel = lazyPanel(() => import('../profiler/ProfilerPanel'));
+const AssembliesPanel = lazyPanel(() => import('../assemblies/AssembliesPanel'));
+// Live component preview, loaded when first shown.
+const PreviewPanel = lazyPanel(() => import('../preview/PreviewPanel'));
+// Results of the C# scratches and SQL queries, loaded when first shown.
+const ScratchPanel = lazyPanel(() => import('../scratch/ScratchPanel'));
+// .NET Aspire panel, loaded when first shown.
+const AspirePanel = lazyPanel(() => import('../aspire/AspirePanel'));
 // Coverage panel (issue #77), loaded when first shown.
 const CoveragePanel = lazyPanel(() => import('../coverage/CoveragePanel'));
 // Tests panel (issue #45), loaded when first shown.
@@ -126,6 +139,15 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   ef: { titleKey: 'dock.panels.ef', icon: Database, component: EfPanel },
   wf3: { titleKey: 'dock.panels.wf3', icon: Workflow, component: Wf3Panel },
   boards: { titleKey: 'dock.panels.boards', icon: Cpu, component: BoardsPanel },
+  aspire: { titleKey: 'dock.panels.aspire', icon: Boxes, component: AspirePanel },
+  scratch: { titleKey: 'dock.panels.scratch', icon: Braces, component: ScratchPanel },
+  preview: { titleKey: 'dock.panels.preview', icon: Eye, component: PreviewPanel },
+  profiler: { titleKey: 'dock.panels.profiler', icon: Activity, component: ProfilerPanel },
+  assemblies: {
+    titleKey: 'dock.panels.assemblies',
+    icon: Binary,
+    component: AssembliesPanel,
+  },
   variables: { titleKey: 'dock.panels.variables', icon: Variable, component: VariablesPanel },
   watch: { titleKey: 'dock.panels.watch', icon: Eye, component: WatchPanel },
   callStack: { titleKey: 'dock.panels.callStack', icon: Layers, component: CallStackPanel },

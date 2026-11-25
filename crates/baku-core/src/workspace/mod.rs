@@ -42,6 +42,10 @@ pub enum ProjectKind {
     CSharp,
     FSharp,
     VisualBasic,
+    /// A Visual Studio "Web Site" (type `{E24C65DC-…}` of a `.sln`, WCF services and ASP.NET
+    /// sites without a project file): its path is the site's folder (`Site/`), its files are
+    /// those of the folder; not evaluated.
+    WebSite,
     /// `.sqlproj`, `.esproj`, `.njsproj`, `.vcxproj`… shown but not evaluated.
     Other,
 }

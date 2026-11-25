@@ -286,6 +286,22 @@ impl Permissions {
         }
     }
 
+    /// Checks the environment a plugin gives to a process it starts (security audit
+    /// 2026-11-07): no variable that changes which program runs or what it loads (`PATH`,
+    /// `LD_PRELOAD`, `DYLD_*`, `NODE_OPTIONS`, `JAVA_TOOL_OPTIONS`, .NET startup hooks and
+    /// profilers, Python, Ruby, Perl and Git's hooks into commands, shell start-up files), so that
+    /// an approved program name cannot be turned into any program.
+    pub fn check_process_env<'a>(
+        variables: impl IntoIterator<Item = &'a String>,
+    ) -> Result<(), Error> {
+        for name in variables {
+            if dangerous_variable(name) {
+                return Err(denied(name, "environment"));
+            }
+        }
+        Ok(())
+    }
+
     /// Checks the address of a request: `https` to a declared host (sub-domains for `*.`; the
     /// default port unless the entry names one), or a host the user typed in a setting (any
     /// port, `http` accepted).
@@ -565,5 +581,75 @@ mod tests {
         assert!(!approved.covers(&requested));
         // Asking for less stays covered.
         assert!(approved.covers(&Permissions::default()));
+    }
+}
+
+/// Variables that decide which program runs, or inject code into it.
+fn dangerous_variable(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    const EXACT: &[&str] = &[
+        "PATH",
+        "PATHEXT",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "JAVA_TOOL_OPTIONS",
+        "_JAVA_OPTIONS",
+        "JDK_JAVA_OPTIONS",
+        "CLASSPATH",
+        "DOTNET_STARTUP_HOOKS",
+        "DOTNET_ROOT",
+        "DOTNET_ADDITIONAL_DEPS",
+        "DOTNET_SHARED_STORE",
+        "BASH_ENV",
+        "ENV",
+        "ZDOTDIR",
+        "PROMPT_COMMAND",
+        "RUBYOPT",
+        "RUBYLIB",
+        "PERL5OPT",
+        "PERL5LIB",
+        "COMSPEC",
+        "SHELL",
+    ];
+    const PREFIXES: &[&str] = &[
+        "LD_",
+        "DYLD_",
+        "PYTHON",
+        "GIT_",
+        "CORECLR_",
+        "COR_",
+        "COMPLUS_",
+        "DOTNET_PROFILER",
+    ];
+    EXACT.contains(&upper.as_str()) || PREFIXES.iter().any(|p| upper.starts_with(p))
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+
+    #[test]
+    fn refuses_variables_that_change_the_program() {
+        let ok = ["SONAR_TOKEN".to_owned(), "CODEQL_THREADS".to_owned()];
+        assert!(Permissions::check_process_env(ok.iter()).is_ok());
+        for bad in [
+            "PATH",
+            "Path",
+            "LD_PRELOAD",
+            "DYLD_INSERT_LIBRARIES",
+            "NODE_OPTIONS",
+            "JAVA_TOOL_OPTIONS",
+            "DOTNET_STARTUP_HOOKS",
+            "CORECLR_PROFILER",
+            "GIT_SSH_COMMAND",
+            "PYTHONPATH",
+            "BASH_ENV",
+        ] {
+            let list = [bad.to_owned()];
+            assert!(
+                Permissions::check_process_env(list.iter()).is_err(),
+                "{bad}"
+            );
+        }
     }
 }

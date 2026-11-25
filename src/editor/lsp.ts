@@ -59,6 +59,9 @@ import {
   toPlaces,
   toPosition,
   toRange,
+  toInlayHints,
+  lensAction,
+  toCodeLenses,
   toSignatureHelp,
   toSymbols,
   toTextChanges,
@@ -113,6 +116,13 @@ const SERVERS: Record<
   html: { completion: ['.', ':', '<', '"', '=', '/'], signature: ['('], retrigger: [] },
   css: { completion: ['/', '-', ':'], signature: [], retrigger: [] },
   json: { completion: ['"', ':'], signature: [], retrigger: [] },
+  // Rust and C/C++ (ADR 0021): rust-analyzer's and clangd's `initialize` answers.
+  rust: { completion: [':', '.', "'", '('], signature: ['(', ',', '<'], retrigger: [')'] },
+  cpp: {
+    completion: ['.', '<', '>', ':', '"', '/', '*'],
+    signature: ['(', ',', '<', '{'],
+    retrigger: [')'],
+  },
 };
 
 /** Monaco language → its server. */
@@ -131,6 +141,10 @@ const SERVER_OF: Record<string, string> = {
   less: 'css',
   json: 'json',
   jsonc: 'json',
+  // Rust and C/C++ (ADR 0021); Arduino sketches stay out (their preprocessing is arduino-cli's).
+  rust: 'rust',
+  c: 'cpp',
+  cpp: 'cpp',
 };
 
 export const LSP_LANGUAGES: ReadonlySet<string> = new Set(Object.keys(SERVER_OF));
@@ -213,8 +227,10 @@ function open(doc: Doc) {
         if (doc.model.getVersionId() !== version) open(doc);
         else {
           scheduleOutline(doc, 0);
-          // Monaco asked for the colours before the server had the document: again.
+          // Monaco asked for the colours (and hints) before the server had the document: again.
           tokenRefresh.fire();
+          inlayRefresh.fire();
+          refreshLenses();
         }
       },
       // Failed (no .NET, download refused…): the status bar says why.
@@ -677,6 +693,43 @@ function setMarkers(model: monaco.editor.ITextModel, diagnostics: LspDiagnostic[
 
 /** Semantic tokens providers, to refresh when a server asks for it. */
 const tokenRefresh = new monaco.Emitter<void>();
+/** Inlay hints asked again: the server said so, or its projects are loaded. */
+const inlayRefresh = new monaco.Emitter<void>();
+/** The code lenses to ask again (projects loaded, a change of another file). */
+const lensRefresh = new monaco.Emitter<monaco.languages.CodeLensProvider>();
+const lensProviders: monaco.languages.CodeLensProvider[] = [];
+/** Documents whose hints were asked again on their first diagnostics. */
+const hintsAsked = new Set<string>();
+const refreshLenses = () => lensProviders.forEach((provider) => lensRefresh.fire(provider));
+
+/** Command of a lens: the references (or implementations) of the symbol, in the peek view. */
+const LENS_COMMAND = 'baku.lsp.peekLens';
+monaco.editor.registerCommand(
+  LENS_COMMAND,
+  (_accessor, uri: string, range: monaco.IRange, kind: 'references' | 'implementations') => {
+    const editor =
+      monaco.editor
+        .getEditors()
+        .find((e) => e.getModel()?.uri.toString() === uri && e.hasTextFocus()) ??
+      monaco.editor.getEditors().find((e) => e.getModel()?.uri.toString() === uri);
+    if (!editor) return;
+    editor.setPosition({ lineNumber: range.startLineNumber, column: range.startColumn });
+    editor.focus();
+    // After the click on the lens has ended (it would close the peek view at once); the same
+    // actions as "Find references" and "Go to implementation" (lib/keymaps.ts).
+    setTimeout(
+      () =>
+        editor.trigger(
+          'code-lens',
+          kind === 'implementations'
+            ? 'editor.action.goToImplementation'
+            : 'editor.action.goToReferences',
+          null,
+        ),
+      50,
+    );
+  },
+);
 
 function onEvent(event: LspEvent) {
   switch (event.kind) {
@@ -687,12 +740,24 @@ function onEvent(event: LspEvent) {
       const owner = ownerOf(event.language);
       // A document of an assembly is not the user's code: its diagnostics are noise.
       if (isDecompiled(path)) break;
-      if (model && docs.has(model.uri.toString())) setMarkers(model, diagnostics, owner);
-      else pendingMarkers.set(`${docKey(event.tabId, path)}\n${owner}`, diagnostics);
+      if (model && docs.has(model.uri.toString())) {
+        setMarkers(model, diagnostics, owner);
+        // The first diagnostics of a document: its project is now loaded (a large solution
+        // can finish after the "ready" state). Hints and lenses asked earlier came back empty
+        // and Monaco does not ask again by itself: once more, now.
+        const key = model.uri.toString();
+        if (!hintsAsked.has(key)) {
+          hintsAsked.add(key);
+          inlayRefresh.fire();
+          refreshLenses();
+        }
+      } else pendingMarkers.set(`${docKey(event.tabId, path)}\n${owner}`, diagnostics);
       break;
     }
     case 'refresh':
       if (event.what === 'semantic-tokens') tokenRefresh.fire();
+      else if (event.what === 'inlay-hints') inlayRefresh.fire();
+      else if (event.what === 'code-lenses') refreshLenses();
       break;
     case 'state': {
       const key = `${event.tabId}\n${event.language}`;
@@ -713,6 +778,8 @@ function onEvent(event: LspEvent) {
       } else if (event.state === 'ready') {
         // Projects loaded: the colours of the symbols are now known, and the outline complete.
         tokenRefresh.fire();
+        inlayRefresh.fire();
+        refreshLenses();
         for (const doc of mine)
           if (docs.get(doc.model.uri.toString()) === doc) scheduleOutline(doc, 0);
       }
@@ -872,6 +939,80 @@ function registerLanguage(language: string, server: string) {
         token,
       ),
   });
+
+  // Parameter names and inferred types (Roslyn, TypeScript), shown as Settings › Editor says
+  // (Monaco's `inlayHints.enabled`: it asks for the visible range only).
+  monaco.languages.registerInlayHintsProvider(language, {
+    onDidChangeInlayHints: inlayRefresh.event,
+    async provideInlayHints(model, range, token) {
+      const doc = docOf(model);
+      if (!doc?.opened) return null;
+      const caps = await capabilitiesOf(doc);
+      if (!caps?.inlayHintProvider) return null;
+      const answer = await request(
+        model,
+        'textDocument/inlayHint',
+        {
+          range: {
+            start: toPosition(range.startLineNumber, range.startColumn),
+            end: toPosition(range.endLineNumber, range.endColumn),
+          },
+        },
+        token,
+      );
+      return {
+        hints: toInlayHints(answer) as unknown as monaco.languages.InlayHint[],
+        dispose() {},
+      };
+    },
+  });
+
+  // Code lenses (Roslyn: "N references" above types and members; rust-analyzer: references and
+  // implementations), resolved as they come into view; a lens whose command Baku cannot run
+  // (run, debug: Baku's own test lenses do that) is left out. A click peeks the references or
+  // the implementations through this bridge.
+  const lensProvider: monaco.languages.CodeLensProvider = {
+    onDidChange: lensRefresh.event,
+    async provideCodeLenses(model, token) {
+      const doc = docOf(model);
+      if (!doc?.opened) return null;
+      const caps = await capabilitiesOf(doc);
+      if (!caps?.codeLensProvider) return null;
+      const answer = await request(model, 'textDocument/codeLens', {}, token);
+      return {
+        lenses: toCodeLenses(answer).map((lens, i) => ({
+          range: lens.range,
+          id: `${model.uri.toString()}#${i}`,
+          lsp: lens.lsp,
+        })) as monaco.languages.CodeLens[],
+        dispose() {},
+      };
+    },
+    async resolveCodeLens(model, codeLens, token) {
+      const lens = codeLens as monaco.languages.CodeLens & { lsp?: Record<string, unknown> };
+      const resolved = lens.lsp?.command
+        ? lens.lsp
+        : lens.lsp
+          ? await request(model, 'codeLens/resolve', lens.lsp, token)
+          : null;
+      const action = lensAction(resolved);
+      if (!action) return { ...lens, command: { id: '', title: '' } };
+      const title =
+        action.count === null
+          ? action.title
+          : t(`editor.codeLens.${action.kind}`, { count: action.count });
+      return {
+        ...lens,
+        command: {
+          id: action.count === 0 ? '' : LENS_COMMAND,
+          title,
+          arguments: [model.uri.toString(), lens.range, action.kind],
+        },
+      };
+    },
+  };
+  lensProviders.push(lensProvider);
+  monaco.languages.registerCodeLensProvider(language, lensProvider);
 
   monaco.languages.registerDocumentSymbolProvider(language, {
     async provideDocumentSymbols(model, token) {

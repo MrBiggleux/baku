@@ -229,6 +229,26 @@ impl HostProcess {
         )
     }
 
+    /// Checks regular expressions with .NET itself (`regex/check`): `patterns` is
+    /// `[{ pattern, options }]`; answers `[{ ok, offset?, error?, message? }]` in the same order.
+    pub fn check_regexes(&self, patterns: &Value) -> Result<Value, Error> {
+        self.call(
+            "regex/check",
+            json!({ "patterns": patterns }),
+            Duration::from_secs(10),
+        )
+    }
+
+    /// Writes a new strong name key (`<name>.snk`) next to a project (`project/createKey`);
+    /// answers `{ path, name }`.
+    pub fn create_key(&self, project: &Path, name: &str) -> Result<Value, Error> {
+        self.call(
+            "project/createKey",
+            json!({ "path": project, "name": name }),
+            Duration::from_secs(30),
+        )
+    }
+
     /// Writes properties and project references (`project/setProperties`); `edit` holds
     /// `changes`, `addReferences`, `removeReferences`, and the assembly references of issue
     /// #65, `addAssemblies`, `removeAssemblies`. Answers the files written and the
@@ -266,6 +286,26 @@ impl HostProcess {
             "solution/edit",
             json!({ "path": solution, "operations": operations }),
             Duration::from_secs(30),
+        )
+    }
+
+    /// The configuration manager's view of a solution (`solution/configurations`): its build types
+    /// and platforms, and each project's mapping.
+    pub fn solution_configurations(&self, solution: &Path) -> Result<Value, Error> {
+        self.call(
+            "solution/configurations",
+            json!({ "path": solution }),
+            Duration::from_secs(30),
+        )
+    }
+
+    /// Applies the configuration manager's operations (`solution/editConfigurations`); answers
+    /// the new view.
+    pub fn edit_configurations(&self, solution: &Path, operations: &Value) -> Result<Value, Error> {
+        self.call(
+            "solution/editConfigurations",
+            json!({ "path": solution, "operations": operations }),
+            Duration::from_secs(60),
         )
     }
 

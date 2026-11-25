@@ -1,7 +1,9 @@
 // Templates of the "New file" dialog of the explorer (issue #31): C# types with their namespace
 // (root namespace of the project + folders, file-scoped when the language allows it), Razor
-// view, TypeScript, standalone Angular component, JSON, Markdown, empty file. Pure, tested; the
+// view, TypeScript, standalone Angular component, React component (with its CSS module and its
+// test), hook and context, AngularJS component, JSON, Markdown, empty file. Pure, tested; the
 // dialog (components/explorer/NewFileDialog.tsx) writes the planned files through the engine.
+import type { StyleLanguage } from './styles';
 import type { ProjectKind, SolutionNode } from './types';
 
 export type TemplateId =
@@ -13,6 +15,10 @@ export type TemplateId =
   | 'razor'
   | 'typescript'
   | 'angular'
+  | 'react'
+  | 'reactHook'
+  | 'reactContext'
+  | 'angularjs'
   | 'json'
   | 'markdown'
   | 'sketch'
@@ -36,6 +42,10 @@ export const FILE_TEMPLATES: readonly FileTemplate[] = [
   { id: 'razor', extension: '.cshtml' },
   { id: 'typescript', extension: '.ts' },
   { id: 'angular', extension: '.component.ts' },
+  { id: 'react', extension: '.tsx' },
+  { id: 'reactHook', extension: '.ts' },
+  { id: 'reactContext', extension: '.tsx' },
+  { id: 'angularjs', extension: '.component.js' },
   { id: 'json', extension: '.json' },
   { id: 'markdown', extension: '.md' },
   // A sketch of the Arduino ecosystem (ADR 0019): its folder, `.ino` and `sketch.yaml`.
@@ -113,6 +123,17 @@ export function angularNames(typed: string) {
   };
 }
 
+/** Names of a React component typed as `OrderList`, `order-list` or `order list`. */
+export function reactNames(typed: string) {
+  const { kebab } = angularNames(typed.replace(/\.(tsx|ts|jsx|js)$/i, ''));
+  const pascal = kebab
+    .split('-')
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join('');
+  const component = /^\d/.test(pascal) ? `_${pascal}` : pascal;
+  return { kebab, component, camel: component[0].toLowerCase() + component.slice(1) };
+}
+
 /** The typed name without the template's extension (`Order.cs` → `Order`). */
 export function baseNameOf(id: TemplateId, typed: string): string {
   const name = typed.trim();
@@ -138,7 +159,13 @@ function csharpType(kind: string, name: string, context: CSharpContext): string 
  * Files created by a template for a typed name. The first one is opened in the editor. An
  * Angular component goes in its own folder, as `ng generate component` does.
  */
-export function planFiles(id: TemplateId, typed: string, csharp: CSharpContext): PlannedFile[] {
+export function planFiles(
+  id: TemplateId,
+  typed: string,
+  csharp: CSharpContext,
+  /** Angular: the style language of the component (angular.json's schematics, lib/styles.ts). */
+  style: StyleLanguage = 'scss',
+): PlannedFile[] {
   const base = baseNameOf(id, typed);
   const { extension, csharp: isCSharp } = templateOf(id);
   const file = `${base}${extension}`;
@@ -161,11 +188,85 @@ export function planFiles(id: TemplateId, typed: string, csharp: CSharpContext):
             `import { Component } from '@angular/core';\n\n@Component({\n` +
             `  selector: '${selector}',\n  standalone: true,\n  imports: [],\n` +
             `  templateUrl: './${kebab}.component.html',\n` +
-            `  styleUrl: './${kebab}.component.scss',\n})\n` +
+            `  styleUrl: './${kebab}.component.${style}',\n})\n` +
             `export class ${className} {}\n`,
         },
         { path: `${stem}.html`, text: `<p>${kebab} works!</p>\n` },
-        { path: `${stem}.scss`, text: '' },
+        { path: `${stem}.${style}`, text: '' },
+      ];
+    }
+    case 'react': {
+      const { component } = reactNames(typed);
+      return [
+        {
+          path: `${component}/${component}.tsx`,
+          text:
+            `import styles from './${component}.module.css';\n\n` +
+            `export interface ${component}Props {\n  title?: string;\n}\n\n` +
+            `export function ${component}({ title = '${component}' }: ${component}Props) {\n` +
+            `  return (\n    <section className={styles.root}>\n      <h2>{title}</h2>\n    </section>\n  );\n}\n`,
+        },
+        { path: `${component}/${component}.module.css`, text: '.root {\n}\n' },
+        {
+          path: `${component}/${component}.test.tsx`,
+          text:
+            `import { render, screen } from '@testing-library/react';\n` +
+            `import { describe, expect, it } from 'vitest';\n` +
+            `import { ${component} } from './${component}';\n\n` +
+            `describe('${component}', () => {\n  it('shows its title', () => {\n` +
+            `    render(<${component} title="Hello" />);\n` +
+            `    expect(screen.getByRole('heading', { name: 'Hello' })).toBeTruthy();\n  });\n});\n`,
+        },
+      ];
+    }
+    case 'reactHook': {
+      const { component } = reactNames(typed.replace(/^use[-_ ]?/i, ''));
+      const hook = `use${component}`;
+      return [
+        {
+          path: `${hook}.ts`,
+          text:
+            `import { useEffect, useState } from 'react';\n\n` +
+            `export function ${hook}() {\n  const [value, setValue] = useState<string | null>(null);\n\n` +
+            `  useEffect(() => {\n    // Subscribe or load here; return a cleanup.\n    setValue('ready');\n  }, []);\n\n` +
+            `  return value;\n}\n`,
+        },
+      ];
+    }
+    case 'reactContext': {
+      const { component } = reactNames(typed.replace(/Context$/i, ''));
+      return [
+        {
+          path: `${component}Context.tsx`,
+          text:
+            `import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';\n\n` +
+            `interface ${component}Value {\n  value: string;\n  setValue(value: string): void;\n}\n\n` +
+            `const ${component}Context = createContext<${component}Value | null>(null);\n\n` +
+            `export function ${component}Provider({ children }: { children: ReactNode }) {\n` +
+            `  const [value, setValue] = useState('');\n` +
+            `  const context = useMemo(() => ({ value, setValue }), [value]);\n` +
+            `  return <${component}Context.Provider value={context}>{children}</${component}Context.Provider>;\n}\n\n` +
+            `export function use${component}() {\n  const context = useContext(${component}Context);\n` +
+            `  if (!context) throw new Error('use${component} needs a ${component}Provider above it.');\n` +
+            `  return context;\n}\n`,
+        },
+      ];
+    }
+    case 'angularjs': {
+      const { kebab } = angularNames(typed.replace(/\.component(\.js)?$/i, ''));
+      const camel = kebab.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+      return [
+        {
+          path: `${kebab}.component.js`,
+          text:
+            `(function () {\n    'use strict';\n\n` +
+            `    angular.module('app').component('${camel}', {\n` +
+            `        templateUrl: '${kebab}.html',\n        bindings: {},\n` +
+            `        controller: ${camel[0].toUpperCase() + camel.slice(1)}Controller\n    });\n\n` +
+            `    function ${camel[0].toUpperCase() + camel.slice(1)}Controller() {\n        var $ctrl = this;\n` +
+            `        $ctrl.$onInit = function () { };\n    }\n})();\n`,
+        },
+        { path: `${kebab}.html`, text: `<div class="${kebab}">\n</div>\n` },
       ];
     }
     case 'json':

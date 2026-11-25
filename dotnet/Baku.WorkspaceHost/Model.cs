@@ -42,7 +42,10 @@ internal sealed record SolutionFolder(string Path, string Name, string? Parent, 
 /// <summary>Project of a solution.</summary>
 /// <param name="Path">Relative to the solution directory, <c>/</c> separators.</param>
 /// <param name="Parent">Path of the solution folder, absent at the root.</param>
-internal sealed record SolutionProject(string Path, string Name, string? TypeId, string? Parent);
+/// <param name="Dependencies">Projects it is built after, set in the solution (Visual Studio's
+/// "Project Dependencies": <c>ProjectDependencies</c> of a <c>.sln</c>, <c>BuildDependency</c> of a
+/// <c>.slnx</c>), relative to the solution directory; project references are not listed.</param>
+internal sealed record SolutionProject(string Path, string Name, string? TypeId, string? Parent, IReadOnlyList<string>? Dependencies = null);
 
 /// <summary>One project to evaluate.</summary>
 /// <param name="Path">Absolute path, or relative to the solution directory (or the working directory).</param>
@@ -195,13 +198,14 @@ internal sealed record SetPropertiesResult(IReadOnlyList<string> Written, Projec
 
 /// <summary>One change of a solution, applied in order by <c>solution/edit</c>.</summary>
 /// <param name="Op"><c>addProject</c>, <c>removeProject</c>, <c>addFolder</c>, <c>renameFolder</c>,
-/// <c>removeFolder</c>, <c>move</c>, <c>addFile</c>, <c>removeFile</c>.</param>
+/// <c>removeFolder</c>, <c>move</c>, <c>addFile</c>, <c>removeFile</c>, <c>setDependencies</c>.</param>
 /// <param name="Project">Project file: relative to the solution directory (<c>/</c> or <c>\</c>), or absolute.</param>
 /// <param name="Folder">Solution folder path, <c>/src/Shared/</c>.</param>
 /// <param name="Name">New name of a folder (<c>renameFolder</c>).</param>
 /// <param name="To">Destination folder of <c>move</c> and of an added project; the root when absent.</param>
 /// <param name="File">Solution item (<c>addFile</c>, <c>removeFile</c>): relative to the solution directory, or absolute.</param>
-internal sealed record SolutionOperation(string Op, string? Project = null, string? Folder = null, string? Name = null, string? To = null, string? File = null);
+/// <param name="Dependencies">Every project <c>Project</c> is built after (<c>setDependencies</c>).</param>
+internal sealed record SolutionOperation(string Op, string? Project = null, string? Folder = null, string? Name = null, string? To = null, string? File = null, IReadOnlyList<string>? Dependencies = null);
 
 /// <summary>Parameters of <c>solution/edit</c>.</summary>
 internal sealed record SolutionEditParams(string Path, IReadOnlyList<SolutionOperation> Operations);

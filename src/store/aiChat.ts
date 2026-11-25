@@ -53,7 +53,15 @@ import {
   type AiEditorPort,
 } from '../lib/ai/editorPort';
 import { withIssueKey } from '../lib/ai/commitKey';
-import { actionPrompt, commitPrompt, systemPrompt } from '../lib/ai/prompts';
+import {
+  actionPrompt,
+  commitPrompt,
+  outputPrompt,
+  profilePrompt,
+  systemPrompt,
+} from '../lib/ai/prompts';
+import { outputDigest } from '../lib/ai/outputDigest';
+import { stackPrompt, type ResolvedFrame } from '../lib/stackTrace';
 import { MAX_DOCUMENT, type SpecReview } from '../lib/ai/specReview';
 import { runTool, TOOLS, type Place, type ToolDiagnostic, type ToolEnv } from '../lib/ai/tools';
 import { onDisk, onDiskAll, workspaceRoots } from '../lib/locations';
@@ -64,6 +72,7 @@ import { redactSecretValues } from '../lib/ai/exclusions';
 import { useBuild } from './build';
 import { useCursorStatus, useEditors } from './editors';
 import { useLayout } from './layout';
+import { useOutput } from './output';
 import { useSettings } from './settings';
 import { useTests } from './tests';
 import { notify } from './toasts';
@@ -105,7 +114,14 @@ interface AiChatState {
   /** Deletes the history of the tab's workspace and starts a new conversation. */
   clearHistory(tabId: string): void;
   /** Sends a message (or a quick action) with the composer's chips. */
-  send(tabId: string, text: string, chips: ContextChip[], action?: ChatAction): Promise<void>;
+  send(
+    tabId: string,
+    text: string,
+    chips: ContextChip[],
+    action?: ChatAction,
+    /** What the action is about: the Output channel's key (`output`), the trace (`stack`). */
+    channel?: string,
+  ): Promise<void>;
   /** Stops the turn (the text received is kept, pending confirmations are declined). */
   stop(tabId: string): void;
   /** Starts a new conversation (the current one stays in the history). */
@@ -399,7 +415,7 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         dismissed: [],
       }));
     },
-    async send(tabId, text, chips, action) {
+    async send(tabId, text, chips, action, channelKey) {
       const workspace = workspaceOf(tabId);
       if (!workspace || get().tabs[tabId]?.busy) return;
       const settings = useAiSettings.getState();
@@ -412,7 +428,50 @@ export const useAiChat = create<AiChatState>()((set, get) => {
         const redact = settings.redact ? createRedactor([]) : (s: string) => s;
         const budget = Math.floor(inputBudget(settings.provider) * CONTEXT_SHARE);
         let sent: string;
-        if (action === 'commit') {
+        let shownAs = '';
+        if (action === 'stack') {
+          const { trace, frames } = JSON.parse(channelKey ?? '{}') as {
+            trace: string;
+            frames: ResolvedFrame[];
+          };
+          sent = [stackPrompt(redact(trace), frames, osName()), text].filter(Boolean).join('\n\n');
+          shownAs = t('ai.stack.shown', { error: trace.trim().split('\n')[0].slice(0, 120) });
+        } else if (action === 'profile') {
+          const { kind, summary, process } = JSON.parse(channelKey ?? '{}') as {
+            kind: 'cpu' | 'memory' | 'request';
+            summary: string;
+            process: string;
+          };
+          sent = [profilePrompt(kind, redact(summary)), text].filter(Boolean).join('\n\n');
+          shownAs = t(
+            kind === 'cpu'
+              ? 'ai.profile.shownCpu'
+              : kind === 'memory'
+                ? 'ai.profile.shownMemory'
+                : 'ai.profile.shownRequest',
+            { process },
+          );
+        } else if (action === 'output') {
+          const output = useOutput.getState().tabs[tabId];
+          const channel = output?.channels.find((c) => c.key === (channelKey ?? output.active));
+          if (!channel?.lines.length) throw { code: 'not-found', subject: t('output.channel') };
+          const digest = outputDigest(
+            {
+              label: channel.label,
+              channel: channel.kind,
+              status: channel.status,
+              exitCode: channel.exit?.code,
+              durationMs: channel.exit?.durationMs,
+              cwd: channel.cwd,
+              lines: channel.lines,
+            },
+            budget,
+          );
+          sent = [outputPrompt(digest, osName()), text].filter(Boolean).join('\n\n');
+          shownAs = t(digest.failed ? 'ai.output.shownFailed' : 'ai.output.shown', {
+            channel: channel.label,
+          });
+        } else if (action === 'commit') {
           const diff = await gitDiff(tabId, workspace.root);
           sent = commitPrompt(redact(diff), budget);
         } else {
@@ -421,10 +480,12 @@ export const useAiChat = create<AiChatState>()((set, get) => {
           const prompt = action ? actionPrompt(action, { diagnostic: diagnosticOf(pieces) }) : '';
           sent = withContext(context.text, [prompt, text].filter(Boolean).join('\n\n'));
         }
-        const shown = text || t(`ai.actions.${action ?? 'explain'}.label`);
-        setConversation(tabId, (c) =>
-          addUserTurn(c, shown, sent, action === 'commit' ? [] : chips.map(sentChip), action),
-        );
+        const shown = text || shownAs || t(`ai.actions.${action ?? 'explain'}.label`);
+        const sentChips =
+          action === 'commit' || action === 'output' || action === 'stack' || action === 'profile'
+            ? []
+            : chips.map(sentChip);
+        setConversation(tabId, (c) => addUserTurn(c, shown, sent, sentChips, action));
         update(tabId, () => ({ manual: [], dismissed: [] }));
         await runTurns(tabId, workspace);
         // The commit message is handed to Gitsune (copied, ADR 0005), with the Jira key of the
@@ -1113,8 +1174,43 @@ export function chipsOf(tabId: string) {
 
 /** Runs a quick action (panel, palette) with the composer's chips; the panel comes forward. */
 export function runAction(tabId: string, action: ChatAction, text = '') {
+  if (action === 'output') return explainOutput(tabId);
+  if (action === 'stack') {
+    void import('./stackTrace').then((m) => m.useStackTrace.getState().show());
+    return Promise.resolve();
+  }
+  // The profiler gathers its data first (a CPU profile, two snapshots).
+  if (action === 'profile') {
+    useLayout.getState().show('profiler');
+    return Promise.resolve();
+  }
   useLayout.getState().show('ai');
   return useAiChat.getState().send(tabId, text, chipsOf(tabId), action);
+}
+
+/**
+ * "Explain with AI" of the Output panel: a digest of the channel (the active one by default)
+ * and what to look for, by kind of run (lib/ai/prompts.ts `outputPrompt`); the panel comes
+ * forward. With tools, the model reads the files at the locations to find the cause.
+ */
+export function explainOutput(tabId: string, channel?: string) {
+  useLayout.getState().show('ai');
+  return useAiChat.getState().send(tabId, '', [], 'output', channel);
+}
+
+/** Analyses a CPU profile or a heap comparison of the profiler (a summary, lib/profiler.ts). */
+export function explainProfile(
+  tabId: string,
+  profile: { kind: 'cpu' | 'memory' | 'request'; summary: string; process: string },
+) {
+  useLayout.getState().show('ai');
+  return useAiChat.getState().send(tabId, '', [], 'profile', JSON.stringify(profile));
+}
+
+/** Explains a pasted exception and its trace (the stack trace dialog), its frames found in the workspace. */
+export function explainStack(tabId: string, trace: string, frames: ResolvedFrame[]) {
+  useLayout.getState().show('ai');
+  return useAiChat.getState().send(tabId, '', [], 'stack', JSON.stringify({ trace, frames }));
 }
 
 /** The proposal under review in the diff window. */

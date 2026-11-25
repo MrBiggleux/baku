@@ -4,6 +4,8 @@
  */
 import type { AttachedFolder, Workspace } from '../types';
 import { NETFX_FILES, NETFX_ROOT, NETFX_WORKSPACE } from './demoNetfxData';
+import { DEMO_VSCODE_FILES } from './demoImport';
+import { DEMO_ASPIRE_FILES } from './demoAspireFiles';
 import { DEMO_RESOURCE_FILES } from './demoResources';
 
 const SHOP: Workspace = {
@@ -51,6 +53,12 @@ const SHOP: Workspace = {
             name: 'shop-web',
             path: 'src/shop-web/shop-web.esproj',
             kind: 'other',
+          },
+          {
+            type: 'project',
+            name: 'Contoso.Shop.AppHost',
+            path: 'src/Contoso.Shop.AppHost/Contoso.Shop.AppHost.csproj',
+            kind: 'c-sharp',
           },
         ],
       },
@@ -140,6 +148,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     ...[
       '.baku/launch.json',
       '.baku/integrations.json',
+      ...DEMO_VSCODE_FILES['/demo/contoso-shop'],
       '.editorconfig',
       '.gitignore',
       'Contoso.Shop.sln',
@@ -160,6 +169,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'src/Contoso.Shop.Api/Controllers/CheckoutController.cs',
       'src/Contoso.Shop.Api/Controllers/OrdersController.cs',
       'src/Contoso.Shop.Api/Controllers/ProductsController.cs',
+      // Blazor component (live preview of .razor files).
+      'src/Contoso.Shop.Api/Components/OrderBadge.razor',
       'src/Contoso.Shop.Api/Properties/launchSettings.json',
       'src/Contoso.Shop.Domain/Contoso.Shop.Domain.csproj',
       'src/Contoso.Shop.Domain/Orders/Order.cs',
@@ -167,8 +178,10 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'src/Contoso.Shop.Domain/Orders/IOrderRepository.cs',
       'src/Contoso.Shop.Domain/Orders/OrderService.cs',
       'src/Contoso.Shop.Domain/Products/Product.cs',
+      'src/Contoso.Shop.Domain/Products/SkuRules.cs',
       'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj',
       'src/Contoso.Shop.Infrastructure/ShopDbContext.cs',
+      'src/Contoso.Shop.Infrastructure/Jobs/NightlyReport.cs',
       'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs',
       'src/shop-web/angular.json',
       'src/shop-web/package.json',
@@ -184,6 +197,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'src/shop-web/src/app/orders/orders.component.ts',
       'src/shop-web/src/app/orders/orders.service.ts',
       'src/shop-web/src/app/orders/orders.service.spec.ts',
+      'src/shop-web/src/assets/i18n/en.json',
+      'src/shop-web/src/assets/i18n/fr.json',
       'tests/Contoso.Shop.Tests/Contoso.Shop.Tests.csproj',
       'tests/Contoso.Shop.Tests/OrderTests.cs',
       'tests/Contoso.Shop.Tests/Products/ProductTests.cs',
@@ -194,6 +209,8 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'lib/Northwind.Barcodes.dll',
       // Resources, appsettings and nested files (issues #61, #62, demoResources.ts).
       ...DEMO_RESOURCE_FILES['/demo/contoso-shop'],
+      // .NET Aspire AppHost (the Aspire panel).
+      ...DEMO_ASPIRE_FILES,
     ].map((path) => ({ path })),
     { path: 'src/Contoso.Shop.Api/bin/Debug/net9.0/Contoso.Shop.Api.dll', ignored: true },
     { path: 'src/Contoso.Shop.Api/obj/project.assets.json', ignored: true },
@@ -232,6 +249,7 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
     { path: 'node_modules/.package-lock.json', ignored: true },
   ],
   '/demo/fabrikam-logging': [
+    ...DEMO_VSCODE_FILES['/demo/fabrikam-logging'],
     'Fabrikam.Logging.slnx',
     'README.md',
     'src/Fabrikam.Logging/Fabrikam.Logging.csproj',

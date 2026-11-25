@@ -69,6 +69,8 @@ export const tests: Messages['tests'] = {
     karma:
       'These Karma tests cannot be debugged: without Angular’s test builders, Karma starts its own browser and runs the specs as soon as it connects. Run them through `ng test` (a `:karma` or `@angular/build:unit-test` builder in angular.json) to debug them.',
     playwright: 'Playwright tests can be run, not debugged yet.',
+    netfx:
+      'These tests run on the .NET Framework: netcoredbg only debugs the CoreCLR. Run them without the debugger.',
     unavailable: 'The JavaScript debugger is not available.',
   },
   debugBusy: 'A debug session is already open in this tab.',

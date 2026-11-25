@@ -15,6 +15,7 @@ import {
   frameworksOf,
   hitCondition,
   hitParts,
+  isNetFramework,
   launchConfig,
   profileBlocker,
   profileOf,
@@ -425,5 +426,23 @@ describe('frame names', () => {
     );
     expect(shortName('Hello.Program.Main()')).toBe('Program.Main()');
     expect(shortName('Main')).toBe('Main');
+  });
+});
+
+describe('.NET Framework programs', () => {
+  it('are run without debugger: netcoredbg debugs the CoreCLR only', () => {
+    // A legacy project (no SDK): .NET Framework by definition.
+    expect(isNetFramework(evaluation({ targetFrameworks: [] }))).toBe(true);
+    const sdk = (frameworks: string[]) =>
+      evaluation({ sdk: 'Microsoft.NET.Sdk', targetFrameworks: frameworks });
+    expect(isNetFramework(sdk(['net48']))).toBe(true);
+    expect(isNetFramework(sdk(['net462']))).toBe(true);
+    expect(isNetFramework(sdk(['net8.0']))).toBe(false);
+    expect(isNetFramework(sdk(['netcoreapp3.1']))).toBe(false);
+    // A multi-targeted project: the framework chosen.
+    expect(isNetFramework(sdk(['net8.0', 'net48']), 'net48')).toBe(true);
+    expect(isNetFramework(sdk(['net8.0', 'net48']), 'net8.0')).toBe(false);
+    expect(isNetFramework(undefined)).toBe(false);
+    expect(isNetFramework(evaluation({ error: 'MSB4019' }))).toBe(false);
   });
 });

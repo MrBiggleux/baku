@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { loadLanguage } from './i18n';
+import { useSettings } from './store/settings';
 import './styles/themes.css';
 import './styles/app.css';
 import './styles/kit.css';
@@ -24,8 +26,11 @@ startLanguageSettings();
 // Network reception of logs (issue #60), only when the user turned it on.
 startIngest();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+// The texts of the UI language first (French is bundled, the others are loaded on demand).
+void loadLanguage(useSettings.getState().language).finally(() =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 );

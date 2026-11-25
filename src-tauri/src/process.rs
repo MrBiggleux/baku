@@ -88,6 +88,12 @@ pub async fn tasks_discover(root: String) -> Result<Vec<PackageTasks>, Error> {
     blocking(move || tasks::discover_npm(Path::new(&root))).await
 }
 
+/// Cargo workspaces and CMake projects of a workspace (ADR 0021).
+#[tauri::command]
+pub async fn native_projects(root: String) -> Result<baku_core::native::NativeProjects, Error> {
+    blocking(move || baku_core::native::projects(Path::new(&root))).await
+}
+
 /// Custom tasks of a workspace (`.baku/tasks.json`).
 #[tauri::command]
 pub async fn tasks_custom_read(root: String) -> Result<Vec<CustomTask>, Error> {
@@ -140,6 +146,10 @@ pub async fn dotnet_build(
                 configuration.as_deref(),
                 &cwd,
             );
+            // SDK-style projects (net48 too): the .NET SDK Baku uses, not the PATH's first one.
+            if let Some(install) = install.as_ref().filter(|i| !i.sdks.is_empty()) {
+                netfx::msbuild::use_dotnet(&mut spec, &install.root);
+            }
             options.apply(&mut spec, true);
             return app.state::<Processes>().start(&tab_id, spec);
         }
@@ -186,8 +196,57 @@ fn builds_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
 
 /// Folder of the compile checks in Baku's cache (generated MSBuild files, outputs, reference
 /// assemblies).
-fn netfx_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
+pub(crate) fn netfx_cache(app: &tauri::AppHandle) -> Result<PathBuf, Error> {
     Ok(app.path().app_cache_dir().map_err(internal)?.join("netfx"))
+}
+
+/// Visual Studio's T4 tools (`TextTransform.exe`, the include folders of its templates);
+/// `None` outside Windows or without Visual Studio.
+#[tauri::command]
+pub async fn t4_visual_studio() -> Result<Option<netfx::msbuild::VisualStudioT4>, Error> {
+    blocking(|| Ok(netfx::msbuild::t4_tools())).await
+}
+
+/// Last modification of files (milliseconds since the Unix epoch), `None` for a missing one:
+/// whether a T4 template is newer than what it generated.
+#[tauri::command]
+pub async fn files_modified(paths: Vec<String>) -> Result<Vec<Option<u64>>, Error> {
+    blocking(move || {
+        Ok(paths
+            .iter()
+            .map(|path| {
+                let modified = std::fs::metadata(path).ok()?.modified().ok()?;
+                let since = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+                u64::try_from(since.as_millis()).ok()
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Stops a process by its id (the profiler's "Stop the process").
+#[tauri::command]
+pub async fn process_kill(pid: u32) -> Result<(), Error> {
+    blocking(move || baku_core::process::kill_pid(pid)).await
+}
+
+/// Fast up-to-date check (`baku_core::dotnet::uptodate`): the stamp of the inputs of projects
+/// (absolute project files) and of extra files (their imports), and whether the outputs exist.
+#[tauri::command]
+pub async fn dotnet_build_stamp(
+    projects: Vec<String>,
+    files: Vec<String>,
+    outputs: Vec<String>,
+) -> Result<baku_core::dotnet::uptodate::BuildStamp, Error> {
+    let paths = |list: Vec<String>| list.into_iter().map(PathBuf::from).collect::<Vec<_>>();
+    blocking(move || {
+        Ok(baku_core::dotnet::uptodate::build_stamp(
+            &paths(projects),
+            &paths(files),
+            &paths(outputs),
+        ))
+    })
+    .await
 }
 
 /// How a build of `target` builds its .NET Framework projects for the setting `netfx`
@@ -209,6 +268,73 @@ pub async fn dotnet_compile_check(
             setting,
             msbuild_for(setting),
         )
+    })
+    .await
+}
+
+/// The .NET Framework diagnostic of a workspace (Settings › Prerequisites): its projects and
+/// frameworks, the reference assemblies and `packages.config` packages this machine has, and
+/// Visual Studio's tools; `None` without a .NET Framework project.
+#[tauri::command]
+pub async fn netfx_diagnose(
+    app: tauri::AppHandle,
+    target: String,
+) -> Result<Option<netfx::Diagnosis>, Error> {
+    blocking(move || {
+        let install = app.state::<DotnetHosts>().install().cloned();
+        let host = netfx::Host::detect(install.as_ref());
+        let Some(check) = netfx::plan(Path::new(&target), &host)? else {
+            return Ok(None);
+        };
+        let reference_assemblies = cfg!(windows)
+            .then(|| std::env::var_os("ProgramFiles(x86)"))
+            .flatten()
+            .map(|dir| PathBuf::from(dir).join("Reference Assemblies"));
+        let mut diagnosis =
+            netfx::diagnose(&check, &netfx_cache(&app)?, reference_assemblies.as_deref());
+        diagnosis.dotnet_sdk = install
+            .as_ref()
+            .and_then(|i| Some(format!("{} ({})", i.root.display(), i.sdks.last()?)));
+        diagnosis.msbuild = netfx::msbuild::locate().map(|p| p.display().to_string());
+        if let Some(t4) = netfx::msbuild::t4_tools() {
+            diagnosis.text_transform = t4.text_transform.map(|p| p.display().to_string());
+            diagnosis.t4_includes = t4.include_folders.len();
+        }
+        diagnosis.iis_express =
+            baku_core::prerequisites::iis_express().map(|p| p.display().to_string());
+        Ok(Some(diagnosis))
+    })
+    .await
+}
+
+/// Restores what the .NET Framework projects of `target` need before a build or the language
+/// server (`netfx::restore_spec`: reference assemblies, `packages.config` packages), as a
+/// process of the tab (its output read as a build's); `None` without such a project.
+#[tauri::command]
+pub async fn netfx_restore(
+    app: tauri::AppHandle,
+    tab_id: String,
+    target: String,
+) -> Result<Option<String>, Error> {
+    blocking(move || {
+        let install = app
+            .state::<DotnetHosts>()
+            .install()
+            .filter(|i| !i.sdks.is_empty())
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
+        let host = netfx::Host::detect(Some(&install));
+        let Some(check) = netfx::plan(Path::new(&target), &host)? else {
+            return Ok(None);
+        };
+        let options = netfx::CheckOptions {
+            cache: &netfx_cache(&app)?,
+            configuration: None,
+            host,
+            env: netfx::ChainedEnvironment::current(),
+        };
+        let spec = netfx::restore_spec(&install.executable, &check, &options)?;
+        app.state::<Processes>().start(&tab_id, spec).map(Some)
     })
     .await
 }

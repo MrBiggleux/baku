@@ -63,6 +63,10 @@ pub struct RunRequest {
     /// builds on this one.
     #[serde(default)]
     pub coverage: bool,
+    /// Built assembly of a legacy .NET Framework project ([`netfx_assembly`], set by the
+    /// caller): what `dotnet test` runs.
+    #[serde(skip)]
+    pub assembly: Option<PathBuf>,
 }
 
 fn env(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -461,6 +465,9 @@ pub fn run_spec(
         let mut args: Vec<String> = Vec::new();
         let configuration = configuration_args(request.configuration.as_deref());
         let no_build = request.no_build.then(|| "--no-build".to_owned());
+        if project.legacy {
+            return netfx_run_spec(dotnet, root, request, results_dir);
+        }
         if project.platform == TestPlatform::Mtp {
             if request.debug {
                 env.insert("TESTINGPLATFORM_WAIT_ATTACH_DEBUGGER".into(), "1".into());
@@ -660,6 +667,235 @@ pub fn run_spec(
     })
 }
 
+/* ── Legacy .NET Framework projects ───────────────────────────────────── */
+
+/// `dotnet test <assembly>` of a legacy .NET Framework test project: `dotnet test` cannot run
+/// the project itself (no `VSTest` target without `Microsoft.NET.Test.Sdk`), but VSTest runs a
+/// built assembly with the .NET Framework test host of Microsoft's SDK (`TestHostNetFramework`,
+/// Windows only), with the adapters next to it or in the solution's `packages` folder.
+fn netfx_run_spec(
+    dotnet: &Path,
+    root: &Path,
+    request: &RunRequest,
+    results_dir: &Path,
+) -> Result<ProcessSpec, Error> {
+    let project = &request.project;
+    let refuse = |detail: &str| {
+        Error::new(ErrorCode::TestsNetfx)
+            .subject(project.name.clone())
+            .detail(detail)
+    };
+    if request.debug {
+        return Err(refuse("debug"));
+    }
+    if !cfg!(windows) {
+        return Err(refuse("windows"));
+    }
+    let assembly = request
+        .assembly
+        .as_ref()
+        .ok_or_else(|| refuse("not-built"))?;
+    let adapters = netfx_adapters(&root.join(&project.path));
+    Ok(ProcessSpec {
+        program: dotnet.to_string_lossy().into_owned(),
+        args: netfx_args(
+            assembly,
+            &adapters,
+            project.framework,
+            &request.tests,
+            results_dir,
+        ),
+        cwd: task_dir(root, &project.dir).to_string_lossy().into_owned(),
+        env: dotnet_env(),
+        profile: Some("dotnet-build".into()),
+    })
+}
+
+/// Arguments of [`netfx_run_spec`] (pure).
+fn netfx_args(
+    assembly: &Path,
+    adapters: &[PathBuf],
+    framework: TestFramework,
+    tests: &[TestCase],
+    results_dir: &Path,
+) -> Vec<String> {
+    let mut args = vec![
+        "test".to_owned(),
+        assembly.to_string_lossy().into_owned(),
+        "--logger".into(),
+        "trx".into(),
+        "--results-directory".into(),
+        results_dir.to_string_lossy().into_owned(),
+    ];
+    if let Some(filter) = vstest_filter(framework, tests) {
+        args.extend(["--filter".into(), filter]);
+    }
+    for adapter in adapters {
+        args.extend([
+            "--test-adapter-path".into(),
+            adapter.to_string_lossy().into_owned(),
+        ]);
+    }
+    args
+}
+
+/// Folders of the test adapters a legacy project's `packages.config` brings
+/// (`NUnit3TestAdapter`, `xunit.runner.visualstudio`, `MSTest.TestAdapter`), in the solution's
+/// `packages` folder: the one for the .NET Framework when a package has several.
+pub fn netfx_adapters(project_file: &Path) -> Vec<PathBuf> {
+    let Some(dir) = project_file.parent() else {
+        return Vec::new();
+    };
+    let config = dir.join("packages.config");
+    let Ok(text) = std::fs::read_to_string(&config) else {
+        return Vec::new();
+    };
+    let Ok(document) = roxmltree::Document::parse(&text) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for package in document.descendants().filter(|n| n.has_tag_name("package")) {
+        let (Some(id), Some(version)) = (package.attribute("id"), package.attribute("version"))
+        else {
+            continue;
+        };
+        let lower = id.to_ascii_lowercase();
+        if !(lower.contains("testadapter") || lower == "xunit.runner.visualstudio") {
+            continue;
+        }
+        // `$(SolutionDir)packages`: the nearest `packages/<id>.<version>` above the project.
+        let Some(folder) = dir
+            .ancestors()
+            .map(|a| a.join("packages").join(format!("{id}.{version}")))
+            .find(|f| f.is_dir())
+        else {
+            continue;
+        };
+        let mut dlls = Vec::new();
+        adapter_dlls(&folder, 0, &mut dlls);
+        // .NET Framework builds first (`net462`, `net45`, `net35`), then any.
+        let netfx = |p: &Path| {
+            p.components().any(|c| {
+                let c = c.as_os_str().to_string_lossy().to_ascii_lowercase();
+                c.starts_with("net") && c[3..].chars().next().is_some_and(|d| d.is_ascii_digit())
+            })
+        };
+        let chosen = dlls
+            .iter()
+            .filter(|p| netfx(p.strip_prefix(&folder).unwrap_or(p)))
+            .max()
+            .or_else(|| dlls.iter().max());
+        if let Some(parent) = chosen.and_then(|p| p.parent()) {
+            if !found.iter().any(|f: &PathBuf| f == parent) {
+                found.push(parent.to_owned());
+            }
+        }
+    }
+    found
+}
+
+/// `*TestAdapter.dll` files below a package folder (a few levels).
+fn adapter_dlls(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if depth < 4 {
+                adapter_dlls(&path, depth + 1, out);
+            }
+        } else if path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_ascii_lowercase())
+            .is_some_and(|n| n.ends_with("testadapter.dll"))
+        {
+            out.push(path);
+        }
+    }
+}
+
+/// The built assembly of a legacy test project for a configuration: in the folders its project
+/// file names (`OutputPath` of that configuration, else `bin/<configuration>/`), or in the
+/// compile check's outputs (`<cache>/<target>/bin/<project>/<configuration>/`, issue #37) when
+/// the .NET SDK built it; the newest one.
+pub fn netfx_assembly(
+    root: &Path,
+    project: &TestProject,
+    configuration: Option<&str>,
+    netfx_cache: Option<&Path>,
+) -> Option<PathBuf> {
+    let file = root.join(&project.path);
+    let dir = file.parent()?;
+    let stem = file.file_stem()?.to_string_lossy().into_owned();
+    let text = std::fs::read_to_string(&file).ok()?;
+    let document = roxmltree::Document::parse(&text).ok()?;
+    let configuration = configuration
+        .map(|c| c.split('|').next().unwrap_or(c).trim())
+        .filter(|c| !c.is_empty())
+        .unwrap_or("Debug");
+    let property = |name: &str| {
+        document
+            .descendants()
+            .find(|n| n.has_tag_name(name))
+            .and_then(|n| n.text())
+            .map(|t| t.trim().to_owned())
+            .filter(|t| !t.is_empty() && !t.contains("$("))
+    };
+    let name = property("AssemblyName").unwrap_or_else(|| stem.clone());
+    let extension = match property("OutputType")
+        .unwrap_or_default()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "exe" | "winexe" => "exe",
+        _ => "dll",
+    };
+    let assembly = format!("{name}.{extension}");
+    let mut folders: Vec<PathBuf> = document
+        .descendants()
+        .filter(|n| n.has_tag_name("OutputPath"))
+        .filter(|n| {
+            // The OutputPath of this configuration (its group's condition names it).
+            let condition = n
+                .parent()
+                .and_then(|g| g.attribute("Condition"))
+                .or(n.attribute("Condition"))
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            condition.contains(&format!("'{}|", configuration.to_ascii_lowercase()))
+                || condition.contains(&format!("'{}'", configuration.to_ascii_lowercase()))
+        })
+        .filter_map(|n| n.text())
+        .map(|t| {
+            dir.join(
+                t.trim()
+                    .replace("$(Configuration)", configuration)
+                    .replace('\\', "/"),
+            )
+        })
+        .collect();
+    folders.push(dir.join("bin").join(configuration));
+    let mut candidates: Vec<PathBuf> = folders.iter().map(|f| f.join(&assembly)).collect();
+    if let Some(Ok(targets)) = netfx_cache.map(std::fs::read_dir) {
+        for target in targets.flatten() {
+            candidates.push(
+                target
+                    .path()
+                    .join("bin")
+                    .join(&stem)
+                    .join(configuration)
+                    .join(&assembly),
+            );
+        }
+    }
+    candidates
+        .into_iter()
+        .filter_map(|p| Some((std::fs::metadata(&p).ok()?.modified().ok()?, p)))
+        .max_by_key(|(time, _)| *time)
+        .map(|(_, p)| p)
+}
+
 /// Command of `--list-tests` for a built .NET project (`--no-build`).
 pub fn list_spec(
     dotnet: &Path,
@@ -734,6 +970,7 @@ mod tests {
             manager: Some(PackageManager::Npm),
             angular: None,
             coverage: None,
+            legacy: false,
             tests: Vec::new(),
         }
     }
@@ -758,6 +995,113 @@ mod tests {
             no_build: true,
             debug: false,
             coverage: false,
+            assembly: None,
+        }
+    }
+
+    #[test]
+    fn legacy_projects_run_their_built_assembly() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let write = |path: &str, text: &str| {
+            let full = root.join(path);
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(full, text).unwrap();
+        };
+        write(
+            "Shop.Tests/Shop.Tests.csproj",
+            r#"<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup><AssemblyName>Shop.UnitTests</AssemblyName><OutputType>Library</OutputType></PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' "><OutputPath>bin\Debug\</OutputPath></PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' "><OutputPath>..\out\Release\</OutputPath></PropertyGroup>
+</Project>"#,
+        );
+        write(
+            "Shop.Tests/packages.config",
+            r#"<packages><package id="NUnit" version="3.13.3" /><package id="NUnit3TestAdapter" version="4.5.0" /></packages>"#,
+        );
+        write(
+            "packages/NUnit3TestAdapter.4.5.0/build/net462/NUnit3.TestAdapter.dll",
+            "",
+        );
+        write(
+            "packages/NUnit3TestAdapter.4.5.0/build/netcoreapp3.1/NUnit3.TestAdapter.dll",
+            "",
+        );
+        let mut project = project(TestFramework::Nunit, TestPlatform::Vstest);
+        project.path = "Shop.Tests/Shop.Tests.csproj".into();
+        project.dir = "Shop.Tests".into();
+        project.name = "Shop.Tests".into();
+        project.legacy = true;
+
+        // Not built yet; then built by Visual Studio's MSBuild (the project's OutputPath).
+        assert_eq!(
+            netfx_assembly(root, &project, Some("Release|Any CPU"), None),
+            None
+        );
+        write("out/Release/Shop.UnitTests.dll", "");
+        assert_eq!(
+            netfx_assembly(root, &project, Some("Release|Any CPU"), None),
+            Some(root.join("Shop.Tests/../out/Release/Shop.UnitTests.dll"))
+        );
+        // Built by the compile check: its output in the cache.
+        let cache = root.join("cache");
+        write(
+            "cache/Shop-0123/bin/Shop.Tests/Debug/Shop.UnitTests.dll",
+            "",
+        );
+        assert_eq!(
+            netfx_assembly(root, &project, None, Some(&cache)),
+            Some(cache.join("Shop-0123/bin/Shop.Tests/Debug/Shop.UnitTests.dll"))
+        );
+
+        // The adapter of packages.config, for the .NET Framework.
+        let adapters = netfx_adapters(&root.join(&project.path));
+        assert_eq!(
+            adapters,
+            [root.join("packages/NUnit3TestAdapter.4.5.0/build/net462")]
+        );
+        let tests = vec![test("Shop.Tests.CartTests.Adds", "Adds", &[], "", 0)];
+        assert_eq!(
+            netfx_args(
+                Path::new("/out/Shop.UnitTests.dll"),
+                &adapters,
+                TestFramework::Nunit,
+                &tests,
+                Path::new("/r"),
+            ),
+            [
+                "test".to_owned(),
+                "/out/Shop.UnitTests.dll".into(),
+                "--logger".into(),
+                "trx".into(),
+                "--results-directory".into(),
+                "/r".into(),
+                "--filter".into(),
+                "FullyQualifiedName~Shop.Tests.CartTests.Adds".into(),
+                "--test-adapter-path".into(),
+                adapters[0].to_string_lossy().into_owned(),
+            ]
+        );
+
+        // Under the debugger, or (outside Windows) at all: refused with the reason.
+        let mut debug = request(project.clone(), Vec::new());
+        debug.debug = true;
+        debug.assembly = Some(root.join("out/Release/Shop.UnitTests.dll"));
+        let refused =
+            run_spec(Some(Path::new("dotnet")), root, &debug, Path::new("/r")).unwrap_err();
+        assert_eq!(refused.code, ErrorCode::TestsNetfx);
+        assert_eq!(refused.detail.as_deref(), Some("debug"));
+        let mut run = request(project, Vec::new());
+        run.assembly = debug.assembly.clone();
+        let spec = run_spec(Some(Path::new("dotnet")), root, &run, Path::new("/r"));
+        if cfg!(windows) {
+            assert_eq!(
+                spec.unwrap().args[1],
+                run.assembly.unwrap().to_string_lossy()
+            );
+        } else {
+            assert_eq!(spec.unwrap_err().detail.as_deref(), Some("windows"));
         }
     }
 

@@ -11,12 +11,48 @@ import { matcher } from '../globs';
 export const DEFAULT_AI_EXCLUSIONS: readonly string[] = ['.env*', 'secrets.json', '*.pfx', '*.key'];
 
 /**
+ * Files that hold credentials, always excluded on top of the user's list (security audit
+ * 2026-11-07: a prompt injection in a README could otherwise make the model read them): package
+ * manager credentials (`.npmrc`, `.yarnrc*`, `nuget.config`), keys and certificates, Git and
+ * cloud credentials, Azure Functions' local settings, Terraform variables and state, publish
+ * profiles, and the `.git` folder.
+ */
+export const SECRET_FILES: readonly string[] = [
+  '.npmrc',
+  '.yarnrc',
+  '.yarnrc.yml',
+  'nuget.config',
+  '*.pem',
+  '*.p12',
+  '*.ppk',
+  '*.snk',
+  'id_rsa*',
+  'id_ed25519*',
+  'id_ecdsa*',
+  '.git-credentials',
+  '.netrc',
+  '_netrc',
+  'local.settings.json',
+  '*.tfvars',
+  '*.tfstate',
+  '*.tfstate.backup',
+  'kubeconfig',
+  '.kube/',
+  '.aws/',
+  '.azure/',
+  '.docker/config.json',
+  '.git/',
+  '*.publishsettings',
+  '*.pubxml.user',
+];
+
+/**
  * Predicate of the excluded locations (`src/a.ts`, `@ui/…` for an attached folder: the folder
  * prefix is ignored, so that a pattern applies in every root). Case-insensitive: Windows and
  * macOS file systems are.
  */
 export function aiExcluder(patterns: readonly string[]): (path: string) => boolean {
-  const excluded = matcher(patterns, true);
+  const excluded = matcher([...SECRET_FILES, ...patterns], true);
   return (path) => excluded(path.replace(/^@[^/]+\/?/, ''));
 }
 

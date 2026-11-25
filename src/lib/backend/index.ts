@@ -13,10 +13,24 @@ import type { Wf3Conversion, Wf3ConvertRequest } from '../wf3/conversion';
 import type { Wf3HostsRequest, Wf3HostsResult } from '../wf3/host';
 import type { Wf3ReadResult } from '../wf3/types';
 import type {
+  NpmAdvisory,
+  NpmSearchHit,
+  NpmSources,
+  NpmVersionDetails,
+  NpmVersions,
+  PrerequisiteProbe,
+  ScratchEvent,
+  ScratchInfo,
+  ScratchSpec,
   AppInfo,
   AttachedFolder,
+  ImportSource,
+  HistoryEntry,
+  HistoryLabel,
+  LaunchPath,
   BuildAction,
   BuildOptions,
+  BuildStamp,
   CompileCheck,
   NetfxBuild,
   CustomTask,
@@ -36,6 +50,7 @@ import type {
   ProjectProperties,
   ProjectTemplate,
   SolutionOperation,
+  SolutionProjectInfo,
   FileEntry,
   FindFilesResult,
   FsEvent,
@@ -58,6 +73,24 @@ import type {
   SqlLaunchRequest,
   LspEvent,
   LspTextChange,
+  NativeProjects,
+  DiagProcess,
+  DiagUnsupported,
+  ConfigurationOperation,
+  SolutionConfigurations,
+  RequestsRead,
+  CounterRead,
+  CpuStatus,
+  CpuProfile,
+  HeapSnapshot,
+  GpuSample,
+  AssemblyInfo,
+  AssemblyMember,
+  DecompileLanguage,
+  DecompiledFile,
+  FrameDocument,
+  AssemblySearchHit,
+  AssemblySymbols,
   PackageTasks,
   ProcessEvent,
   ProcessInfo,
@@ -81,8 +114,12 @@ import type {
   TestRunRequest,
   TextEncoding,
   TextFile,
+  FileHashes,
+  RegexCheckResult,
   ToolStatus,
   UpdateInfo,
+  VisualStudioT4,
+  NetfxDiagnosis,
   Workspace,
 } from '../types';
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
@@ -205,6 +242,69 @@ export interface Backend {
    */
   readFile(root: string, path: string): Promise<TextFile>;
   /**
+   * Hashes of a file (absolute path), read by blocks off the UI thread (developer toolbox);
+   * a new call stops the previous one (`cancelled`).
+   */
+  hashFile(path: string, algorithms: readonly string[]): Promise<FileHashes>;
+  /** Stops the file hash being computed. */
+  cancelHash(): Promise<void>;
+  /**
+   * Settings folders of the other IDEs of the machine (VS Code, Rider, Visual Studio), for
+   * "Import settings"; their files are read with `readFile` against the folder.
+   */
+  importSources(): Promise<ImportSource[]>;
+  /** A settings file of another IDE chosen by the user (`null`: cancelled). */
+  pickSettingsFile(): Promise<string | null>;
+  /**
+   * Paths Baku was asked to open and not opened yet (command line `baku .`, a solution opened
+   * from the file manager, a second launch), handed over once.
+   */
+  takeLaunchPaths(): Promise<LaunchPath[]>;
+  /** New paths to open (a second launch, macOS "open with"): call `takeLaunchPaths`. */
+  onOpenRequest(listener: () => void): () => void;
+
+  /* Local history of the files (`src-tauri/src/history.rs`): a version kept at each save. */
+  /**
+   * Keeps `text` as the new version of a file, before it is written (the first time, the
+   * version on the disk is kept too); `null` when nothing was kept (no change, too large).
+   */
+  historyRecord(
+    root: string,
+    path: string,
+    text: string,
+    label: HistoryLabel,
+  ): Promise<HistoryEntry | null>;
+  /** Versions of a file, the most recent first. */
+  historyList(root: string, path: string): Promise<HistoryEntry[]>;
+  historyRead(root: string, path: string, id: string): Promise<string>;
+  /** npm packages: a search of the registry of a folder (its `.npmrc`), from a result. */
+  npmSearch(folder: string, query: string, size?: number, from?: number): Promise<NpmSearchHit[]>;
+  /** npm packages: the registries and `.npmrc` files of a folder. */
+  npmSources(folder: string): Promise<NpmSources>;
+  /** npm packages: versions, dist-tags and deprecations of each package. */
+  npmMetadata(folder: string, names: string[]): Promise<NpmVersions[]>;
+  /** npm packages: the details of one version. */
+  npmVersion(folder: string, name: string, version: string): Promise<NpmVersionDetails>;
+  /** npm packages: known vulnerabilities of versions (`npm audit`'s advisories), by package. */
+  npmAdvisories(
+    folder: string,
+    packages: Record<string, string[]>,
+  ): Promise<Record<string, NpmAdvisory[]>>;
+  /** The tools Baku and the projects need, found or not (Settings › Prerequisites). */
+  prerequisites(): Promise<PrerequisiteProbe[]>;
+  /** C# scratches and the SQL console: starts a kernel (replacing the one of this id). */
+  scratchStart(id: string, spec: ScratchSpec): Promise<ScratchInfo>;
+  /** A request to a kernel: `run`, `sql`, `diagnose`, `complete`, `hover`. */
+  scratchRequest<T = unknown>(
+    id: string,
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<T>;
+  /** Stops a kernel (and its run). */
+  scratchStop(id: string): Promise<void>;
+  /** Dumps and console output of the kernels' runs, and their end. */
+  onScratchEvent(listener: (event: ScratchEvent) => void): () => void;
+  /**
    * Saves a text file of the workspace (atomic write); the encoding of the existing file is kept,
    * unless `encoding` is given (issue #63: "Save with encoding", `.editorconfig` `charset`).
    */
@@ -276,7 +376,33 @@ export interface Backend {
    * kept; never deletes a file. Reopen the workspace afterwards.
    */
   editSolution(tabId: string, solutionPath: string, operations: SolutionOperation[]): Promise<void>;
+  /** The projects of a solution with the dependencies it sets (Project Dependencies). */
+  solutionProjects(tabId: string, solutionPath: string): Promise<SolutionProjectInfo[]>;
   /** Project templates of `dotnet new` (listed once). */
+  /**
+   * Checks regular expressions with .NET itself (the C# editor's reference for what
+   * `new Regex(pattern, options)` refuses); one result per pattern, in order.
+   */
+  checkRegexes(
+    tabId: string,
+    solutionPath: string,
+    patterns: { pattern: string; options: string[] }[],
+  ): Promise<RegexCheckResult[]>;
+  /** A new strong name key (`<name>.snk`) next to a project (never over a file). */
+  createKey(
+    tabId: string,
+    solutionPath: string,
+    projectPath: string,
+    name: string,
+  ): Promise<{ path: string; name: string }>;
+  /** The configuration manager's view of a solution (build types, platforms, project mappings). */
+  solutionConfigurations(tabId: string, solutionPath: string): Promise<SolutionConfigurations>;
+  /** Applies configuration manager operations, all or nothing; answers the new view. */
+  editConfigurations(
+    tabId: string,
+    solutionPath: string,
+    operations: ConfigurationOperation[],
+  ): Promise<SolutionConfigurations>;
   projectTemplates(solutionPath: string): Promise<ProjectTemplate[]>;
   /** `dotnet new` then adds the project to the solution; answers its path relative to the root. */
   newProject(tabId: string, solutionPath: string, spec: NewProjectSpec): Promise<string>;
@@ -378,6 +504,71 @@ export interface Backend {
   openInLoginu(root: string, path: string): Promise<void>;
   /** Scripts of every `package.json` of a workspace (root first, `node_modules` skipped). */
   discoverTasks(root: string): Promise<PackageTasks[]>;
+  /* Profiling (ADR 0012): the diagnostics host, started on first use. */
+  diagProcesses(): Promise<DiagProcess[]>;
+  /** Follows the requests of an ASP.NET Core process (EventPipe, no change to it). */
+  diagRequestsStart(pid: number): Promise<{ id: string }>;
+  /** The requests finished since `since` (their `seq`). */
+  diagRequestsRead(id: string, since: number): Promise<RequestsRead>;
+  diagRequestsStop(id: string): Promise<void>;
+  /**
+   * The environment of a run traced by OpenTelemetry's automatic instrumentation as `service`
+   * (.NET Framework applications, ADR 0012): the instrumentation downloaded on first use.
+   */
+  tracedEnv(service: string): Promise<Record<string, string>>;
+  /** Follows the requests a traced run exports as `service`. */
+  tracedStart(service: string): Promise<{ id: string }>;
+  tracedRead(id: string, since: number): Promise<RequestsRead>;
+  tracedStop(id: string): Promise<void>;
+  /** The .NET processes not in `supported` (the profilable ones), each with why it is not. */
+  diagUnsupported(supported: number[]): Promise<DiagUnsupported[]>;
+  /** Counters of a process: `System.Runtime`, and the `System.Diagnostics.Metrics` meters named. */
+  diagCountersStart(pid: number, meters?: string[]): Promise<{ id: string }>;
+  diagCountersRead(id: string): Promise<CounterRead>;
+  diagCountersStop(id: string): Promise<void>;
+  diagCpuStart(pid: number): Promise<{ id: string }>;
+  diagCpuStatus(id: string): Promise<CpuStatus>;
+  diagCpuStop(id: string): Promise<CpuProfile>;
+  /** The GPU's load for a process (`null`: no source on this machine). */
+  diagGpu(pid: number): Promise<GpuSample | null>;
+  /** A GC heap snapshot of a process (a full GC in it). */
+  diagGcdump(pid: number): Promise<HeapSnapshot>;
+  /** The newest build output of each project (`projects` relative to `root`), for the explorer. */
+  assemblyOutputs(root: string, projects: string[]): Promise<string[]>;
+  /** Assembly explorer (ADR 0015): an assembly's types (`not-an-assembly`… as `diagnostics-failed`). */
+  assemblyLoad(path: string): Promise<AssemblyInfo>;
+  /** Members of a type of an assembly (its reflection name). */
+  assemblyMembers(path: string, typeName: string): Promise<AssemblyMember[]>;
+  /** Members of the assemblies whose name contains `query` (200 at most). */
+  assemblySearch(paths: string[], query: string): Promise<AssemblySearchHit[]>;
+  /** An assembly decompiled as a project into an empty or new folder; answers the `.csproj`. */
+  assemblySaveProject(path: string, directory: string): Promise<string>;
+  /**
+   * A debugger frame without source (ADR 0015): the type of its method decompiled to C#, from
+   * the frame's name as the debugger writes it (`System.Linq.Enumerable.ToList<int>()`).
+   */
+  assemblyFrame(path: string, frame: string): Promise<FrameDocument>;
+  /**
+   * Decompiles a type, or one of its members, to C# or IL; answers the absolute path of the
+   * read-only document written (opened as a `decompiled:` location). In C#, an assembly with
+   * generated symbols answers their source of the type, with the member's line.
+   */
+  assemblyDecompile(
+    path: string,
+    typeName: string,
+    language: DecompileLanguage,
+    member?: { token: number; name: string },
+  ): Promise<DecompiledFile>;
+  /**
+   * Generates debugging symbols for an assembly without its own (ADR 0015): a PDB written next
+   * to it, its sources in Baku's cache (`diagnostics-failed` with `noDebugDirectory`,
+   * `symbolsExist` or `notWritable` as subject).
+   */
+  assemblySymbols(path: string): Promise<AssemblySymbols>;
+  /** Removes the symbols generated for an assembly (its PDB only while it is Baku's). */
+  assemblySymbolsRemove(path: string): Promise<void>;
+  /** Cargo workspaces and CMake projects of a workspace (ADR 0021). */
+  nativeProjects(root: string): Promise<NativeProjects>;
   /** Custom tasks of a workspace (`.baku/tasks.json`); none when the file does not exist. */
   readCustomTasks(root: string): Promise<CustomTask[]>;
   writeCustomTasks(root: string, tasks: CustomTask[]): Promise<void>;
@@ -397,8 +588,32 @@ export interface Backend {
      * through a solution filter without them (`.baku/projects.json`, read by the engine). */
     options?: BuildOptions,
   ): Promise<string>;
+  /**
+   * Fast up-to-date check: the stamp of the inputs of projects (absolute project files) and of
+   * extra files (their imports), and whether the outputs exist.
+   */
+  dotnetBuildStamp(projects: string[], files: string[], outputs: string[]): Promise<BuildStamp>;
+  /** Stops a process by its id (the profiler's "Stop the process"); Baku itself is refused. */
+  killProcess(pid: number): Promise<void>;
+  /**
+   * Visual Studio's T4 tools (`TextTransform.exe`, the include folders of its templates);
+   * `null` outside Windows or without Visual Studio.
+   */
+  t4VisualStudio(): Promise<VisualStudioT4 | null>;
+  /** Last modification of files (absolute paths, ms since the epoch); `null`: missing. */
+  filesModified(paths: string[]): Promise<(number | null)[]>;
   /** How a build of `target` builds its .NET Framework projects; `null`: the usual build. */
   dotnetCompileCheck(target: string, netfx?: NetfxBuild): Promise<CompileCheck | null>;
+  /**
+   * The .NET Framework diagnostic of a workspace (Settings › Prerequisites); `null` without a
+   * .NET Framework project.
+   */
+  netfxDiagnose(target: string): Promise<NetfxDiagnosis | null>;
+  /**
+   * Restores the reference assemblies and `packages.config` packages of a workspace's
+   * .NET Framework projects, as a process of the tab (its id; `null`: nothing to restore).
+   */
+  netfxRestore(tabId: string, target: string): Promise<string | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
   saveText(defaultName: string, text: string): Promise<boolean>;
   /* Diagrams (issue #54, `src-tauri/src/diagrams.rs`). */
@@ -546,6 +761,12 @@ export interface Backend {
     requestId: number,
   ): Promise<unknown>;
   debugCancel(requestId: number): Promise<void>;
+  /** Starts a CPU profile of a JavaScript session (js-debug, a Node process or a page). */
+  debugProfileStart(sessionId: string): Promise<void>;
+  /** Stops it and reads the profile (the `.cpuprofile` js-debug wrote), in the Profiler's shape. */
+  debugProfileStop(sessionId: string): Promise<CpuProfile>;
+  /** File of a module of a session (a frame's `moduleId`), `null` when unknown (ADR 0015). */
+  debugModulePath(sessionId: string, moduleId: string): Promise<string | null>;
   /** Replaces the breakpoints of a file (absolute path) in a running session. */
   debugSetBreakpoints(
     sessionId: string,

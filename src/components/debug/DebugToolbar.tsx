@@ -6,6 +6,7 @@
 // step over / into / out (on the focused session), restart and stop (all of them).
 // Issue #73: the framework of a multi-targeted startup project, "Build" (a split button), "Run
 // without debugging" and "Just My Code" (RunBuildButtons.tsx).
+import { ConfigurationSelect } from '../build/ConfigurationSelect';
 import {
   ArrowDownToDot,
   ArrowUpFromDot,
@@ -19,7 +20,7 @@ import {
   Settings2,
   Square,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { compoundKey, configKey, type LaunchKey } from '../../lib/debug/configurations';
@@ -41,20 +42,54 @@ import {
   type DebugSession,
 } from '../../store/debug';
 import { useDotnet } from '../../store/dotnet';
+import { onFilesChanged } from '../../store/fsWatch';
 import { isBuildable } from '../../store/build';
 import { useLaunchConfigs, useLaunchFile } from '../../store/launchConfigs';
 import { useProjectLoad, useUnloaded } from '../../store/projectLoad';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../Select';
 import { profileOptions } from './profileOptions';
-import { BuildButton, FrameworkSelect, JustMyCodeToggle, RunButtons } from './RunBuildButtons';
+import {
+  BuildButton,
+  FrameworkSelect,
+  JustMyCodeToggle,
+  ProfileSessionButton,
+  RunButtons,
+  StartButton,
+} from './RunBuildButtons';
 import '../../styles/debug.css';
 
-/** Launch profiles read once per project file (they rarely change during a session of Baku). */
+/**
+ * Launch profiles read once per project file, read again once its `launchSettings.json` changes
+ * on disk (the Debug section of the properties, the editor, another program).
+ */
 const profileCache = new Map<string, Promise<LaunchProfile[]>>();
+let profilesVersion = 0;
+const versionListeners = new Set<() => void>();
+const settingsOf = (projectFile: string) =>
+  `${projectFile.replace(/[\\/][^\\/]*$/, '')}/Properties/launchSettings.json`.replace(/\\/g, '/');
+onFilesChanged((_tabId, root, files) => {
+  const changed =
+    files === null
+      ? [...profileCache.keys()]
+      : [...profileCache.keys()].filter((key) =>
+          files.some((file) => `${root}/${file}`.replace(/\\/g, '/') === settingsOf(key)),
+        );
+  if (!changed.length) return;
+  for (const key of changed) profileCache.delete(key);
+  profilesVersion++;
+  for (const listener of versionListeners) listener();
+});
+const subscribeVersion = (listener: () => void) => {
+  versionListeners.add(listener);
+  return () => void versionListeners.delete(listener);
+};
 
 function useLaunchProfiles(projectFile: string | null): LaunchProfile[] {
   const [profiles, setProfiles] = useState<LaunchProfile[]>([]);
+  // React tip: useSyncExternalStore follows a value kept outside React (here a counter bumped
+  // when files change) and re-renders the component when it moves.
+  const version = useSyncExternalStore(subscribeVersion, () => profilesVersion);
   useEffect(() => {
     if (!projectFile) return;
     let alive = true;
@@ -69,7 +104,7 @@ function useLaunchProfiles(projectFile: string | null): LaunchProfile[] {
     return () => {
       alive = false;
     };
-  }, [projectFile]);
+  }, [projectFile, version]);
   return projectFile ? profiles : NO_PROFILES;
 }
 const NO_PROFILES: LaunchProfile[] = [];
@@ -230,6 +265,7 @@ export function DebugToolbar() {
       });
     return (
       <div className="debug-toolbar" role="toolbar" aria-label={t('debug.toolbar')}>
+        <ConfigurationSelect tabId={tab.id} workspace={workspace} />
         {(startup || entries > 0) && (
           <Select
             className="debug-startup"
@@ -263,14 +299,7 @@ export function DebugToolbar() {
         )}
         <BuildButton tabId={tab.id} workspace={workspace} startup={startup} />
         {(startup || entries > 0) && <RunButtons tabId={tab.id} />}
-        <ToolButton
-          label={t('debug.start')}
-          shortcut="debugStart"
-          className="debug-start"
-          icon={<Play size={15} />}
-          disabled={!startup && !entries}
-          onClick={() => void debug.start(tab.id)}
-        />
+        <StartButton tabId={tab.id} disabled={!startup && !entries} />
         <JustMyCodeToggle tabId={tab.id} />
         <ToolButton label={t('debug.launch.edit')} icon={<Settings2 size={15} />} onClick={edit} />
         <ToolButton
@@ -342,6 +371,7 @@ export function DebugToolbar() {
         disabled={sessions.every((s) => s.status === 'stopping')}
         onClick={() => debug.stop(tab.id)}
       />
+      {session.type === 'dotnet' && <ProfileSessionButton pid={session.pid} />}
       <JustMyCodeToggle tabId={tab.id} />
     </div>
   );

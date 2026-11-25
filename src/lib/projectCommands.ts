@@ -3,9 +3,11 @@
 import {
   FileInput,
   FolderPlus,
+  ListOrdered,
   PackagePlus,
   Repeat,
   Settings2,
+  SlidersHorizontal,
   type LucideIcon,
 } from 'lucide-react';
 import { createElement } from 'react';
@@ -57,6 +59,22 @@ export function registerProjectCommands(): () => void {
         const target = propertiesTarget();
         if (target) dialogs().openProperties(target);
       },
+    },
+    {
+      id: 'solution.configurations',
+      label: (t) => t('dotnet.configurations.command'),
+      group,
+      icon: icon(SlidersHorizontal),
+      enabled: () => !!solutionTab(),
+      run: () => dialogs().openConfigurations(solutionTab()!),
+    },
+    {
+      id: 'solution.dependencies',
+      label: (t) => t('dotnet.dependencies.command'),
+      group,
+      icon: icon(ListOrdered),
+      enabled: () => !!solutionTab(),
+      run: () => dialogs().openDependencies(solutionTab()!),
     },
     {
       id: 'solution.newProject',

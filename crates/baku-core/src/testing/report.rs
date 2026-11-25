@@ -748,6 +748,7 @@ mod tests {
             manager: None,
             angular: None,
             coverage: None,
+            legacy: false,
             tests: Vec::new(),
         };
         let report = read(Path::new("/work"), &project, dir.path(), None);

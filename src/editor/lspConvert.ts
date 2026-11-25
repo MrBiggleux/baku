@@ -407,3 +407,100 @@ export function toMarker(d: LspDiagnostic) {
     tags: d.tags?.filter((t) => t === 1 || t === 2),
   };
 }
+
+/** An inlay hint for Monaco (`languages.InlayHint`, without the command and location parts). */
+export interface MonacoInlayHint {
+  label: string | { label: string; tooltip?: string }[];
+  position: { lineNumber: number; column: number };
+  /** 1: type, 2: parameter (the same values in LSP and Monaco). */
+  kind?: 1 | 2;
+  tooltip?: string;
+  paddingLeft?: boolean;
+  paddingRight?: boolean;
+}
+
+const tooltipText = (tooltip: unknown): string | undefined =>
+  typeof tooltip === 'string'
+    ? tooltip
+    : tooltip &&
+        typeof tooltip === 'object' &&
+        typeof (tooltip as { value?: unknown }).value === 'string'
+      ? (tooltip as { value: string }).value
+      : undefined;
+
+/**
+ * `textDocument/inlayHint` → Monaco's hints (issue: inlay hints of parameter names and inferred
+ * types). Label parts keep their text and tooltip; their locations and commands are dropped.
+ */
+export function toInlayHints(answer: unknown): MonacoInlayHint[] {
+  if (!Array.isArray(answer)) return [];
+  const out: MonacoInlayHint[] = [];
+  for (const raw of answer as Record<string, unknown>[]) {
+    const position = raw?.position as LspPosition | undefined;
+    if (!position || typeof position.line !== 'number') continue;
+    let label: MonacoInlayHint['label'];
+    if (typeof raw.label === 'string') label = raw.label;
+    else if (Array.isArray(raw.label))
+      label = (raw.label as { value?: unknown; tooltip?: unknown }[])
+        .filter((part) => typeof part?.value === 'string')
+        .map((part) => {
+          const tooltip = tooltipText(part.tooltip);
+          return { label: part.value as string, ...(tooltip ? { tooltip } : {}) };
+        });
+    else continue;
+    if (Array.isArray(label) && !label.length) continue;
+    const tooltip = tooltipText(raw.tooltip);
+    out.push({
+      label,
+      position: { lineNumber: position.line + 1, column: position.character + 1 },
+      ...(raw.kind === 1 || raw.kind === 2 ? { kind: raw.kind } : {}),
+      ...(tooltip ? { tooltip } : {}),
+      ...(raw.paddingLeft === true ? { paddingLeft: true } : {}),
+      ...(raw.paddingRight === true ? { paddingRight: true } : {}),
+    });
+  }
+  return out;
+}
+
+/** A code lens of a server, kept to be resolved later (its title and command). */
+export interface ServerCodeLens {
+  range: { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number };
+  lsp: Record<string, unknown>;
+}
+
+/** `textDocument/codeLens` → the lenses, resolved later (`codeLens/resolve`). */
+export function toCodeLenses(answer: unknown): ServerCodeLens[] {
+  if (!Array.isArray(answer)) return [];
+  return (answer as Record<string, unknown>[])
+    .filter((lens) => lens && typeof lens === 'object' && lens.range)
+    .map((lens) => ({ range: toRange(lens.range as Parameters<typeof toRange>[0]), lsp: lens }));
+}
+
+/** What a resolved lens does in Baku: show the references or the implementations at a place. */
+export interface LensAction {
+  kind: 'references' | 'implementations';
+  /** Count read from the server's title (`3 references`), shown in the UI's language. */
+  count: number | null;
+  title: string;
+}
+
+/**
+ * The action of a resolved lens, from its command: Roslyn's `roslyn.client.peekReferences`,
+ * rust-analyzer's `rust-analyzer.showReferences` (and their implementations); `null` for a
+ * command Baku cannot run (run, debug…): the lens is then not shown.
+ */
+export function lensAction(lens: unknown): LensAction | null {
+  const command = (lens as { command?: { title?: unknown; command?: unknown } })?.command;
+  if (!command || typeof command.title !== 'string') return null;
+  const id = typeof command.command === 'string' ? command.command : '';
+  const title = command.title.trim();
+  const kind =
+    /implementation/i.test(id) || /implementation/i.test(title)
+      ? 'implementations'
+      : /reference/i.test(id) || /reference/i.test(title)
+        ? 'references'
+        : null;
+  if (!kind) return null;
+  const count = /^(\d+)\b/.exec(title);
+  return { kind, count: count ? Number(count[1]) : null, title };
+}

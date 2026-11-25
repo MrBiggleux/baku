@@ -748,6 +748,10 @@ pub async fn plugins_process_start(
             Some(cwd) if !cwd.is_empty() => baku_core::files::resolve_inside(&root, cwd)?,
             _ => root.clone(),
         };
+        // No variable that would turn the approved program into another one.
+        baku_core::plugins::Permissions::check_process_env(
+            spec.env.keys().chain(spec.secret_env.keys()),
+        )?;
         let mut env = spec.env;
         for (variable, name) in &spec.secret_env {
             let key = active.permissions.check_secret(&call.id, name)?;

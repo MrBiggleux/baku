@@ -1,21 +1,18 @@
-// Build items of the status bar (issue #23): the solution configuration of the tab (a `Select`,
-// remembered per main tab) and the state of its build: running, or the result of the last one
-// (a click shows the Error List, or the output while it runs).
-import { CircleCheck, CircleSlash, CircleX, Hammer, Loader2 } from 'lucide-react';
+// Build items of the status bar (issue #23): the state of the tab's build: running, or the result
+// of the last one (a click shows the Error List, or the output while it runs). The solution
+// configuration is in the title bar, next to the build commands (ConfigurationSelect.tsx).
+import { CircleCheck, CircleSlash, CircleX, Loader2 } from 'lucide-react';
 import { useT } from '../../i18n';
 import type { Workspace } from '../../lib/types';
-import { BUILD_CHANNEL, configurationOf, useBuild, useTabBuild } from '../../store/build';
+import { BUILD_CHANNEL, useTabBuild } from '../../store/build';
 import { useLayout } from '../../store/layout';
 import { useOutput } from '../../store/output';
-import { Select } from '../Select';
 import { BuildResultText } from './BuildResultText';
 import { CompileCheckBadge } from './CompileCheckBadge';
 
 export function BuildStatus({ tabId, workspace }: { tabId: string; workspace: Workspace }) {
   const t = useT();
   const build = useTabBuild(tabId);
-  const configurations = workspace.solution.configurations;
-  const configuration = configurationOf(build, workspace);
 
   let state = null;
   if (build.running)
@@ -56,19 +53,6 @@ export function BuildStatus({ tabId, workspace }: { tabId: string; workspace: Wo
       {/* .NET Framework outside Windows: compile check (issue #37). */}
       <CompileCheckBadge tabId={tabId} workspace={workspace} />
       {state}
-      {configurations.length > 0 && (
-        <span className="status-item" data-tip={t('build.configuration')}>
-          <Hammer size={13} aria-hidden />
-          <Select
-            className="status-config"
-            aria-label={t('build.configuration')}
-            value={configuration}
-            options={configurations.map((c) => ({ value: c, label: c }))}
-            onChange={(value) => useBuild.getState().setConfiguration(tabId, value)}
-            disabled={!!build.running}
-          />
-        </span>
-      )}
     </>
   );
 }

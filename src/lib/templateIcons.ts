@@ -47,7 +47,7 @@ const RULES: { kind: TemplateKind; short?: RegExp; tags: string[] }[] = [
   { kind: 'webapi', short: /^webapi/, tags: ['web api', 'webapi', 'api'] },
   { kind: 'razor', short: /^(webapp|razor)/, tags: ['razor pages', 'razor'] },
   { kind: 'mvc', short: /^mvc$/, tags: ['mvc'] },
-  { kind: 'web', short: /^(web|angular|react|reactredux|vue)$/, tags: ['web'] },
+  { kind: 'web', short: /^(web|angular|react|reactredux|vue|vite:.*)$/, tags: ['web'] },
   { kind: 'console', short: /^console$/, tags: ['console'] },
   { kind: 'classlib', short: /^classlib$/, tags: ['library'] },
 ];

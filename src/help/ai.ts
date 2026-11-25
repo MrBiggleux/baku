@@ -7,7 +7,7 @@ export const fr: HelpTopicContent = {
   summary:
     'Une conversation sur votre code : explications, corrections et tests proposés en diff, avec le contexte que vous choisissez. Désactivé par défaut.',
   keywords:
-    'confluence jira spécification couverture exigences revue ia ai intelligence artificielle assistant chat conversation claude openai gemini copilot ollama lm studio modèle local clé api trousseau contexte puces @ diff hunk outil commit gitsune masquage secrets baku_ai',
+    'confluence jira spécification couverture exigences revue ia ai intelligence artificielle assistant chat conversation sortie output expliquer échec build restore nuget tests claude openai gemini copilot ollama lm studio modèle local clé api trousseau contexte puces @ diff hunk outil commit gitsune masquage secrets baku_ai',
   blocks: [
     {
       type: 'p',
@@ -67,6 +67,10 @@ export const fr: HelpTopicContent = {
       type: 'tip',
       text: '**Commit** rédige un message d’après `git diff` : **Envoyer à Gitsune** le préremplit dans sa zone de commit (avec la clé Jira de la branche), sinon **Copier pour Gitsune**, puis collez-le ; Gitsune fait le commit.',
     },
+    {
+      type: 'tip',
+      text: '**Expliquer** dans la barre de la **Sortie** (ou « IA : expliquer la sortie ») envoie un résumé du canal affiché : les erreurs une seule fois, les avertissements regroupés par code (les 44 NU1903 d’une solution deviennent une ligne), les tests en échec avec leur message et les dernières lignes. L’assistant donne la cause d’abord, puis la correction, adaptée au type de sortie (génération, restauration NuGet, tests, script npm). Après un échec, le bouton devient **Expliquer l’échec**, et la notification d’une génération ou d’une restauration en échec sans erreur de compilation le propose aussi.',
+    },
     { type: 'h', text: 'Historique et poste géré' },
     {
       type: 'list',
@@ -83,7 +87,7 @@ export const en: HelpTopicContent = {
   summary:
     'A conversation about your code: explanations, fixes and tests proposed as diffs, with the context you choose. Off by default.',
   keywords:
-    'confluence jira specification spec coverage requirements review ai artificial intelligence assistant chat conversation claude openai gemini copilot ollama lm studio local model api key keychain context chips @ diff hunk tool commit gitsune redaction secrets baku_ai',
+    'confluence jira specification spec coverage requirements review ai artificial intelligence assistant chat conversation output explain failure build restore nuget tests claude openai gemini copilot ollama lm studio local model api key keychain context chips @ diff hunk tool commit gitsune redaction secrets baku_ai',
   blocks: [
     {
       type: 'p',
@@ -142,6 +146,10 @@ export const en: HelpTopicContent = {
     {
       type: 'tip',
       text: '**Commit** writes a message from `git diff`: **Send to Gitsune** prefills it in its commit box (with the Jira key of the branch), else **Copy for Gitsune**, then paste it; Gitsune makes the commit.',
+    },
+    {
+      type: 'tip',
+      text: '**Explain** in the **Output** toolbar (or “AI: explain the output”) sends a digest of the channel shown: each error once, the warnings grouped by code (the 44 NU1903 of a solution become one line), the failing tests with their message and the last lines. The assistant gives the cause first, then the fix, suited to the kind of output (build, NuGet restore, tests, npm script). After a failure the button becomes **Explain the failure**, and the notification of a build or restore failing without a compiler error offers it too.',
     },
     { type: 'h', text: 'History and managed workstations' },
     {
@@ -218,6 +226,10 @@ export const sr: HelpTopicContent = {
     {
       type: 'tip',
       text: '**Komit** piše poruku iz `git diff`: **Pošalji Gitsune-u** je popunjava u polju za komit (sa Jira ključem grane), inače **Kopiraj za Gitsune**, pa je nalepite; Gitsune pravi komit.',
+    },
+    {
+      type: 'tip',
+      text: '**Objasni** na traci panela **Izlaz** (ili „AI: objasni izlaz”) šalje sažetak prikazanog kanala: svaku grešku jednom, upozorenja grupisana po kodu (44 NU1903 jednog rešenja postaju jedan red), neuspele testove sa porukom i poslednje redove. Asistent prvo daje uzrok, pa ispravku, prilagođenu vrsti izlaza (build, NuGet restore, testovi, npm skripta). Posle neuspeha dugme postaje **Objasni neuspeh**, a nudi ga i obaveštenje o buildu ili restore-u koji nije uspeo bez greške kompajlera.',
     },
     { type: 'h', text: 'Istorija i upravljani računari' },
     {

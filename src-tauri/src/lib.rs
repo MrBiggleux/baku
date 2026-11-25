@@ -12,9 +12,15 @@ mod connectors;
 mod debug;
 // Decompiled documents and their SourceLink sources (issue #78).
 mod decompiled;
+mod decompiler;
+mod devtools;
 mod diagrams;
 mod dotnet_host;
 mod git;
+// Local history of the files (versions kept at each save).
+mod diagnostics;
+mod history;
+mod scratch;
 // Project formatters and exclusions (issue #72).
 mod languages;
 // Structured logs and log files (issue #57).
@@ -30,13 +36,14 @@ mod retarget;
 mod search;
 mod terminal;
 mod testing;
+mod traced;
 // Entity Framework manager (ADR 0018).
 mod ef;
 mod updater;
 mod watch;
 mod wf3;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_window_state::StateFlags;
 
 /// Shows the main window, created hidden (tauri.conf.json) so that it appears directly at the
@@ -49,13 +56,43 @@ fn show_main(app: &tauri::AppHandle) {
     }
 }
 
+/// Allows Baku's own origin and local servers (Vite, the preview), sends other `http(s)` pages to
+/// the browser.
+fn navigation_guard<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("navigation-guard")
+        .on_navigation(|webview, url| {
+            let own = url.scheme() == "tauri"
+                || url.host_str() == Some("tauri.localhost")
+                || url.scheme() == "about"
+                || url.scheme() == "data"
+                // Vite in development, and the local servers shown in frames (component
+                // preview): some platforms report the navigation of frames too.
+                || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+            if !own && matches!(url.scheme(), "http" | "https") {
+                use tauri_plugin_opener::OpenerExt;
+                let _ = webview
+                    .app_handle()
+                    .opener()
+                    .open_url(url.as_str(), None::<&str>);
+            }
+            own
+        })
+        .build()
+}
+
 pub fn run() {
     // First, while this is the only thread: started from the Finder or the Dock, Baku has the
     // minimal launchd PATH; builds and tasks need the user's (npm, sass, dotnet tools…).
     let shell_env = baku_core::shell_env::load_into_process();
     tauri::Builder::default()
         // First: a second launch is sent to this instance.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            // `baku Other.sln` while Baku runs: opened by this window.
+            let paths = baku_core::launch_args::paths_to_open(&argv, std::path::Path::new(&cwd));
+            if !paths.is_empty() {
+                app.state::<commands::LaunchPaths>().push(paths);
+                let _ = app.emit("baku://open", ());
+            }
             show_main(app);
         }))
         // Visibility is not restored: a saved "hidden" state must never keep the window invisible.
@@ -66,12 +103,20 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        // The main window only shows Baku's own pages: a link that escaped the click handlers
+        // opens in the browser instead of replacing the UI (security audit 2026-11-07).
+        .plugin(navigation_guard())
+        // Paths of the command line, of a second launch or of the system, for the UI.
+        .manage(commands::LaunchPaths::default())
         // Integrated terminal: running shells, by id (terminal.rs).
         .manage(terminal::Terminals::default())
         // Find in files: cancellation flags of the running searches.
         .manage(search::Searches::default())
         // .NET workspace hosts, one per main tab (dotnet_host.rs).
         .manage(dotnet_host::DotnetHosts::default())
+        .manage(scratch::Scratches::default())
+        // Profiling (ADR 0012): the diagnostics host, started on first use.
+        .manage(diagnostics::Diagnostics::default())
         // NuGet manager (issue #35): cancellation flags of its requests (nuget.rs).
         .manage(nuget::NugetRequests::default())
         // File watchers, one per main tab (watch.rs).
@@ -98,11 +143,20 @@ pub fn run() {
             // Network reception and .NET companion (issue #60): nothing listens until the
             // settings say so.
             app.manage(baku_core::logs_ingest::Ingest::default());
+            app.manage(traced::TracedRuns::default());
             app.manage(baku_core::logs_dotnet::Companions::default());
+            // Local history of the files: a version at each save (history.rs).
+            app.manage(history::state(app.handle()));
             // Folders attached to the workspaces (issue #38), in the application data.
             app.manage(commands::attached_store(app.handle()));
             // Plugins: registry, native sides, keychain namespaces (plugins.rs, issue #53).
             app.manage(plugins::state(app.handle()));
+            // `baku .`, `baku Shop.sln`, a solution opened from the file manager.
+            if let Ok(cwd) = std::env::current_dir() {
+                let args: Vec<String> = std::env::args().collect();
+                app.state::<commands::LaunchPaths>()
+                    .push(baku_core::launch_args::paths_to_open(&args, &cwd));
+            }
             show_main(app.handle());
             Ok(())
         })
@@ -111,6 +165,39 @@ pub fn run() {
             commands::workspace_open,
             commands::workspace_save_attached,
             commands::files_list,
+            commands::import_sources,
+            commands::launch_paths_take,
+            commands::prerequisites_check,
+            commands::npm_search,
+            commands::npm_sources,
+            commands::npm_metadata,
+            commands::npm_version,
+            commands::npm_advisories,
+            scratch::scratch_start,
+            scratch::scratch_request,
+            scratch::scratch_stop,
+            diagnostics::diagnostics_processes,
+            diagnostics::diagnostics_counters_start,
+            diagnostics::diagnostics_counters_read,
+            diagnostics::diagnostics_counters_stop,
+            diagnostics::diagnostics_cpu_start,
+            diagnostics::diagnostics_cpu_status,
+            diagnostics::diagnostics_cpu_stop,
+            diagnostics::diagnostics_gcdump,
+            diagnostics::diagnostics_gpu,
+            diagnostics::diagnostics_unsupported,
+            diagnostics::diagnostics_requests_start,
+            diagnostics::diagnostics_requests_read,
+            diagnostics::diagnostics_requests_stop,
+            traced::traced_env,
+            traced::traced_start,
+            traced::traced_read,
+            traced::traced_stop,
+            devtools::tools_hash_file,
+            devtools::tools_hash_cancel,
+            history::history_record,
+            history::history_list,
+            history::history_read,
             commands::update_check,
             commands::update_download,
             commands::update_install,
@@ -143,7 +230,12 @@ pub fn run() {
             // Properties window (issue #33) and solution editing (issue #34).
             dotnet_host::dotnet_project_properties,
             dotnet_host::dotnet_set_project_properties,
+            dotnet_host::dotnet_solution_load,
             dotnet_host::dotnet_solution_edit,
+            dotnet_host::dotnet_solution_configurations,
+            dotnet_host::dotnet_create_key,
+            dotnet_host::dotnet_check_regexes,
+            dotnet_host::dotnet_edit_configurations,
             dotnet_host::dotnet_project_templates,
             dotnet_host::dotnet_new_project,
             dotnet_host::dotnet_solution_migrate,
@@ -169,9 +261,16 @@ pub fn run() {
             process::process_restart,
             process::process_stop_tab,
             process::tasks_discover,
+            process::native_projects,
             process::tasks_custom_read,
             process::tasks_custom_write,
             process::dotnet_build,
+            process::dotnet_build_stamp,
+            process::process_kill,
+            process::t4_visual_studio,
+            process::files_modified,
+            process::netfx_diagnose,
+            process::netfx_restore,
             process::dotnet_compile_check,
             process::files_save_as,
             logs::logs_open_file,
@@ -241,6 +340,16 @@ pub fn run() {
             decompiled::decompiled_read,
             decompiled::source_link_documents,
             decompiled::source_link_fetch,
+            // Assembly explorer (decompiler.rs, ADR 0015).
+            decompiler::decompiler_outputs,
+            decompiler::decompiler_load,
+            decompiler::decompiler_members,
+            decompiler::decompiler_open,
+            decompiler::decompiler_frame,
+            decompiler::decompiler_symbols,
+            decompiler::decompiler_symbols_remove,
+            decompiler::decompiler_search,
+            decompiler::decompiler_save_project,
             languages::format_detect,
             languages::format_prettier,
             languages::format_dotnet,
@@ -251,6 +360,9 @@ pub fn run() {
             debug::debug_stop,
             debug::debug_stop_tab,
             debug::debug_request,
+            debug::debug_module_path,
+            debug::debug_profile_start,
+            debug::debug_profile_stop,
             debug::debug_cancel,
             debug::debug_set_breakpoints,
             debug::debug_launch_profiles,
@@ -335,11 +447,25 @@ pub fn run() {
             // (about four seconds for a language server that does not answer), not their sum.
             // An abrupt end is covered by `baku_core::process::lifetime` (job objects, watchdog,
             // death signal).
+            // macOS hands the files opened with Baku (Finder, `open -a Baku x.sln`) as an event.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                let paths: Vec<_> = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .map(|path| baku_core::launch_args::LaunchPath::of(&path))
+                    .collect();
+                if !paths.is_empty() {
+                    app.state::<commands::LaunchPaths>().push(paths);
+                    let _ = app.emit("baku://open", ());
+                }
+            }
             if let tauri::RunEvent::Exit = event {
                 std::thread::scope(|scope| {
                     // The hosts also stop by themselves when their stdin closes; this lets them
                     // say goodbye properly.
                     scope.spawn(|| app.state::<dotnet_host::DotnetHosts>().stop_all());
+                    scope.spawn(|| app.state::<diagnostics::Diagnostics>().stop());
                     scope.spawn(|| app.state::<watch::Watchers>().stop_all());
                     scope.spawn(|| app.state::<git::GitWatchers>().stop_all());
                     // Shells and what runs in them (`npm start`, `dotnet watch`…).
