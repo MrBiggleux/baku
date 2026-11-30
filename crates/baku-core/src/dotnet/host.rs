@@ -195,12 +195,14 @@ impl HostProcess {
         configuration: Option<&str>,
     ) -> Result<EvaluateManyResult, Error> {
         let timeout = Duration::from_secs(60 + 10 * projects.len() as u64);
+        let (configuration, platform) = split_configuration(configuration);
         self.call(
             "project/evaluateMany",
             json!({
                 "projects": projects,
                 "solutionPath": solution_path,
                 "configuration": configuration,
+                "platform": platform,
             }),
             timeout,
         )
@@ -331,5 +333,48 @@ impl HostProcess {
         let mut child = self.child.lock().unwrap_or_else(|e| e.into_inner());
         child.wait_exit(Duration::from_secs(2));
         child.kill();
+    }
+}
+
+/// A solution configuration (`Debug|Any CPU`, `Release|x64`, `Debug`) as the global properties of
+/// an evaluation: the build type, and the platform unless it is `Any CPU` (a project's default,
+/// `AnyCPU`, written differently in the solution).
+pub fn split_configuration(configuration: Option<&str>) -> (Option<&str>, Option<&str>) {
+    let Some(configuration) = configuration.map(str::trim).filter(|c| !c.is_empty()) else {
+        return (None, None);
+    };
+    let (build, platform) = configuration
+        .split_once('|')
+        .map_or((configuration, ""), |(b, p)| (b.trim(), p.trim()));
+    let platform = Some(platform).filter(|p| {
+        !p.is_empty() && !p.eq_ignore_ascii_case("Any CPU") && !p.eq_ignore_ascii_case("AnyCPU")
+    });
+    (Some(build).filter(|b| !b.is_empty()), platform)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_configuration;
+
+    #[test]
+    fn splits_a_solution_configuration_into_global_properties() {
+        assert_eq!(
+            split_configuration(Some("Debug|Any CPU")),
+            (Some("Debug"), None)
+        );
+        assert_eq!(
+            split_configuration(Some("Release|x64")),
+            (Some("Release"), Some("x64"))
+        );
+        assert_eq!(
+            split_configuration(Some("Resources")),
+            (Some("Resources"), None)
+        );
+        assert_eq!(
+            split_configuration(Some("Debug|AnyCPU")),
+            (Some("Debug"), None)
+        );
+        assert_eq!(split_configuration(Some(" ")), (None, None));
+        assert_eq!(split_configuration(None), (None, None));
     }
 }

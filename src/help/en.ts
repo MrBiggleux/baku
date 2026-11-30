@@ -921,7 +921,7 @@ export const en: HelpContent = {
             '**Build the solution**: {key:build}, or the [command palette](#commands), which also offers **Rebuild**, **Clean** and **Cancel the build**.',
             '**One project**: right click on the project in the [Explorer](#explorer) (or on the solution), then Build, Rebuild or Clean. The **Build** button of the title bar builds the [startup project](#debug), its arrow the solution.',
             '**Unload project** (right click on a project): it is greyed in the Explorer, left out of the solution’s builds and of the C# language server, and is no startup project; **Reload project** brings it back. Kept in `.baku/projects.json`, never in the `.sln`.',
-            '**Configuration**: the list of the status bar (`Debug|Any CPU`, `Release|Any CPU`…), kept for each tab.',
+            '**Configuration**: the list of the title bar, next to the build commands (`Debug|Any CPU`, `Release|Any CPU`…), kept for each tab. The build, the explorer’s evaluation of the projects and the program that Run and Debug start (its `bin/<configuration>` output) follow it; each project uses the configuration the solution maps it to (Configuration Manager).',
             'While building, the status bar shows the progress; at the end, the result (errors, warnings, duration). A click opens the Error List.',
           ],
         },

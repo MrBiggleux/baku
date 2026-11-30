@@ -91,7 +91,11 @@ function inputsOf(
   configuration: string,
   framework?: string | null,
 ): { projects: string[]; files: string[]; outputs: string[] } | null {
-  const evaluations = useDotnet.getState().tabs[tabId]?.projects ?? {};
+  const state = useDotnet.getState().tabs[tabId];
+  // Evaluated with another configuration (being evaluated again): its outputs are not this one's.
+  if (state?.running || (state?.evaluatedWith && state.evaluatedWith !== configuration))
+    return null;
+  const evaluations = state?.projects ?? {};
   const seen = new Set<string>();
   const files = new Set<string>();
   const queue = [normalize(project)];
@@ -202,7 +206,11 @@ export const useBuild = create<BuildState>()((set, get) => {
 
   return {
     tabs: {},
-    setConfiguration: (tabId, configuration) => update(tabId, () => ({ configuration })),
+    setConfiguration: (tabId, configuration) => {
+      update(tabId, () => ({ configuration }));
+      // The projects' outputs (`bin/<configuration>`) follow: evaluated again with it.
+      useDotnet.getState().setConfiguration(tabId, configuration);
+    },
     async build(tabId, action, project, options) {
       const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
       if (!workspace || !isBuildable(workspace)) {

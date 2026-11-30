@@ -23,7 +23,7 @@ import { joinPath } from '../lib/tasks';
 import type { Workspace } from '../lib/types';
 import { configurationOf, useBuild } from './build';
 import { useDiagrams } from './diagrams';
-import { evaluableProjects, useDotnet } from './dotnet';
+import { evaluableProjects, evaluationFor } from './dotnet';
 import { useEditors } from './editors';
 import { useLayout } from './layout';
 import { useOutput } from './output';
@@ -132,17 +132,10 @@ export async function projectAssembly(tabId: string, project: string): Promise<s
 }
 
 async function assemblyOf(tabId: string, workspace: Workspace, project: string) {
-  const configuration = buildConfiguration(
-    configurationOf(useBuild.getState().tabs[tabId], workspace),
-  );
-  let evaluation = useDotnet.getState().tabs[tabId]?.projects[project];
-  if (!evaluation?.targetPath && workspace.kind !== 'folder')
-    evaluation =
-      (
-        await backend
-          .evaluateProjects(tabId, workspace.path, [project], configuration)
-          .catch(() => null)
-      )?.projects[0] ?? evaluation;
+  const solutionConfiguration = configurationOf(useBuild.getState().tabs[tabId], workspace);
+  const configuration = buildConfiguration(solutionConfiguration);
+  // Evaluated with the configuration chosen: its output, not the first configuration's.
+  const { evaluation } = await evaluationFor(tabId, workspace, project, solutionConfiguration);
   return {
     configuration,
     path: programOf(joinPath(workspace.root, project), configuration, evaluation) ?? '',

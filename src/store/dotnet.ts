@@ -19,6 +19,14 @@ export interface DotnetTabState {
   error: unknown;
   /** Path of the workspace whose projects are (being) evaluated. */
   workspacePath: string | null;
+  /**
+   * Solution configuration chosen in the toolbar (`Debug|Any CPU`), the one the projects are
+   * evaluated with (their `TargetPath` in `bin/Debug`…); the first one of the solution when
+   * absent.
+   */
+  configuration?: string;
+  /** Configuration of the projects evaluated so far (`projects`); differs while a new one runs. */
+  evaluatedWith?: string;
 }
 
 const initial = (): DotnetTabState => ({
@@ -29,6 +37,15 @@ const initial = (): DotnetTabState => ({
   workspacePath: null,
 });
 
+/** The solution configuration a tab's projects are evaluated with. */
+export const evaluationConfiguration = (
+  state: DotnetTabState | undefined,
+  workspace: Workspace,
+): string | undefined =>
+  state?.configuration && workspace.solution.configurations.includes(state.configuration)
+    ? state.configuration
+    : workspace.solution.configurations[0];
+
 /**
  * Projects per request: a small first batch so that the first dependencies appear quickly,
  * then larger ones (each request parses the SDK's imports again: docs/performance.md).
@@ -37,6 +54,35 @@ const FIRST_BATCH = 8;
 const BATCH = 32;
 /** Delay before the first evaluation: never on the start-up path (spec §11). */
 const START_DELAY_MS = 600;
+
+/**
+ * The evaluation of one project for a solution configuration (`Debug|Any CPU`): the explorer's
+ * when it was made with that configuration, else a new one (its `TargetPath` is then that
+ * configuration's output, not `bin/<first configuration>`); the explorer's on failure.
+ */
+export async function evaluationFor(
+  tabId: string,
+  workspace: Workspace,
+  project: string,
+  solutionConfiguration: string,
+): Promise<{ evaluation: EvaluatedProject | undefined; failure: unknown }> {
+  const state = useDotnet.getState().tabs[tabId];
+  const known = state?.projects[project];
+  const stale =
+    state?.running ||
+    (state?.evaluatedWith !== undefined && state.evaluatedWith !== solutionConfiguration);
+  if ((known?.targetPath && !stale) || workspace.kind === 'folder')
+    return { evaluation: known, failure: known?.error ? new Error(known.error) : null };
+  try {
+    const fresh = (
+      await backend.evaluateProjects(tabId, workspace.path, [project], solutionConfiguration)
+    ).projects[0];
+    const evaluation = fresh ?? known;
+    return { evaluation, failure: evaluation?.error ? new Error(evaluation.error) : null };
+  } catch (failure) {
+    return { evaluation: known, failure };
+  }
+}
 
 /** Paths of the projects MSBuild evaluates, in solution order. */
 export function evaluableProjects(nodes: SolutionNode[], out: string[] = []): string[] {
@@ -55,6 +101,8 @@ interface DotnetState {
   loadStatus(tabId: string, force?: boolean): void;
   /** Evaluates the projects of the tab's workspace once (again with `force`, refresh button). */
   evaluate(tabId: string, workspace: Workspace, force?: boolean): void;
+  /** The solution configuration chosen: the projects are evaluated again with it. */
+  setConfiguration(tabId: string, configuration: string): void;
 }
 
 export const useDotnet = create<DotnetState>()((set, get) => {
@@ -73,7 +121,8 @@ export const useDotnet = create<DotnetState>()((set, get) => {
 
   async function run(tabId: string, workspace: Workspace, generation: number) {
     const paths = evaluableProjects(workspace.solution.nodes);
-    const configuration = workspace.solution.configurations[0]?.split('|')[0];
+    // The whole solution configuration: the engine passes its platform too (`Release|x64`).
+    const configuration = evaluationConfiguration(get().tabs[tabId], workspace);
     const current = () =>
       generations.get(tabId) === generation && get().tabs[tabId]?.workspacePath === workspace.path;
     try {
@@ -97,7 +146,8 @@ export const useDotnet = create<DotnetState>()((set, get) => {
           },
         }));
       }
-      if (current()) update(tabId, () => ({ running: false, error: null }));
+      if (current())
+        update(tabId, () => ({ running: false, error: null, evaluatedWith: configuration }));
     } catch (error) {
       if (current()) update(tabId, () => ({ running: false, error }));
     }
@@ -109,6 +159,14 @@ export const useDotnet = create<DotnetState>()((set, get) => {
     loadStatus(tabId, force) {
       if (!force && get().tabs[tabId]?.status) return;
       void statusOf(tabId);
+    },
+    setConfiguration(tabId, configuration) {
+      const state = get().tabs[tabId];
+      if (state?.configuration === configuration) return;
+      update(tabId, () => ({ configuration }));
+      const workspace = useWorkspace.getState().tabs.find((t) => t.id === tabId)?.workspace;
+      if (workspace && state?.workspacePath === workspace.path)
+        get().evaluate(tabId, workspace, true);
     },
     evaluate(tabId, workspace, force) {
       if (workspace.kind === 'folder') return;
