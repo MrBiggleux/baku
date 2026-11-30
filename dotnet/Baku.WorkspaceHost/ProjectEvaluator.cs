@@ -18,7 +18,7 @@ internal static class ProjectEvaluator
 {
     /// <summary>Evaluates a batch of projects in parallel, one result per project, in order.</summary>
     /// <param name="baseDirectory">Directory of relative paths when the batch has no solution.</param>
-    public static Task<EvaluateManyResult> EvaluateManyAsync(EvaluateManyParams request, string baseDirectory, CancellationToken cancellationToken)
+    public static async Task<EvaluateManyResult> EvaluateManyAsync(EvaluateManyParams request, string baseDirectory, CancellationToken cancellationToken)
     {
         if (request.Projects is null)
             throw new RpcException(RpcErrorCodes.InvalidParams, "missing projects");
@@ -26,7 +26,58 @@ internal static class ProjectEvaluator
         // in another class, compiled only after this check.
         if (MsBuildLocation.EnsureRegistered() is null)
             throw new RpcException(RpcErrorCodes.MsBuildUnavailable, MsBuildLocation.Error ?? "MSBuild not found");
-        return MsBuildEvaluator.EvaluateManyAsync(request, baseDirectory, cancellationToken);
+        request = await WithProjectConfigurationsAsync(request, cancellationToken).ConfigureAwait(false);
+        return await MsBuildEvaluator.EvaluateManyAsync(request, baseDirectory, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The batch's configuration is the solution's (<c>Debug</c> and <c>x64</c>, or <c>Any CPU</c>
+    /// when no platform is given): each project is evaluated with the configuration and platform
+    /// the solution maps it to, as a build of the solution does (a project's <c>Resources|AnyCPU</c>
+    /// in the solution's <c>Debug|Any CPU</c>). Projects the solution does not list, or a batch
+    /// without a solution, keep the batch's values.
+    /// </summary>
+    internal static async Task<EvaluateManyParams> WithProjectConfigurationsAsync(EvaluateManyParams request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Configuration) || request.SolutionPath is not { Length: > 0 } solution)
+            return request;
+        var extension = Path.GetExtension(solution);
+        if (!extension.Equals(".sln", StringComparison.OrdinalIgnoreCase) && !extension.Equals(".slnx", StringComparison.OrdinalIgnoreCase))
+            return request;
+        string directory;
+        Microsoft.VisualStudio.SolutionPersistence.Model.SolutionModel model;
+        try
+        {
+            var (full, _, opened) = await SolutionEditor.OpenAsync(solution, cancellationToken).ConfigureAwait(false);
+            directory = Path.GetDirectoryName(full)!;
+            model = opened;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return request;
+        }
+        var buildType = model.BuildTypes.FirstOrDefault(b => b.Equals(request.Configuration, StringComparison.OrdinalIgnoreCase));
+        var wanted = request.Platform ?? "Any CPU";
+        var platform = model.Platforms.FirstOrDefault(p => ConfigurationManager.SamePlatform(p, wanted));
+        if (buildType is null || platform is null)
+            return request;
+        var projects = request.Projects.Select(item =>
+        {
+            if (item.Configuration is not null || item.Platform is not null)
+                return item;
+            var full = Path.GetFullPath(Path.IsPathRooted(item.Path) ? item.Path : Path.Combine(directory, item.Path));
+            var project = model.SolutionProjects.FirstOrDefault(p =>
+                string.Equals(Path.GetFullPath(Path.Combine(directory, p.FilePath.Replace('\\', Path.DirectorySeparatorChar))), full, StringComparison.OrdinalIgnoreCase));
+            if (project is null)
+                return item;
+            var (projectBuildType, projectPlatform, _, _) = project.GetProjectConfiguration(buildType, platform);
+            return item with
+            {
+                Configuration = projectBuildType ?? request.Configuration,
+                Platform = projectPlatform is null ? request.Platform : ConfigurationManager.ProjectPlatform(projectPlatform),
+            };
+        }).ToList();
+        return request with { Projects = projects };
     }
 }
 

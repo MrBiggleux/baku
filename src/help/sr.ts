@@ -920,7 +920,7 @@ export const sr: HelpContent = {
             '**Izgradi rešenje**: {key:build}, ili [paleta komandi](#commands), koja nudi i **Ponovo izgradi**, **Očisti** i **Otkaži build**.',
             '**Jedan projekat**: desni klik na projekat u [istraživaču](#explorer) (ili na rešenje), zatim Izgradi, Ponovo izgradi ili Očisti.',
             '**Isključi projekat** (desni klik na projekat): posivljen je u istraživaču, izostavljen iz izgradnji rešenja i iz C# jezičkog servera, i nije početni projekat; **Ponovo učitaj projekat** ga vraća. Čuva se u `.baku/projects.json`, nikad u `.sln`. Dugme **Izgradi** naslovne trake izgrađuje [početni projekat](#debug), njegova strelica rešenje.',
-            '**Konfiguracija**: lista u statusnoj traci (`Debug|Any CPU`, `Release|Any CPU`…), posebna za svaku karticu.',
+            '**Konfiguracija**: lista u naslovnoj traci, pored komandi za izgradnju (`Debug|Any CPU`, `Release|Any CPU`…), posebna za svaku karticu. Izgradnja, evaluacija projekata u istraživaču i program koji pokreću Pokreni i Otklanjanje grešaka (njegov izlaz `bin/<konfiguracija>`) prate je; svaki projekat koristi konfiguraciju koju mu rešenje dodeljuje (Upravljač konfiguracijama).',
             'Tokom izgradnje statusna traka prikazuje napredak; na kraju rezultat (greške, upozorenja, trajanje). Klik otvara listu grešaka.',
           ],
         },

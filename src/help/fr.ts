@@ -940,7 +940,7 @@ export const fr: HelpContent = {
             '**Générer la solution** : {key:build}, ou la [palette de commandes](#commands), qui propose aussi **Regénérer**, **Nettoyer** et **Annuler la génération**.',
             '**Un projet seul** : clic droit sur le projet dans l’[explorateur](#explorer) (ou sur la solution), puis Générer, Regénérer ou Nettoyer. Le bouton **Générer** de la barre de titre génère le [projet de démarrage](#debug), sa flèche la solution.',
             '**Décharger le projet** (clic droit sur un projet) : il est grisé dans l’explorateur, exclu des générations de la solution et du serveur de langage C#, et n’est plus un projet de démarrage ; **Recharger le projet** le rétablit. Gardé dans `.baku/projects.json`, jamais dans le `.sln`.',
-            '**Configuration** : la liste de la barre d’état (`Debug|Any CPU`, `Release|Any CPU`…), propre à chaque onglet.',
+            '**Configuration** : la liste de la barre de titre, à côté des commandes de génération (`Debug|Any CPU`, `Release|Any CPU`…), propre à chaque onglet. La génération, l’évaluation des projets par l’explorateur et le programme lancé par Exécuter et Déboguer (sa sortie `bin/<configuration>`) la suivent ; chaque projet prend la configuration que la solution lui associe (Gestionnaire de configurations).',
             'Pendant la génération, la barre d’état montre sa progression ; à la fin, son résultat (erreurs, avertissements, durée). Un clic ouvre la liste d’erreurs.',
           ],
         },

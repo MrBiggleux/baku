@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.VisualStudio.SolutionPersistence.Model;
+using Microsoft.VisualStudio.SolutionPersistence.Serializer;
 
 namespace Baku.WorkspaceHost.Tests;
 
@@ -10,6 +12,46 @@ public class EvaluationTests
         var result = await ProjectEvaluator.EvaluateManyAsync(request, workspace.Root, default);
         Assert.Equal(projects.Length, result.Projects.Count);
         return result.Projects;
+    }
+
+    [Theory]
+    [InlineData("Shop.sln")]
+    [InlineData("Shop.slnx")]
+    public async Task Evaluates_each_project_in_the_configuration_the_solution_maps_it_to(string name)
+    {
+        // The solution's Debug|Any CPU builds App in its own Resources configuration: its output
+        // (what Run and Debug start) is bin/Resources, Lib's bin/Debug.
+        using var workspace = new TempWorkspace();
+        foreach (var project in new[] { "App", "Lib" })
+            workspace.Write($"{project}/{project}.csproj", """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net8.0</TargetFramework>
+                    <Configurations>Debug;Release;Resources</Configurations>
+                  </PropertyGroup>
+                </Project>
+                """);
+        var solution = Path.Combine(workspace.Root, name);
+        var model = new SolutionModel();
+        model.AddBuildType("Debug");
+        model.AddBuildType("Release");
+        model.AddPlatform("Any CPU");
+        var app = model.AddProject("App/App.csproj");
+        model.AddProject("Lib/Lib.csproj");
+        app.AddProjectConfigurationRule(new ConfigurationRule(BuildDimension.BuildType, "Debug", "*", "Resources"));
+        await SolutionSerializers.GetSerializerByMoniker(solution)!.SaveAsync(solution, model, default);
+
+        var request = new EvaluateManyParams(
+            [new EvaluateParams("App/App.csproj"), new EvaluateParams("Lib/Lib.csproj"), new EvaluateParams("App/App.csproj", Configuration: "Release")],
+            Configuration: "Debug",
+            SolutionPath: solution);
+        var result = await ProjectEvaluator.EvaluateManyAsync(request, workspace.Root, default);
+        string Folder(EvaluatedProject project) =>
+            Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(project.TargetPath))!);
+        Assert.Equal("Resources", Folder(result.Projects[0]));
+        Assert.Equal("Debug", Folder(result.Projects[1]));
+        // A configuration given for the project wins.
+        Assert.Equal("Release", Folder(result.Projects[2]));
     }
 
     [Fact]

@@ -96,7 +96,7 @@ import type {
 } from '../lib/types';
 import { breakpointsOf, useBreakpoints } from './breakpoints';
 import { configurationOf, upToDate, useBuild } from './build';
-import { useDotnet } from './dotnet';
+import { evaluationFor, useDotnet } from './dotnet';
 import { useLanguages } from './languages';
 import { useLaunchConfigs } from './launchConfigs';
 import { useLayout } from './layout';
@@ -516,24 +516,17 @@ export async function dotnetConfig(
   framework?: string | null,
 ): Promise<{ config: DebugConfig; cwd: string; browser: string | null }> {
   const projectFile = joinPath(workspace.root, projectPath);
-  const configuration = buildConfiguration(
-    configurationOf(useBuild.getState().tabs[tabId], workspace),
+  const solutionConfiguration = configurationOf(useBuild.getState().tabs[tabId], workspace);
+  const configuration = buildConfiguration(solutionConfiguration);
+  // Evaluated with the configuration chosen (else `bin/<another configuration>/app.exe`); why
+  // it failed (workspace host missing, MSBuild error) is the reason shown when the program
+  // cannot be found, rather than a bare "not found".
+  const { evaluation, failure } = await evaluationFor(
+    tabId,
+    workspace,
+    projectPath,
+    solutionConfiguration,
   );
-  let evaluation = useDotnet.getState().tabs[tabId]?.projects[projectPath];
-  // Why the evaluation failed (workspace host missing, MSBuild error): the reason shown when
-  // the program cannot be found, rather than a bare "not found".
-  let failure: unknown = evaluation?.error ? new Error(evaluation.error) : null;
-  if (!evaluation?.targetPath && workspace.kind !== 'folder')
-    evaluation =
-      (
-        await backend
-          .evaluateProjects(tabId, workspace.path, [projectPath], configuration)
-          .catch((error: unknown) => {
-            failure = error;
-            return null;
-          })
-      )?.projects[0] ?? evaluation;
-  if (evaluation?.error) failure = new Error(evaluation.error);
   const program = programOf(
     projectFile,
     configuration,
