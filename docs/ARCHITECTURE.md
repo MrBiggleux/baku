@@ -2222,6 +2222,16 @@ Help topic `migrate`. Nothing is written in the other IDE's files; Baku keeps it
   event: a folder, solution or project opens as a workspace, another file opens its folder then
   the file (or the open workspace that holds it). `tauri.conf.json` associates `.sln` / `.slnx`
   (`bundle.fileAssociations`).
+- **Windows Jump List**: `store/jumpList.ts` sends the recent workspaces (`useWorkspace.recent`)
+  and the translated category title to `jump_list_set` (`src-tauri/src/jump_list.rs`,
+  `ICustomDestinationList` on the blocking pool, no-op elsewhere), debounced and skipped when
+  unchanged. Each entry is a shell link to `baku.exe "<path>"` (quoting and the choice of entries
+  in `baku_core::jump_list`, tested), so a click goes through the launch path above. The command
+  returns the entries the user removed from the list, which the UI forgets (Windows refuses a
+  list that adds them back). `run()` first gives the process the AppUserModelID
+  `io.github.mrbiggleux.baku` (the `identifier`, written by the NSIS and MSI installers on the
+  shortcuts; a test keeps them equal), so the window, the pinned button and the list are one
+  taskbar entry.
 
 ## Local history
 

@@ -23,6 +23,7 @@ export const shell: Messages['shell'] = {
     openSolution: 'Open solution or project…',
     openHint: 'Folder, .sln, .slnx or .csproj',
     recent: 'Recent',
+    jumpList: 'Recent workspaces',
     noRecent: 'No recent workspace.',
     forget: 'Remove from the list',
     opening: 'Opening {name}…',

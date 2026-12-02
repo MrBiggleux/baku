@@ -28,6 +28,8 @@ pub mod git;
 pub mod gpu;
 pub mod hashing;
 pub mod js_profile;
+// Windows Jump List: recent workspaces on the taskbar button (argument quoting, entries shown).
+pub mod jump_list;
 // Settings of the other IDEs of the machine (VS Code, Rider, Visual Studio), for the import.
 pub mod ide_import;
 // Structured logs: Output channels and log files read by the kit (issue #57).

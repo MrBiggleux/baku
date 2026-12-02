@@ -23,6 +23,7 @@ export const shell: Messages['shell'] = {
     openSolution: 'Otvori rešenje ili projekat…',
     openHint: 'Fascikla, .sln, .slnx ili .csproj',
     recent: 'Nedavno',
+    jumpList: 'Nedavni radni prostori',
     noRecent: 'Nema nedavnih radnih prostora.',
     forget: 'Ukloni sa liste',
     opening: 'Otvaranje: {name}…',

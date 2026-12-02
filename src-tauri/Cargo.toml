@@ -48,6 +48,11 @@ bestiaire-ai.workspace = true
 # Coverage of the test runs (issue #77, testing.rs): the report type of the results.
 bestiaire-coverage.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# Jump List of the taskbar button (jump_list.rs): ICustomDestinationList, shell links and the
+# process AppUserModelID (MIT / Apache-2.0, already pulled by Tauri).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_EnhancedStorage", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem"] }
+
 [dev-dependencies]
 tempfile.workspace = true
 # Local mock HTTP server of the connector tests (connectors/tests.rs).

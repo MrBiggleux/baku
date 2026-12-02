@@ -57,7 +57,7 @@ export const en: HelpContent = {
       title: 'Getting started',
       summary: 'Open a folder, a solution or a project, and find your way around the start page.',
       keywords:
-        'open folder solution sln slnx csproj project start page recent start-up demo status bar',
+        'open folder solution sln slnx csproj project start page recent start-up demo status bar jump list taskbar',
       blocks: [
         {
           type: 'p',
@@ -79,6 +79,7 @@ export const en: HelpContent = {
           items: [
             'It is shown in an empty tab: at the first start, or after {key:newWorkspaceTab}.',
             '**Recent**: the last workspaces opened, with their path and opening date. A click reopens one; the cross removes it from the list (nothing is deleted on disk).',
+            'On Windows, the same workspaces are in the **Jump List** (right-click on Baku’s taskbar button or Start menu entry), under **Recent workspaces**: one opens in Baku, in a new tab if it is already running. **Remove from this list** there also removes it from the start page.',
             'The installed version is shown under the name of Baku; what is new is in the [release notes](#releases).',
           ],
         },

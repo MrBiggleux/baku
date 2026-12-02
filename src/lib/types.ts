@@ -87,6 +87,14 @@ export interface LaunchPath {
   isDir: boolean;
 }
 
+/** A workspace of the Windows Jump List (`baku_core::jump_list::JumpListEntry`). */
+export interface JumpListEntry {
+  path: string;
+  name: string;
+  /** A folder (folder icon); otherwise a solution or a project (Baku's icon). */
+  isFolder: boolean;
+}
+
 /** Settings of another IDE of the machine (`baku_core::ide_import::ImportSource`). */
 export interface ImportSource {
   ide: 'vscode' | 'rider' | 'visual-studio';

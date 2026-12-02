@@ -57,7 +57,7 @@ export const sr: HelpContent = {
       title: 'Prvi koraci',
       summary: 'Otvaranje fascikle, rešenja ili projekta, i snalaženje na početnoj stranici.',
       keywords:
-        'otvori otvaranje fascikla rešenje sln slnx csproj projekat početna nedavno pokretanje demo statusna traka',
+        'otvori otvaranje fascikla rešenje sln slnx csproj projekat početna nedavno pokretanje demo statusna traka lista za skok traka zadataka jump list',
       blocks: [
         {
           type: 'p',
@@ -79,6 +79,7 @@ export const sr: HelpContent = {
           items: [
             'Prikazuje se u praznoj kartici: pri prvom pokretanju, ili posle {key:newWorkspaceTab}.',
             '**Nedavno**: poslednji otvoreni radni prostori, sa putanjom i datumom otvaranja. Klik ponovo otvara jedan od njih; krstić ga uklanja sa liste (ništa se ne briše sa diska).',
+            'Na Windowsu su isti radni prostori na **listi za skok** (desni klik na dugme Baku na traci zadataka ili na njegovu stavku u meniju Start), pod **Nedavni radni prostori**: klik ga otvara u Baku, u novoj kartici ako je već pokrenut. **Ukloni sa ove liste** ga uklanja i sa početne stranice.',
             'Instalirana verzija je navedena ispod imena Baku; novine su u [beleškama o izdanju](#releases).',
           ],
         },

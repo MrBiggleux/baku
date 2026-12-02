@@ -255,6 +255,8 @@ export const demoBackend: Backend = {
   pickSettingsFile: async () => null,
   // No command line in the browser.
   takeLaunchPaths: async () => [],
+  // No taskbar in the browser.
+  setJumpList: async () => [],
   // Local history in memory (demoHistory.ts).
   historyRecord: demoHistory.record,
   historyList: demoHistory.list,

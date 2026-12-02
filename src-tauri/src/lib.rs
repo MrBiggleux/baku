@@ -17,6 +17,8 @@ mod devtools;
 mod diagrams;
 mod dotnet_host;
 mod git;
+// Windows Jump List: the recent workspaces on the taskbar button.
+mod jump_list;
 // Local history of the files (versions kept at each save).
 mod diagnostics;
 mod history;
@@ -84,6 +86,9 @@ pub fn run() {
     // First, while this is the only thread: started from the Finder or the Dock, Baku has the
     // minimal launchd PATH; builds and tasks need the user's (npm, sass, dotnet tools…).
     let shell_env = baku_core::shell_env::load_into_process();
+    // Windows: same AppUserModelID as the shortcuts, before any window (taskbar button, Jump
+    // List).
+    jump_list::set_app_user_model_id();
     tauri::Builder::default()
         // First: a second launch is sent to this instance.
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
@@ -167,6 +172,7 @@ pub fn run() {
             commands::files_list,
             commands::import_sources,
             commands::launch_paths_take,
+            jump_list::jump_list_set,
             commands::prerequisites_check,
             commands::npm_search,
             commands::npm_sources,
