@@ -6,6 +6,7 @@
 //   selection in the tool it belongs in (JSON, XML, JWT…).
 import { t } from '../i18n';
 import { registerCommands } from '../lib/commands';
+import { clipboardSide, comparePath } from '../lib/compare/documents';
 import { findColors, formatColor, toHex, type Rgba } from '../lib/devtools/color';
 import { formatGuid, newGuid, type GuidFormat } from '../lib/devtools/guid';
 import { guessTool } from '../lib/devtools/guess';
@@ -209,6 +210,16 @@ async function compareWithClipboard(editor: monaco.editor.ICodeEditor | undefine
   }
   const name = decodeURIComponent(model.uri.path.split('/').pop() ?? '');
   const selection = editor.getSelection();
+  // The whole document: a comparison tab beside the files (lib/compare/documents.ts), live. A
+  // selection is a snippet: the toolbox's comparison.
+  if (model.uri.scheme === 'baku' && (!selection || selection.isEmpty())) {
+    const path = model.uri.path.slice(1);
+    useEditors.getState().open(model.uri.authority, comparePath(path, clipboardSide(clip)), {
+      pin: true,
+      focus: true,
+    });
+    return;
+  }
   const text =
     selection && !selection.isEmpty() ? model.getValueInRange(selection) : model.getValue();
   useDevTools.getState().show('compare', {

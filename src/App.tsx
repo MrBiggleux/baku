@@ -4,7 +4,6 @@ import { CommandPalette } from './components/CommandPalette';
 import { ConfirmHost } from './components/ConfirmHost';
 import { DragGhost } from './components/DragGhost';
 import { ContextMenu } from './components/Menu';
-import { StartPage } from './components/StartPage';
 import { Toasts } from './components/Toasts';
 import { TooltipLayer } from './components/TooltipLayer';
 import { Dock } from './components/dock/Dock';
@@ -33,7 +32,7 @@ import { useStackTrace } from './store/stackTrace';
 import { useTransformPreview } from './store/transformPreview';
 import { startLaunchPaths } from './store/launchPaths';
 import { useLocalHistory } from './store/localHistory';
-import { useActiveTab } from './store/workspace';
+import { useActiveTab, useWorkspace } from './store/workspace';
 // NuGet package manager (issue #35): commands, and its window on first use.
 import { NuGetHost } from './components/nuget/NuGetHost';
 import { DiagramHost } from './components/diagrams/DiagramHost';
@@ -111,6 +110,19 @@ export function App() {
   // `baku .`, a solution opened from the file manager, a second launch (store/launchPaths.ts).
   useEffect(startLaunchPaths, []);
   useEffect(startAspireWatch, []);
+  // Notes: the list, and "Notes: open …" in the palette for each (store/notes.ts, a lazy chunk:
+  // loaded after start-up).
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import('./store/notes').then(({ startNotes }) => {
+      if (!gone) stop = startNotes(() => useWorkspace.getState().activeId);
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
 
   // The document language follows the UI language (screen readers, hyphenation).
   useEffect(() => {
@@ -124,7 +136,7 @@ export function App() {
       <div className="shell">
         <TitleBar />
         <div className="shell-body">
-          <Dock center={tab.path ? <WorkspaceCenter key={tab.id} tab={tab} /> : <StartPage />} />
+          <Dock center={<WorkspaceCenter key={tab.id} tab={tab} />} />
         </div>
         <StatusBar />
       </div>

@@ -9,6 +9,7 @@ import { useSettingsDialog } from '../store/settingsDialog';
 import { useSettingsImport } from '../store/settingsImport';
 import { useWorkspace, type RecentWorkspace } from '../store/workspace';
 import { openWorkspaceWithDialog } from './shell/openWorkspace';
+import { NotesList } from './notes/LazyNotesList';
 
 const KIND_ICONS: Record<WorkspaceKind, typeof Folder> = {
   folder: Folder,
@@ -22,6 +23,7 @@ export function StartPage() {
   const t = useT();
   const [info, setInfo] = useState<AppInfo | null>(null);
   const recent = useWorkspace((s) => s.recent);
+  const activeId = useWorkspace((s) => s.activeId);
 
   useEffect(() => {
     void backend.appInfo().then(setInfo);
@@ -39,28 +41,35 @@ export function StartPage() {
       </div>
       <KeymapChoice />
       <div className="start-columns">
-        <section className="start-section" aria-labelledby="start-open">
-          <h2 id="start-open">{t('shell.start.open')}</h2>
-          <button
-            type="button"
-            className="start-action"
-            disabled={inDemo}
-            onClick={() => void openWorkspaceWithDialog('folder')}
-          >
-            <FolderOpen size={18} />
-            {t('shell.start.openFolder')}
-          </button>
-          <button
-            type="button"
-            className="start-action"
-            disabled={inDemo}
-            onClick={() => void openWorkspaceWithDialog('solution')}
-          >
-            <FileCode2 size={18} />
-            {t('shell.start.openSolution')}
-          </button>
-          <p className="faint">{inDemo ? t('shell.start.demo') : t('shell.start.openHint')}</p>
-        </section>
+        <div className="start-column">
+          <section className="start-section" aria-labelledby="start-open">
+            <h2 id="start-open">{t('shell.start.open')}</h2>
+            <button
+              type="button"
+              className="start-action"
+              disabled={inDemo}
+              onClick={() => void openWorkspaceWithDialog('folder')}
+            >
+              <FolderOpen size={18} />
+              {t('shell.start.openFolder')}
+            </button>
+            <button
+              type="button"
+              className="start-action"
+              disabled={inDemo}
+              onClick={() => void openWorkspaceWithDialog('solution')}
+            >
+              <FileCode2 size={18} />
+              {t('shell.start.openSolution')}
+            </button>
+            <p className="faint">{inDemo ? t('shell.start.demo') : t('shell.start.openHint')}</p>
+          </section>
+          {/* Notes: untitled texts kept by Baku (store/notes.ts), without a workspace. */}
+          <section className="start-section" aria-labelledby="start-notes">
+            <h2 id="start-notes">{t('notes.group')}</h2>
+            <NotesList tabId={activeId} />
+          </section>
+        </div>
         <section className="start-section" aria-labelledby="start-recent">
           <h2 id="start-recent">{t('shell.start.recent')}</h2>
           {recent.length === 0 && <p className="faint">{t('shell.start.noRecent')}</p>}

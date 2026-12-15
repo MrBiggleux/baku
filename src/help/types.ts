@@ -26,6 +26,8 @@ export const HELP_TOPICS = [
   // editorGroups.ts).
   'groups',
   // Hidden symbols, indentation and .editorconfig (issue #63, whitespace.ts).
+  // Notes (a scratchpad) and "Open in Baku" in the file manager (notes.ts).
+  'notes',
   'whitespace',
   'intelligence',
   // Decompiled sources and SourceLink (issue #78, decompiled.ts).
@@ -117,6 +119,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   retarget: 'use',
   editor: 'use',
   groups: 'use',
+  notes: 'use',
   whitespace: 'use',
   intelligence: 'use',
   decompiled: 'use',

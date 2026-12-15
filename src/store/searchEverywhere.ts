@@ -45,7 +45,14 @@ interface EverywhereState {
   serial: number;
   /** Most recent first, by workspace root. */
   recent: Record<string, RecentItem[]>;
+  /**
+   * Choosing a file for another feature ("Compare with a file…"): the files only, and the chosen
+   * location given to `onPick` instead of opening it. `null`: the usual search.
+   */
+  pick: { title: string; onPick(location: string): void } | null;
   show(tab?: EverywhereTab): void;
+  /** Opens the popup to choose a file of the workspace. */
+  pickFile(title: string, onPick: (location: string) => void): void;
   hide(): void;
   setTab(tab: EverywhereTab): void;
   remember(root: string, item: RecentItem): void;
@@ -59,9 +66,24 @@ export const useEverywhere = create<EverywhereState>()(
       loaded: false,
       serial: 0,
       recent: {},
+      pick: null,
       show: (tab = 'all') =>
-        set((s) => ({ open: true, tab, loaded: true, serial: s.open ? s.serial : s.serial + 1 })),
-      hide: () => set({ open: false }),
+        set((s) => ({
+          open: true,
+          tab,
+          loaded: true,
+          pick: null,
+          serial: s.open ? s.serial : s.serial + 1,
+        })),
+      pickFile: (title, onPick) =>
+        set((s) => ({
+          open: true,
+          tab: 'files',
+          loaded: true,
+          pick: { title, onPick },
+          serial: s.serial + 1,
+        })),
+      hide: () => set({ open: false, pick: null }),
       setTab: (tab) => set({ tab }),
       remember: (root, item) =>
         set((s) => {

@@ -3195,6 +3195,84 @@ scenarios['split-editor'] = async () => {
   }
 };
 
+// Moving tabs in the grid of groups: two columns, the right one cut in two (Program.cs above,
+// appsettings.json below), and the tab menu's "Move" submenu (left, right, up, down).
+scenarios['move-editor'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  for (const name of ['Order.cs', 'OrderService.cs', 'Program.cs']) await goToFile(page, name);
+  const move = async (name, direction) => {
+    await page.getByRole('tab', { name, exact: true }).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Déplacer', exact: true }).hover();
+    await page.getByRole('menuitem', { name: direction, exact: true }).click();
+    await page.waitForTimeout(500);
+  };
+  await move('Program.cs', 'À droite');
+  await goToFile(page, 'appsettings.json');
+  await move('appsettings.json', 'En bas');
+  await page.waitForTimeout(800);
+  await page.getByRole('tab', { name: 'OrderService.cs', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Déplacer', exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'En bas', exact: true }).hover();
+  await page.waitForTimeout(600);
+  await shot(page, 'move-editor-dark');
+  await page.close();
+};
+
+// Comparison tab: appsettings.json compared with a production copy from the clipboard, moved to a
+// second group beside the file (live: an edit of the file shows at once); inline and folded in
+// the light theme.
+const PRODUCTION_SETTINGS = `{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Warning",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  // Local SQL Server; overridden by the environment in production.
+  "ConnectionStrings": {
+    "Shop": "Server=sql-prod-01;Database=ContosoShop;User Id=shop;Encrypt=True"
+  },
+  "Shop": {
+    "Currency": "EUR",
+    "MaxOrderLines": 100,
+    "FreeShippingFrom": 49.9,
+    "Features": ["gift-wrap", "express-delivery", "click-and-collect"],
+    "Maintenance": false
+  },
+  "AllowedHosts": "shop.contoso.com"
+}
+`;
+scenarios.compare = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await goToFile(page, 'appsettings.json');
+    await page.evaluate((text) => navigator.clipboard.writeText(text), PRODUCTION_SETTINGS);
+    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.type('comparer le fichier actif avec le presse', { delay: 10 });
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Enter');
+    await page.locator('.compare-bar').waitFor();
+    // The comparison in a group of its own, beside the file.
+    await page.keyboard.press('Control+Alt+ArrowRight');
+    await page.waitForTimeout(1200);
+    if (scheme === 'light') {
+      await page.getByRole('radio', { name: 'En ligne' }).click();
+      await page.getByRole('button', { name: 'Replier les parties identiques' }).click();
+      await page.waitForTimeout(800);
+    }
+    await page.getByRole('button', { name: 'Différence suivante' }).click();
+    await page.mouse.move(700, 860);
+    await page.waitForTimeout(600);
+    await shot(page, scheme === 'dark' ? 'compare-dark' : 'compare-inline-light');
+    await page.close();
+  }
+};
+
 // Pinned tabs (issue #71): two pinned tabs first, with their pin, and the tab menu (pin, split,
 // move to another group).
 scenarios['pinned-tabs'] = async () => {
@@ -3341,6 +3419,62 @@ scenarios.localHistory = async () => {
   await page.waitForTimeout(1500);
   await shot(page, 'local-history');
   await page.close();
+};
+
+// Notes (a scratchpad): JSON pasted in a note, recognised and formatted, beside an XML note; then the notes list of the start page and "Open in Baku" in the settings.
+scenarios.notes = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+N');
+  await page.waitForTimeout(1500);
+  // Pasted (no tags closed by the editor as when typed).
+  await page.keyboard.insertText(
+    '<order id="1042"><customer>Contoso</customer><line sku="W-1" qty="2"/></order>',
+  );
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: /^Formater le XML/ }).click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+N');
+  await page.waitForTimeout(1000);
+  await page.keyboard.insertText(
+    '{"orderId":1042,"customer":{"name":"Contoso","country":"FR"},"lines":[{"sku":"W-1","qty":2,"price":19.9},{"sku":"G-7","qty":1,"price":4.5}],"paid":true}',
+  );
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: /^Formater le JSON/ }).click();
+  await page.mouse.move(800, 500);
+  await page.waitForTimeout(800);
+  await shot(page, 'notes');
+  await page.close();
+
+  const start = await session('dark');
+  await start.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem(
+      'baku.demo.notes',
+      JSON.stringify({
+        'n-demo-01': {
+          text: 'SELECT Id, Total FROM Orders WHERE Paid = 0',
+          modifiedMs: now - 3 * 86400e3,
+        },
+        'n-demo-02': {
+          text: '<order id="1042">\n  <customer>Contoso</customer>\n</order>',
+          modifiedMs: now - 7200e3,
+        },
+        'n-demo-03': { text: '{\n  "orderId": 1042,\n  "paid": true\n}', modifiedMs: now - 60e3 },
+      }),
+    );
+  });
+  await start.reload();
+  await start.waitForTimeout(1200);
+  await shot(start, 'notes-start');
+  await start.keyboard.press('Control+,');
+  await start.waitForTimeout(800);
+  await start.getByRole('switch', { name: 'Ouvrir dans Baku' }).click();
+  await start.waitForTimeout(500);
+  await start.getByRole('switch', { name: 'Ouvrir dans Baku' }).scrollIntoViewIfNeeded();
+  await shot(start, 'open-in-baku');
+  await start.close();
 };
 
 const wanted = process.argv.slice(2);

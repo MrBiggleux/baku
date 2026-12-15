@@ -102,6 +102,8 @@ export const SHORTCUTS = {
   closeTab: { mod: true, key: 'W' },
   // Main tabs (workspaces, ADR 0009).
   newWorkspaceTab: { mod: true, key: 'T' },
+  // Notes (a scratchpad, as Notepad++'s Ctrl+N): a new note in the active tab.
+  newNote: { mod: true, key: 'N' },
   closeWorkspaceTab: { ctrl: true, key: 'F4', mac: { mod: true, shift: true, key: 'W' } },
   nextWorkspaceTab: { ctrl: true, key: 'Tab' },
   previousWorkspaceTab: { ctrl: true, shift: true, key: 'Tab' },
@@ -181,6 +183,9 @@ export const SHORTCUTS = {
   moveEditorToNextGroup: { mod: true, alt: true, key: 'ArrowRight' },
   moveEditorToPreviousGroup: { mod: true, alt: true, key: 'ArrowLeft' },
   pinTab: { mod: true, key: 'K', chord: { shift: true, key: 'Enter' } },
+  // Comparisons (compare: documents): VS Code's keys for the next and previous change.
+  nextChange: { alt: true, key: 'F5' },
+  previousChange: { shift: true, alt: true, key: 'F5' },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

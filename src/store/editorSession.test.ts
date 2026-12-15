@@ -1,11 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../i18n';
+import { clipboardSide, comparePath } from '../lib/compare/documents';
 import { searchSettings, SETTINGS_INDEX } from '../lib/settingsIndex';
 import { EMPTY_EDITORS, openDoc, setPinned, splitGroup } from './editors';
-import { restoredState, snapshot } from './editorSession';
+import { restoredState, snapshot, withNotes } from './editorSession';
 import { extensionOf, languageOverride } from './languageOverrides';
 
 describe('open editors restored', () => {
+  it('keeps the comparisons of files and notes, not those of a copied text', () => {
+    let s = openDoc(EMPTY_EDITORS, comparePath('a.cs', 'note:n-1'), { pin: true });
+    s = openDoc(s, comparePath('a.cs', clipboardSide('x')), { pin: true });
+    const restored = restoredState(JSON.parse(JSON.stringify(snapshot(s, {}, 1))));
+    expect(restored.docs.map((d) => d.path)).toEqual([comparePath('a.cs', 'note:n-1')]);
+  });
+
+  it('keeps notes and pinned notes, and adds the notes of the start page', () => {
+    let s = openDoc(EMPTY_EDITORS, 'a.cs', { pin: true });
+    s = openDoc(s, 'note:n-1', { pin: true });
+    s = setPinned(s, 'note:n-1', true);
+    const restored = restoredState(JSON.parse(JSON.stringify(snapshot(s, {}, 1))));
+    expect(restored.docs.map((d) => [d.path, !!d.pinned])).toEqual([
+      ['note:n-1', true],
+      ['a.cs', false],
+    ]);
+    const note = { path: 'note:n-2', preview: false, dirty: false };
+    const merged = withNotes(restored, [note]);
+    expect(merged.groups[0].paths).toEqual(['note:n-1', 'a.cs', 'note:n-2']);
+    expect(merged.docs.map((d) => d.path)).toContain('note:n-2');
+    expect(withNotes(merged, [note])).toBe(merged);
+    const alone = withNotes(EMPTY_EDITORS, [note]);
+    expect(alone.active).toBe('note:n-2');
+    expect(alone.groups).toEqual([{ id: 'g1', paths: ['note:n-2'], active: 'note:n-2' }]);
+  });
+
   it('keeps the groups, the active files, the pinned tabs and the view states', () => {
     let s = openDoc(EMPTY_EDITORS, 'a.cs', { pin: true });
     s = openDoc(s, 'b.cs', { pin: true });
@@ -41,6 +68,24 @@ describe('open editors restored', () => {
       { path: 'c.md', preview: false, dirty: false },
     ]);
     expect(snapshot(EMPTY_EDITORS, {})).toBeNull();
+  });
+
+  it('keeps the grid: a lane split the other way, with its share', () => {
+    let s = openDoc(EMPTY_EDITORS, 'a.cs', { pin: true });
+    s = splitGroup(splitGroup(s, 'g1', 'row'), 'g2', 'column');
+    s = { ...s, weights: { ...s.weights, l1: 2 } };
+    const saved = snapshot(s, {}, 1)!;
+    expect(saved).toMatchObject({ lanes: [null, 'l1', 'l1'], laneWeights: { l1: 2 } });
+    const restored = restoredState(JSON.parse(JSON.stringify(saved)));
+    expect(restored.groups.map((g) => g.lane)).toEqual([undefined, 'l1', 'l1']);
+    expect(restored.weights).toEqual({ g1: 0.5, g2: 0.5, g3: 0.5, l1: 2 });
+    // A lane left with one group (the other one held nothing restorable) is undone.
+    const one = restoredState({
+      ...saved,
+      groups: [...saved.groups.slice(0, 2), { paths: ['decompiled:x.cs'], active: null }],
+    });
+    expect(one.groups.map((g) => g.lane)).toEqual([undefined, undefined]);
+    expect(one.weights).toEqual({ g1: 0.5, g2: 2 });
   });
 
   it('repairs a saved session edited by hand', () => {

@@ -2,7 +2,21 @@
 // stacked with resizable splitters, each with the tab strip of its documents and its own Monaco
 // editor (through the facade of src/editor/, ADR 0001; one model per document, shared by the
 // groups). Loaded with `React.lazy` by WorkspaceCenter: Monaco is never on the start-up path.
-import { BookOpen, Circle, Code2, Columns2, FileText, Pin, TableProperties, X } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  BookOpen,
+  Circle,
+  Code2,
+  Columns2,
+  FileText,
+  Pin,
+  SquareSplitHorizontal,
+  TableProperties,
+  X,
+} from 'lucide-react';
 import {
   Fragment,
   lazy,
@@ -16,6 +30,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type MutableRefObject,
+  type ReactNode,
 } from 'react';
 import {
   applyTheme,
@@ -30,6 +45,7 @@ import {
   type DocumentInfo,
   type EditorView,
   type ViewOptions,
+  useNoteLanguages,
 } from '../../editor';
 import { useAnimations, useThemeKind, useThemePalette } from '../../hooks/useTheme';
 import { describeError, t as translate, useT } from '../../i18n';
@@ -46,11 +62,15 @@ import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
 import { efDocumentTitle, isEfDocument } from '../../lib/ef/documents';
 import { isWf3Document, wf3DocumentTitle } from '../../lib/wf3/documents';
+import { isNote, noteExtension, noteId } from '../../lib/notes/documents';
+import { noteTitle, useNotes } from '../../store/notes';
 import { isHighContrast } from '../../lib/themes';
 import { beginDrag, useDropSurface, useDropTarget, type DragData } from '../../store/drag';
 import {
   getTextFormatPort,
   siblingGroup,
+  directionTarget,
+  type MoveDirection,
   useEditors,
   useTextFormat,
   type EditorDoc,
@@ -82,6 +102,19 @@ import '../../styles/editorGroups.css';
 import { DecompiledBanner } from './DecompiledBanner';
 import { DiskChangeNotice } from './DiskChangeNotice';
 import { LanguageDialog } from './LanguageDialog';
+import { noteCommands, noteMenuItems, saveNoteAs } from './noteActions';
+import { NoteTools } from './NoteTools';
+import { CompareDocument } from './CompareDocument';
+import { shortcutText } from '../../lib/shortcuts';
+import {
+  compareCommands,
+  compareMenuItems,
+  compareTabItems,
+  compareTitle,
+  compareViewKey,
+  compareViews,
+} from './compareActions';
+import { isCompare, parseCompare } from '../../lib/compare/documents';
 import { Splitter } from '../Splitter';
 import { Segmented } from '../ui';
 
@@ -117,12 +150,26 @@ type Views = MutableRefObject<Map<string, EditorView>>;
 export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   const tabId = tab.id;
   const root = tab.workspace?.root ?? '';
-  // React tip: narrow selectors: typing in a document changes none of these.
-  const groupIds = useEditors((s) => (s.tabs[tabId]?.groups ?? []).map((g) => g.id).join(' '));
+  // React tip: narrow selectors: typing in a document changes none of these. The layout is a
+  // string (`g1 g2@l1 g3@l1`): a new string only when a group or a lane comes or goes.
+  const layout = useEditors((s) =>
+    (s.tabs[tabId]?.groups ?? []).map((g) => (g.lane ? `${g.id}@${g.lane}` : g.id)).join(' '),
+  );
   const split = useEditors((s) => s.tabs[tabId]?.split ?? 'row');
   const weights = useEditors((s) => s.tabs[tabId]?.weights);
   const views: Views = useRef(new Map());
-  const ids = useMemo(() => groupIds.split(' ').filter(Boolean), [groupIds]);
+  // The lanes, each with its groups (see store/editors.ts).
+  const lanes = useMemo(() => {
+    const result: { key: string; ids: string[] }[] = [];
+    for (const item of layout.split(' ').filter(Boolean)) {
+      const [id, lane = id] = item.split('@');
+      const last = result[result.length - 1];
+      if (last?.key === lane) last.ids.push(id);
+      else result.push({ key: lane, ids: [id] });
+    }
+    return result;
+  }, [layout]);
+  const ids = useMemo(() => lanes.flatMap((l) => l.ids), [lanes]);
 
   // Theme: rebuilt from the CSS variables whenever the palette or the accent changes. Declared
   // first, so that the editors are created with it.
@@ -177,7 +224,76 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
 
   useEditorCommands(tabId, root, views);
 
-  // Sizes of the groups (px), for the splitters, measured when the area or a group resizes.
+  const group = (id: string) => (
+    <EditorGroupView
+      tab={tab}
+      groupId={id}
+      index={ids.indexOf(id)}
+      count={ids.length}
+      options={options}
+      views={views}
+    />
+  );
+  const across = split === 'row' ? 'column' : 'row';
+  return (
+    <GridLine
+      tabId={tabId}
+      direction={split}
+      weights={weights}
+      count={ids.length}
+      cells={lanes.map((lane) => ({
+        key: lane.key,
+        // A lane of several groups: a line of its own, the other way.
+        content:
+          lane.ids.length === 1 ? (
+            group(lane.ids[0])
+          ) : (
+            <GridLine
+              tabId={tabId}
+              direction={across}
+              weights={weights}
+              count={ids.length}
+              cells={lane.ids.map((id) => ({ key: id, group: id, content: group(id) }))}
+            />
+          ),
+        group: lane.ids.length === 1 ? lane.ids[0] : undefined,
+      }))}
+    >
+      <LanguageDialog root={root} />
+    </GridLine>
+  );
+}
+
+interface GridCell {
+  /** Group or lane id (its weight). */
+  key: string;
+  /** Set for a cell holding a group (its slot is a drop and focus target). */
+  group?: string;
+  content: ReactNode;
+}
+
+/**
+ * A line of the grid of groups: cells side by side (`row`) or stacked, with splitters between
+ * them. The lanes of the area are one; a lane of several groups is one too, inside its cell.
+ */
+function GridLine({
+  tabId,
+  direction,
+  cells,
+  weights,
+  count,
+  children,
+}: {
+  tabId: string;
+  direction: SplitDirection;
+  cells: readonly GridCell[];
+  weights: Readonly<Record<string, number>> | undefined;
+  /** Groups of the area (the splitters' names). */
+  count: number;
+  children?: ReactNode;
+}) {
+  const keys = cells.map((c) => c.key).join(' ');
+  // Sizes of the cells (px), for the splitters, measured when the line or a cell resizes.
   const container = useRef<HTMLDivElement>(null);
   const [sizes, setSizes] = useState<Record<string, number>>({});
   useLayoutEffect(() => {
@@ -185,9 +301,9 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     if (!element) return;
     const measure = () => {
       const next: Record<string, number> = {};
-      for (const slot of element.querySelectorAll<HTMLElement>(':scope > [data-group]'))
-        next[slot.dataset.group!] = Math.round(
-          split === 'row' ? slot.offsetWidth : slot.offsetHeight,
+      for (const slot of element.querySelectorAll<HTMLElement>(':scope > [data-cell]'))
+        next[slot.dataset.cell!] = Math.round(
+          direction === 'row' ? slot.offsetWidth : slot.offsetHeight,
         );
       setSizes((previous) =>
         Object.keys(next).length === Object.keys(previous).length &&
@@ -199,9 +315,9 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const slot of element.querySelectorAll(':scope > [data-group]')) observer.observe(slot);
+    for (const slot of element.querySelectorAll(':scope > [data-cell]')) observer.observe(slot);
     return () => observer.disconnect();
-  }, [groupIds, split, weights]);
+  }, [keys, direction, weights]);
 
   const resize = (before: string, after: string, size: number) => {
     const total = (sizes[before] ?? 0) + (sizes[after] ?? 0);
@@ -214,42 +330,36 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   };
 
   return (
-    <div ref={container} className={`editor-grid ${split}`}>
-      {ids.map((id, index) => {
-        const previous = ids[index - 1];
-        const total = previous ? (sizes[previous] ?? 0) + (sizes[id] ?? 0) : 0;
+    <div ref={container} className={`editor-grid ${direction}`}>
+      {cells.map((cell, index) => {
+        const previous = cells[index - 1]?.key;
+        const total = previous ? (sizes[previous] ?? 0) + (sizes[cell.key] ?? 0) : 0;
         return (
-          <Fragment key={id}>
+          <Fragment key={cell.key}>
             {previous && (
               <Splitter
                 size={sizes[previous] ?? 0}
                 min={MIN_GROUP}
                 max={Math.max(MIN_GROUP, total - MIN_GROUP)}
                 edge="end"
-                orientation={split === 'row' ? 'vertical' : 'horizontal'}
-                label={translate('groups.label', { index, count: ids.length })}
-                onResize={(size) => resize(previous, id, size)}
-                onReset={() => resize(previous, id, total / 2)}
+                orientation={direction === 'row' ? 'vertical' : 'horizontal'}
+                label={translate('groups.label', { index, count })}
+                onResize={(size) => resize(previous, cell.key, size)}
+                onReset={() => resize(previous, cell.key, total / 2)}
               />
             )}
             <div
               className="editor-group-slot"
-              data-group={id}
-              style={{ flex: `${weights?.[id] ?? 1} 1 0` }}
+              data-cell={cell.key}
+              data-group={cell.group}
+              style={{ flex: `${weights?.[cell.key] ?? 1} 1 0` }}
             >
-              <EditorGroupView
-                tab={tab}
-                groupId={id}
-                index={index}
-                count={ids.length}
-                options={options}
-                views={views}
-              />
+              {cell.content}
             </div>
           </Fragment>
         );
       })}
-      <LanguageDialog root={root} />
+      {children}
     </div>
   );
 }
@@ -287,6 +397,10 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
     const hasActive = () => isActiveTab() && current().active !== null;
     const several = () => isActiveTab() && current().groups.length > 1;
     return registerCommands(
+      // Notes: Format, Minify, Save as, Delete on the active note (NoteTools.tsx).
+      ...noteCommands(tabId, root, () => (isActiveTab() ? current().active : null), view),
+      // Comparisons: of the active file, of the two visible editors; their navigation.
+      ...compareCommands(tabId, root, isActiveTab),
       {
         // Local history of the shown file (store/localHistory.ts).
         id: 'editor.localHistory',
@@ -448,6 +562,10 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
         run: () => {
           const path = current().active;
           if (!path) return;
+          // A note is written by itself: saving it is choosing where (a file).
+          if (isNote(path)) return saveNoteAs(tabId, root, path);
+          // A comparison: its sides with unsaved edits (open documents edited here).
+          if (isCompare(path)) return saveCompared(tabId, root, path);
           // A .resx or .settings shown in its table: the table's session saves (issue #62).
           const kind = resourceKind(path);
           if (
@@ -515,6 +633,19 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
         enabled: hasActive,
         run: () => moveActive(tabId, -1),
       },
+      ...MOVE_DIRECTIONS.map(({ direction, command }) => ({
+        id: `editor.move${direction[0].toUpperCase()}${direction.slice(1)}`,
+        label: (tr: typeof translate) => tr(command),
+        group: groupsGroup,
+        enabled: () => {
+          const { active, activeGroup } = current();
+          return hasActive() && !!active && !!directionTarget(current(), activeGroup, direction);
+        },
+        run: () => {
+          const { active, activeGroup } = current();
+          if (active) moveTabTo(tabId, activeGroup, active, direction);
+        },
+      })),
       {
         id: 'editor.focusNextGroup',
         label: (tr) => tr('groups.focusNext'),
@@ -621,6 +752,36 @@ function moveTab(tabId: string, from: string, path: string, step: 1 | -1) {
   useEditors.getState().focusGroup(tabId, useEditors.getState().of(tabId).activeGroup, true);
 }
 
+/** The directions of "Move", with their icon and texts (menu entry, command). */
+const MOVE_DIRECTIONS = [
+  {
+    direction: 'left',
+    Icon: ArrowLeft,
+    label: 'groups.move.left',
+    command: 'groups.move.leftCommand',
+  },
+  {
+    direction: 'right',
+    Icon: ArrowRight,
+    label: 'groups.move.right',
+    command: 'groups.move.rightCommand',
+  },
+  { direction: 'up', Icon: ArrowUp, label: 'groups.move.up', command: 'groups.move.upCommand' },
+  {
+    direction: 'down',
+    Icon: ArrowDown,
+    label: 'groups.move.down',
+    command: 'groups.move.downCommand',
+  },
+] as const;
+
+/** Moves a tab to the group on one side (a new one there), which gets the focus. */
+function moveTabTo(tabId: string, from: string, path: string, direction: MoveDirection) {
+  const state = useEditors.getState();
+  state.moveInDirection(tabId, path, from, direction);
+  state.focusGroup(tabId, useEditors.getState().of(tabId).activeGroup, true);
+}
+
 function moveActive(tabId: string, step: 1 | -1) {
   const { active, activeGroup } = useEditors.getState().of(tabId);
   if (active) moveTab(tabId, activeGroup, active, step);
@@ -707,11 +868,13 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
   const resourceViewer = !!resource && modeOf(resource, resourceMode) === 'view';
   const efDocument = !!active && isEfDocument(active);
   const wf3Document = !!active && isWf3Document(active);
-  const viewer = logViewer || resourceViewer || efDocument || wf3Document;
+  const compareDocument = !!active && isCompare(active);
+  const viewer = logViewer || resourceViewer || efDocument || wf3Document || compareDocument;
 
   // Active document: loaded on demand, then shown.
   useEffect(() => {
-    if (!active || !root || viewer) return;
+    // A note needs no workspace (the start page's tab shows notes too).
+    if (!active || (!root && !isNote(active)) || viewer) return;
     let current = true;
     loadDocument(tabId, root, active).then(
       (info) => {
@@ -739,7 +902,8 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
   useEffect(() => {
     if (!focusRequest || useEditors.getState().of(tabId).activeGroup !== groupId) return;
     const shown = active && loaded[active];
-    if (shown && 'info' in shown) view.current?.focus();
+    if (active && isCompare(active)) compareViews.get(compareViewKey(tabId, groupId))?.view.focus();
+    else if (shown && 'info' in shown) view.current?.focus();
     else focusWanted.current = true;
     // Only on a new request, not when the load state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -767,16 +931,13 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
     over: (x, y, data) => {
       const rect = body.current?.getBoundingClientRect();
       if (!rect || data.kind !== 'editor') return null;
-      const split = useEditors.getState().of(tabId).split;
       const fx = (x - rect.left) / rect.width;
       const fy = (y - rect.top) / rect.height;
-      // Sides along the direction of the groups (both directions while there is one group).
-      const rows = count === 1 || split === 'row';
-      const columns = count === 1 || split === 'column';
-      if (rows && fx < 0.25) return 'left';
-      if (rows && fx > 0.75) return 'right';
-      if (columns && fy < 0.25) return 'top';
-      if (columns && fy > 0.75) return 'bottom';
+      // Any side: along the lanes a new lane, across them a new group in this one's lane.
+      if (fx < 0.25) return 'left';
+      if (fx > 0.75) return 'right';
+      if (fy < 0.25) return 'top';
+      if (fy > 0.75) return 'bottom';
       return data.group === groupId ? null : 'center';
     },
     drop: (data, target) => {
@@ -827,6 +988,9 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
           groupIndex={index}
           groupCount={count}
         />
+        {active && isNote(active) && (
+          <NoteTools tabId={tabId} root={root} path={active} view={view} />
+        )}
         {previewable && (
           <div className="editor-tools">
             <MarkdownModes
@@ -859,6 +1023,24 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
               value={logViewer ? 'viewer' : 'text'}
               onChange={(m) => useLogView.getState().setFileMode(logKey, m)}
             />
+          </div>
+        )}
+        {active && (
+          <div className="editor-tools editor-split">
+            <button
+              type="button"
+              className="icon-btn small"
+              aria-label={t('groups.splitRight')}
+              data-tip={[t('groups.splitRight'), shortcutText('splitEditor', t)]
+                .filter(Boolean)
+                .join(' · ')}
+              onClick={() => {
+                useEditors.getState().activateIn(tabId, groupId, active);
+                splitActive(tabId, 'row');
+              }}
+            >
+              <SquareSplitHorizontal size={14} />
+            </button>
           </div>
         )}
       </div>
@@ -895,6 +1077,20 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
             <Suspense fallback={null}>
               <EfDocument key={active} tabId={tabId} path={active!} />
             </Suspense>
+          </div>
+        )}
+        {compareDocument && (
+          <div className="editor-log-view">
+            <CompareDocument
+              key={active}
+              tabId={tabId}
+              root={root}
+              groupId={groupId}
+              path={active!}
+              fontFamily={options.fontFamily}
+              fontSize={options.fontSize}
+              animations={options.animations}
+            />
           </div>
         )}
         {wf3Document && (
@@ -1072,6 +1268,8 @@ function EditorTabs({
   const light = useThemeKind() === 'light';
   const strip = useRef<HTMLDivElement>(null);
   const meta = useMemo(() => new Map(docs.map((d) => [d.path, d])), [docs]);
+  // Notes: the icon of their language (detected while typing).
+  const noteLanguages = useNoteLanguages((s) => s.ids);
 
   // Same file name twice (two `Program.cs`): the parent folder tells them apart, as VS Code.
   const hints = useMemo(() => {
@@ -1136,9 +1334,13 @@ function EditorTabs({
               fileIconName(
                 isEfDocument(path)
                   ? 'model.sql'
-                  : isWf3Document(path)
-                    ? 'workflow.xoml'
-                    : fileName(path),
+                  : isCompare(path)
+                    ? compareIconName(path)
+                    : isWf3Document(path)
+                      ? 'workflow.xoml'
+                      : isNote(path)
+                        ? `note.${noteExtension(noteLanguages[`${tabId}\n${path}`] ?? '')}`
+                        : fileName(path),
                 false,
               ),
               light,
@@ -1160,6 +1362,31 @@ function EditorTabs({
 }
 
 /** Context menu of a document tab. */
+/** Icon of a comparison's tab: the icon of the files compared (the right one, else the left). */
+function compareIconName(path: string): string {
+  const sides = parseCompare(path);
+  const file = [sides?.right, sides?.left].find((p) => p && !p.includes(':'));
+  return file ? fileName(file) : 'compare.txt';
+}
+
+/** Tooltip of a comparison's tab: both paths. */
+function compareTip(path: string): string {
+  const sides = parseCompare(path);
+  return sides ? translate('compare.tabTip', { left: sides.left, right: sides.right }) : path;
+}
+
+/** Saves the sides of a comparison that have unsaved edits (edited in the comparison). */
+async function saveCompared(tabId: string, root: string, path: string) {
+  const sides = parseCompare(path);
+  if (!sides) return;
+  const docs = useEditors.getState().of(tabId).docs;
+  for (const side of [sides.left, sides.right])
+    if (docs.find((d) => d.path === side)?.dirty)
+      await saveDocument(tabId, root, side).catch((error: unknown) => {
+        notify.error(translate('editor.saveFailed', { name: fileName(side) }), error);
+      });
+}
+
 function tabMenu(
   tabId: string,
   root: string,
@@ -1207,25 +1434,53 @@ function tabMenu(
     '-',
     { label: translate('groups.splitRight'), shortcut: 'splitEditor', onClick: split('row') },
     { label: translate('groups.splitDown'), onClick: split('column') },
+    // Move: to the group on one side (a new one there), or the next / previous group.
     {
-      label: translate('groups.moveToNext'),
-      shortcut: 'moveEditorToNextGroup',
-      disabled: groupIndex === groupCount - 1 && paths.length === 1,
-      onClick: () => moveTab(tabId, groupId, path, 1),
-    },
-    {
-      label: translate('groups.moveToPrevious'),
-      shortcut: 'moveEditorToPreviousGroup',
-      disabled: groupIndex === 0 && paths.length === 1,
-      onClick: () => moveTab(tabId, groupId, path, -1),
+      label: translate('groups.move.menu'),
+      children: [
+        ...MOVE_DIRECTIONS.map(({ direction, Icon, label }) => ({
+          label: translate(label),
+          icon: <Icon size={14} />,
+          disabled: !directionTarget(state, groupId, direction),
+          onClick: () => moveTabTo(tabId, groupId, path, direction),
+        })),
+        '-',
+        {
+          label: translate('groups.move.next'),
+          shortcut: 'moveEditorToNextGroup',
+          disabled: groupIndex === groupCount - 1 && paths.length === 1,
+          onClick: () => moveTab(tabId, groupId, path, 1),
+        },
+        {
+          label: translate('groups.move.previous'),
+          shortcut: 'moveEditorToPreviousGroup',
+          disabled: groupIndex === 0 && paths.length === 1,
+          onClick: () => moveTab(tabId, groupId, path, -1),
+        },
+      ],
     },
     '-',
-    {
-      label: translate('editor.history.menu'),
-      onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
-    },
-    { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
-    { label: translate('editor.copyRelativePath'), onClick: () => copy(relativePath(path)) },
+    // Compare with another document, or a comparison's own items (swap, open both).
+    ...(isCompare(path)
+      ? compareTabItems(tabId, groupId, path)
+      : compareMenuItems(tabId, root, path)),
+    '-',
+    // A note has no file: its own items (Save as, language, delete).
+    ...(isCompare(path)
+      ? []
+      : isNote(path)
+        ? noteMenuItems(tabId, root, path)
+        : [
+            {
+              label: translate('editor.history.menu'),
+              onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
+            },
+            { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
+            {
+              label: translate('editor.copyRelativePath'),
+              onClick: () => copy(relativePath(path)),
+            },
+          ]),
   ];
 }
 
@@ -1253,11 +1508,17 @@ interface ItemProps {
 const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
   const { tabId, root, groupId, path, active, preview, dirty, pinned } = props;
   const t = useT();
+  // A note's number ("Note 3"); `undefined` for the other documents.
+  const note = useNotes((s) => (isNote(path) ? s.meta[noteId(path) ?? ''] : undefined));
   const name = isEfDocument(path)
     ? efDocumentTitle(path)
-    : isWf3Document(path)
-      ? wf3DocumentTitle(path)
-      : fileName(path);
+    : isCompare(path)
+      ? compareTitle(path)
+      : isWf3Document(path)
+        ? wf3DocumentTitle(path)
+        : isNote(path)
+          ? noteTitle(note)
+          : fileName(path);
   const close = () => void closeGroupDocuments(tabId, groupId, [path]);
   const menu = () => tabMenu(tabId, root, groupId, path, props.groupIndex, props.groupCount);
 
@@ -1304,9 +1565,13 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       title={
         isEfDocument(path)
           ? efDocumentTitle(path)
-          : isWf3Document(path)
-            ? wf3DocumentTitle(path)
-            : displayPath(path)
+          : isCompare(path)
+            ? compareTip(path)
+            : isWf3Document(path)
+              ? wf3DocumentTitle(path)
+              : isNote(path)
+                ? t('notes.tabTip', { title: name })
+                : displayPath(path)
       }
       // The name, and its state for screen readers (the dot and the italics are visual only).
       aria-label={label}

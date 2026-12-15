@@ -42,10 +42,18 @@ export interface EditorGroup {
   id: string;
   paths: readonly string[];
   active: string | null;
+  /**
+   * Lane shared with the groups next to it, laid out across `split` (a group below another one
+   * while the lanes are side by side). Missing: the group is a lane of its own.
+   */
+  lane?: string;
 }
 
 /** Groups side by side (`row`) or stacked (`column`). */
 export type SplitDirection = 'row' | 'column';
+
+/** Where "move the tab" sends it: the group on that side, or a new one. */
+export type MoveDirection = 'left' | 'right' | 'up' | 'down';
 
 export interface EditorTabState {
   /** Every open document once, in the order of the groups. */
@@ -55,8 +63,12 @@ export interface EditorTabState {
   /** At least one. */
   groups: readonly EditorGroup[];
   activeGroup: string;
+  /** Direction of the lanes (a lane of several groups stacks them the other way). */
   split: SplitDirection;
-  /** Share of each group (flex weights, by group id; 1 when missing). */
+  /**
+   * Flex weights (1 when missing): by group id the share of a group in its lane (in the area for
+   * a group without a lane), by lane id the share of a lane in the area.
+   */
   weights: Readonly<Record<string, number>>;
   /**
    * Incremented when a document is opened with the focus (double click, Enter): the active
@@ -137,6 +149,8 @@ interface EditorsState {
   move(tabId: string, path: string, index: number, group?: string): void;
   /** Moves a tab to another group, or to a new group beside one (split). */
   moveToGroup(tabId: string, path: string, from: string, target: GroupTarget): void;
+  /** Moves a tab to the group on one side, or to a new group there. */
+  moveInDirection(tabId: string, path: string, from: string, direction: MoveDirection): void;
   /** Splits a group: a new group beside it shows its active document. */
   split(tabId: string, group: string, direction: SplitDirection): void;
   /** Every tab back in one group. */
@@ -205,11 +219,107 @@ function settle(
         seen.add(path);
         docs.push(meta.get(path) ?? { path, preview: false, dirty: false });
       }
-  const weights = Object.fromEntries(
-    Object.entries(patch.weights ?? state.weights).filter(([id]) => ids.has(id)),
-  );
-  const active = kept.find((g) => g.id === activeGroup)?.active ?? null;
-  return { ...state, ...patch, groups: kept, activeGroup, docs, active, weights };
+  const grid = normalizeGrid(kept, patch.split ?? state.split, patch.weights ?? state.weights);
+  const active = grid.groups.find((g) => g.id === activeGroup)?.active ?? null;
+  return { ...state, ...patch, ...grid, activeGroup, docs, active };
+}
+
+/** The lanes of the grid in order, each with its groups (in order too). */
+export function lanesOf(groups: readonly EditorGroup[]) {
+  const lanes = new Map<string, EditorGroup[]>();
+  for (const group of groups) {
+    const key = group.lane ?? group.id;
+    lanes.set(key, [...(lanes.get(key) ?? []), group]);
+  }
+  return [...lanes].map(([key, members]) => ({ key, groups: members }));
+}
+
+const across = (direction: SplitDirection): SplitDirection =>
+  direction === 'row' ? 'column' : 'row';
+
+/**
+ * The grid kept consistent (pure, tested): the groups of a lane next to each other, a lane of
+ * one group without a lane (its share moved to the group), a single lane of several groups
+ * turned into plain groups the other way, weights of groups and lanes that exist only.
+ */
+export function normalizeGrid(
+  groups: readonly EditorGroup[],
+  split: SplitDirection,
+  weights: Readonly<Record<string, number>>,
+): Pick<EditorTabState, 'groups' | 'split' | 'weights'> {
+  const lanes = lanesOf(groups);
+  const shares: Record<string, number> = { ...weights };
+  const flat: EditorGroup[] = [];
+  if (lanes.length === 1 && lanes[0].groups.length > 1) {
+    // One lane left: its groups are simply laid out the other way.
+    split = across(split);
+    for (const { lane: _lane, ...group } of lanes[0].groups) flat.push(group);
+  } else
+    for (const lane of lanes) {
+      if (lane.groups.length > 1 || !lane.groups[0].lane) {
+        flat.push(...lane.groups);
+        continue;
+      }
+      const { lane: key, ...group } = lane.groups[0];
+      if (key in shares) shares[group.id] = shares[key];
+      else delete shares[group.id];
+      flat.push(group);
+    }
+  const keys = new Set(flat.flatMap((g) => (g.lane ? [g.id, g.lane] : [g.id])));
+  return {
+    groups: flat,
+    split,
+    weights: Object.fromEntries(Object.entries(shares).filter(([key]) => keys.has(key))),
+  };
+}
+
+/** A free lane id. */
+const newLaneId = (groups: readonly EditorGroup[]) =>
+  `l${Math.max(0, ...groups.map((g) => Number(g.lane?.slice(1)) || 0)) + 1}`;
+
+/**
+ * The grid with `group` (a new one) beside the group `beside`, sharing its place: along `split`
+ * a lane of its own before or after the lane of `beside`, across it in the lane of `beside`.
+ */
+function insertBeside(
+  state: EditorTabState,
+  groups: readonly EditorGroup[],
+  group: EditorGroup,
+  besideId: string,
+  direction: SplitDirection,
+  before = false,
+) {
+  const result = [...groups];
+  const weights = { ...state.weights };
+  const beside = result.find((g) => g.id === besideId) ?? result[0];
+  const half = (key: string) => {
+    const share = (weights[key] ?? 1) / 2;
+    weights[key] = share;
+    return share;
+  };
+  if (result.length === 1 || direction === state.split) {
+    // Along the lanes (or the first split, which sets their direction): a lane of its own.
+    const key = beside.lane ?? beside.id;
+    const members = result.filter((g) => (g.lane ?? g.id) === key);
+    const at = result.indexOf(members[before ? 0 : members.length - 1]) + (before ? 0 : 1);
+    result.splice(at, 0, group);
+    weights[group.id] = half(key);
+    return { groups: result, weights, split: direction };
+  }
+  // Across: in the lane of `beside` (a new lane when it had none).
+  let lane = beside.lane;
+  if (!lane) {
+    lane = newLaneId(result);
+    weights[lane] = weights[beside.id] ?? 1;
+    weights[beside.id] = 1;
+    result[result.indexOf(beside)] = { ...beside, lane };
+  }
+  result.splice(result.findIndex((g) => g.id === beside.id) + (before ? 0 : 1), 0, {
+    ...group,
+    lane,
+  });
+  weights[group.id] = half(beside.id);
+  return { groups: result, weights, split: state.split };
 }
 
 /** `paths` with `path` inserted at `index`, kept on its side of the pinned tabs. */
@@ -321,7 +431,7 @@ export function moveToGroup(
   let groups = [...state.groups];
   let targetId: string;
   let split = state.split;
-  const weights = { ...state.weights };
+  let weights = state.weights;
   if ('group' in target) {
     targetId = target.group;
     if (targetId === source.id) {
@@ -336,12 +446,15 @@ export function moveToGroup(
   } else {
     // A new group beside `beside`, sharing its place.
     targetId = newGroupId(groups);
-    const at = groups.findIndex((g) => g.id === target.beside);
-    groups.splice(at + (target.before ? 0 : 1), 0, { id: targetId, paths: [], active: null });
-    const share = (weights[target.beside] ?? 1) / 2;
-    weights[target.beside] = share;
-    weights[targetId] = share;
-    split = target.direction;
+    const grid = insertBeside(
+      state,
+      groups,
+      { id: targetId, paths: [], active: null },
+      target.beside,
+      target.direction,
+      target.before,
+    );
+    ({ groups, weights, split } = grid);
   }
   const leaving = source.id !== targetId;
   groups = groups.map((g) => {
@@ -374,17 +487,61 @@ export function splitGroup(
   const source = groupOf(state, groupId);
   if (!source.active) return state;
   const id = newGroupId(state.groups);
-  const groups = [...state.groups];
-  groups.splice(groups.indexOf(source) + 1, 0, {
-    id,
-    paths: [source.active],
-    active: source.active,
-  });
-  const share = (state.weights[source.id] ?? 1) / 2;
-  return settle(state, groups, id, metaOf(state), {
-    split: direction,
-    weights: { ...state.weights, [source.id]: share, [id]: share },
-  });
+  const { groups, weights, split } = insertBeside(
+    state,
+    state.groups,
+    { id, paths: [source.active], active: source.active },
+    source.id,
+    direction,
+  );
+  return settle(state, groups, id, metaOf(state), { split, weights });
+}
+
+/**
+ * Where "move to the left / right / up / down" sends a tab of `from` (pure, tested): the group
+ * on that side (the one at the same place in a lane of several), else a new group there;
+ * `null` when that would change nothing (a tab alone in its group, with no group on that side).
+ */
+export function directionTarget(
+  state: EditorTabState,
+  from: string,
+  direction: MoveDirection,
+): GroupTarget | null {
+  const source = groupOf(state, from);
+  const axis: SplitDirection = direction === 'left' || direction === 'right' ? 'row' : 'column';
+  const step = direction === 'left' || direction === 'up' ? -1 : 1;
+  const lanes = lanesOf(state.groups);
+  const laneIndex = lanes.findIndex((l) => l.groups.includes(source));
+  const lane = lanes[laneIndex];
+  const place = lane.groups.indexOf(source);
+  const several = state.groups.length > 1;
+  const neighbour =
+    several && axis === state.split
+      ? lanes[laneIndex + step]?.groups
+      : several && lane.groups.length > 1
+        ? [lane.groups[place + step]].filter(Boolean)
+        : undefined;
+  if (neighbour?.length) {
+    // Into a lane of several: the group at the same place (top to top, bottom to bottom).
+    const sameRow = axis === state.split ? Math.min(place, neighbour.length - 1) : 0;
+    return { group: neighbour[sameRow].id };
+  }
+  // A new group there; for a tab alone in its group, only when it leaves its lane (a lane of
+  // several along the lanes): anything else would put the same layout back.
+  const alone = source.paths.length === 1;
+  if (alone && !(several && axis === state.split && lane.groups.length > 1)) return null;
+  return { beside: source.id, direction: axis, before: step < 0 };
+}
+
+/** Moves a tab to the group on one side, or to a new group there (pure, tested). */
+export function moveInDirection(
+  state: EditorTabState,
+  path: string,
+  from: string,
+  direction: MoveDirection,
+): EditorTabState {
+  const target = directionTarget(state, from, direction);
+  return target ? moveToGroup(state, path, from, target) : state;
 }
 
 /** Pins or unpins a document in every group showing it (pure, tested). */
@@ -506,6 +663,8 @@ export const useEditors = create<EditorsState>()((set, get) => {
       ),
     moveToGroup: (tabId, path, from, target) =>
       update(tabId, (s) => moveToGroup(s, path, from, target)),
+    moveInDirection: (tabId, path, from, direction) =>
+      update(tabId, (s) => moveInDirection(s, path, from, direction)),
     split: (tabId, group, direction) => update(tabId, (s) => splitGroup(s, group, direction)),
     joinGroups: (tabId) => update(tabId, (s) => (s.groups.length > 1 ? joinGroups(s) : s)),
     setWeights: (tabId, weights) =>

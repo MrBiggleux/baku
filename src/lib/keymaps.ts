@@ -56,6 +56,7 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   save: 'global',
   closeTab: 'global',
   newWorkspaceTab: 'global',
+  newNote: 'global',
   closeWorkspaceTab: 'global',
   nextWorkspaceTab: 'global',
   previousWorkspaceTab: 'global',
@@ -106,6 +107,8 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   moveEditorToNextGroup: 'global',
   moveEditorToPreviousGroup: 'global',
   pinTab: 'global',
+  nextChange: 'global',
+  previousChange: 'global',
 };
 
 /**

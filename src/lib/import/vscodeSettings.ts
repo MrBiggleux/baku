@@ -66,6 +66,8 @@ export const VSCODE_COMMANDS: Record<string, ShortcutId> = {
   'workbench.action.moveEditorToNextGroup': 'moveEditorToNextGroup',
   'workbench.action.moveEditorToPreviousGroup': 'moveEditorToPreviousGroup',
   'workbench.action.pinEditor': 'pinTab',
+  'workbench.action.compareEditor.nextChange': 'nextChange',
+  'workbench.action.compareEditor.previousChange': 'previousChange',
   'workbench.action.newWindow': 'newWorkspaceTab',
   'workbench.action.closeWindow': 'closeWorkspaceTab',
   'workbench.action.terminal.copySelection': 'terminalCopy',

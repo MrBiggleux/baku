@@ -276,6 +276,18 @@
     grid-template-columns: 1fr;
   }
 }
+.start-column {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.ws-home-notes {
+  width: min(100%, 420px);
+  margin-top: 32px;
+}
+.ws-home .ws-home-notes h2 {
+  font-size: 12px;
+}
 .start-section h2 {
   margin: 0 0 10px;
   font-size: 12px;

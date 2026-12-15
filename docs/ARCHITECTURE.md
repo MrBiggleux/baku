@@ -525,9 +525,21 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
 
 ![Two editor groups, a tab dragged to the second one](screenshots/split-editor-dark.png)
 
+![The grid of groups: two columns, the right one cut in two, and the tab menu's Move submenu](screenshots/move-editor-dark.png)
+
 - **Groups** (`src/store/editors.ts`, pure operations tested in `editors.test.ts`): each main tab
   has `groups` (their tab paths, pinned first, and the active one), `activeGroup`, `split` (`row`:
-  side by side, `column`: stacked; one direction for all the groups) and `weights` (flex shares).
+  side by side, `column`: stacked) and `weights` (flex shares). The groups form a two-level grid:
+  `split` lays out the lanes, and the groups sharing a `lane` id stack the other way inside theirs
+  (a group without one is a lane of its own, so a single direction, and older sessions, are the
+  plain case). `weights` holds a group's share in its lane (in the area for a plain group) and a
+  lane's share in the area. `normalizeGrid` (called by every operation) keeps a lane's groups
+  together, turns a lane of one group back into a plain group with the lane's share, and a single
+  lane of several groups into plain groups the other way. A split or a move along `split` makes a
+  new lane, across it a new group in the lane; `directionTarget` / `moveInDirection` (tab menu
+  "Move" › left, right, up, down, and palette commands) go to the group on that side (the one at
+  the same place in a lane of several), else to a new group there, and do nothing when that would
+  only put the same layout back.
   `docs` keeps every open document once with its flags (preview, dirty, pinned) and `active` is the
   active group's document, so that the features reading "the open files" and "the current file"
   did not change. `openDoc` opens in the active group, or activates the group that already shows
@@ -536,18 +548,20 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
   closes), `setPinned`, `joinGroups`. `closeGroupDocuments` (`lib/editorActions.ts`) asks only
   for the modified documents no other group shows.
 - **Views** (`EditorArea.tsx`): one `EditorGroupView` per group with its tab strip and its own
-  Monaco view (`createView`), resizable `Splitter`s between them (sizes measured by a
+  Monaco view (`createView`), laid out by `GridLine` (the lanes, and inside a lane of several its
+  groups the other way), resizable `Splitter`s between the cells (sizes measured by a
   `ResizeObserver`), the commands of the tab acting on the active group's view. A document has one
   model shared by the groups; each view keeps its own view state per document (a `WeakMap`),
   `entry.viewState` being the last one of any view. The focused view publishes the status bar.
   Tabs move by the tab menu, the palette, shortcuts of the presets (`splitEditor`,
   `moveEditorToNextGroup` / `Previous`, `pinTab`; Rider leaves the moves and the pin unbound) and
   pointer drag (`DragData` kind `editor`): onto a strip at the marked index, onto the middle of an
-  editor into its group, onto an edge into a new group on that side.
+  editor into its group, onto any edge into a new group on that side (a new lane, or a group in the
+  lane).
 - **Pinned tabs**: kept first in their group, never replaced by a preview, left by "close
   others"; their close button is a pin that unpins.
 - **Restored editors** (`src/store/editorSession.ts`, `snapshot` / `restoredState` tested): the
-  groups, files, pinned tabs, active file and each file's Monaco view state (cursor, scroll,
+  groups (with their lanes and shares), files, pinned tabs, active file and each file's Monaco view state (cursor, scroll,
   folding, collected through `ViewStatePort`) are kept per workspace path in `localStorage`
   (`baku.editorSession`, 30 workspaces), saved 600 ms after a change or a cursor move and on
   `pagehide`. Once a tab's workspace is loaded and the window idle (`requestIdleCallback`), only
@@ -2715,6 +2729,59 @@ create vite`, `npm install`, an `.esproj` added to the solution).
 - **Plugin links outside the editor** (`src/plugins/textLinks.ts`): the `link` patterns of the
   enabled plugins applied to the Output (`<LogLines findLinks onLinkClick>` of the kit), the
   logs (`<SyntaxText links onLinkClick>`) and the preview, `verify` batched per pattern.
+
+## Comparison tab
+
+![A file compared with the clipboard, in a group beside the file](screenshots/compare-dark.png)
+
+- **Documents** (`src/lib/compare/documents.ts`, tested): `compare:<left>|<right>`, each side
+  URI-encoded, is a tab of the editor area like `wf3:` and `ef:` (the editor shows the comparison,
+  never a text model of its own), so it goes into a group beside other files. A side is a
+  location of the workspace, an absolute path outside it (read against its own folder:
+  `outsideFile`), a note, a document of an assembly, or `clipboard:<id>` (a copied text kept in
+  memory: such a comparison is not restored with the session, `restorableCompare`).
+- **View** (`src/editor/compare.ts`, the facade's only diff editor of a tab): a side open in the
+  tab is its live model (unsaved edits shown at once, editable there; the revert arrows copy a
+  change to the right side, `file.save` saves the edited sides); a side not open is a read-only
+  model read from the disk and read again on `onFilesChanged`. The facade (`index.ts`,
+  `setCompareSource`) tells it when a document is opened (its live model replaces the copy) and
+  just before one is closed (a copy of its text, then the disk's). `CompareDocument.tsx`: the bar
+  (sides, their state, the count, next / previous, side by side or inline, whitespace, folded
+  regions kept in `baku.compareView`, open both side by side). Diff colours: the palette's
+  `--ok` / `--error` (`theme.ts`), for every diff editor.
+- **Entry points** (`components/editor/compareActions.ts`): the tab menu's **Compare with**
+  (other open documents, the one selected for compare, the clipboard, a file of the project chosen
+  in search everywhere's pick mode `pickFile`, a file on the disk), the explorer's **Select for
+  compare** / **Compare with** (`devToolsMenu.tsx`), the editor's **Compare with clipboard** (a
+  selection stays in the toolbox's Compare tool), and the palette (`compare.*`: the two visible
+  editors, next / previous difference on Alt+F5 / Shift+Alt+F5, swap).
+- **Split button** at the end of each group's tab bar (editor groups, above).
+
+## Notes and "Open in Baku"
+
+- **Notes** (scratchpad, à la Notepad++): untitled texts kept by Baku, global (not per workspace),
+  in `<app data>/notes/<id>.txt` (`baku_core::notes`: list with a one-line preview, atomic UTF-8
+  writes, ids `[A-Za-z0-9_-]{1,64}`; commands `notes_*`; the demo engine keeps them in
+  `localStorage`). In the editor a note is the virtual document `note:<id>`
+  (`src/lib/notes/documents.ts`): never dirty, written 400 ms after the last change
+  (`src/editor/notes.ts`, flushed on `pagehide` and when hidden), no `.editorconfig` and no
+  language server. Its language is detected from the text (`src/lib/notes/detect.ts`: JSON, XML,
+  HTML, YAML, SQL, Markdown, C#) until one is chosen (the language overrides, keyed by the note's
+  path). Format and Minify for JSON and XML (`src/lib/notes/format.ts`, one undo step, the place
+  of a syntax error selected). Titles "Note N" in `localStorage` (`baku.notes`, store
+  `src/store/notes.ts`). A note closed empty is deleted; otherwise it stays in the Notes list (start
+  page, workspace home, palette `Notes: open …`). Open notes are restored with the editor session,
+  the start-page tab included (`START_PAGE_KEY` in `store/editorSession.ts`); pinning is the
+  tab pin. "Save as" writes a file: inside the workspace it replaces the note. The notes'
+  modules are a lazy chunk (`LAZY_VIEW_MODULES`): only `documents.ts` and the French texts are
+  at start-up.
+- **"Open in Baku"** in the file manager (`baku_core::shell_integration`, Settings › General):
+  Windows, three verbs under `HKCU\Software\Classes` (`*`, `Directory`, `Directory\Background`;
+  on Windows 11 under "Show more options"), removed by the NSIS uninstaller
+  (`src-tauri/windows/hooks.nsh`, not on an update; the MSI leaves them); Linux, a Dolphin service
+  menu, a Nautilus script and a Nemo action under `$XDG_DATA_HOME` (the AppImage's path when run
+  from one); macOS, not offered. The launch goes through the existing paths
+  (`store/launchPaths.ts`, single instance).
 
 ## Provenance
 
