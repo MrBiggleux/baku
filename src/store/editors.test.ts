@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   closeDocs,
   closeInGroup,
+  directionTarget,
   EMPTY_EDITORS,
   joinGroups,
+  moveInDirection,
   moveToGroup,
+  normalizeGrid,
   openDoc,
   setPinned,
   splitGroup,
@@ -116,5 +119,101 @@ describe('editor groups', () => {
     expect(groups(s)).toEqual(['c a b']);
     s = splitGroup(s, 'g2', 'row');
     expect(groups(joinGroups(s))).toEqual(['c a b']);
+  });
+});
+
+describe('grid of groups', () => {
+  /** Lanes as `a b | c` with the groups of a lane joined by `/`. */
+  const grid = (s: EditorTabState) => {
+    const lanes: string[][] = [];
+    let key: string | undefined;
+    for (const g of s.groups) {
+      const lane = g.lane ?? g.id;
+      if (lane !== key) lanes.push([]);
+      key = lane;
+      lanes[lanes.length - 1].push(g.paths.join(' '));
+    }
+    return `${s.split}: ${lanes.map((l) => l.join(' / ')).join(' | ')}`;
+  };
+
+  it('splits across the lanes without changing the other groups', () => {
+    let s = splitGroup(open(empty, 'a', 'b'), 'g1', 'row');
+    expect(grid(s)).toBe('row: a b | b');
+    // Down from the right group: the right lane is cut in two, the left one stays whole.
+    s = splitGroup(s, 'g2', 'column');
+    expect(grid(s)).toBe('row: a b | b / b');
+    expect(s.groups.map((g) => g.lane)).toEqual([undefined, 'l1', 'l1']);
+    expect(s.weights).toEqual({ g1: 0.5, l1: 0.5, g2: 0.5, g3: 0.5 });
+    // Along the lanes from a group of the lane: a new lane after it.
+    s = splitGroup(s, 'g2', 'row');
+    expect(grid(s)).toBe('row: a b | b / b | b');
+    // A lane left with one group is a plain group again, with the lane's share.
+    s = closeInGroup(closeInGroup(s, 'g3', ['b']), 'g4', ['b']);
+    expect(grid(s)).toBe('row: a b | b');
+    expect(s.groups[1].lane).toBeUndefined();
+    // The right lane was shared with the closed one: it keeps its half of it.
+    expect(s.weights).toEqual({ g1: 0.5, g2: 0.25 });
+  });
+
+  it('turns a single lane of several groups into plain groups the other way', () => {
+    let s = splitGroup(splitGroup(open(empty, 'a', 'b'), 'g1', 'row'), 'g2', 'column');
+    s = closeInGroup(s, 'g1', ['a', 'b']);
+    expect(grid(s)).toBe('column: b | b');
+    expect(s.groups.every((g) => !g.lane)).toBe(true);
+    expect(s.weights).toEqual({ g2: 0.5, g3: 0.5 });
+  });
+
+  it('keeps the groups of a lane together and the weights of existing keys', () => {
+    const result = normalizeGrid(
+      [
+        { id: 'g1', paths: ['a'], active: 'a', lane: 'l1' },
+        { id: 'g2', paths: ['b'], active: 'b' },
+        { id: 'g3', paths: ['c'], active: 'c', lane: 'l1' },
+      ],
+      'row',
+      { l1: 2, g1: 1, g3: 3, g9: 4, l7: 1 },
+    );
+    expect(result.groups.map((g) => g.id)).toEqual(['g1', 'g3', 'g2']);
+    expect(result.weights).toEqual({ l1: 2, g1: 1, g3: 3 });
+  });
+
+  it('moves a tab left, right, up and down', () => {
+    // a b c in one group: down makes a group below, up brings it back (the lower one closes).
+    let s = moveInDirection(open(empty, 'a', 'b', 'c'), 'c', 'g1', 'down');
+    expect(grid(s)).toBe('column: a b | c');
+    expect(grid(moveInDirection(s, 'c', 'g2', 'up'))).toBe('column: a b c');
+    // Right from the lower group: only that row is cut in two.
+    s = moveInDirection(open(s, 'd'), 'd', 'g2', 'right');
+    expect(grid(s)).toBe('column: a b | c / d');
+    expect(grid(moveInDirection(s, 'd', 'g3', 'left'))).toBe('column: a b | c d');
+    // The same the other way round.
+    s = moveInDirection(open(empty, 'a', 'b', 'c'), 'c', 'g1', 'right');
+    s = moveInDirection(open(s, 'd'), 'd', 'g2', 'down');
+    expect(grid(s)).toBe('row: a b | c / d');
+    s = moveInDirection(s, 'b', 'g1', 'down');
+    expect(grid(s)).toBe('row: a / b | c / d');
+    // Left from the lower right group: the lower left one (the same place in the lane).
+    expect(grid(moveInDirection(s, 'd', 'g3', 'left'))).toBe('row: a / b d | c');
+    expect(grid(moveInDirection(s, 'c', 'g2', 'left'))).toBe('row: a c / b | d');
+  });
+
+  it('does nothing when a move would give the same layout back', () => {
+    const one = open(empty, 'a');
+    expect(directionTarget(one, 'g1', 'left')).toBeNull();
+    expect(directionTarget(one, 'g1', 'down')).toBeNull();
+    let s = moveInDirection(open(empty, 'a', 'b'), 'b', 'g1', 'right');
+    expect(grid(s)).toBe('row: a | b');
+    expect(directionTarget(s, 'g2', 'right')).toBeNull();
+    expect(directionTarget(s, 'g2', 'down')).toBeNull();
+    expect(directionTarget(s, 'g2', 'left')).toEqual({ group: 'g1' });
+    // A tab alone in a group of a lane can still leave the lane.
+    s = moveInDirection(open(s, 'c'), 'c', 'g2', 'down');
+    expect(grid(s)).toBe('row: a | b / c');
+    expect(directionTarget(s, 'g3', 'right')).toEqual({
+      beside: 'g3',
+      direction: 'row',
+      before: false,
+    });
+    expect(grid(moveInDirection(s, 'c', 'g3', 'right'))).toBe('row: a | b | c');
   });
 });

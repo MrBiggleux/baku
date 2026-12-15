@@ -3,6 +3,10 @@
 // editor (through the facade of src/editor/, ADR 0001; one model per document, shared by the
 // groups). Loaded with `React.lazy` by WorkspaceCenter: Monaco is never on the start-up path.
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BookOpen,
   Circle,
   Code2,
@@ -26,6 +30,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type MutableRefObject,
+  type ReactNode,
 } from 'react';
 import {
   applyTheme,
@@ -64,6 +69,8 @@ import { beginDrag, useDropSurface, useDropTarget, type DragData } from '../../s
 import {
   getTextFormatPort,
   siblingGroup,
+  directionTarget,
+  type MoveDirection,
   useEditors,
   useTextFormat,
   type EditorDoc,
@@ -143,12 +150,26 @@ type Views = MutableRefObject<Map<string, EditorView>>;
 export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   const tabId = tab.id;
   const root = tab.workspace?.root ?? '';
-  // React tip: narrow selectors: typing in a document changes none of these.
-  const groupIds = useEditors((s) => (s.tabs[tabId]?.groups ?? []).map((g) => g.id).join(' '));
+  // React tip: narrow selectors: typing in a document changes none of these. The layout is a
+  // string (`g1 g2@l1 g3@l1`): a new string only when a group or a lane comes or goes.
+  const layout = useEditors((s) =>
+    (s.tabs[tabId]?.groups ?? []).map((g) => (g.lane ? `${g.id}@${g.lane}` : g.id)).join(' '),
+  );
   const split = useEditors((s) => s.tabs[tabId]?.split ?? 'row');
   const weights = useEditors((s) => s.tabs[tabId]?.weights);
   const views: Views = useRef(new Map());
-  const ids = useMemo(() => groupIds.split(' ').filter(Boolean), [groupIds]);
+  // The lanes, each with its groups (see store/editors.ts).
+  const lanes = useMemo(() => {
+    const result: { key: string; ids: string[] }[] = [];
+    for (const item of layout.split(' ').filter(Boolean)) {
+      const [id, lane = id] = item.split('@');
+      const last = result[result.length - 1];
+      if (last?.key === lane) last.ids.push(id);
+      else result.push({ key: lane, ids: [id] });
+    }
+    return result;
+  }, [layout]);
+  const ids = useMemo(() => lanes.flatMap((l) => l.ids), [lanes]);
 
   // Theme: rebuilt from the CSS variables whenever the palette or the accent changes. Declared
   // first, so that the editors are created with it.
@@ -203,7 +224,76 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
 
   useEditorCommands(tabId, root, views);
 
-  // Sizes of the groups (px), for the splitters, measured when the area or a group resizes.
+  const group = (id: string) => (
+    <EditorGroupView
+      tab={tab}
+      groupId={id}
+      index={ids.indexOf(id)}
+      count={ids.length}
+      options={options}
+      views={views}
+    />
+  );
+  const across = split === 'row' ? 'column' : 'row';
+  return (
+    <GridLine
+      tabId={tabId}
+      direction={split}
+      weights={weights}
+      count={ids.length}
+      cells={lanes.map((lane) => ({
+        key: lane.key,
+        // A lane of several groups: a line of its own, the other way.
+        content:
+          lane.ids.length === 1 ? (
+            group(lane.ids[0])
+          ) : (
+            <GridLine
+              tabId={tabId}
+              direction={across}
+              weights={weights}
+              count={ids.length}
+              cells={lane.ids.map((id) => ({ key: id, group: id, content: group(id) }))}
+            />
+          ),
+        group: lane.ids.length === 1 ? lane.ids[0] : undefined,
+      }))}
+    >
+      <LanguageDialog root={root} />
+    </GridLine>
+  );
+}
+
+interface GridCell {
+  /** Group or lane id (its weight). */
+  key: string;
+  /** Set for a cell holding a group (its slot is a drop and focus target). */
+  group?: string;
+  content: ReactNode;
+}
+
+/**
+ * A line of the grid of groups: cells side by side (`row`) or stacked, with splitters between
+ * them. The lanes of the area are one; a lane of several groups is one too, inside its cell.
+ */
+function GridLine({
+  tabId,
+  direction,
+  cells,
+  weights,
+  count,
+  children,
+}: {
+  tabId: string;
+  direction: SplitDirection;
+  cells: readonly GridCell[];
+  weights: Readonly<Record<string, number>> | undefined;
+  /** Groups of the area (the splitters' names). */
+  count: number;
+  children?: ReactNode;
+}) {
+  const keys = cells.map((c) => c.key).join(' ');
+  // Sizes of the cells (px), for the splitters, measured when the line or a cell resizes.
   const container = useRef<HTMLDivElement>(null);
   const [sizes, setSizes] = useState<Record<string, number>>({});
   useLayoutEffect(() => {
@@ -211,9 +301,9 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     if (!element) return;
     const measure = () => {
       const next: Record<string, number> = {};
-      for (const slot of element.querySelectorAll<HTMLElement>(':scope > [data-group]'))
-        next[slot.dataset.group!] = Math.round(
-          split === 'row' ? slot.offsetWidth : slot.offsetHeight,
+      for (const slot of element.querySelectorAll<HTMLElement>(':scope > [data-cell]'))
+        next[slot.dataset.cell!] = Math.round(
+          direction === 'row' ? slot.offsetWidth : slot.offsetHeight,
         );
       setSizes((previous) =>
         Object.keys(next).length === Object.keys(previous).length &&
@@ -225,9 +315,9 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    for (const slot of element.querySelectorAll(':scope > [data-group]')) observer.observe(slot);
+    for (const slot of element.querySelectorAll(':scope > [data-cell]')) observer.observe(slot);
     return () => observer.disconnect();
-  }, [groupIds, split, weights]);
+  }, [keys, direction, weights]);
 
   const resize = (before: string, after: string, size: number) => {
     const total = (sizes[before] ?? 0) + (sizes[after] ?? 0);
@@ -240,42 +330,36 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
   };
 
   return (
-    <div ref={container} className={`editor-grid ${split}`}>
-      {ids.map((id, index) => {
-        const previous = ids[index - 1];
-        const total = previous ? (sizes[previous] ?? 0) + (sizes[id] ?? 0) : 0;
+    <div ref={container} className={`editor-grid ${direction}`}>
+      {cells.map((cell, index) => {
+        const previous = cells[index - 1]?.key;
+        const total = previous ? (sizes[previous] ?? 0) + (sizes[cell.key] ?? 0) : 0;
         return (
-          <Fragment key={id}>
+          <Fragment key={cell.key}>
             {previous && (
               <Splitter
                 size={sizes[previous] ?? 0}
                 min={MIN_GROUP}
                 max={Math.max(MIN_GROUP, total - MIN_GROUP)}
                 edge="end"
-                orientation={split === 'row' ? 'vertical' : 'horizontal'}
-                label={translate('groups.label', { index, count: ids.length })}
-                onResize={(size) => resize(previous, id, size)}
-                onReset={() => resize(previous, id, total / 2)}
+                orientation={direction === 'row' ? 'vertical' : 'horizontal'}
+                label={translate('groups.label', { index, count })}
+                onResize={(size) => resize(previous, cell.key, size)}
+                onReset={() => resize(previous, cell.key, total / 2)}
               />
             )}
             <div
               className="editor-group-slot"
-              data-group={id}
-              style={{ flex: `${weights?.[id] ?? 1} 1 0` }}
+              data-cell={cell.key}
+              data-group={cell.group}
+              style={{ flex: `${weights?.[cell.key] ?? 1} 1 0` }}
             >
-              <EditorGroupView
-                tab={tab}
-                groupId={id}
-                index={index}
-                count={ids.length}
-                options={options}
-                views={views}
-              />
+              {cell.content}
             </div>
           </Fragment>
         );
       })}
-      <LanguageDialog root={root} />
+      {children}
     </div>
   );
 }
@@ -549,6 +633,19 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
         enabled: hasActive,
         run: () => moveActive(tabId, -1),
       },
+      ...MOVE_DIRECTIONS.map(({ direction, command }) => ({
+        id: `editor.move${direction[0].toUpperCase()}${direction.slice(1)}`,
+        label: (tr: typeof translate) => tr(command),
+        group: groupsGroup,
+        enabled: () => {
+          const { active, activeGroup } = current();
+          return hasActive() && !!active && !!directionTarget(current(), activeGroup, direction);
+        },
+        run: () => {
+          const { active, activeGroup } = current();
+          if (active) moveTabTo(tabId, activeGroup, active, direction);
+        },
+      })),
       {
         id: 'editor.focusNextGroup',
         label: (tr) => tr('groups.focusNext'),
@@ -653,6 +750,36 @@ function moveTab(tabId: string, from: string, path: string, step: 1 | -1) {
         },
   );
   useEditors.getState().focusGroup(tabId, useEditors.getState().of(tabId).activeGroup, true);
+}
+
+/** The directions of "Move", with their icon and texts (menu entry, command). */
+const MOVE_DIRECTIONS = [
+  {
+    direction: 'left',
+    Icon: ArrowLeft,
+    label: 'groups.move.left',
+    command: 'groups.move.leftCommand',
+  },
+  {
+    direction: 'right',
+    Icon: ArrowRight,
+    label: 'groups.move.right',
+    command: 'groups.move.rightCommand',
+  },
+  { direction: 'up', Icon: ArrowUp, label: 'groups.move.up', command: 'groups.move.upCommand' },
+  {
+    direction: 'down',
+    Icon: ArrowDown,
+    label: 'groups.move.down',
+    command: 'groups.move.downCommand',
+  },
+] as const;
+
+/** Moves a tab to the group on one side (a new one there), which gets the focus. */
+function moveTabTo(tabId: string, from: string, path: string, direction: MoveDirection) {
+  const state = useEditors.getState();
+  state.moveInDirection(tabId, path, from, direction);
+  state.focusGroup(tabId, useEditors.getState().of(tabId).activeGroup, true);
 }
 
 function moveActive(tabId: string, step: 1 | -1) {
@@ -804,16 +931,13 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
     over: (x, y, data) => {
       const rect = body.current?.getBoundingClientRect();
       if (!rect || data.kind !== 'editor') return null;
-      const split = useEditors.getState().of(tabId).split;
       const fx = (x - rect.left) / rect.width;
       const fy = (y - rect.top) / rect.height;
-      // Sides along the direction of the groups (both directions while there is one group).
-      const rows = count === 1 || split === 'row';
-      const columns = count === 1 || split === 'column';
-      if (rows && fx < 0.25) return 'left';
-      if (rows && fx > 0.75) return 'right';
-      if (columns && fy < 0.25) return 'top';
-      if (columns && fy > 0.75) return 'bottom';
+      // Any side: along the lanes a new lane, across them a new group in this one's lane.
+      if (fx < 0.25) return 'left';
+      if (fx > 0.75) return 'right';
+      if (fy < 0.25) return 'top';
+      if (fy > 0.75) return 'bottom';
       return data.group === groupId ? null : 'center';
     },
     drop: (data, target) => {
@@ -1310,17 +1434,30 @@ function tabMenu(
     '-',
     { label: translate('groups.splitRight'), shortcut: 'splitEditor', onClick: split('row') },
     { label: translate('groups.splitDown'), onClick: split('column') },
+    // Move: to the group on one side (a new one there), or the next / previous group.
     {
-      label: translate('groups.moveToNext'),
-      shortcut: 'moveEditorToNextGroup',
-      disabled: groupIndex === groupCount - 1 && paths.length === 1,
-      onClick: () => moveTab(tabId, groupId, path, 1),
-    },
-    {
-      label: translate('groups.moveToPrevious'),
-      shortcut: 'moveEditorToPreviousGroup',
-      disabled: groupIndex === 0 && paths.length === 1,
-      onClick: () => moveTab(tabId, groupId, path, -1),
+      label: translate('groups.move.menu'),
+      children: [
+        ...MOVE_DIRECTIONS.map(({ direction, Icon, label }) => ({
+          label: translate(label),
+          icon: <Icon size={14} />,
+          disabled: !directionTarget(state, groupId, direction),
+          onClick: () => moveTabTo(tabId, groupId, path, direction),
+        })),
+        '-',
+        {
+          label: translate('groups.move.next'),
+          shortcut: 'moveEditorToNextGroup',
+          disabled: groupIndex === groupCount - 1 && paths.length === 1,
+          onClick: () => moveTab(tabId, groupId, path, 1),
+        },
+        {
+          label: translate('groups.move.previous'),
+          shortcut: 'moveEditorToPreviousGroup',
+          disabled: groupIndex === 0 && paths.length === 1,
+          onClick: () => moveTab(tabId, groupId, path, -1),
+        },
+      ],
     },
     '-',
     // Compare with another document, or a comparison's own items (swap, open both).

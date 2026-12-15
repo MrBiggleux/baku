@@ -3195,6 +3195,31 @@ scenarios['split-editor'] = async () => {
   }
 };
 
+// Moving tabs in the grid of groups: two columns, the right one cut in two (Program.cs above,
+// appsettings.json below), and the tab menu's "Move" submenu (left, right, up, down).
+scenarios['move-editor'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  for (const name of ['Order.cs', 'OrderService.cs', 'Program.cs']) await goToFile(page, name);
+  const move = async (name, direction) => {
+    await page.getByRole('tab', { name, exact: true }).first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Déplacer', exact: true }).hover();
+    await page.getByRole('menuitem', { name: direction, exact: true }).click();
+    await page.waitForTimeout(500);
+  };
+  await move('Program.cs', 'À droite');
+  await goToFile(page, 'appsettings.json');
+  await move('appsettings.json', 'En bas');
+  await page.waitForTimeout(800);
+  await page.getByRole('tab', { name: 'OrderService.cs', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Déplacer', exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'En bas', exact: true }).hover();
+  await page.waitForTimeout(600);
+  await shot(page, 'move-editor-dark');
+  await page.close();
+};
+
 // Comparison tab: appsettings.json compared with a production copy from the clipboard, moved to a
 // second group beside the file (live: an edit of the file shows at once); inline and folded in
 // the light theme.

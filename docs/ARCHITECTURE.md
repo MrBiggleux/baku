@@ -525,9 +525,21 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
 
 ![Two editor groups, a tab dragged to the second one](screenshots/split-editor-dark.png)
 
+![The grid of groups: two columns, the right one cut in two, and the tab menu's Move submenu](screenshots/move-editor-dark.png)
+
 - **Groups** (`src/store/editors.ts`, pure operations tested in `editors.test.ts`): each main tab
   has `groups` (their tab paths, pinned first, and the active one), `activeGroup`, `split` (`row`:
-  side by side, `column`: stacked; one direction for all the groups) and `weights` (flex shares).
+  side by side, `column`: stacked) and `weights` (flex shares). The groups form a two-level grid:
+  `split` lays out the lanes, and the groups sharing a `lane` id stack the other way inside theirs
+  (a group without one is a lane of its own, so a single direction, and older sessions, are the
+  plain case). `weights` holds a group's share in its lane (in the area for a plain group) and a
+  lane's share in the area. `normalizeGrid` (called by every operation) keeps a lane's groups
+  together, turns a lane of one group back into a plain group with the lane's share, and a single
+  lane of several groups into plain groups the other way. A split or a move along `split` makes a
+  new lane, across it a new group in the lane; `directionTarget` / `moveInDirection` (tab menu
+  "Move" › left, right, up, down, and palette commands) go to the group on that side (the one at
+  the same place in a lane of several), else to a new group there, and do nothing when that would
+  only put the same layout back.
   `docs` keeps every open document once with its flags (preview, dirty, pinned) and `active` is the
   active group's document, so that the features reading "the open files" and "the current file"
   did not change. `openDoc` opens in the active group, or activates the group that already shows
@@ -536,18 +548,20 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
   closes), `setPinned`, `joinGroups`. `closeGroupDocuments` (`lib/editorActions.ts`) asks only
   for the modified documents no other group shows.
 - **Views** (`EditorArea.tsx`): one `EditorGroupView` per group with its tab strip and its own
-  Monaco view (`createView`), resizable `Splitter`s between them (sizes measured by a
+  Monaco view (`createView`), laid out by `GridLine` (the lanes, and inside a lane of several its
+  groups the other way), resizable `Splitter`s between the cells (sizes measured by a
   `ResizeObserver`), the commands of the tab acting on the active group's view. A document has one
   model shared by the groups; each view keeps its own view state per document (a `WeakMap`),
   `entry.viewState` being the last one of any view. The focused view publishes the status bar.
   Tabs move by the tab menu, the palette, shortcuts of the presets (`splitEditor`,
   `moveEditorToNextGroup` / `Previous`, `pinTab`; Rider leaves the moves and the pin unbound) and
   pointer drag (`DragData` kind `editor`): onto a strip at the marked index, onto the middle of an
-  editor into its group, onto an edge into a new group on that side.
+  editor into its group, onto any edge into a new group on that side (a new lane, or a group in the
+  lane).
 - **Pinned tabs**: kept first in their group, never replaced by a preview, left by "close
   others"; their close button is a pin that unpins.
 - **Restored editors** (`src/store/editorSession.ts`, `snapshot` / `restoredState` tested): the
-  groups, files, pinned tabs, active file and each file's Monaco view state (cursor, scroll,
+  groups (with their lanes and shares), files, pinned tabs, active file and each file's Monaco view state (cursor, scroll,
   folding, collected through `ViewStatePort`) are kept per workspace path in `localStorage`
   (`baku.editorSession`, 30 workspaces), saved 600 ms after a change or a cursor move and on
   `pagehide`. Once a tab's workspace is loaded and the window idle (`requestIdleCallback`), only

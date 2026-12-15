@@ -13,6 +13,7 @@ import { isClipboardSide, parseCompare } from '../lib/compare/documents';
 import { isNote } from '../lib/notes/documents';
 import {
   EMPTY_EDITORS,
+  normalizeGrid,
   useEditors,
   type EditorDoc,
   type EditorTabState,
@@ -29,6 +30,10 @@ export interface SavedSession {
   split: SplitDirection;
   /** Share of each group, in order. */
   weights: number[];
+  /** Lane of each group (`null`: a lane of its own), in order; missing in older sessions. */
+  lanes?: (string | null)[];
+  /** Share of each lane of several groups, by lane id. */
+  laneWeights?: Record<string, number>;
   pinned: string[];
   /** View state (cursor, scroll, folding) by path, as Monaco gives it. */
   views: Record<string, unknown>;
@@ -50,6 +55,7 @@ export function snapshot(
 ): SavedSession | null {
   if (!state.docs.length) return null;
   const open = new Set(state.docs.map((d) => d.path));
+  const lanes = [...new Set(state.groups.flatMap((g) => (g.lane ? [g.lane] : [])))];
   return {
     groups: state.groups.map((g) => ({ paths: [...g.paths], active: g.active })),
     activeGroup: Math.max(
@@ -58,6 +64,11 @@ export function snapshot(
     ),
     split: state.split,
     weights: state.groups.map((g) => state.weights[g.id] ?? 1),
+    // Lanes only when some group shares one (older versions read the rest alone).
+    ...(lanes.length && {
+      lanes: state.groups.map((g) => g.lane ?? null),
+      laneWeights: Object.fromEntries(lanes.map((lane) => [lane, state.weights[lane] ?? 1])),
+    }),
     pinned: state.docs.filter((d) => d.pinned).map((d) => d.path),
     views: Object.fromEntries(Object.entries(views).filter(([path]) => open.has(path))),
     savedAt: now,
@@ -75,11 +86,18 @@ function restorableCompare(path: string): boolean {
 
 /** The editors state of a saved session (pure, tested): kept tabs, nothing modified. */
 export function restoredState(saved: SavedSession): EditorTabState {
+  const lane = (i: number) => {
+    const value = saved.lanes?.[i];
+    return typeof value === 'string' && /^l\d+$/.test(value) ? value : undefined;
+  };
+  const shares: Record<string, number> = {};
   const groups = saved.groups
     // Documents of assemblies (issue #78) are not restored: Roslyn's folder belongs to the
     // server that wrote it. EF models (ADR 0018) neither: they need a build and the probe.
-    .map((g) => ({
+    .map((g, i) => ({
       ...g,
+      lane: lane(i),
+      weight: Number(saved.weights?.[i]) > 0 ? Number(saved.weights[i]) : 1,
       paths: Array.isArray(g.paths)
         ? g.paths.filter(
             (p) =>
@@ -92,12 +110,19 @@ export function restoredState(saved: SavedSession): EditorTabState {
         : [],
     }))
     .filter((g) => g.paths.length)
-    .map((g, i) => ({
-      id: `g${i + 1}`,
-      paths: g.paths,
-      active: g.active && g.paths.includes(g.active) ? g.active : (g.paths[0] ?? null),
-    }));
+    .map((g, i) => {
+      const id = `g${i + 1}`;
+      shares[id] = g.weight;
+      return {
+        id,
+        paths: g.paths,
+        active: g.active && g.paths.includes(g.active) ? g.active : (g.paths[0] ?? null),
+        ...(g.lane && { lane: g.lane }),
+      };
+    });
   if (!groups.length) return EMPTY_EDITORS;
+  for (const [key, share] of Object.entries(saved.laneWeights ?? {}))
+    if (/^l\d+$/.test(key) && Number(share) > 0) shares[key] = Number(share);
   const pinned = new Set(saved.pinned ?? []);
   const seen = new Set<string>();
   const docs = groups
@@ -113,12 +138,9 @@ export function restoredState(saved: SavedSession): EditorTabState {
   return {
     docs,
     active: groups.find((g) => g.id === activeGroup)?.active ?? null,
-    groups,
     activeGroup,
-    split: saved.split === 'column' ? 'column' : 'row',
-    weights: Object.fromEntries(
-      groups.map((g, i) => [g.id, Number(saved.weights?.[i]) > 0 ? Number(saved.weights[i]) : 1]),
-    ),
+    // Lanes of one group (the others were not restored) undone, as in the store.
+    ...normalizeGrid(groups, saved.split === 'column' ? 'column' : 'row', shares),
     focusRequest: 0,
   };
 }

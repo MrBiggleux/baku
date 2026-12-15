@@ -8,16 +8,17 @@ export const fr: HelpTopicContent = {
   summary:
     'Diviser l’éditeur, comparer deux fichiers, déplacer les onglets entre les groupes, épingler un onglet, changer le langage d’un fichier, la minimap et les fichiers rouverts.',
   keywords:
-    'comparer comparaison diff différences presse-papiers original modifié diviser scinder split groupe groupes côte à côte empiler déplacer glisser onglet épingler épinglé détacher fermer les autres langage mode texte brut extension minimap aperçu rouvrir session restaurer curseur défilement',
+    'comparer comparaison diff différences presse-papiers original modifié diviser scinder split groupe groupes grille côte à côte empiler déplacer gauche droite haut bas glisser onglet épingler épinglé détacher fermer les autres langage mode texte brut extension minimap aperçu rouvrir session restaurer curseur défilement',
   blocks: [
     {
       type: 'p',
-      text: 'L’éditeur se divise en **groupes**, côte à côte ou l’un sous l’autre, chacun avec ses onglets et sa vue ; un fichier ouvert dans deux groupes reste un seul document : une modification apparaît dans les deux. Les séparateurs se glissent à la souris ou se règlent au clavier (flèches, **Début** pour un partage égal).',
+      text: 'L’éditeur se divise en **groupes**, côte à côte ou l’un sous l’autre, et en grille : un groupe se divise dans l’autre sens sans toucher aux autres (deux colonnes, celle de droite coupée en deux). Chaque groupe a ses onglets et sa vue ; un fichier ouvert dans deux groupes reste un seul document : une modification apparaît dans les deux. Les séparateurs se glissent à la souris ou se règlent au clavier (flèches, **Début** pour un partage égal).',
     },
     {
       type: 'list',
       items: [
         '**Diviser à droite** ({key:splitEditor}, ou le bouton au bout de la barre d’onglets) ou **Diviser en bas** : le fichier actif s’ouvre aussi dans un nouveau groupe, qui prend le focus. Depuis le menu d’un onglet ou la palette ({key:commandPalette}) ; autant de groupes que voulu.',
+        'Menu d’un onglet › **Déplacer** › **À gauche**, **À droite**, **En haut** ou **En bas** : l’onglet va dans le groupe de ce côté (celui à la même place quand la colonne voisine est coupée en deux), ou dans un nouveau groupe créé de ce côté. Aussi dans la palette (**Déplacer l’éditeur à gauche**…).',
         '**Déplacer vers le groupe suivant** ({key:moveEditorToNextGroup}) ou **précédent** ({key:moveEditorToPreviousGroup}) : l’onglet change de groupe ; au bout, un nouveau groupe est créé. Un groupe qui n’a plus d’onglet se ferme.',
         '**Glisser un onglet** : sur la barre d’onglets d’un groupe pour l’y placer, au milieu d’un éditeur pour l’y déplacer, sur un bord pour créer un groupe de ce côté. **Échap** annule.',
         'Palette : **Aller au groupe d’éditeurs suivant / précédent**, **Réunir tous les groupes**, **Fermer le groupe**. Ouvrir un fichier déjà affiché par un groupe y revient.',
@@ -66,16 +67,17 @@ export const en: HelpTopicContent = {
   summary:
     'Split the editor, compare two files, move tabs between groups, pin a tab, change the language of a file, the minimap and the reopened files.',
   keywords:
-    'compare comparison diff differences clipboard original modified split group groups side by side stack move drag tab pin pinned unpin close others language mode plain text extension minimap overview reopen session restore cursor scroll',
+    'compare comparison diff differences clipboard original modified split group groups grid side by side stack move left right up down drag tab pin pinned unpin close others language mode plain text extension minimap overview reopen session restore cursor scroll',
   blocks: [
     {
       type: 'p',
-      text: 'The editor splits into **groups**, side by side or stacked, each with its tabs and its view; a file open in two groups stays one document: an edit shows in both. The splitters are dragged with the mouse or moved with the keyboard (arrows, **Home** for an equal share).',
+      text: 'The editor splits into **groups**, side by side or stacked, and into a grid: a group splits the other way without changing the others (two columns, the right one cut in two). Each group has its tabs and its view; a file open in two groups stays one document: an edit shows in both. The splitters are dragged with the mouse or moved with the keyboard (arrows, **Home** for an equal share).',
     },
     {
       type: 'list',
       items: [
         '**Split right** ({key:splitEditor}, or the button at the end of the tab bar) or **Split down**: the active file also opens in a new group, which gets the focus. From the menu of a tab or the palette ({key:commandPalette}); as many groups as wanted.',
+        'Tab menu › **Move** › **Left**, **Right**, **Up** or **Down**: the tab goes to the group on that side (the one at the same place when the next column is cut in two), or to a new group created on that side. Also in the palette (**Move editor left**…).',
         '**Move to next group** ({key:moveEditorToNextGroup}) or **previous group** ({key:moveEditorToPreviousGroup}): the tab changes group; at the end, a new group is created. A group left without tabs closes.',
         '**Drag a tab**: onto the tab strip of a group to place it there, onto the middle of an editor to move it there, onto an edge to create a group on that side. **Esc** cancels.',
         'Palette: **Focus next / previous editor group**, **Join all groups**, **Close group**. Opening a file a group already shows goes back to it.',
@@ -124,16 +126,17 @@ export const sr: HelpTopicContent = {
   summary:
     'Podelite editor, uporedite dva fajla, premeštajte kartice između grupa, prikačite karticu, promenite jezik fajla, mini-mapa i ponovo otvoreni fajlovi.',
   keywords:
-    'uporedi poređenje diff razlike privremena memorija original izmenjeno podeli podela grupa grupe jedan pored drugog jedan ispod drugog premesti prevuci kartica prikači prikačeno otkači zatvori ostale jezik režim običan tekst ekstenzija mini-mapa minimap pregled ponovo otvori sesija vrati kursor pomeraj',
+    'uporedi poređenje diff razlike privremena memorija original izmenjeno podeli podela grupa grupe mreža jedan pored drugog jedan ispod drugog premesti levo desno gore dole prevuci kartica prikači prikačeno otkači zatvori ostale jezik režim običan tekst ekstenzija mini-mapa minimap pregled ponovo otvori sesija vrati kursor pomeraj',
   blocks: [
     {
       type: 'p',
-      text: 'Editor se deli na **grupe**, jednu pored druge ili jednu ispod druge, svaku sa svojim karticama i svojim prikazom; fajl otvoren u dve grupe ostaje jedan dokument: izmena se vidi u obe. Razdelnici se prevlače mišem ili pomeraju tastaturom (strelice, **Home** za jednak deo).',
+      text: 'Editor se deli na **grupe**, jednu pored druge ili jednu ispod druge, i u mrežu: grupa se deli u drugom smeru bez menjanja ostalih (dve kolone, desna podeljena na dva dela). Svaka grupa ima svoje kartice i svoj prikaz; fajl otvoren u dve grupe ostaje jedan dokument: izmena se vidi u obe. Razdelnici se prevlače mišem ili pomeraju tastaturom (strelice, **Home** za jednak deo).',
     },
     {
       type: 'list',
       items: [
         '**Podeli desno** ({key:splitEditor}, ili dugme na kraju trake kartica) ili **Podeli dole**: aktivni fajl se otvara i u novoj grupi, koja dobija fokus. Iz menija kartice ili palete ({key:commandPalette}); grupa koliko god želite.',
+        'Meni kartice › **Premesti** › **Levo**, **Desno**, **Gore** ili **Dole**: kartica ide u grupu na toj strani (onu na istom mestu kada je susedna kolona podeljena na dva dela), ili u novu grupu napravljenu na toj strani. Takođe u paleti (**Premesti editor levo**…).',
         '**Premesti u sledeću grupu** ({key:moveEditorToNextGroup}) ili **prethodnu** ({key:moveEditorToPreviousGroup}): kartica menja grupu; na kraju se pravi nova grupa. Grupa bez kartica se zatvara.',
         '**Prevucite karticu**: na traku kartica grupe da je tu smestite, na sredinu editora da je tamo premestite, na ivicu da napravite grupu na toj strani. **Esc** otkazuje.',
         'Paleta: **Pređi na sledeću / prethodnu grupu editora**, **Spoji sve grupe**, **Zatvori grupu**. Otvaranje fajla koji grupa već prikazuje vraća se na nju.',
