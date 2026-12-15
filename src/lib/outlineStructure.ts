@@ -1,8 +1,16 @@
-// Structural outlines (issue #70): the tree of a JSON document (keys, array items) and of an XML
-// one (elements: .csproj, .props, .resx, .config, XAML…), from a light, tolerant scan. A file
+// Structural outlines (issue #70): the tree of a JSON document (keys, array items), of an XML
+// one (elements: .csproj, .props, .resx, .config, XAML…) and the sections of a plain text (a
+// text file, a note), from a light, tolerant scan. A file
 // being edited is often invalid: the scan never throws, skips what it does not understand and
 // closes what is left open at the end. One pass, linear; it stops after `MAX_NODES` nodes.
-import { MAX_NODES, OUTLINE_KINDS, type OutlinePosition, type OutlineSymbol } from './outline';
+import {
+  markdownOutline,
+  MAX_NODES,
+  OUTLINE_KINDS,
+  type HeadingEntry,
+  type OutlinePosition,
+  type OutlineSymbol,
+} from './outline';
 
 export interface StructureOutline {
   symbols: OutlineSymbol[];
@@ -442,3 +450,79 @@ export function xmlOutline(text: string): StructureOutline {
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 const decode = (text: string) =>
   text.replace(/&(lt|gt|amp|quot|apos);/g, (_, name: string) => ENTITIES[name]);
+
+// --- Plain text -----------------------------------------------------------------------------
+
+/** Longest line taken as a title: longer ones are sentences. */
+const TITLE = 80;
+const ATX = /^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
+/** `===` or `---` under a line (Markdown's setext titles). */
+const UNDERLINE = /^ {0,3}(={3,}|-{3,})[ \t]*$/;
+const NUMBERED = /^(\d{1,3}(?:\.\d{1,3})*)[.)]?[ \t]+\S/;
+const SECTION = /^\[([^\]]+)\][ \t]*$/;
+/** Capitals, figures and a little punctuation only ("NOTES", "TODO - LUNDI"). */
+const CAPITALS = /^[\p{Lu}\d][\p{Lu}\d \t'’&/\-–:.]*$/u;
+const LABEL = /^(\S.*?)[ \t]*:$/;
+/** A title does not end like a sentence or an item of an enumeration. */
+const SENTENCE_END = /[.,;]$/;
+
+/**
+ * Outline of a plain text (a note, a `.txt` file): its titles as a tree. Markdown titles (`#`,
+ * underlined with `===` or `---`) anywhere; after a blank line, unindented: an INI section
+ * (`[name]`, level 1), a numbered title (`2.1 Details`, one level per number, not followed by
+ * another numbered line: that is a list), a line in capitals (level 1), and a short line ending
+ * with `:` (one level below the last other title).
+ */
+export function textOutline(text: string): StructureOutline {
+  const lines = text.split(/\r?\n/);
+  const blank = (i: number) => i < 0 || i >= lines.length || !lines[i].trim();
+  const headings: HeadingEntry[] = [];
+  /** Level of the last title that is not a label (`…:`). */
+  let last = 0;
+  for (let i = 0; i < lines.length && headings.length < MAX_NODES; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.length > TITLE) continue;
+    let level: number;
+    let name = trimmed;
+    let label = false;
+    let underlined = false;
+    const atx = ATX.exec(line);
+    const under = i + 1 < lines.length ? UNDERLINE.exec(lines[i + 1]) : null;
+    if (atx) {
+      level = atx[1].length;
+      name = atx[2].trim();
+    } else if (under && !/^\s/.test(line) && !UNDERLINE.test(line)) {
+      level = under[1][0] === '=' ? 1 : 2;
+      underlined = true;
+    } else if (/^\s/.test(line) || !blank(i - 1)) {
+      continue;
+    } else if (SECTION.test(trimmed)) {
+      level = 1;
+    } else if (NUMBERED.test(trimmed)) {
+      if (SENTENCE_END.test(trimmed) || NUMBERED.test(lines[i + 1]?.trim() ?? '')) continue;
+      // `2.1.` and `2.1 ` count the same.
+      level = Math.min(6, /^\d+(?:\.\d+)*/.exec(trimmed)![0].split('.').length);
+    } else if (
+      CAPITALS.test(trimmed) &&
+      (trimmed.match(/\p{Lu}/gu)?.length ?? 0) >= 3 &&
+      !SENTENCE_END.test(trimmed)
+    ) {
+      level = 1;
+    } else {
+      const match = LABEL.exec(trimmed);
+      if (!match) continue;
+      label = true;
+      name = match[1];
+      level = Math.min(6, last + 1);
+    }
+    if (!label) last = level;
+    headings.push({ level, text: name, line: i, anchor: '' });
+    // The underline is not a title of its own.
+    if (underlined) i++;
+  }
+  return {
+    symbols: markdownOutline(headings, lines.length),
+    truncated: headings.length >= MAX_NODES,
+  };
+}

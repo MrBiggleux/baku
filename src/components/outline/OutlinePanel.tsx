@@ -9,6 +9,7 @@ import { ChevronRight, ChevronsDownUp, ChevronsUpDown, ListTree, LocateFixed } f
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import { fileName } from '../../lib/editorActions';
+import { isNote } from '../../lib/notes/documents';
 import {
   countSymbols,
   expandableKeys,
@@ -23,6 +24,7 @@ import {
 } from '../../lib/outline';
 import { useCursorStatus, useEditors } from '../../store/editors';
 import { recordNavigation } from '../../store/navigationHistory';
+import { noteTitleOf } from '../../store/notes';
 import { useOutline } from '../../store/outline';
 import { ROW_HEIGHTS, useSettings } from '../../store/settings';
 import { useActiveTab } from '../../store/workspace';
@@ -32,6 +34,9 @@ import { Empty } from '../ui';
 import '../../styles/outline.css';
 
 const INDENT = 12;
+
+/** Name of a document as its tab shows it ("Note 2" rather than its `note:` id). */
+const documentName = (path: string) => (isNote(path) ? noteTitleOf(path) : fileName(path));
 const NO_KEYS: ReadonlySet<string> = new Set();
 
 export default function OutlinePanel() {
@@ -49,7 +54,10 @@ export default function OutlinePanel() {
     );
   if (outline?.path !== path)
     return (
-      <Empty icon={<ListTree size={28} />} title={t('outline.waiting', { name: fileName(path) })}>
+      <Empty
+        icon={<ListTree size={28} />}
+        title={t('outline.waiting', { name: documentName(path) })}
+      >
         <p className="faint">{t('outline.waitingHint')}</p>
       </Empty>
     );
@@ -228,7 +236,7 @@ function OutlineView({ tabId, outline }: { tabId: string; outline: DocumentOutli
     [t],
   );
   const expandable = useMemo(() => expandableKeys(nodes), [nodes]);
-  const name = fileName(path);
+  const name = documentName(path);
   const treeId = `outline-${tabId}`;
 
   return (
@@ -298,7 +306,14 @@ function OutlineView({ tabId, outline }: { tabId: string; outline: DocumentOutli
       </div>
       {outline.truncated && <p className="outline-notice">{t('outline.truncated')}</p>}
       {!total ? (
-        <Empty title={t('outline.empty', { name })} />
+        outline.source === 'text' ? (
+          // A text without titles: what counts as one.
+          <Empty icon={<ListTree size={28} />} title={t('outline.emptyText', { name })}>
+            <p className="faint">{t('outline.emptyTextHint')}</p>
+          </Empty>
+        ) : (
+          <Empty title={t('outline.empty', { name })} />
+        )
       ) : !rows.length ? (
         <Empty title={t('outline.noMatch', { filter: filter.trim() })} />
       ) : (

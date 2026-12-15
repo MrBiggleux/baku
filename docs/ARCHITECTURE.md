@@ -419,6 +419,8 @@ next to an API) joins the workspace of a tab.
 
 ![Outline of a C# file, following the cursor](screenshots/outline-dark.png)
 
+![Outline of a note: its titles as a tree, following the cursor](screenshots/outline-note-dark.png)
+
 - **Model** (`src/lib/outline.ts`, pure, tested): an `OutlineSymbol` tree (name, detail, kind,
   whole range with its end included, the name to select, a Markdown anchor) whatever the source;
   kinds are LSP's `SymbolKind` plus Baku's own `OUTLINE_KINDS.heading` and `.element`, drawn by
@@ -437,11 +439,14 @@ next to an API) joins the workspace of a tab.
   - the Markdown preview: the headings of each rendering (`markdownOutline`: nested by level, a
     section runs to the next heading of its level or higher); a click in the panel while only the
     preview is shown scrolls it to the anchor (`revealAnchor`);
-  - `src/editor/outline.ts` for JSON and XML models without a server (`.json`, `.jsonc`, `.csproj`,
+  - `src/editor/outline.ts` for JSON, XML and plain text models without a server (`.json`, `.jsonc`, `.csproj`,
     `.props`, `.resx`, `.config`, XAML…): `jsonOutline` / `xmlOutline` (`src/lib/outlineStructure.ts`),
     a tolerant linear scan (sticky expressions, no copies of the text) that stops at `MAX_NODES`
     (10,000), 400 ms after the last edit. About 3 ms for a 170 kB `package-lock.json`, 15 ms for
-    10,000 nodes: no worker needed; a document over 4 M characters is not scanned.
+    10,000 nodes: no worker needed; a document over 4 M characters is not scanned. Plain text
+    models (`.txt` files, notes) get `textOutline`: their titles (Markdown `#` or underlined
+    lines; after a blank line, `[section]`, numbered, capital and short `…:` lines) nested by
+    level with `markdownOutline`; a note whose language changes is scanned again.
 - **Panel** (`src/components/outline/OutlinePanel.tsx`, `React.lazy`): toolbar (filter, `Select` of
   the order, "Follow the cursor", expand / collapse all; order and follow in the settings,
   `outlineSort`, `outlineFollowCursor`), one virtualised list of `memo` rows. Following the cursor

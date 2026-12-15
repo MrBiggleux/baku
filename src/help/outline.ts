@@ -5,9 +5,9 @@ import type { HelpTopicContent } from './types';
 export const fr: HelpTopicContent = {
   title: 'Structure du document',
   summary:
-    'Le panneau Structure : classes, membres, titres, clés JSON et éléments XML du document actif, pour s’y rendre d’un clic.',
+    'Le panneau Structure : classes, membres, titres, clés JSON, éléments XML et titres d’un texte ou d’une note du document actif, pour s’y rendre d’un clic.',
   keywords:
-    'structure plan outline symboles classe méthode propriété membre titres markdown json xml csproj éléments suivre le curseur filtrer trier replier déplier naviguer',
+    'structure plan outline symboles classe méthode propriété membre titres markdown json xml csproj texte brut note txt sections éléments suivre le curseur filtrer trier replier déplier naviguer',
   blocks: [
     {
       type: 'p',
@@ -30,6 +30,10 @@ export const fr: HelpTopicContent = {
         [
           'XML, .csproj, .props, .resx, XAML',
           'les éléments, avec leur `Include`, `Name` ou leur valeur',
+        ],
+        [
+          'Texte brut, notes',
+          'les titres : lignes `#` ou soulignées par `===` / `---` ; après une ligne vide, `[section]`, lignes numérotées (`1.`, `2.1`), en majuscules, ou courtes et finies par « : » (rangées sous le titre précédent). Une note reconnue JSON ou XML montre sa structure JSON ou XML',
         ],
       ],
     },
@@ -62,9 +66,9 @@ export const fr: HelpTopicContent = {
 export const en: HelpTopicContent = {
   title: 'Document outline',
   summary:
-    'The Outline panel: classes, members, headings, JSON keys and XML elements of the active document, one click away.',
+    'The Outline panel: classes, members, headings, JSON keys, XML elements and the titles of a text or a note of the active document, one click away.',
   keywords:
-    'outline structure symbols class method property member headings markdown json xml csproj elements follow cursor filter sort collapse expand navigate',
+    'outline structure symbols class method property member headings markdown json xml csproj plain text note txt sections elements follow cursor filter sort collapse expand navigate',
   blocks: [
     {
       type: 'p',
@@ -84,6 +88,10 @@ export const en: HelpTopicContent = {
         [
           'XML, .csproj, .props, .resx, XAML',
           'the elements, with their `Include`, `Name` or their value',
+        ],
+        [
+          'Plain text, notes',
+          'the titles: `#` lines or lines underlined with `===` / `---`; after a blank line, `[section]`, numbered lines (`1.`, `2.1`), lines in capitals, or short lines ending with “:” (placed under the title before). A note recognised as JSON or XML shows its JSON or XML structure',
         ],
       ],
     },
@@ -116,9 +124,9 @@ export const en: HelpTopicContent = {
 export const sr: HelpTopicContent = {
   title: 'Struktura dokumenta',
   summary:
-    'Panel Struktura: klase, članovi, naslovi, JSON ključevi i XML elementi aktivnog dokumenta, na jedan klik.',
+    'Panel Struktura: klase, članovi, naslovi, JSON ključevi, XML elementi i naslovi teksta ili beleške aktivnog dokumenta, na jedan klik.',
   keywords:
-    'struktura outline simboli klasa metoda svojstvo član naslovi markdown json xml csproj elementi prati kursor filter sortiraj skupi raširi navigacija',
+    'struktura outline simboli klasa metoda svojstvo član naslovi markdown json xml csproj običan tekst beleška txt sekcije elementi prati kursor filter sortiraj skupi raširi navigacija',
   blocks: [
     {
       type: 'p',
@@ -138,6 +146,10 @@ export const sr: HelpTopicContent = {
         [
           'XML, .csproj, .props, .resx, XAML',
           'elementi, sa svojim `Include`, `Name` ili vrednošću',
+        ],
+        [
+          'Običan tekst, beleške',
+          'naslovi: redovi sa `#` ili podvučeni sa `===` / `---`; posle praznog reda, `[sekcija]`, numerisani redovi (`1.`, `2.1`), redovi velikim slovima ili kratki redovi koji se završavaju sa „:” (smešteni ispod prethodnog naslova). Beleška prepoznata kao JSON ili XML prikazuje svoju JSON ili XML strukturu',
         ],
       ],
     },

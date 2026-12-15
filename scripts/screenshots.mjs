@@ -2843,6 +2843,48 @@ scenarios.outline = async () => {
   await page.close();
 };
 
+// Outline of a note (plain text): its titles (underlined, `…:` labels, numbered, capitals) as a
+// tree, the cursor in the "1.1 Sprint 12" section followed by the panel.
+const MEETING_NOTE = `Réunion du lundi
+================
+
+Présents :
+- Dana, Hugo, Inès
+
+1. Planning
+Revue du sprint précédent, puis découpage du suivant.
+
+1.1 Sprint 12
+Objectifs : paiement en plusieurs fois, export des commandes.
+
+1.2 Risques
+La migration de la base de commandes peut glisser d’une semaine.
+
+2. Questions ouvertes
+Hébergement des fichiers d’export ?
+
+TODO
+- appeler Dana pour le budget
+- relire la spec d’export
+`;
+scenarios['outline-note'] = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+n');
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(500);
+  await page.keyboard.insertText(MEETING_NOTE);
+  await page.keyboard.press('Control+Shift+P');
+  await page.locator('.palette [role="combobox"]').last().fill('>panneau : Structure');
+  await page.locator('.palette [role="option"]', { hasText: 'panneau : Structure' }).last().click();
+  await page.locator('.outline-row', { hasText: 'Sprint 12' }).waitFor();
+  await page.locator('.monaco-editor .view-line', { hasText: 'paiement en plusieurs' }).click();
+  await page.waitForTimeout(600);
+  await shot(page, 'outline-note-dark');
+  await page.close();
+};
+
 // Git (issue #75), on the simulated repository of Contoso.Shop (feature branch, 2 ahead, 1 behind).
 async function gitSession(scheme) {
   const page = await session(scheme);

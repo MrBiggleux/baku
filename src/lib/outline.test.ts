@@ -11,7 +11,7 @@ import {
   symbolAt,
   type OutlineSymbol,
 } from './outline';
-import { jsonOutline, xmlOutline } from './outlineStructure';
+import { jsonOutline, textOutline, xmlOutline } from './outlineStructure';
 
 /** A symbol from line `from` to line `to` (whole lines), named at its first line. */
 const sym = (
@@ -306,5 +306,73 @@ describe('XML outline', () => {
     expect(shapeOf(symbols)).toEqual([{ a: [{ b: ['c', 'e'] }] }, 'f']);
     expect(xmlOutline('').symbols).toEqual([]);
     expect(xmlOutline('just text < not a tag').symbols).toEqual([]);
+  });
+});
+
+describe('plain text outline', () => {
+  /** Titles as `name@line`, children in brackets. */
+  const tree = (text: string) => {
+    const show = (symbols: ReturnType<typeof textOutline>['symbols']): string =>
+      symbols
+        .map(
+          (s) => `${s.name}@${s.start.line}` + (s.children.length ? `[${show(s.children)}]` : ''),
+        )
+        .join(' ');
+    return show(textOutline(text).symbols);
+  };
+
+  it('finds Markdown, underlined, numbered, capital and section titles', () => {
+    const text = [
+      'Meeting notes', // 1
+      '=============',
+      'Some text.',
+      '',
+      '1. Agenda', // 5
+      'What we said.',
+      '',
+      '1.1 Budget', // 8
+      'Numbers.',
+      '',
+      '## Decisions', // 11
+      '',
+      'TODO', // 13
+      '- call Dana',
+      '',
+      '[settings]', // 16
+      'key=value',
+    ].join('\n');
+    // One level per number: `1.` is a first-level title like the underlined one.
+    expect(tree(text)).toBe(
+      'Meeting notes@1 1. Agenda@5[1.1 Budget@8 Decisions@11] TODO@13 [settings]@16',
+    );
+    // A section runs to the line before the next title of its level or higher.
+    const [notes, agenda] = textOutline(text).symbols;
+    expect(notes.end.line).toBe(4);
+    expect(agenda.end.line).toBe(12);
+  });
+
+  it('nests labels under the last title and leaves lists and sentences out', () => {
+    const text = [
+      '# Shopping', // 1
+      '',
+      'Fruit:', // 3
+      '- apples',
+      '',
+      '1. milk', // a list: followed by another numbered line
+      '2. bread',
+      '',
+      'THIS IS A SENTENCE.',
+      '',
+      '  Indented:',
+      'Not after a blank line:',
+      '',
+      'Vegetables :', // 14
+    ].join('\n');
+    expect(tree(text)).toBe('Shopping@1[Fruit@3 Vegetables@14]');
+  });
+
+  it('has nothing for a text without titles', () => {
+    expect(textOutline('just one line\nand another one').symbols).toEqual([]);
+    expect(textOutline('').symbols).toEqual([]);
   });
 });
