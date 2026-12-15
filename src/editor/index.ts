@@ -4,10 +4,12 @@
 //
 // The open documents themselves are listed in the editors store (store/editors.ts): this module
 // follows it, and disposes the model of a document as soon as the store no longer lists it.
+import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
 import { onDisk } from '../lib/locations';
 import { decompiledPath, isDecompiled, type DocumentOrigin } from '../lib/decompiled';
+import { isNote } from '../lib/notes/documents';
 import type { EditorConfigProps } from '../lib/editorconfig';
 import {
   indentationEdits,
@@ -89,6 +91,18 @@ import './ai';
 import './outline';
 // C# scratches and SQL queries: kernel services and Ctrl+Enter (editor/scratch.ts).
 import './scratch';
+// Notes: read, written after each pause, language detected, JSON / XML formatted.
+import {
+  closeNote,
+  formatNoteModel,
+  noteLanguage,
+  publishNoteLanguage,
+  readNote,
+  watchNote,
+} from './notes';
+export { useNoteLanguages } from './notes';
+export { createCompareView } from './compare';
+export type { CompareOptions, CompareState, CompareView } from './compare';
 // AngularJS (1.x) navigation in templates and scripts (editor/angularjs.ts).
 import './angularjs';
 // Sass and Less imports: Go to definition on @use / @forward / @import (editor/styles.ts).
@@ -99,6 +113,7 @@ import './t4';
 import './reactSnippets';
 // Markdown: lists, tables, pasted images, link completion, diagnostics (issue #74).
 import { installMarkdownEditing } from './markdown';
+import { setCompareSource } from './compare';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -125,8 +140,10 @@ export interface DocumentInfo {
 /** The document cannot be edited: too large, or a document of an assembly. */
 const isReadOnly = (info: DocumentInfo) => info.tooLarge || !!info.origin;
 
-/** Reads a document: a file of the workspace, or a document of an assembly (issue #78). */
+/** Reads a document: a file of the workspace, a document of an assembly (issue #78), a note. */
 async function readDocument(root: string, path: string) {
+  if (isNote(path))
+    return { text: await readNote(path), tooLarge: false, encoding: undefined, origin: undefined };
   if (!isDecompiled(path)) return backend.readFile(...onDisk(root, path));
   const { text, origin } = await backend.decompiled.read(decompiledPath(path));
   return { text, origin, tooLarge: false, encoding: undefined };
@@ -166,14 +183,28 @@ interface Entry {
   rules: TextRules;
   /** Indentation chosen in the status bar or detected on demand: kept until the document closes. */
   manual?: { indent: Indent; detected: boolean };
+  /** A note: stops following it (written after each pause, language detected again). */
+  unwatch?: () => void;
 }
 
 const entries = new Map<string, Entry>();
 const loading = new Map<string, Promise<Entry>>();
 const keyOf = (tabId: string, path: string) => `${tabId}\n${path}`;
 
-/** Language of a file: chosen by hand for it or its extension (issue #71), else detected. */
-function languageOf(root: string, path: string, firstLine: string): LanguageDef {
+/** Comparisons (compare.ts) told when a document is opened, and before it is closed. */
+const openedListeners = new Set<(tabId: string, path: string) => void>();
+const closingListeners = new Set<(tabId: string, path: string) => void>();
+const listen = <T>(set: Set<T>, listener: T) => {
+  set.add(listener);
+  return () => void set.delete(listener);
+};
+
+/**
+ * Language of a file: chosen by hand for it or its extension (issue #71), else detected. A
+ * note's from its whole text (`text`), having no name.
+ */
+function languageOf(root: string, path: string, firstLine: string, text?: string): LanguageDef {
+  if (isNote(path)) return noteLanguage(path, text ?? firstLine);
   const chosen = languageOverride(useLanguageOverrides.getState(), absolutePath(root, path));
   return chosen ? languageById(chosen) : detectLanguage(path, firstLine);
 }
@@ -189,7 +220,8 @@ function setLanguage(entry: Entry, language: LanguageDef) {
   monaco.editor.setModelLanguage(entry.model, language.id);
   entry.info.language = language;
   applyRules(entry);
-  void attachDocument(entry.tabId, entry.root, entry.path, entry.model);
+  if (entry.unwatch) publishNoteLanguage(entry.tabId, entry.path, language.id);
+  else void attachDocument(entry.tabId, entry.root, entry.path, entry.model);
   languageListeners.forEach((listener) => listener(entry));
 }
 
@@ -197,7 +229,10 @@ function setLanguage(entry: Entry, language: LanguageDef) {
 useLanguageOverrides.subscribe(() => {
   for (const entry of entries.values())
     if (!entry.info.tooLarge)
-      setLanguage(entry, languageOf(entry.root, entry.path, entry.firstLine));
+      setLanguage(
+        entry,
+        languageOf(entry.root, entry.path, entry.firstLine, entry.model.getValue()),
+      );
 });
 
 /** Language of a loaded document (`undefined`: not loaded), for the language picker. */
@@ -235,7 +270,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       const origin = 'origin' in file ? file.origin : undefined;
       const tooLarge = !!file.tooLarge;
       const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);
-      const language = tooLarge ? PLAIN_TEXT : languageOf(root, path, firstLine);
+      const language = tooLarge ? PLAIN_TEXT : languageOf(root, path, firstLine, file.text);
       // A URI per tab and path: the same file in two main tabs gets two models.
       const uri = monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` });
       // A file shown in a references peek before being opened: its read-only model goes.
@@ -261,13 +296,23 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       };
       // Only a change of the "modified" flag reaches the store, never every keystroke.
       model.onDidChangeContent(() => {
-        if (entry.syncing) return;
+        // A note is written by itself (editor/notes.ts): never "modified".
+        if (entry.syncing || entry.unwatch) return;
         const dirty = model.getAlternativeVersionId() !== entry.savedVersion;
         if (dirty === entry.dirty) return;
         entry.dirty = dirty;
         useEditors.getState().setDirty(tabId, path, dirty);
       });
       entries.set(key, entry);
+      openedListeners.forEach((listener) => listener(tabId, path));
+      if (isNote(path)) publishNoteLanguage(tabId, path, language.id);
+      if (isNote(path))
+        entry.unwatch = watchNote({
+          path,
+          model,
+          setLanguage: (language) => setLanguage(entry, language),
+          language: () => entry.info.language,
+        });
       applyRules(entry);
       // The tab of a document of an assembly shows where it comes from (its badge).
       if (origin?.kind) useEditors.getState().setOrigin(tabId, path, origin.kind);
@@ -275,7 +320,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
       if (origin) setDebuggable(tabId, path, !!origin.debuggable);
       // `.editorconfig` read (once per folder) without holding the opening back; none outside
       // the workspace.
-      if (!origin)
+      if (!origin && !entry.unwatch)
         void editorConfigOf(root, path).then((config) => {
           if (entries.get(key) !== entry) return;
           entry.config = config;
@@ -283,7 +328,8 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         });
       // Language servers (lsp.ts: C#, TypeScript / JavaScript, Angular): started with the first
       // document of their tab.
-      if (!tooLarge) void attachDocument(tabId, root, path, model);
+      // A note has no project: no language server.
+      if (!tooLarge && !entry.unwatch) void attachDocument(tabId, root, path, model);
       return entry;
     })().finally(() => loading.delete(key));
     loading.set(key, pending);
@@ -303,6 +349,8 @@ export async function saveDocument(
 ): Promise<void> {
   const entry = entries.get(keyOf(tabId, path));
   if (!entry || isReadOnly(entry.info)) return;
+  // A note is written by itself; saving it elsewhere is "Save as" (EditorArea).
+  if (entry.unwatch) return;
   await formatBeforeSave(entry.model);
   if (entry.model.isDisposed()) return;
   // Whitespace rules (issue #63), after the formatting, in the same undo step for each.
@@ -407,6 +455,21 @@ const entryOf = (tabId: string, path: string) => {
   const entry = entries.get(keyOf(tabId, path));
   return entry && !entry.model.isDisposed() ? entry : undefined;
 };
+
+/**
+ * Formats (indents) or minifies a loaded note in JSON or XML, as one undo step; a text that is
+ * not well-formed is left as it is, the place of the problem passed to `reveal`.
+ */
+export function formatNoteDocument(
+  tabId: string,
+  path: string,
+  minify: boolean,
+  reveal: (line: number, column: number) => void,
+): boolean {
+  const entry = entryOf(tabId, path);
+  if (!entry?.unwatch) return false;
+  return formatNoteModel(entry.model, entry.info.language.id, minify, reveal);
+}
 
 /** Indentation chosen for a document (status bar, palette): kept until it is closed. */
 function chooseIndent(entry: Entry, indent: Indent, detected = false) {
@@ -619,11 +682,36 @@ useEditors.subscribe((state) => {
   for (const [key, entry] of entries) {
     const docs = state.tabs[entry.tabId]?.docs;
     if (!docs?.some((d) => d.path === entry.path)) {
+      closingListeners.forEach((listener) => listener(entry.tabId, entry.path));
+      if (entry.unwatch) {
+        entry.unwatch();
+        closeNote(entry.path, entry.model.getValue());
+        publishNoteLanguage(entry.tabId, entry.path, null);
+      }
       detachDocument(entry.model);
       entry.model.dispose();
       entries.delete(key);
     }
   }
+});
+
+// The documents compared in a `compare:` tab (compare.ts): live models of the open ones, the
+// disk's text of the others, in the language they would open in.
+setCompareSource({
+  live(tabId, path) {
+    const entry = entries.get(keyOf(tabId, path));
+    return entry && !entry.model.isDisposed()
+      ? { model: entry.model, readOnly: isReadOnly(entry.info) }
+      : null;
+  },
+  async read(root, path) {
+    const file = await readDocument(root, path);
+    if (file.tooLarge) throw new Error(t('compare.tooLarge'));
+    const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);
+    return { text: file.text, language: languageOf(root, path, firstLine, file.text).id };
+  },
+  onOpened: (listener) => listen(openedListeners, listener),
+  onClosing: (listener) => listen(closingListeners, listener),
 });
 
 /** Appearance options that follow the settings of Baku. */

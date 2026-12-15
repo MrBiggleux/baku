@@ -22,6 +22,8 @@ mod jump_list;
 // Local history of the files (versions kept at each save).
 mod diagnostics;
 mod history;
+// Notes and "Open in Baku" (shell integration).
+mod notes;
 mod scratch;
 // Project formatters and exclusions (issue #72).
 mod languages;
@@ -152,6 +154,8 @@ pub fn run() {
             app.manage(baku_core::logs_dotnet::Companions::default());
             // Local history of the files: a version at each save (history.rs).
             app.manage(history::state(app.handle()));
+            // Notes: untitled texts kept in the application data (notes.rs).
+            app.manage(notes::state(app.handle()));
             // Folders attached to the workspaces (issue #38), in the application data.
             app.manage(commands::attached_store(app.handle()));
             // Plugins: registry, native sides, keychain namespaces (plugins.rs, issue #53).
@@ -202,6 +206,12 @@ pub fn run() {
             devtools::tools_hash_file,
             devtools::tools_hash_cancel,
             history::history_record,
+            notes::notes_list,
+            notes::notes_read,
+            notes::notes_write,
+            notes::notes_remove,
+            notes::shell_integration_status,
+            notes::shell_integration_set,
             history::history_list,
             history::history_read,
             commands::update_check,

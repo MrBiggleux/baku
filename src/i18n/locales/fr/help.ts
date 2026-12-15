@@ -46,6 +46,7 @@ export const help = {
     save: 'Enregistrer',
     closeTab: 'Fermer le fichier',
     newWorkspaceTab: 'Nouvel onglet d’espace de travail',
+    newNote: 'Nouvelle note',
     closeWorkspaceTab: 'Fermer l’onglet d’espace de travail',
     nextWorkspaceTab: 'Onglet suivant',
     previousWorkspaceTab: 'Onglet précédent',
@@ -96,6 +97,8 @@ export const help = {
     moveEditorToNextGroup: 'Déplacer l’éditeur vers le groupe suivant',
     moveEditorToPreviousGroup: 'Déplacer l’éditeur vers le groupe précédent',
     pinTab: 'Épingler ou détacher l’onglet',
+    nextChange: 'Différence suivante (comparaison)',
+    previousChange: 'Différence précédente (comparaison)',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

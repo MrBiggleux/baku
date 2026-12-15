@@ -33,6 +33,7 @@ import {
   Palette,
   Activity,
   Binary,
+  StickyNote,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
@@ -141,6 +142,19 @@ export function registerShellCommands(): () => void {
       shortcut: 'newWorkspaceTab',
       enabled: () => useSettings.getState().workspaceTabs,
       run: () => useWorkspace.getState().newTab(),
+    },
+    {
+      // Notes (store/notes.ts): in the active main tab, the start page's included.
+      id: 'notes.new',
+      label: (t) => t('notes.commands.new'),
+      group: (t) => t('notes.group'),
+      icon: icon(StickyNote),
+      shortcut: 'newNote',
+      // The notes are a lazy chunk (vite.config.ts): loaded with the first one.
+      run: async () => {
+        const { useNotes } = await import('../store/notes');
+        useNotes.getState().create(useWorkspace.getState().activeId);
+      },
     },
     {
       id: 'workspace.closeTab',

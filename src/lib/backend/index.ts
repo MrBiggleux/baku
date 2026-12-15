@@ -29,6 +29,8 @@ import type {
   HistoryLabel,
   LaunchPath,
   JumpListEntry,
+  NoteFile,
+  ShellIntegration,
   BuildAction,
   BuildOptions,
   BuildStamp,
@@ -269,6 +271,20 @@ export interface Backend {
    * user removed from the list since the last update.
    */
   setJumpList(category: string, entries: JumpListEntry[]): Promise<string[]>;
+
+  /* Notes (`src-tauri/src/notes.rs`): untitled texts kept in the application data. */
+  notes: {
+    /** Every note, the most recently written first. */
+    list(): Promise<NoteFile[]>;
+    /** The text of a note (empty when it was never written). */
+    read(id: string): Promise<string>;
+    write(id: string, text: string): Promise<void>;
+    remove(id: string): Promise<void>;
+  };
+  /** "Open in Baku" in the file manager's context menu: possible here, and present. */
+  shellIntegration(): Promise<ShellIntegration>;
+  /** Adds "Open in Baku" (`label` in the UI language) or removes it. */
+  setShellIntegration(enabled: boolean, label: string): Promise<ShellIntegration>;
 
   /* Local history of the files (`src-tauri/src/history.rs`): a version kept at each save. */
   /**
@@ -623,6 +639,11 @@ export interface Backend {
   netfxRestore(tabId: string, target: string): Promise<string | null>;
   /** Asks where to save a text (system dialog) and writes it; false when cancelled. */
   saveText(defaultName: string, text: string): Promise<boolean>;
+  /**
+   * Asks where to save a text (system dialog, opened at `defaultPath`) and writes it in UTF-8:
+   * the path chosen, `null` when cancelled (a note's "Save as").
+   */
+  saveTextAs(defaultPath: string, text: string): Promise<string | null>;
   /* Diagrams (issue #54, `src-tauri/src/diagrams.rs`). */
   /** Project files read for the dependency diagram (paths relative to `root`), without MSBuild. */
   diagramProjects(root: string, projects: string[]): Promise<ProjectFacts[]>;

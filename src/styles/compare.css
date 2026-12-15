@@ -1,0 +1,115 @@
+/* Comparison tab of the editor area (CompareDocument.tsx). Colours: theme variables only. */
+.compare-doc {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+}
+.compare-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  font-size: 12px;
+}
+.compare-bar .segmented button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.compare-sides {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.compare-side {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  /* The removed (left) and added (right) colours of the diff, as a reminder of each side. */
+  background: var(--diff-del);
+}
+.compare-side.right {
+  background: var(--diff-add);
+}
+.compare-side-label {
+  flex: 0 100 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A narrow group: the file names only (their colour tells the side; the label is in the tip). */
+@container (max-width: 760px) {
+  .compare-side-label {
+    display: none;
+  }
+}
+.compare-side-name {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compare-side-state {
+  flex: none;
+  color: var(--text-faint);
+}
+.compare-side-state.live {
+  color: var(--accent);
+}
+.compare-side-dirty {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+}
+.compare-count {
+  flex: none;
+  min-width: 8ch;
+  color: var(--text-muted);
+  text-align: right;
+}
+.compare-separator {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--border);
+}
+.compare-host {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+/* The bar appears without a jump, unless animations are reduced. */
+@media (prefers-reduced-motion: no-preference) {
+  .compare-bar {
+    animation: compare-in 0.18s ease-out;
+  }
+}
+@keyframes compare-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (forced-colors: active) {
+  .compare-side,
+  .compare-side.right {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+}

@@ -32,6 +32,7 @@ import { checkInside, demoContent, demoFs, emptyDirsIn, isFile, setContent } fro
 import { bestPaths } from './demoFuzzy';
 import { demoImportSources } from './demoImport';
 import { demoHistory } from './demoHistory';
+import { demoNotes } from './demoNotes';
 import { demoAngular } from './demoAngular';
 import { demoLsp } from './demoLsp';
 import { demoDecompiled } from './demoDecompiled';
@@ -125,6 +126,9 @@ function demoEncoding(root: string, path: string): TextEncoding {
     (root === NETFX_ROOT && path.endsWith('.cs') ? 'utf8-bom' : 'utf8')
   );
 }
+
+/** "Open in Baku" of the simulated machine. */
+let demoShellIntegration = false;
 
 export const demoBackend: Backend = {
   appInfo: async () => structuredClone(info),
@@ -257,6 +261,13 @@ export const demoBackend: Backend = {
   takeLaunchPaths: async () => [],
   // No taskbar in the browser.
   setJumpList: async () => [],
+  // Notes in the browser's storage (demoNotes.ts); "Open in Baku" simulated in memory.
+  notes: demoNotes,
+  shellIntegration: async () => ({ supported: true, installed: demoShellIntegration }),
+  setShellIntegration: async (enabled) => {
+    demoShellIntegration = enabled;
+    return { supported: true, installed: enabled };
+  },
   // Local history in memory (demoHistory.ts).
   historyRecord: demoHistory.record,
   historyList: demoHistory.list,
@@ -491,6 +502,11 @@ export const demoBackend: Backend = {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
+  },
+  // A download in the browser: no path to open afterwards.
+  saveTextAs: async (defaultPath, text) => {
+    await demoBackend.saveText(defaultPath.split(/[\\/]/).pop() ?? 'note.txt', text);
+    return null;
   },
   // Diagrams (demoDiagrams.ts, issue #54): the demo project files, a download for the PNG.
   diagramProjects: async (root, projects) =>

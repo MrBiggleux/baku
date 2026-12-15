@@ -17,6 +17,7 @@ import { sr as boards } from './boards';
 import { sr as migrate } from './migrate';
 import { sr as aspire } from './aspire';
 import { sr as scratch } from './scratch';
+import { sr as notes } from './notes';
 import { sr as stack } from './stack';
 import { sr as devtools } from './devtools';
 import { sr as npm } from './npm';
@@ -1221,6 +1222,7 @@ export const sr: HelpContent = {
     profiler,
     aspire,
     scratch,
+    notes,
     stack,
     devtools,
     npm,

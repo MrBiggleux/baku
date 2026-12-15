@@ -87,6 +87,21 @@ export function buildTheme(read: ReadVariable, base: ThemeBase): editor.IStandal
   set('editorStickyScrollHover.background', color('--editor-line-highlight'));
   set('minimap.background', editorBg);
   set('editorOverviewRuler.border', color('--border'));
+  // Diffs (comparison tab, local history, previews): the palette's success and error colours,
+  // as the app's `--diff-*` (themes.css), instead of Monaco's saturated defaults.
+  set('diffEditor.insertedLineBackground', color('--ok', 0.13));
+  set('diffEditor.removedLineBackground', color('--error', 0.13));
+  set('diffEditor.insertedTextBackground', color('--ok', 0.3));
+  set('diffEditor.removedTextBackground', color('--error', 0.3));
+  set('diffEditorGutter.insertedLineBackground', color('--ok', 0.22));
+  set('diffEditorGutter.removedLineBackground', color('--error', 0.22));
+  set('diffEditorOverview.insertedForeground', color('--ok', 0.6));
+  set('diffEditorOverview.removedForeground', color('--error', 0.6));
+  set('diffEditor.diagonalFill', color('--border', 0.7));
+  set('diffEditor.unchangedRegionBackground', color('--bg-elev'));
+  set('diffEditor.unchangedRegionForeground', color('--text-muted'));
+  set('diffEditor.unchangedCodeBackground', color('--editor-line-highlight', 0.5));
+  set('diffEditor.move.border', color('--info', 0.6));
   set('editorError.foreground', color('--error'));
   set('editorWarning.foreground', color('--warn'));
   set('editorInfo.foreground', color('--info'));

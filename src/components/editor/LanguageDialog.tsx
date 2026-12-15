@@ -5,8 +5,11 @@
 import { Languages } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useT } from '../../i18n';
-import { documentLanguage } from '../../editor';
-import { detectLanguage, LANGUAGES, PLAIN_TEXT } from '../../editor/languages';
+import { documentLanguage, documentText } from '../../editor';
+import { detectLanguage, languageById, LANGUAGES, PLAIN_TEXT } from '../../editor/languages';
+import { detectNoteLanguage } from '../../lib/notes/detect';
+import { isNote } from '../../lib/notes/documents';
+import { noteTitleOf } from '../../store/notes';
 import { absolutePath, fileName } from '../../lib/editorActions';
 import {
   extensionOf,
@@ -62,7 +65,10 @@ function LanguageForm({
   const overrides = useLanguageOverrides();
   const chosenFile = overrides.files[absolute];
   const chosenExtension = extension ? overrides.extensions[extension] : undefined;
-  const detected = detectLanguage(path);
+  // A note has no name: its language is detected from its text.
+  const detected = isNote(path)
+    ? languageById(detectNoteLanguage(documentText(tabId, path) ?? ''))
+    : detectLanguage(path);
   const current = documentLanguage(tabId, path) ?? detected;
   const [language, setLanguage] = useState(current.id);
   const [scope, setScope] = useState<Scope>(chosenExtension && !chosenFile ? 'extension' : 'file');
@@ -100,7 +106,7 @@ function LanguageForm({
       }}
     >
       <p className="faint">
-        {fileName(path)} ·{' '}
+        {isNote(path) ? noteTitleOf(path) : fileName(path)} ·{' '}
         {chosenFile || chosenExtension
           ? t('groups.language.chosen')
           : t('groups.language.detected', {

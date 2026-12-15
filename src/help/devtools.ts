@@ -92,8 +92,8 @@ export const fr: HelpTopicContent = {
       items: [
         'Tapez `guid` (ou `uuid`) : la complétion propose un nouveau GUID, aléatoire ou ordonné, sous la forme du langage (`new Guid("…")` en C#, `{…}` en majuscules dans un projet). **Insérer un nouveau GUID** (menu de l’éditeur, palette) en met un à chaque curseur.',
         'Les couleurs ont une pastille dans le code (CSS, SCSS, HTML, XAML, C#, TypeScript) : un clic ouvre le sélecteur, qui réécrit la couleur dans la même syntaxe.',
-        '**Ouvrir la sélection dans les outils de développement** (menu de l’éditeur) choisit l’outil d’après le texte : JSON, XML, JWT, GUID, couleur, horodatage… **Comparer avec le presse-papiers** compare le fichier (ou la sélection) au texte copié.',
-        'Dans l’explorateur : **Sélectionner pour comparer** sur un fichier, puis **Comparer avec « … »** sur un autre ; **Calculer le hachage…** sur un fichier.',
+        '**Ouvrir la sélection dans les outils de développement** (menu de l’éditeur) choisit l’outil d’après le texte : JSON, XML, JWT, GUID, couleur, horodatage… **Comparer avec le presse-papiers** compare le fichier au texte copié dans un onglet de comparaison (voir « Groupes d’éditeurs, onglets et comparaison »), ou la sélection dans l’outil **Comparer**.',
+        'Dans l’explorateur : **Sélectionner pour comparer** sur un fichier, puis **Comparer avec « … »** sur un autre (un onglet de comparaison) ; **Calculer le hachage…** sur un fichier.',
       ],
     },
   ],
@@ -187,8 +187,8 @@ export const en: HelpTopicContent = {
       items: [
         'Type `guid` (or `uuid`): the completion offers a new GUID, random or ordered, in the form of the language (`new Guid("…")` in C#, `{…}` in capitals in a project). **Insert new GUID** (editor menu, palette) puts one at each cursor.',
         'Colours have a swatch in the code (CSS, SCSS, HTML, XAML, C#, TypeScript): a click opens the picker, which writes the colour back in the same syntax.',
-        '**Open selection in developer tools** (editor menu) picks the tool from the text: JSON, XML, JWT, GUID, colour, timestamp… **Compare with clipboard** compares the file (or the selection) with the copied text.',
-        'In the explorer: **Select for compare** on a file, then **Compare with “…”** on another; **Compute hash…** on a file.',
+        '**Open selection in developer tools** (editor menu) picks the tool from the text: JSON, XML, JWT, GUID, colour, timestamp… **Compare with clipboard** compares the file with the copied text in a comparison tab (see “Editor groups, tabs and comparison”), or the selection in the **Compare** tool.',
+        'In the explorer: **Select for compare** on a file, then **Compare with “…”** on another (a comparison tab); **Compute hash…** on a file.',
       ],
     },
   ],
@@ -282,8 +282,8 @@ export const sr: HelpTopicContent = {
       items: [
         'Otkucajte `guid` (ili `uuid`): dopunjavanje nudi novi GUID, nasumičan ili uređen, u obliku jezika (`new Guid("…")` u C#-u, `{…}` velikim slovima u projektu). **Umetni novi GUID** (meni editora, paleta) stavlja po jedan na svaki kursor.',
         'Boje imaju uzorak u kodu (CSS, SCSS, HTML, XAML, C#, TypeScript): klik otvara birač, koji boju upisuje u istoj sintaksi.',
-        '**Otvori izbor u alatima za programere** (meni editora) bira alat prema tekstu: JSON, XML, JWT, GUID, boja, vremenska oznaka… **Uporedi sa privremenom memorijom** poredi fajl (ili izbor) sa kopiranim tekstom.',
-        'U istraživaču: **Izaberi za poređenje** na jednom fajlu, pa **Uporedi sa „…”** na drugom; **Izračunaj heš…** na fajlu.',
+        '**Otvori izbor u alatima za programere** (meni editora) bira alat prema tekstu: JSON, XML, JWT, GUID, boja, vremenska oznaka… **Uporedi sa privremenom memorijom** poredi fajl sa kopiranim tekstom u kartici poređenja (vidi „Grupe editora, kartice i poređenje”), ili izbor u alatu **Poređenje**.',
+        'U istraživaču: **Izaberi za poređenje** na jednom fajlu, pa **Uporedi sa „…”** na drugom (kartica poređenja); **Izračunaj heš…** na fajlu.',
       ],
     },
   ],

@@ -53,6 +53,7 @@ import { useTerminals } from '../../store/terminal';
 import { Modal } from '../Modal';
 import { EditorSettings } from './EditorSettings';
 import { LanguagesSettings } from './LanguagesSettings';
+import { ShellIntegrationSetting } from './ShellIntegrationSetting';
 import { ImportSettingsSetting } from './ImportSettingsSetting';
 import { KeymapSettings } from './KeymapSettings';
 import { LogSettings } from './LogSettings';
@@ -197,6 +198,7 @@ function General() {
           onChange={(on) => useSettings.getState().set({ workspaceTabs: on })}
         />
       </Setting>
+      <ShellIntegrationSetting />
       <Setting title={t('explorer.nesting.label')} desc={t('explorer.nesting.desc')}>
         <Switch
           label={t('explorer.nesting.label')}

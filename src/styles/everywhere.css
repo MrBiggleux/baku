@@ -12,6 +12,10 @@
   padding: 6px 8px 0;
   border-bottom: 1px solid var(--border);
 }
+/* Choosing a file for another feature (compare): the files only. */
+.everywhere-tabs[hidden] {
+  display: none;
+}
 .everywhere-tab {
   position: relative;
   padding: 6px 12px 8px;

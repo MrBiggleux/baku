@@ -43,6 +43,7 @@ export const help: Messages['help'] = {
     save: 'Save',
     closeTab: 'Close the file',
     newWorkspaceTab: 'New workspace tab',
+    newNote: 'New note',
     closeWorkspaceTab: 'Close the workspace tab',
     nextWorkspaceTab: 'Next tab',
     previousWorkspaceTab: 'Previous tab',
@@ -93,6 +94,8 @@ export const help: Messages['help'] = {
     moveEditorToNextGroup: 'Move editor to next group',
     moveEditorToPreviousGroup: 'Move editor to previous group',
     pinTab: 'Pin or unpin tab',
+    nextChange: 'Next difference (comparison)',
+    previousChange: 'Previous difference (comparison)',
   },
   releases: {
     installed: 'Installed',

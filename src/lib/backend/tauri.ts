@@ -96,6 +96,8 @@ import type {
   ImportSource,
   HistoryEntry,
   LaunchPath,
+  NoteFile,
+  ShellIntegration,
   ToolStatus,
   UpdateInfo,
   VisualStudioT4,
@@ -183,6 +185,15 @@ export const tauriBackend: Backend = {
   importSources: () => invoke<ImportSource[]>('import_sources'),
   takeLaunchPaths: () => invoke<LaunchPath[]>('launch_paths_take'),
   setJumpList: (category, entries) => invoke<string[]>('jump_list_set', { category, entries }),
+  notes: {
+    list: () => invoke<NoteFile[]>('notes_list'),
+    read: (id) => invoke<string>('notes_read', { id }),
+    write: (id, text) => invoke<void>('notes_write', { id, text }),
+    remove: (id) => invoke<void>('notes_remove', { id }),
+  },
+  shellIntegration: () => invoke<ShellIntegration>('shell_integration_status'),
+  setShellIntegration: (enabled, label) =>
+    invoke<ShellIntegration>('shell_integration_set', { enabled, label }),
   historyRecord: (root, path, text, label) =>
     invoke<HistoryEntry | null>('history_record', { root, path, text, label }),
   historyList: (root, path) => invoke<HistoryEntry[]>('history_list', { root, path }),
@@ -427,6 +438,12 @@ export const tauriBackend: Backend = {
     if (!path) return false;
     await invoke<void>('files_save_as', { path, text });
     return true;
+  },
+  saveTextAs: async (defaultPath, text) => {
+    const path = await save({ defaultPath });
+    if (!path) return null;
+    await invoke<void>('files_save_as', { path, text });
+    return path;
   },
   // Diagrams (`src-tauri/src/diagrams.rs`, issue #54).
   diagramProjects: (root, projects) =>

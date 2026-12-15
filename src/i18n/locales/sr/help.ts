@@ -43,6 +43,7 @@ export const help: Messages['help'] = {
     save: 'Sačuvaj',
     closeTab: 'Zatvori fajl',
     newWorkspaceTab: 'Nova kartica radnog prostora',
+    newNote: 'Nova beleška',
     closeWorkspaceTab: 'Zatvori karticu radnog prostora',
     nextWorkspaceTab: 'Sledeća kartica',
     previousWorkspaceTab: 'Prethodna kartica',
@@ -93,6 +94,8 @@ export const help: Messages['help'] = {
     moveEditorToNextGroup: 'Premesti editor u sledeću grupu',
     moveEditorToPreviousGroup: 'Premesti editor u prethodnu grupu',
     pinTab: 'Prikači ili otkači karticu',
+    nextChange: 'Sledeća razlika (poređenje)',
+    previousChange: 'Prethodna razlika (poređenje)',
   },
   releases: {
     installed: 'Instalirana',

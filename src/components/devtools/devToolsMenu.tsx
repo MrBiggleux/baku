@@ -1,35 +1,23 @@
-// Developer toolbox entries of the explorer's file menu: "Select for compare" then "Compare with
-// selected" (as VS Code), and the hashes of the file. Light: the toolbox itself is loaded when
-// an entry is chosen.
+// Entries of the explorer's file menu: "Select for compare" then "Compare with selected" (as
+// VS Code: a comparison tab of the editor area), and the hashes of the file (developer toolbox).
+// Light: the toolbox itself is loaded when an entry is chosen.
 import { ArrowLeftRight, Hash, SquareDashedMousePointer } from 'lucide-react';
 import type { Translate } from '../../i18n';
-import { backend } from '../../lib/backend';
+import { comparePath } from '../../lib/compare/documents';
 import type { MenuItem } from '../../lib/contextMenu';
 import { absolutePathOf } from '../../lib/fileActions';
 import { useDevTools } from '../../store/devTools';
-import { notify } from '../../store/toasts';
-import { useWorkspace } from '../../store/workspace';
+import { useEditors } from '../../store/editors';
 
 const ICON = 14;
 const nameOf = (path: string) => path.split('/').pop() ?? path;
-const rootOf = (tabId: string) =>
-  useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace?.root ?? '';
 
-/** Opens the comparison of two files of a tab (relative paths). */
-export async function compareFiles(tabId: string, left: string, right: string, t: Translate) {
-  const root = rootOf(tabId);
-  try {
-    const [a, b] = await Promise.all([backend.readFile(root, left), backend.readFile(root, right)]);
-    useDevTools.getState().show('compare', {
-      left: { text: a.text, name: nameOf(left) },
-      right: { text: b.text, name: nameOf(right) },
-    });
-  } catch (error) {
-    notify.error(
-      t('devtools.compare.loadFailed', { name: `${nameOf(left)}, ${nameOf(right)}` }),
-      error,
-    );
-  }
+/**
+ * Opens the comparison of two files of a tab (locations) as a tab of the editor area, beside the
+ * other files (lib/compare/documents.ts): live, the open ones editable there.
+ */
+export function compareFiles(tabId: string, left: string, right: string) {
+  useEditors.getState().open(tabId, comparePath(left, right), { pin: true, focus: true });
 }
 
 export function devToolsMenuItems(tabId: string, path: string, t: Translate): MenuItem[] {
@@ -44,7 +32,7 @@ export function devToolsMenuItems(tabId: string, path: string, t: Translate): Me
     withFirst && {
       label: t('devtools.menu.compareWith', { name: nameOf(withFirst) }),
       icon: <ArrowLeftRight size={ICON} />,
-      onClick: () => void compareFiles(tabId, withFirst, path, t),
+      onClick: () => compareFiles(tabId, withFirst, path),
     },
     {
       label: t('devtools.menu.hash'),

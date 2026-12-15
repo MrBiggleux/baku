@@ -95,6 +95,23 @@ export interface JumpListEntry {
   isFolder: boolean;
 }
 
+/** A note on the disk (`baku_core::notes::NoteFile`). */
+export interface NoteFile {
+  id: string;
+  /** Size of the text, in bytes. */
+  size: number;
+  /** Last write, in milliseconds since the Unix epoch. */
+  modifiedMs: number;
+  /** First non-empty line, trimmed and shortened. */
+  preview: string;
+}
+
+/** "Open in Baku" in the file manager (`baku_core::shell_integration::ShellIntegration`). */
+export interface ShellIntegration {
+  supported: boolean;
+  installed: boolean;
+}
+
 /** Settings of another IDE of the machine (`baku_core::ide_import::ImportSource`). */
 export interface ImportSource {
   ide: 'vscode' | 'rider' | 'visual-studio';

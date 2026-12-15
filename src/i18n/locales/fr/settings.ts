@@ -18,6 +18,12 @@ export const settings = {
   workspaceTabs: 'Onglets d’espaces de travail',
   workspaceTabsDesc:
     'Ouvrir une solution ou un dossier l’ouvre dans un nouvel onglet principal, comme Rider sur macOS. Désactivé : il remplace celui de l’onglet en cours, et les autres onglets sont fermés.',
+  shellIntegration: 'Ouvrir dans Baku',
+  shellIntegrationDesc:
+    'Ajoute « Ouvrir dans Baku » au menu contextuel des fichiers et des dossiers de l’explorateur de fichiers, pour vous seul (Windows : sous « Afficher d’autres options » de Windows 11 ; Linux : Dolphin, Nautilus et Nemo). Un dossier s’ouvre comme espace de travail, un fichier dans son dossier.',
+  shellIntegrationUnsupported:
+    'Pas disponible sur ce système : utilisez « Ouvrir avec » du Finder.',
+  shellIntegrationFailed: 'Impossible de modifier le menu contextuel du système.',
   display: 'Affichage',
   aboutLicence: 'Logiciel libre sous licence MIT, membre de la suite Bestiaire.',
   aboutIcons: 'Icônes de fichiers : Material Icon Theme (licence MIT).',
