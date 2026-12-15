@@ -14,7 +14,7 @@ export const OUTLINE_KINDS = {
   array: 18,
   object: 19,
   null: 21,
-  /** A Markdown heading. */
+  /** A Markdown heading, or a title of a plain text. */
   heading: 101,
   /** An XML element. */
   element: 102,
@@ -45,7 +45,7 @@ export interface OutlineSymbol {
 }
 
 /** What produced an outline. */
-export type OutlineSource = 'lsp' | 'markdown' | 'json' | 'xml';
+export type OutlineSource = 'lsp' | 'markdown' | 'json' | 'xml' | 'text';
 
 export interface DocumentOutline {
   /** Document, relative to the workspace root. */

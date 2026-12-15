@@ -20,6 +20,8 @@
   display: flex;
   flex: none;
   min-width: 0;
+  /* A narrow group (split) keeps room for its tabs: the tools below give way first. */
+  container-type: inline-size;
   border-bottom: 1px solid var(--border);
   background: var(--bg-elev);
 }
@@ -39,6 +41,19 @@
   align-items: center;
   padding: 0 6px;
   border-left: 1px solid var(--border);
+}
+/* Narrow group: the note's language label (also in the tab menu), then every tool but the
+   split button (their commands stay in the tab menu and the palette). */
+@container (max-width: 560px) {
+  .editor-tabbar .note-language,
+  .editor-tabbar .note-tools-icon {
+    display: none;
+  }
+}
+@container (max-width: 380px) {
+  .editor-tabbar > .editor-tools:not(.editor-split) {
+    display: none;
+  }
 }
 .editor-tools .segmented button {
   height: 24px;

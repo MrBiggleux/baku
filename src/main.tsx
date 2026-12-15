@@ -16,19 +16,19 @@ import { startIngest } from './store/logIngest';
 import { restoreTabs, seedDemoRecent } from './store/workspace';
 import { startLanguageSettings } from './store/workspaceSettings';
 
-// Demo mode (browser): the simulated workspaces appear as recent ones.
-void seedDemoRecent();
-// Workspaces of the tabs left open in the last session.
-restoreTabs();
-// Live sync with the file system: one watcher per workspace tab.
-startFsWatch();
-// Exclusions and JSON schema downloads given to the engine (issue #72).
-startLanguageSettings();
-// Network reception of logs (issue #60), only when the user turned it on.
-startIngest();
-
-// The texts of the UI language first (French is bundled, the others are loaded on demand).
+// The texts of the UI language first (every language is loaded on demand, French too): what
+// starts below may already translate a text (a tab, a notification).
 void loadLanguage(useSettings.getState().language).finally(() => {
+  // Demo mode (browser): the simulated workspaces appear as recent ones.
+  void seedDemoRecent();
+  // Workspaces of the tabs left open in the last session.
+  restoreTabs();
+  // Live sync with the file system: one watcher per workspace tab.
+  startFsWatch();
+  // Exclusions and JSON schema downloads given to the engine (issue #72).
+  startLanguageSettings();
+  // Network reception of logs (issue #60), only when the user turned it on.
+  startIngest();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

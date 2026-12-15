@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { flexShares } from '../lib/flexShares';
 import {
   closeDocs,
   closeInGroup,
@@ -215,5 +216,17 @@ describe('grid of groups', () => {
       before: false,
     });
     expect(grid(moveInDirection(s, 'c', 'g3', 'right'))).toBe('row: a | b | c');
+  });
+});
+
+describe('flex shares', () => {
+  it('fill the line whatever the weights left by closed groups', () => {
+    // A split then the new group closed: the group left keeps 0.5, and still fills the area.
+    const s = closeInGroup(splitGroup(open(empty, 'a'), 'g1', 'row'), 'g2', ['a']);
+    expect(s.weights).toEqual({ g1: 0.5 });
+    expect(flexShares(['g1'], s.weights)).toEqual([1]);
+    expect(flexShares(['a', 'b'], { a: 0.125, b: 0.375 })).toEqual([0.5, 1.5]);
+    // Missing or invalid weights count as 1.
+    expect(flexShares(['a', 'b', 'c'], { a: 2, b: -1 })).toEqual([1.5, 0.75, 0.75]);
   });
 });

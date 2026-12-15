@@ -58,6 +58,7 @@ import {
   fileName,
 } from '../../lib/editorActions';
 import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
+import { flexShares } from '../../lib/flexShares';
 import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
 import { efDocumentTitle, isEfDocument } from '../../lib/ef/documents';
@@ -293,6 +294,11 @@ function GridLine({
   children?: ReactNode;
 }) {
   const keys = cells.map((c) => c.key).join(' ');
+  // React tip: derived from the props at each render, never kept in state (nothing to sync).
+  const grows = flexShares(
+    cells.map((c) => c.key),
+    weights,
+  );
   // Sizes of the cells (px), for the splitters, measured when the line or a cell resizes.
   const container = useRef<HTMLDivElement>(null);
   const [sizes, setSizes] = useState<Record<string, number>>({});
@@ -352,7 +358,7 @@ function GridLine({
               className="editor-group-slot"
               data-cell={cell.key}
               data-group={cell.group}
-              style={{ flex: `${weights?.[cell.key] ?? 1} 1 0` }}
+              style={{ flex: `${grows[index]} 1 0` }}
             >
               {cell.content}
             </div>

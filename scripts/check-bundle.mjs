@@ -106,6 +106,8 @@ for (const [chunk, code] of chunks)
 // Mermaid's core and two unused languages had slipped into it); a feature that grows it past
 // the budget belongs in a lazy chunk. 1.70 → 1.71 MB with the notes (2026-12): their code is a lazy
 // chunk (LAZY_VIEW_MODULES in vite.config.ts), only their French texts (≈ 2.5 KB) are at start-up.
+// 1.71 → 1.47 MB used (2026-12): the French texts (≈ 240 KB) are loaded on demand like English
+// and Serbian (i18n/languages.ts, before the first render); the budget is kept, room for features.
 const STARTUP_BUDGET = 1_710_000;
 const startupBytes = [...startup].reduce((n, chunk) => n + Buffer.byteLength(chunks.get(chunk)), 0);
 if (startupBytes > STARTUP_BUDGET) {
