@@ -11,6 +11,7 @@ import './styles/shell.css';
 import './styles/settings.css';
 import './styles/updates.css';
 import { startFsWatch } from './store/fsWatch';
+import { startJumpList } from './store/jumpList';
 import { startIngest } from './store/logIngest';
 import { restoreTabs, seedDemoRecent } from './store/workspace';
 import { startLanguageSettings } from './store/workspaceSettings';
@@ -27,10 +28,12 @@ startLanguageSettings();
 startIngest();
 
 // The texts of the UI language first (French is bundled, the others are loaded on demand).
-void loadLanguage(useSettings.getState().language).finally(() =>
+void loadLanguage(useSettings.getState().language).finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>,
-  ),
-);
+  );
+  // Windows: the recent workspaces in the Jump List of the taskbar button (title translated).
+  void startJumpList();
+});

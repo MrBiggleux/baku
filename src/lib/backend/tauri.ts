@@ -184,6 +184,7 @@ export const tauriBackend: Backend = {
   cancelHash: () => invoke<void>('tools_hash_cancel'),
   importSources: () => invoke<ImportSource[]>('import_sources'),
   takeLaunchPaths: () => invoke<LaunchPath[]>('launch_paths_take'),
+  setJumpList: (category, entries) => invoke<string[]>('jump_list_set', { category, entries }),
   notes: {
     list: () => invoke<NoteFile[]>('notes_list'),
     read: (id) => invoke<string>('notes_read', { id }),

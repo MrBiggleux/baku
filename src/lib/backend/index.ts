@@ -28,6 +28,7 @@ import type {
   HistoryEntry,
   HistoryLabel,
   LaunchPath,
+  JumpListEntry,
   NoteFile,
   ShellIntegration,
   BuildAction,
@@ -264,6 +265,12 @@ export interface Backend {
   takeLaunchPaths(): Promise<LaunchPath[]>;
   /** New paths to open (a second launch, macOS "open with"): call `takeLaunchPaths`. */
   onOpenRequest(listener: () => void): () => void;
+  /**
+   * Windows Jump List (`src-tauri/src/jump_list.rs`): replaces its `category` (title in the UI
+   * language) with `entries`, most recent first; no-op on other systems. Returns the paths the
+   * user removed from the list since the last update.
+   */
+  setJumpList(category: string, entries: JumpListEntry[]): Promise<string[]>;
 
   /* Notes (`src-tauri/src/notes.rs`): untitled texts kept in the application data. */
   notes: {

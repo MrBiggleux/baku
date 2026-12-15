@@ -22,6 +22,8 @@ export const shell = {
     openSolution: 'Ouvrir une solution ou un projet…',
     openHint: 'Dossier, .sln, .slnx ou .csproj',
     recent: 'Récents',
+    /** Category of the recent workspaces in the Windows Jump List. */
+    jumpList: 'Espaces de travail récents',
     noRecent: 'Aucun espace de travail récent.',
     forget: 'Retirer de la liste',
     opening: 'Ouverture de {name}…',

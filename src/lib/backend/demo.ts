@@ -259,6 +259,8 @@ export const demoBackend: Backend = {
   pickSettingsFile: async () => null,
   // No command line in the browser.
   takeLaunchPaths: async () => [],
+  // No taskbar in the browser.
+  setJumpList: async () => [],
   // Notes in the browser's storage (demoNotes.ts); "Open in Baku" simulated in memory.
   notes: demoNotes,
   shellIntegration: async () => ({ supported: true, installed: demoShellIntegration }),

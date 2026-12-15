@@ -87,6 +87,14 @@ export interface LaunchPath {
   isDir: boolean;
 }
 
+/** A workspace of the Windows Jump List (`baku_core::jump_list::JumpListEntry`). */
+export interface JumpListEntry {
+  path: string;
+  name: string;
+  /** A folder (folder icon); otherwise a solution or a project (Baku's icon). */
+  isFolder: boolean;
+}
+
 /** A note on the disk (`baku_core::notes::NoteFile`). */
 export interface NoteFile {
   id: string;
