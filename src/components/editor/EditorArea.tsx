@@ -30,6 +30,7 @@ import {
   type DocumentInfo,
   type EditorView,
   type ViewOptions,
+  useNoteLanguages,
 } from '../../editor';
 import { useAnimations, useThemeKind, useThemePalette } from '../../hooks/useTheme';
 import { describeError, t as translate, useT } from '../../i18n';
@@ -46,6 +47,8 @@ import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
 import { efDocumentTitle, isEfDocument } from '../../lib/ef/documents';
 import { isWf3Document, wf3DocumentTitle } from '../../lib/wf3/documents';
+import { isNote, noteExtension, noteId } from '../../lib/notes/documents';
+import { noteTitle, useNotes } from '../../store/notes';
 import { isHighContrast } from '../../lib/themes';
 import { beginDrag, useDropSurface, useDropTarget, type DragData } from '../../store/drag';
 import {
@@ -82,6 +85,8 @@ import '../../styles/editorGroups.css';
 import { DecompiledBanner } from './DecompiledBanner';
 import { DiskChangeNotice } from './DiskChangeNotice';
 import { LanguageDialog } from './LanguageDialog';
+import { noteCommands, noteMenuItems, saveNoteAs } from './noteActions';
+import { NoteTools } from './NoteTools';
 import { Splitter } from '../Splitter';
 import { Segmented } from '../ui';
 
@@ -287,6 +292,8 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
     const hasActive = () => isActiveTab() && current().active !== null;
     const several = () => isActiveTab() && current().groups.length > 1;
     return registerCommands(
+      // Notes: Format, Minify, Save as, Delete on the active note (NoteTools.tsx).
+      ...noteCommands(tabId, root, () => (isActiveTab() ? current().active : null), view),
       {
         // Local history of the shown file (store/localHistory.ts).
         id: 'editor.localHistory',
@@ -448,6 +455,8 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
         run: () => {
           const path = current().active;
           if (!path) return;
+          // A note is written by itself: saving it is choosing where (a file).
+          if (isNote(path)) return saveNoteAs(tabId, root, path);
           // A .resx or .settings shown in its table: the table's session saves (issue #62).
           const kind = resourceKind(path);
           if (
@@ -711,7 +720,8 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
 
   // Active document: loaded on demand, then shown.
   useEffect(() => {
-    if (!active || !root || viewer) return;
+    // A note needs no workspace (the start page's tab shows notes too).
+    if (!active || (!root && !isNote(active)) || viewer) return;
     let current = true;
     loadDocument(tabId, root, active).then(
       (info) => {
@@ -827,6 +837,9 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
           groupIndex={index}
           groupCount={count}
         />
+        {active && isNote(active) && (
+          <NoteTools tabId={tabId} root={root} path={active} view={view} />
+        )}
         {previewable && (
           <div className="editor-tools">
             <MarkdownModes
@@ -1072,6 +1085,8 @@ function EditorTabs({
   const light = useThemeKind() === 'light';
   const strip = useRef<HTMLDivElement>(null);
   const meta = useMemo(() => new Map(docs.map((d) => [d.path, d])), [docs]);
+  // Notes: the icon of their language (detected while typing).
+  const noteLanguages = useNoteLanguages((s) => s.ids);
 
   // Same file name twice (two `Program.cs`): the parent folder tells them apart, as VS Code.
   const hints = useMemo(() => {
@@ -1138,7 +1153,9 @@ function EditorTabs({
                   ? 'model.sql'
                   : isWf3Document(path)
                     ? 'workflow.xoml'
-                    : fileName(path),
+                    : isNote(path)
+                      ? `note.${noteExtension(noteLanguages[`${tabId}\n${path}`] ?? '')}`
+                      : fileName(path),
                 false,
               ),
               light,
@@ -1220,12 +1237,20 @@ function tabMenu(
       onClick: () => moveTab(tabId, groupId, path, -1),
     },
     '-',
-    {
-      label: translate('editor.history.menu'),
-      onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
-    },
-    { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
-    { label: translate('editor.copyRelativePath'), onClick: () => copy(relativePath(path)) },
+    // A note has no file: its own items (Save as, language, delete).
+    ...(isNote(path)
+      ? noteMenuItems(tabId, root, path)
+      : [
+          {
+            label: translate('editor.history.menu'),
+            onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
+          },
+          { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
+          {
+            label: translate('editor.copyRelativePath'),
+            onClick: () => copy(relativePath(path)),
+          },
+        ]),
   ];
 }
 
@@ -1253,11 +1278,15 @@ interface ItemProps {
 const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
   const { tabId, root, groupId, path, active, preview, dirty, pinned } = props;
   const t = useT();
+  // A note's number ("Note 3"); `undefined` for the other documents.
+  const note = useNotes((s) => (isNote(path) ? s.meta[noteId(path) ?? ''] : undefined));
   const name = isEfDocument(path)
     ? efDocumentTitle(path)
     : isWf3Document(path)
       ? wf3DocumentTitle(path)
-      : fileName(path);
+      : isNote(path)
+        ? noteTitle(note)
+        : fileName(path);
   const close = () => void closeGroupDocuments(tabId, groupId, [path]);
   const menu = () => tabMenu(tabId, root, groupId, path, props.groupIndex, props.groupCount);
 
@@ -1306,7 +1335,9 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
           ? efDocumentTitle(path)
           : isWf3Document(path)
             ? wf3DocumentTitle(path)
-            : displayPath(path)
+            : isNote(path)
+              ? t('notes.tabTip', { title: name })
+              : displayPath(path)
       }
       // The name, and its state for screen readers (the dot and the italics are visual only).
       aria-label={label}

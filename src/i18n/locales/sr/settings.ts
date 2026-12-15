@@ -19,6 +19,12 @@ export const settings: Messages['settings'] = {
   workspaceTabs: 'Kartice radnih prostora',
   workspaceTabsDesc:
     'Otvaranje rešenja ili fascikle otvara ga u novoj glavnoj kartici, kao Rider na macOS-u. Isključeno: zamenjuje radni prostor tekuće kartice, a ostale kartice se zatvaraju.',
+  shellIntegration: 'Otvori u Baku-u',
+  shellIntegrationDesc:
+    'Dodaje „Otvori u Baku-u“ u kontekstni meni fajlova i fascikli u menadžeru fajlova, samo za vas (Windows: pod „Prikaži više opcija“ u Windows-u 11; Linux: Dolphin, Nautilus i Nemo). Fascikla se otvara kao radni prostor, fajl u svojoj fascikli.',
+  shellIntegrationUnsupported:
+    'Nije dostupno na ovom sistemu: koristite „Otvori pomoću“ u Finder-u.',
+  shellIntegrationFailed: 'Kontekstni meni sistema nije mogao da se izmeni.',
   display: 'Prikaz',
   aboutLicence: 'Slobodan softver pod MIT licencom, deo paketa Bestiaire.',
   aboutIcons: 'Ikone fajlova: Material Icon Theme (MIT licenca).',

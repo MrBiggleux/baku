@@ -3343,6 +3343,62 @@ scenarios.localHistory = async () => {
   await page.close();
 };
 
+// Notes (a scratchpad): JSON pasted in a note, recognised and formatted, beside an XML note; then the notes list of the start page and "Open in Baku" in the settings.
+scenarios.notes = async () => {
+  const page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press('Control+N');
+  await page.waitForTimeout(1500);
+  // Pasted (no tags closed by the editor as when typed).
+  await page.keyboard.insertText(
+    '<order id="1042"><customer>Contoso</customer><line sku="W-1" qty="2"/></order>',
+  );
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: /^Formater le XML/ }).click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Control+N');
+  await page.waitForTimeout(1000);
+  await page.keyboard.insertText(
+    '{"orderId":1042,"customer":{"name":"Contoso","country":"FR"},"lines":[{"sku":"W-1","qty":2,"price":19.9},{"sku":"G-7","qty":1,"price":4.5}],"paid":true}',
+  );
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: /^Formater le JSON/ }).click();
+  await page.mouse.move(800, 500);
+  await page.waitForTimeout(800);
+  await shot(page, 'notes');
+  await page.close();
+
+  const start = await session('dark');
+  await start.evaluate(() => {
+    const now = Date.now();
+    localStorage.setItem(
+      'baku.demo.notes',
+      JSON.stringify({
+        'n-demo-01': {
+          text: 'SELECT Id, Total FROM Orders WHERE Paid = 0',
+          modifiedMs: now - 3 * 86400e3,
+        },
+        'n-demo-02': {
+          text: '<order id="1042">\n  <customer>Contoso</customer>\n</order>',
+          modifiedMs: now - 7200e3,
+        },
+        'n-demo-03': { text: '{\n  "orderId": 1042,\n  "paid": true\n}', modifiedMs: now - 60e3 },
+      }),
+    );
+  });
+  await start.reload();
+  await start.waitForTimeout(1200);
+  await shot(start, 'notes-start');
+  await start.keyboard.press('Control+,');
+  await start.waitForTimeout(800);
+  await start.getByRole('switch', { name: 'Ouvrir dans Baku' }).click();
+  await start.waitForTimeout(500);
+  await start.getByRole('switch', { name: 'Ouvrir dans Baku' }).scrollIntoViewIfNeeded();
+  await shot(start, 'open-in-baku');
+  await start.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

@@ -43,6 +43,7 @@ export const help: Messages['help'] = {
     save: 'Sačuvaj',
     closeTab: 'Zatvori fajl',
     newWorkspaceTab: 'Nova kartica radnog prostora',
+    newNote: 'Nova beleška',
     closeWorkspaceTab: 'Zatvori karticu radnog prostora',
     nextWorkspaceTab: 'Sledeća kartica',
     previousWorkspaceTab: 'Prethodna kartica',

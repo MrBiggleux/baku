@@ -43,6 +43,7 @@ export const help: Messages['help'] = {
     save: 'Save',
     closeTab: 'Close the file',
     newWorkspaceTab: 'New workspace tab',
+    newNote: 'New note',
     closeWorkspaceTab: 'Close the workspace tab',
     nextWorkspaceTab: 'Next tab',
     previousWorkspaceTab: 'Previous tab',

@@ -1,6 +1,7 @@
 import { describeError, useT } from '../../i18n';
 import type { WorkspaceTab } from '../../store/workspace';
 import { Keys } from '../ui';
+import { NotesList } from '../notes/LazyNotesList';
 
 /**
  * Centre of a workspace tab while no file is open (the editor comes with issue #17): the
@@ -46,6 +47,11 @@ export function WorkspaceHome({ tab }: { tab: WorkspaceTab }) {
           <Keys id="newWorkspaceTab" />
         </dd>
       </dl>
+      {/* Notes: kept by Baku, open in any workspace (store/notes.ts). */}
+      <section className="ws-home-notes start-section" aria-labelledby="ws-home-notes">
+        <h2 id="ws-home-notes">{t('notes.group')}</h2>
+        <NotesList tabId={tab.id} />
+      </section>
     </div>
   );
 }

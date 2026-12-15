@@ -5,6 +5,7 @@ import { useEditors } from '../store/editors';
 import { askConfirm } from './confirm';
 import { decompiledPath, isDecompiled } from './decompiled';
 import { locate } from './locations';
+import { isNote } from './notes/documents';
 
 /** Last segment of a relative path. */
 export const fileName = (path: string) => path.split('/').pop() ?? path;
@@ -16,6 +17,8 @@ export const fileName = (path: string) => path.split('/').pop() ?? path;
 export function absolutePath(root: string, path: string): string {
   // A document of an assembly (issue #78): its own absolute path.
   if (isDecompiled(path)) return decompiledPath(path);
+  // A note (lib/notes/documents.ts): its own path, the same in every main tab.
+  if (isNote(path)) return path;
   const located = locate(root, path);
   const base = located.root;
   if (!located.path) return base;

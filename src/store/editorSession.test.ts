@@ -2,10 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../i18n';
 import { searchSettings, SETTINGS_INDEX } from '../lib/settingsIndex';
 import { EMPTY_EDITORS, openDoc, setPinned, splitGroup } from './editors';
-import { restoredState, snapshot } from './editorSession';
+import { restoredState, snapshot, withNotes } from './editorSession';
 import { extensionOf, languageOverride } from './languageOverrides';
 
 describe('open editors restored', () => {
+  it('keeps notes and pinned notes, and adds the notes of the start page', () => {
+    let s = openDoc(EMPTY_EDITORS, 'a.cs', { pin: true });
+    s = openDoc(s, 'note:n-1', { pin: true });
+    s = setPinned(s, 'note:n-1', true);
+    const restored = restoredState(JSON.parse(JSON.stringify(snapshot(s, {}, 1))));
+    expect(restored.docs.map((d) => [d.path, !!d.pinned])).toEqual([
+      ['note:n-1', true],
+      ['a.cs', false],
+    ]);
+    const note = { path: 'note:n-2', preview: false, dirty: false };
+    const merged = withNotes(restored, [note]);
+    expect(merged.groups[0].paths).toEqual(['note:n-1', 'a.cs', 'note:n-2']);
+    expect(merged.docs.map((d) => d.path)).toContain('note:n-2');
+    expect(withNotes(merged, [note])).toBe(merged);
+    const alone = withNotes(EMPTY_EDITORS, [note]);
+    expect(alone.active).toBe('note:n-2');
+    expect(alone.groups).toEqual([{ id: 'g1', paths: ['note:n-2'], active: 'note:n-2' }]);
+  });
+
   it('keeps the groups, the active files, the pinned tabs and the view states', () => {
     let s = openDoc(EMPTY_EDITORS, 'a.cs', { pin: true });
     s = openDoc(s, 'b.cs', { pin: true });

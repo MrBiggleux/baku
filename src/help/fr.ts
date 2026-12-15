@@ -17,6 +17,7 @@ import { fr as boards } from './boards';
 import { fr as migrate } from './migrate';
 import { fr as aspire } from './aspire';
 import { fr as scratch } from './scratch';
+import { fr as notes } from './notes';
 import { fr as stack } from './stack';
 import { fr as devtools } from './devtools';
 import { fr as npm } from './npm';
@@ -1240,6 +1241,7 @@ export const fr: HelpContent = {
     profiler,
     aspire,
     scratch,
+    notes,
     stack,
     devtools,
     npm,

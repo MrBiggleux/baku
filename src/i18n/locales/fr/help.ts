@@ -46,6 +46,7 @@ export const help = {
     save: 'Enregistrer',
     closeTab: 'Fermer le fichier',
     newWorkspaceTab: 'Nouvel onglet d’espace de travail',
+    newNote: 'Nouvelle note',
     closeWorkspaceTab: 'Fermer l’onglet d’espace de travail',
     nextWorkspaceTab: 'Onglet suivant',
     previousWorkspaceTab: 'Onglet précédent',

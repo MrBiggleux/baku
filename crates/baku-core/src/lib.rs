@@ -46,6 +46,8 @@ pub mod lsp;
 pub mod native;
 pub mod nesting;
 pub mod node;
+// Notes: untitled texts kept by Baku, a scratchpad (Notepad++'s "new 1").
+pub mod notes;
 pub mod npm;
 pub mod otel_requests;
 // Paths handed to other programs: no `\\?\` prefix on Windows.
@@ -62,6 +64,8 @@ pub mod scratch;
 pub mod search;
 // Environment of the login shell for an app started from the Finder / Dock (macOS, Linux).
 pub mod shell_env;
+// "Open in Baku" in the file manager's context menu (Settings › General).
+pub mod shell_integration;
 pub mod shells;
 // Original sources of decompiled documents, downloaded by SourceLink (issue #78).
 pub mod sourcelink;

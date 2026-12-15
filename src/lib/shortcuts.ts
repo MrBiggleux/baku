@@ -102,6 +102,8 @@ export const SHORTCUTS = {
   closeTab: { mod: true, key: 'W' },
   // Main tabs (workspaces, ADR 0009).
   newWorkspaceTab: { mod: true, key: 'T' },
+  // Notes (a scratchpad, as Notepad++'s Ctrl+N): a new note in the active tab.
+  newNote: { mod: true, key: 'N' },
   closeWorkspaceTab: { ctrl: true, key: 'F4', mac: { mod: true, shift: true, key: 'W' } },
   nextWorkspaceTab: { ctrl: true, key: 'Tab' },
   previousWorkspaceTab: { ctrl: true, shift: true, key: 'Tab' },

@@ -9,7 +9,14 @@
 import { isDecompiled } from '../lib/decompiled';
 import { isEfDocument } from '../lib/ef/documents';
 import { isWf3Document } from '../lib/wf3/documents';
-import { EMPTY_EDITORS, useEditors, type EditorTabState, type SplitDirection } from './editors';
+import { isNote } from '../lib/notes/documents';
+import {
+  EMPTY_EDITORS,
+  useEditors,
+  type EditorDoc,
+  type EditorTabState,
+  type SplitDirection,
+} from './editors';
 import { useSettings } from './settings';
 import { useWorkspace } from './workspace';
 
@@ -28,6 +35,8 @@ export interface SavedSession {
 }
 
 const STORAGE_KEY = 'baku.editorSession';
+/** Key of the start page's tab (the notes it shows: lib/notes/documents.ts). */
+export const START_PAGE_KEY = '\u0000start';
 /** Workspaces remembered at most (the oldest go first). */
 const MAX_WORKSPACES = 30;
 const SAVE_DELAY_MS = 600;
@@ -100,6 +109,27 @@ export function restoredState(saved: SavedSession): EditorTabState {
   };
 }
 
+/**
+ * A restored state with the notes a tab already shows added to its active group (pure,
+ * tested): notes opened on the start page stay when a workspace opens in its tab.
+ */
+export function withNotes(state: EditorTabState, notes: readonly EditorDoc[]): EditorTabState {
+  const missing = notes.filter((n) => !state.docs.some((d) => d.path === n.path));
+  if (!missing.length) return state;
+  if (!state.docs.length)
+    return {
+      ...EMPTY_EDITORS,
+      docs: missing,
+      active: missing[0].path,
+      groups: [{ id: 'g1', paths: missing.map((n) => n.path), active: missing[0].path }],
+      activeGroup: 'g1',
+    };
+  const groups = state.groups.map((g) =>
+    g.id === state.activeGroup ? { ...g, paths: [...g.paths, ...missing.map((n) => n.path)] } : g,
+  );
+  return { ...state, docs: [...state.docs, ...missing], groups };
+}
+
 // ── Storage (a convenience: unavailable storage only loses the session) ──────────────────────
 
 function readAll(): Record<string, SavedSession> {
@@ -158,8 +188,10 @@ function save() {
   timer = undefined;
   if (!useSettings.getState().restoreEditors) return;
   const all = readAll();
+  let startPage = false;
   for (const tab of useWorkspace.getState().tabs) {
-    const workspace = tab.workspace?.path;
+    const workspace = sessionKey(tab);
+    if (workspace === START_PAGE_KEY) startPage = true;
     if (!workspace || !settled.has(tab.id)) continue;
     const views = { ...known.get(tab.id), ...viewPort?.collect(tab.id) };
     known.set(tab.id, views);
@@ -167,6 +199,8 @@ function save() {
     if (session) all[workspace] = session;
     else delete all[workspace];
   }
+  // No start page any more: its notes are not shown again at the next start.
+  if (!startPage) delete all[START_PAGE_KEY];
   writeAll(all);
 }
 
@@ -186,17 +220,24 @@ const whenIdle = (run: () => void) => {
   else setTimeout(run, 200);
 };
 
+/** Key of a tab's session: its workspace, or the start page's (`undefined`: still opening). */
+function sessionKey(tab: { path: string | null; workspace: { path: string } | null }) {
+  return tab.workspace?.path ?? (tab.path === null ? START_PAGE_KEY : undefined);
+}
+
 /** Restores the editors of a tab whose workspace just loaded, after the start-up. */
 function restore(tabId: string, workspacePath: string) {
   whenIdle(() => {
     const tab = useWorkspace.getState().tabs.find((t) => t.id === tabId);
-    if (!tab || tab.workspace?.path !== workspacePath || settled.has(tabId)) return;
+    if (!tab || sessionKey(tab) !== workspacePath || settled.has(tabId)) return;
     settled.add(tabId);
     const saved = readAll()[workspacePath];
-    // Something was opened meanwhile, or nothing to restore: the tab starts from there.
+    // Something was opened meanwhile, or nothing to restore: the tab starts from there. Notes
+    // (opened on the start page before the workspace) stay beside the restored editors.
     if (!saved || !useSettings.getState().restoreEditors) return;
-    if (useEditors.getState().of(tabId).docs.length) return;
-    const state = restoredState(saved);
+    const open = useEditors.getState().of(tabId).docs;
+    if (open.some((d) => !isNote(d.path))) return;
+    const state = withNotes(restoredState(saved), open);
     if (!state.docs.length) return;
     pending.set(tabId, new Map(Object.entries(saved.views ?? {})));
     known.set(tabId, saved.views ?? {});
@@ -205,9 +246,14 @@ function restore(tabId: string, workspacePath: string) {
 }
 
 if (typeof window !== 'undefined') {
+  // The start page's notes of the last session, once the window is idle.
+  for (const tab of useWorkspace.getState().tabs)
+    if (tab.path === null) restore(tab.id, START_PAGE_KEY);
   useWorkspace.subscribe((state, previous) => {
     for (const tab of state.tabs) {
       const before = previous.tabs.find((t) => t.id === tab.id);
+      // A new start page: its notes are saved from now on (and the last ones shown, if any).
+      if (tab.path === null && !before) restore(tab.id, START_PAGE_KEY);
       if (tab.workspace && before?.workspace?.path !== tab.workspace.path) {
         // Another workspace in the same tab: its own session.
         settled.delete(tab.id);

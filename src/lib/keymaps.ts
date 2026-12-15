@@ -56,6 +56,7 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   save: 'global',
   closeTab: 'global',
   newWorkspaceTab: 'global',
+  newNote: 'global',
   closeWorkspaceTab: 'global',
   nextWorkspaceTab: 'global',
   previousWorkspaceTab: 'global',

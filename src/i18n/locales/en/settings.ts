@@ -19,6 +19,11 @@ export const settings: Messages['settings'] = {
   workspaceTabs: 'Workspace tabs',
   workspaceTabsDesc:
     'Opening a solution or a folder opens it in a new main tab, as Rider on macOS. Off: it replaces the workspace of the current tab, and the other tabs are closed.',
+  shellIntegration: 'Open in Baku',
+  shellIntegrationDesc:
+    'Adds “Open in Baku” to the context menu of files and folders in the file manager, for you only (Windows: under “Show more options” on Windows 11; Linux: Dolphin, Nautilus and Nemo). A folder opens as a workspace, a file in its folder.',
+  shellIntegrationUnsupported: 'Not available on this system: use “Open With” in the Finder.',
+  shellIntegrationFailed: 'The context menu of the system could not be changed.',
   display: 'Display',
   aboutLicence: 'Free software under the MIT licence, member of the Bestiaire suite.',
   aboutIcons: 'File icons: Material Icon Theme (MIT licence).',

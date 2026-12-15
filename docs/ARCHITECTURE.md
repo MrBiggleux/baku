@@ -2716,6 +2716,32 @@ create vite`, `npm install`, an `.esproj` added to the solution).
   enabled plugins applied to the Output (`<LogLines findLinks onLinkClick>` of the kit), the
   logs (`<SyntaxText links onLinkClick>`) and the preview, `verify` batched per pattern.
 
+## Notes and "Open in Baku"
+
+- **Notes** (scratchpad, à la Notepad++): untitled texts kept by Baku, global (not per workspace),
+  in `<app data>/notes/<id>.txt` (`baku_core::notes`: list with a one-line preview, atomic UTF-8
+  writes, ids `[A-Za-z0-9_-]{1,64}`; commands `notes_*`; the demo engine keeps them in
+  `localStorage`). In the editor a note is the virtual document `note:<id>`
+  (`src/lib/notes/documents.ts`): never dirty, written 400 ms after the last change
+  (`src/editor/notes.ts`, flushed on `pagehide` and when hidden), no `.editorconfig` and no
+  language server. Its language is detected from the text (`src/lib/notes/detect.ts`: JSON, XML,
+  HTML, YAML, SQL, Markdown, C#) until one is chosen (the language overrides, keyed by the note's
+  path). Format and Minify for JSON and XML (`src/lib/notes/format.ts`, one undo step, the place
+  of a syntax error selected). Titles "Note N" in `localStorage` (`baku.notes`, store
+  `src/store/notes.ts`). A note closed empty is deleted; otherwise it stays in the Notes list (start
+  page, workspace home, palette `Notes: open …`). Open notes are restored with the editor session,
+  the start-page tab included (`START_PAGE_KEY` in `store/editorSession.ts`); pinning is the
+  tab pin. "Save as" writes a file: inside the workspace it replaces the note. The notes'
+  modules are a lazy chunk (`LAZY_VIEW_MODULES`): only `documents.ts` and the French texts are
+  at start-up.
+- **"Open in Baku"** in the file manager (`baku_core::shell_integration`, Settings › General):
+  Windows, three verbs under `HKCU\Software\Classes` (`*`, `Directory`, `Directory\Background`;
+  on Windows 11 under "Show more options"), removed by the NSIS uninstaller
+  (`src-tauri/windows/hooks.nsh`, not on an update; the MSI leaves them); Linux, a Dolphin service
+  menu, a Nautilus script and a Nemo action under `$XDG_DATA_HOME` (the AppImage's path when run
+  from one); macOS, not offered. The launch goes through the existing paths
+  (`store/launchPaths.ts`, single instance).
+
 ## Provenance
 
 Code taken from other apps of the suite (copied with a provenance header until it moves to the
