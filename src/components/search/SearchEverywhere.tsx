@@ -102,6 +102,8 @@ function Popup() {
   const id = useId();
   useShortcutBindings((s) => s.overrides);
   const tab = useEverywhere((s) => s.tab);
+  // Choosing a file for another feature (compare): files only, no tabs.
+  const pick = useEverywhere((s) => s.pick);
   const root = useWorkspace((s) => s.tabs.find((x) => x.id === s.activeId)?.workspace?.root);
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
@@ -151,15 +153,22 @@ function Popup() {
       const row = rows[selectable[at]];
       if (row?.type !== 'item') return;
       const { item } = row;
+      if (pick) {
+        if (item.kind !== 'file') return;
+        useEverywhere.getState().hide();
+        requestAnimationFrame(() => pick.onPick(item.recent.path ?? item.key));
+        return;
+      }
       if (root) useEverywhere.getState().remember(root, item.recent);
       useEverywhere.getState().hide();
       // After the closing: the item may open a file or a window, which takes the focus.
       requestAnimationFrame(() => item.run());
     },
-    [rows, selectable, root],
+    [rows, selectable, root, pick],
   );
 
   const switchTab = (next: EverywhereTab) => {
+    if (pick) return;
     useEverywhere.getState().setTab(next);
     setIndex(0);
   };
@@ -197,7 +206,7 @@ function Popup() {
           ? t('search.everywhere.searching')
           : t('search.everywhere.noMatch')
         : '';
-  const label = t('search.everywhere.title');
+  const label = pick?.title ?? t('search.everywhere.title');
 
   return (
     <motion.div
@@ -219,7 +228,7 @@ function Popup() {
         exit={{ opacity: 0, y: -8, scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 500, damping: 36 }}
       >
-        <div className="everywhere-tabs" role="tablist" aria-label={label}>
+        <div className="everywhere-tabs" role="tablist" aria-label={label} hidden={!!pick}>
           {EVERYWHERE_TABS.map((name) => (
             <button
               key={name}
@@ -252,7 +261,7 @@ function Popup() {
             onBlur={(e) => {
               if (e.relatedTarget === null) e.currentTarget.focus();
             }}
-            placeholder={t(`search.everywhere.placeholders.${tab}`)}
+            placeholder={pick?.title ?? t(`search.everywhere.placeholders.${tab}`)}
             spellCheck={false}
             autoComplete="off"
             role="combobox"

@@ -9,6 +9,7 @@
 import { isDecompiled } from '../lib/decompiled';
 import { isEfDocument } from '../lib/ef/documents';
 import { isWf3Document } from '../lib/wf3/documents';
+import { isClipboardSide, parseCompare } from '../lib/compare/documents';
 import { isNote } from '../lib/notes/documents';
 import {
   EMPTY_EDITORS,
@@ -63,6 +64,15 @@ export function snapshot(
   };
 }
 
+/**
+ * A comparison is restored with its files and notes, not with a copied text (kept in memory
+ * only); any other document is.
+ */
+function restorableCompare(path: string): boolean {
+  const sides = parseCompare(path);
+  return !sides || (!isClipboardSide(sides.left) && !isClipboardSide(sides.right));
+}
+
 /** The editors state of a saved session (pure, tested): kept tabs, nothing modified. */
 export function restoredState(saved: SavedSession): EditorTabState {
   const groups = saved.groups
@@ -73,7 +83,11 @@ export function restoredState(saved: SavedSession): EditorTabState {
       paths: Array.isArray(g.paths)
         ? g.paths.filter(
             (p) =>
-              typeof p === 'string' && !isDecompiled(p) && !isEfDocument(p) && !isWf3Document(p),
+              typeof p === 'string' &&
+              !isDecompiled(p) &&
+              !isEfDocument(p) &&
+              !isWf3Document(p) &&
+              restorableCompare(p),
           )
         : [],
     }))

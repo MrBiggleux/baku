@@ -2716,6 +2716,33 @@ create vite`, `npm install`, an `.esproj` added to the solution).
   enabled plugins applied to the Output (`<LogLines findLinks onLinkClick>` of the kit), the
   logs (`<SyntaxText links onLinkClick>`) and the preview, `verify` batched per pattern.
 
+## Comparison tab
+
+![A file compared with the clipboard, in a group beside the file](screenshots/compare-dark.png)
+
+- **Documents** (`src/lib/compare/documents.ts`, tested): `compare:<left>|<right>`, each side
+  URI-encoded, is a tab of the editor area like `wf3:` and `ef:` (the editor shows the comparison,
+  never a text model of its own), so it goes into a group beside other files. A side is a
+  location of the workspace, an absolute path outside it (read against its own folder:
+  `outsideFile`), a note, a document of an assembly, or `clipboard:<id>` (a copied text kept in
+  memory: such a comparison is not restored with the session, `restorableCompare`).
+- **View** (`src/editor/compare.ts`, the facade's only diff editor of a tab): a side open in the
+  tab is its live model (unsaved edits shown at once, editable there; the revert arrows copy a
+  change to the right side, `file.save` saves the edited sides); a side not open is a read-only
+  model read from the disk and read again on `onFilesChanged`. The facade (`index.ts`,
+  `setCompareSource`) tells it when a document is opened (its live model replaces the copy) and
+  just before one is closed (a copy of its text, then the disk's). `CompareDocument.tsx`: the bar
+  (sides, their state, the count, next / previous, side by side or inline, whitespace, folded
+  regions kept in `baku.compareView`, open both side by side). Diff colours: the palette's
+  `--ok` / `--error` (`theme.ts`), for every diff editor.
+- **Entry points** (`components/editor/compareActions.ts`): the tab menu's **Compare with**
+  (other open documents, the one selected for compare, the clipboard, a file of the project chosen
+  in search everywhere's pick mode `pickFile`, a file on the disk), the explorer's **Select for
+  compare** / **Compare with** (`devToolsMenu.tsx`), the editor's **Compare with clipboard** (a
+  selection stays in the toolbox's Compare tool), and the palette (`compare.*`: the two visible
+  editors, next / previous difference on Alt+F5 / Shift+Alt+F5, swap).
+- **Split button** at the end of each group's tab bar (editor groups, above).
+
 ## Notes and "Open in Baku"
 
 - **Notes** (scratchpad, à la Notepad++): untitled texts kept by Baku, global (not per workspace),

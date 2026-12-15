@@ -183,6 +183,9 @@ export const SHORTCUTS = {
   moveEditorToNextGroup: { mod: true, alt: true, key: 'ArrowRight' },
   moveEditorToPreviousGroup: { mod: true, alt: true, key: 'ArrowLeft' },
   pinTab: { mod: true, key: 'K', chord: { shift: true, key: 'Enter' } },
+  // Comparisons (compare: documents): VS Code's keys for the next and previous change.
+  nextChange: { alt: true, key: 'F5' },
+  previousChange: { shift: true, alt: true, key: 'F5' },
 } satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

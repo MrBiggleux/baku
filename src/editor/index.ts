@@ -4,6 +4,7 @@
 //
 // The open documents themselves are listed in the editors store (store/editors.ts): this module
 // follows it, and disposes the model of a document as soon as the store no longer lists it.
+import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
 import { onDisk } from '../lib/locations';
@@ -100,6 +101,8 @@ import {
   watchNote,
 } from './notes';
 export { useNoteLanguages } from './notes';
+export { createCompareView } from './compare';
+export type { CompareOptions, CompareState, CompareView } from './compare';
 // AngularJS (1.x) navigation in templates and scripts (editor/angularjs.ts).
 import './angularjs';
 // Sass and Less imports: Go to definition on @use / @forward / @import (editor/styles.ts).
@@ -110,6 +113,7 @@ import './t4';
 import './reactSnippets';
 // Markdown: lists, tables, pasted images, link completion, diagnostics (issue #74).
 import { installMarkdownEditing } from './markdown';
+import { setCompareSource } from './compare';
 import { monaco } from './monaco';
 import { registerLanguages, setViewport, tokenizeSnippet, type CodeToken } from './textmate';
 import { buildTheme, type ThemeBase } from './theme';
@@ -186,6 +190,14 @@ interface Entry {
 const entries = new Map<string, Entry>();
 const loading = new Map<string, Promise<Entry>>();
 const keyOf = (tabId: string, path: string) => `${tabId}\n${path}`;
+
+/** Comparisons (compare.ts) told when a document is opened, and before it is closed. */
+const openedListeners = new Set<(tabId: string, path: string) => void>();
+const closingListeners = new Set<(tabId: string, path: string) => void>();
+const listen = <T>(set: Set<T>, listener: T) => {
+  set.add(listener);
+  return () => void set.delete(listener);
+};
 
 /**
  * Language of a file: chosen by hand for it or its extension (issue #71), else detected. A
@@ -292,6 +304,7 @@ export function loadDocument(tabId: string, root: string, path: string): Promise
         useEditors.getState().setDirty(tabId, path, dirty);
       });
       entries.set(key, entry);
+      openedListeners.forEach((listener) => listener(tabId, path));
       if (isNote(path)) publishNoteLanguage(tabId, path, language.id);
       if (isNote(path))
         entry.unwatch = watchNote({
@@ -669,6 +682,7 @@ useEditors.subscribe((state) => {
   for (const [key, entry] of entries) {
     const docs = state.tabs[entry.tabId]?.docs;
     if (!docs?.some((d) => d.path === entry.path)) {
+      closingListeners.forEach((listener) => listener(entry.tabId, entry.path));
       if (entry.unwatch) {
         entry.unwatch();
         closeNote(entry.path, entry.model.getValue());
@@ -679,6 +693,25 @@ useEditors.subscribe((state) => {
       entries.delete(key);
     }
   }
+});
+
+// The documents compared in a `compare:` tab (compare.ts): live models of the open ones, the
+// disk's text of the others, in the language they would open in.
+setCompareSource({
+  live(tabId, path) {
+    const entry = entries.get(keyOf(tabId, path));
+    return entry && !entry.model.isDisposed()
+      ? { model: entry.model, readOnly: isReadOnly(entry.info) }
+      : null;
+  },
+  async read(root, path) {
+    const file = await readDocument(root, path);
+    if (file.tooLarge) throw new Error(t('compare.tooLarge'));
+    const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);
+    return { text: file.text, language: languageOf(root, path, firstLine, file.text).id };
+  },
+  onOpened: (listener) => listen(openedListeners, listener),
+  onClosing: (listener) => listen(closingListeners, listener),
 });
 
 /** Appearance options that follow the settings of Baku. */

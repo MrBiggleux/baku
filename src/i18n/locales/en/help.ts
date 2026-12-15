@@ -94,6 +94,8 @@ export const help: Messages['help'] = {
     moveEditorToNextGroup: 'Move editor to next group',
     moveEditorToPreviousGroup: 'Move editor to previous group',
     pinTab: 'Pin or unpin tab',
+    nextChange: 'Next difference (comparison)',
+    previousChange: 'Previous difference (comparison)',
   },
   releases: {
     installed: 'Installed',

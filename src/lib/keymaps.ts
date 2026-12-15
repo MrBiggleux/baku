@@ -107,6 +107,8 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   moveEditorToNextGroup: 'global',
   moveEditorToPreviousGroup: 'global',
   pinTab: 'global',
+  nextChange: 'global',
+  previousChange: 'global',
 };
 
 /**

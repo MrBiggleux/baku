@@ -97,6 +97,8 @@ export const help = {
     moveEditorToNextGroup: 'Déplacer l’éditeur vers le groupe suivant',
     moveEditorToPreviousGroup: 'Déplacer l’éditeur vers le groupe précédent',
     pinTab: 'Épingler ou détacher l’onglet',
+    nextChange: 'Différence suivante (comparaison)',
+    previousChange: 'Différence précédente (comparaison)',
   } satisfies Record<ShortcutId, string>,
   releases: {
     installed: 'Installée',

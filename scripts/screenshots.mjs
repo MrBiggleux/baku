@@ -3195,6 +3195,59 @@ scenarios['split-editor'] = async () => {
   }
 };
 
+// Comparison tab: appsettings.json compared with a production copy from the clipboard, moved to a
+// second group beside the file (live: an edit of the file shows at once); inline and folded in
+// the light theme.
+const PRODUCTION_SETTINGS = `{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Warning",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  // Local SQL Server; overridden by the environment in production.
+  "ConnectionStrings": {
+    "Shop": "Server=sql-prod-01;Database=ContosoShop;User Id=shop;Encrypt=True"
+  },
+  "Shop": {
+    "Currency": "EUR",
+    "MaxOrderLines": 100,
+    "FreeShippingFrom": 49.9,
+    "Features": ["gift-wrap", "express-delivery", "click-and-collect"],
+    "Maintenance": false
+  },
+  "AllowedHosts": "shop.contoso.com"
+}
+`;
+scenarios.compare = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    await goToFile(page, 'appsettings.json');
+    await page.evaluate((text) => navigator.clipboard.writeText(text), PRODUCTION_SETTINGS);
+    await page.keyboard.press('Control+Shift+P');
+    await page.keyboard.type('comparer le fichier actif avec le presse', { delay: 10 });
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Enter');
+    await page.locator('.compare-bar').waitFor();
+    // The comparison in a group of its own, beside the file.
+    await page.keyboard.press('Control+Alt+ArrowRight');
+    await page.waitForTimeout(1200);
+    if (scheme === 'light') {
+      await page.getByRole('radio', { name: 'En ligne' }).click();
+      await page.getByRole('button', { name: 'Replier les parties identiques' }).click();
+      await page.waitForTimeout(800);
+    }
+    await page.getByRole('button', { name: 'Différence suivante' }).click();
+    await page.mouse.move(700, 860);
+    await page.waitForTimeout(600);
+    await shot(page, scheme === 'dark' ? 'compare-dark' : 'compare-inline-light');
+    await page.close();
+  }
+};
+
 // Pinned tabs (issue #71): two pinned tabs first, with their pin, and the tab menu (pin, split,
 // move to another group).
 scenarios['pinned-tabs'] = async () => {

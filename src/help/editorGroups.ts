@@ -4,11 +4,11 @@
 import type { HelpTopicContent } from './types';
 
 export const fr: HelpTopicContent = {
-  title: 'Groupes d’éditeurs et onglets',
+  title: 'Groupes d’éditeurs, onglets et comparaison',
   summary:
-    'Diviser l’éditeur, déplacer les onglets entre les groupes, épingler un onglet, changer le langage d’un fichier, la minimap et les fichiers rouverts.',
+    'Diviser l’éditeur, comparer deux fichiers, déplacer les onglets entre les groupes, épingler un onglet, changer le langage d’un fichier, la minimap et les fichiers rouverts.',
   keywords:
-    'diviser scinder split groupe groupes côte à côte empiler déplacer glisser onglet épingler épinglé détacher fermer les autres langage mode texte brut extension minimap aperçu rouvrir session restaurer curseur défilement',
+    'comparer comparaison diff différences presse-papiers original modifié diviser scinder split groupe groupes côte à côte empiler déplacer glisser onglet épingler épinglé détacher fermer les autres langage mode texte brut extension minimap aperçu rouvrir session restaurer curseur défilement',
   blocks: [
     {
       type: 'p',
@@ -17,10 +17,24 @@ export const fr: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        '**Diviser à droite** ({key:splitEditor}) ou **Diviser en bas** : le fichier actif s’ouvre aussi dans un nouveau groupe, qui prend le focus. Depuis le menu d’un onglet ou la palette ({key:commandPalette}).',
+        '**Diviser à droite** ({key:splitEditor}, ou le bouton au bout de la barre d’onglets) ou **Diviser en bas** : le fichier actif s’ouvre aussi dans un nouveau groupe, qui prend le focus. Depuis le menu d’un onglet ou la palette ({key:commandPalette}) ; autant de groupes que voulu.',
         '**Déplacer vers le groupe suivant** ({key:moveEditorToNextGroup}) ou **précédent** ({key:moveEditorToPreviousGroup}) : l’onglet change de groupe ; au bout, un nouveau groupe est créé. Un groupe qui n’a plus d’onglet se ferme.',
         '**Glisser un onglet** : sur la barre d’onglets d’un groupe pour l’y placer, au milieu d’un éditeur pour l’y déplacer, sur un bord pour créer un groupe de ce côté. **Échap** annule.',
         'Palette : **Aller au groupe d’éditeurs suivant / précédent**, **Réunir tous les groupes**, **Fermer le groupe**. Ouvrir un fichier déjà affiché par un groupe y revient.',
+      ],
+    },
+    { type: 'h', text: 'Comparer deux fichiers' },
+    {
+      type: 'p',
+      text: 'Une **comparaison** s’ouvre dans un onglet, comme un fichier : elle se place dans un groupe, à côté des fichiers comparés. À gauche l’original, à droite la version modifiée. Un fichier ouvert dans un onglet y est comparé tel qu’il est, modifications non enregistrées comprises, et se modifie dans la comparaison : les flèches de la marge recopient une différence de gauche à droite, {key:save} enregistre. Un fichier fermé est lu sur le disque, en lecture seule (un cadenas), et suit ses changements.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Menu d’un onglet › **Comparer avec** : un autre fichier ouvert, le fichier **sélectionné pour comparer**, **le presse-papiers**, **un fichier du projet…** (choisi comme dans la recherche partout) ou **un fichier sur le disque…**. Une note se compare comme un fichier.',
+        'Explorateur : **Sélectionner pour comparer** sur un fichier, puis **Comparer avec « … »** sur un autre.',
+        'Palette : **Comparaison : comparer les deux éditeurs visibles** (après une division), **… avec le presse-papiers**, **… avec un fichier…**.',
+        '**Différence suivante** ({key:nextChange}) et **précédente** ({key:previousChange}), **Inverser les côtés**, **Côte à côte** ou **En ligne**, **Ignorer les espaces** en début et en fin de ligne, **Replier les parties identiques** (gardés d’une comparaison à l’autre). **Ouvrir les deux côte à côte** ouvre les deux fichiers dans deux groupes.',
       ],
     },
     { type: 'h', text: 'Onglets épinglés' },
@@ -48,11 +62,11 @@ export const fr: HelpTopicContent = {
 };
 
 export const en: HelpTopicContent = {
-  title: 'Editor groups and tabs',
+  title: 'Editor groups, tabs and comparison',
   summary:
-    'Split the editor, move tabs between groups, pin a tab, change the language of a file, the minimap and the reopened files.',
+    'Split the editor, compare two files, move tabs between groups, pin a tab, change the language of a file, the minimap and the reopened files.',
   keywords:
-    'split group groups side by side stack move drag tab pin pinned unpin close others language mode plain text extension minimap overview reopen session restore cursor scroll',
+    'compare comparison diff differences clipboard original modified split group groups side by side stack move drag tab pin pinned unpin close others language mode plain text extension minimap overview reopen session restore cursor scroll',
   blocks: [
     {
       type: 'p',
@@ -61,10 +75,24 @@ export const en: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        '**Split right** ({key:splitEditor}) or **Split down**: the active file also opens in a new group, which gets the focus. From the menu of a tab or the palette ({key:commandPalette}).',
+        '**Split right** ({key:splitEditor}, or the button at the end of the tab bar) or **Split down**: the active file also opens in a new group, which gets the focus. From the menu of a tab or the palette ({key:commandPalette}); as many groups as wanted.',
         '**Move to next group** ({key:moveEditorToNextGroup}) or **previous group** ({key:moveEditorToPreviousGroup}): the tab changes group; at the end, a new group is created. A group left without tabs closes.',
         '**Drag a tab**: onto the tab strip of a group to place it there, onto the middle of an editor to move it there, onto an edge to create a group on that side. **Esc** cancels.',
         'Palette: **Focus next / previous editor group**, **Join all groups**, **Close group**. Opening a file a group already shows goes back to it.',
+      ],
+    },
+    { type: 'h', text: 'Compare two files' },
+    {
+      type: 'p',
+      text: 'A **comparison** opens in a tab, like a file: it goes into a group, beside the files compared. The original on the left, the modified version on the right. A file open in a tab is compared as it is, unsaved changes included, and can be edited in the comparison: the arrows of the margin copy a difference from left to right, {key:save} saves. A closed file is read from the disk, read-only (a padlock), and follows its changes.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Menu of a tab › **Compare with**: another open file, the file **selected for compare**, **the clipboard**, **a file of the project…** (chosen as in search everywhere) or **a file on the disk…**. A note is compared like a file.',
+        'Explorer: **Select for compare** on a file, then **Compare with “…”** on another.',
+        'Palette: **Compare: compare the two visible editors** (after a split), **… with the clipboard**, **… with a file…**.',
+        '**Next difference** ({key:nextChange}) and **previous** ({key:previousChange}), **Swap sides**, **Side by side** or **Inline**, **Ignore leading and trailing whitespace**, **Fold unchanged regions** (kept from one comparison to the next). **Open both side by side** opens both files in two groups.',
       ],
     },
     { type: 'h', text: 'Pinned tabs' },
@@ -92,11 +120,11 @@ export const en: HelpTopicContent = {
 };
 
 export const sr: HelpTopicContent = {
-  title: 'Grupe editora i kartice',
+  title: 'Grupe editora, kartice i poređenje',
   summary:
-    'Podelite editor, premeštajte kartice između grupa, prikačite karticu, promenite jezik fajla, mini-mapa i ponovo otvoreni fajlovi.',
+    'Podelite editor, uporedite dva fajla, premeštajte kartice između grupa, prikačite karticu, promenite jezik fajla, mini-mapa i ponovo otvoreni fajlovi.',
   keywords:
-    'podeli podela grupa grupe jedan pored drugog jedan ispod drugog premesti prevuci kartica prikači prikačeno otkači zatvori ostale jezik režim običan tekst ekstenzija mini-mapa minimap pregled ponovo otvori sesija vrati kursor pomeraj',
+    'uporedi poređenje diff razlike privremena memorija original izmenjeno podeli podela grupa grupe jedan pored drugog jedan ispod drugog premesti prevuci kartica prikači prikačeno otkači zatvori ostale jezik režim običan tekst ekstenzija mini-mapa minimap pregled ponovo otvori sesija vrati kursor pomeraj',
   blocks: [
     {
       type: 'p',
@@ -105,10 +133,24 @@ export const sr: HelpTopicContent = {
     {
       type: 'list',
       items: [
-        '**Podeli desno** ({key:splitEditor}) ili **Podeli dole**: aktivni fajl se otvara i u novoj grupi, koja dobija fokus. Iz menija kartice ili palete ({key:commandPalette}).',
+        '**Podeli desno** ({key:splitEditor}, ili dugme na kraju trake kartica) ili **Podeli dole**: aktivni fajl se otvara i u novoj grupi, koja dobija fokus. Iz menija kartice ili palete ({key:commandPalette}); grupa koliko god želite.',
         '**Premesti u sledeću grupu** ({key:moveEditorToNextGroup}) ili **prethodnu** ({key:moveEditorToPreviousGroup}): kartica menja grupu; na kraju se pravi nova grupa. Grupa bez kartica se zatvara.',
         '**Prevucite karticu**: na traku kartica grupe da je tu smestite, na sredinu editora da je tamo premestite, na ivicu da napravite grupu na toj strani. **Esc** otkazuje.',
         'Paleta: **Pređi na sledeću / prethodnu grupu editora**, **Spoji sve grupe**, **Zatvori grupu**. Otvaranje fajla koji grupa već prikazuje vraća se na nju.',
+      ],
+    },
+    { type: 'h', text: 'Poređenje dva fajla' },
+    {
+      type: 'p',
+      text: '**Poređenje** se otvara u kartici, kao fajl: smešta se u grupu, pored fajlova koji se porede. Levo je original, desno izmenjena verzija. Fajl otvoren u kartici poredi se onakav kakav jeste, uključujući nesačuvane izmene, i može se menjati u poređenju: strelice na margini prepisuju razliku sleva nadesno, {key:save} čuva. Zatvoren fajl se čita sa diska, samo za čitanje (katanac), i prati svoje promene.',
+    },
+    {
+      type: 'list',
+      items: [
+        'Meni kartice › **Uporedi sa**: drugim otvorenim fajlom, fajlom **izabranim za poređenje**, **privremenom memorijom**, **fajlom iz projekta…** (bira se kao u pretrazi svuda) ili **fajlom sa diska…**. Beleška se poredi kao fajl.',
+        'Istraživač: **Izaberi za poređenje** na jednom fajlu, zatim **Uporedi sa „…”** na drugom.',
+        'Paleta: **Poređenje: uporedi dva vidljiva editora** (posle podele), **… sa privremenom memorijom**, **… sa fajlom…**.',
+        '**Sledeća razlika** ({key:nextChange}) i **prethodna** ({key:previousChange}), **Zameni strane**, **Jedno pored drugog** ili **U liniji**, **Zanemari razmake** na početku i kraju reda, **Skupi neizmenjene delove** (čuva se od jednog poređenja do drugog). **Otvori oba jedno pored drugog** otvara oba fajla u dve grupe.',
       ],
     },
     { type: 'h', text: 'Prikačene kartice' },

@@ -94,6 +94,8 @@ export const help: Messages['help'] = {
     moveEditorToNextGroup: 'Premesti editor u sledeću grupu',
     moveEditorToPreviousGroup: 'Premesti editor u prethodnu grupu',
     pinTab: 'Prikači ili otkači karticu',
+    nextChange: 'Sledeća razlika (poređenje)',
+    previousChange: 'Prethodna razlika (poređenje)',
   },
   releases: {
     installed: 'Instalirana',

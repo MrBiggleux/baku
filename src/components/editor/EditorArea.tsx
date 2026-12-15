@@ -2,7 +2,17 @@
 // stacked with resizable splitters, each with the tab strip of its documents and its own Monaco
 // editor (through the facade of src/editor/, ADR 0001; one model per document, shared by the
 // groups). Loaded with `React.lazy` by WorkspaceCenter: Monaco is never on the start-up path.
-import { BookOpen, Circle, Code2, Columns2, FileText, Pin, TableProperties, X } from 'lucide-react';
+import {
+  BookOpen,
+  Circle,
+  Code2,
+  Columns2,
+  FileText,
+  Pin,
+  SquareSplitHorizontal,
+  TableProperties,
+  X,
+} from 'lucide-react';
 import {
   Fragment,
   lazy,
@@ -87,6 +97,17 @@ import { DiskChangeNotice } from './DiskChangeNotice';
 import { LanguageDialog } from './LanguageDialog';
 import { noteCommands, noteMenuItems, saveNoteAs } from './noteActions';
 import { NoteTools } from './NoteTools';
+import { CompareDocument } from './CompareDocument';
+import { shortcutText } from '../../lib/shortcuts';
+import {
+  compareCommands,
+  compareMenuItems,
+  compareTabItems,
+  compareTitle,
+  compareViewKey,
+  compareViews,
+} from './compareActions';
+import { isCompare, parseCompare } from '../../lib/compare/documents';
 import { Splitter } from '../Splitter';
 import { Segmented } from '../ui';
 
@@ -294,6 +315,8 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
     return registerCommands(
       // Notes: Format, Minify, Save as, Delete on the active note (NoteTools.tsx).
       ...noteCommands(tabId, root, () => (isActiveTab() ? current().active : null), view),
+      // Comparisons: of the active file, of the two visible editors; their navigation.
+      ...compareCommands(tabId, root, isActiveTab),
       {
         // Local history of the shown file (store/localHistory.ts).
         id: 'editor.localHistory',
@@ -457,6 +480,8 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
           if (!path) return;
           // A note is written by itself: saving it is choosing where (a file).
           if (isNote(path)) return saveNoteAs(tabId, root, path);
+          // A comparison: its sides with unsaved edits (open documents edited here).
+          if (isCompare(path)) return saveCompared(tabId, root, path);
           // A .resx or .settings shown in its table: the table's session saves (issue #62).
           const kind = resourceKind(path);
           if (
@@ -716,7 +741,8 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
   const resourceViewer = !!resource && modeOf(resource, resourceMode) === 'view';
   const efDocument = !!active && isEfDocument(active);
   const wf3Document = !!active && isWf3Document(active);
-  const viewer = logViewer || resourceViewer || efDocument || wf3Document;
+  const compareDocument = !!active && isCompare(active);
+  const viewer = logViewer || resourceViewer || efDocument || wf3Document || compareDocument;
 
   // Active document: loaded on demand, then shown.
   useEffect(() => {
@@ -749,7 +775,8 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
   useEffect(() => {
     if (!focusRequest || useEditors.getState().of(tabId).activeGroup !== groupId) return;
     const shown = active && loaded[active];
-    if (shown && 'info' in shown) view.current?.focus();
+    if (active && isCompare(active)) compareViews.get(compareViewKey(tabId, groupId))?.view.focus();
+    else if (shown && 'info' in shown) view.current?.focus();
     else focusWanted.current = true;
     // Only on a new request, not when the load state changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -874,6 +901,24 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
             />
           </div>
         )}
+        {active && (
+          <div className="editor-tools editor-split">
+            <button
+              type="button"
+              className="icon-btn small"
+              aria-label={t('groups.splitRight')}
+              data-tip={[t('groups.splitRight'), shortcutText('splitEditor', t)]
+                .filter(Boolean)
+                .join(' · ')}
+              onClick={() => {
+                useEditors.getState().activateIn(tabId, groupId, active);
+                splitActive(tabId, 'row');
+              }}
+            >
+              <SquareSplitHorizontal size={14} />
+            </button>
+          </div>
+        )}
       </div>
       <div
         ref={body}
@@ -908,6 +953,20 @@ function EditorGroupView({ tab, groupId, index, count, options, views }: GroupPr
             <Suspense fallback={null}>
               <EfDocument key={active} tabId={tabId} path={active!} />
             </Suspense>
+          </div>
+        )}
+        {compareDocument && (
+          <div className="editor-log-view">
+            <CompareDocument
+              key={active}
+              tabId={tabId}
+              root={root}
+              groupId={groupId}
+              path={active!}
+              fontFamily={options.fontFamily}
+              fontSize={options.fontSize}
+              animations={options.animations}
+            />
           </div>
         )}
         {wf3Document && (
@@ -1151,11 +1210,13 @@ function EditorTabs({
               fileIconName(
                 isEfDocument(path)
                   ? 'model.sql'
-                  : isWf3Document(path)
-                    ? 'workflow.xoml'
-                    : isNote(path)
-                      ? `note.${noteExtension(noteLanguages[`${tabId}\n${path}`] ?? '')}`
-                      : fileName(path),
+                  : isCompare(path)
+                    ? compareIconName(path)
+                    : isWf3Document(path)
+                      ? 'workflow.xoml'
+                      : isNote(path)
+                        ? `note.${noteExtension(noteLanguages[`${tabId}\n${path}`] ?? '')}`
+                        : fileName(path),
                 false,
               ),
               light,
@@ -1177,6 +1238,31 @@ function EditorTabs({
 }
 
 /** Context menu of a document tab. */
+/** Icon of a comparison's tab: the icon of the files compared (the right one, else the left). */
+function compareIconName(path: string): string {
+  const sides = parseCompare(path);
+  const file = [sides?.right, sides?.left].find((p) => p && !p.includes(':'));
+  return file ? fileName(file) : 'compare.txt';
+}
+
+/** Tooltip of a comparison's tab: both paths. */
+function compareTip(path: string): string {
+  const sides = parseCompare(path);
+  return sides ? translate('compare.tabTip', { left: sides.left, right: sides.right }) : path;
+}
+
+/** Saves the sides of a comparison that have unsaved edits (edited in the comparison). */
+async function saveCompared(tabId: string, root: string, path: string) {
+  const sides = parseCompare(path);
+  if (!sides) return;
+  const docs = useEditors.getState().of(tabId).docs;
+  for (const side of [sides.left, sides.right])
+    if (docs.find((d) => d.path === side)?.dirty)
+      await saveDocument(tabId, root, side).catch((error: unknown) => {
+        notify.error(translate('editor.saveFailed', { name: fileName(side) }), error);
+      });
+}
+
 function tabMenu(
   tabId: string,
   root: string,
@@ -1237,20 +1323,27 @@ function tabMenu(
       onClick: () => moveTab(tabId, groupId, path, -1),
     },
     '-',
+    // Compare with another document, or a comparison's own items (swap, open both).
+    ...(isCompare(path)
+      ? compareTabItems(tabId, groupId, path)
+      : compareMenuItems(tabId, root, path)),
+    '-',
     // A note has no file: its own items (Save as, language, delete).
-    ...(isNote(path)
-      ? noteMenuItems(tabId, root, path)
-      : [
-          {
-            label: translate('editor.history.menu'),
-            onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
-          },
-          { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
-          {
-            label: translate('editor.copyRelativePath'),
-            onClick: () => copy(relativePath(path)),
-          },
-        ]),
+    ...(isCompare(path)
+      ? []
+      : isNote(path)
+        ? noteMenuItems(tabId, root, path)
+        : [
+            {
+              label: translate('editor.history.menu'),
+              onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
+            },
+            { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
+            {
+              label: translate('editor.copyRelativePath'),
+              onClick: () => copy(relativePath(path)),
+            },
+          ]),
   ];
 }
 
@@ -1282,11 +1375,13 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
   const note = useNotes((s) => (isNote(path) ? s.meta[noteId(path) ?? ''] : undefined));
   const name = isEfDocument(path)
     ? efDocumentTitle(path)
-    : isWf3Document(path)
-      ? wf3DocumentTitle(path)
-      : isNote(path)
-        ? noteTitle(note)
-        : fileName(path);
+    : isCompare(path)
+      ? compareTitle(path)
+      : isWf3Document(path)
+        ? wf3DocumentTitle(path)
+        : isNote(path)
+          ? noteTitle(note)
+          : fileName(path);
   const close = () => void closeGroupDocuments(tabId, groupId, [path]);
   const menu = () => tabMenu(tabId, root, groupId, path, props.groupIndex, props.groupCount);
 
@@ -1333,11 +1428,13 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       title={
         isEfDocument(path)
           ? efDocumentTitle(path)
-          : isWf3Document(path)
-            ? wf3DocumentTitle(path)
-            : isNote(path)
-              ? t('notes.tabTip', { title: name })
-              : displayPath(path)
+          : isCompare(path)
+            ? compareTip(path)
+            : isWf3Document(path)
+              ? wf3DocumentTitle(path)
+              : isNote(path)
+                ? t('notes.tabTip', { title: name })
+                : displayPath(path)
       }
       // The name, and its state for screen readers (the dot and the italics are visual only).
       aria-label={label}

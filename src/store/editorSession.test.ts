@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../i18n';
+import { clipboardSide, comparePath } from '../lib/compare/documents';
 import { searchSettings, SETTINGS_INDEX } from '../lib/settingsIndex';
 import { EMPTY_EDITORS, openDoc, setPinned, splitGroup } from './editors';
 import { restoredState, snapshot, withNotes } from './editorSession';
 import { extensionOf, languageOverride } from './languageOverrides';
 
 describe('open editors restored', () => {
+  it('keeps the comparisons of files and notes, not those of a copied text', () => {
+    let s = openDoc(EMPTY_EDITORS, comparePath('a.cs', 'note:n-1'), { pin: true });
+    s = openDoc(s, comparePath('a.cs', clipboardSide('x')), { pin: true });
+    const restored = restoredState(JSON.parse(JSON.stringify(snapshot(s, {}, 1))));
+    expect(restored.docs.map((d) => d.path)).toEqual([comparePath('a.cs', 'note:n-1')]);
+  });
+
   it('keeps notes and pinned notes, and adds the notes of the start page', () => {
     let s = openDoc(EMPTY_EDITORS, 'a.cs', { pin: true });
     s = openDoc(s, 'note:n-1', { pin: true });

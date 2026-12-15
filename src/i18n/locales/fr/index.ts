@@ -24,6 +24,7 @@ import { logs } from './logs';
 import { npm } from './npm';
 import { nuget } from './nuget';
 import { netfx } from './netfx';
+import { compare } from './compare';
 import { notes } from './notes';
 import { outline } from './outline';
 import { output } from './output';
@@ -82,6 +83,7 @@ export const fr = {
   nuget,
   netfx,
   notes,
+  compare,
   outline,
   output,
   patterns,
