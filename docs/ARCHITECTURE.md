@@ -550,7 +550,10 @@ whitespace <folder> --folder --include <file>` (then `style <project> --include`
 - **Views** (`EditorArea.tsx`): one `EditorGroupView` per group with its tab strip and its own
   Monaco view (`createView`), laid out by `GridLine` (the lanes, and inside a lane of several its
   groups the other way), resizable `Splitter`s between the cells (sizes measured by a
-  `ResizeObserver`), the commands of the tab acting on the active group's view. A document has one
+  `ResizeObserver`; flex grows from `src/lib/flexShares.ts`, the weights scaled to add up to the
+  number of cells: a group left alone with a share of 0.5 would otherwise fill only half the
+  area), the tab bar a size container (a narrow group hides its tools before its tabs), the
+  commands of the tab acting on the active group's view. A document has one
   model shared by the groups; each view keeps its own view state per document (a `WeakMap`),
   `entry.viewState` being the last one of any view. The focused view publishes the status bar.
   Tabs move by the tab menu, the palette, shortcuts of the presets (`splitEditor`,
