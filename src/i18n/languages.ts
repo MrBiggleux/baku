@@ -3,15 +3,20 @@
 import { FR, GB, RS } from 'country-flag-icons/react/3x2';
 import { systemLanguage as pickSystemLanguage, type LanguageInfo } from './engine';
 import type { Messages } from './index';
-import { fr } from './locales/fr';
 
 /**
- * Languages of the UI (the same as the whole Bestiaire suite). French is the reference, always
- * there; the others are loaded on first use (`loadLanguage`, before the first render): about
- * 290 KB of texts each that start-up does not parse for nothing.
+ * Languages of the UI (the same as the whole Bestiaire suite). Each one is loaded on first use
+ * (`loadLanguage`, before the first render): about 290 KB of texts each, only those of the
+ * language in use parsed. French is the reference: its type defines the keys.
  */
 export const LANGUAGES = [
-  { code: 'fr', name: 'Français', locale: 'fr-FR', flag: FR, messages: fr },
+  {
+    code: 'fr',
+    name: 'Français',
+    locale: 'fr-FR',
+    flag: FR,
+    load: () => import('./locales/fr').then((m) => m.fr),
+  },
   {
     code: 'en',
     name: 'English',

@@ -1,10 +1,12 @@
 // From Inkoi d5ddf2a `src/bestiaire/i18n/index.ts` (itself from Gitsune `src/i18n/index.ts` and
 // `languages.ts`); differences: English comments, lives in `src/i18n/` until the shared
 // Bestiaire packages exist (ADR 0004). Texts, flags and the language setting stay in the app.
+// Every language may be loaded on demand, the reference too (its type still defines the keys):
+// the fallback is the last texts loaded, and `extendLanguage` completes a language's texts.
 import { useCallback, useSyncExternalStore, type ComponentType } from 'react';
 
 /**
- * Typed translations: the reference language (French) defines the keys.
+ * Typed translations: the type of the reference language (French) defines the keys.
  *
  * - A value is a text with `{name}` variables, or an object `{ one, few?, other }` for plurals,
  *   chosen from `count` with the rules of the language (`few`: Serbian, "2 fajla").
@@ -45,9 +47,9 @@ export interface LanguageInfo<M = unknown> {
   load?: () => Promise<M>;
 }
 
+/** `Ref`: the type of the reference texts (French), which defines the keys. */
 export interface I18nOptions<Ref, Code extends string> {
-  /** Reference texts (French): their type defines the keys. */
-  reference: Ref;
+  /** The first one is used for an unknown code. */
   languages: readonly (LanguageInfo<Widen<Ref>> & { code: Code })[];
   /** Current language, outside components (stores, actions). */
   getLanguage: () => string;
@@ -77,7 +79,8 @@ export function systemLanguage<Code extends string>(codes: readonly Code[], fall
 export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, Code>) {
   type Key = Paths<Ref>;
   type Translate = (key: Key, params?: Params) => string;
-  const { reference, languages, getLanguage, useLanguage } = options;
+  type Messages = Widen<Ref>;
+  const { languages, getLanguage, useLanguage } = options;
   const pluralRules = new Map<string, Intl.PluralRules>();
 
   const languageInfo = (code: string) => languages.find((l) => l.code === code) ?? languages[0];
@@ -90,6 +93,13 @@ export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, C
     return () => listeners.delete(listener);
   };
   const messagesOf = (info: (typeof languages)[number]) => info.messages ?? loaded.get(info.code);
+  /**
+   * Texts shown for a language not loaded yet (the one just picked): the last ones loaded, at
+   * first those given with the languages.
+   */
+  let fallback: unknown = languages.find((l) => l.messages)?.messages;
+  /** Completions of languages not loaded yet (`extendLanguage`), applied when they load. */
+  const extensions = new Map<string, ((messages: Messages) => void)[]>();
 
   /**
    * Loads the texts of a language (before the first render, and when the user picks another):
@@ -98,15 +108,31 @@ export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, C
   async function loadLanguage(code: string): Promise<void> {
     const info = languageInfo(code);
     if (messagesOf(info) || !info.load) return;
-    loaded.set(info.code, await info.load());
+    const messages = await info.load();
+    for (const extend of extensions.get(info.code) ?? []) extend(messages);
+    extensions.delete(info.code);
+    loaded.set(info.code, messages);
+    fallback = messages;
     version++;
     listeners.forEach((listener) => listener());
+  }
+
+  /**
+   * Completes the texts of a language (texts only a lazy part of the app uses, kept out of the
+   * language's own chunk): now if they are loaded, otherwise when they are.
+   */
+  function extendLanguage(code: Code, extend: (messages: Messages) => void) {
+    const messages = messagesOf(languageInfo(code));
+    if (messages) extend(messages as Messages);
+    else extensions.set(code, [...(extensions.get(code) ?? []), extend]);
   }
 
   function translate(language: string, key: Key, params?: Params): string {
     const info = languageInfo(language);
     const messages = messagesOf(info);
-    let value = (messages ? lookup(messages, key) : undefined) ?? lookup(reference, key);
+    let value =
+      (messages ? lookup(messages, key) : undefined) ??
+      (fallback === undefined ? undefined : lookup(fallback, key));
     if (value === undefined) return key;
     if (typeof value !== 'string') {
       let rules = pluralRules.get(info.locale);
@@ -152,5 +178,14 @@ export function createI18n<Ref, Code extends string>(options: I18nOptions<Ref, C
     return languageInfo(useLanguage()).locale;
   }
 
-  return { translate, t, useT, useLocale, currentLocale, languageInfo, loadLanguage };
+  return {
+    translate,
+    t,
+    useT,
+    useLocale,
+    currentLocale,
+    languageInfo,
+    loadLanguage,
+    extendLanguage,
+  };
 }

@@ -1,16 +1,18 @@
 // From Gitsune ae9906a `src/i18n/index.ts` and Inkoi d5ddf2a `src/i18n/index.ts`; differences:
 // English comments, built on the suite engine (`engine.ts`, from Inkoi) with the language kept
-// in the settings store (as Gitsune).
+// in the settings store (as Gitsune); French loaded on demand like the other languages.
 import { useSettings } from '../store/settings';
 import { createI18n, type Paths, type Widen } from './engine';
-import { LANGUAGES } from './languages';
-import { fr } from './locales/fr';
+import { LANGUAGES, type Language } from './languages';
+import type { fr } from './locales/fr';
 
 /**
  * Translations of Baku (French, English, Serbian Latin).
  *
  * - `locales/fr/` is the reference: its type defines the keys (`Messages`). Every other language
- *   must provide them all, otherwise TypeScript refuses to compile.
+ *   must provide them all, otherwise TypeScript refuses to compile. Like the others, its texts
+ *   are loaded on demand (`loadLanguage`, before the first render): only its type is imported
+ *   here.
  * - Texts are grouped by zone (`common`, `errors`, `settings`…), one file per zone and per
  *   language.
  * - A value is a text with `{name}` variables, or an object `{ one, few?, other }` for plurals,
@@ -26,15 +28,22 @@ export type MessageKey = Paths<typeof fr>;
 export type { Params } from './engine';
 export { LANGUAGES, systemLanguage, type Language } from './languages';
 
-export const { translate, t, useT, useLocale, currentLocale, languageInfo, loadLanguage } =
-  createI18n({
-    reference: fr,
-    languages: LANGUAGES,
-    getLanguage: () => useSettings.getState().language,
-    // React tip: a narrow selector (one field): the component only re-renders when the language
-    // changes, not on every other setting.
-    useLanguage: () => useSettings((s) => s.language),
-  });
+export const {
+  translate,
+  t,
+  useT,
+  useLocale,
+  currentLocale,
+  languageInfo,
+  loadLanguage,
+  extendLanguage,
+} = createI18n<typeof fr, Language>({
+  languages: LANGUAGES,
+  getLanguage: () => useSettings.getState().language,
+  // React tip: a narrow selector (one field): the component only re-renders when the language
+  // changes, not on every other setting.
+  useLanguage: () => useSettings((s) => s.language),
+});
 
 export type Translate = typeof t;
 

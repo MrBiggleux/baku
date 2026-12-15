@@ -13,8 +13,7 @@ const en: Widen<typeof ref> = {
 };
 const Flag = () => null;
 let current = 'fr';
-const i18n = createI18n({
-  reference: ref,
+const i18n = createI18n<typeof ref, 'fr' | 'en'>({
   languages: [
     { code: 'fr', name: 'Français', locale: 'fr-FR', flag: Flag, messages: ref },
     { code: 'en', name: 'English', locale: 'en-GB', flag: Flag, messages: en },
@@ -24,7 +23,7 @@ const i18n = createI18n({
 });
 
 describe('i18n engine', () => {
-  it('variables, plurals and fallback on the reference', () => {
+  it('variables, plurals and the first language for an unknown one', () => {
     expect(i18n.translate('fr', 'hello', { name: 'Léa' })).toBe('Bonjour Léa');
     expect(i18n.translate('en', 'files', { count: 2 })).toBe('2 files');
     // Unknown language: the first one of the list.
@@ -33,6 +32,45 @@ describe('i18n engine', () => {
     expect(i18n.t('hello', { name: 'Ann' })).toBe('Hello Ann');
     expect(i18n.currentLocale()).toBe('en-GB');
     current = 'fr';
+  });
+
+  it('loads a language on demand, falls back on the last texts loaded, extends a language', async () => {
+    let loads = 0;
+    const lazy = createI18n<typeof ref, 'fr' | 'en'>({
+      languages: [
+        {
+          code: 'fr',
+          name: 'Français',
+          locale: 'fr-FR',
+          flag: Flag,
+          load: async () => (loads++, { ...ref, files: { ...ref.files } }),
+        },
+        {
+          code: 'en',
+          name: 'English',
+          locale: 'en-GB',
+          flag: Flag,
+          load: async () => (loads++, en),
+        },
+      ],
+      getLanguage: () => 'fr',
+      useLanguage: () => 'fr',
+    });
+    // Nothing loaded: the key itself.
+    expect(lazy.translate('fr', 'hello', { name: 'Léa' })).toBe('hello');
+    // A completion waits for its language…
+    lazy.extendLanguage('fr', (fr) => Object.assign(fr.files, { other: '{count} documents' }));
+    await lazy.loadLanguage('fr');
+    expect(lazy.translate('fr', 'files', { count: 3 })).toBe('3 documents');
+    // …or applies at once once it is loaded.
+    lazy.extendLanguage('fr', (fr) => Object.assign(fr.files, { one: '{count} document' }));
+    expect(lazy.translate('fr', 'files', { count: 1 })).toBe('1 document');
+    // English not loaded yet (just picked): the French texts meanwhile.
+    expect(lazy.translate('en', 'hello', { name: 'Ann' })).toBe('Bonjour Ann');
+    await lazy.loadLanguage('en');
+    await lazy.loadLanguage('en');
+    expect(lazy.translate('en', 'hello', { name: 'Ann' })).toBe('Hello Ann');
+    expect(loads).toBe(2);
   });
 
   it('a missing variable is kept as is', () => {
