@@ -6,9 +6,9 @@ import type { HelpTopicContent } from './types';
 export const fr: HelpTopicContent = {
   title: 'Groupes d’éditeurs, onglets et comparaison',
   summary:
-    'Diviser l’éditeur, comparer deux fichiers, déplacer les onglets entre les groupes, épingler un onglet, changer le langage d’un fichier, la minimap et les fichiers rouverts.',
+    'Diviser l’éditeur, comparer deux fichiers, déplacer les onglets entre les groupes, épingler ou grouper les onglets, changer le langage d’un fichier, la minimap et les fichiers rouverts.',
   keywords:
-    'comparer comparaison diff différences presse-papiers original modifié diviser scinder split groupe groupes grille côte à côte empiler déplacer gauche droite haut bas glisser onglet épingler épinglé détacher fermer les autres langage mode texte brut extension minimap aperçu rouvrir session restaurer curseur défilement',
+    'comparer comparaison diff différences presse-papiers original modifié diviser scinder split groupe groupes grille côte à côte empiler déplacer gauche droite haut bas glisser onglet épingler épinglé détacher fermer les autres groupe d’onglets grouper couleur nom replier projet extension dossier copier nom chemin langage mode texte brut extension minimap aperçu rouvrir session restaurer curseur défilement',
   blocks: [
     {
       type: 'p',
@@ -46,6 +46,19 @@ export const fr: HelpTopicContent = {
         'Un clic sur la punaise le détache ; **Fermer**, le clic du milieu ou **Suppr** le ferment quand même.',
       ],
     },
+    { type: 'h', text: 'Groupes d’onglets' },
+    {
+      type: 'p',
+      text: 'Les onglets d’un groupe se suivent derrière une étiquette de sa couleur ; chacun en garde un trait. Un clic sur l’étiquette replie le groupe (l’onglet actif reste visible), un double clic ou son menu le modifie : nom, couleur, repli, dissociation, fermeture de ses onglets.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**À la main** : menu de l’onglet, **Groupe d’onglets** › **Nouveau groupe**, puis un nom et une couleur ; **Ajouter à …** y met d’autres onglets. Un fichier garde son groupe quand il est rouvert, dans chaque groupe d’éditeurs.',
+        '**Automatiquement** : même sous-menu, **Grouper automatiquement** **par projet** (le projet de la solution qui contient le fichier, ou son dossier attaché), **par extension** ou **par dossier** ; aussi « Grouper les onglets » dans la palette ({key:commandPalette}). Leur couleur se choisit comme celle d’un groupe fait à la main ; un groupe fait à la main passe avant.',
+        'Les onglets épinglés ne sont jamais groupés. Au clavier, tout passe par le menu de l’onglet (touche **Menu** ou **Maj+F10**).',
+      ],
+    },
     { type: 'h', text: 'Langage d’un fichier' },
     {
       type: 'p',
@@ -65,9 +78,9 @@ export const fr: HelpTopicContent = {
 export const en: HelpTopicContent = {
   title: 'Editor groups, tabs and comparison',
   summary:
-    'Split the editor, compare two files, move tabs between groups, pin a tab, change the language of a file, the minimap and the reopened files.',
+    'Split the editor, compare two files, move tabs between groups, pin or group tabs, change the language of a file, the minimap and the reopened files.',
   keywords:
-    'compare comparison diff differences clipboard original modified split group groups grid side by side stack move left right up down drag tab pin pinned unpin close others language mode plain text extension minimap overview reopen session restore cursor scroll',
+    'compare comparison diff differences clipboard original modified split group groups grid side by side stack move left right up down drag tab pin pinned unpin close others tab group colour color name collapse project extension folder copy name path language mode plain text extension minimap overview reopen session restore cursor scroll',
   blocks: [
     {
       type: 'p',
@@ -105,6 +118,19 @@ export const en: HelpTopicContent = {
         'A click on the pin unpins it; **Close**, a middle click or **Delete** still close it.',
       ],
     },
+    { type: 'h', text: 'Tab groups' },
+    {
+      type: 'p',
+      text: 'The tabs of a group follow each other behind a label of its colour; each keeps a line of it. A click on the label collapses the group (the active tab stays visible), a double click or its menu edits it: name, colour, collapse, ungroup, close its tabs.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**By hand**: tab menu, **Tab group** › **New group**, then a name and a colour; **Add to …** puts other tabs in it. A file keeps its group when it is reopened, in every editor group.',
+        '**Automatically**: same submenu, **Group automatically** **by project** (the project of the solution that holds the file, or its attached folder), **by extension** or **by folder**; also “Group tabs” in the palette ({key:commandPalette}). Their colour is chosen as for a group made by hand; a group made by hand comes first.',
+        'Pinned tabs are never grouped. With the keyboard, everything goes through the tab menu (**Menu** key or **Shift+F10**).',
+      ],
+    },
     { type: 'h', text: 'Language of a file' },
     {
       type: 'p',
@@ -124,9 +150,9 @@ export const en: HelpTopicContent = {
 export const sr: HelpTopicContent = {
   title: 'Grupe editora, kartice i poređenje',
   summary:
-    'Podelite editor, uporedite dva fajla, premeštajte kartice između grupa, prikačite karticu, promenite jezik fajla, mini-mapa i ponovo otvoreni fajlovi.',
+    'Podelite editor, uporedite dva fajla, premeštajte kartice između grupa, prikačite ili grupišite kartice, promenite jezik fajla, mini-mapa i ponovo otvoreni fajlovi.',
   keywords:
-    'uporedi poređenje diff razlike privremena memorija original izmenjeno podeli podela grupa grupe mreža jedan pored drugog jedan ispod drugog premesti levo desno gore dole prevuci kartica prikači prikačeno otkači zatvori ostale jezik režim običan tekst ekstenzija mini-mapa minimap pregled ponovo otvori sesija vrati kursor pomeraj',
+    'uporedi poređenje diff razlike privremena memorija original izmenjeno podeli podela grupa grupe mreža jedan pored drugog jedan ispod drugog premesti levo desno gore dole prevuci kartica prikači prikačeno otkači zatvori ostale grupa kartica grupiši boja ime skupi projekat ekstenzija fascikla kopiraj ime putanja jezik režim običan tekst ekstenzija mini-mapa minimap pregled ponovo otvori sesija vrati kursor pomeraj',
   blocks: [
     {
       type: 'p',
@@ -162,6 +188,19 @@ export const sr: HelpTopicContent = {
       items: [
         '**Prikači karticu** ({key:pinTab} ili njen meni): ide na početak, sa čiodom, nikad je ne zamenjuje pregled, a **Zatvori ostale** je zadržava.',
         'Klik na čiodu je otkačinje; **Zatvori**, srednji klik ili **Delete** je ipak zatvaraju.',
+      ],
+    },
+    { type: 'h', text: 'Grupe kartica' },
+    {
+      type: 'p',
+      text: 'Kartice jedne grupe idu jedna za drugom iza oznake njene boje; svaka zadržava liniju te boje. Klik na oznaku skuplja grupu (aktivna kartica ostaje vidljiva), dupli klik ili njen meni je menja: ime, boja, skupljanje, razgrupisavanje, zatvaranje njenih kartica.',
+    },
+    {
+      type: 'list',
+      items: [
+        '**Ručno**: meni kartice, **Grupa kartica** › **Nova grupa**, zatim ime i boja; **Dodaj u …** stavlja druge kartice u nju. Fajl zadržava svoju grupu kada se ponovo otvori, u svakoj grupi editora.',
+        '**Automatski**: isti podmeni, **Grupiši automatski** **po projektu** (projekat rešenja koji sadrži fajl, ili njegova priključena fascikla), **po ekstenziji** ili **po fascikli**; i „Grupiši kartice“ u paleti ({key:commandPalette}). Njihova boja se bira kao boja ručne grupe; ručna grupa ima prednost.',
+        'Prikačene kartice se nikada ne grupišu. Sa tastaturom sve ide kroz meni kartice (taster **Menu** ili **Shift+F10**).',
       ],
     },
     { type: 'h', text: 'Jezik fajla' },

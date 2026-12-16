@@ -398,3 +398,129 @@
 .monaco-editor .pkg-hint-deprecated {
   color: var(--text-faint);
 }
+
+/* ── Tab groups (TabGroups.tsx): colours of the --tg-* family, as Gitsune's ─────────────────── */
+
+/* A tab of a group: a line of its colour at the bottom. */
+.editor-tab.grouped::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--group);
+}
+/* Label of a group, before its tabs: click collapses, double click edits. */
+.tab-group-chip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: 5px;
+  max-width: 160px;
+  height: 20px;
+  min-width: 12px;
+  margin: 0 3px 0 6px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--group);
+  color: var(--tg-text);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.tab-group-chip:empty {
+  width: 12px;
+  padding: 0;
+}
+.tab-group-chip.auto {
+  font-weight: 600;
+}
+.tab-group-chip:hover {
+  filter: brightness(1.08);
+}
+.tab-group-name {
+  min-width: 0;
+}
+.tab-group-count {
+  opacity: 0.8;
+  font-weight: 600;
+}
+/* Colour of a group in a menu ("Add to …"). */
+.tab-group-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--group);
+}
+.rotate-up {
+  transform: rotate(180deg);
+}
+
+/* Bubble of a group: name, colour, actions. */
+.tab-group-editor {
+  position: fixed;
+  z-index: 900;
+  width: 260px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-elev-2);
+  box-shadow: var(--shadow);
+  transform-origin: top left;
+}
+.tab-group-editor-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px;
+}
+.tab-group-editor-kind {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+.tab-group-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 2px 8px;
+}
+.tab-group-color {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: var(--tg-text);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.tab-group-color:hover {
+  transform: scale(1.12);
+}
+.tab-group-color.selected,
+.tab-group-color:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--bg-elev-2),
+    0 0 0 4px var(--swatch);
+}
+.tab-group-color:focus-visible:not(.selected) {
+  box-shadow:
+    0 0 0 2px var(--bg-elev-2),
+    0 0 0 4px var(--accent);
+}
+.tab-group-editor-actions {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}

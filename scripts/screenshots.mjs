@@ -3519,6 +3519,41 @@ scenarios.notes = async () => {
   await start.close();
 };
 
+// Tab groups: grouped by project (Api, Domain, shop-web), a group made by hand ("Revue") with
+// its bubble open (name, colour); in the light theme, by extension with a collapsed group.
+scenarios['tab-groups'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    const files =
+      scheme === 'dark'
+        ? ['OrdersController.cs', 'Order.cs', 'orders.component.ts', 'Program.cs', 'OrderLine.cs']
+        : ['OrdersController.cs', 'Order.cs', 'orders.component.ts', 'Program.cs', 'README.md'];
+    for (const name of files) await goToFile(page, name);
+    const mode = scheme === 'dark' ? 'Par projet' : 'Par extension';
+    await runCommand(page, 'grouper les onglets', mode);
+    await page.waitForTimeout(500);
+    const tab = (name) =>
+      page.locator('.editor-tab', { has: page.locator('.editor-tab-name', { hasText: name }) });
+    if (scheme === 'dark') {
+      await tab('OrderLine.cs').first().click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Groupe d’onglets', exact: true }).hover();
+      await page.getByRole('menuitem', { name: 'Nouveau groupe', exact: true }).click();
+      await page.locator('.tab-group-editor input').waitFor();
+      await page.keyboard.type('Revue', { delay: 30 });
+      await page.locator('.tab-group-color').nth(4).click();
+      await page.locator('.tab-group-editor input').focus();
+      await page.waitForTimeout(500);
+    } else {
+      await page.locator('.tab-group-chip', { hasText: '.cs' }).first().click();
+      await page.waitForTimeout(500);
+    }
+    await shot(page, `tab-groups-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))
