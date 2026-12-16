@@ -550,3 +550,16 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* A workspace named in place (main tab or single title). */
+.ws-tab-input {
+  flex: 1;
+  min-width: 80px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--bg);
+  font: inherit;
+  outline: none;
+}

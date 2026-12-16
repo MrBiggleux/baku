@@ -3583,6 +3583,29 @@ scenarios['git-history'] = async () => {
   }
 };
 
+// Workspace names: a main tab named in Baku (an alias), the solution's menu with "Rename
+// solution…" and "Edit … as text"; in the light theme, the tab's name edited in place.
+scenarios['workspace-rename'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.locator('.ws-tab.active .ws-tab-name', { hasText: 'Contoso.Shop' }).waitFor();
+    await page.locator('.ws-tab.active').dblclick();
+    await page.locator('.ws-tab-input').waitFor();
+    await page.keyboard.type('Boutique', { delay: 40 });
+    if (scheme === 'dark') {
+      await page.keyboard.press('Enter');
+      await page
+        .getByRole('treeitem', { name: 'Contoso.Shop', exact: true })
+        .click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Renommer la solution…' }).hover();
+    }
+    await page.waitForTimeout(500);
+    await shot(page, `workspace-rename-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

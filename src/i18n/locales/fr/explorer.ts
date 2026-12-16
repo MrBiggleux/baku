@@ -78,6 +78,7 @@ export const explorer = {
     openAsFolder: 'Ouvrir le dossier seul (sans la solution)',
     /** A .sln / .slnx / project file of a folder, opened as a workspace. */
     openAsWorkspace: 'Ouvrir comme espace de travail',
+    editAsText: 'Éditer {name} en texte',
     /** Empty area of the explorer (issue #66). */
     openFilesView: 'Ouvrir dans la vue Fichiers',
     sortAsFile: 'Ordre du fichier de solution',

@@ -16,6 +16,10 @@ export const shell: Messages['shell'] = {
     closeOthers: 'Close other tabs',
     next: 'Next tab',
     previous: 'Previous tab',
+    rename: 'Rename workspace…',
+    renameLabel: 'Name of the workspace in Baku',
+    resetName: 'Restore the name “{name}”',
+    aliasTip: '{path}\nNamed in Baku (original name: {name})',
   },
   start: {
     open: 'Open',

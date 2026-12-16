@@ -55,7 +55,7 @@ import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
 import { RenameInput } from './RenameInput';
 import { collapseAll, emptyMenu, refreshExplorer } from './emptyMenu';
-import { isEditable, rowMenu, targetDir } from './rowMenu';
+import { canRenameSolution, isEditable, rowMenu, targetDir } from './rowMenu';
 import { PackageBadge } from '../nuget/PackageBadge';
 import { GitBadge } from '../git/GitBadge';
 import { rowGitState } from '../../lib/git/decorations';
@@ -266,8 +266,12 @@ function ExplorerTree({ tabId }: { tabId: string }) {
 
   /** File operation shortcuts of the selected row (F2, Delete, cut / copy / paste). */
   const fileShortcut = (e: KeyboardEvent, current: ExplorerRow | undefined): boolean => {
-    // F2 on an attached folder renames its label.
-    if (current?.kind === 'attached' && matches(e, 'renameFile')) {
+    // F2 on an attached folder renames its label; on the solution, its file.
+    if (
+      (current?.kind === 'attached' ||
+        (current?.kind === 'solution' && canRenameSolution(tabId))) &&
+      matches(e, 'renameFile')
+    ) {
       s.setRenaming(tabId, current.key);
       return true;
     }
@@ -695,9 +699,11 @@ const TreeRow = memo(function TreeRow({
         <RenameInput
           tabId={tabId}
           path={row.path}
-          name={row.label}
+          // The solution row shows the workspace's name; its file is renamed.
+          name={row.kind === 'solution' ? row.path : row.label}
           isDir={row.kind === 'folder' || row.kind === 'attached'}
           label={row.kind === 'attached'}
+          solution={row.kind === 'solution'}
         />
       ) : (
         <span

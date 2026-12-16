@@ -7,7 +7,7 @@ import type { AppInfo, WorkspaceKind } from '../lib/types';
 import { useSettings } from '../store/settings';
 import { useSettingsDialog } from '../store/settingsDialog';
 import { useSettingsImport } from '../store/settingsImport';
-import { useWorkspace, type RecentWorkspace } from '../store/workspace';
+import { useWorkspace, useWorkspaceName, type RecentWorkspace } from '../store/workspace';
 import { openWorkspaceWithDialog } from './shell/openWorkspace';
 import { NotesList } from './notes/LazyNotesList';
 
@@ -90,6 +90,7 @@ const RecentItem = memo(function RecentItem({ item }: { item: RecentWorkspace })
   const t = useT();
   const locale = useLocale();
   const Icon = KIND_ICONS[item.kind];
+  const name = useWorkspaceName(item.path, item.name);
   const date = new Date(item.openedAt).toLocaleDateString(locale, {
     day: 'numeric',
     month: 'short',
@@ -103,7 +104,7 @@ const RecentItem = memo(function RecentItem({ item }: { item: RecentWorkspace })
       >
         <Icon size={16} className="start-recent-icon" />
         <span className="start-recent-text">
-          <span className="start-recent-name">{item.name}</span>
+          <span className="start-recent-name">{name}</span>
           <span className="start-recent-path faint ellipsis">{item.path}</span>
         </span>
         <span className="faint start-recent-date">{date}</span>

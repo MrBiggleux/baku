@@ -78,6 +78,7 @@ export const explorer: Messages['explorer'] = {
     properties: 'Svojstva',
     openAsFolder: 'Otvori samo fasciklu (bez rešenja)',
     openAsWorkspace: 'Otvori kao radni prostor',
+    editAsText: 'Uredi {name} kao tekst',
     openFilesView: 'Otvori u prikazu Fajlovi',
     sortAsFile: 'Redosled iz fajla rešenja',
   },

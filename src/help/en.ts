@@ -99,7 +99,7 @@ export const en: HelpContent = {
       title: 'Workspace tabs',
       summary: 'One tab per workspace, at the top of the window, reopened at start-up.',
       keywords:
-        'tab tabs new close next previous reorder drag middle click restore start-up solution',
+        'tab tabs new close next previous reorder drag middle click restore start-up solution rename name alias',
       blocks: [
         {
           type: 'p',
@@ -111,7 +111,7 @@ export const en: HelpContent = {
           items: [
             '**New tab**: the **+** button right of the tabs, or {key:newWorkspaceTab}. It shows the [start page](#start); the workspace you open there takes its place.',
             '**Close**: the cross of the tab, a **middle click**, or {key:closeWorkspaceTab} for the active tab. Closing the last tab leaves the start page.',
-            '**Right click** on a tab: new tab, close this tab, close the others.',
+            '**Right click** on a tab: new tab, rename, close this tab, close the others.',
             '**Next tab**: {key:nextWorkspaceTab}; **previous**: {key:previousWorkspaceTab}.',
           ],
         },
@@ -119,6 +119,15 @@ export const en: HelpContent = {
         {
           type: 'p',
           text: '**Drag** a tab to the left or the right: a marker shows where it will be dropped.',
+        },
+        { type: 'h', text: 'Rename' },
+        {
+          type: 'list',
+          items: [
+            '**Double click** a tab, **F2** when it has the focus, **Rename workspace…** in its menu or the palette: the name is edited in place, **Enter** confirms, **Escape** cancels. This name only exists in Baku (tab, start page, status bar): nothing changes on disk, and the tab’s tooltip recalls the original name.',
+            '**Restore the name** (tab menu), or an empty name, gives the workspace its own name back.',
+            'To rename the `.sln` or `.slnx` file itself: **Rename solution…** ({key:renameFile}) on the solution, in the [explorer](#explorer).',
+          ],
         },
         { type: 'h', text: 'With the keyboard' },
         {
@@ -220,6 +229,8 @@ export const en: HelpContent = {
             '**New file…**: a name and a template: C# class, interface, record, enum or struct (namespace of the project and folder, file-scoped from C# 10), Razor view, TypeScript file, standalone Angular component (its folder with `.ts`, `.html` and the style sheet of angular.json: CSS, SCSS, Sass or Less, [Sass and Less](#styles)), JSON, Markdown or empty file. It opens in the editor.',
             '**New folder**, then type its name.',
             '**Rename** ({key:renameFile}) in place: **Enter** confirms, **Escape** cancels; a name refused by a system or already taken is flagged. Renaming a C# file does not rename its class yet.',
+            'On the solution, **Rename solution…** ({key:renameFile}) renames the `.sln` or `.slnx` (its extension stays) and reopens it in the same tab; the files nested under it follow if you agree.',
+            '**Edit as text**, on the solution or a project, opens its `.sln`, `.slnx` or `.csproj` in the editor: saving it reads the solution again and evaluates the project again.',
             '**Delete** ({key:deleteFile}) moves to the system trash, after a confirmation. If it is unavailable, Baku offers a permanent delete, with a second warning.',
             '**Cut** ({key:cutFile}), **Copy** ({key:copyFile}), **Paste** ({key:pasteFile}) into a folder: a name already taken becomes `Order (2).cs`.',
             '**Open in terminal**, **Find in folder** (the [search](#search) limited to that folder), **Reveal** in File Explorer, Finder or the file manager, **Copy path** and **Copy relative path**.',

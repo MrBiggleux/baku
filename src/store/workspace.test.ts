@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useWorkspace } from './workspace';
+import { useWorkspace, workspaceName } from './workspace';
 
 const SHOP = '/demo/contoso-shop/Contoso.Shop.sln';
 const LOGGING = '/demo/fabrikam-logging/Fabrikam.Logging.slnx';
@@ -72,5 +72,21 @@ describe('main tabs switched off', () => {
     useWorkspace.getState().newTab();
     expect(paths()).toEqual([SHOP]);
     useSettings.getState().set({ workspaceTabs: true });
+  });
+
+  it('names a workspace in Baku, gives its name back and follows a renamed solution', async () => {
+    const s = useWorkspace.getState();
+    await s.open(SHOP);
+    s.setAlias(SHOP, '  Boutique ');
+    expect(workspaceName(SHOP, 'Contoso.Shop')).toBe('Boutique');
+    s.setAlias(SHOP, '');
+    expect(workspaceName(SHOP, 'Contoso.Shop')).toBe('Contoso.Shop');
+    s.setAlias(SHOP, 'Boutique');
+    const renamed = '/demo/contoso-shop/Contoso.Store.sln';
+    s.followRename(SHOP, renamed);
+    const state = useWorkspace.getState();
+    expect(state.aliases).toEqual({ [renamed]: 'Boutique' });
+    expect(state.recent.some((r) => r.path === SHOP)).toBe(false);
+    s.setAlias(renamed, null);
   });
 });

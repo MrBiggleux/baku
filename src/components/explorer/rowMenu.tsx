@@ -160,6 +160,19 @@ export function addEntries(tabId: string, t: Translate, folder: string): MenuIte
 const editable = (tabId: string) =>
   hasSolutionFile(useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace);
 
+/** The solution row can be renamed (F2, menu): its workspace is a `.sln` / `.slnx`. */
+export const canRenameSolution = editable;
+
+/** Opens a solution or project file in the text editor (its XML or text, not its tree). */
+const editAsText = (tabId: string, path: string, t: Translate): MenuItem => ({
+  label: t('explorer.menu.editAsText', { name: path.split('/').pop() ?? path }),
+  icon: <FileCode2 size={ICON} />,
+  onClick: () => {
+    recordNavigation(tabId);
+    useEditors.getState().open(tabId, path, { pin: true, focus: true });
+  },
+});
+
 /** Rows that can be renamed, deleted, cut and copied: real files and folders. */
 export const isEditable = (row: ExplorerRow) =>
   (row.kind === 'file' || row.kind === 'folder') && !!row.path;
@@ -324,6 +337,13 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
           onClick: () => void migrateSolution(tabId),
         },
         editable(tabId) && '-',
+        editAsText(tabId, path, t),
+        editable(tabId) && {
+          label: t('dotnet.solution.menu.rename'),
+          icon: <Pencil size={ICON} />,
+          shortcut: 'renameFile',
+          onClick: () => useExplorer.getState().setRenaming(tabId, row.key),
+        },
         // The solution's folder alone: front-end work without the solution's projects.
         {
           label: t('explorer.menu.openAsFolder'),
@@ -415,6 +435,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         pasteEntry(dir),
         '-',
         ...placeEntries(dir),
+        editAsText(tabId, path, t),
         reveal(path),
         '-',
         ...paths(path),

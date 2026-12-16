@@ -339,6 +339,7 @@ export const dotnet: Messages['dotnet'] = {
       remove: 'Ukloni iz rešenja',
       removeItem: 'Ukloni iz fascikle rešenja',
       migrate: 'Pretvori u .slnx…',
+      rename: 'Preimenuj rešenje…',
     },
     remove: 'Ukloni',
     removeProjectTitle: 'Ukloniti „{name}“ iz rešenja?',
@@ -353,6 +354,7 @@ export const dotnet: Messages['dotnet'] = {
       '{name}.slnx se upisuje pored {name}.sln (koji ostaje) sa istim projektima, fasciklama i konfiguracijama, pa se otvara u ovoj kartici.',
     migrate: 'Pretvori',
     migrated: '{name} je napravljen',
+    renamed: 'Rešenje je preimenovano: {name}',
     created: 'Projekat {name} je napravljen',
     frontend: {
       channel: 'Kreiranje {name} (Vite)',
@@ -363,6 +365,7 @@ export const dotnet: Messages['dotnet'] = {
       move: 'Nije moguće premestiti stavku',
       newProject: 'Nije moguće napraviti projekat {name}',
       migrate: 'Nije moguće pretvoriti rešenje',
+      rename: 'Nije moguće preimenovati rešenje',
       add: 'Nije moguće dodati u rešenje',
       folder: 'Nije moguće izmeniti fasciklu rešenja',
       templates: 'Nije moguće izlistati šablone komande dotnet new',

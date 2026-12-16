@@ -34,6 +34,7 @@ import {
   Activity,
   Binary,
   StickyNote,
+  Pencil,
 } from 'lucide-react';
 import { createElement } from 'react';
 import { t, type Translate } from '../i18n';
@@ -165,6 +166,22 @@ export function registerShellCommands(): () => void {
       run: () => {
         const { activeId, close } = useWorkspace.getState();
         close(activeId);
+      },
+    },
+    {
+      // A name given in Baku (store/workspace.ts `aliases`), edited in place on the main tab.
+      id: 'workspace.rename',
+      label: (t) => t('shell.tabs.rename'),
+      group: workspace,
+      icon: icon(Pencil),
+      enabled: () => {
+        const { tabs, activeId } = useWorkspace.getState();
+        return !!tabs.find((tab) => tab.id === activeId)?.path;
+      },
+      run: () => {
+        const { activeId, setRenaming } = useWorkspace.getState();
+        // After the palette closes (it gives the focus back on unmount).
+        setTimeout(() => setRenaming(activeId), 0);
       },
     },
     {

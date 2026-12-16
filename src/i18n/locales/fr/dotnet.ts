@@ -341,6 +341,7 @@ export const dotnet = {
       remove: 'Retirer de la solution',
       removeItem: 'Retirer du dossier de solution',
       migrate: 'Convertir en .slnx…',
+      rename: 'Renommer la solution…',
     },
     remove: 'Retirer',
     removeProjectTitle: 'Retirer « {name} » de la solution ?',
@@ -355,6 +356,7 @@ export const dotnet = {
       '{name}.slnx est écrit à côté de {name}.sln (qui reste) avec les mêmes projets, dossiers et configurations, puis ouvert dans cet onglet.',
     migrate: 'Convertir',
     migrated: '{name} créé',
+    renamed: 'Solution renommée : {name}',
     created: 'Projet {name} créé',
     frontend: {
       channel: 'Création de {name} (Vite)',
@@ -365,6 +367,7 @@ export const dotnet = {
       move: 'Impossible de déplacer l’élément',
       newProject: 'Impossible de créer le projet {name}',
       migrate: 'Impossible de convertir la solution',
+      rename: 'Impossible de renommer la solution',
       add: 'Impossible d’ajouter à la solution',
       folder: 'Impossible de modifier le dossier de solution',
       templates: 'Impossible de lister les modèles de dotnet new',

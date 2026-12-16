@@ -74,6 +74,7 @@ export const explorer: Messages['explorer'] = {
     properties: 'Properties',
     openAsFolder: 'Open the folder alone (without the solution)',
     openAsWorkspace: 'Open as a workspace',
+    editAsText: 'Edit {name} as text',
     openFilesView: 'Open in the Files view',
     sortAsFile: 'Solution file order',
   },

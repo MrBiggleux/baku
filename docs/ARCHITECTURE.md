@@ -201,6 +201,21 @@ next to an API) joins the workspace of a tab.
   folder; its documents are sent relative to it and its answers come back with the `@<id>/`
   prefix (`fromServerKeyPath`).
 
+## Workspace names
+
+- **Name in Baku**: `store/workspace.ts` keeps `aliases` (workspace path → name, persisted with the
+  tabs in `baku.workspaces`), shown on the main tab (`WorkspaceTabs.tsx`, edited in place: double
+  click, F2, menu, palette `workspace.rename`), the start page, the status bar and the workspace's
+  home through `useWorkspaceName`; nothing is written to disk, an empty name removes the alias.
+- **Solution file**: "Rename solution…" on the solution row (F2) edits the name without its
+  extension (`RenameInput` `solution`), `renameSolution` (`lib/solutionActions.ts`) renames the
+  `.sln` / `.slnx` through `renameEntry` (nested files offered), moves what is keyed by the
+  workspace path (alias, recent entry, debug choice, AI history: `followRename`) and reads the
+  workspace again from the new path in the same tab.
+- **Edit as text**: the solution and project rows open their `.sln`, `.slnx` or `.csproj` in the
+  editor; saving it goes through the file watcher (`followDotnetFiles`: the solution read again,
+  the projects evaluated again).
+
 ## Language servers (issues #24–#27, #51)
 
 - **Tools** (ADR 0003): `src-tauri/tools.json` pins each tool (version, licence, entry point,
