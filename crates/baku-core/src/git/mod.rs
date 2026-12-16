@@ -1,9 +1,11 @@
 //! Git state of a workspace for the editor (issue #75, spec §10, ADR 0005): status of the files
 //! (explorer), lines changed against HEAD (gutter), blame, branch and ahead / behind (status bar),
-//! and a watcher of the Git directory. Baku stays an editor: history, branches, commits and the
-//! rest are Gitsune's, reached by its `gitsune://` links (`gitsune.rs`).
+//! the history of a file and its text at a commit (`history.rs`), the branches and their safe
+//! checkout (`branches.rs`), and a watcher of the Git directory. Baku stays an editor: commits,
+//! staging, merges, rebases, remotes and the rest are Gitsune's, reached by its `gitsune://`
+//! links (`gitsune.rs`, ADR 0005).
 //!
-//! Read with libgit2 (`git2`, no `git` process), always off the UI thread (Tauri commands on the
+//! Through libgit2 (`git2`, no `git` process), always off the UI thread (Tauri commands on the
 //! blocking pool). Nothing is done for a folder outside a repository: `info` looks for a `.git`
 //! in the ancestors with plain file checks before opening anything.
 //!
@@ -13,7 +15,9 @@
 
 pub mod blame;
 pub mod branch;
+pub mod branches;
 pub mod gitsune;
+pub mod history;
 pub mod lines;
 pub mod status;
 pub mod watch;

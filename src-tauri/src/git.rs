@@ -8,7 +8,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use baku_core::git::{
-    self, blame::FileBlame, lines::LineChange, status::GitStatus, watch::GitWatcher, GitInfo,
+    self, blame::FileBlame, branches::BranchInfo, history::FileHistory, lines::LineChange,
+    status::GitStatus, watch::GitWatcher, GitInfo,
 };
 use baku_core::{Error, ErrorCode};
 use serde::Serialize;
@@ -73,6 +74,40 @@ pub async fn git_line_changes(
 #[tauri::command]
 pub async fn git_blame(root: String, path: String, content: String) -> Result<FileBlame, Error> {
     blocking(move || git::blame::blame(Path::new(&root), &path, &content)).await
+}
+
+/// Branches of the repository of a root (local ones first, newest first).
+#[tauri::command]
+pub async fn git_branches(root: String) -> Result<Vec<BranchInfo>, Error> {
+    blocking(move || git::branches::branches(Path::new(&root))).await
+}
+
+/// Checks out a branch (a remote one through its local branch); refused when local changes
+/// would be overwritten.
+#[tauri::command]
+pub async fn git_checkout(root: String, name: String) -> Result<(), Error> {
+    blocking(move || git::branches::checkout(Path::new(&root), &name)).await
+}
+
+/// Commits that changed a document, newest first, renames followed.
+#[tauri::command]
+pub async fn git_file_history(
+    root: String,
+    path: String,
+    limit: usize,
+) -> Result<FileHistory, Error> {
+    blocking(move || git::history::file_history(Path::new(&root), &path, limit)).await
+}
+
+/// Text of a file (path in the repository) at a revision (`HEAD`, an id, `<id>^`); `null` when
+/// the revision does not have it.
+#[tauri::command]
+pub async fn git_file_at(
+    root: String,
+    revision: String,
+    path: String,
+) -> Result<Option<String>, Error> {
+    blocking(move || git::history::file_at(Path::new(&root), &revision, &path)).await
 }
 
 /// Watches the Git directory of a root for a key (no effect if it already watches this root;

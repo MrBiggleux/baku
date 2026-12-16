@@ -32,6 +32,8 @@ export const errors: Messages['errors'] = {
   'already-exists': '„{subject}” već postoji.',
   'invalid-name': 'Sistem odbija ime: „{subject}”.',
   'into-itself': 'Fascikla ne može ići u samu sebe: {subject}.',
+  'git-local-changes':
+    'Lokalne izmene bi bile prepisane preuzimanjem {subject}: commitujte ih ili sklonite u Gitsune.',
   'changed-on-disk': 'Fajl se promenio posle pregleda: {subject}.',
   'trash-failed': 'Sistemska kanta za otpatke nije dostupna ({subject}).',
   'dotnet-sdk-missing': '.NET SDK nije pronađen ({subject}).',
@@ -120,6 +122,7 @@ export const errors: Messages['errors'] = {
     'already-exists': 'Fajl ili fascikla tog imena već postoji.',
     'invalid-name': 'Sistem odbija ime.',
     'into-itself': 'Fascikla ne može ići u samu sebe.',
+    'git-local-changes': 'Lokalne izmene bi bile prepisane.',
     'changed-on-disk': 'Fajl se promenio posle pregleda.',
     'trash-failed': 'Sistemska kanta za otpatke nije dostupna.',
     'dotnet-sdk-missing':

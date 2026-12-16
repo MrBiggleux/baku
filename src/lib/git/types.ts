@@ -70,6 +70,40 @@ export interface FileBlame {
   unavailable: boolean;
 }
 
+/** A branch of the repository (the branch picker). */
+export interface BranchInfo {
+  /** Short name: `main`, `origin/main`. */
+  name: string;
+  remote: boolean;
+  current: boolean;
+  /** Upstream of a local branch (`origin/main`). */
+  upstream: string | null;
+  /** Time of its last commit, seconds since the epoch. */
+  time: number;
+  summary: string;
+}
+
+export type FileChange = 'added' | 'modified' | 'renamed' | 'deleted';
+
+/** A commit that changed a file (its history). */
+export interface FileCommit {
+  commit: BlameCommit;
+  /** Path of the file in that commit, in the repository. */
+  path: string;
+  /** Path before that commit when it renamed the file. */
+  oldPath: string | null;
+  change: FileChange;
+  /** First parent (`null`: the first commit). */
+  parent: string | null;
+}
+
+export interface FileHistory {
+  /** Newest first. */
+  commits: FileCommit[];
+  /** The limit was reached, or the walk stopped before the first commit. */
+  truncated: boolean;
+}
+
 /** A change in the Git directory of a watched root (a commit, a checkout, a fetch…). */
 export interface GitEvent {
   key: string;

@@ -7,6 +7,7 @@
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
 import { diskChangeAction, hashText, minimalEdit, touches } from '../lib/fsChanges';
+import { parseGitSide } from '../lib/git/revisions';
 import { onDisk } from '../lib/locations';
 import { decompiledPath, isDecompiled, type DocumentOrigin } from '../lib/decompiled';
 import { isNote } from '../lib/notes/documents';
@@ -705,6 +706,14 @@ setCompareSource({
       : null;
   },
   async read(root, path) {
+    // A file at a Git revision (the history of a file, "compare with HEAD"): read by the engine.
+    const revision = parseGitSide(path);
+    if (revision) {
+      const [dir] = onDisk(root, revision.location);
+      const text = (await backend.git.fileAt(dir, revision.revision, revision.path)) ?? '';
+      const first = text.slice(0, text.indexOf('\n') >>> 0);
+      return { text, language: languageOf(root, revision.location, first, text).id };
+    }
     const file = await readDocument(root, path);
     if (file.tooLarge) throw new Error(t('compare.tooLarge'));
     const firstLine = file.text.slice(0, file.text.indexOf('\n') >>> 0);

@@ -1,17 +1,18 @@
 // Blame view of a document (issue #75): each line of the text with the commit that last changed
 // it (short SHA, author, date, message), a commit's first line marking where its block starts.
-// A SHA opens the commit in Gitsune; a line number goes to the line in the editor. Virtualised:
+// A SHA compares the change of that commit to the file (in a comparison tab; Gitsune stays in
+// the file history); a line number goes to the line in the editor. Virtualised:
 // a 100 000-line file stays fluid. Loaded on the first opening (GitHost, `React.lazy`).
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { GitCommitHorizontal } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useT } from '../../i18n';
 import type { BlameCommit, FileBlame } from '../../lib/git/types';
-import { handOff } from '../../lib/git/handoff';
 import { relativeTime } from '../../lib/notifications';
 import { useEditors } from '../../store/editors';
 import { closeBlameView, useGit } from '../../store/git';
 import { Modal } from '../Modal';
+import { compareCommitChange } from './gitActions';
 import '../../styles/git.css';
 
 const ROW = 22;
@@ -23,6 +24,8 @@ interface Row {
   /** The line starts a block of the blame. */
   first: boolean;
   commit: BlameCommit | null | undefined;
+  /** Path of the file in that commit (it may have been renamed since). */
+  origPath: string;
 }
 
 function rowsOf(lines: string[], blame: FileBlame | null): Row[] {
@@ -32,6 +35,7 @@ function rowsOf(lines: string[], blame: FileBlame | null): Row[] {
     text,
     first: false,
     commit: undefined,
+    origPath: '',
   }));
   for (const hunk of blame?.hunks ?? [])
     for (let k = 0; k < hunk.lines; k++) {
@@ -39,6 +43,7 @@ function rowsOf(lines: string[], blame: FileBlame | null): Row[] {
       if (!row) break;
       row.first = k === 0;
       row.commit = hunk.commit ? (commits.get(hunk.commit) ?? undefined) : null;
+      row.origPath = hunk.origPath;
     }
   return rows;
 }
@@ -73,6 +78,10 @@ export default function BlameDialog() {
       at: { line, column: 1 },
     });
   };
+  const compare = (commit: string, path: string) => {
+    closeBlameView();
+    compareCommitChange(view.tabId, view.path, commit, path);
+  };
   return (
     <Modal
       open
@@ -104,8 +113,8 @@ export default function BlameDialog() {
               row={rows[item.index]}
               top={item.start}
               current={rows[item.index].line === view.line}
-              tabId={view.tabId}
               onGoTo={goTo}
+              onCompare={compare}
               now={now}
             />
           ))}
@@ -121,15 +130,15 @@ const BlameRow = memo(function BlameRow({
   row,
   top,
   current,
-  tabId,
   onGoTo,
+  onCompare,
   now,
 }: {
   row: Row;
   top: number;
   current: boolean;
-  tabId: string;
   onGoTo: (line: number) => void;
+  onCompare: (commit: string, path: string) => void;
   now: number;
 }) {
   const t = useT();
@@ -148,9 +157,9 @@ const BlameRow = memo(function BlameRow({
             <button
               type="button"
               className="mono git-blame-sha"
-              data-tip={t('git.blame.openCommit', { sha: commit.id.slice(0, 8) })}
-              aria-label={t('git.blame.openCommit', { sha: commit.id.slice(0, 8) })}
-              onClick={() => void handOff(tabId, { action: 'commit', sha: commit.id })}
+              data-tip={t('git.blame.compareCommit', { sha: commit.id.slice(0, 8) })}
+              aria-label={t('git.blame.compareCommit', { sha: commit.id.slice(0, 8) })}
+              onClick={() => onCompare(commit.id, row.origPath)}
             >
               {commit.id.slice(0, 8)}
             </button>

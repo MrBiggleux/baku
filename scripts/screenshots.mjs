@@ -3554,6 +3554,35 @@ scenarios['tab-groups'] = async () => {
   }
 };
 
+// Git around the editor: the branch picker of the status bar, the history of a file and the
+// comparison of a commit with its parent (read-only revisions).
+scenarios['git-history'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await gitSession(scheme);
+    if (scheme === 'dark') {
+      await page.locator('.statusbar .git-status').click();
+      await page.locator('.git-branch-list [role="option"]').first().waitFor();
+      await page.keyboard.type('re', { delay: 40 });
+      await page.waitForTimeout(500);
+      await shot(page, 'git-branches');
+      await page.keyboard.press('Escape');
+    }
+    await openOrders(page);
+    await runCommand(page, 'historique git', 'Historique Git du fichier');
+    await page.locator('.git-history-list [role="option"]').first().waitFor();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(500);
+    if (scheme === 'dark') {
+      await shot(page, 'git-history-dark');
+      await page.keyboard.press('Enter');
+      await page.locator('.compare-side-label').first().waitFor();
+      await page.waitForTimeout(1200);
+      await shot(page, 'git-history-compare');
+    } else await shot(page, 'git-history-light');
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

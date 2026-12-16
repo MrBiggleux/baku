@@ -109,6 +109,7 @@ import { DiskChangeNotice } from './DiskChangeNotice';
 import { LanguageDialog } from './LanguageDialog';
 import { noteCommands, noteMenuItems, saveNoteAs } from './noteActions';
 import { NoteTools } from './NoteTools';
+import { gitTabMenu } from '../git/gitActions';
 import { TabGroupChip, TabGroupEditor } from './TabGroups';
 import { tabGroupCommands, tabGroupMenu, useTabSlots } from './tabGroupActions';
 import { CompareDocument } from './CompareDocument';
@@ -120,6 +121,7 @@ import {
   compareTitle,
   compareViewKey,
   compareViews,
+  sideLabel,
 } from './compareActions';
 import { isCompare, parseCompare } from '../../lib/compare/documents';
 import { Splitter } from '../Splitter';
@@ -1442,7 +1444,9 @@ function compareIconName(path: string): string {
 /** Tooltip of a comparison's tab: both paths. */
 function compareTip(path: string): string {
   const sides = parseCompare(path);
-  return sides ? translate('compare.tabTip', { left: sides.left, right: sides.right }) : path;
+  return sides
+    ? translate('compare.tabTip', { left: sideLabel(sides.left), right: sideLabel(sides.right) })
+    : path;
 }
 
 /** Saves the sides of a comparison that have unsaved edits (edited in the comparison). */
@@ -1548,6 +1552,8 @@ function tabMenu(
               onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
             },
             copyMenu(root, path, copy),
+            // History, blame, comparison with HEAD (in a repository, integration on).
+            ...gitTabMenu(tabId, path),
           ]),
   ];
 }

@@ -11,7 +11,7 @@ import { askConfirm } from '../lib/confirm';
 import { handOff } from '../lib/git/handoff';
 import type { FileBlame, LineChange } from '../lib/git/types';
 import { relativeTime } from '../lib/notifications';
-import { gitTab, openBlameView, setDocumentTextPort, useGit } from '../store/git';
+import { gitTab, openBlameView, openFileHistory, setDocumentTextPort, useGit } from '../store/git';
 import { useSettings } from '../store/settings';
 import { notify } from '../store/toasts';
 import { monaco } from './monaco';
@@ -414,6 +414,18 @@ monaco.editor.addEditorAction({
   run: (editor) => {
     const place = placeOf(editor);
     if (place) void openBlameView(place.tabId, place.path, place.line, place.model.getValue());
+  },
+});
+
+monaco.editor.addEditorAction({
+  id: 'baku.git.fileHistory',
+  label: t('git.commands.fileHistory'),
+  precondition: IN_REPOSITORY,
+  contextMenuGroupId: '8_git',
+  contextMenuOrder: 2.5,
+  run: (editor) => {
+    const place = placeOf(editor);
+    if (place) void openFileHistory(place.tabId, place.path);
   },
 });
 

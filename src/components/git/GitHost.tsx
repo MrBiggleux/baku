@@ -1,17 +1,29 @@
 // Git integration (issue #75): starts following the tabs' repositories (after the first render,
 // on idle: nothing on the start-up path), registers the Git commands of the palette, and hosts
-// the blame view, loaded on its first opening (React tip: `lazy` + `Suspense`).
-import { GitBranch, GitCommitHorizontal, History, ScanLine } from 'lucide-react';
+// the blame view, the file history and the branch picker, each loaded on its first opening
+// (React tip: `lazy` + `Suspense`).
+import { GitBranch, GitCommitHorizontal, GitCompare, History, ScanLine } from 'lucide-react';
 import { createElement, lazy, Suspense, useEffect } from 'react';
 import type { Translate } from '../../i18n';
 import { registerCommands } from '../../lib/commands';
 import { handOff } from '../../lib/git/handoff';
 import { useCursorStatus } from '../../store/editors';
-import { documentTextOf, gitTab, openBlameView, startGit, useGit } from '../../store/git';
+import {
+  documentTextOf,
+  gitTab,
+  openBlameView,
+  openBranchPicker,
+  openFileHistory,
+  startGit,
+  useGit,
+} from '../../store/git';
+import { compareWithHead } from './gitActions';
 import { useSettings } from '../../store/settings';
 import { useWorkspace } from '../../store/workspace';
 
 const BlameDialog = lazy(() => import('./BlameDialog'));
+const FileHistoryDialog = lazy(() => import('./FileHistoryDialog'));
+const BranchPicker = lazy(() => import('./BranchPicker'));
 
 /** Active main tab, when its workspace is a repository. */
 const activeRepository = () => {
@@ -42,7 +54,40 @@ function registerGitCommands() {
       },
     },
     {
+      id: 'git.switchBranch',
+      label: (t) => t('git.commands.switchBranch'),
+      group,
+      icon: icon(GitBranch),
+      enabled: () => !!activeRepository(),
+      run: () => {
+        const tabId = activeRepository();
+        if (tabId) openBranchPicker(tabId);
+      },
+    },
+    {
       id: 'git.fileHistory',
+      label: (t) => t('git.commands.fileHistory'),
+      group,
+      icon: icon(History),
+      enabled: () => !!activePlace(),
+      run: () => {
+        const place = activePlace();
+        if (place) void openFileHistory(place.tabId, place.path);
+      },
+    },
+    {
+      id: 'git.compareWithHead',
+      label: (t) => t('git.commands.compareWithHead'),
+      group,
+      icon: icon(GitCompare),
+      enabled: () => !!activePlace(),
+      run: () => {
+        const place = activePlace();
+        if (place) compareWithHead(place.tabId, place.path);
+      },
+    },
+    {
+      id: 'git.fileHistoryInGitsune',
       label: (t) => t('git.commands.history'),
       group,
       icon: icon(History),
@@ -83,21 +128,35 @@ function registerGitCommands() {
       label: (t) => t('git.commands.toggleBlameLine'),
       group,
       icon: icon(GitCommitHorizontal),
+      enabled: () => useSettings.getState().gitEnabled,
       run: () => useSettings.getState().set({ gitBlameLine: !useSettings.getState().gitBlameLine }),
+    },
+    {
+      // The whole integration (Settings › Editor › Git): off, no repository is opened.
+      id: 'git.toggleIntegration',
+      label: (t) =>
+        t(useSettings.getState().gitEnabled ? 'git.commands.disable' : 'git.commands.enable'),
+      group,
+      icon: icon(GitBranch),
+      run: () => useSettings.getState().set({ gitEnabled: !useSettings.getState().gitEnabled }),
     },
   );
 }
 
 export function GitHost() {
-  const open = useGit((s) => !!s.blameView);
+  const blame = useGit((s) => !!s.blameView);
+  const history = useGit((s) => !!s.historyView);
+  const branches = useGit((s) => !!s.branchPicker);
   useEffect(() => {
     startGit();
     return registerGitCommands();
   }, []);
-  if (!open) return null;
+  if (!blame && !history && !branches) return null;
   return (
     <Suspense fallback={null}>
-      <BlameDialog />
+      {blame && <BlameDialog />}
+      {history && <FileHistoryDialog />}
+      {branches && <BranchPicker />}
     </Suspense>
   );
 }

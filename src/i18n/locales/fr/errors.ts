@@ -33,6 +33,8 @@ export const errors = {
   'already-exists': '« {subject} » existe déjà.',
   'invalid-name': 'Nom refusé par le système : « {subject} ».',
   'into-itself': 'Un dossier ne peut pas aller dans lui-même : {subject}.',
+  'git-local-changes':
+    'Des modifications locales seraient écrasées en extrayant {subject} : enregistrez-les ou mettez-les de côté dans Gitsune.',
   'changed-on-disk': 'Le fichier a changé depuis l’aperçu : {subject}.',
   'trash-failed': 'Corbeille du système indisponible ({subject}).',
   'dotnet-sdk-missing': 'SDK .NET introuvable ({subject}).',
@@ -129,6 +131,7 @@ export const errors = {
     'already-exists': 'Un fichier ou un dossier de ce nom existe déjà.',
     'invalid-name': 'Nom refusé par le système.',
     'into-itself': 'Un dossier ne peut pas aller dans lui-même.',
+    'git-local-changes': 'Des modifications locales seraient écrasées.',
     'changed-on-disk': 'Le fichier a changé depuis l’aperçu.',
     'trash-failed': 'Corbeille du système indisponible.',
     'dotnet-sdk-missing':

@@ -178,6 +178,11 @@ export interface SettingsState {
   outlineFollowCursor: boolean;
   /** Outline panel: order of the symbols (position in the document, name or kind). */
   outlineSort: OutlineSort;
+  /**
+   * Git integration (issue #75): off, Baku never opens a repository (no status, no gutter, no
+   * branch, no history); a folder outside a repository is never looked at beyond its `.git`.
+   */
+  gitEnabled: boolean;
   /** Git (issue #75): lines changed against HEAD in the gutter; blame of the cursor's line. */
   gitGutter: boolean;
   gitBlameLine: boolean;
@@ -238,6 +243,7 @@ export const useSettings = create<SettingsState>()(
       indentOverrides: DEFAULT_OVERRIDES,
       outlineFollowCursor: true,
       outlineSort: 'position',
+      gitEnabled: true,
       gitGutter: true,
       gitBlameLine: false,
       minimap: DEFAULT_MINIMAP,
