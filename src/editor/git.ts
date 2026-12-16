@@ -1,17 +1,20 @@
 // Git in the editor (issue #75): lines added, modified and deleted against HEAD in the gutter
 // (a click shows the change inline, with "Revert" after a confirmation), the blame of the
-// cursor's line at its end (a setting, off by default), and the actions of the context menu
-// (show the change, blame view, Gitsune). Everything is read by the engine off the UI thread:
-// the gutter after a pause in the typing (`GUTTER_MS`), the blame once per version of the text
-// and only when the annotation is on. Nothing at all for a document outside a repository.
+// cursor's line at its end (a setting, off by default), the blame of the whole file beside its
+// lines (a toggle per document: date and author, then the message, shaded by age; a click
+// compares the commit's change), and the actions of the context menu (show the change, blame,
+// history, Gitsune). Everything is read by the engine off the UI thread: the gutter after a
+// pause in the typing (`GUTTER_MS`), the blame once per version of the text and only when it is
+// shown. Nothing at all for a document outside a repository.
 import { currentLocale, t } from '../i18n';
 import { backend } from '../lib/backend';
 import { isDecompiled } from '../lib/decompiled';
 import { askConfirm } from '../lib/confirm';
 import { handOff } from '../lib/git/handoff';
-import type { FileBlame, LineChange } from '../lib/git/types';
+import type { BlameCommit, FileBlame, LineChange } from '../lib/git/types';
 import { relativeTime } from '../lib/notifications';
-import { gitTab, openBlameView, openFileHistory, setDocumentTextPort, useGit } from '../store/git';
+import { compareCommitChange } from '../components/git/gitActions';
+import { blameKey, gitTab, openFileHistory, toggleFileBlame, useGit } from '../store/git';
 import { useSettings } from '../store/settings';
 import { notify } from '../store/toasts';
 import { monaco } from './monaco';
@@ -29,6 +32,11 @@ const GUTTER_MS = 400;
 const BLAME_MS = 1200;
 /** Space between the end of a line and its blame annotation. */
 const EM_SPACE = String.fromCharCode(0x2003);
+/** Characters of the file blame column (the editor's font is monospaced). */
+const BLAME_WIDTH = 30;
+/** Shades of the file blame, from the newest commits to the oldest. */
+const BLAME_AGES = 5;
+const NBSP = String.fromCharCode(0xa0);
 /** Lines of HEAD shown at most in the inline view before it scrolls. */
 const MAX_ZONE_LINES = 12;
 
@@ -72,6 +80,70 @@ function commitAt(blame: FileBlame, line: number) {
   return hunk.commit ? (blame.commits.find((c) => c.id === hunk.commit) ?? null) : undefined;
 }
 
+/** `text` cut or padded to `width` characters (no-break spaces: the column keeps its width). */
+function fit(text: string, width: number) {
+  const chars = [...text];
+  const cut = chars.length > width ? `${chars.slice(0, width - 1).join('')}…` : text;
+  return cut + NBSP.repeat(Math.max(0, width - [...cut].length));
+}
+
+/** Short date of a commit, in the language of the interface. */
+const shortDate = (commit: BlameCommit) =>
+  new Date(commit.time * 1000).toLocaleDateString(currentLocale(), {
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+  });
+
+/**
+ * Decorations of the file blame: a column of fixed width before each line, the first line of a
+ * block with its date and author, the second its message, shaded by the commit's age among the
+ * file's commits. The column is injected text, never a stop for the cursor.
+ */
+function fileBlameDecorations(blame: FileBlame): monaco.editor.IModelDeltaDecoration[] {
+  const commits = new Map(blame.commits.map((c) => [c.id, c]));
+  const times = blame.commits.map((c) => c.time).sort((a, b) => a - b);
+  const age = (commit: BlameCommit) => {
+    if (times.length < 2) return 0;
+    const rank = times.indexOf(commit.time) / (times.length - 1);
+    return Math.min(BLAME_AGES - 1, Math.floor((1 - rank) * BLAME_AGES));
+  };
+  const out: monaco.editor.IModelDeltaDecoration[] = [];
+  // Consecutive hunks of one commit (lines moved within it) read as one block.
+  let previous: string | null | undefined;
+  let k = 0;
+  for (const hunk of blame.hunks) {
+    const commit = hunk.commit ? commits.get(hunk.commit) : undefined;
+    const shade = commit ? `age-${age(commit)}` : 'uncommitted';
+    if (hunk.commit !== previous) k = 0;
+    previous = hunk.commit;
+    for (let i = 0; i < hunk.lines; i++, k++) {
+      let text = '';
+      if (k === 0)
+        text = commit
+          ? `${shortDate(commit)} ${commit.author}`
+          : hunk.commit
+            ? hunk.commit.slice(0, 8)
+            : t('git.blame.uncommitted');
+      else if (k === 1 && commit) text = commit.summary;
+      const line = hunk.start + i;
+      out.push({
+        range: new monaco.Range(line, 1, line, 1),
+        options: {
+          // An empty range at the start of the line: drawn only when asked.
+          showIfCollapsed: true,
+          before: {
+            content: fit(text, BLAME_WIDTH),
+            inlineClassName: `git-blame-col ${shade}${k === 0 ? ' first' : ''}${k === 1 ? ' summary' : ''}`,
+            cursorStops: monaco.editor.InjectedTextCursorStops.None,
+          },
+        },
+      });
+    }
+  }
+  return out;
+}
+
 /** What one editor view shows. */
 interface GitView {
   editor: Editor;
@@ -89,6 +161,8 @@ const kindLabel = (change: LineChange) =>
 export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
   const gutter = editor.createDecorationsCollection();
   const annotation = editor.createDecorationsCollection();
+  const fileBlame = editor.createDecorationsCollection();
+  let fileBlameTimer: ReturnType<typeof setTimeout> | undefined;
   // The Git actions of the context menu are only offered in a repository.
   const inRepository = editor.createContextKey<boolean>(IN_REPOSITORY, false);
   let changes: LineChange[] = [];
@@ -172,6 +246,29 @@ export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
   const scheduleAnnotation = (delay = 0) => {
     clearTimeout(blameTimer);
     blameTimer = setTimeout(() => void refreshAnnotation(), delay);
+  };
+
+  /** Whether the blame of the editor's document is shown beside its lines. */
+  const fileBlameOn = () => {
+    const model = editor.getModel();
+    const doc = model && docOf(model);
+    return !!doc && !!useGit.getState().fileBlame[blameKey(doc.tabId, doc.path)];
+  };
+  const refreshFileBlame = async () => {
+    const model = editor.getModel();
+    if (!model || !fileBlameOn() || !repositoryOf(model)) return fileBlame.clear();
+    const blame = await blameOf(model);
+    if (editor.getModel() !== model || !fileBlameOn()) return;
+    if (!blame || blame.unavailable) {
+      fileBlame.clear();
+      notify.flash(t('git.blame.unavailable'));
+      return;
+    }
+    fileBlame.set(fileBlameDecorations(blame));
+  };
+  const scheduleFileBlame = (delay = 0) => {
+    clearTimeout(fileBlameTimer);
+    fileBlameTimer = setTimeout(() => void refreshFileBlame(), delay);
   };
 
   const closeZone = (focus = false) => {
@@ -325,6 +422,11 @@ export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
   views.set(editor, view);
 
   editor.onMouseDown((e) => {
+    // A click in the file blame: the change of that line's commit, in a comparison tab.
+    if (e.target.element?.closest('.git-blame-col') && e.target.position) {
+      void compareLineCommit(editor, e.target.position.lineNumber);
+      return;
+    }
     if (e.target.type !== monaco.editor.MouseTargetType.GUTTER_LINE_DECORATIONS) return;
     const line = e.target.position?.lineNumber;
     const change = line ? changeAt(line) : undefined;
@@ -335,8 +437,10 @@ export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
     changes = [];
     gutter.clear();
     annotation.clear();
+    fileBlame.clear();
     scheduleGutter(0);
     scheduleAnnotation();
+    scheduleFileBlame();
   });
   editor.onDidChangeModelContent(() => {
     closeZone();
@@ -345,6 +449,8 @@ export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
       annotation.clear();
       scheduleAnnotation(BLAME_MS);
     }
+    // The column moves with the lines meanwhile; the edited lines become "not committed".
+    if (fileBlameOn()) scheduleFileBlame(BLAME_MS);
   });
   let lastLine = 0;
   editor.onDidChangeCursorPosition((e) => {
@@ -357,13 +463,19 @@ export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
   const stopGit = useGit.subscribe((state, previous) => {
     const model = editor.getModel();
     const doc = model && docOf(model);
-    if (!doc || state.tabs[doc.tabId] === previous.tabs[doc.tabId]) return;
+    if (!doc) return;
+    if (state.fileBlame !== previous.fileBlame) {
+      const key = blameKey(doc.tabId, doc.path);
+      if (!!state.fileBlame[key] !== !!previous.fileBlame[key]) scheduleFileBlame();
+    }
+    if (state.tabs[doc.tabId] === previous.tabs[doc.tabId]) return;
     const before = previous.tabs[doc.tabId];
     const after = state.tabs[doc.tabId];
     if (before?.version === after?.version && before?.info === after?.info) return;
     if (before?.info?.head !== after?.info?.head) blames.delete(model);
     scheduleGutter(0);
     scheduleAnnotation();
+    if (fileBlameOn()) scheduleFileBlame();
   });
   const stopSettings = useSettings.subscribe((state, previous) => {
     if (state.gitGutter !== previous.gitGutter) scheduleGutter(0);
@@ -372,6 +484,7 @@ export function installGit(editor: monaco.editor.IStandaloneCodeEditor) {
   editor.onDidDispose(() => {
     clearTimeout(gutterTimer);
     clearTimeout(blameTimer);
+    clearTimeout(fileBlameTimer);
     stopGit();
     stopSettings();
   });
@@ -385,13 +498,83 @@ function placeOf(editor: Editor) {
   return repo && position ? { ...repo, model, line: position.lineNumber } : null;
 }
 
-// The text of an open document for the palette's blame view (store/git.ts).
-setDocumentTextPort(
-  (tabId, path) =>
-    monaco.editor
-      .getModel(monaco.Uri.from({ scheme: 'baku', authority: tabId, path: `/${path}` }))
-      ?.getValue() ?? undefined,
+/** Command of a Git code lens: the change of a member's last commit, in a comparison tab. */
+const LENS_COMMAND = 'baku.git.lensCommit';
+monaco.editor.registerCommand(
+  LENS_COMMAND,
+  (_accessor, uri: string, commit: string, path: string) => {
+    const model = monaco.editor.getModel(monaco.Uri.parse(uri));
+    const doc = model && docOf(model);
+    if (doc) compareCommitChange(doc.tabId, doc.path, commit, path);
+  },
 );
+
+/** Whether a document gets the Git code lenses: in a repository, the setting on. */
+export const gitLensesWanted = (model: Model) =>
+  useSettings.getState().gitCodeLens && !!repositoryOf(model);
+
+/**
+ * The Git code lens of lines `start`–`end` (a type or a member): its last change (author, how
+ * long ago) and its number of authors, from the blame of the text; its command compares that
+ * change. Lines changed and not committed yet read "changed locally". `null`: nothing to say.
+ */
+export async function gitLensOf(
+  model: Model,
+  start: number,
+  end: number,
+): Promise<monaco.languages.Command | null> {
+  if (!gitLensesWanted(model)) return null;
+  const blame = await blameOf(model);
+  if (!blame || blame.unavailable) return null;
+  const commits = new Map(blame.commits.map((c) => [c.id, c]));
+  let last: { commit: BlameCommit; path: string } | null = null;
+  let local = false;
+  const authors = new Set<string>();
+  for (const hunk of blame.hunks) {
+    if (hunk.start > end || hunk.start + hunk.lines - 1 < start) continue;
+    const commit = hunk.commit ? commits.get(hunk.commit) : undefined;
+    if (!commit) {
+      local = true;
+      continue;
+    }
+    authors.add(commit.email || commit.author);
+    if (!last || commit.time > last.commit.time) last = { commit, path: hunk.origPath };
+  }
+  if (!last && !local) return null;
+  const parts: string[] = [];
+  if (local) parts.push(t('git.lens.uncommitted'));
+  if (last)
+    parts.push(
+      t('git.lens.last', {
+        author: last.commit.author,
+        when: relativeTime(last.commit.time * 1000, Date.now(), currentLocale()),
+      }),
+    );
+  if (authors.size > 1) parts.push(t('git.lens.authors', { count: authors.size }));
+  return {
+    id: last ? LENS_COMMAND : '',
+    title: parts.join(' · '),
+    tooltip: last ? `${last.commit.id.slice(0, 8)} · ${last.commit.summary}` : undefined,
+    arguments: last ? [model.uri.toString(), last.commit.id, last.path] : undefined,
+  };
+}
+
+/**
+ * Compares the change of the commit of an editor's line (the file blame's click, the context
+ * menu). A line not committed yet has none: said briefly.
+ */
+async function compareLineCommit(editor: Editor, line: number) {
+  const model = editor.getModel();
+  const repo = model && repositoryOf(model);
+  if (!model || !repo) return;
+  const blame = await blameOf(model);
+  const hunk = blame?.hunks.find((h) => line >= h.start && line < h.start + h.lines);
+  if (!hunk?.commit) {
+    notify.flash(t('git.blame.uncommitted'));
+    return;
+  }
+  compareCommitChange(repo.tabId, repo.path, hunk.commit, hunk.origPath);
+}
 
 monaco.editor.addEditorAction({
   id: 'baku.git.showChange',
@@ -413,7 +596,19 @@ monaco.editor.addEditorAction({
   contextMenuOrder: 2,
   run: (editor) => {
     const place = placeOf(editor);
-    if (place) void openBlameView(place.tabId, place.path, place.line, place.model.getValue());
+    if (place) toggleFileBlame(place.tabId, place.path);
+  },
+});
+
+monaco.editor.addEditorAction({
+  id: 'baku.git.lineCommit',
+  label: t('git.commands.lineCommit'),
+  precondition: IN_REPOSITORY,
+  contextMenuGroupId: '8_git',
+  contextMenuOrder: 2.2,
+  run: (editor) => {
+    const place = placeOf(editor);
+    if (place) void compareLineCommit(editor, place.line);
   },
 });
 

@@ -186,6 +186,8 @@ export interface SettingsState {
   /** Git (issue #75): lines changed against HEAD in the gutter; blame of the cursor's line. */
   gitGutter: boolean;
   gitBlameLine: boolean;
+  /** Git (issue #75): the last change and the authors of a member, beside its code lenses. */
+  gitCodeLens: boolean;
   /** Minimap of the editor (issue #71). */
   minimap: MinimapSettings;
   /** Open editors of each workspace reopened with it (issue #71). */
@@ -246,6 +248,7 @@ export const useSettings = create<SettingsState>()(
       gitEnabled: true,
       gitGutter: true,
       gitBlameLine: false,
+      gitCodeLens: true,
       minimap: DEFAULT_MINIMAP,
       restoreEditors: true,
       arduinoPrivateData: false,

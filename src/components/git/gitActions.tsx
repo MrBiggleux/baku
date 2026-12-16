@@ -9,11 +9,12 @@ import type { FileCommit } from '../../lib/git/types';
 import { backend } from '../../lib/backend';
 import { useEditors } from '../../store/editors';
 import {
-  documentTextOf,
   gitTab,
-  openBlameView,
   openFileHistory,
   refreshGit,
+  toggleFileBlame,
+  useGit,
+  blameKey,
 } from '../../store/git';
 import { notify } from '../../store/toasts';
 import { openCompare } from '../editor/compareActions';
@@ -94,12 +95,14 @@ export function gitTabMenu(tabId: string, path: string): MenuItem[] {
           onClick: () => void openFileHistory(tabId, path),
         },
         {
-          label: translate('git.menu.blame'),
+          // The blame beside the lines of the editor (a toggle, editor/git.ts).
+          label: translate(
+            useGit.getState().fileBlame[blameKey(tabId, path)]
+              ? 'git.menu.hideBlame'
+              : 'git.menu.blame',
+          ),
           icon: <ScanLine size={14} />,
-          onClick: () => {
-            const text = documentTextOf(tabId, path);
-            if (text !== undefined) void openBlameView(tabId, path, 1, text);
-          },
+          onClick: () => toggleFileBlame(tabId, path),
         },
         {
           label: translate('git.menu.compareHead'),

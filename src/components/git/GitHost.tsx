@@ -1,7 +1,7 @@
 // Git integration (issue #75): starts following the tabs' repositories (after the first render,
 // on idle: nothing on the start-up path), registers the Git commands of the palette, and hosts
-// the blame view, the file history and the branch picker, each loaded on its first opening
-// (React tip: `lazy` + `Suspense`).
+// the file history and the branch picker, each loaded on its first opening (React tip: `lazy` +
+// `Suspense`). The blame of a file is drawn in the editor itself (editor/git.ts).
 import { GitBranch, GitCommitHorizontal, GitCompare, History, ScanLine } from 'lucide-react';
 import { createElement, lazy, Suspense, useEffect } from 'react';
 import type { Translate } from '../../i18n';
@@ -9,19 +9,17 @@ import { registerCommands } from '../../lib/commands';
 import { handOff } from '../../lib/git/handoff';
 import { useCursorStatus } from '../../store/editors';
 import {
-  documentTextOf,
   gitTab,
-  openBlameView,
   openBranchPicker,
   openFileHistory,
   startGit,
+  toggleFileBlame,
   useGit,
 } from '../../store/git';
 import { compareWithHead } from './gitActions';
 import { useSettings } from '../../store/settings';
 import { useWorkspace } from '../../store/workspace';
 
-const BlameDialog = lazy(() => import('./BlameDialog'));
 const FileHistoryDialog = lazy(() => import('./FileHistoryDialog'));
 const BranchPicker = lazy(() => import('./BranchPicker'));
 
@@ -115,12 +113,9 @@ function registerGitCommands() {
       group,
       icon: icon(ScanLine),
       enabled: () => !!activePlace(),
-      run: async () => {
+      run: () => {
         const place = activePlace();
-        if (!place) return;
-        // The editor is loaded (a document is open): its text, through the port of editor/git.ts.
-        const text = documentTextOf(place.tabId, place.path);
-        if (text !== undefined) void openBlameView(place.tabId, place.path, place.line, text);
+        if (place) toggleFileBlame(place.tabId, place.path);
       },
     },
     {
@@ -144,17 +139,15 @@ function registerGitCommands() {
 }
 
 export function GitHost() {
-  const blame = useGit((s) => !!s.blameView);
   const history = useGit((s) => !!s.historyView);
   const branches = useGit((s) => !!s.branchPicker);
   useEffect(() => {
     startGit();
     return registerGitCommands();
   }, []);
-  if (!blame && !history && !branches) return null;
+  if (!history && !branches) return null;
   return (
     <Suspense fallback={null}>
-      {blame && <BlameDialog />}
       {history && <FileHistoryDialog />}
       {branches && <BranchPicker />}
     </Suspense>

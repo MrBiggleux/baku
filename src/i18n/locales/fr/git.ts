@@ -39,30 +39,16 @@ export const git = {
     none: 'Aucune modification à cet endroit',
   },
   blame: {
-    title: 'Blame de {name}',
     uncommitted: 'Pas encore commité',
     annotation: '{author}, {when} · {summary}',
     unavailable: 'Blame indisponible : fichier binaire, trop gros, ignoré ou hors d’un dépôt.',
-    loading: 'Calcul du blame…',
-    lines: { one: '{count} ligne', other: '{count} lignes' },
-    commits: { one: '{count} commit', other: '{count} commits' },
-    compareCommit: 'Comparer la modification du commit {sha}',
-    openCommit: 'Ouvrir le commit {sha} dans Gitsune',
-    goToLine: 'Aller à la ligne {line}',
-    columns: {
-      line: 'Ligne',
-      commit: 'Commit',
-      author: 'Auteur',
-      date: 'Date',
-      message: 'Message',
-    },
-    list: 'Lignes et commits de {name}',
   },
   revision: { side: '{name} @ {revision}' },
   menu: {
     title: 'Git',
     history: 'Historique du fichier',
-    blame: 'Blame du fichier',
+    blame: 'Afficher le blame',
+    hideBlame: 'Masquer le blame',
     compareHead: 'Comparer avec HEAD',
   },
   branches: {
@@ -128,7 +114,8 @@ export const git = {
     open: 'Ouvrir le dépôt dans Gitsune',
     history: 'Historique du fichier dans Gitsune',
     lineBlame: 'Blame de la ligne dans Gitsune',
-    blameView: 'Blame du fichier',
+    blameView: 'Afficher / masquer le blame du fichier',
+    lineCommit: 'Comparer la modification du commit de la ligne',
     toggleBlameLine: 'Annotation de blame de la ligne courante',
     showChange: 'Afficher la modification de la ligne',
     fileHistory: 'Historique Git du fichier',
@@ -148,5 +135,13 @@ export const git = {
     blameLine: 'Blame de la ligne courante',
     blameLineDesc:
       'Auteur, date et message du dernier commit de la ligne, à sa fin. Calculé pour chaque fichier ouvert : désactivé par défaut.',
+    codeLens: 'Auteurs dans les code lens',
+    codeLensDesc:
+      'À côté des références d’un type ou d’un membre : sa dernière modification (auteur, date) et le nombre de ses auteurs ; un clic compare ce commit.',
+  },
+  lens: {
+    last: '{author}, {when}',
+    authors: { one: '{count} auteur', other: '{count} auteurs' },
+    uncommitted: 'Modifié localement',
   },
 };

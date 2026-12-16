@@ -9,6 +9,7 @@ import {
   toPlaces,
   toSignatureHelp,
   toSymbols,
+  symbolLinesAt,
   toTextChanges,
 } from './lspConvert';
 import { TOKEN_STYLES } from './scopes';
@@ -347,5 +348,30 @@ describe('semantic tokens', () => {
         ],
       ),
     ).toEqual([9, 9, 2, 3, 4]);
+  });
+});
+
+describe('symbolLinesAt', () => {
+  it('gives the whole body of the symbol named on a lens line', () => {
+    const range = (l1: number, c1: number, l2: number, c2: number) => ({
+      start: { line: l1, character: c1 },
+      end: { line: l2, character: c2 },
+    });
+    const symbols = toSymbols([
+      {
+        name: 'Program',
+        kind: 5,
+        range: range(1, 0, 10, 1),
+        selectionRange: range(2, 13, 2, 20),
+        children: [
+          { name: 'Main', kind: 6, range: range(3, 4, 7, 5), selectionRange: range(4, 23, 4, 27) },
+        ],
+      },
+    ]);
+    // Lines are 1-based in Monaco: Program spans 2–11, named on line 3; Main 4–8, named on 5.
+    expect(symbolLinesAt(symbols, 3)).toEqual({ start: 2, end: 11 });
+    expect(symbolLinesAt(symbols, 5)).toEqual({ start: 4, end: 8 });
+    expect(symbolLinesAt(symbols, 6)).toEqual({ start: 4, end: 8 });
+    expect(symbolLinesAt(symbols, 20)).toBeNull();
   });
 });

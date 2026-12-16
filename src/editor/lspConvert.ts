@@ -476,6 +476,29 @@ export function toCodeLenses(answer: unknown): ServerCodeLens[] {
     .map((lens) => ({ range: toRange(lens.range as Parameters<typeof toRange>[0]), lsp: lens }));
 }
 
+/**
+ * Lines of the symbol a code lens stands for (a type or a member, its whole body): the innermost
+ * symbol named on the lens's line, else the innermost containing it; `null` when none does.
+ */
+export function symbolLinesAt(
+  symbols: readonly DocSymbol[],
+  line: number,
+): { start: number; end: number } | null {
+  let named: DocSymbol | null = null;
+  let containing: DocSymbol | null = null;
+  const walk = (list: readonly DocSymbol[]) => {
+    for (const symbol of list) {
+      if (symbol.range.startLineNumber > line || symbol.range.endLineNumber < line) continue;
+      containing = symbol;
+      if (symbol.selectionRange.startLineNumber === line) named = symbol;
+      walk(symbol.children);
+    }
+  };
+  walk(symbols);
+  const found = (named ?? containing) as DocSymbol | null;
+  return found ? { start: found.range.startLineNumber, end: found.range.endLineNumber } : null;
+}
+
 /** What a resolved lens does in Baku: show the references or the implementations at a place. */
 export interface LensAction {
   kind: 'references' | 'implementations';

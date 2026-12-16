@@ -360,7 +360,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...paths(path),
         '-',
         attach,
-        ...gitMenuItems(tabId, { kind: 'root' }, t),
+        ...gitMenuItems(tabId, { kind: 'solution', path }, t),
       ];
     }
     case 'attached': {
@@ -472,6 +472,8 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             icon: <Settings2 size={ICON} />,
             onClick: () => useProjectDialogs.getState().openProperties({ tabId, project: path }),
           },
+        // The project file's history, blame and comparison (issue #75).
+        ...gitMenuItems(tabId, { kind: 'file', path }, t),
       ];
     }
     case 'folder':

@@ -46,6 +46,8 @@ import { setPortFactory, type LspPort } from '../lib/diagrams/lspPort';
 import type { LspEvent } from '../lib/types';
 import { useEditors } from '../store/editors';
 import { onOutlineWanted, outlineWanted, useOutline } from '../store/outline';
+import { useGit } from '../store/git';
+import { useSettings } from '../store/settings';
 import { useWorkspace } from '../store/workspace';
 import {
   type DocSymbol,
@@ -63,6 +65,7 @@ import {
   lensAction,
   toCodeLenses,
   toSignatureHelp,
+  symbolLinesAt,
   toSymbols,
   toTextChanges,
   type CompletionItem,
@@ -79,6 +82,7 @@ import {
   unmarked,
   withoutDuplicates,
 } from './angular';
+import { gitLensesWanted, gitLensOf } from './git';
 import { detectLanguage } from './languages';
 import { monaco } from './monaco';
 import { applyTokenEdits, BAKU_LEGEND, mapTokens, type ServerLegend } from './semantic';
@@ -701,6 +705,18 @@ const lensProviders: monaco.languages.CodeLensProvider[] = [];
 /** Documents whose hints were asked again on their first diagnostics. */
 const hintsAsked = new Set<string>();
 const refreshLenses = () => lensProviders.forEach((provider) => lensRefresh.fire(provider));
+// The Git lenses follow a commit or a checkout (HEAD moved) and their setting.
+useGit.subscribe((state, previous) => {
+  if (state.tabs === previous.tabs || !useSettings.getState().gitCodeLens) return;
+  const moved = Object.keys(state.tabs).some(
+    (id) => state.tabs[id]?.info?.head !== previous.tabs[id]?.info?.head,
+  );
+  if (moved) refreshLenses();
+});
+useSettings.subscribe((state, previous) => {
+  if (state.gitCodeLens !== previous.gitCodeLens || state.gitEnabled !== previous.gitEnabled)
+    refreshLenses();
+});
 
 /** Command of a lens: the references (or implementations) of the symbol, in the peek view. */
 const LENS_COMMAND = 'baku.lsp.peekLens';
@@ -979,17 +995,37 @@ function registerLanguage(language: string, server: string) {
       const caps = await capabilitiesOf(doc);
       if (!caps?.codeLensProvider) return null;
       const answer = await request(model, 'textDocument/codeLens', {}, token);
-      return {
-        lenses: toCodeLenses(answer).map((lens, i) => ({
-          range: lens.range,
-          id: `${model.uri.toString()}#${i}`,
-          lsp: lens.lsp,
-        })) as monaco.languages.CodeLens[],
-        dispose() {},
-      };
+      const lenses = toCodeLenses(answer).map((lens, i) => ({
+        range: lens.range,
+        id: `${model.uri.toString()}#${i}`,
+        lsp: lens.lsp,
+      })) as (monaco.languages.CodeLens & { git?: { start: number; end: number } })[];
+      // Git (issue #75): beside the references of a type or a member, its last change and its
+      // authors, over its whole body (the document's symbols give it).
+      if (lenses.length && gitLensesWanted(model)) {
+        const symbols = toSymbols(
+          await request(model, 'textDocument/documentSymbol', {}, token).catch(() => null),
+        );
+        const lines = new Set<number>();
+        for (const lens of [...lenses]) {
+          const line = lens.range.startLineNumber;
+          const body = lines.has(line) ? null : symbolLinesAt(symbols, line);
+          lines.add(line);
+          if (body)
+            lenses.push({ range: lens.range, id: `${model.uri.toString()}#git${line}`, git: body });
+        }
+      }
+      return { lenses, dispose() {} };
     },
     async resolveCodeLens(model, codeLens, token) {
-      const lens = codeLens as monaco.languages.CodeLens & { lsp?: Record<string, unknown> };
+      const lens = codeLens as monaco.languages.CodeLens & {
+        lsp?: Record<string, unknown>;
+        git?: { start: number; end: number };
+      };
+      if (lens.git) {
+        const command = await gitLensOf(model, lens.git.start, lens.git.end);
+        return { ...lens, command: command ?? { id: '', title: '' } };
+      }
       const resolved = lens.lsp?.command
         ? lens.lsp
         : lens.lsp
