@@ -479,7 +479,7 @@ export const sr: HelpContent = {
           items: [
             '**Sačuvaj**: {key:save}; tačka na kartici označava izmenjen fajl.',
             '**Zatvori** karticu: {key:closeTab}, krstić ili srednji klik; Baku traži potvrdu za izmenjen fajl.',
-            '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve, kopiraj putanju.',
+            '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve; **Kopiraj** daje ime fajla, putanju njegove fascikle, punu putanju ili relativnu putanju (i u paleti, {key:commandPalette}, za aktivni fajl).',
             'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, Sass, Less, JSON, XML (projekti), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http i .env fajlovi; jezik fajla se menja iz statusne trake ([grupe editora](#groups)).',
             'Veoma veliki fajl se otvara samo za čitanje, bez isticanja, da bi ostao brz.',
           ],

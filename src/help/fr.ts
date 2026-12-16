@@ -483,7 +483,7 @@ export const fr: HelpContent = {
           items: [
             '**Enregistrer** : {key:save} ; un point sur l’onglet signale un fichier modifié.',
             '**Fermer** l’onglet : {key:closeTab}, la croix ou un clic du milieu ; Baku demande confirmation pour un fichier modifié.',
-            '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer, copier le chemin.',
+            '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer ; **Copier** donne le nom du fichier, le chemin de son dossier, son chemin complet ou son chemin relatif (aussi dans la palette, {key:commandPalette}, pour le fichier actif).',
             'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, Sass, Less, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
             'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
           ],

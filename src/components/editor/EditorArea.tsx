@@ -61,6 +61,7 @@ import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { flexShares } from '../../lib/flexShares';
 import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
+import { pathParts } from '../../lib/pathParts';
 import { efDocumentTitle, isEfDocument } from '../../lib/ef/documents';
 import { isWf3Document, wf3DocumentTitle } from '../../lib/wf3/documents';
 import { isNote, noteExtension, noteId } from '../../lib/notes/documents';
@@ -712,6 +713,35 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
             void closeGroupDocuments(tabId, activeGroup, othersOf(tabId, activeGroup, active));
         },
       },
+      // Name and paths of the active file (the tab menu's "Copy").
+      ...(['name', 'folder', 'full', 'relative'] as const).map((part) => ({
+        id: `editor.copy.${part}`,
+        label: (tr: typeof translate) => tr(`editor.copy.${part}Command`),
+        group,
+        enabled: () => {
+          const path = current().active;
+          return hasActive() && !!path && !isNote(path) && !isCompare(path);
+        },
+        run: () => {
+          const path = current().active;
+          if (!path) return;
+          const full = absolutePath(root, path);
+          const text =
+            part === 'name'
+              ? pathParts(full).name
+              : part === 'folder'
+                ? pathParts(full).folder
+                : part === 'full'
+                  ? full
+                  : relativePath(path);
+          void navigator.clipboard
+            ?.writeText(text)
+            .then(() =>
+              notify.flash(translate(part === 'name' ? 'editor.copy.nameCopied' : 'editor.copied')),
+            )
+            .catch(() => {});
+        },
+      })),
       {
         id: 'editor.changeLanguage',
         label: (tr) => tr('groups.language.change'),
@@ -1406,10 +1436,10 @@ function tabMenu(
   const doc = state.docs.find((d) => d.path === path);
   const paths = state.groups.find((g) => g.id === groupId)?.paths ?? [];
   const others = othersOf(tabId, groupId, path);
-  const copy = (text: string) =>
+  const copy = (text: string, done = translate('editor.copied')) =>
     void navigator.clipboard
       ?.writeText(text)
-      .then(() => notify.flash(translate('editor.copied')))
+      .then(() => notify.flash(done))
       .catch(() => {});
   const split = (direction: SplitDirection) => () => {
     useEditors.getState().activateIn(tabId, groupId, path);
@@ -1481,13 +1511,36 @@ function tabMenu(
               label: translate('editor.history.menu'),
               onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
             },
-            { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
-            {
-              label: translate('editor.copyRelativePath'),
-              onClick: () => copy(relativePath(path)),
-            },
+            copyMenu(root, path, copy),
           ]),
   ];
+}
+
+/** "Copy" submenu of a file's tab: its name, its folder, its full and relative paths. */
+function copyMenu(
+  root: string,
+  path: string,
+  copy: (text: string, done?: string) => void,
+): MenuItem {
+  const full = absolutePath(root, path);
+  const { name, folder } = pathParts(full);
+  return {
+    label: translate('editor.copy.menu'),
+    children: [
+      {
+        label: translate('editor.copy.name'),
+        tip: name,
+        onClick: () => copy(name, translate('editor.copy.nameCopied')),
+      },
+      { label: translate('editor.copy.folder'), tip: folder, onClick: () => copy(folder) },
+      { label: translate('editor.copy.full'), tip: full, onClick: () => copy(full) },
+      {
+        label: translate('editor.copy.relative'),
+        tip: relativePath(path),
+        onClick: () => copy(relativePath(path)),
+      },
+    ],
+  };
 }
 
 interface ItemProps {

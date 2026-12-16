@@ -480,7 +480,7 @@ export const en: HelpContent = {
           items: [
             '**Save**: {key:save}; a dot on the tab shows a modified file.',
             '**Close** the tab: {key:closeTab}, its cross or a middle click; Baku asks for confirmation for a modified file.',
-            '**Right click** on a tab: close, close others, close all, copy path.',
+            '**Right click** on a tab: close, close others, close all; **Copy** gives the file name, the path of its folder, its full path or its relative path (also in the palette, {key:commandPalette}, for the active file).',
             'Highlighting: C#, Razor, TypeScript, JavaScript, HTML, Angular templates, CSS, SCSS, Sass, Less, JSON, XML (projects), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http and .env files; the language of a file is changed from the status bar ([editor groups](#groups)).',
             'A very large file opens read-only, without highlighting, to stay fluid.',
           ],
