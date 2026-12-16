@@ -7,7 +7,7 @@ use std::path::Path;
 use git2::{DiffOptions, Patch};
 use serde::Serialize;
 
-use super::{git_error, with_repo, Repo};
+use super::{git_error, head_blob, with_committed_eol, with_repo, Repo};
 use crate::Error;
 
 /// Beyond this size (the document or its HEAD version), no gutter: a generated or data file.
@@ -49,13 +49,7 @@ pub fn line_changes(root: &Path, path: &str, content: &str) -> Result<Vec<LineCh
 fn changes_of(repo: &Repo, path: &str, content: &str) -> Result<Vec<LineChange>, Error> {
     let r = &repo.repo;
     let repo_path = repo.repo_path(path);
-    let blob = r
-        .head()
-        .ok()
-        .and_then(|h| h.peel_to_tree().ok())
-        .and_then(|tree| tree.get_path(Path::new(&repo_path)).ok())
-        .and_then(|entry| r.find_blob(entry.id()).ok());
-    let Some(blob) = blob else {
+    let Some(blob) = head_blob(r, &repo_path) else {
         // Not in HEAD: new, unless ignored (asked only then: it reads the index).
         if r.status_should_ignore(Path::new(&repo_path))
             .unwrap_or(false)
@@ -77,6 +71,7 @@ fn changes_of(repo: &Repo, path: &str, content: &str) -> Result<Vec<LineChange>,
     if blob.is_binary() || blob.size() > MAX_BYTES {
         return Ok(Vec::new());
     }
+    let content = with_committed_eol(blob.content(), content);
     let mut options = DiffOptions::new();
     options.context_lines(0).ignore_whitespace_eol(false);
     let patch = Patch::from_blob_and_buffer(
@@ -159,6 +154,19 @@ mod tests {
         // From a sub-folder workspace, the same file.
         let sub = line_changes(&root.join("src"), "a.txt", "one\nTWO\nthree\n").unwrap();
         assert_eq!(sub.len(), 1);
+    }
+
+    #[test]
+    fn crlf_checkout_of_an_lf_file() {
+        let (dir, _repo) = repository();
+        let root = dir.path();
+        assert!(line_changes(root, "src/a.txt", "one\r\ntwo\r\nthree\r\n")
+            .unwrap()
+            .is_empty());
+        let changes = line_changes(root, "src/a.txt", "one\r\nTWO\r\nthree\r\n").unwrap();
+        assert_eq!(changes.len(), 1);
+        assert_eq!((changes[0].start, changes[0].count), (2, 1));
+        assert_eq!(changes[0].old_lines, vec!["two".to_owned()]);
     }
 
     #[test]

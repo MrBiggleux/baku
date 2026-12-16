@@ -22,6 +22,7 @@ pub mod lines;
 pub mod status;
 pub mod watch;
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -68,6 +69,32 @@ pub(crate) fn git_error(error: git2::Error) -> Error {
     Error::new(ErrorCode::Io)
         .subject("git")
         .detail(error.message())
+}
+
+/// The editor's text with the line endings of the repository's version (`committed`): on
+/// Windows, a file checked out with CRLF (`core.autocrlf`, `text=auto`) is stored with LF, and
+/// comparing the two as they are would make every line a change. Only the endings move: the
+/// line numbers stay the same.
+pub(crate) fn with_committed_eol<'a>(committed: &[u8], content: &'a str) -> Cow<'a, str> {
+    let crlf = committed.windows(2).any(|w| w == b"\r\n");
+    let lf = committed
+        .iter()
+        .enumerate()
+        .any(|(i, b)| *b == b'\n' && (i == 0 || committed[i - 1] != b'\r'));
+    if !crlf && content.contains("\r\n") {
+        Cow::Owned(content.replace("\r\n", "\n"))
+    } else if crlf && !lf && content.contains('\n') && !content.contains("\r\n") {
+        Cow::Owned(content.replace('\n', "\r\n"))
+    } else {
+        Cow::Borrowed(content)
+    }
+}
+
+/// Blob of `repo_path` in HEAD, if the file is there.
+pub(crate) fn head_blob<'r>(repo: &'r Repository, repo_path: &str) -> Option<git2::Blob<'r>> {
+    let tree = repo.head().ok()?.peel_to_tree().ok()?;
+    let entry = tree.get_path(Path::new(repo_path)).ok()?;
+    repo.find_blob(entry.id()).ok()
 }
 
 /// Whether a `.git` (folder, or file of a worktree / submodule) exists in `root` or one of its
@@ -291,6 +318,21 @@ pub(crate) mod testing {
 mod tests {
     use super::testing::*;
     use super::*;
+
+    #[test]
+    fn line_endings_follow_the_repository() {
+        assert_eq!(with_committed_eol(b"a\nb\n", "a\r\nb\r\n"), "a\nb\n");
+        assert_eq!(with_committed_eol(b"a\r\nb\r\n", "a\nb\n"), "a\r\nb\r\n");
+        // Same endings, or mixed ones in the repository: the text as it is.
+        assert!(matches!(
+            with_committed_eol(b"a\nb\n", "a\nb"),
+            Cow::Borrowed(_)
+        ));
+        assert!(matches!(
+            with_committed_eol(b"a\r\nb\n", "a\nb\n"),
+            Cow::Borrowed(_)
+        ));
+    }
 
     #[test]
     fn nothing_outside_a_repository() {
