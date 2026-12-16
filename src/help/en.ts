@@ -543,7 +543,7 @@ export const en: HelpContent = {
             '**Parameters** of a method when the parenthesis opens, or {key:parameterHints}.',
             '**Hover**: pointing at a symbol shows its declaration and documentation.',
             '**Go to definition**: {key:goToDefinition} or {key:mod}+click, even in another file, or into the framework or a NuGet package ([decompiled sources](#decompiled)); {key:peekDefinition} shows it in a peek.',
-            '**Implementations**: {key:goToImplementation}; **references**: {key:findReferences}, in a peek from which each file opens.',
+            '**Implementations**: {key:goToImplementation}; **references**: {key:findReferences}, in a peek: the list of references on the left, grouped by file, and the code on the right; a double click opens the file.',
             '**Diagnostics**: errors and warnings underlined as you type, details on hover; {key:nextProblem} goes to the next one.',
             '**Rename**: {key:rename} on a symbol (also in the right-click menu), type the new name: the preview lists every change, file by file, before and after; uncheck a file to leave it as it is. Open files change in their editor (undo there takes the rename back), the others are written to the disk.',
             'Types, functions, methods, variables, parameters and properties recognised by the server take the colours of the palette; **declarations** are in bold, and **read-only** symbols (`const`, `readonly`) take their own colour.',

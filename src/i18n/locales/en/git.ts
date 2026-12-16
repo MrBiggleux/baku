@@ -40,30 +40,16 @@ export const git: Messages['git'] = {
     none: 'No change here',
   },
   blame: {
-    title: 'Blame of {name}',
     uncommitted: 'Not committed yet',
     annotation: '{author}, {when} · {summary}',
     unavailable: 'Blame unavailable: binary, too large, ignored or outside a repository.',
-    loading: 'Computing the blame…',
-    lines: { one: '{count} line', other: '{count} lines' },
-    commits: { one: '{count} commit', other: '{count} commits' },
-    compareCommit: 'Compare the change of commit {sha}',
-    openCommit: 'Open commit {sha} in Gitsune',
-    goToLine: 'Go to line {line}',
-    columns: {
-      line: 'Line',
-      commit: 'Commit',
-      author: 'Author',
-      date: 'Date',
-      message: 'Message',
-    },
-    list: 'Lines and commits of {name}',
   },
   revision: { side: '{name} @ {revision}' },
   menu: {
     title: 'Git',
     history: 'File history',
-    blame: 'File blame',
+    blame: 'Show the blame',
+    hideBlame: 'Hide the blame',
     compareHead: 'Compare with HEAD',
   },
   branches: {
@@ -128,7 +114,8 @@ export const git: Messages['git'] = {
     open: 'Open the repository in Gitsune',
     history: 'File history in Gitsune',
     lineBlame: 'Line blame in Gitsune',
-    blameView: 'Blame of the file',
+    blameView: 'Show / hide the blame of the file',
+    lineCommit: 'Compare the change of the line’s commit',
     toggleBlameLine: 'Blame annotation of the current line',
     showChange: 'Show the change of the line',
     fileHistory: 'Git history of the file',
@@ -148,5 +135,13 @@ export const git: Messages['git'] = {
     blameLine: 'Blame of the current line',
     blameLineDesc:
       'Author, date and message of the line’s last commit, at its end. Computed for each open file: off by default.',
+    codeLens: 'Authors in the code lenses',
+    codeLensDesc:
+      'Beside the references of a type or a member: its last change (author, date) and the number of its authors; a click compares that commit.',
+  },
+  lens: {
+    last: '{author}, {when}',
+    authors: { one: '{count} author', other: '{count} authors' },
+    uncommitted: 'Changed locally',
   },
 };

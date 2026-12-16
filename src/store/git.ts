@@ -10,7 +10,7 @@
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
 import { buildDecorations, mergeStatus, type GitDecorations } from '../lib/git/decorations';
-import type { FileBlame, FileHistory, GitInfo, GitStatusEntry } from '../lib/git/types';
+import type { FileHistory, GitInfo, GitStatusEntry } from '../lib/git/types';
 import { onFilesChanged } from './fsWatch';
 import { useSettings } from './settings';
 import { useWorkspace, type WorkspaceTab } from './workspace';
@@ -34,17 +34,6 @@ export interface GitTab {
   version: number;
 }
 
-/** The blame view of a document (a window, loaded on the first opening). */
-export interface BlameView {
-  tabId: string;
-  path: string;
-  /** Line of the cursor when it was opened (scrolled to). */
-  line: number;
-  /** Lines of the document's text when it was opened. */
-  lines: string[];
-  blame: FileBlame | null;
-}
-
 /** The history of a document (a window, loaded on the first opening). */
 export interface HistoryView {
   tabId: string;
@@ -58,7 +47,11 @@ interface GitState {
   tabs: Record<string, GitTab>;
   /** Whether Gitsune is installed; `null` until asked (`ensureGitsune`). */
   gitsune: boolean | null;
-  blameView: BlameView | null;
+  /**
+   * Documents whose blame is shown in the editor, beside their lines (`blameKey`): a toggle per
+   * document, in every editor group showing it.
+   */
+  fileBlame: Record<string, true>;
   historyView: HistoryView | null;
   /** Main tab whose branch picker is open. */
   branchPicker: string | null;
@@ -67,7 +60,7 @@ interface GitState {
 export const useGit = create<GitState>()(() => ({
   tabs: {},
   gitsune: null,
-  blameView: null,
+  fileBlame: {},
   historyView: null,
   branchPicker: null,
 }));
@@ -101,33 +94,20 @@ export function openBranchPicker(tabId: string) {
 
 export const closeBranchPicker = () => useGit.setState({ branchPicker: null });
 
-/** Opens the blame view of a document's text (the blame is computed by the engine). */
-export async function openBlameView(tabId: string, path: string, line: number, text: string) {
-  const root = useGit.getState().tabs[tabId]?.root;
-  if (!root) return;
-  const lines = text.split(/\r?\n/);
-  if (lines.at(-1) === '' && lines.length > 1) lines.pop();
-  useGit.setState({ blameView: { tabId, path, line, lines, blame: null } });
-  void ensureGitsune();
-  const blame = await backend.git
-    .blame(root, path, text)
-    .catch((): FileBlame => ({ hunks: [], commits: [], unavailable: true }));
-  const view = useGit.getState().blameView;
-  if (view?.tabId === tabId && view.path === path)
-    useGit.setState({ blameView: { ...view, blame } });
+/** Key of a document in `fileBlame`. */
+export const blameKey = (tabId: string, path: string) => `${tabId}\n${path}`;
+
+/** Shows or hides the blame of a document beside its lines (editor/git.ts draws it). */
+export function toggleFileBlame(tabId: string, path: string, on?: boolean) {
+  if (!useGit.getState().tabs[tabId]?.info) return;
+  const key = blameKey(tabId, path);
+  useGit.setState((s) => {
+    const fileBlame = { ...s.fileBlame };
+    if (on ?? !fileBlame[key]) fileBlame[key] = true;
+    else delete fileBlame[key];
+    return { fileBlame };
+  });
 }
-
-export const closeBlameView = () => useGit.setState({ blameView: null });
-
-/**
- * Text of an open document, given by the editor once loaded (src/editor/git.ts): the palette
- * reaches it without importing the editor, which would pull Monaco into the start-up chunk.
- */
-let textPort: ((tabId: string, path: string) => string | undefined) | null = null;
-export const setDocumentTextPort = (port: typeof textPort) => {
-  textPort = port;
-};
-export const documentTextOf = (tabId: string, path: string) => textPort?.(tabId, path);
 
 /** Status entries of each tab, kept out of the store (only the decorations are rendered). */
 const entries = new Map<string, Map<string, GitStatusEntry>>();
@@ -231,7 +211,9 @@ function stop(tabId: string) {
     // Its windows go with it (the integration turned off, the workspace closed).
     return {
       tabs,
-      ...(s.blameView?.tabId === tabId && { blameView: null }),
+      fileBlame: Object.fromEntries(
+        Object.entries(s.fileBlame).filter(([key]) => !key.startsWith(`${tabId}\n`)),
+      ),
       ...(s.historyView?.tabId === tabId && { historyView: null }),
       ...(s.branchPicker === tabId && { branchPicker: null }),
     };

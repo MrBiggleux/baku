@@ -1,5 +1,6 @@
-// Settings › Editor › Git (issue #75): the integration itself (off: no repository opened), the gutter of the changes against HEAD and the blame of
-// the cursor's line (off by default: a blame per open file).
+// Settings › Editor › Git (issue #75): the integration itself (off: no repository opened), the
+// gutter of the changes against HEAD, the blame of the cursor's line (off by default: a blame per
+// open file) and the Git code lenses of the members (last change, authors).
 import { useT } from '../../i18n';
 import { useSettings } from '../../store/settings';
 import { Setting, Switch } from '../ui';
@@ -9,6 +10,7 @@ export function GitSettings() {
   const enabled = useSettings((s) => s.gitEnabled);
   const gutter = useSettings((s) => s.gitGutter);
   const blameLine = useSettings((s) => s.gitBlameLine);
+  const codeLens = useSettings((s) => s.gitCodeLens);
   return (
     <>
       <h3>{t('git.settings.title')}</h3>
@@ -33,6 +35,14 @@ export function GitSettings() {
           disabled={!enabled}
           on={blameLine}
           onChange={(on) => useSettings.getState().set({ gitBlameLine: on })}
+        />
+      </Setting>
+      <Setting title={t('git.settings.codeLens')} desc={t('git.settings.codeLensDesc')}>
+        <Switch
+          label={t('git.settings.codeLens')}
+          disabled={!enabled}
+          on={codeLens}
+          onChange={(on) => useSettings.getState().set({ gitCodeLens: on })}
         />
       </Setting>
     </>

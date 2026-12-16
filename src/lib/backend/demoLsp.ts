@@ -907,13 +907,19 @@ export const demoLsp = {
         return location ? [location] : [];
       }
       case 'textDocument/references': {
+        // Every source of the server, the current file first (its text as edited).
         const { word } = wordAt(doc.text, offset);
         if (!word) return [];
-        return [...doc.text.matchAll(new RegExp(`\\b${word}\\b`, 'g'))].map((m) => ({
-          uri: `file://${doc.root}/${path}`,
-          path,
-          range: rangeOf(doc.text, m.index, word.length),
-        }));
+        const others = (await sourcesOf(tabId, language, doc.root)).filter((f) => f.path !== path);
+        return [{ path, text: doc.text }, ...others].flatMap((f) =>
+          f.text.length > DEMO_MAX_TEXT
+            ? []
+            : [...f.text.matchAll(new RegExp(`\\b${word}\\b`, 'g'))].map((m) => ({
+                uri: `file://${doc.root}/${f.path}`,
+                path: f.path,
+                range: rangeOf(f.text, m.index, word.length),
+              })),
+        );
       }
       case 'textDocument/documentSymbol':
         return demoDocumentSymbols(doc.text);

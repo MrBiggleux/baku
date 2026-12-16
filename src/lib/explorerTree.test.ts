@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_WORKSPACES } from './backend/demoData';
 import {
+  baseName,
   sortSolutionNodes,
   explorerRows,
   joinPath,
@@ -353,5 +354,23 @@ describe('attached folders (issue #38)', () => {
     expect(neededDirs(collapsed, 'files', false)).toEqual([]);
     // Without attached folders, the Files view is unchanged (no root row).
     expect(explorerRows(shop, 'files', dirs, expanded)[0].kind).toBe('folder');
+  });
+});
+
+describe('baseName', () => {
+  it('takes the last segment with either separator', () => {
+    expect(baseName('src/Shop.Api/Shop.Api.csproj')).toBe('Shop.Api.csproj');
+    // The solution row of a Windows workspace: an absolute path with backslashes.
+    expect(baseName('C:\\src\\Shop\\Shop.sln')).toBe('Shop.sln');
+    expect(baseName('Shop.slnx')).toBe('Shop.slnx');
+  });
+
+  it('gives the solution row a path relative to the root on Windows', () => {
+    const shop = structuredClone(DEMO_WORKSPACES[0]);
+    shop.root = 'C:\\src\\Shop';
+    shop.path = 'C:\\src\\Shop\\Contoso.Shop.sln';
+    const row = explorerRows(shop, 'solution', {}, new Set())[0];
+    expect(row.kind).toBe('solution');
+    expect(row.path).toBe('Contoso.Shop.sln');
   });
 });

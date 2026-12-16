@@ -12,7 +12,7 @@ use std::path::Path;
 use git2::{BlameOptions, Oid};
 use serde::Serialize;
 
-use super::{git_error, with_repo, Repo};
+use super::{git_error, head_blob, with_committed_eol, with_repo, Repo};
 use crate::Error;
 
 /// Beyond, no blame (a generated or data file): too long to compute and to show.
@@ -102,7 +102,12 @@ fn blame_of(repo: &Repo, path: &str, content: &str, line_count: usize) -> Result
             return Ok(out);
         }
     };
-    // The editor's text: the lines changed since HEAD have no commit yet.
+    // The editor's text: the lines changed since HEAD have no commit yet. Its line endings are
+    // the repository's first (a CRLF checkout of an LF file is not a change of every line).
+    let content = match head_blob(r, &repo_path) {
+        Some(blob) => with_committed_eol(blob.content(), content),
+        None => content.into(),
+    };
     let file_blame = file_blame
         .blame_buffer(content.as_bytes())
         .map_err(git_error)?;
@@ -170,6 +175,24 @@ mod tests {
         let new = blame(root, "src/new.txt", "a\nb\n").unwrap();
         assert_eq!(new.hunks.len(), 1);
         assert_eq!((new.hunks[0].commit.clone(), new.hunks[0].lines), (None, 2));
+    }
+
+    #[test]
+    fn line_endings_of_the_checkout() {
+        let (dir, repo) = repository();
+        let root = dir.path();
+        write(root, "src/a.txt", "one\nTWO\nthree\nfour\n");
+        commit_all(&repo, "Second");
+        // A CRLF checkout of the LF file: the same lines, from their two commits.
+        let found = blame(root, "src/a.txt", "one\r\nTWO\r\nthree\r\nfour\r\n").unwrap();
+        assert!(found.hunks.iter().all(|h| h.commit.is_some()));
+        assert_eq!(found.commits.len(), 2);
+        let changed = blame(root, "src/a.txt", "one\r\nTWO\r\n3\r\nfour\r\n").unwrap();
+        let line3 = changed
+            .hunks
+            .iter()
+            .find(|h| h.start <= 3 && 3 < h.start + h.lines);
+        assert_eq!(line3.map(|h| h.commit.is_none()), Some(true));
     }
 
     #[test]

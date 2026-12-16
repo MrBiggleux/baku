@@ -546,7 +546,7 @@ export const fr: HelpContent = {
             '**Paramètres** d’une méthode à l’ouverture de la parenthèse, ou {key:parameterHints}.',
             '**Infobulle** : survoler un symbole montre sa déclaration et sa documentation.',
             '**Aller à la définition** : {key:goToDefinition} ou {key:mod}+clic, même dans un autre fichier, ou dans le framework ou un paquet NuGet ([sources décompilées](#decompiled)) ; {key:peekDefinition} l’affiche dans un aperçu.',
-            '**Implémentations** : {key:goToImplementation} ; **références** : {key:findReferences}, dans un aperçu d’où l’on ouvre chaque fichier.',
+            '**Implémentations** : {key:goToImplementation} ; **références** : {key:findReferences}, dans un aperçu : la liste des références à gauche, groupées par fichier, et le code à droite ; un double clic ouvre le fichier.',
             '**Diagnostics** : erreurs et avertissements soulignés pendant la frappe, détail au survol ; {key:nextProblem} passe au suivant.',
             '**Renommer** : {key:rename} sur un symbole (aussi dans le menu du clic droit), puis le nouveau nom : l’aperçu liste chaque modification, fichier par fichier, avant et après ; décochez un fichier pour le laisser tel quel. Les fichiers ouverts changent dans leur éditeur (y annuler défait le renommage), les autres sont écrits sur le disque.',
             'Les types, fonctions, méthodes, variables, paramètres et propriétés reconnus par le serveur prennent les couleurs de la palette ; les **déclarations** sont en gras et les symboles en **lecture seule** (`const`, `readonly`) ont leur propre couleur.',

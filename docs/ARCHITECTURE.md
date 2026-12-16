@@ -82,7 +82,7 @@ crates/baku-core/src/git/  Git state (#75, git2): info (branch, ahead / behind),
                      or the paths of a batch), lines against HEAD, blame, Git directory watcher,
                      Gitsune detection; src-tauri/src/git.rs: git_* commands, `baku://git`
 src/store/git.ts     Git state per tab, explorer decorations (src/lib/git/), editor gutter and
-                     blame (src/editor/git.ts), status bar item and blame view (src/components/git/)
+                     blame column (src/editor/git.ts), status bar item and dialogs (src/components/git/)
 crates/baku-core/src/workspace/attached.rs  folders attached to a workspace (workspaces.json)
 src/lib/locations.ts locations `@<id>/…` of the attached folders, `onDisk` for the engine
 src/lib/attachActions.ts  attach, detach, rename the label of an attached folder
@@ -318,6 +318,15 @@ next to an API) joins the workspace of a tab.
   comes (`workspaceSymbols(…, onServer)`), the registered commands, and the text search engine of
   the Search panel after 250 ms (streamed batches). Ranking `lib/everywhere.ts` (recent items first,
   per workspace root, `store/searchEverywhere.ts`); the list is virtualised.
+
+### References peek
+
+Monaco's references peek (`features/referenceSearch`) is kept, with its list on the left and the
+preview on the right (`editor/referencesPeek.ts`, installed by `editor/monaco.ts`): while the
+widget fills its body, the second view added to its split view (the tree) goes first, and the
+stored ratio stays the preview's share, as Monaco writes it. Internal modules, typed in
+`editor/monaco-internals.d.ts` and checked again on each Monaco update. Monaco's tree chevrons
+are `content-box` (`styles/editor.css`): Baku's global `border-box` made them overlap the label.
 
 ### Inlay hints
 
@@ -949,7 +958,15 @@ Gitsune's (ADR 0005, amended 2026-12-16). The whole integration can be turned of
   group) asks for the lines changed 400 ms after the typing pauses and draws them in the line
   decorations column; a click opens an overlay over a view zone with the HEAD lines and
   **Revert** (confirmed, an undoable edit). The blame annotation (setting, off by default) asks
-  one blame per version of a model. `lib/git/gitsuneLinks.ts` builds the links (tested),
+  one blame per version of a model. The file's blame (`fileBlame` toggle per tab and path in
+  `store/git.ts`, no dialog) is a column of `before` injected texts, one per line
+  (`showIfCollapsed`, no cursor stop): date and author on the first line of a commit's block,
+  its summary on the second, a background by age; a click compares the commit's change. Git
+  code lenses (`gitCodeLens` setting) join the LSP lenses (`editor/lsp.ts`): one per document
+  symbol line already carrying a lens, resolved by `gitLensOf` from the same blame (last author,
+  date, number of authors). Lines and blame compare the editor's text with the HEAD blob in the
+  blob's line endings (`with_committed_eol`): a CRLF checkout of an LF file (`core.autocrlf`) is
+  not "changed" nor "not committed". `lib/git/gitsuneLinks.ts` builds the links (tested),
   `lib/git/handoff.ts` opens them or copies the useful text. The Jira plugin hands its branches
   through the plugin API 1.3 (`baku.git.createBranch`), the AI panel its commit message
   (`SendToGitsune`, with the branch's Jira key).
@@ -957,8 +974,9 @@ Gitsune's (ADR 0005, amended 2026-12-16). The whole integration can be turned of
   (`lib/git/revisions.ts`, tested; `HEAD` or a commit id, `^` for its parent) is read by
   `CompareSource.read` through `git.fileAt`, read-only, named "file @ abc1234". The file history
   dialog (`components/git/FileHistoryDialog.tsx`, lazy) compares a commit with its parent or with
-  the current text; the blame dialog's commit ids do the same; "Compare with HEAD" is in the tab
-  and editor menus. The branch picker (`BranchPicker.tsx`, lazy, from the status bar's branch)
+  the current text; a click on the blame column does the same; "Compare with HEAD" is in the
+  tab and editor menus, and in the **Git** submenu of the explorer's solution, project and file
+  menus (`components/git/gitMenu.tsx`). The branch picker (`BranchPicker.tsx`, lazy, from the status bar's branch)
   refuses to switch while a document is unsaved, then reloads the Git state; the open documents
   follow the files through the file watcher.
 

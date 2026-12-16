@@ -289,6 +289,20 @@
   }
 }
 
+/* ── References peek (editor/referencesPeek.ts): the list on the left ──────────────────── */
+
+/* Monaco sizes the chevron of its trees with `content-box` (16 px plus its padding); Baku's
+   global `border-box` left it 2 px wide, so it overlapped the file name. */
+.monaco-editor .monaco-tl-twistie {
+  box-sizing: content-box;
+}
+.monaco-editor .reference-zone-widget .ref-tree {
+  border-right: 1px solid var(--border);
+}
+.monaco-editor .reference-zone-widget .ref-tree .reference-file .label-name {
+  margin-left: 2px;
+}
+
 /* ── Rename symbol (components/editor/RenameDialog.tsx, issue #41) ─────────── */
 
 .rename-form {

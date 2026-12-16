@@ -60,30 +60,16 @@ export const git: Messages['git'] = {
     none: 'Ovde nema izmena',
   },
   blame: {
-    title: 'Blame za {name}',
     uncommitted: 'Još nije commitovano',
     annotation: '{author}, {when} · {summary}',
     unavailable: 'Blame nije dostupan: binarni, prevelik, ignorisan fajl ili van repozitorijuma.',
-    loading: 'Računanje blame-a…',
-    lines: { one: '{count} linija', few: '{count} linije', other: '{count} linija' },
-    commits: { one: '{count} commit', few: '{count} commita', other: '{count} commitova' },
-    compareCommit: 'Uporedi izmenu commita {sha}',
-    openCommit: 'Otvori commit {sha} u Gitsune-u',
-    goToLine: 'Idi na liniju {line}',
-    columns: {
-      line: 'Linija',
-      commit: 'Commit',
-      author: 'Autor',
-      date: 'Datum',
-      message: 'Poruka',
-    },
-    list: 'Linije i commitovi za {name}',
   },
   revision: { side: '{name} @ {revision}' },
   menu: {
     title: 'Git',
     history: 'Istorija fajla',
-    blame: 'Blame fajla',
+    blame: 'Prikaži blame',
+    hideBlame: 'Sakrij blame',
     compareHead: 'Uporedi sa HEAD',
   },
   branches: {
@@ -148,7 +134,8 @@ export const git: Messages['git'] = {
     open: 'Otvori repozitorijum u Gitsune-u',
     history: 'Istorija fajla u Gitsune-u',
     lineBlame: 'Blame linije u Gitsune-u',
-    blameView: 'Blame fajla',
+    blameView: 'Prikaži / sakrij blame fajla',
+    lineCommit: 'Uporedi izmenu commita linije',
     toggleBlameLine: 'Blame anotacija tekuće linije',
     showChange: 'Prikaži izmenu linije',
     fileHistory: 'Git istorija fajla',
@@ -168,5 +155,13 @@ export const git: Messages['git'] = {
     blameLine: 'Blame tekuće linije',
     blameLineDesc:
       'Autor, datum i poruka poslednjeg commita linije, na njenom kraju. Računa se za svaki otvoren fajl: podrazumevano isključeno.',
+    codeLens: 'Autori u code lens oznakama',
+    codeLensDesc:
+      'Pored referenci tipa ili člana: njegova poslednja izmena (autor, datum) i broj njegovih autora; klik upoređuje taj commit.',
+  },
+  lens: {
+    last: '{author}, {when}',
+    authors: { one: '{count} autor', few: '{count} autora', other: '{count} autora' },
+    uncommitted: 'Izmenjeno lokalno',
   },
 };
