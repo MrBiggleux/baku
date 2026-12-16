@@ -2933,7 +2933,9 @@ scenarios['git-gutter'] = async () => {
   }
 };
 
-// Blame: the annotation of the current line (setting on), then the blame view of the file.
+// Blame: the annotation of the current line (setting on), then the blame column of the file;
+// then the Git code lenses (last author over the members) with the references peek of a type
+// used in several files (list on the left, preview on the right).
 scenarios['git-blame'] = async () => {
   const page = await gitSession('dark');
   await openOrders(page);
@@ -2942,10 +2944,26 @@ scenarios['git-blame'] = async () => {
   await page.locator('.monaco-editor .git-blame-inline').first().waitFor();
   await page.waitForTimeout(400);
   await shot(page, 'git-blame-line');
-  await runCommand(page, 'Blame du fichier', 'Blame du fichier');
-  await page.locator('.git-blame-row .git-blame-sha').first().waitFor();
+  await runCommand(page, 'blame de la ligne courante', 'Annotation de blame');
+  await runCommand(page, 'masquer le blame', 'Afficher / masquer le blame du fichier');
+  await page.locator('.monaco-editor .git-blame-col').first().waitFor();
   await page.waitForTimeout(500);
   await shot(page, 'git-blame');
+  await runCommand(page, 'masquer le blame', 'Afficher / masquer le blame du fichier');
+  await page.locator('.monaco-editor .git-blame-col').first().waitFor({ state: 'detached' });
+  await page
+    .locator('.monaco-editor .codelens-decoration', { hasText: 'Modifié' })
+    .first()
+    .waitFor();
+  await page.locator('.palette-backdrop').waitFor({ state: 'detached' });
+  await page
+    .locator('.view-line span', { hasText: /^IOrderRepository$/ })
+    .first()
+    .click();
+  await page.keyboard.press('Shift+F12');
+  await page.locator('.reference-zone-widget .reference-file').first().waitFor();
+  await page.waitForTimeout(800);
+  await shot(page, 'git-lens-references');
   await page.close();
 };
 
