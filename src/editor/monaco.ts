@@ -65,6 +65,10 @@ import 'monaco-editor/features/codeAction/register.js';
 // Colour swatches and Monaco's picker on CSS, XAML and code colours (devTools.ts).
 import 'monaco-editor/features/colorPicker/register.js';
 import 'monaco-editor/features/format/register.js';
+import { installReferencesPeekLayout } from './referencesPeek';
+
+// References peek: list on the left, preview on the right (referencesPeek.ts).
+installReferencesPeekLayout();
 
 // One worker only, the editor's own (links, Unicode highlighting, diffs later): no language
 // service runs in a Monaco worker.

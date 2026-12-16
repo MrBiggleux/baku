@@ -542,7 +542,7 @@ export const sr: HelpContent = {
             '**Parametri** metode pri otvaranju zagrade, ili {key:parameterHints}.',
             '**Opis**: prelazak mišem preko simbola prikazuje njegovu deklaraciju i dokumentaciju.',
             '**Idi na definiciju**: {key:goToDefinition} ili {key:mod}+klik, i u drugom fajlu, ili u framework ili NuGet paket ([dekompajlirani izvori](#decompiled)); {key:peekDefinition} je prikazuje u pregledu.',
-            '**Implementacije**: {key:goToImplementation}; **reference**: {key:findReferences}, u pregledu iz kog se otvara svaki fajl.',
+            '**Implementacije**: {key:goToImplementation}; **reference**: {key:findReferences}, u pregledu: lista referenci levo, grupisana po fajlu, i kod desno; dupli klik otvara fajl.',
             '**Dijagnostika**: greške i upozorenja podvučeni tokom kucanja, detalji pri prelasku mišem; {key:nextProblem} prelazi na sledeći.',
             '**Preimenuj**: {key:rename} na simbolu (i u meniju desnog klika), pa novo ime: pregled navodi svaku izmenu, fajl po fajl, pre i posle; poništite izbor fajla da ga ostavite kakav jeste. Otvoreni fajlovi se menjaju u svom editoru (poništavanje tamo vraća preimenovanje), ostali se upisuju na disk.',
             'Tipovi, funkcije, metode, promenljive, parametri i svojstva koje server prepozna dobijaju boje palete; **deklaracije** su podebljane, a simboli **samo za čitanje** (`const`, `readonly`) imaju svoju boju.',

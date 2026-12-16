@@ -25,3 +25,25 @@ declare module 'monaco-editor/editor/common/tokens/contiguousMultilineTokensBuil
     finalize(): unknown[];
   }
 }
+
+// References peek layout (referencesPeek.ts): the widget's body and its split view.
+declare module 'monaco-editor/base/browser/ui/splitview/splitview.js' {
+  export class SplitView {
+    addView(view: unknown, size: unknown, index?: number, skipLayout?: boolean): void;
+    getViewSize(index: number): number;
+    resizeView(index: number, size: number): void;
+    onDidSashChange(listener: () => void): { dispose(): void };
+  }
+}
+
+declare module 'monaco-editor/editor/contrib/gotoSymbol/browser/peek/referencesWidget.js' {
+  import type { SplitView } from 'monaco-editor/base/browser/ui/splitview/splitview.js';
+  export class ReferenceWidget {
+    layoutData: { ratio: number; heightInLines: number };
+    _splitView: SplitView;
+    _dim: { width: number; height: number };
+    _disposables: { add<T>(disposable: T): T };
+    _fillBody(container: HTMLElement): void;
+    _doLayoutBody(height: number, width: number): void;
+  }
+}
