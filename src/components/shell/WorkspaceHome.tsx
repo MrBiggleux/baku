@@ -1,5 +1,5 @@
 import { describeError, useT } from '../../i18n';
-import type { WorkspaceTab } from '../../store/workspace';
+import { useWorkspaceName, type WorkspaceTab } from '../../store/workspace';
 import { Keys } from '../ui';
 import { NotesList } from '../notes/LazyNotesList';
 
@@ -9,6 +9,7 @@ import { NotesList } from '../notes/LazyNotesList';
  */
 export function WorkspaceHome({ tab }: { tab: WorkspaceTab }) {
   const t = useT();
+  const name = useWorkspaceName(tab.workspace?.path, tab.workspace?.name ?? '');
   if (tab.error != null)
     return (
       <div className="ws-home">
@@ -27,7 +28,7 @@ export function WorkspaceHome({ tab }: { tab: WorkspaceTab }) {
     );
   return (
     <div className="ws-home">
-      <h2>{tab.workspace.name}</h2>
+      <h2>{name}</h2>
       <p className="faint">{tab.workspace.path}</p>
       <dl className="ws-home-keys">
         <dt>{t('shell.home.commandPalette')}</dt>

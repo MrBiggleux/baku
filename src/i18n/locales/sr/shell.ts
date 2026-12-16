@@ -16,6 +16,10 @@ export const shell: Messages['shell'] = {
     closeOthers: 'Zatvori ostale kartice',
     next: 'Sledeća kartica',
     previous: 'Prethodna kartica',
+    rename: 'Preimenuj radni prostor…',
+    renameLabel: 'Ime radnog prostora u Baku-u',
+    resetName: 'Vrati ime „{name}”',
+    aliasTip: '{path}\nImenovan u Baku-u (izvorno ime: {name})',
   },
   start: {
     open: 'Otvori',

@@ -47,6 +47,22 @@ interface WorkspaceState {
   tabs: WorkspaceTab[];
   activeId: string;
   recent: RecentWorkspace[];
+  /**
+   * Names given in Baku to workspaces, by workspace path: shown on the main tab, the start page,
+   * the status bar and the workspace's home, never written to disk.
+   */
+  aliases: Record<string, string>;
+  /** Main tab whose name is being edited (not saved). */
+  renamingId: string | null;
+  /** Names a workspace in Baku; an empty name or `null` gives its own name back. */
+  setAlias(path: string, name: string | null): void;
+  /** Starts (a tab id) or ends (`null`) the edition of a main tab's name. */
+  setRenaming(id: string | null): void;
+  /**
+   * The solution file of a workspace was renamed: its name in Baku and its recent entry follow
+   * the new path.
+   */
+  followRename(from: string, to: string): void;
   /** Opens a workspace: its tab if already open, the start page tab if active, else a new tab. */
   open(path: string): Promise<void>;
   /** New tab on the start page. */
@@ -103,6 +119,28 @@ export const useWorkspace = create<WorkspaceState>()(
         tabs: [first],
         activeId: first.id,
         recent: [],
+        aliases: {},
+        renamingId: null,
+        setAlias(path, name) {
+          const clean = name?.trim() ?? '';
+          set((s) => {
+            const aliases = { ...s.aliases };
+            if (clean) aliases[path] = clean;
+            else delete aliases[path];
+            return { aliases };
+          });
+        },
+        setRenaming: (id) => set({ renamingId: id }),
+        followRename(from, to) {
+          set((s) => {
+            const aliases = { ...s.aliases };
+            if (from in aliases) {
+              aliases[to] = aliases[from];
+              delete aliases[from];
+            }
+            return { aliases, recent: s.recent.filter((r) => r.path !== from) };
+          });
+        },
         async open(path) {
           const { tabs, activeId } = get();
           const existing = tabs.find((t) => t.path === path && !t.error);
@@ -205,19 +243,26 @@ export const useWorkspace = create<WorkspaceState>()(
       // have changed meanwhile).
       partialize: (s) => ({
         recent: s.recent,
+        aliases: s.aliases,
         open: s.tabs.map((t) => t.path),
         active: s.tabs.findIndex((t) => t.id === s.activeId),
       }),
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as {
           recent?: RecentWorkspace[];
+          aliases?: Record<string, string>;
           open?: (string | null)[];
           active?: number;
         };
+        const aliases = Object.fromEntries(
+          Object.entries(saved.aliases ?? {}).filter(
+            ([path, name]) => typeof path === 'string' && typeof name === 'string' && name.trim(),
+          ),
+        );
         const tabs = (saved.open ?? []).map((path) => ({ ...startTab(), path }));
-        if (!tabs.length) return { ...current, recent: saved.recent ?? [] };
+        if (!tabs.length) return { ...current, recent: saved.recent ?? [], aliases };
         const active = tabs[saved.active ?? 0] ?? tabs[0];
-        return { ...current, recent: saved.recent ?? [], tabs, activeId: active.id };
+        return { ...current, recent: saved.recent ?? [], aliases, tabs, activeId: active.id };
       },
     },
   ),
@@ -247,6 +292,17 @@ export function attachedFolder(path: string, taken: readonly AttachedFolder[]): 
       .pop() || path;
   return { id: newAttachedId(taken), name, path };
 }
+
+/** Name of a workspace in Baku: its alias, else its own name. */
+export const workspaceName = (path: string, name: string) =>
+  useWorkspace.getState().aliases[path] ?? name;
+
+/**
+ * Name of a workspace in Baku, following its alias (React tip: the selector returns a string, so
+ * the caller re-renders only when that name changes, not on every change of the aliases).
+ */
+export const useWorkspaceName = (path: string | undefined, name: string) =>
+  useWorkspace((s) => (path ? (s.aliases[path] ?? name) : name));
 
 /** Active tab (React tip: a narrow selector, so only its changes re-render the caller). */
 export const useActiveTab = () =>

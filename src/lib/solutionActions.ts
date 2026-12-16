@@ -12,6 +12,7 @@ import { useWorkspace } from '../store/workspace';
 import { backend } from './backend';
 import { askConfirm, askConfirmOption } from './confirm';
 import { dirOf } from './explorerTree';
+import { renameEntry } from './fileActions';
 import { createViteSpec, esprojText } from './frontendTemplates';
 import { folderNames, hasSolutionFile, type SolutionItemRef } from './solutionEdit';
 import type { NewProjectSpec, SolutionOperation, Workspace } from './types';
@@ -218,4 +219,42 @@ export async function migrateSolution(tabId: string) {
   if (!path) return;
   await attempt(t('dotnet.solution.failed.migrate'), () => refresh(tabId, 'sln:', path));
   notify.success(t('dotnet.solution.migrated', { name: path.split(/[\\/]/).pop() ?? path }));
+}
+
+/** Moves the entry `from` of a record keyed by workspace path to `to` (same record if absent). */
+function moveKey<T>(record: Record<string, T>, from: string, to: string): Record<string, T> {
+  if (!(from in record)) return record;
+  const next = { ...record, [to]: record[from] };
+  delete next[from];
+  return next;
+}
+
+/**
+ * Renames the tab's `.sln` / `.slnx` to `name` (its extension kept), with the files nested under
+ * it when the user agrees, then reads the workspace again from its new path. What Baku keeps by
+ * workspace path follows: its name in Baku, its recent entry, the debug choice, the AI history.
+ */
+export async function renameSolution(tabId: string, name: string): Promise<boolean> {
+  const workspace = workspaceOf(tabId);
+  if (!workspace || !hasSolutionFile(workspace)) return false;
+  const from = workspace.path;
+  const file = from.split(/[\\/]/).pop() ?? from;
+  const target = name.trim() + file.slice(file.lastIndexOf('.'));
+  if (target === file) return true;
+  if (!(await renameEntry(tabId, file, target))) return false;
+  const to = from.slice(0, from.length - file.length) + target;
+  useWorkspace.getState().followRename(from, to);
+  // React tip: `setState` with a function outside React, on stores loaded with their features.
+  void import('../store/debug').then(({ useDebug }) =>
+    useDebug.setState((s) => ({ choices: moveKey(s.choices, from, to) })),
+  );
+  void import('../store/aiChat').then(({ useAiHistory }) =>
+    useAiHistory.setState((s) => ({ byWorkspace: moveKey(s.byWorkspace, from, to) })),
+  );
+  const done = await attempt(t('dotnet.solution.failed.rename'), async () => {
+    await refresh(tabId, 'sln:', to);
+    return true;
+  });
+  if (done) notify.success(t('dotnet.solution.renamed', { name: target }));
+  return !!done;
 }

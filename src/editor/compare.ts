@@ -2,7 +2,8 @@
 // diff editor between two documents of a main tab. A side open in the tab is its live model:
 // unsaved edits shown at once, and editable here (the revert arrows copy a change from the
 // left side to the right side). A side not open is a read-only model of its own, read from the
-// disk and read again when the file changes there. A document closed meanwhile becomes a copy,
+// disk and read again when the file changes there; a file at a Git revision (`git:`) is read by
+// the engine, once. A document closed meanwhile becomes a copy,
 // read again from the disk; one opened meanwhile becomes its live model. The facade (index.ts)
 // gives the documents through `setCompareSource`, so this module never reads its entries.
 import { t } from '../i18n';

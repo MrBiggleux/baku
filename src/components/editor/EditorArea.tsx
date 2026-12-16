@@ -22,12 +22,14 @@ import {
   lazy,
   memo,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent,
+  type CSSProperties,
   type MouseEvent,
   type MutableRefObject,
   type ReactNode,
@@ -61,6 +63,8 @@ import { fileIconName, fileIconUrl } from '../../lib/fileIcons';
 import { flexShares } from '../../lib/flexShares';
 import type { OriginKind } from '../../lib/decompiled';
 import { displayPath, onDisk, relativePath } from '../../lib/locations';
+import { pathParts } from '../../lib/pathParts';
+import type { TabGroupColor } from '../../lib/tabGroups';
 import { efDocumentTitle, isEfDocument } from '../../lib/ef/documents';
 import { isWf3Document, wf3DocumentTitle } from '../../lib/wf3/documents';
 import { isNote, noteExtension, noteId } from '../../lib/notes/documents';
@@ -105,6 +109,9 @@ import { DiskChangeNotice } from './DiskChangeNotice';
 import { LanguageDialog } from './LanguageDialog';
 import { noteCommands, noteMenuItems, saveNoteAs } from './noteActions';
 import { NoteTools } from './NoteTools';
+import { gitTabMenu } from '../git/gitActions';
+import { TabGroupChip, TabGroupEditor } from './TabGroups';
+import { tabGroupCommands, tabGroupMenu, useTabSlots } from './tabGroupActions';
 import { CompareDocument } from './CompareDocument';
 import { shortcutText } from '../../lib/shortcuts';
 import {
@@ -114,6 +121,7 @@ import {
   compareTitle,
   compareViewKey,
   compareViews,
+  sideLabel,
 } from './compareActions';
 import { isCompare, parseCompare } from '../../lib/compare/documents';
 import { Splitter } from '../Splitter';
@@ -261,6 +269,7 @@ export default function EditorArea({ tab }: { tab: WorkspaceTab }) {
       }))}
     >
       <LanguageDialog root={root} />
+      <TabGroupEditor />
     </GridLine>
   );
 }
@@ -407,6 +416,8 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
       ...noteCommands(tabId, root, () => (isActiveTab() ? current().active : null), view),
       // Comparisons: of the active file, of the two visible editors; their navigation.
       ...compareCommands(tabId, root, isActiveTab),
+      // Tab groups: automatic grouping, a new group with the active editor.
+      ...tabGroupCommands(tabId, root, isActiveTab),
       {
         // Local history of the shown file (store/localHistory.ts).
         id: 'editor.localHistory',
@@ -712,6 +723,35 @@ function useEditorCommands(tabId: string, root: string, views: Views) {
             void closeGroupDocuments(tabId, activeGroup, othersOf(tabId, activeGroup, active));
         },
       },
+      // Name and paths of the active file (the tab menu's "Copy").
+      ...(['name', 'folder', 'full', 'relative'] as const).map((part) => ({
+        id: `editor.copy.${part}`,
+        label: (tr: typeof translate) => tr(`editor.copy.${part}Command`),
+        group,
+        enabled: () => {
+          const path = current().active;
+          return hasActive() && !!path && !isNote(path) && !isCompare(path);
+        },
+        run: () => {
+          const path = current().active;
+          if (!path) return;
+          const full = absolutePath(root, path);
+          const text =
+            part === 'name'
+              ? pathParts(full).name
+              : part === 'folder'
+                ? pathParts(full).folder
+                : part === 'full'
+                  ? full
+                  : relativePath(path);
+          void navigator.clipboard
+            ?.writeText(text)
+            .then(() =>
+              notify.flash(translate(part === 'name' ? 'editor.copy.nameCopied' : 'editor.copied')),
+            )
+            .catch(() => {});
+        },
+      })),
       {
         id: 'editor.changeLanguage',
         label: (tr) => tr('groups.language.change'),
@@ -1286,6 +1326,15 @@ function EditorTabs({
     );
   }, [paths]);
 
+  // Tab groups (TabGroups.tsx): the tabs of a group gathered behind its label. The order of the
+  // store is kept; `index` of a tab slot is its place there.
+  const isPinned = useCallback((p: string) => !!meta.get(p)?.pinned, [meta]);
+  const slots = useTabSlots(tabId, root, paths, isPinned, active);
+  const shown = useMemo(
+    () => slots.flatMap((slot) => (slot.kind === 'tab' ? [slot.index] : [])),
+    [slots],
+  );
+
   // The active tab stays visible when it changes (opened from the explorer).
   useEffect(() => {
     if (!active) return;
@@ -1303,10 +1352,12 @@ function EditorTabs({
         const rect = el.getBoundingClientRect();
         return x < rect.left + rect.width / 2;
       });
-      return at < 0 ? paths.length : at;
+      return at < 0 ? shown.length : at;
     },
-    drop: (data, index) => {
+    drop: (data, place) => {
       if (data.kind !== 'editor') return;
+      // The place counts the tabs as shown: the one of the store before which it goes.
+      const index = shown[place] ?? paths.length;
       // The index counts the dragged tab when it comes from this strip.
       const from = data.group === groupId ? paths.indexOf(data.path) : -1;
       const at = from >= 0 && from < index ? index - 1 : index;
@@ -1325,7 +1376,20 @@ function EditorTabs({
       data-drop-surface={surfaceId}
       data-autoscroll
     >
-      {paths.map((path, index) => {
+      {slots.map((slot) => {
+        if (slot.kind === 'chip')
+          return (
+            <TabGroupChip
+              key={`group:${slot.group.key}`}
+              tabId={tabId}
+              root={root}
+              groupId={groupId}
+              group={slot.group}
+              count={slot.count}
+              collapsed={slot.collapsed}
+            />
+          );
+        const { path, index } = slot;
         const doc = meta.get(path);
         return (
           <EditorTabItem
@@ -1356,13 +1420,15 @@ function EditorTabs({
             dirty={!!doc?.dirty}
             pinned={!!doc?.pinned}
             origin={doc?.origin}
-            dropBefore={target === index}
+            dropBefore={target !== null && shown[target] === index}
+            groupColor={slot.group?.color}
+            groupName={slot.group?.name}
             groupIndex={groupIndex}
             groupCount={groupCount}
           />
         );
       })}
-      {target !== null && target >= paths.length && <span className="editor-tab-marker" />}
+      {target !== null && target >= shown.length && <span className="editor-tab-marker" />}
     </div>
   );
 }
@@ -1378,7 +1444,9 @@ function compareIconName(path: string): string {
 /** Tooltip of a comparison's tab: both paths. */
 function compareTip(path: string): string {
   const sides = parseCompare(path);
-  return sides ? translate('compare.tabTip', { left: sides.left, right: sides.right }) : path;
+  return sides
+    ? translate('compare.tabTip', { left: sideLabel(sides.left), right: sideLabel(sides.right) })
+    : path;
 }
 
 /** Saves the sides of a comparison that have unsaved edits (edited in the comparison). */
@@ -1400,16 +1468,17 @@ function tabMenu(
   path: string,
   groupIndex: number,
   groupCount: number,
+  tab: HTMLElement | null = null,
 ): MenuItem[] {
   const { of, pin, setPinned } = useEditors.getState();
   const state = of(tabId);
   const doc = state.docs.find((d) => d.path === path);
   const paths = state.groups.find((g) => g.id === groupId)?.paths ?? [];
   const others = othersOf(tabId, groupId, path);
-  const copy = (text: string) =>
+  const copy = (text: string, done = translate('editor.copied')) =>
     void navigator.clipboard
       ?.writeText(text)
-      .then(() => notify.flash(translate('editor.copied')))
+      .then(() => notify.flash(done))
       .catch(() => {});
   const split = (direction: SplitDirection) => () => {
     useEditors.getState().activateIn(tabId, groupId, path);
@@ -1437,6 +1506,7 @@ function tabMenu(
       onClick: () => setPinned(tabId, path, !doc?.pinned),
     },
     doc?.preview && { label: translate('editor.keepOpen'), onClick: () => pin(tabId, path) },
+    tabGroupMenu(tabId, root, groupId, path, !!doc?.pinned, tab),
     '-',
     { label: translate('groups.splitRight'), shortcut: 'splitEditor', onClick: split('row') },
     { label: translate('groups.splitDown'), onClick: split('column') },
@@ -1481,13 +1551,38 @@ function tabMenu(
               label: translate('editor.history.menu'),
               onClick: () => useLocalHistory.getState().show({ tabId, root, path }),
             },
-            { label: translate('editor.copyPath'), onClick: () => copy(absolutePath(root, path)) },
-            {
-              label: translate('editor.copyRelativePath'),
-              onClick: () => copy(relativePath(path)),
-            },
+            copyMenu(root, path, copy),
+            // History, blame, comparison with HEAD (in a repository, integration on).
+            ...gitTabMenu(tabId, path),
           ]),
   ];
+}
+
+/** "Copy" submenu of a file's tab: its name, its folder, its full and relative paths. */
+function copyMenu(
+  root: string,
+  path: string,
+  copy: (text: string, done?: string) => void,
+): MenuItem {
+  const full = absolutePath(root, path);
+  const { name, folder } = pathParts(full);
+  return {
+    label: translate('editor.copy.menu'),
+    children: [
+      {
+        label: translate('editor.copy.name'),
+        tip: name,
+        onClick: () => copy(name, translate('editor.copy.nameCopied')),
+      },
+      { label: translate('editor.copy.folder'), tip: folder, onClick: () => copy(folder) },
+      { label: translate('editor.copy.full'), tip: full, onClick: () => copy(full) },
+      {
+        label: translate('editor.copy.relative'),
+        tip: relativePath(path),
+        onClick: () => copy(relativePath(path)),
+      },
+    ],
+  };
 }
 
 interface ItemProps {
@@ -1507,6 +1602,9 @@ interface ItemProps {
   dropBefore: boolean;
   groupIndex: number;
   groupCount: number;
+  /** Its tab group (TabGroups.tsx): colour and name. */
+  groupColor?: TabGroupColor;
+  groupName?: string;
 }
 
 // React tip: `memo` with primitive props only: typing in the editor re-renders no tab, and
@@ -1526,7 +1624,8 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
           ? noteTitle(note)
           : fileName(path);
   const close = () => void closeGroupDocuments(tabId, groupId, [path]);
-  const menu = () => tabMenu(tabId, root, groupId, path, props.groupIndex, props.groupCount);
+  const menu = (tab: HTMLElement | null) =>
+    tabMenu(tabId, root, groupId, path, props.groupIndex, props.groupCount, tab);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const tabs = [
@@ -1543,7 +1642,7 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(tabs.length - 1);
     else if (e.key === 'Delete') close();
-    else if (isMenuKey(e)) openMenuFrom(e.currentTarget, menu());
+    else if (isMenuKey(e)) openMenuFrom(e.currentTarget, menu(e.currentTarget));
     else return;
     e.preventDefault();
   };
@@ -1555,7 +1654,14 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
     }
   };
   const badge = props.origin && t(`decompiled.badge.${props.origin}`);
-  const label = [name, badge, pinned && t('groups.pinned'), dirty && t('editor.modified')]
+  const label = [
+    name,
+    badge,
+    props.groupColor &&
+      t('groups.tabs.inGroup', { name: props.groupName || t('groups.tabs.unnamed') }),
+    pinned && t('groups.pinned'),
+    dirty && t('editor.modified'),
+  ]
     .filter(Boolean)
     .join(', ');
 
@@ -1566,7 +1672,12 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       aria-selected={active}
       aria-controls={props.panelId}
       tabIndex={active ? 0 : -1}
-      className={`editor-tab${active ? ' active' : ''}${preview ? ' preview' : ''}${dirty ? ' dirty' : ''}${pinned ? ' pinned' : ''}${props.dropBefore ? ' drop-before' : ''}`}
+      className={`editor-tab${active ? ' active' : ''}${preview ? ' preview' : ''}${dirty ? ' dirty' : ''}${pinned ? ' pinned' : ''}${props.dropBefore ? ' drop-before' : ''}${props.groupColor ? ' grouped' : ''}`}
+      style={
+        props.groupColor
+          ? ({ '--group': `var(--tg-${props.groupColor})` } as CSSProperties)
+          : undefined
+      }
       // In an attached folder, its label instead of its id (`contoso-ui/src/main.ts`).
       title={
         isEfDocument(path)
@@ -1586,7 +1697,7 @@ const EditorTabItem = memo(function EditorTabItem(props: ItemProps) {
       onDoubleClick={() => useEditors.getState().pin(tabId, path)}
       onMouseDown={(e) => e.button === 1 && e.preventDefault()}
       onAuxClick={onAuxClick}
-      onContextMenu={(e) => openMenu(e, menu())}
+      onContextMenu={(e) => openMenu(e, menu(e.currentTarget))}
       onKeyDown={onKeyDown}
       // Pointer drag (never HTML5 drag and drop): to another place or another group (#71).
       onPointerDown={(e) =>

@@ -353,7 +353,15 @@ export const demoBackend: Backend = {
   // File operations of the explorer on the simulated disk (demoFs.ts, issue #31).
   createFile: demoFs.createFile,
   createFolder: demoFs.createFolder,
-  renameFile: demoFs.rename,
+  renameFile: async (root, from, to) => {
+    await demoFs.rename(root, from, to);
+    // A demo solution renamed: its workspace opens from the new path (the engine reads the file).
+    const solution = DEMO_WORKSPACES.find((w) => w.root === root && w.path === `${root}/${from}`);
+    if (solution && /\.slnx?$/i.test(to)) {
+      solution.path = `${root}/${to}`;
+      solution.name = (to.split('/').pop() ?? to).replace(/\.slnx?$/i, '');
+    }
+  },
   transferFiles: demoFs.transfer,
   trashFiles: demoFs.delete,
   deleteFiles: demoFs.delete,

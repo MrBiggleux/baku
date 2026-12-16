@@ -99,7 +99,7 @@ export const sr: HelpContent = {
       title: 'Kartice radnih prostora',
       summary: 'Jedna kartica po radnom prostoru, na vrhu prozora, ponovo otvorene pri pokretanju.',
       keywords:
-        'kartica kartice nova zatvori sledeća prethodna redosled prevlačenje srednji klik vraćanje pokretanje rešenje',
+        'kartica kartice nova zatvori sledeća prethodna redosled prevlačenje srednji klik vraćanje pokretanje rešenje preimenuj ime alias',
       blocks: [
         {
           type: 'p',
@@ -111,7 +111,7 @@ export const sr: HelpContent = {
           items: [
             '**Nova kartica**: dugme **+** desno od kartica, ili {key:newWorkspaceTab}. Prikazuje [početnu stranicu](#start); radni prostor koji tu otvorite zauzima njeno mesto.',
             '**Zatvaranje**: krstić na kartici, **srednji klik**, ili {key:closeWorkspaceTab} za aktivnu karticu. Zatvaranje poslednje kartice ostavlja početnu stranicu.',
-            '**Desni klik** na karticu: nova kartica, zatvori ovu karticu, zatvori ostale.',
+            '**Desni klik** na karticu: nova kartica, preimenuj, zatvori ovu karticu, zatvori ostale.',
             '**Sledeća kartica**: {key:nextWorkspaceTab}; **prethodna**: {key:previousWorkspaceTab}.',
           ],
         },
@@ -119,6 +119,15 @@ export const sr: HelpContent = {
         {
           type: 'p',
           text: '**Prevucite** karticu ulevo ili udesno: oznaka pokazuje gde će biti spuštena.',
+        },
+        { type: 'h', text: 'Preimenovanje' },
+        {
+          type: 'list',
+          items: [
+            '**Dvostruki klik** na karticu, **F2** kada je u fokusu, **Preimenuj radni prostor…** iz njenog menija ili palete: ime se menja na licu mesta, **Enter** potvrđuje, **Escape** otkazuje. Ovo ime postoji samo u Baku-u (kartica, početna stranica, statusna traka): ništa se ne menja na disku, a opis kartice podseća na izvorno ime.',
+            '**Vrati ime** (meni kartice), ili prazno ime, vraća radnom prostoru njegovo ime.',
+            'Za preimenovanje samog `.sln` ili `.slnx` fajla: **Preimenuj rešenje…** ({key:renameFile}) na rešenju, u [istraživaču](#explorer).',
+          ],
         },
         { type: 'h', text: 'Tastaturom' },
         {
@@ -219,6 +228,8 @@ export const sr: HelpContent = {
             '**Novi fajl…**: ime i šablon: C# klasa, interfejs, record, enumeracija ili struktura (imenski prostor projekta i fascikle, na nivou fajla od C# 10), Razor prikaz, TypeScript fajl, samostalna Angular komponenta (njena fascikla sa `.ts`, `.html` i stilskim listom iz angular.json: CSS, SCSS, Sass ili Less, [Sass i Less](#styles)), JSON, Markdown ili prazan fajl. Otvara se u editoru.',
             '**Nova fascikla**, zatim otkucajte njeno ime.',
             '**Preimenuj** ({key:renameFile}) na licu mesta: **Enter** potvrđuje, **Escape** otkazuje; ime koje sistem odbija ili koje je zauzeto je označeno. Preimenovanje C# fajla još ne preimenuje njegovu klasu.',
+            'Na rešenju, **Preimenuj rešenje…** ({key:renameFile}) preimenuje `.sln` ili `.slnx` (ekstenzija ostaje) i ponovo ga otvara u istoj kartici; fajlovi ugnežđeni ispod njega prate ga ako se složite.',
+            '**Uredi kao tekst**, na rešenju ili projektu, otvara njegov `.sln`, `.slnx` ili `.csproj` u editoru: čuvanje ponovo čita rešenje i ponovo procenjuje projekat.',
             '**Obriši** ({key:deleteFile}) premešta u sistemsku kantu za otpatke, posle potvrde. Ako nije dostupna, Baku nudi trajno brisanje, uz drugo upozorenje.',
             '**Iseci** ({key:cutFile}), **Kopiraj** ({key:copyFile}), **Nalepi** ({key:pasteFile}) u fasciklu: zauzeto ime postaje `Order (2).cs`.',
             '**Otvori u terminalu**, **Pretraži fasciklu** ([pretraga](#search) ograničena na tu fasciklu), **Prikaži** u File Explorer-u, Finder-u ili menadžeru fajlova, **Kopiraj putanju** i **Kopiraj relativnu putanju**.',
@@ -479,7 +490,7 @@ export const sr: HelpContent = {
           items: [
             '**Sačuvaj**: {key:save}; tačka na kartici označava izmenjen fajl.',
             '**Zatvori** karticu: {key:closeTab}, krstić ili srednji klik; Baku traži potvrdu za izmenjen fajl.',
-            '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve, kopiraj putanju.',
+            '**Desni klik** na karticu: zatvori, zatvori ostale, zatvori sve; **Kopiraj** daje ime fajla, putanju njegove fascikle, punu putanju ili relativnu putanju (i u paleti, {key:commandPalette}, za aktivni fajl).',
             'Isticanje: C#, Razor, TypeScript, JavaScript, HTML, Angular šabloni, CSS, SCSS, Sass, Less, JSON, XML (projekti), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, .http i .env fajlovi; jezik fajla se menja iz statusne trake ([grupe editora](#groups)).',
             'Veoma veliki fajl se otvara samo za čitanje, bez isticanja, da bi ostao brz.',
           ],

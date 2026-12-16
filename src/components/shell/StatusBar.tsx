@@ -2,7 +2,7 @@ import { Boxes, CircleCheck, FolderTree } from 'lucide-react';
 import { useMemo } from 'react';
 import { useT } from '../../i18n';
 import { EditorStatus } from '../editor/EditorStatus';
-import { useActiveTab } from '../../store/workspace';
+import { useActiveTab, useWorkspaceName } from '../../store/workspace';
 import { DotnetStatus } from './DotnetStatus';
 import { BuildStatus } from '../build/BuildStatus';
 import '../../styles/output.css';
@@ -17,6 +17,7 @@ export function StatusBar() {
   const tab = useActiveTab();
   const workspace = tab.workspace;
   const opening = tab.opening;
+  const name = useWorkspaceName(workspace?.path, workspace?.name ?? '');
   // React tip: `useMemo` keeps the count until the workspace object changes, instead of walking
   // the solution tree on every render.
   const projects = useMemo(() => {
@@ -37,7 +38,7 @@ export function StatusBar() {
         <>
           <span className="status-item">
             <FolderTree size={13} />
-            {t(`shell.kinds.${workspace.kind}`)} · {workspace.name}
+            {t(`shell.kinds.${workspace.kind}`)} · {name}
           </span>
           {workspace.kind !== 'folder' && (
             <span className="status-item">

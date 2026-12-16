@@ -15,6 +15,7 @@ import {
   swappedCompare,
 } from '../../lib/compare/documents';
 import type { MenuItem } from '../../lib/contextMenu';
+import { isGitSide, parseGitSide, shortRevision } from '../../lib/git/revisions';
 import { isNote } from '../../lib/notes/documents';
 import { isEfDocument } from '../../lib/ef/documents';
 import { isWf3Document, toLocation } from '../../lib/wf3/documents';
@@ -29,9 +30,29 @@ import { notify } from '../../store/toasts';
 export const compareViews = new Map<string, { path: string; view: CompareView }>();
 export const compareViewKey = (tabId: string, groupId: string) => `${tabId}\n${groupId}`;
 
-/** Name of a side that is not a file (a note, the clipboard); `null` for a file. */
-export const specialSideName = (side: string): string | null =>
-  isNote(side) ? noteTitleOf(side) : isClipboardSide(side) ? translate('compare.clipboard') : null;
+/** Name of a side that is not a file (a note, the clipboard, a Git revision); `null` for a file. */
+export function specialSideName(side: string): string | null {
+  if (isNote(side)) return noteTitleOf(side);
+  if (isClipboardSide(side)) return translate('compare.clipboard');
+  const revision = parseGitSide(side);
+  return revision
+    ? translate('git.revision.side', {
+        name: revision.path.split('/').pop() ?? revision.path,
+        revision: shortRevision(revision.revision),
+      })
+    : null;
+}
+
+/** A side as shown in a tooltip: its path, a Git revision with its revision. */
+export function sideLabel(side: string): string {
+  const revision = parseGitSide(side);
+  return revision
+    ? translate('git.revision.side', {
+        name: revision.path,
+        revision: shortRevision(revision.revision),
+      })
+    : side;
+}
 
 /** Names of both sides of a comparison (`null`: not a comparison). */
 export function compareNames(path: string): [string, string] | null {
@@ -94,10 +115,11 @@ export function swapCompare(tabId: string, path: string) {
   else state.followMove(tabId, path, swapped);
 }
 
-/** Whether both sides of a comparison can be opened as documents (not a copied text). */
+/** Whether both sides of a comparison can be opened as documents (not a copied text, no revision). */
 export const canOpenSides = (path: string) => {
   const sides = parseCompare(path);
-  return !!sides && !isClipboardSide(sides.left) && !isClipboardSide(sides.right);
+  const document = (side: string) => !isClipboardSide(side) && !isGitSide(side);
+  return !!sides && document(sides.left) && document(sides.right);
 };
 
 /**

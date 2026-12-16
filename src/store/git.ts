@@ -1,7 +1,7 @@
 // Git state of the main tabs (issue #75): branch and ahead / behind for the status bar, file
 // status for the explorer decorations. Started off the start-up path (on idle, once a tab's
 // workspace is loaded); a folder outside a repository costs one engine call and nothing else
-// (no watcher, no status). Kept up to date incrementally:
+// (no watcher, no status), and nothing at all when the integration is off (`gitEnabled`). Kept up to date incrementally:
 // - the batches of the file watcher (store/fsWatch.ts) give the changed paths: only their
 //   status is read again, batched (`BATCH_MS`), the whole status when a batch says "everything";
 // - the watcher of the Git directory (`baku://git`: a commit, a checkout, a fetch done in
@@ -10,8 +10,9 @@
 import { create } from 'zustand';
 import { backend } from '../lib/backend';
 import { buildDecorations, mergeStatus, type GitDecorations } from '../lib/git/decorations';
-import type { FileBlame, GitInfo, GitStatusEntry } from '../lib/git/types';
+import type { FileBlame, FileHistory, GitInfo, GitStatusEntry } from '../lib/git/types';
 import { onFilesChanged } from './fsWatch';
+import { useSettings } from './settings';
 import { useWorkspace, type WorkspaceTab } from './workspace';
 
 /** Changed paths gathered before one status call (the watcher already batches by 300 ms). */
@@ -44,14 +45,61 @@ export interface BlameView {
   blame: FileBlame | null;
 }
 
+/** The history of a document (a window, loaded on the first opening). */
+export interface HistoryView {
+  tabId: string;
+  path: string;
+  /** `null` while it is read. */
+  history: FileHistory | null;
+  error?: unknown;
+}
+
 interface GitState {
   tabs: Record<string, GitTab>;
   /** Whether Gitsune is installed; `null` until asked (`ensureGitsune`). */
   gitsune: boolean | null;
   blameView: BlameView | null;
+  historyView: HistoryView | null;
+  /** Main tab whose branch picker is open. */
+  branchPicker: string | null;
 }
 
-export const useGit = create<GitState>()(() => ({ tabs: {}, gitsune: null, blameView: null }));
+export const useGit = create<GitState>()(() => ({
+  tabs: {},
+  gitsune: null,
+  blameView: null,
+  historyView: null,
+  branchPicker: null,
+}));
+
+/** Commits read at most for a history (the newest). */
+export const HISTORY_LIMIT = 500;
+
+/** Opens the history of a document of the main root (the commits that changed it). */
+export async function openFileHistory(tabId: string, path: string) {
+  const root = useGit.getState().tabs[tabId]?.info && useGit.getState().tabs[tabId]?.root;
+  if (!root) return;
+  useGit.setState({ historyView: { tabId, path, history: null } });
+  void ensureGitsune();
+  const view = (change: Partial<HistoryView>) => {
+    const current = useGit.getState().historyView;
+    if (current?.tabId === tabId && current.path === path)
+      useGit.setState({ historyView: { ...current, ...change } });
+  };
+  await backend.git.fileHistory(root, path, HISTORY_LIMIT).then(
+    (history) => view({ history }),
+    (error: unknown) => view({ history: { commits: [], truncated: false }, error }),
+  );
+}
+
+export const closeFileHistory = () => useGit.setState({ historyView: null });
+
+/** Opens the branch picker of a main tab (in a repository). */
+export function openBranchPicker(tabId: string) {
+  if (useGit.getState().tabs[tabId]?.info) useGit.setState({ branchPicker: tabId });
+}
+
+export const closeBranchPicker = () => useGit.setState({ branchPicker: null });
 
 /** Opens the blame view of a document's text (the blame is computed by the engine). */
 export async function openBlameView(tabId: string, path: string, line: number, text: string) {
@@ -180,14 +228,22 @@ function stop(tabId: string) {
   useGit.setState((s) => {
     const tabs = { ...s.tabs };
     delete tabs[tabId];
-    return { tabs };
+    // Its windows go with it (the integration turned off, the workspace closed).
+    return {
+      tabs,
+      ...(s.blameView?.tabId === tabId && { blameView: null }),
+      ...(s.historyView?.tabId === tabId && { historyView: null }),
+      ...(s.branchPicker === tabId && { branchPicker: null }),
+    };
   });
 }
 
 /** Starts and stops the Git state of the tabs as their workspaces come and go. */
 function follow(tabs: readonly WorkspaceTab[]) {
   const roots = new Map<string, string>();
-  for (const tab of tabs) if (tab.workspace) roots.set(tab.id, tab.workspace.root);
+  // Integration off (setting): every tab stopped, none started.
+  if (useSettings.getState().gitEnabled)
+    for (const tab of tabs) if (tab.workspace) roots.set(tab.id, tab.workspace.root);
   for (const tabId of Object.keys(useGit.getState().tabs)) if (!roots.has(tabId)) stop(tabId);
   for (const [tabId, root] of roots)
     if (useGit.getState().tabs[tabId]?.root !== root) void start(tabId, root);
@@ -213,6 +269,9 @@ export function startGit() {
     // tabs even when no component shows it.
     useWorkspace.subscribe((state, previous) => {
       if (state.tabs !== previous.tabs) follow(state.tabs);
+    });
+    useSettings.subscribe((state, previous) => {
+      if (state.gitEnabled !== previous.gitEnabled) follow(useWorkspace.getState().tabs);
     });
   });
 }

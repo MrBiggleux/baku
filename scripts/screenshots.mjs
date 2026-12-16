@@ -3519,6 +3519,93 @@ scenarios.notes = async () => {
   await start.close();
 };
 
+// Tab groups: grouped by project (Api, Domain, shop-web), a group made by hand ("Revue") with
+// its bubble open (name, colour); in the light theme, by extension with a collapsed group.
+scenarios['tab-groups'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(300);
+    const files =
+      scheme === 'dark'
+        ? ['OrdersController.cs', 'Order.cs', 'orders.component.ts', 'Program.cs', 'OrderLine.cs']
+        : ['OrdersController.cs', 'Order.cs', 'orders.component.ts', 'Program.cs', 'README.md'];
+    for (const name of files) await goToFile(page, name);
+    const mode = scheme === 'dark' ? 'Par projet' : 'Par extension';
+    await runCommand(page, 'grouper les onglets', mode);
+    await page.waitForTimeout(500);
+    const tab = (name) =>
+      page.locator('.editor-tab', { has: page.locator('.editor-tab-name', { hasText: name }) });
+    if (scheme === 'dark') {
+      await tab('OrderLine.cs').first().click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Groupe d’onglets', exact: true }).hover();
+      await page.getByRole('menuitem', { name: 'Nouveau groupe', exact: true }).click();
+      await page.locator('.tab-group-editor input').waitFor();
+      await page.keyboard.type('Revue', { delay: 30 });
+      await page.locator('.tab-group-color').nth(4).click();
+      await page.locator('.tab-group-editor input').focus();
+      await page.waitForTimeout(500);
+    } else {
+      await page.locator('.tab-group-chip', { hasText: '.cs' }).first().click();
+      await page.waitForTimeout(500);
+    }
+    await shot(page, `tab-groups-${scheme}`);
+    await page.close();
+  }
+};
+
+// Git around the editor: the branch picker of the status bar, the history of a file and the
+// comparison of a commit with its parent (read-only revisions).
+scenarios['git-history'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await gitSession(scheme);
+    if (scheme === 'dark') {
+      await page.locator('.statusbar .git-status').click();
+      await page.locator('.git-branch-list [role="option"]').first().waitFor();
+      await page.keyboard.type('re', { delay: 40 });
+      await page.waitForTimeout(500);
+      await shot(page, 'git-branches');
+      await page.keyboard.press('Escape');
+    }
+    await openOrders(page);
+    await runCommand(page, 'historique git', 'Historique Git du fichier');
+    await page.locator('.git-history-list [role="option"]').first().waitFor();
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(500);
+    if (scheme === 'dark') {
+      await shot(page, 'git-history-dark');
+      await page.keyboard.press('Enter');
+      await page.locator('.compare-side-label').first().waitFor();
+      await page.waitForTimeout(1200);
+      await shot(page, 'git-history-compare');
+    } else await shot(page, 'git-history-light');
+    await page.close();
+  }
+};
+
+// Workspace names: a main tab named in Baku (an alias), the solution's menu with "Rename
+// solution…" and "Edit … as text"; in the light theme, the tab's name edited in place.
+scenarios['workspace-rename'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.locator('.ws-tab.active .ws-tab-name', { hasText: 'Contoso.Shop' }).waitFor();
+    await page.locator('.ws-tab.active').dblclick();
+    await page.locator('.ws-tab-input').waitFor();
+    await page.keyboard.type('Boutique', { delay: 40 });
+    if (scheme === 'dark') {
+      await page.keyboard.press('Enter');
+      await page
+        .getByRole('treeitem', { name: 'Contoso.Shop', exact: true })
+        .click({ button: 'right' });
+      await page.getByRole('menuitem', { name: 'Renommer la solution…' }).hover();
+    }
+    await page.waitForTimeout(500);
+    await shot(page, `workspace-rename-${scheme}`);
+    await page.close();
+  }
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

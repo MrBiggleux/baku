@@ -339,6 +339,7 @@ export const dotnet: Messages['dotnet'] = {
       remove: 'Remove from the solution',
       removeItem: 'Remove from the solution folder',
       migrate: 'Convert to .slnx…',
+      rename: 'Rename solution…',
     },
     remove: 'Remove',
     removeProjectTitle: 'Remove “{name}” from the solution?',
@@ -353,6 +354,7 @@ export const dotnet: Messages['dotnet'] = {
       '{name}.slnx is written next to {name}.sln (which stays) with the same projects, folders and configurations, then opened in this tab.',
     migrate: 'Convert',
     migrated: '{name} created',
+    renamed: 'Solution renamed: {name}',
     created: 'Project {name} created',
     frontend: {
       channel: 'Creating {name} (Vite)',
@@ -363,6 +365,7 @@ export const dotnet: Messages['dotnet'] = {
       move: 'Could not move the item',
       newProject: 'Could not create the project {name}',
       migrate: 'Could not convert the solution',
+      rename: 'Could not rename the solution',
       add: 'Could not add to the solution',
       folder: 'Could not change the solution folder',
       templates: 'Could not list the templates of dotnet new',

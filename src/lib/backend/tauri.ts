@@ -105,7 +105,15 @@ import type {
   Workspace,
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
-import type { FileBlame, GitEvent, GitInfo, GitStatus, LineChange } from '../git/types';
+import type {
+  BranchInfo,
+  FileBlame,
+  FileHistory,
+  GitEvent,
+  GitInfo,
+  GitStatus,
+  LineChange,
+} from '../git/types';
 import type { FrameworksFacts, RetargetResult } from '../retarget/types';
 import type { PluginBackend, PluginEvent } from '../../plugins/types';
 import type { AiStreamChunk, DeviceCode } from '@bestiaire/ai';
@@ -585,6 +593,12 @@ export const tauriBackend: Backend = {
     lineChanges: (root, path, content) =>
       invoke<LineChange[]>('git_line_changes', { root, path, content }),
     blame: (root, path, content) => invoke<FileBlame>('git_blame', { root, path, content }),
+    branches: (root) => invoke<BranchInfo[]>('git_branches', { root }),
+    checkout: (root, name) => invoke<void>('git_checkout', { root, name }),
+    fileHistory: (root, path, limit) =>
+      invoke<FileHistory>('git_file_history', { root, path, limit }),
+    fileAt: (root, revision, path) =>
+      invoke<string | null>('git_file_at', { root, revision, path }),
     watch: (key, root) => invoke<void>('git_watch_start', { key, root }),
     unwatch: (key) => invoke<void>('git_watch_stop', { key }),
     onEvent: (listener) => {

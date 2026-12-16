@@ -26,6 +26,7 @@ import {
   compareViewKey,
   compareViews,
   openSidesBySide,
+  sideLabel,
   swapCompare,
 } from './compareActions';
 import '../../styles/compare.css';
@@ -128,8 +129,8 @@ export function CompareDocument({
     const tip = clipboard
       ? t('compare.clipboard')
       : info?.live
-        ? t('compare.live', { name: sides[which] })
-        : t('compare.readOnly', { name: sides[which] });
+        ? t('compare.live', { name: sideLabel(sides[which]) })
+        : t('compare.readOnly', { name: sideLabel(sides[which]) });
     return (
       <span className={`compare-side ${which}`} data-tip={`${t(`compare.${which}`)} · ${tip}`}>
         <span className="compare-side-label faint">{t(`compare.${which}`)}</span>

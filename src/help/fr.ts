@@ -100,7 +100,7 @@ export const fr: HelpContent = {
       title: 'Onglets des espaces de travail',
       summary: 'Un onglet par espace de travail, en haut de la fenêtre, rouverts au démarrage.',
       keywords:
-        'onglet onglets nouvel fermer suivant précédent réordonner glisser clic du milieu restaurer démarrage solution',
+        'onglet onglets nouvel fermer suivant précédent réordonner glisser clic du milieu restaurer démarrage solution renommer nom alias',
       blocks: [
         {
           type: 'p',
@@ -112,7 +112,7 @@ export const fr: HelpContent = {
           items: [
             '**Nouvel onglet** : le bouton **+** à droite des onglets, ou {key:newWorkspaceTab}. Il affiche la [page d’accueil](#start) ; l’espace que vous y ouvrez prend sa place.',
             '**Fermer** : la croix de l’onglet, un **clic du milieu**, ou {key:closeWorkspaceTab} pour l’onglet actif. Fermer le dernier onglet laisse la page d’accueil.',
-            '**Clic droit** sur un onglet : nouvel onglet, fermer cet onglet, fermer les autres.',
+            '**Clic droit** sur un onglet : nouvel onglet, renommer, fermer cet onglet, fermer les autres.',
             '**Onglet suivant** : {key:nextWorkspaceTab} ; **précédent** : {key:previousWorkspaceTab}.',
           ],
         },
@@ -120,6 +120,15 @@ export const fr: HelpContent = {
         {
           type: 'p',
           text: '**Glissez** un onglet vers la gauche ou la droite : un repère montre où il sera déposé.',
+        },
+        { type: 'h', text: 'Renommer' },
+        {
+          type: 'list',
+          items: [
+            '**Double-clic** sur un onglet, **F2** quand il a le focus, **Renommer l’espace de travail…** de son menu ou de la palette : le nom se modifie sur place, **Entrée** valide, **Échap** annule. Ce nom n’existe que dans Baku (onglet, page d’accueil, barre d’état) : rien ne change sur le disque, et l’infobulle de l’onglet rappelle le nom d’origine.',
+            '**Rétablir le nom** (menu de l’onglet), ou un nom vide, rend son propre nom à l’espace de travail.',
+            'Pour renommer le fichier `.sln` ou `.slnx` lui-même : **Renommer la solution…** ({key:renameFile}) sur la solution, dans l’[explorateur](#explorer).',
+          ],
         },
         { type: 'h', text: 'Au clavier' },
         {
@@ -221,6 +230,8 @@ export const fr: HelpContent = {
             '**Nouveau fichier…** : un nom et un modèle : classe, interface, record, énumération ou structure C# (espace de noms du projet et du dossier, à portée de fichier dès C# 10), vue Razor, fichier TypeScript, composant Angular autonome (son dossier avec `.ts`, `.html` et la feuille de style d’angular.json : CSS, SCSS, Sass ou Less, [Sass et Less](#styles)), JSON, Markdown ou fichier vide. Il s’ouvre dans l’éditeur.',
             '**Nouveau dossier**, puis tapez son nom.',
             '**Renommer** ({key:renameFile}) sur place : **Entrée** valide, **Échap** annule ; un nom refusé par un système ou déjà pris est signalé. Renommer un fichier C# ne renomme pas encore sa classe.',
+            'Sur la solution, **Renommer la solution…** ({key:renameFile}) renomme le `.sln` ou le `.slnx` (son extension reste) et le rouvre dans le même onglet ; les fichiers imbriqués sous lui suivent si vous l’acceptez.',
+            '**Éditer en texte**, sur la solution ou un projet, ouvre son `.sln`, `.slnx` ou `.csproj` dans l’éditeur : l’enregistrer relit la solution et réévalue le projet.',
             '**Supprimer** ({key:deleteFile}) met à la corbeille du système, après confirmation. Si elle n’est pas disponible, Baku propose une suppression définitive, avec un second avertissement.',
             '**Couper** ({key:cutFile}), **Copier** ({key:copyFile}), **Coller** ({key:pasteFile}) dans un dossier : un nom déjà pris devient `Order (2).cs`.',
             '**Ouvrir dans le terminal**, **Rechercher dans le dossier** (la [recherche](#search) limitée à ce dossier), **Afficher** dans l’Explorateur, le Finder ou le gestionnaire de fichiers, **Copier le chemin** et **Copier le chemin relatif**.',
@@ -483,7 +494,7 @@ export const fr: HelpContent = {
           items: [
             '**Enregistrer** : {key:save} ; un point sur l’onglet signale un fichier modifié.',
             '**Fermer** l’onglet : {key:closeTab}, la croix ou un clic du milieu ; Baku demande confirmation pour un fichier modifié.',
-            '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer, copier le chemin.',
+            '**Clic droit** sur un onglet : fermer, fermer les autres, tout fermer ; **Copier** donne le nom du fichier, le chemin de son dossier, son chemin complet ou son chemin relatif (aussi dans la palette, {key:commandPalette}, pour le fichier actif).',
             'Coloration : C#, Razor, TypeScript, JavaScript, HTML, modèles Angular, CSS, SCSS, Sass, Less, JSON, XML (projets), YAML, Markdown, SQL, PL/SQL, PowerShell, shell, Dockerfile, fichiers .http et .env ; le langage d’un fichier se change depuis la barre d’état ([groupes d’éditeurs](#groups)).',
             'Un fichier très volumineux s’ouvre en lecture seule, sans coloration, pour rester fluide.',
           ],

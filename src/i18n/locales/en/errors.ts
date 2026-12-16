@@ -33,6 +33,8 @@ export const errors: Messages['errors'] = {
   'already-exists': '“{subject}” already exists.',
   'invalid-name': 'Name refused by the system: “{subject}”.',
   'into-itself': 'A folder cannot go into itself: {subject}.',
+  'git-local-changes':
+    'Local changes would be overwritten by checking out {subject}: commit or stash them in Gitsune.',
   'changed-on-disk': 'The file changed since the preview: {subject}.',
   'trash-failed': 'System trash unavailable ({subject}).',
   'dotnet-sdk-missing': '.NET SDK not found ({subject}).',
@@ -121,6 +123,7 @@ export const errors: Messages['errors'] = {
     'already-exists': 'A file or folder of that name already exists.',
     'invalid-name': 'Name refused by the system.',
     'into-itself': 'A folder cannot go into itself.',
+    'git-local-changes': 'Local changes would be overwritten.',
     'changed-on-disk': 'The file changed since the preview.',
     'trash-failed': 'System trash unavailable.',
     'dotnet-sdk-missing':

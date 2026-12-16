@@ -15,6 +15,10 @@ export const shell = {
     closeOthers: 'Fermer les autres onglets',
     next: 'Onglet suivant',
     previous: 'Onglet précédent',
+    rename: 'Renommer l’espace de travail…',
+    renameLabel: 'Nom de l’espace de travail dans Baku',
+    resetName: 'Rétablir le nom « {name} »',
+    aliasTip: '{path}\nNommé dans Baku (nom d’origine : {name})',
   },
   start: {
     open: 'Ouvrir',

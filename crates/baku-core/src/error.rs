@@ -35,6 +35,9 @@ pub enum ErrorCode {
     /// The file changed since an operation on it was prepared (the preview of a replace in
     /// files, issue #71); `subject` is its path.
     ChangedOnDisk,
+    /// A checkout would overwrite local changes (nothing done); `subject` is the branch,
+    /// `detail` the files in the way, one per line.
+    GitLocalChanges,
     /// Any other input / output failure.
     Io,
     /// Unexpected failure; `detail` says more.

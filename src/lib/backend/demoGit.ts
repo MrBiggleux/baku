@@ -9,7 +9,9 @@ import type { GitBackend } from '../git/backend';
 import type {
   BlameCommit,
   BlameHunk,
+  BranchInfo,
   FileBlame,
+  FileCommit,
   FileState,
   GitInfo,
   GitStatusEntry,
@@ -195,12 +197,73 @@ async function demoBlame(path: string, content: string): Promise<FileBlame> {
   const used = new Set(hunks.map((h) => h.commit));
   return {
     hunks,
-    commits: COMMITS.map((c, i) => ({ ...c, time: now() - AGES[i] * DAY })).filter((c) =>
-      used.has(c.id),
-    ),
+    commits: datedCommits().filter((c) => used.has(c.id)),
     unavailable: false,
   };
 }
+
+/** Commits of the demo with their time. */
+const datedCommits = () => COMMITS.map((c, i) => ({ ...c, time: now() - AGES[i] * DAY }));
+
+/**
+ * Text of a file at a commit of the demo: HEAD's, older ones losing a few lines per commit (a
+ * plausible history for the comparisons), `null` before the commit that added it.
+ */
+async function textAt(revision: string, path: string): Promise<string | null> {
+  const head = await headText(path);
+  if (head === undefined) return null;
+  const id = revision.replace(/\^$/, '');
+  const found = id === 'HEAD' ? 0 : COMMITS.findIndex((c) => c.id === id);
+  if (found < 0) throw { code: 'not-found', subject: revision };
+  const age = found + (revision.endsWith('^') ? 1 : 0);
+  if (age >= COMMITS.length) return null;
+  if (age === 0) return head;
+  const lines = head.split('\n');
+  return lines.filter((_, i) => i < 12 || (i * 7 + age * 13) % 17 > age * 2).join('\n');
+}
+
+/** Branches of the demo repository; the checked-out one changes with `checkout`. */
+let currentBranch = 'feature/SHOP-142-order-paging';
+const BRANCHES: Omit<BranchInfo, 'current'>[] = [
+  {
+    name: 'feature/SHOP-142-order-paging',
+    remote: false,
+    upstream: 'origin/feature/SHOP-142-order-paging',
+    time: 0,
+    summary: COMMITS[0].summary,
+  },
+  { name: 'main', remote: false, upstream: 'origin/main', time: 3, summary: 'Merge SHOP-131' },
+  {
+    name: 'release/2.4',
+    remote: false,
+    upstream: 'origin/release/2.4',
+    time: 12,
+    summary: 'Release 2.4.1',
+  },
+  {
+    name: 'feature/SHOP-150-gift-wrap',
+    remote: false,
+    upstream: null,
+    time: 20,
+    summary: 'SHOP-150 Gift wrap option on the cart',
+  },
+  { name: 'origin/main', remote: true, upstream: null, time: 1, summary: 'SHOP-149 Faster search' },
+  {
+    name: 'origin/feature/SHOP-142-order-paging',
+    remote: true,
+    upstream: null,
+    time: 2,
+    summary: COMMITS[1].summary,
+  },
+  {
+    name: 'origin/feature/SHOP-151-express-delivery',
+    remote: true,
+    upstream: null,
+    time: 5,
+    summary: 'SHOP-151 Express delivery fee',
+  },
+  { name: 'origin/release/2.4', remote: true, upstream: null, time: 12, summary: 'Release 2.4.1' },
+];
 
 /** Links "opened" in the demo (tests, screenshots). */
 export const openedGitsuneLinks: string[] = [];
@@ -211,9 +274,9 @@ export const demoGit: GitBackend = {
     const info: GitInfo = {
       repoRoot: SHOP,
       prefix: '',
-      branch: 'feature/SHOP-142-order-paging',
+      branch: currentBranch,
       head: HEAD,
-      upstream: 'origin/feature/SHOP-142-order-paging',
+      upstream: BRANCHES.find((b) => b.name === currentBranch)?.upstream ?? null,
       ahead: 2,
       behind: 1,
       operation: null,
@@ -243,6 +306,43 @@ export const demoGit: GitBackend = {
   async blame(root, path, content) {
     if (root !== SHOP) return { hunks: [], commits: [], unavailable: true };
     return demoBlame(path, content);
+  },
+  async branches(root) {
+    if (root !== SHOP) return [];
+    return BRANCHES.map((b) => ({
+      ...b,
+      current: b.name === currentBranch,
+      time: now() - b.time * DAY - 3600,
+    }));
+  },
+  async checkout(root, name) {
+    if (root !== SHOP) throw { code: 'not-found', subject: root };
+    const local = name.replace(/^origin\//, '');
+    // `main` changes OrdersController.cs, modified here: refused, as by libgit2.
+    if (local === 'main' && (await stateOf(ORDERS)) === 'modified')
+      throw { code: 'git-local-changes', subject: local, detail: ORDERS };
+    if (!BRANCHES.some((b) => b.name === local))
+      BRANCHES.push({ name: local, remote: false, upstream: name, time: 0, summary: '' });
+    currentBranch = local;
+  },
+  async fileHistory(root, path, limit) {
+    if (root !== SHOP || (await headText(path)) === undefined)
+      return { commits: [], truncated: false };
+    const dated = datedCommits();
+    // Every demo commit changed the branch's files; the others, the first and an older one.
+    const picked = HEAD_EDITS[path] ? dated : [dated[1], dated[3]];
+    const commits: FileCommit[] = picked.map((commit, i) => ({
+      commit,
+      path,
+      oldPath: null,
+      change: i === picked.length - 1 ? 'added' : 'modified',
+      parent: picked[i + 1]?.id ?? null,
+    }));
+    return { commits: commits.slice(0, limit), truncated: commits.length > limit };
+  },
+  async fileAt(root, revision, path) {
+    if (root !== SHOP) return null;
+    return textAt(revision, path);
   },
   watch: async () => {},
   unwatch: async () => {},

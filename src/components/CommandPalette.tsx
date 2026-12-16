@@ -113,6 +113,9 @@ function Palette({ initial, onClose }: { initial: string; onClose: () => void })
   useEffect(() => {
     const previous = before.current;
     return () => {
+      // A command that opened a window keeps the focus there (the palette leaves after its
+      // exit animation, once the window took the focus).
+      if (document.activeElement?.closest('.modal')) return;
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
