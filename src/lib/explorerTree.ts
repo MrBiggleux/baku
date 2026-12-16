@@ -99,8 +99,11 @@ const isAddress = (path: string) => path.includes('://');
 
 export const dirOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
-/** Last segment of a path. */
-export const baseName = (path: string) => path.split('/').pop() ?? path;
+/**
+ * Last segment of a path, `/` or `\` separated: an absolute path from the engine keeps the
+ * separators of its system (`C:\src\Shop.sln` on Windows).
+ */
+export const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 /** `dir` + relative `path`, `.` and `..` resolved (`src/A` + `../B/B.csproj` → `src/B/B.csproj`). */
 export function joinPath(dir: string, path: string): string {
