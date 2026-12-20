@@ -2274,6 +2274,37 @@ arduino-cli's pluggable monitor, so every setting and the DTR / RTS lines are re
 - **Tests**: `serial::*` and `usb::*` (Rust), `lib/serial/lines.test.ts`, `store/boards.test.ts`
   (`sketchBaud`).
 
+### Code assistance in sketches (issue #85, E-M3)
+
+Decision E6 of ADR 0019, amended by the spike ([spikes/arduino-language-server.md](spikes/arduino-language-server.md)).
+
+- **Tools** (`tools.json`): arduino-language-server 0.7.7 (AGPL-3.0, driven as a process only)
+  and Arduino's clangd 14.0.0 build (`tar.bz2`: `tools.rs` reads it with `bzip2`, pure Rust),
+  both downloaded when the first sketch source opens.
+- **Core** (`lsp/arduino.rs`): the server's command line (`-cli`, `-cli-config`, `-clangd`,
+  `-fqbn`) and its `Limits`: the LSP manager sends only the methods it implements (others are
+  answered `null`) and leaves out of `initialize` the client capabilities that would make
+  clangd send it requests it does not implement (`ServerConfig::limits`, `lsp/server.rs`).
+  `Cli::language_server_config` gives it a configuration file: Baku's private one, or the
+  user's effective configuration (`config dump`) written to `<app data>/arduino`.
+- **Tauri** (`arduino_starter`, `src-tauri/src/lsp.rs`): arduino-cli installed, the board of
+  the sketch (`default_fqbn` of its `sketch.yaml`, else `arduino-board-missing`), its core
+  installed (else `arduino-core-missing`), then the downloads.
+- **UI** (`editor/arduino.ts`, `editor/lsp.ts`): `.ino` files and the C / C++ sources of a
+  sketch folder (its own files and its `src` tree) go to the server `arduino@<sketch folder>`
+  (`sketchServerKey`, paths relative to the folder: `fromServerKeyPath`). Every source of the
+  sketch is opened in it from the disk ("shadow" documents, again after a restart), and a
+  source closed in the editor goes back to its disk text: a location in a file it has not
+  opened ends the server. The boards store restarts the sketch's server when its board changes
+  and every Arduino server after a core is installed. Formatting is clangd's with the server's
+  Arduino style (or the sketch's `.clang-format`).
+- **Demo** (`demoArduino.ts`): completion of `Serial.`, `lcd.`, `sensors.` and of the Arduino
+  API, hover, signatures, symbols, definitions in the sketch, a misspelt member and an unused
+  variable, formatting.
+- **Tests**: `lsp::arduino::*`, `tools::*` (`tar.bz2`), the real server in
+  `crates/baku-core/tests/arduino_language_server.rs` (ignored by default),
+  `editor/arduino.test.ts`, `lib/locations.test.ts`, `demoArduino.test.ts`.
+
 ## Design pattern templates (issue #55)
 
 Format, sources and tests: [templates.md](templates.md).

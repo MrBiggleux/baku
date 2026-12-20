@@ -235,6 +235,7 @@ pub fn config(
         // Before the first completion of a document: see the quirks above.
         completion_warm_up: Some("textDocument/diagnostic".into()),
         requests: None,
+        limits: None,
     }
 }
 

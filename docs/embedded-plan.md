@@ -267,16 +267,19 @@ documentation, signature help, document symbols (Outline), rename and formatting
 
 #### How to build it
 
-- `tools.json`: **arduino-language-server** 0.7.7 and **clangd** 23.1.0 for the three
-  platforms, downloaded on first use. One server per sketch and board (key `arduino@<sketch>`),
+- `tools.json`: **arduino-language-server** 0.7.7 and **clangd** for the four platforms,
+  downloaded on first use. The E-M3 spike ([spikes/arduino-language-server.md](spikes/arduino-language-server.md))
+  replaced clangd 23.1.0 by Arduino's clangd 14.0.0 build, as Arduino IDE 2 ships it: the
+  server panics on the symbol tags of clangd 21 and later. One server per sketch and board (key `arduino@<sketch>`),
   started with `-clangd`, `-cli`, `-cli-config` and `-fqbn`, restarted when the board changes;
   the sketch's core must be installed first (E-M1's notification).
 - The LSP manager's `Transport::Stdio` as the other servers; the server's own `.ino` mapping
   means Baku's editor sees ordinary LSP positions. Diagnostics of the preprocessed `.ino.cpp`
   are already mapped by the server.
-- Formatting with `clang-format` (bundled with clangd's release archive, same licence) and the
-  Arduino style file; `compile_commands.json` is written by `compile
---only-compilation-database` for the clangd-only fallback below.
+- Formatting through clangd, with the server's built-in Arduino style unless the sketch has its
+  own `.clang-format` (no separate clang-format: the spike found none in clangd's release).
+  `compile_commands.json` is written by `compile --only-compilation-database` for the
+  clangd-only fallback below (not built in E-M3: see the spike).
 - Library manager panel (`lib search`, `lib install`, `lib upgrade`, `lib examples`), examples
   opened as new sketches, "Include library" inserting `#include` lines.
 
@@ -290,10 +293,10 @@ proportion; clangd alone stays the fallback for `.cpp` / `.h` when the server is
 
 #### Third-party components
 
-| Component               | Version (date)                              | Licence                        | Mode                                         | Status                                                                                                                                                                                                                      |
-| ----------------------- | ------------------------------------------- | ------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| arduino-language-server | 0.7.7 (2025-03-19)                          | AGPL-3.0                       | Downloaded on first use, driven as a process | ⚠️ copyleft: process only, never linked, no code read or copied. **Spike**: it embeds arduino-cli 1.0.3 bindings and starts its own daemon from the `-cli` path; compatibility with arduino-cli 1.5.1 to verify before E-M3 |
-| clangd (+ clang-format) | 23.1.0 (2026-09-02, clangd/clangd releases) | Apache-2.0 WITH LLVM-exception | Downloaded on first use                      | ✅                                                                                                                                                                                                                          |
+| Component               | Version (date)                      | Licence                        | Mode                                         | Status                                                                                                                                                                                 |
+| ----------------------- | ----------------------------------- | ------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| arduino-language-server | 0.7.7 (2025-03-19)                  | AGPL-3.0                       | Downloaded on first use, driven as a process | ⚠️ copyleft: process only, never linked, no code read or copied. **Spike** done: works with arduino-cli 1.5.1 ([spikes/arduino-language-server.md](spikes/arduino-language-server.md)) |
+| clangd (Arduino build)  | 14.0.0 (downloads.arduino.cc/tools) | Apache-2.0 WITH LLVM-exception | Downloaded on first use                      | ✅ replaces clangd 23.1.0 after the spike (symbol tags make the server panic)                                                                                                          |
 
 #### Size and dependencies
 
@@ -402,13 +405,13 @@ flashing, RTT, help and screenshots). No kit change.
 
 ## 10. Risks
 
-| Risk                                                                                              | Mitigation                                                                                                                       |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| arduino-language-server 0.7.7 (arduino-cli 1.0.3 bindings) does not work with arduino-cli 1.5.1   | Spike before E-M3; pin the arduino-cli version the server supports if needed, or a second pinned arduino-cli for the server only |
-| Serial port permissions and drivers vary per machine                                              | Precise messages with the fix (group, udev rule, vendor driver); a "Diagnose port" action that lists what Baku sees              |
-| A board changes port during the upload                                                            | `updated_upload_port`, serial number matching, reconnect notification                                                            |
-| Compiler diagnostics point into the preprocessed `.ino.cpp`                                       | Path and line mapping in the gcc profile, checked by tests with real arduino-cli output                                          |
-| probe-rs chip names differ from the cores' OpenOCD targets                                        | A mapping table per core, tested with real boards; the terminal fallback for the rest                                            |
-| `tar.xz` archives (probe-rs) not read by `tools.rs`                                               | Add an `xz` reader (the `xz2` or `liblzma` crate, MIT), or repackage is not an option (no redistribution): the reader it is      |
-| Serial output at 2 Mbps floods the UI                                                             | Batching as the terminal, a bounded buffer, the plotter sampling at the frame rate                                               |
-| Installer and first-use downloads grow (clangd is about 20 MB, arduino-cli 20 MB, probe-rs 15 MB) | All downloaded on first use of the feature, none in the installer                                                                |
+| Risk                                                                                              | Mitigation                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| arduino-language-server 0.7.7 (arduino-cli 1.0.3 bindings) does not work with arduino-cli 1.5.1   | Spike done (2026-12-20): it works with arduino-cli 1.5.1; clangd pinned to Arduino's 14.0.0 build, every sketch source opened, unimplemented methods filtered ([spike](spikes/arduino-language-server.md)) |
+| Serial port permissions and drivers vary per machine                                              | Precise messages with the fix (group, udev rule, vendor driver); a "Diagnose port" action that lists what Baku sees                                                                                        |
+| A board changes port during the upload                                                            | `updated_upload_port`, serial number matching, reconnect notification                                                                                                                                      |
+| Compiler diagnostics point into the preprocessed `.ino.cpp`                                       | Path and line mapping in the gcc profile, checked by tests with real arduino-cli output                                                                                                                    |
+| probe-rs chip names differ from the cores' OpenOCD targets                                        | A mapping table per core, tested with real boards; the terminal fallback for the rest                                                                                                                      |
+| `tar.xz` archives (probe-rs) not read by `tools.rs`                                               | Add an `xz` reader (the `xz2` or `liblzma` crate, MIT), or repackage is not an option (no redistribution): the reader it is                                                                                |
+| Serial output at 2 Mbps floods the UI                                                             | Batching as the terminal, a bounded buffer, the plotter sampling at the frame rate                                                                                                                         |
+| Installer and first-use downloads grow (clangd is about 20 MB, arduino-cli 20 MB, probe-rs 15 MB) | All downloaded on first use of the feature, none in the installer                                                                                                                                          |

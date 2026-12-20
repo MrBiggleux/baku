@@ -146,6 +146,27 @@ impl Cli {
             .to_owned())
     }
 
+    /// The configuration file for arduino-language-server, which needs one: Baku's own when
+    /// it keeps a private data folder, else the user's effective configuration (`config dump`)
+    /// written to `dir` (rewritten only when it changes).
+    pub fn language_server_config(&self, dir: &Path) -> Result<PathBuf, Error> {
+        if let Some(config) = &self.config_file {
+            return Ok(config.clone());
+        }
+        let dump = self.run_json(&["config", "dump"])?;
+        let text = crate::lsp::arduino::config_file_text(&dump).ok_or_else(|| {
+            Error::new(ErrorCode::ArduinoCliFailed)
+                .subject("config dump")
+                .detail("no configuration")
+        })?;
+        std::fs::create_dir_all(dir)?;
+        let path = crate::lsp::arduino::generated_config(dir);
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(&text) {
+            std::fs::write(&path, text)?;
+        }
+        Ok(path)
+    }
+
     /// `core update-index`: the package indexes downloaded (needed before `board listall`
     /// knows anything, and for `core install`).
     pub fn update_index(&self) -> Result<(), Error> {

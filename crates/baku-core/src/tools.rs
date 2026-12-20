@@ -167,6 +167,8 @@ pub enum ArchiveKind {
     /// A NuGet package (a zip with packaging metadata).
     Nupkg,
     TarGz,
+    /// Arduino's clangd builds (`downloads.arduino.cc/tools`).
+    TarBz2,
 }
 
 impl ArchiveKind {
@@ -175,6 +177,7 @@ impl ArchiveKind {
             ArchiveKind::Zip => "zip",
             ArchiveKind::Nupkg => "nupkg",
             ArchiveKind::TarGz => "tar.gz",
+            ArchiveKind::TarBz2 => "tar.bz2",
         }
     }
 }
@@ -722,9 +725,14 @@ pub(crate) fn unpack(
                 }
             }
         }
-        ArchiveKind::TarGz => {
-            let gz = flate2::read::GzDecoder::new(BufReader::new(File::open(archive)?));
-            let mut tar = tar::Archive::new(gz);
+        ArchiveKind::TarGz | ArchiveKind::TarBz2 => {
+            let file = BufReader::new(File::open(archive)?);
+            let stream: Box<dyn Read> = if kind == ArchiveKind::TarGz {
+                Box::new(flate2::read::GzDecoder::new(file))
+            } else {
+                Box::new(bzip2::read::BzDecoder::new(file))
+            };
+            let mut tar = tar::Archive::new(stream);
             for entry in tar.entries().map_err(|e| invalid(&e))? {
                 if cancel.load(Ordering::Relaxed) {
                     return Err(cancelled());
@@ -931,6 +939,32 @@ mod tests {
         let store = ToolStore::new(temp.path());
         let entry = install(&store, &spec, &tar_data).unwrap();
         assert_eq!(fs::read(entry).unwrap(), b"dll");
+    }
+
+    #[test]
+    fn unpacks_tar_bz2() {
+        let mut tar_data = Vec::new();
+        {
+            let bz = bzip2::write::BzEncoder::new(&mut tar_data, bzip2::Compression::fast());
+            let mut builder = tar::Builder::new(bz);
+            let mut header = tar::Header::new_gnu();
+            header.set_size(6);
+            header.set_mode(0o755);
+            header.set_cksum();
+            builder
+                .append_data(
+                    &mut header,
+                    "clang_Linux_64bit/bin/Demo.dll",
+                    &b"clangd"[..],
+                )
+                .unwrap();
+            builder.into_inner().unwrap().finish().unwrap();
+        }
+        let spec = spec(&tar_data, ArchiveKind::TarBz2, "clang_Linux_64bit");
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let entry = install(&store, &spec, &tar_data).unwrap();
+        assert_eq!(fs::read(entry).unwrap(), b"clangd");
     }
 
     fn npm_tarball(files: &[(&str, &[u8])]) -> Vec<u8> {

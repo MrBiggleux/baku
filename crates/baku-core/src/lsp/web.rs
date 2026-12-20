@@ -162,6 +162,7 @@ fn base(language: &str, name: &str, node: &Path, entry: &Path, root: &Path) -> S
         ready_notification: None,
         completion_warm_up: None,
         requests: None,
+        limits: None,
     }
 }
 

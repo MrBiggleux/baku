@@ -18,6 +18,8 @@ import {
   serverLanguage,
   serverPath,
   setKnownFolders,
+  sketchOfServerKey,
+  sketchServerKey,
   workspaceRoots,
 } from './locations';
 import type { AttachedFolder } from './types';
@@ -58,6 +60,22 @@ describe('locations of attached folders', () => {
     // The server of the main root: unchanged as before.
     expect(fromServerKeyPath('typescript', 'src/a.ts')).toBe('src/a.ts');
     expect(fromServerKeyPath('typescript', '/work/shop-ui/a.ts')).toBe('@ui/a.ts');
+  });
+
+  it('maps the paths of the server of an Arduino sketch to its folder', () => {
+    setKnownFolders([UI, DOCS]);
+    expect(sketchServerKey('Blink')).toBe('arduino@Blink');
+    expect(sketchServerKey('')).toBe('arduino@.');
+    expect(serverLanguage(sketchServerKey('@ui/Blink'))).toBe('arduino');
+    expect(sketchOfServerKey('arduino@.')).toBe('');
+    expect(sketchOfServerKey('typescript@ui')).toBeNull();
+    expect(fromServerKeyPath('arduino@Blink', 'src/a.h')).toBe('Blink/src/a.h');
+    expect(fromServerKeyPath('arduino@.', 'Blink.ino')).toBe('Blink.ino');
+    expect(fromServerKeyPath('arduino@@ui/Blink', 'Blink.ino')).toBe('@ui/Blink/Blink.ino');
+    // The core's headers: absolute, outside every root.
+    expect(fromServerKeyPath('arduino@Blink', '/a15/cores/arduino/Arduino.h')).toBe(
+      '/a15/cores/arduino/Arduino.h',
+    );
   });
 
   it('writes and reads the `@<id>/` prefix', () => {

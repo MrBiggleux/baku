@@ -57,6 +57,10 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI is not installed yet: install it from the title bar.',
   'arduino-cli-failed': 'The Arduino CLI command “{subject}” failed.',
+  'arduino-board-missing':
+    'No board is chosen for the sketch {subject}: choose one in the title bar for code assistance.',
+  'arduino-core-missing':
+    'The core {subject} is not installed: install it (Boards manager) for code assistance.',
   'serial-busy': 'The port {subject} is already open (Arduino IDE, a terminal or another monitor).',
   'serial-failed': 'The serial port {subject} failed.',
   // Rust and C/C++ (ADR 0021).
@@ -146,6 +150,8 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI is not installed yet.',
     'arduino-cli-failed': 'An Arduino CLI command failed.',
+    'arduino-board-missing': 'No board is chosen for this sketch.',
+    'arduino-core-missing': 'The board’s core is not installed.',
     'serial-busy': 'The serial port is already open in another program.',
     'serial-failed': 'The serial port failed.',
     'diagnostics-failed': 'Profiling failed.',

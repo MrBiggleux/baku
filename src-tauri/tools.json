@@ -388,6 +388,80 @@
           "entry": "arduino-cli.exe"
         }
       }
+    },
+    {
+      "name": "arduino-language-server",
+      "displayName": "Arduino Language Server",
+      "version": "0.7.7",
+      "license": "AGPL-3.0-only",
+      "source": "downloads.arduino.cc: arduino-language-server (github.com/arduino/arduino-language-server)",
+      "entry": "arduino-language-server",
+      "platforms": {
+        "linux-x64": {
+          "url": "https://downloads.arduino.cc/arduino-language-server/arduino-language-server_0.7.7_Linux_64bit.tar.gz",
+          "sha256": "a9586965f951ffe8d2c366fb0206a1fa672bec5f3b38f2a3883fcf3abada6a2e",
+          "size": 10518840,
+          "archive": "tar-gz"
+        },
+        "linux-arm64": {
+          "url": "https://downloads.arduino.cc/arduino-language-server/arduino-language-server_0.7.7_Linux_ARM64.tar.gz",
+          "sha256": "8da0ae4b94efda24a17d3c3c271ae004cb590f6de634981bfe48e4f506ad60d5",
+          "size": 9815483,
+          "archive": "tar-gz"
+        },
+        "osx-arm64": {
+          "url": "https://downloads.arduino.cc/arduino-language-server/arduino-language-server_0.7.7_macOS_ARM64.tar.gz",
+          "sha256": "77f3a9fa71bd4c61dd293c6b623cebfaf424f6b794ede1a7b042e9b42a76e4c5",
+          "size": 9854697,
+          "archive": "tar-gz"
+        },
+        "win-x64": {
+          "url": "https://downloads.arduino.cc/arduino-language-server/arduino-language-server_0.7.7_Windows_64bit.zip",
+          "sha256": "1b034b53b13df7e5126eccfae9b6bbfa2b99d72ebdd888812713db8347eebfea",
+          "size": 10690828,
+          "archive": "zip",
+          "entry": "arduino-language-server.exe"
+        }
+      }
+    },
+    {
+      "name": "arduino-clangd",
+      "displayName": "clangd (Arduino build)",
+      "version": "14.0.0",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "source": "downloads.arduino.cc: clangd (github.com/arduino/clang-static-binaries)",
+      "entry": "clangd",
+      "platforms": {
+        "linux-x64": {
+          "url": "https://downloads.arduino.cc/tools/clangd_14.0.0_Linux_64bit.tar.bz2",
+          "sha256": "aa58931ef6c9987b708ba7fa320d51f060b9525c4832359f6980d352ee4ef798",
+          "size": 9425222,
+          "archive": "tar-bz2",
+          "root": "clang_Linux_64bit"
+        },
+        "linux-arm64": {
+          "url": "https://downloads.arduino.cc/tools/clangd_14.0.0_Linux_ARM64.tar.bz2",
+          "sha256": "8adfc17f8d8da5660a2d148399fe9afa476968399d0a0d8b2390d91af29e9895",
+          "size": 8979958,
+          "archive": "tar-bz2",
+          "root": "clang_Linux_ARM64"
+        },
+        "osx-arm64": {
+          "url": "https://downloads.arduino.cc/tools/clangd_14.0.0_macOS_ARM64.tar.bz2",
+          "sha256": "94fe0a73b0eb556cc428dd77700dc9261acae2cde726e12771750dbb833e8f40",
+          "size": 9471563,
+          "archive": "tar-bz2",
+          "root": "clang_macOS_ARM64"
+        },
+        "win-x64": {
+          "url": "https://downloads.arduino.cc/tools/clangd_14.0.0_Windows_64bit.tar.bz2",
+          "sha256": "7768d34c9669de8b54f58ca8d03395babfc320f621b2a2bfb80e82b5732968e1",
+          "size": 10095954,
+          "archive": "tar-bz2",
+          "root": "clang_Windows_64bit",
+          "entry": "clangd.exe"
+        }
+      }
     }
   ]
 }

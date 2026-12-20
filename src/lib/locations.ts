@@ -138,7 +138,22 @@ export const serverLanguage = (key: string) => key.split('@')[0];
 export function fromServerKeyPath(key: string, path: string): string {
   const at = key.indexOf('@');
   if (at < 0 || /^(\/|[a-z]:)/i.test(path)) return fromServerPath(path);
+  const sketch = sketchOfServerKey(key);
+  if (sketch !== null) return sketch ? `${sketch}/${path}` : path;
   return inAttached(key.slice(at + 1), path);
+}
+
+/**
+ * Key of the server of an Arduino sketch (E-M3): `arduino@<location of its folder>` (`Blink`,
+ * `@ui/Blink`, `.` for the root itself), whose paths are relative to the sketch folder.
+ */
+export const sketchServerKey = (dir: string) => `arduino@${dir || '.'}`;
+
+/** Location of the sketch folder of an `arduino@…` key (`''` for the root), else `null`. */
+export function sketchOfServerKey(key: string): string | null {
+  if (!key.startsWith('arduino@')) return null;
+  const dir = key.slice('arduino@'.length);
+  return dir === '.' ? '' : dir;
 }
 
 /**

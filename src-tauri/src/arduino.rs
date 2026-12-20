@@ -130,7 +130,7 @@ impl Boards {
 
 /// `<app data>/arduino`: Baku's own data folder and configuration file (decision E3, when
 /// the setting asks for it).
-fn private_dir(app: &AppHandle) -> PathBuf {
+pub(crate) fn private_dir(app: &AppHandle) -> PathBuf {
     app.path()
         .app_data_dir()
         .unwrap_or_else(|_| std::env::temp_dir().join("baku"))
@@ -162,7 +162,7 @@ fn standard_data_dir() -> PathBuf {
 
 /// arduino-cli as Baku runs it: the downloaded executable, and Baku's own configuration file
 /// (written if needed) when the data folder is private.
-fn cli_of(app: &AppHandle, boards: &Boards) -> Result<Cli, Error> {
+pub(crate) fn cli_of(app: &AppHandle, boards: &Boards) -> Result<Cli, Error> {
     let lsp = app.state::<LanguageServers>();
     let spec = lsp.spec(baku_core::arduino::TOOL)?;
     let program = lsp

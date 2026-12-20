@@ -5,9 +5,9 @@ import type { HelpTopicContent } from './types';
 export const fr: HelpTopicContent = {
   title: 'Cartes Arduino',
   summary:
-    'Ouvrir un sketch, choisir la carte et le port dans la barre de titre, vérifier et téléverser ; Arduino CLI installé au premier usage.',
+    'Ouvrir un sketch, choisir la carte et le port dans la barre de titre, vérifier et téléverser, avec l’aide à la saisie ; Arduino CLI installé au premier usage.',
   keywords:
-    'arduino sketch ino carte board port série usb vérifier compiler téléverser upload arduino-cli cœur core esp32 uno pico sketch.yaml',
+    'arduino sketch ino carte board port série usb vérifier compiler téléverser upload arduino-cli cœur core esp32 uno pico sketch.yaml complétion intellisense clangd arduino-language-server définition formater',
   blocks: [
     {
       type: 'p',
@@ -36,6 +36,15 @@ export const fr: HelpTopicContent = {
         'Le bouton **Arrêter** interrompt la compilation ou le téléversement en cours.',
       ],
     },
+    { type: 'h', text: 'Aide à la saisie' },
+    {
+      type: 'list',
+      items: [
+        'Les fichiers `.ino`, `.cpp` et `.h` d’un sketch ont la **complétion** (`Serial.`, les fonctions Arduino, les bibliothèques incluses), les **erreurs pendant la frappe**, l’**info-bulle** avec la documentation, l’aide aux paramètres, **Atteindre la définition** (jusque dans le cœur et les bibliothèques), le **plan** du fichier et le **renommage**.',
+        'Elle vient d’**arduino-language-server** et de **clangd** (version Arduino), téléchargés au premier fichier ouvert (environ 20 Mo), qui préparent le sketch avec Arduino CLI pour la carte choisie : choisissez d’abord la carte, et installez son cœur. Changer de carte relance le serveur du sketch.',
+        '**Mettre en forme le document** applique le style Arduino (indentation de 2 espaces), ou le `.clang-format` du dossier du sketch s’il en a un.',
+      ],
+    },
     { type: 'h', text: 'Gestionnaire de cartes' },
     {
       type: 'list',
@@ -55,9 +64,9 @@ export const fr: HelpTopicContent = {
 export const en: HelpTopicContent = {
   title: 'Arduino boards',
   summary:
-    'Open a sketch, choose the board and the port in the title bar, verify and upload; Arduino CLI installed on first use.',
+    'Open a sketch, choose the board and the port in the title bar, verify and upload, with code assistance; Arduino CLI installed on first use.',
   keywords:
-    'arduino sketch ino board port serial usb verify compile upload arduino-cli core esp32 uno pico sketch.yaml',
+    'arduino sketch ino board port serial usb verify compile upload arduino-cli core esp32 uno pico sketch.yaml completion intellisense clangd arduino-language-server definition format',
   blocks: [
     {
       type: 'p',
@@ -86,6 +95,15 @@ export const en: HelpTopicContent = {
         'The **Stop** button interrupts the running compile or upload.',
       ],
     },
+    { type: 'h', text: 'Code assistance' },
+    {
+      type: 'list',
+      items: [
+        'The `.ino`, `.cpp` and `.h` files of a sketch get **completion** (`Serial.`, the Arduino functions, the included libraries), **errors as you type**, **hover** with the documentation, parameter help, **Go to Definition** (into the core and the libraries too), the file’s **outline** and **rename**.',
+        'It comes from **arduino-language-server** and **clangd** (Arduino build), downloaded when the first file opens (about 20 MB), which prepare the sketch with Arduino CLI for the chosen board: choose the board first, and install its core. Changing the board restarts the sketch’s server.',
+        '**Format document** applies the Arduino style (2-space indentation), or the `.clang-format` of the sketch folder when it has one.',
+      ],
+    },
     { type: 'h', text: 'Boards manager' },
     {
       type: 'list',
@@ -105,7 +123,7 @@ export const en: HelpTopicContent = {
 export const sr: HelpTopicContent = {
   title: 'Arduino ploče',
   summary:
-    'Otvorite skeč, izaberite ploču i port u naslovnoj traci, proverite i otpremite; Arduino CLI se instalira pri prvoj upotrebi.',
+    'Otvorite skeč, izaberite ploču i port u naslovnoj traci, proverite i otpremite, uz pomoć pri pisanju koda; Arduino CLI se instalira pri prvoj upotrebi.',
   keywords:
     'arduino skeč ino ploča board port serijski usb proveri kompajliraj otpremi upload arduino-cli jezgro core esp32 uno pico sketch.yaml',
   blocks: [
@@ -134,6 +152,15 @@ export const sr: HelpTopicContent = {
         '**Proveri** kompajlira skeč za izabranu ploču: izlaz kompajlera ide u panel Izlaz, njegove greške i upozorenja u **Listu grešaka** (klik otvara liniju), iskorišćena memorija (program, promenljive) na kraju.',
         '**Otpremi** kompajlira, pa šalje skeč na izabrani port. Ploča sa nativnim USB-om (UNO R4, Leonardo, Pico) ponekad promeni port posle resetovanja: Baku prati novi port.',
         'Dugme **Zaustavi** prekida kompajliranje ili otpremanje u toku.',
+      ],
+    },
+    { type: 'h', text: 'Pomoć pri pisanju koda' },
+    {
+      type: 'list',
+      items: [
+        'Datoteke `.ino`, `.cpp` i `.h` skeča imaju **dovršavanje** (`Serial.`, Arduino funkcije, uključene biblioteke), **greške tokom kucanja**, **opis pri prelasku mišem** sa dokumentacijom, pomoć za parametre, **Idi na definiciju** (i u jezgro i biblioteke), **pregled** datoteke i **preimenovanje**.',
+        'Dolazi od **arduino-language-server** i **clangd** (Arduino verzija), preuzetih pri otvaranju prve datoteke (oko 20 MB), koji pripremaju skeč pomoću Arduino CLI za izabranu ploču: prvo izaberite ploču i instalirajte njeno jezgro. Promena ploče ponovo pokreće server skeča.',
+        '**Formatiraj dokument** primenjuje Arduino stil (uvlačenje od 2 razmaka), ili `.clang-format` iz fascikle skeča ako postoji.',
       ],
     },
     { type: 'h', text: 'Upravljač pločama' },

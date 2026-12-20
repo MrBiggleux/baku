@@ -1234,6 +1234,31 @@ scenarios['boards-upload'] = async () => {
   await page.close();
 };
 
+// Code assistance in sketches (E-M3): arduino-language-server in front of Arduino's clangd, the
+// members of `Serial` completed with their documentation, an unused variable underlined.
+scenarios['arduino-completion'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('WeatherStation.ino').first().click();
+  await page.waitForTimeout(800);
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  // The server downloads, builds the sketch, then publishes its diagnostics.
+  await page.waitForTimeout(3500);
+  // End of `Serial.begin(115200);` (line 14), then a new line.
+  await page
+    .locator('.monaco-editor .view-lines')
+    .first()
+    .click({ position: { x: 300, y: 242 } });
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Serial.pr', { delay: 60 });
+  await page.locator('.suggest-widget .monaco-list-row').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600);
+  await shot(page, 'arduino-completion-dark');
+  await page.close();
+};
+
 // Boards manager (ADR 0019): the cores of the package indexes, installed ones first, with
 // their boards; install, update and remove.
 scenarios['boards-manager'] = async () => {
