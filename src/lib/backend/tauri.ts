@@ -123,6 +123,7 @@ import type { ExternalDocument, SourceDocuments } from '../decompiled';
 import type { Backend } from './index';
 import type {
   ArduinoCore,
+  ArduinoLibrary,
   ArduinoStatus,
   Board,
   BoardPort,
@@ -655,6 +656,11 @@ function tauriBoards(): BoardsBackend {
     ports: () => invoke<BoardPort[]>('arduino_ports'),
     coreRun: (tabId, action, core, cwd) =>
       invoke<string>('arduino_core_run', { tabId, action, core, cwd }),
+    libraries: (fqbn) => invoke<ArduinoLibrary[]>('arduino_libraries', { fqbn }),
+    librarySearch: (query) => invoke<ArduinoLibrary[]>('arduino_library_search', { query }),
+    libraryRun: (tabId, action, name, version, cwd) =>
+      invoke<string>('arduino_library_run', { tabId, action, name, version, cwd }),
+    exampleCopy: (source, destRoot) => invoke<string>('arduino_example_copy', { source, destRoot }),
     watch: (tabId) => invoke<void>('arduino_watch', { tabId }),
     unwatch: (tabId) => invoke<void>('arduino_unwatch', { tabId }),
     compile: (tabId, sketchDir, options, firstLine) =>

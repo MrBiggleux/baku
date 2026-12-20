@@ -89,6 +89,38 @@ pub struct ServerConfig {
     pub completion_warm_up: Option<String>,
     /// The server's own requests answered by its language (`None`: the generic ones only).
     pub requests: Option<RequestHook>,
+    /// What the server can be asked (`None`: everything): arduino-language-server stops on a
+    /// method it does not implement, or on a request clangd sends back for a capability.
+    pub limits: Option<Limits>,
+}
+
+/// Requests and client capabilities a server supports (see [`ServerConfig::limits`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// Methods sent to the server; any other request is answered `null` by Baku.
+    pub methods: &'static [&'static str],
+    /// Client capabilities left out of `initialize`, as JSON pointers
+    /// (`/workspace/semanticTokens`).
+    pub without_capabilities: &'static [&'static str],
+}
+
+impl Limits {
+    pub fn allows(&self, method: &str) -> bool {
+        self.methods.contains(&method)
+    }
+
+    /// The client capabilities without the left-out ones.
+    pub fn capabilities(&self, mut capabilities: Value) -> Value {
+        for pointer in self.without_capabilities {
+            let Some((parent, key)) = pointer.rsplit_once('/') else {
+                continue;
+            };
+            if let Some(Value::Object(map)) = capabilities.pointer_mut(parent) {
+                map.remove(key);
+            }
+        }
+        capabilities
+    }
 }
 
 /// Open documents: URI → version last sent to the server.
@@ -383,7 +415,10 @@ impl LanguageServer {
             "rootUri": root_uri,
             "rootPath": config.root,
             "workspaceFolders": [{ "uri": root_uri, "name": folder }],
-            "capabilities": client_capabilities(),
+            "capabilities": match &config.limits {
+                Some(limits) => limits.capabilities(client_capabilities()),
+                None => client_capabilities(),
+            },
             "initializationOptions": config.initialization_options,
             "trace": "off",
         });
@@ -903,6 +938,13 @@ impl LanguageServer {
         cancel: &AtomicBool,
         timeout: Duration,
     ) -> Result<Value, Error> {
+        if self
+            .config
+            .limits
+            .is_some_and(|limits| !limits.allows(method))
+        {
+            return Ok(Value::Null);
+        }
         if let Some(path) = path {
             let uri = self.uri(path);
             if let Some(version) = version {

@@ -88,6 +88,12 @@ pub enum ErrorCode {
     ArduinoCliMissing,
     /// arduino-cli failed (ADR 0019); `subject` is the command, `detail` its error.
     ArduinoCliFailed,
+    /// No board is chosen for a sketch, so its language server cannot start (E-M3); `subject`
+    /// is the sketch.
+    ArduinoBoardMissing,
+    /// The core of a sketch's board is not installed (E-M3); `subject` is the platform
+    /// (`arduino:avr`).
+    ArduinoCoreMissing,
     /// A serial port is held by another program (Arduino IDE, a terminal) or already open in
     /// Baku (E-M2); `subject` is the port.
     SerialBusy,

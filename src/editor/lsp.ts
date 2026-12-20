@@ -82,6 +82,7 @@ import {
   unmarked,
   withoutDuplicates,
 } from './angular';
+import { openShadowSources, reopenFromDisk, sketchRoute } from './arduino';
 import { gitLensesWanted, gitLensOf } from './git';
 import { detectLanguage } from './languages';
 import { monaco } from './monaco';
@@ -127,6 +128,12 @@ const SERVERS: Record<
     signature: ['(', ',', '<', '{'],
     retrigger: [')'],
   },
+  // Arduino sketches (E-M3): arduino-language-server forwards clangd's (Arduino's 14.0 build).
+  arduino: {
+    completion: ['.', '<', '>', ':', '"', '/', '*'],
+    signature: ['(', ',', '<', '{'],
+    retrigger: [')'],
+  },
 };
 
 /** Monaco language → its server. */
@@ -145,10 +152,12 @@ const SERVER_OF: Record<string, string> = {
   less: 'css',
   json: 'json',
   jsonc: 'json',
-  // Rust and C/C++ (ADR 0021); Arduino sketches stay out (their preprocessing is arduino-cli's).
+  // Rust and C/C++ (ADR 0021); the C and C++ sources of a sketch go to its Arduino server.
   rust: 'rust',
   c: 'cpp',
   cpp: 'cpp',
+  // Arduino sketches (E-M3, arduino.ts): one arduino-language-server per sketch folder.
+  arduino: 'arduino',
 };
 
 export const LSP_LANGUAGES: ReadonlySet<string> = new Set(Object.keys(SERVER_OF));
@@ -276,6 +285,7 @@ function hasOwnProject(language: string, folder: string, files: string[]) {
 
 /** Server of a document: its key, its root and the document's path for the engine. */
 async function routeOf(root: string, path: string, server: string) {
+  if (server === 'arduino') return sketchRoute(root, path);
   const folder = attachedFolderOf(path);
   const files = SERVERS[server].projectFiles;
   if (folder && files && (await hasOwnProject(server, folder.path, files)))
@@ -303,7 +313,11 @@ export async function attachDocument(
       : (SERVER_OF[language] ?? (angular ? 'angular' : undefined));
   if (!server || docs.has(model.uri.toString())) return;
   registerLanguage(language, server);
-  const route = await routeOf(root, path, server);
+  // A C or C++ source of a sketch: its Arduino server (`.ino` files outside a sketch: none).
+  const route =
+    (server === 'cpp' ? await sketchRoute(root, path) : null) ??
+    (await routeOf(root, path, server));
+  if (!route) return;
   const companion = angular && server !== 'angular' ? await routeOf(root, path, 'angular') : null;
   // Closed meanwhile, or attached by a concurrent call.
   if (model.isDisposed() || docs.has(model.uri.toString())) return;
@@ -314,6 +328,7 @@ export async function attachDocument(
     if (markers) setMarkers(doc.model, markers, owner);
   }
   open(doc);
+  if (serverLanguage(doc.language) === 'arduino') openShadows(doc);
   if (companion) {
     const second = newDoc(tabId, root, path, model, companion);
     companions.set(model.uri.toString(), second);
@@ -327,7 +342,7 @@ function newDoc(
   root: string,
   path: string,
   model: monaco.editor.ITextModel,
-  route: Awaited<ReturnType<typeof routeOf>>,
+  route: NonNullable<Awaited<ReturnType<typeof routeOf>>>,
 ): Doc {
   const doc: Doc = {
     tabId,
@@ -377,7 +392,34 @@ export function detachDocument(model: monaco.editor.ITextModel) {
     pendingMarkers.delete(`${docKey(doc.tabId, doc.path)}\n${owner}`);
     shown.delete(`${model.uri.toString()}\n${owner}`);
   }
+  if (serverLanguage(doc.language) === 'arduino') {
+    // Every source of a sketch stays open in its server (arduino.ts): back to the disk's text.
+    const workspace = workspaceOf(doc.tabId)?.path ?? doc.root;
+    void doc.chain.then(() =>
+      reopenFromDisk(doc.tabId, doc.language, doc.serverRoot, workspace, doc.server),
+    );
+    return;
+  }
   void doc.chain.then(() => backend.lspClose(doc.tabId, doc.language, doc.server)).catch(() => {});
+}
+
+/** Sketches whose other sources were opened from the disk, by `tab\nkey`. */
+const shadowed = new Set<string>();
+
+/** Opens the sources of the document's sketch that have no editor (once per server process). */
+function openShadows(doc: Doc, again = false) {
+  const key = `${doc.tabId}\n${doc.language}`;
+  if (shadowed.has(key) && !again) return;
+  shadowed.add(key);
+  const workspace = workspaceOf(doc.tabId)?.path ?? doc.root;
+  const attached = (path: string) =>
+    allDocs().some(
+      (d) => d.tabId === doc.tabId && d.language === doc.language && d.server === path,
+    );
+  // After the editor's own document: the server starts on it.
+  void doc.chain.then(() =>
+    openShadowSources(doc.tabId, doc.language, doc.serverRoot, workspace, attached),
+  );
 }
 
 /** Tells the server that a document was saved. */
@@ -790,6 +832,8 @@ function onEvent(event: LspEvent) {
         // A new process (restart, crash): it gets the documents of the tab again.
         capabilities.delete(key);
         for (const doc of mine) open(doc);
+        // A sketch's server also gets the sources that have no editor (arduino.ts).
+        if (serverLanguage(event.language) === 'arduino' && mine[0]) openShadows(mine[0], true);
         if (event.state === 'ready') tokenRefresh.fire();
       } else if (event.state === 'ready') {
         // Projects loaded: the colours of the symbols are now known, and the outline complete.

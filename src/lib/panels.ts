@@ -22,6 +22,8 @@ export const PANEL_IDS = [
   'wf3',
   // Boards manager of the Arduino ecosystem (ADR 0019): the cores.
   'boards',
+  // Library manager of the boards (ADR 0019, E-M3): libraries, examples, includes.
+  'libraries',
   // Serial Monitor and Plotter of the boards (ADR 0019, E-M2).
   'serial',
   // USB devices with their serial ports, updated on hotplug (E-M2).
@@ -64,6 +66,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
         'ef',
         'wf3',
         'boards',
+        'libraries',
         'devices',
         'aspire',
         'assemblies',
@@ -104,6 +107,8 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'wf3',
     // Shown from the palette ("Boards: manage the cores").
     'boards',
+    // Shown from the palette ("Boards: manage the libraries").
+    'libraries',
     // Shown by "Serial Monitor: open the board's port" (palette, boards toolbar).
     'serial',
     // Shown from the palette or the Serial Monitor ("USB Devices: show the list").

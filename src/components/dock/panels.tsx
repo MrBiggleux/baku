@@ -3,6 +3,7 @@
 import {
   Activity,
   Cpu,
+  LibraryBig,
   CircleDot,
   CircleX,
   Eye,
@@ -78,6 +79,8 @@ const EfPanel = lazyPanel(() => import('../ef/EfPanel'));
 const Wf3Panel = lazyPanel(() => import('../wf3/Wf3Panel'));
 // Boards manager (ADR 0019), loaded when first shown.
 const BoardsPanel = lazyPanel(() => import('../boards/BoardsPanel'));
+// Library manager (ADR 0019, E-M3), loaded when first shown.
+const LibrariesPanel = lazyPanel(() => import('../boards/LibrariesPanel'));
 // Serial Monitor and Plotter (ADR 0019, E-M2), loaded when first shown.
 const SerialPanel = lazyPanel(() => import('../serial/SerialPanel'));
 // USB devices (E-M2), loaded when first shown.
@@ -145,6 +148,11 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   ef: { titleKey: 'dock.panels.ef', icon: Database, component: EfPanel },
   wf3: { titleKey: 'dock.panels.wf3', icon: Workflow, component: Wf3Panel },
   boards: { titleKey: 'dock.panels.boards', icon: Cpu, component: BoardsPanel },
+  libraries: {
+    titleKey: 'dock.panels.libraries',
+    icon: LibraryBig,
+    component: LibrariesPanel,
+  },
   serial: { titleKey: 'dock.panels.serial', icon: Cable, component: SerialPanel },
   devices: { titleKey: 'dock.panels.devices', icon: Usb, component: DevicesPanel },
   aspire: { titleKey: 'dock.panels.aspire', icon: Boxes, component: AspirePanel },

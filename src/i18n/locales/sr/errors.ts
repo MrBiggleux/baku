@@ -55,6 +55,10 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI još nije instaliran: instalirajte ga iz naslovne trake.',
   'arduino-cli-failed': 'Arduino CLI komanda „{subject}“ nije uspela.',
+  'arduino-board-missing':
+    'Nijedna ploča nije izabrana za skeč {subject}: izaberite je u naslovnoj traci za pomoć pri pisanju koda.',
+  'arduino-core-missing':
+    'Jezgro {subject} nije instalirano: instalirajte ga (Upravljač pločama) za pomoć pri pisanju koda.',
   'serial-busy': 'Port {subject} je već otvoren (Arduino IDE, terminal ili drugi monitor).',
   'serial-failed': 'Serijski port {subject} nije uspeo.',
   // Rust and C/C++ (ADR 0021).
@@ -144,6 +148,8 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI još nije instaliran.',
     'arduino-cli-failed': 'Arduino CLI komanda nije uspela.',
+    'arduino-board-missing': 'Nijedna ploča nije izabrana za ovaj skeč.',
+    'arduino-core-missing': 'Jezgro ploče nije instalirano.',
     'serial-busy': 'Serijski port je već otvoren u drugom programu.',
     'serial-failed': 'Serijski port nije uspeo.',
     'diagnostics-failed': 'Profilisanje nije uspelo.',

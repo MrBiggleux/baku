@@ -6,13 +6,15 @@ import { memo } from 'react';
 import { describeError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { LANGUAGES } from '../../editor/languages';
-import { attachedFolderOf } from '../../lib/locations';
+import { attachedFolderOf, sketchOfServerKey } from '../../lib/locations';
 import type { LspLoadProblem } from '../../lib/types';
 import { useLsp, type ServerStatus } from '../../store/lsp';
 import { notify } from '../../store/toasts';
 
-/** Name of the attached folder of a server key (`typescript@<id>`), if any. */
+/** Name of the attached folder of a server key (`typescript@<id>`), or of its sketch. */
 function folderOf(key: string) {
+  const sketch = sketchOfServerKey(key);
+  if (sketch !== null) return sketch.split('/').pop() || undefined;
   const id = key.split('@')[1];
   return id ? attachedFolderOf(`@${id}`)?.name : undefined;
 }

@@ -129,6 +129,7 @@ pub fn config(node: &Path, cli: &Path, tsserver: &Path, root: &Path) -> ServerCo
         // Not needed: tsserver loads the project on the first request.
         completion_warm_up: None,
         requests: None,
+        limits: None,
     }
 }
 

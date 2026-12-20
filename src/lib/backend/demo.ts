@@ -52,6 +52,7 @@ import './demoAspire';
 import { demoGit } from './demoGit';
 import { demoExcluded, demoLanguages } from './demoLanguages';
 import { demoWeb } from './demoWeb';
+import { demoArduino } from './demoArduino';
 import { demoBoards } from './demoBoards';
 import { demoSerial } from './demoSerial';
 import { demoUsb } from './demoUsb';
@@ -68,6 +69,8 @@ const lspOf = (key: string) => {
   const server = key.split('@')[0];
   // HTML, CSS and JSON (issue #72): demoWeb.ts.
   if (server === 'html' || server === 'css' || server === 'json') return demoWeb;
+  // Arduino sketches (E-M3): demoArduino.ts, server keys `arduino@<sketch>`.
+  if (server === 'arduino') return demoArduino;
   return server === 'angular' ? demoAngular : demoLsp;
 };
 
@@ -565,13 +568,19 @@ export const demoBackend: Backend = {
   lspRestart: (tabId, language) => lspOf(language).restart(tabId, language),
   lspCancelStart: async () => {},
   lspStop: async (tabId) => {
-    await Promise.all([demoLsp.stop(tabId), demoAngular.stop(tabId), demoWeb.stop(tabId)]);
+    await Promise.all([
+      demoLsp.stop(tabId),
+      demoAngular.stop(tabId),
+      demoWeb.stop(tabId),
+      demoArduino.stop(tabId),
+    ]);
   },
   onLspEvent: (listener) => {
     const stops = [
       demoLsp.listen(listener),
       demoAngular.listen(listener),
       demoWeb.listen(listener),
+      demoArduino.listen(listener),
     ];
     return () => stops.forEach((stop) => stop());
   },
@@ -579,6 +588,7 @@ export const demoBackend: Backend = {
     ...(await demoLsp.toolsStatus()),
     ...demoAngular.toolsStatus(),
     ...demoWeb.toolsStatus(),
+    ...demoArduino.toolsStatus(),
   ],
   pickToolsBundle: async () => null,
   importTools: async () => [],

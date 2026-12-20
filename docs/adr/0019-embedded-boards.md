@@ -70,7 +70,13 @@ Downloaded on first use: **arduino-language-server** 0.7.7 (AGPL-3.0, process on
 **clangd** 23.1.0 with clang-format (Apache-2.0 WITH LLVM-exception). One server per sketch and
 board, through the LSP manager's stdio transport, restarted when the board changes. A spike
 verifies first that the server (built with arduino-cli 1.0.3 bindings) drives arduino-cli 1.5.1;
-otherwise the server gets its own pinned arduino-cli. clangd alone, on the
+otherwise the server gets its own pinned arduino-cli.
+
+_Amended 2026-12-20 by the E-M3 spike ([spikes/arduino-language-server.md](../spikes/arduino-language-server.md)):_
+the server drives arduino-cli 1.5.1; clangd is **Arduino's 14.0.0 build** (as Arduino IDE 2),
+because the server panics on the symbol tags of clangd 21 and later; formatting is clangd's
+with the server's Arduino style, without clang-format; every source of a sketch is opened in its
+server, and only the methods it implements are sent. clangd alone, on the
 `compile_commands.json` of `compile --only-compilation-database`, is the fallback for `.cpp` /
 `.h` files and not a replacement: the `.ino` preprocessing and mapping are the server's job and
 are not rewritten.

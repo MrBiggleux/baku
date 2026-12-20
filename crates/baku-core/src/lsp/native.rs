@@ -103,6 +103,7 @@ pub fn rust_config(
         ready_notification: None,
         completion_warm_up: None,
         requests: None,
+        limits: None,
     }
 }
 
@@ -159,6 +160,7 @@ pub fn clangd_config(program: &Path, root: &Path, compile_commands: Option<&Path
         ready_notification: None,
         completion_warm_up: None,
         requests: None,
+        limits: None,
     }
 }
 

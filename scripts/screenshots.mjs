@@ -1234,6 +1234,31 @@ scenarios['boards-upload'] = async () => {
   await page.close();
 };
 
+// Code assistance in sketches (E-M3): arduino-language-server in front of Arduino's clangd, the
+// members of `Serial` completed with their documentation, an unused variable underlined.
+scenarios['arduino-completion'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('WeatherStation.ino').first().click();
+  await page.waitForTimeout(800);
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  // The server downloads, builds the sketch, then publishes its diagnostics.
+  await page.waitForTimeout(3500);
+  // End of `Serial.begin(115200);` (line 14), then a new line.
+  await page
+    .locator('.monaco-editor .view-lines')
+    .first()
+    .click({ position: { x: 300, y: 242 } });
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Serial.pr', { delay: 60 });
+  await page.locator('.suggest-widget .monaco-list-row').first().waitFor({ timeout: 10000 });
+  await page.waitForTimeout(600);
+  await shot(page, 'arduino-completion-dark');
+  await page.close();
+};
+
 // Boards manager (ADR 0019): the cores of the package indexes, installed ones first, with
 // their boards; install, update and remove.
 scenarios['boards-manager'] = async () => {
@@ -1248,6 +1273,34 @@ scenarios['boards-manager'] = async () => {
   await wideLeft(page, 420);
   await page.waitForTimeout(300);
   await shot(page, 'boards-manager-dark');
+  await page.close();
+};
+
+// Library manager (ADR 0019, E-M3): the installed libraries with those of the UNO's core,
+// Servo included in the open sketch, the examples of LiquidCrystal in their menu.
+scenarios['arduino-libraries'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('WeatherStation.ino').first().click();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('gérer les bibliothèques');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.locator('.boards-library').first().waitFor({ timeout: 10000 });
+  await wideLeft(page, 440);
+  await page.waitForTimeout(300);
+  const servo = page.locator('.boards-library', { hasText: 'Servo' });
+  await servo.getByRole('button', { name: 'Inclure dans le sketch' }).click();
+  await page.waitForTimeout(900);
+  const lcd = page.locator('.boards-library', { hasText: 'LiquidCrystal' });
+  await lcd.getByRole('button', { name: 'Exemples' }).click();
+  // The pointer away: the button's tooltip would cover the menu.
+  await page.mouse.move(900, 760);
+  await page.waitForTimeout(500);
+  await shot(page, 'arduino-libraries-dark');
   await page.close();
 };
 

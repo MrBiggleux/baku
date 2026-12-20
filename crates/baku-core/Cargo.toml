@@ -38,12 +38,14 @@ regex = "1"
 # MIT).
 trash = "5.2"
 # Tools downloaded on first use (tools.rs, ADR 0003): HTTP download (rustls, as the updater),
-# SHA-256 check, zip / nupkg and tar.gz archives (MIT / Apache-2.0).
+# SHA-256 check, zip / nupkg, tar.gz and tar.bz2 archives (MIT / Apache-2.0; bzip2 decoded by
+# libbz2-rs-sys, pure Rust, bzip2-1.0.6 licence: Arduino's clangd builds, E-M3).
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls-native-roots", "http2"] }
 sha2 = "0.10"
 zip = { version = "6", default-features = false, features = ["deflate-flate2"] }
 flate2 = "1"
 tar = "0.4"
+bzip2 = "0.6"
 # Plugins (ADR 0010): versions and ranges of the manifests, globs of the activation events.
 semver = "1"
 globset = "0.4"

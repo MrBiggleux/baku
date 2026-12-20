@@ -58,6 +58,10 @@ export const errors = {
   'arduino-cli-missing':
     'Arduino CLI n’est pas encore installé : installez-le depuis la barre de titre.',
   'arduino-cli-failed': 'La commande Arduino CLI « {subject} » a échoué.',
+  'arduino-board-missing':
+    'Aucune carte n’est choisie pour le sketch {subject} : choisissez-en une dans la barre de titre pour l’aide à la saisie.',
+  'arduino-core-missing':
+    'Le cœur {subject} n’est pas installé : installez-le (Gestionnaire de cartes) pour l’aide à la saisie.',
   'serial-busy':
     'Le port {subject} est déjà ouvert (Arduino IDE, un terminal ou un autre moniteur).',
   'serial-failed': 'Le port série {subject} a échoué.',
@@ -156,6 +160,8 @@ export const errors = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI n’est pas encore installé.',
     'arduino-cli-failed': 'Une commande Arduino CLI a échoué.',
+    'arduino-board-missing': 'Aucune carte n’est choisie pour ce sketch.',
+    'arduino-core-missing': 'Le cœur de la carte n’est pas installé.',
     'serial-busy': 'Le port série est déjà ouvert dans un autre programme.',
     'serial-failed': 'Le port série a échoué.',
     'diagnostics-failed': 'Le profilage a échoué.',

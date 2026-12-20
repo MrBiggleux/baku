@@ -14,6 +14,8 @@
 //!   next to the TypeScript server (server keys `angular`, `angular@<folder>`);
 //! - `decompiled`: the documents of compiled assemblies Roslyn LS answers (decompiled C#,
 //!   metadata, embedded sources), read-only outside the workspace (issue #78);
+//! - `arduino`: arduino-language-server in front of Arduino's clangd, one per sketch folder
+//!   (server keys `arduino@<folder>`, ADR 0019, E-M3);
 //! - `native`: rust-analyzer (`rust`) and clangd (`cpp`), the machine's (ADR 0021);
 //! - `web`: the HTML, CSS (SCSS, Less) and JSON servers of `vscode-langservers-extracted`
 //!   (server keys `html`, `css`, `json`), with the JSON schemas of `schemas` (SchemaStore).
@@ -23,6 +25,7 @@
 //! the results.
 
 pub mod angular;
+pub mod arduino;
 pub mod decompiled;
 mod manager;
 pub mod native;
@@ -42,7 +45,7 @@ use crate::tools::InstallProgress;
 use crate::Error;
 
 pub use manager::{base_language, LspManager, StartRequest, Starter};
-pub use server::{LanguageServer, Notifier, RequestHook, ServerConfig};
+pub use server::{LanguageServer, Limits, Notifier, RequestHook, ServerConfig};
 
 /// Life of a language server, shown in the status bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

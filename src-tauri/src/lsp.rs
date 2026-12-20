@@ -12,8 +12,8 @@ use std::time::Instant;
 use baku_core::dotnet::{netfx, DotnetInstall};
 use baku_core::lsp::schemas::SchemaStore;
 use baku_core::lsp::{
-    angular, native, roslyn, typescript, web, EventSink, LspEvent, LspManager, ServerState,
-    StartRequest, Starter, TextChange,
+    angular, arduino, native, roslyn, typescript, web, EventSink, LspEvent, LspManager,
+    ServerState, StartRequest, Starter, TextChange,
 };
 use baku_core::node::NodeInstall;
 use baku_core::tools::{InstallProgress, Manifest, ToolSpec, ToolStatus, ToolStore};
@@ -100,6 +100,8 @@ impl LanguageServers {
                 // Rust and C/C++ (ADR 0021): the machine's rust-analyzer and clangd.
                 (native::RUST.to_owned(), rust_starter()),
                 (native::CPP.to_owned(), clangd_starter()),
+                // Arduino sketches (ADR 0019, E-M3): one server per sketch folder.
+                (arduino::ARDUINO.to_owned(), arduino_starter(app.clone())),
             ]);
             // HTML, CSS and JSON (issue #72).
             let web = web::LANGUAGES
@@ -364,6 +366,47 @@ fn clangd_starter() -> Starter {
             &request.root,
             commands.as_deref(),
         ))
+    })
+}
+
+/// Arduino sketches (E-M3): arduino-cli installed first (the title bar offers it), the board
+/// of the sketch (`default_fqbn` of its `sketch.yaml`, written when a board is chosen) with its
+/// core installed, then arduino-language-server and Arduino's clangd (downloaded on first use).
+/// The request's root is the sketch folder.
+fn arduino_starter(app: AppHandle) -> Starter {
+    Arc::new(move |request, sink| {
+        let state = app.state::<LanguageServers>();
+        let cli = crate::arduino::cli_of(&app, &app.state::<crate::arduino::Boards>())?;
+        let sketch = &request.root;
+        let name = || {
+            sketch
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
+        let fqbn = std::fs::read_to_string(sketch.join(baku_core::arduino::sketch::PROJECT_FILE))
+            .ok()
+            .and_then(|text| baku_core::arduino::sketch::parse_defaults(&text).fqbn)
+            .ok_or_else(|| Error::new(ErrorCode::ArduinoBoardMissing).subject(name()))?;
+        let platform = arduino::platform_of(&fqbn);
+        let installed = cli
+            .cores()?
+            .iter()
+            .any(|c| c.id == platform && c.installed_version.is_some());
+        if !installed {
+            return Err(Error::new(ErrorCode::ArduinoCoreMissing).subject(platform));
+        }
+        let server = ensure_tool(&app, &state.spec(arduino::SERVER_TOOL)?, request, sink)?;
+        let clangd = ensure_tool(&app, &state.spec(arduino::CLANGD_TOOL)?, request, sink)?;
+        let cli_config = cli.language_server_config(&crate::arduino::private_dir(&app))?;
+        Ok(arduino::config(&arduino::Setup {
+            server: &server,
+            clangd: &clangd,
+            cli: &cli.program,
+            cli_config: &cli_config,
+            fqbn: &fqbn,
+            sketch,
+        }))
     })
 }
 

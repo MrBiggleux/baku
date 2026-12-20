@@ -146,10 +146,33 @@ impl Cli {
             .to_owned())
     }
 
-    /// `core update-index`: the package indexes downloaded (needed before `board listall`
-    /// knows anything, and for `core install`).
+    /// The configuration file for arduino-language-server, which needs one: Baku's own when
+    /// it keeps a private data folder, else the user's effective configuration (`config dump`)
+    /// written to `dir` (rewritten only when it changes).
+    pub fn language_server_config(&self, dir: &Path) -> Result<PathBuf, Error> {
+        if let Some(config) = &self.config_file {
+            return Ok(config.clone());
+        }
+        let dump = self.run_json(&["config", "dump"])?;
+        let text = crate::lsp::arduino::config_file_text(&dump).ok_or_else(|| {
+            Error::new(ErrorCode::ArduinoCliFailed)
+                .subject("config dump")
+                .detail("no configuration")
+        })?;
+        std::fs::create_dir_all(dir)?;
+        let path = crate::lsp::arduino::generated_config(dir);
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(&text) {
+            std::fs::write(&path, text)?;
+        }
+        Ok(path)
+    }
+
+    /// `core update-index` and `lib update-index`: the package and library indexes
+    /// downloaded (needed before `board listall` knows anything, for `core install` and for
+    /// the Library manager).
     pub fn update_index(&self) -> Result<(), Error> {
-        self.run_json(&["core", "update-index"]).map(|_| ())
+        self.run_json(&["core", "update-index"])?;
+        self.run_json(&["lib", "update-index"]).map(|_| ())
     }
 
     /// Boards of the installed cores (`board listall`).
@@ -213,6 +236,60 @@ impl Cli {
     /// `core install | upgrade | uninstall <id>` as a task of the tab (text output).
     pub fn core_command_spec(&self, cwd: &Path, action: CoreAction, core: &str) -> ProcessSpec {
         self.spec(cwd, &["core", action.verb(), core])
+    }
+
+    /// Installed libraries (`lib list`); with a board, also those of its core and of the
+    /// IDE (`--all --fqbn`: Wire, SPI, EEPROM… and their examples), or the user's alone when
+    /// that core is not installed. A newer release in the index is the library's
+    /// `latest_version`.
+    pub fn libraries(&self, fqbn: Option<&str>) -> Result<Vec<Library>, Error> {
+        let with_core = fqbn
+            .filter(|f| !f.is_empty())
+            .and_then(|fqbn| {
+                self.run_json(&["lib", "list", "--all", "--fqbn", fqbn])
+                    .ok()
+            })
+            .filter(|value| value.get("error").is_none());
+        let value = match with_core {
+            Some(value) => value,
+            None => self.run_json(&["lib", "list"])?,
+        };
+        let answer: LibraryList = serde_json::from_value(value).map_err(invalid)?;
+        let mut libraries: Vec<Library> = answer
+            .installed_libraries
+            .into_iter()
+            .filter_map(installed_of)
+            .collect();
+        libraries.sort_by_key(|l| l.name.to_lowercase());
+        libraries.dedup_by(|a, b| a.name == b.name);
+        Ok(libraries)
+    }
+
+    /// Libraries of the index matching `query` (`lib search`, latest release only), each
+    /// completed by its installed copy if any; at most [`SEARCH_LIMIT`], installed first.
+    pub fn library_search(&self, query: &str) -> Result<Vec<Library>, Error> {
+        let mut args = vec!["lib", "search", "--omit-releases-details"];
+        args.extend(query.split_whitespace());
+        let value = self.run_json(&args)?;
+        let answer: LibrarySearch = serde_json::from_value(value).map_err(invalid)?;
+        let installed = self.libraries(None)?;
+        Ok(merge_search(answer, installed))
+    }
+
+    /// `lib install <name>[@version] | upgrade <name> | uninstall <name>` as a task of the
+    /// tab (text output).
+    pub fn library_command_spec(
+        &self,
+        cwd: &Path,
+        action: CoreAction,
+        name: &str,
+        version: Option<&str>,
+    ) -> ProcessSpec {
+        let target = match (action, version) {
+            (CoreAction::Install, Some(version)) => format!("{name}@{version}"),
+            _ => name.to_owned(),
+        };
+        self.spec(cwd, &["lib", action.verb(), &target])
     }
 
     /// `board list --watch`: one JSON object per event, until stopped.
@@ -305,6 +382,85 @@ fn core_of(p: PlatformSummary) -> Core {
     }
 }
 
+/// Results kept from a library search: the index has thousands of libraries, a short query
+/// matches hundreds.
+pub const SEARCH_LIMIT: usize = 300;
+
+/// A library of `lib list`, its newer release if the index has one.
+fn installed_of(item: InstalledLibrary) -> Option<Library> {
+    let l = item.library?;
+    if l.name.is_empty() {
+        return None;
+    }
+    let latest = item
+        .release
+        .map(|r| r.version)
+        .filter(|v| !v.is_empty() && *v != l.version);
+    Some(Library {
+        name: l.name,
+        author: l.author,
+        maintainer: l.maintainer,
+        sentence: l.sentence,
+        paragraph: l.paragraph,
+        website: l.website,
+        category: l.category,
+        architectures: l.architectures,
+        installed_version: Some(l.version).filter(|v| !v.is_empty()),
+        latest_version: latest,
+        available_versions: Vec::new(),
+        location: Some(l.location).filter(|v| !v.is_empty()),
+        install_dir: Some(l.install_dir).filter(|v| !v.is_empty()),
+        examples: l.examples,
+        provides_includes: l.provides_includes,
+    })
+}
+
+/// Search results completed by the installed copies (version, folder, examples, headers),
+/// installed first, then in the index's order (best match first).
+fn merge_search(answer: LibrarySearch, installed: Vec<Library>) -> Vec<Library> {
+    let mut installed: BTreeMap<String, Library> =
+        installed.into_iter().map(|l| (l.name.clone(), l)).collect();
+    let mut libraries: Vec<Library> = answer
+        .libraries
+        .into_iter()
+        .filter(|l| !l.name.is_empty())
+        .take(SEARCH_LIMIT)
+        .map(|l| {
+            let latest = l.latest.unwrap_or_default();
+            let mut library = Library {
+                name: l.name,
+                author: latest.author,
+                maintainer: latest.maintainer,
+                sentence: latest.sentence,
+                paragraph: latest.paragraph,
+                website: latest.website,
+                category: latest.category,
+                architectures: latest.architectures,
+                installed_version: None,
+                latest_version: Some(latest.version).filter(|v| !v.is_empty()),
+                available_versions: l.available_versions,
+                location: None,
+                install_dir: None,
+                examples: Vec::new(),
+                provides_includes: Vec::new(),
+            };
+            if let Some(mine) = installed.remove(&library.name) {
+                if library.latest_version == mine.installed_version {
+                    library.latest_version = None;
+                }
+                library.installed_version = mine.installed_version;
+                library.location = mine.location;
+                library.install_dir = mine.install_dir;
+                library.examples = mine.examples;
+                library.provides_includes = mine.provides_includes;
+            }
+            library
+        })
+        .collect();
+    libraries.sort_by_key(|l| l.installed_version.is_none());
+    libraries
+}
+
 /// `--fqbn` or `--profile` of a compile or upload.
 fn target_args(options: &CompileOptions) -> Vec<String> {
     let mut args = Vec::new();
@@ -382,6 +538,37 @@ pub struct Core {
     pub installed_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub latest_version: Option<String>,
+}
+
+/// A library, installed or from the index (Library manager).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Library {
+    pub name: String,
+    pub author: String,
+    pub maintainer: String,
+    /// One-line description.
+    pub sentence: String,
+    pub paragraph: String,
+    pub website: String,
+    pub category: String,
+    pub architectures: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installed_version: Option<String>,
+    /// The index's latest release, when newer than the installed one (or not installed).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub latest_version: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub available_versions: Vec<String>,
+    /// `user` (sketchbook), `platform` (of a core), `ide` (built in)…
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_dir: Option<String>,
+    /// Folders of its examples (absolute paths).
+    pub examples: Vec<String>,
+    /// Headers a sketch includes to use it (`LiquidCrystal.h`).
+    pub provides_includes: Vec<String>,
 }
 
 /// A port, as arduino-cli's discoveries describe it.
@@ -517,6 +704,86 @@ struct PlatformSummary {
     latest_version: Option<String>,
     #[serde(default)]
     releases: BTreeMap<String, PlatformRelease>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LibraryList {
+    #[serde(default, rename = "installed_libraries", alias = "installedLibraries")]
+    installed_libraries: Vec<InstalledLibrary>,
+}
+
+#[derive(Debug, Deserialize)]
+struct InstalledLibrary {
+    #[serde(default)]
+    library: Option<LibraryInfo>,
+    #[serde(default)]
+    release: Option<LibraryRelease>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct LibraryInfo {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    maintainer: String,
+    #[serde(default)]
+    sentence: String,
+    #[serde(default)]
+    paragraph: String,
+    #[serde(default)]
+    website: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    architectures: Vec<String>,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    location: String,
+    #[serde(default, rename = "install_dir", alias = "installDir")]
+    install_dir: String,
+    #[serde(default)]
+    examples: Vec<String>,
+    #[serde(default, rename = "provides_includes", alias = "providesIncludes")]
+    provides_includes: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct LibraryRelease {
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    maintainer: String,
+    #[serde(default)]
+    sentence: String,
+    #[serde(default)]
+    paragraph: String,
+    #[serde(default)]
+    website: String,
+    #[serde(default)]
+    category: String,
+    #[serde(default)]
+    architectures: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct LibrarySearch {
+    #[serde(default)]
+    libraries: Vec<SearchedLibrary>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SearchedLibrary {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    latest: Option<LibraryRelease>,
+    #[serde(default, rename = "available_versions", alias = "availableVersions")]
+    available_versions: Vec<String>,
 }
 
 /// Size of a section of the executable (`text`: program storage, `data`: dynamic memory),
@@ -664,6 +931,52 @@ mod tests {
             "COM4"
         );
         assert!(parse_new_port("Waiting for upload port...").is_none());
+    }
+
+    #[test]
+    fn reads_and_merges_the_libraries() {
+        let list = r#"{"installed_libraries":[{"library":{"name":"LiquidCrystal","author":"Arduino","sentence":"Allows communication with alphanumerical liquid crystal displays (LCDs).","category":"Display","architectures":["*"],"install_dir":"/home/me/Arduino/libraries/LiquidCrystal","version":"1.0.6","location":"user","examples":["/home/me/Arduino/libraries/LiquidCrystal/examples/HelloWorld"],"provides_includes":["LiquidCrystal.h"]},"release":{"version":"1.0.7"}},{"library":{"name":"Wire","version":"1.0","location":"platform","examples":[],"provides_includes":["Wire.h"]}},{"library":{"name":""}}]}"#;
+        let answer: LibraryList = serde_json::from_str(list).unwrap();
+        let installed: Vec<Library> = answer
+            .installed_libraries
+            .into_iter()
+            .filter_map(installed_of)
+            .collect();
+        assert_eq!(installed.len(), 2);
+        assert_eq!(installed[0].installed_version.as_deref(), Some("1.0.6"));
+        assert_eq!(installed[0].latest_version.as_deref(), Some("1.0.7"));
+        assert_eq!(installed[0].provides_includes, ["LiquidCrystal.h"]);
+        assert_eq!(installed[1].location.as_deref(), Some("platform"));
+        assert!(installed[1].latest_version.is_none());
+
+        let search = r#"{"libraries":[{"name":"LiquidCrystal I2C","releases":{},"latest":{"author":"Frank de Brabander","version":"1.1.2","sentence":"A library for I2C LCD displays.","category":"Display","architectures":["avr"]},"available_versions":["1.1.1","1.1.2"]},{"name":"LiquidCrystal","latest":{"version":"1.0.7"}}],"status":"success"}"#;
+        let answer: LibrarySearch = serde_json::from_str(search).unwrap();
+        let merged = merge_search(answer, installed);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].name, "LiquidCrystal");
+        assert_eq!(merged[0].installed_version.as_deref(), Some("1.0.6"));
+        assert_eq!(merged[0].latest_version.as_deref(), Some("1.0.7"));
+        assert_eq!(merged[0].examples.len(), 1);
+        assert_eq!(merged[1].latest_version.as_deref(), Some("1.1.2"));
+        assert_eq!(merged[1].available_versions, ["1.1.1", "1.1.2"]);
+        assert!(merged[1].installed_version.is_none());
+
+        let cli = Cli::new("arduino-cli");
+        let install = cli.library_command_spec(
+            Path::new("."),
+            CoreAction::Install,
+            "LiquidCrystal I2C",
+            Some("1.1.2"),
+        );
+        assert!(install.args.ends_with(&[
+            "lib".to_owned(),
+            "install".to_owned(),
+            "LiquidCrystal I2C@1.1.2".to_owned()
+        ]));
+        let remove = cli.library_command_spec(Path::new("."), CoreAction::Remove, "Servo", None);
+        assert!(remove
+            .args
+            .ends_with(&["uninstall".to_owned(), "Servo".to_owned()]));
     }
 
     #[test]

@@ -269,9 +269,89 @@ pub fn write_defaults(dir: &Path, defaults: &SketchDefaults) -> Result<(), Error
     })
 }
 
+/// Copies an example sketch (`…/LiquidCrystal/examples/HelloWorld`) into `dest_root` as a
+/// new sketch of the user: `HelloWorld`, else `HelloWorld_2`… with its main file renamed to
+/// match (a sketch's folder and main file share their name). Links are skipped. Returns the
+/// new folder.
+pub fn copy_example(source: &Path, dest_root: &Path) -> Result<PathBuf, Error> {
+    let io = |path: &Path| {
+        let subject = path.to_string_lossy().into_owned();
+        move |e: std::io::Error| Error::new(ErrorCode::Io).subject(subject).detail(e)
+    };
+    let main = main_file(source)
+        .ok_or_else(|| Error::new(ErrorCode::NotFound).subject(source.to_string_lossy()))?;
+    let name = source
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Sketch")
+        .to_owned();
+    let mut target_name = name.clone();
+    let mut index = 2;
+    while dest_root.join(&target_name).exists() {
+        target_name = format!("{name}_{index}");
+        index += 1;
+    }
+    let target = dest_root.join(&target_name);
+    copy_tree(source, &target, 0).map_err(io(&target))?;
+    if target_name != name {
+        let ext = main.extension().and_then(|e| e.to_str()).unwrap_or("ino");
+        let from = target.join(format!("{name}.{ext}"));
+        let to = target.join(format!("{target_name}.{ext}"));
+        std::fs::rename(&from, &to).map_err(io(&to))?;
+    }
+    Ok(target)
+}
+
+/// Copies a folder, files and sub-folders (an example's `data/`, `src/`), links skipped, at
+/// most 8 levels deep.
+fn copy_tree(from: &Path, to: &Path, depth: usize) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    if depth > 8 {
+        return Ok(());
+    }
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let dest = to.join(entry.file_name());
+        if kind.is_dir() {
+            copy_tree(&entry.path(), &dest, depth + 1)?;
+        } else if kind.is_file() {
+            std::fs::copy(entry.path(), dest)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copies_an_example_as_a_new_sketch() {
+        let dir = tempfile::tempdir().unwrap();
+        let example = dir.path().join("lib/examples/HelloWorld");
+        std::fs::create_dir_all(example.join("data")).unwrap();
+        std::fs::write(example.join("HelloWorld.ino"), "void setup() {}").unwrap();
+        std::fs::write(example.join("data/page.html"), "<p>").unwrap();
+        let root = dir.path().join("work");
+        std::fs::create_dir_all(&root).unwrap();
+
+        let first = copy_example(&example, &root).unwrap();
+        assert_eq!(first, root.join("HelloWorld"));
+        assert!(first.join("HelloWorld.ino").is_file());
+        assert!(first.join("data/page.html").is_file());
+
+        let second = copy_example(&example, &root).unwrap();
+        assert_eq!(second, root.join("HelloWorld_2"));
+        assert_eq!(
+            std::fs::read_to_string(second.join("HelloWorld_2.ino")).unwrap(),
+            "void setup() {}"
+        );
+        assert!(!second.join("HelloWorld.ino").exists());
+
+        let err = copy_example(&root.join("missing"), &root).unwrap_err();
+        assert_eq!(err.code, ErrorCode::NotFound);
+    }
 
     #[test]
     fn discovers_the_sketches_of_a_workspace() {

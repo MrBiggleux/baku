@@ -235,6 +235,7 @@ pub fn config(node: &Path, server: &Path, probes: &Probes, root: &Path) -> Serve
         ready_notification: None,
         completion_warm_up: None,
         requests: None,
+        limits: None,
     }
 }
 

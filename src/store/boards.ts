@@ -19,12 +19,14 @@ import type {
   Sketch,
 } from '../lib/boards/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
+import { sketchOfServerKey, sketchServerKey } from '../lib/locations';
 import { releasePort } from '../lib/serial/release';
 import { joinPath } from '../lib/tasks';
 import type { ExitInfo, InstallProgress } from '../lib/types';
 import { reportBuild } from './build';
 import { onFilesChanged } from './fsWatch';
 import { useLayout } from './layout';
+import { useLsp } from './lsp';
 import { useOutput } from './output';
 import { useSettings } from './settings';
 import { notify } from './toasts';
@@ -107,6 +109,17 @@ interface BoardsState {
 
 const tabOf = (tabId: string) => useWorkspace.getState().tabs.find((tab) => tab.id === tabId);
 const workspaceOf = (tabId: string) => tabOf(tabId)?.workspace ?? null;
+
+/**
+ * Restarts the Arduino language servers of a tab that exist (E-M3): one sketch's after a board
+ * change, all of them after a core changed. The editor opens their documents again.
+ */
+export function restartSketchServers(tabId: string, dir?: string) {
+  const servers = useLsp.getState().tabs[tabId] ?? {};
+  for (const key of Object.keys(servers))
+    if (sketchOfServerKey(key) !== null && (dir === undefined || key === sketchServerKey(dir)))
+      void backend.lspRestart(tabId, key).catch(() => {});
+}
 
 /** Core of a board (`arduino:avr:uno` → `arduino:avr`). */
 export const platformOf = (fqbn: string) => fqbn.split(':').slice(0, 2).join(':');
@@ -431,6 +444,8 @@ export const useBoards = create<BoardsState>()(
           }));
           try {
             await backend.boards.setDefaults(joinPath(workspace.root, sketch.dir), { fqbn });
+            // Its language server reads the board from sketch.yaml: started again with it.
+            restartSketchServers(tabId, sketch.dir);
           } catch (error) {
             notify.error(t('boards.saveFailed'), error);
           }
@@ -496,6 +511,7 @@ export const useBoards = create<BoardsState>()(
               else if (!exit.killed) notify.error(t(`boards.core.${action}Failed`, { core }));
               // The cores and the boards changed either way (a partial install counts).
               void loadBoards(tabId);
+              restartSketchServers(tabId);
               void get().loadCores(tabId, true);
             },
           });

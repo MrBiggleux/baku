@@ -180,6 +180,7 @@ fn server_config(dir: &Path) -> ServerConfig {
         ready_notification: None,
         completion_warm_up: None,
         requests: None,
+        limits: None,
     }
 }
 
