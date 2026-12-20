@@ -25,6 +25,8 @@ import {
   SquareTerminal,
   type LucideIcon,
   Boxes,
+  Cable,
+  Usb,
   Braces,
   Binary,
 } from 'lucide-react';
@@ -76,6 +78,10 @@ const EfPanel = lazyPanel(() => import('../ef/EfPanel'));
 const Wf3Panel = lazyPanel(() => import('../wf3/Wf3Panel'));
 // Boards manager (ADR 0019), loaded when first shown.
 const BoardsPanel = lazyPanel(() => import('../boards/BoardsPanel'));
+// Serial Monitor and Plotter (ADR 0019, E-M2), loaded when first shown.
+const SerialPanel = lazyPanel(() => import('../serial/SerialPanel'));
+// USB devices (E-M2), loaded when first shown.
+const DevicesPanel = lazyPanel(() => import('../serial/DevicesPanel'));
 // Profiler (ADR 0012): loaded when first shown, with the kit's flame graph.
 const ProfilerPanel = lazyPanel(() => import('../profiler/ProfilerPanel'));
 const AssembliesPanel = lazyPanel(() => import('../assemblies/AssembliesPanel'));
@@ -139,6 +145,8 @@ export const PANELS: Record<PanelId, PanelDefinition> = {
   ef: { titleKey: 'dock.panels.ef', icon: Database, component: EfPanel },
   wf3: { titleKey: 'dock.panels.wf3', icon: Workflow, component: Wf3Panel },
   boards: { titleKey: 'dock.panels.boards', icon: Cpu, component: BoardsPanel },
+  serial: { titleKey: 'dock.panels.serial', icon: Cable, component: SerialPanel },
+  devices: { titleKey: 'dock.panels.devices', icon: Usb, component: DevicesPanel },
   aspire: { titleKey: 'dock.panels.aspire', icon: Boxes, component: AspirePanel },
   scratch: { titleKey: 'dock.panels.scratch', icon: Braces, component: ScratchPanel },
   preview: { titleKey: 'dock.panels.preview', icon: Eye, component: PreviewPanel },

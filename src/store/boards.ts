@@ -19,6 +19,7 @@ import type {
   Sketch,
 } from '../lib/boards/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
+import { releasePort } from '../lib/serial/release';
 import { joinPath } from '../lib/tasks';
 import type { ExitInfo, InstallProgress } from '../lib/types';
 import { reportBuild } from './build';
@@ -569,6 +570,8 @@ export const useBoards = create<BoardsState>()(
           // `run` resolves once started: the end comes through the channel's exit.
           const done = await waitRun(tabId);
           if (!done || !(compiled as ArduinoRunResult | null)?.success) return;
+          // The Serial Monitor lets the port go for the upload, then opens it again (E-M2).
+          const reopen = await releasePort(port.address);
           await run(
             tabId,
             'upload',
@@ -581,8 +584,9 @@ export const useBoards = create<BoardsState>()(
               ),
             sketch,
             (exit, result) => {
+              const ok = !!exit && (result ? result.success : exit.code === 0) && !exit.killed;
+              reopen(ok ? result?.updatedPort?.address : undefined);
               if (!exit) return;
-              const ok = (result ? result.success : exit.code === 0) && !exit.killed;
               notify.event(
                 exit.killed ? 'info' : ok ? 'success' : 'error',
                 t(
@@ -680,3 +684,35 @@ onFilesChanged((tabId, _root, files) => {
   if (files === null || files.some((p) => /(^|\/)sketch\.ya?ml$|\.(ino|pde)$/i.test(p)))
     void useBoards.getState().load(tabId, true);
 });
+
+/**
+ * Opens the Serial Monitor on the port of the active sketch (ADR 0019, E-M2), else shows the
+ * panel to choose one. The monitor's store is loaded here (`import()`): off the start-up path.
+ */
+export async function openSerialMonitor(tabId: string) {
+  const state = useBoards.getState();
+  const tab = state.tabs[tabId] ?? EMPTY;
+  const workspace = useWorkspace.getState().tabs.find((w) => w.id === tabId)?.workspace;
+  const choice = state.choices[workspace?.path ?? ''] ?? NO_CHOICE;
+  const sketch = activeSketch(tab, choice);
+  const port = portOf(sketch, choice, tab.ports, fqbnOf(sketch, choice));
+  const { useSerial } = await import('./serial');
+  if (!port || port.protocol !== 'serial') {
+    useLayout.getState().show('serial');
+    return;
+  }
+  // The speed the sketch talks at (`Serial.begin(115200)`), for a port opened the first time.
+  let baud: number | undefined;
+  if (sketch && workspace)
+    baud = await backend
+      .readFile(workspace.root, sketch.main)
+      .then((file) => sketchBaud(file.text))
+      .catch(() => undefined);
+  await useSerial.getState().open(tabId, port.address, port.boards[0]?.name ?? port.label, baud);
+}
+
+/** The speed of `Serial.begin(…)` in a sketch (the first one), if any. */
+export function sketchBaud(source: string): number | undefined {
+  const found = /\bSerial\w*\s*\.\s*begin\s*\(\s*(\d{3,7})\b/.exec(source);
+  return found ? Number(found[1]) : undefined;
+}

@@ -88,6 +88,11 @@ pub enum ErrorCode {
     ArduinoCliMissing,
     /// arduino-cli failed (ADR 0019); `subject` is the command, `detail` its error.
     ArduinoCliFailed,
+    /// A serial port is held by another program (Arduino IDE, a terminal) or already open in
+    /// Baku (E-M2); `subject` is the port.
+    SerialBusy,
+    /// A serial port failed (open, settings, I/O); `subject` is the port, `detail` the error.
+    SerialFailed,
     // Rust and C/C++ (ADR 0021).
     /// A tool of the machine is missing: `cargo`, `rust-analyzer` (the rustup component),
     /// `clangd`, `cmake`; `subject` is its id. Settings › Prerequisites installs it.

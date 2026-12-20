@@ -64,6 +64,8 @@ pub mod profiler_processes;
 pub mod replace;
 pub mod scratch;
 pub mod search;
+pub mod serial;
+pub mod usb;
 // Environment of the login shell for an app started from the Finder / Dock (macOS, Linux).
 pub mod shell_env;
 // "Open in Baku" in the file manager's context menu (Settings › General).

@@ -3,13 +3,14 @@
 // when no core has it), the port (the boards detected on each, from the engine's watch),
 // Verify and Upload with their stop, and arduino-cli's download the first time. Choices go to
 // the sketch's `sketch.yaml` (store/boards.ts).
-import { CircleCheck, Download, Loader2, RefreshCw, Square, Upload, X } from 'lucide-react';
+import { Cable, CircleCheck, Download, Loader2, RefreshCw, Square, Upload, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { useT } from '../../i18n';
 import type { Board, BoardPort } from '../../lib/boards/backend';
 import {
   activeSketch,
   fqbnOf,
+  openSerialMonitor,
   platformOf,
   portOf,
   useBoards,
@@ -168,6 +169,15 @@ export function BoardsToolbar() {
           </button>
         </>
       )}
+      <button
+        type="button"
+        className="icon-btn boards-serial"
+        aria-label={t('serial.commands.open')}
+        data-tip={t('serial.commands.open')}
+        onClick={() => void openSerialMonitor(tab.id)}
+      >
+        <Cable size={15} />
+      </button>
       {fqbn &&
       cli &&
       state.boards.length &&

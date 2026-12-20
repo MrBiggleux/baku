@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Brush,
+  Cable,
   CircleCheck,
   CircleX,
   Cpu,
@@ -23,6 +24,7 @@ import {
   Square,
   SquareTerminal,
   Upload,
+  Usb,
   X,
   Boxes,
   Braces,
@@ -44,7 +46,7 @@ import { queueAssemblies } from './assemblyQueue';
 import { requestProfiledRun } from './profilerQueue';
 import { attachFolder } from './attachActions';
 import { useAiSettings } from '../store/aiSettings';
-import { activeSketch, useBoards } from '../store/boards';
+import { activeSketch, openSerialMonitor, useBoards } from '../store/boards';
 import { buildActive, isBuildable, useBuild } from '../store/build';
 import { useLayout } from '../store/layout';
 import { useLsp } from '../store/lsp';
@@ -373,6 +375,28 @@ export function registerShellCommands(): () => void {
       icon: icon(RotateCw),
       enabled: hasSketch,
       run: () => void useBoards.getState().refreshPorts(useWorkspace.getState().activeId),
+    },
+    // Serial Monitor (ADR 0019, E-M2): any port, a sketch or not.
+    {
+      id: 'serial.open',
+      label: (t) => t('serial.commands.open'),
+      group: (t) => t('serial.group'),
+      icon: icon(Cable),
+      run: () => void openSerialMonitor(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'serial.show',
+      label: (t) => t('serial.commands.show'),
+      group: (t) => t('serial.group'),
+      icon: icon(Cable),
+      run: () => useLayout.getState().show('serial'),
+    },
+    {
+      id: 'devices.show',
+      label: (t) => t('devices.commands.show'),
+      group: (t) => t('serial.group'),
+      icon: icon(Usb),
+      run: () => useLayout.getState().show('devices'),
     },
     {
       id: 'boards.installCli',

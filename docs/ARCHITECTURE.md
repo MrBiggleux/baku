@@ -2224,7 +2224,55 @@ message [-Wflag]`, tool errors, `Compilation error: …`, `Error during Upload: 
   on every command through `arduino_configure`). **New file › Arduino sketch**
   (`fileTemplates.ts`): `<Name>/<Name>.ino` (letters, digits and `_`) and `sketch.yaml`.
 - **Not done**: a `sketch.yaml` schema (Baku has no YAML language server to read one) and
-  keymap entries for Verify / Upload (the palette commands stand in); E-M2 the serial monitor.
+  keymap entries for Verify / Upload (the palette commands stand in).
+
+### Serial Monitor, Plotter and USB devices (issue #84, E-M2)
+
+Decisions E4 and E5 of ADR 0019: Baku opens the ports itself (`serialport`), not through
+arduino-cli's pluggable monitor, so every setting and the DTR / RTS lines are reachable.
+
+- **Core** (`crates/baku-core/src/serial.rs`): sessions owned by a main tab (ADR 0009). A
+  reader thread (50 ms read timeout, never drops bytes), an emitter that coalesces as the
+  terminal does (16 ms or 32 KB) and hands raw bytes to the sink, a writer fed by a channel (a
+  board that stops reading never blocks `write`). `configure` changes the speed, frame, flow
+  control and signals of an open port; `set_signals` drives DTR / RTS (the reset pulse). A
+  port open twice is refused with `serial-busy` (also EBUSY: another program holds it); an
+  unplugged board ends its session as `lost`. `close` waits for the threads (≤ 500 ms) so an
+  upload can follow. Tests: settings, coalescing, a pty pair on Unix (read, write, close).
+- **USB** (`crates/baku-core/src/usb.rs`, nusb 0.2.9, MIT / Apache-2.0): the devices with the
+  descriptors read without opening them (ids, strings, class, speed, `bcdUSB`, bus and address,
+  interfaces) and their serial ports (matched with `serialport`'s enumeration on VID, PID and
+  serial number); a hotplug watch (`watch_devices`, polled on its own thread by a small
+  `Waker`: no async runtime) started once, whose events reach the UI while the Devices view
+  listens. Enumeration and watch only: raw transfers need WinUSB or udev rules (not in v1).
+- **Tauri** (`src-tauri/src/serial.rs`, `usb.rs`): `serial_sessions`, `serial_open`,
+  `serial_write`, `serial_configure`, `serial_set_signals`, `serial_close`, `serial_close_tab`
+  (with the tab), events `baku://serial` (`data` in base64 for the hex view, `closed` with its
+  reason); `usb_devices`, `usb_watch`, events `baku://usb` (`added`, `removed`). Every session
+  is closed when Baku exits.
+- **UI**: `store/serial.ts` (per tab: monitors, one per port, kept when their session ends;
+  persisted per port: the settings; the line ending, timestamps, the echo and the view), the
+  lines in a mutable `LineBuffer` per monitor (`lib/serial/lines.ts`: lines cut at `\n`, an
+  open line shown, 50 000 kept, the plotter's samples of numeric lines; the store bumps a
+  `version` instead of copying arrays). `components/serial/SerialPanel.tsx` (panel `serial`,
+  lazy): monitor tabs with their status, speed and settings menu, DTR / RTS, reset, the text and
+  hex views virtualised (`memo` rows keyed by absolute position, the top line kept in place when
+  old lines go), search, save, clear, the send field (line endings, history, hex bytes);
+  `SerialPlotter.tsx` (lazy): SVG curves in `--serial-1…6` with a dash per series, legend
+  toggles, a window of 100 to 2 000 samples, freeze, and the value table. "Send to Logs" appends
+  the completed lines to an Output channel `serial:<port>` read by the log engine (structured
+  view on). `DevicesPanel.tsx` (panel `devices`): boards first, details, a port opens the
+  monitor, new devices marked and announced. Uploads release the monitors on their port and
+  reopen them on the port the board came back on (`lib/serial/release.ts`, a registry so the
+  serial store stays off the start-up path). The first open from the boards toolbar uses the
+  sketch's `Serial.begin(…)` speed (`sketchBaud`). Palette: `serial.open`, `serial.show`,
+  `devices.show`.
+- **Demo** (`demoSerial.ts`, `demoUsb.ts`): the UNO prints the WeatherStation's readings at
+  115200 baud and answers `help`, `status`, `reset` (a wrong speed garbles the bytes, DTR
+  resets it); the ESP32 prints its boot ROM lines and JSON logs; the USB list has both boards, a
+  keyboard and a hub, and a Pico in BOOTSEL is plugged a few seconds after the view opens.
+- **Tests**: `serial::*` and `usb::*` (Rust), `lib/serial/lines.test.ts`, `store/boards.test.ts`
+  (`sketchBaud`).
 
 ## Design pattern templates (issue #55)
 

@@ -34,9 +34,11 @@ const LAZY_LIBRARY_USERS =
 // The developer toolbox's logic (`lib/devtools/`, `lib/regex/`) too: used by its window and the
 // editor (both lazy) and by the demo engine (file hashes), never at start-up. The notes too (store,
 // list, detection, formatting): loaded after start-up; `lib/notes/documents.ts` stays, read by the
-// editor session.
+// editor session. The Serial Monitor and the USB devices (E-M2) too: their store and lines are
+// loaded with their panels or by "open the board's port"; `lib/serial/release.ts` stays (the
+// boards store asks it at an upload).
 const LAZY_VIEW_MODULES =
-  /[\\/]src[\\/](store[\\/]wf3\.ts|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/](devtools|regex)[\\/]|store[\\/]profiler\.ts|lib[\\/](profiler|requests)\.ts|store[\\/]notes\.ts|lib[\\/]notes[\\/](?!documents\.ts)|components[\\/]notes[\\/](?!LazyNotesList))/;
+  /[\\/]src[\\/](store[\\/](wf3|serial)\.ts|lib[\\/]serial[\\/](?!release\.ts)|components[\\/]serial[\\/]|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/](devtools|regex)[\\/]|store[\\/]profiler\.ts|lib[\\/](profiler|requests)\.ts|store[\\/]notes\.ts|lib[\\/]notes[\\/](?!documents\.ts)|components[\\/]notes[\\/](?!LazyNotesList))/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in

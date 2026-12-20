@@ -18,6 +18,8 @@ export const dock: Messages['dock'] = {
     aspire: 'Aspire',
     wf3: 'WF3 workflows',
     boards: 'Boards',
+    serial: 'Serial Monitor',
+    devices: 'USB Devices',
     coverage: 'Coverage',
     variables: 'Variables',
     watch: 'Watch',

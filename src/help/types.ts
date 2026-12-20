@@ -76,6 +76,8 @@ export const HELP_TOPICS = [
   'scratch',
   // Boards of the Arduino ecosystem (ADR 0019, boards.ts).
   'boards',
+  // Serial Monitor, Serial Plotter and USB devices (ADR 0019, E-M2, serial.ts).
+  'serial',
   // Rust and C/C++: rust-analyzer, clangd, cargo and CMake tasks (ADR 0021, native.ts).
   'native',
   // Live counters, CPU flame graph, heap snapshots and AI analysis (ADR 0012, profiler.ts).
@@ -150,6 +152,7 @@ export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   ef: 'use',
   scratch: 'use',
   boards: 'use',
+  serial: 'use',
   native: 'use',
   profiler: 'use',
   aspire: 'use',

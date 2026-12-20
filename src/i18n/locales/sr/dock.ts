@@ -18,6 +18,8 @@ export const dock: Messages['dock'] = {
     aspire: 'Aspire',
     wf3: 'WF3 tokovi rada',
     boards: 'Ploče',
+    serial: 'Serijski monitor',
+    devices: 'USB uređaji',
     coverage: 'Pokrivenost',
     variables: 'Promenljive',
     watch: 'Praćenje',

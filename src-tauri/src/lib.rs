@@ -38,9 +38,11 @@ mod process;
 mod resources;
 mod retarget;
 mod search;
+mod serial;
 mod terminal;
 mod testing;
 mod traced;
+mod usb;
 // Entity Framework manager (ADR 0018).
 mod ef;
 mod updater;
@@ -117,6 +119,10 @@ pub fn run() {
         .manage(commands::LaunchPaths::default())
         // Integrated terminal: running shells, by id (terminal.rs).
         .manage(terminal::Terminals::default())
+        // Serial Monitor (ADR 0019, E-M2): open serial sessions, by id (serial.rs).
+        .manage(baku_core::serial::Serial::default())
+        // USB devices and their hotplug watch (usb.rs).
+        .manage(baku_core::usb::UsbWatch::default())
         // Find in files: cancellation flags of the running searches.
         .manage(search::Searches::default())
         // .NET workspace hosts, one per main tab (dotnet_host.rs).
@@ -224,6 +230,15 @@ pub fn run() {
             terminal::terminal_resize,
             terminal::terminal_kill,
             terminal::terminal_kill_tab,
+            serial::serial_sessions,
+            serial::serial_open,
+            serial::serial_write,
+            serial::serial_configure,
+            serial::serial_set_signals,
+            serial::serial_close,
+            serial::serial_close_tab,
+            usb::usb_devices,
+            usb::usb_watch,
             search::search_start,
             search::search_cancel,
             search::search_replace_preview,
@@ -490,6 +505,8 @@ pub fn run() {
                     scope.spawn(|| app.state::<git::GitWatchers>().stop_all());
                     // Shells and what runs in them (`npm start`, `dotnet watch`…).
                     scope.spawn(|| app.state::<terminal::Terminals>().kill_all());
+                    // Serial ports opened by the monitor.
+                    scope.spawn(|| app.state::<baku_core::serial::Serial>().close_all());
                     // Tasks (`ng serve`…) and builds never outlive Baku.
                     scope.spawn(|| {
                         if let Some(processes) = app.try_state::<baku_core::process::Processes>() {

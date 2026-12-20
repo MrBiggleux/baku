@@ -14,6 +14,7 @@ import { sr as languages } from './languages';
 import { sr as coverage } from './coverage';
 import { sr as ef } from './ef';
 import { sr as boards } from './boards';
+import { sr as serial } from './serial';
 import { sr as migrate } from './migrate';
 import { sr as aspire } from './aspire';
 import { sr as scratch } from './scratch';
@@ -1228,6 +1229,7 @@ export const sr: HelpContent = {
     ef,
     wf3,
     boards,
+    serial,
     native,
     t4,
     profiler,

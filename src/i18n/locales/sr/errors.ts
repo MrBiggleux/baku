@@ -55,6 +55,8 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI još nije instaliran: instalirajte ga iz naslovne trake.',
   'arduino-cli-failed': 'Arduino CLI komanda „{subject}“ nije uspela.',
+  'serial-busy': 'Port {subject} je već otvoren (Arduino IDE, terminal ili drugi monitor).',
+  'serial-failed': 'Serijski port {subject} nije uspeo.',
   // Rust and C/C++ (ADR 0021).
   'diagnostics-failed': 'Profilisanje nije uspelo ({subject}).',
   'native-tool-missing':
@@ -142,6 +144,8 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI još nije instaliran.',
     'arduino-cli-failed': 'Arduino CLI komanda nije uspela.',
+    'serial-busy': 'Serijski port je već otvoren u drugom programu.',
+    'serial-failed': 'Serijski port nije uspeo.',
     'diagnostics-failed': 'Profilisanje nije uspelo.',
     'native-tool-missing':
       'Rust ili C/C++ alat nije pronađen: pogledajte Podešavanja › Preduslovi.',
