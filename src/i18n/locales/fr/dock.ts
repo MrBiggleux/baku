@@ -17,6 +17,8 @@ export const dock = {
     aspire: 'Aspire',
     wf3: 'Workflows WF3',
     boards: 'Cartes',
+    serial: 'Moniteur série',
+    devices: 'Périphériques USB',
     coverage: 'Couverture',
     variables: 'Variables',
     watch: 'Espion',

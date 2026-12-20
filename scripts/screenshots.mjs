@@ -1251,6 +1251,63 @@ scenarios['boards-manager'] = async () => {
   await page.close();
 };
 
+// Serial Monitor (ADR 0019, E-M2): the UNO's port opened from the boards toolbar, the
+// WeatherStation's lines with their times, a command typed and its answer.
+async function serialMonitor() {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('WeatherStation.ino').first().click();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Moniteur série : ouvrir le port de la carte' }).click();
+  await page.locator('.serial-line').first().waitFor({ timeout: 15000 });
+  await tallBottom(page, 400);
+  return page;
+}
+
+scenarios['serial-monitor'] = async () => {
+  const page = await serialMonitor();
+  await page.getByRole('button', { name: 'Horodatage' }).click();
+  await page.waitForTimeout(1500);
+  const input = page.getByRole('textbox', { name: 'Envoyer à la carte' });
+  await input.fill('status');
+  await input.press('Enter');
+  await page.waitForTimeout(1800);
+  await page.mouse.move(700, 60);
+  await shot(page, 'serial-monitor-dark');
+  await page.close();
+};
+
+// Serial Plotter: the temperature and humidity of the same board as curves.
+scenarios['serial-plotter'] = async () => {
+  const page = await serialMonitor();
+  await page.getByRole('radio', { name: 'Courbes' }).click();
+  await page.waitForTimeout(9000);
+  await page.mouse.move(700, 60);
+  await shot(page, 'serial-plotter-dark');
+  await page.close();
+};
+
+// USB Devices (E-M2): the boards with their serial ports first, the UNO's descriptors, then a
+// Raspberry Pi Pico plugged in BOOTSEL mode (a drive, no port), marked as new.
+scenarios['usb-devices'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('Périphériques USB');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.locator('.device-row').first().waitFor({ timeout: 15000 });
+  await wideLeft(page, 400);
+  await page.getByRole('button', { name: 'Détails de Arduino Uno' }).click();
+  await page.locator('.device-row.fresh').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(700);
+  await page.mouse.move(870, 300);
+  await shot(page, 'usb-devices-dark');
+  await page.close();
+};
+
 // Entity Framework manager (ADR 0018): the EF panel (project, context, entities) and the model
 // of `ShopDbContext` as a document: tables, properties and columns, keys, relations, indexes.
 scenarios['ef-model'] = async () => {

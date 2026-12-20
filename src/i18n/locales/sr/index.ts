@@ -8,6 +8,7 @@ import { common } from './common';
 import { coverage } from './coverage';
 import { debug } from './debug';
 import { decompiled } from './decompiled';
+import { devices } from './devices';
 import { devtools } from './devtools';
 import { diagrams } from './diagrams';
 import { dock } from './dock';
@@ -39,6 +40,7 @@ import { preview } from './preview';
 import { retarget } from './retarget';
 import { scratch } from './scratch';
 import { search } from './search';
+import { serial } from './serial';
 import { stack } from './stack';
 import { styles } from './styles';
 import { t4 } from './t4';
@@ -63,6 +65,7 @@ export const sr: Messages = {
   coverage,
   debug,
   decompiled,
+  devices,
   devtools,
   diagrams,
   dock,
@@ -94,6 +97,7 @@ export const sr: Messages = {
   retarget,
   scratch,
   search,
+  serial,
   stack,
   styles,
   t4,

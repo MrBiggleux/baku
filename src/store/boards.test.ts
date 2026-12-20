@@ -1,7 +1,7 @@
 // Pure helpers of the boards store (ADR 0019): the active sketch, its board and its port.
 import { describe, expect, it } from 'vitest';
 import type { BoardPort, Sketch } from '../lib/boards/backend';
-import { activeSketch, fqbnOf, platformOf, portOf, type BoardsChoice } from './boards';
+import { activeSketch, fqbnOf, platformOf, portOf, sketchBaud, type BoardsChoice } from './boards';
 
 const sketch = (dir: string, defaults: Sketch['defaults'] = {}): Sketch => ({
   dir,
@@ -81,5 +81,16 @@ describe('boards store helpers', () => {
     expect(
       portOf(sketch('Blink'), choice({ port: { Blink: '/dev/ttyS0' } }), ports, null)?.address,
     ).toBe('/dev/ttyS0');
+  });
+});
+
+describe('sketchBaud', () => {
+  it('reads the speed of the first Serial.begin', () => {
+    expect(sketchBaud('void setup() {\n  Serial.begin(115200);\n  Serial1.begin(9600);\n}')).toBe(
+      115200,
+    );
+    expect(sketchBaud('SerialUSB . begin ( 57600 );')).toBe(57600);
+    expect(sketchBaud('// no serial here')).toBeUndefined();
+    expect(sketchBaud('Serial.begin(BAUD);')).toBeUndefined();
   });
 });

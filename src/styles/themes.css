@@ -1034,6 +1034,17 @@
   --flame-rpc: var(--ft-purple);
   --flame-messaging: var(--ft-green);
   --flame-internal: var(--ft-grey);
+  /* Serial Monitor (ADR 0019, E-M2): the plotter's series (branch colours of the family, each
+   * series also has its own dash), the lines sent from the monitor, the timestamps. */
+  --serial-1: var(--lane-0);
+  --serial-2: var(--lane-1);
+  --serial-3: var(--lane-2);
+  --serial-4: var(--lane-3);
+  --serial-5: var(--lane-4);
+  --serial-6: var(--lane-5);
+  --serial-sent: var(--accent);
+  --serial-time: var(--text-faint);
+  --serial-grid: color-mix(in srgb, var(--border) 70%, transparent);
 }
 [data-kind='light'] {
   --accent-strong: color-mix(in srgb, var(--accent) 85%, black);

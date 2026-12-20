@@ -57,6 +57,8 @@ export const errors: Messages['errors'] = {
   // Boards of the Arduino ecosystem (ADR 0019).
   'arduino-cli-missing': 'Arduino CLI is not installed yet: install it from the title bar.',
   'arduino-cli-failed': 'The Arduino CLI command “{subject}” failed.',
+  'serial-busy': 'The port {subject} is already open (Arduino IDE, a terminal or another monitor).',
+  'serial-failed': 'The serial port {subject} failed.',
   // Rust and C/C++ (ADR 0021).
   'diagnostics-failed': 'Profiling failed ({subject}).',
   'native-tool-missing':
@@ -144,6 +146,8 @@ export const errors: Messages['errors'] = {
     // Boards of the Arduino ecosystem (ADR 0019).
     'arduino-cli-missing': 'Arduino CLI is not installed yet.',
     'arduino-cli-failed': 'An Arduino CLI command failed.',
+    'serial-busy': 'The serial port is already open in another program.',
+    'serial-failed': 'The serial port failed.',
     'diagnostics-failed': 'Profiling failed.',
     'native-tool-missing': 'Rust or C/C++ tool not found: see Settings › Prerequisites.',
     // Log sources (issue #60).

@@ -1,0 +1,554 @@
+/*
+ * Serial Monitor and Plotter (components/serial/, ADR 0019, E-M2). Colours: only theme
+ * variables (styles/themes.css: `--serial-*` for the curves, the echo and the times).
+ */
+
+.serial-panel,
+.serial-monitor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.serial-monitor {
+  flex: 1;
+}
+
+/* Sub-tabs: one per port (as the terminals). */
+.serial-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.serial-tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.serial-tab {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 260px;
+  height: 26px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  cursor: default;
+}
+.serial-tab:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.serial-tab.active {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.serial-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.serial-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+  opacity: 0;
+}
+.serial-tab:hover .serial-tab-close,
+.serial-tab.active .serial-tab-close {
+  opacity: 1;
+}
+.serial-tab-close:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+/* Status: a dot, also told in words (never by its colour alone). */
+.serial-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--text-faint);
+  border-radius: 50%;
+}
+.serial-dot.open {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.serial-dot.lost {
+  border-color: var(--error);
+  background: var(--error);
+}
+.serial-dot.released {
+  border-color: var(--warn);
+  border-style: dashed;
+}
+.serial-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.serial-status.lost {
+  color: var(--error);
+}
+
+/* Toolbar: wraps in a narrow panel. */
+.serial-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.serial-toolbar .select.serial-baud,
+.serial-send .select.serial-ending {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.chip-toggle {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11px;
+}
+.chip-toggle:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.chip-toggle.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.chip-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Search bar. */
+.serial-find {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.serial-find .input {
+  flex: 1;
+  max-width: 320px;
+}
+.serial-find-count {
+  min-width: 70px;
+  font-size: 12px;
+}
+
+/* Lines. */
+.serial-lines {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--editor-bg);
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.serial-lines:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.serial-dropped {
+  padding: 2px 10px;
+  font-size: 11.5px;
+  font-style: italic;
+}
+.serial-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 10px;
+  padding: 1px 10px;
+  color: var(--text);
+}
+.serial-text,
+.serial-hex {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.serial-ascii {
+  flex: none;
+  color: var(--text-muted);
+  white-space: pre;
+}
+.serial-time {
+  flex: none;
+  color: var(--serial-time);
+  font-variant-numeric: tabular-nums;
+}
+.serial-line.sent {
+  color: var(--serial-sent);
+}
+.serial-sent-mark {
+  flex: none;
+  font-weight: 600;
+}
+.serial-line.match {
+  background: color-mix(in srgb, var(--highlight) 45%, transparent);
+}
+.serial-line.current {
+  background: var(--highlight);
+  color: var(--highlight-text);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.serial-loading {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+/* Line to send. */
+.serial-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--border);
+}
+.serial-input {
+  flex: 1;
+  height: 24px;
+  min-width: 160px;
+  font-family: var(--font-code);
+}
+.serial-input.invalid {
+  border-color: var(--error);
+}
+.serial-invalid {
+  flex-basis: 100%;
+  order: 9;
+  color: var(--error);
+  font-size: 11.5px;
+}
+
+/* Plotter. */
+.serial-plotter {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.serial-plotter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.serial-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.serial-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+}
+.serial-legend-item:hover {
+  background: var(--bg-hover);
+}
+.serial-legend-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.serial-legend-item.off {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+.serial-legend-item.off svg {
+  opacity: 0.35;
+}
+.serial-legend-value {
+  color: var(--text-muted);
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
+}
+.serial-plot-area {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--editor-bg);
+}
+.serial-plot-area svg {
+  display: block;
+}
+.serial-grid {
+  stroke: var(--serial-grid);
+  stroke-width: 1;
+}
+.serial-axis {
+  fill: var(--text-faint);
+  font-family: var(--font-code);
+  font-size: 10.5px;
+}
+.serial-series {
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.serial-series.s0 {
+  stroke: var(--serial-1);
+}
+.serial-series.s1 {
+  stroke: var(--serial-2);
+}
+.serial-series.s2 {
+  stroke: var(--serial-3);
+}
+.serial-series.s3 {
+  stroke: var(--serial-4);
+}
+.serial-series.s4 {
+  stroke: var(--serial-5);
+}
+.serial-series.s5 {
+  stroke: var(--serial-6);
+}
+.serial-plot-empty {
+  padding: 16px;
+  font-size: 12.5px;
+}
+.serial-plot-table {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--editor-bg);
+}
+.serial-plot-table:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.serial-plot-table table {
+  border-collapse: collapse;
+  font-family: var(--font-code);
+  font-size: 12px;
+}
+.serial-plot-table th,
+.serial-plot-table td {
+  padding: 2px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.serial-plot-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-elev);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .serial-series {
+    stroke: CanvasText;
+  }
+  .serial-line.current {
+    outline-color: Highlight;
+  }
+}
+
+/* USB Devices (DevicesPanel). */
+.devices-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.devices-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.devices-count {
+  font-size: 12px;
+}
+.devices-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+}
+.device-row {
+  border-radius: 6px;
+}
+.device-row + .device-row {
+  margin-top: 2px;
+}
+.device-row.fresh {
+  background: var(--accent-soft);
+  animation: device-arrive 0.6s ease-out;
+}
+@keyframes device-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .device-row.fresh {
+    animation: none;
+  }
+}
+.device-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+}
+.device-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.device-toggle:hover {
+  background: var(--bg-hover);
+}
+.device-toggle:focus-visible,
+.device-port:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.device-chevron {
+  flex: none;
+  color: var(--text-faint);
+  transition: transform 0.15s;
+}
+.device-chevron.open {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .device-chevron {
+    transition: none;
+  }
+}
+.device-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.device-row.board .device-icon {
+  color: var(--accent);
+}
+.device-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.device-name {
+  font-size: 12.5px;
+}
+.device-sub {
+  font-size: 11.5px;
+}
+.device-new {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.device-port {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 11px;
+}
+.device-port:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.device-details {
+  display: grid;
+  grid-template-columns: minmax(80px, max-content) minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 2px 8px 8px 28px;
+  font-size: 12px;
+}
+.device-details dt {
+  color: var(--text-muted);
+}
+.device-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.device-details dd.mono {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+}
+.device-interfaces {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

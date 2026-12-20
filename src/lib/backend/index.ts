@@ -133,6 +133,7 @@ import type { GitBackend } from '../git/backend';
 import type { LanguagesBackend } from '../languages/backend';
 import type { DecompiledBackend } from '../decompiled';
 import type { BoardsBackend } from '../boards/backend';
+import type { SerialBackend, UsbBackend } from '../serial/backend';
 
 /**
  * Contract between the UI and the engine. Two implementations:
@@ -885,6 +886,10 @@ export interface Backend {
   decompiled: DecompiledBackend;
   /* Boards of the Arduino ecosystem (ADR 0019, `src-tauri/src/arduino.rs`, lib/boards/backend.ts). */
   boards: BoardsBackend;
+  /* Serial Monitor (ADR 0019, E-M2, `src-tauri/src/serial.rs`, lib/serial/backend.ts). */
+  serial: SerialBackend;
+  /* USB devices and hotplug (ADR 0019, E-M2, `src-tauri/src/usb.rs`, nusb). */
+  usb: UsbBackend;
 }
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;

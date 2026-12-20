@@ -130,6 +130,14 @@ import type {
   BoardsEvent,
   Sketch,
 } from '../boards/backend';
+import type {
+  SerialBackend,
+  SerialEvent,
+  SerialSession,
+  UsbBackend,
+  UsbDevice,
+  UsbEvent,
+} from '../serial/backend';
 
 /**
  * Rust engine through the Tauri commands (`src-tauri/src/commands.rs`). Tauri converts
@@ -610,6 +618,8 @@ export const tauriBackend: Backend = {
   },
   languages: tauriLanguages(),
   boards: tauriBoards(),
+  serial: tauriSerial(),
+  usb: tauriUsb(),
   decompiled: {
     read: (path) => invoke<ExternalDocument>('decompiled_read', { path }),
     sourceLinkDocuments: (tabId, root, origin) =>
@@ -655,6 +665,36 @@ function tauriBoards(): BoardsBackend {
     stopTab: (tabId) => invoke<void>('arduino_stop_tab', { tabId }),
     onEvent: (listener) => {
       const stop = listen<BoardsEvent>('baku://boards', (event) => listener(event.payload));
+      return () => void stop.then((unlisten) => unlisten());
+    },
+  };
+}
+
+/** Serial Monitor (`src-tauri/src/serial.rs`, ADR 0019, E-M2). */
+function tauriSerial(): SerialBackend {
+  return {
+    sessions: () => invoke<SerialSession[]>('serial_sessions'),
+    open: (tabId, port, settings) =>
+      invoke<SerialSession>('serial_open', { tabId, port, settings }),
+    write: (id, data) => invoke<void>('serial_write', { id, data }),
+    configure: (id, settings) => invoke<SerialSession>('serial_configure', { id, settings }),
+    setSignals: (id, dtr, rts) => invoke<void>('serial_set_signals', { id, dtr, rts }),
+    close: (id) => invoke<void>('serial_close', { id }),
+    closeTab: (tabId) => invoke<void>('serial_close_tab', { tabId }),
+    onEvent: (listener) => {
+      const stop = listen<SerialEvent>('baku://serial', (event) => listener(event.payload));
+      return () => void stop.then((unlisten) => unlisten());
+    },
+  };
+}
+
+/** USB devices and hotplug (`src-tauri/src/usb.rs`, ADR 0019, E-M2). */
+function tauriUsb(): UsbBackend {
+  return {
+    devices: () => invoke<UsbDevice[]>('usb_devices'),
+    watch: (on) => invoke<void>('usb_watch', { on }),
+    onEvent: (listener) => {
+      const stop = listen<UsbEvent>('baku://usb', (event) => listener(event.payload));
       return () => void stop.then((unlisten) => unlisten());
     },
   };

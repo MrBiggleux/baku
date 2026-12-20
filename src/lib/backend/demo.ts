@@ -53,6 +53,8 @@ import { demoGit } from './demoGit';
 import { demoExcluded, demoLanguages } from './demoLanguages';
 import { demoWeb } from './demoWeb';
 import { demoBoards } from './demoBoards';
+import { demoSerial } from './demoSerial';
+import { demoUsb } from './demoUsb';
 import { demoProjectFacts } from './demoDiagrams';
 import { DEMO_USER_TEMPLATES } from './demoTemplates';
 import type { Backend } from './index';
@@ -640,4 +642,8 @@ export const demoBackend: Backend = {
   decompiled: demoDecompiled,
   // Boards of the Arduino ecosystem: an UNO and an ESP32 plugged in, simulated runs (demoBoards.ts).
   boards: demoBoards,
+  // Serial Monitor: the UNO and the ESP32 talk (demoSerial.ts).
+  serial: demoSerial,
+  // USB devices: the same boards, a keyboard, a hub; a Pico plugged later (demoUsb.ts).
+  usb: demoUsb,
 };

@@ -22,6 +22,10 @@ export const PANEL_IDS = [
   'wf3',
   // Boards manager of the Arduino ecosystem (ADR 0019): the cores.
   'boards',
+  // Serial Monitor and Plotter of the boards (ADR 0019, E-M2).
+  'serial',
+  // USB devices with their serial ports, updated on hotplug (E-M2).
+  'devices',
   // Live component preview (React, Angular, AngularJS), beside the editor.
   'preview',
   // C# scratches and the SQL console: the results of the scratch shown.
@@ -54,7 +58,16 @@ export const isPanelId = (value: unknown): value is PanelId =>
 export const DEFAULT_DOCKING: Docking<PanelId> = {
   zones: {
     left: [
-      dockGroup('left', ['explorer', 'search', 'ef', 'wf3', 'boards', 'aspire', 'assemblies']),
+      dockGroup('left', [
+        'explorer',
+        'search',
+        'ef',
+        'wf3',
+        'boards',
+        'devices',
+        'aspire',
+        'assemblies',
+      ]),
     ],
     right: [dockGroup('right', ['outline', 'pluginViews', 'ai', 'preview'])],
     bottom: [
@@ -70,6 +83,7 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
         'logs',
         'scratch',
         'profiler',
+        'serial',
       ]),
       // As Visual Studio: Locals and Watch on the left, Call Stack and Breakpoints on the
       // right, next to the output (closed until a session needs them).
@@ -90,6 +104,10 @@ export const DEFAULT_DOCKING: Docking<PanelId> = {
     'wf3',
     // Shown from the palette ("Boards: manage the cores").
     'boards',
+    // Shown by "Serial Monitor: open the board's port" (palette, boards toolbar).
+    'serial',
+    // Shown from the palette or the Serial Monitor ("USB Devices: show the list").
+    'devices',
     // Shown from the palette ("Preview: show the component preview").
     'preview',
     // Shown by the first run of a scratch.
