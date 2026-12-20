@@ -2305,6 +2305,36 @@ Decision E6 of ADR 0019, amended by the spike ([spikes/arduino-language-server.m
   `crates/baku-core/tests/arduino_language_server.rs` (ignored by default),
   `editor/arduino.test.ts`, `lib/locations.test.ts`, `demoArduino.test.ts`.
 
+### Library manager and examples (issue #108, E-M3)
+
+- **Core** (`arduino/cli.rs`): `Cli::libraries` (`lib list`, with a board `--all --fqbn`: the
+  core's and the IDE's libraries too; `release` gives a newer version), `Cli::library_search`
+  (`lib search --omit-releases-details`, at most `SEARCH_LIMIT` results, merged with the
+  installed copies: version, folder, examples, `provides_includes`), `library_command_spec`
+  (`lib install <name>[@version] | upgrade | uninstall`, a task of the tab).
+  `update_index` downloads the library index with the package indexes.
+  `sketch::copy_example` copies an example folder into the workspace as a new sketch
+  (`HelloWorld`, `HelloWorld_2`… with its main file renamed to match; links skipped).
+- **Tauri** (`src-tauri/src/arduino.rs`): `arduino_libraries`, `arduino_library_search`,
+  `arduino_library_run`, `arduino_example_copy`.
+- **UI**: the `libraries` panel (`components/boards/LibrariesPanel.tsx`, hidden until the
+  palette's _Boards: manage the libraries_) and its store (`store/libraries.ts`), both lazy
+  (`LAZY_VIEW_MODULES`). Without a search it lists the installed libraries with those of the
+  active sketch's core; a search (debounced, stale answers dropped) lists the index. Install,
+  update, remove and "install another version" run through `useOutput.run` and restart the
+  sketches' language servers. _Include in the sketch_ adds the `#include` lines
+  (`lib/boards/libraries.ts`: after the includes at the top, else after the opening comments)
+  to the active sketch source, else the sketch's main file: an open document through the
+  editor's port (`loadedEditorPort`, one undo step, Monaco never loaded for it), any other
+  file on the disk. An example is copied with `exampleCopy`, opened, made the active sketch,
+  and given the board of the sketch active before.
+- **Demo** (`demoLibraries.ts`): a small index, LiquidCrystal and Servo installed (Servo with
+  an update), Wire, SPI and EEPROM in the AVR core; examples copied into the simulated disk
+  (the demo's `sketches` lists them).
+- **Tests**: `arduino::cli::tests::reads_and_merges_the_libraries`,
+  `arduino::sketch::tests::copies_an_example_as_a_new_sketch`, `lib/boards/libraries.test.ts`,
+  `demoLibraries.test.ts`.
+
 ## Design pattern templates (issue #55)
 
 Format, sources and tests: [templates.md](templates.md).

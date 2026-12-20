@@ -280,8 +280,10 @@ documentation, signature help, document symbols (Outline), rename and formatting
   own `.clang-format` (no separate clang-format: the spike found none in clangd's release).
   `compile_commands.json` is written by `compile --only-compilation-database` for the
   clangd-only fallback below (not built in E-M3: see the spike).
-- Library manager panel (`lib search`, `lib install`, `lib upgrade`, `lib examples`), examples
-  opened as new sketches, "Include library" inserting `#include` lines.
+- Library manager panel (`lib search`, `lib list`, `lib install`, `lib upgrade`,
+  `lib uninstall`; the examples come from the `examples` of `lib list`, so `lib examples` is not
+  needed), examples copied into the workspace as new sketches, "Include library" inserting
+  `#include` lines (built: issue #108).
 
 #### Alternative: clangd alone
 

@@ -36,9 +36,10 @@ const LAZY_LIBRARY_USERS =
 // list, detection, formatting): loaded after start-up; `lib/notes/documents.ts` stays, read by the
 // editor session. The Serial Monitor and the USB devices (E-M2) too: their store and lines are
 // loaded with their panels or by "open the board's port"; `lib/serial/release.ts` stays (the
-// boards store asks it at an upload).
+// boards store asks it at an upload). The Library manager of the boards (E-M3) too: its store
+// and logic are loaded with its panel.
 const LAZY_VIEW_MODULES =
-  /[\\/]src[\\/](store[\\/](wf3|serial)\.ts|lib[\\/]serial[\\/](?!release\.ts)|components[\\/]serial[\\/]|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/](devtools|regex)[\\/]|store[\\/]profiler\.ts|lib[\\/](profiler|requests)\.ts|store[\\/]notes\.ts|lib[\\/]notes[\\/](?!documents\.ts)|components[\\/]notes[\\/](?!LazyNotesList))/;
+  /[\\/]src[\\/](store[\\/](wf3|serial|libraries)\.ts|lib[\\/]boards[\\/]libraries\.ts|lib[\\/]serial[\\/](?!release\.ts)|components[\\/]serial[\\/]|lib[\\/]wf3[\\/](?!documents\.ts)|components[\\/]wf3[\\/]|lib[\\/](devtools|regex)[\\/]|store[\\/]profiler\.ts|lib[\\/](profiler|requests)\.ts|store[\\/]notes\.ts|lib[\\/]notes[\\/](?!documents\.ts)|components[\\/]notes[\\/](?!LazyNotesList))/;
 
 /**
  * Directories of the installed packages `names` and of all their dependencies (as resolved in

@@ -1276,6 +1276,34 @@ scenarios['boards-manager'] = async () => {
   await page.close();
 };
 
+// Library manager (ADR 0019, E-M3): the installed libraries with those of the UNO's core,
+// Servo included in the open sketch, the examples of LiquidCrystal in their menu.
+scenarios['arduino-libraries'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('WeatherStation.ino').first().click();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(800);
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('gérer les bibliothèques');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Enter');
+  await page.locator('.boards-library').first().waitFor({ timeout: 10000 });
+  await wideLeft(page, 440);
+  await page.waitForTimeout(300);
+  const servo = page.locator('.boards-library', { hasText: 'Servo' });
+  await servo.getByRole('button', { name: 'Inclure dans le sketch' }).click();
+  await page.waitForTimeout(900);
+  const lcd = page.locator('.boards-library', { hasText: 'LiquidCrystal' });
+  await lcd.getByRole('button', { name: 'Exemples' }).click();
+  // The pointer away: the button's tooltip would cover the menu.
+  await page.mouse.move(900, 760);
+  await page.waitForTimeout(500);
+  await shot(page, 'arduino-libraries-dark');
+  await page.close();
+};
+
 // Serial Monitor (ADR 0019, E-M2): the UNO's port opened from the boards toolbar, the
 // WeatherStation's lines with their times, a command typed and its answer.
 async function serialMonitor() {

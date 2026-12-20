@@ -114,7 +114,7 @@ const workspaceOf = (tabId: string) => tabOf(tabId)?.workspace ?? null;
  * Restarts the Arduino language servers of a tab that exist (E-M3): one sketch's after a board
  * change, all of them after a core changed. The editor opens their documents again.
  */
-function restartSketchServers(tabId: string, dir?: string) {
+export function restartSketchServers(tabId: string, dir?: string) {
   const servers = useLsp.getState().tabs[tabId] ?? {};
   for (const key of Object.keys(servers))
     if (sketchOfServerKey(key) !== null && (dir === undefined || key === sketchServerKey(dir)))

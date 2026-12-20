@@ -8,6 +8,7 @@ import {
   CircleCheck,
   CircleX,
   Cpu,
+  LibraryBig,
   Download,
   FolderOpen,
   FolderSymlink,
@@ -588,6 +589,13 @@ export function registerShellCommands(): () => void {
         useLayout.getState().show('boards');
         void useBoards.getState().loadCores(useWorkspace.getState().activeId);
       },
+    },
+    {
+      id: 'boards.libraries',
+      label: (t) => t('boards.commands.libraries'),
+      group: (t) => t('boards.group'),
+      icon: icon(LibraryBig),
+      run: () => useLayout.getState().show('libraries'),
     },
     {
       id: 'boards.updateIndex',

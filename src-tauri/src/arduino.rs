@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use baku_core::arduino::cli::{
-    self, Board, Cli, CompileOptions, Core, CoreAction, DetectedPort, UploadOptions,
+    self, Board, Cli, CompileOptions, Core, CoreAction, DetectedPort, Library, UploadOptions,
 };
 use baku_core::arduino::ports::{self, BoardPort};
 use baku_core::arduino::runs::{RunKind, RunResult, Runs};
@@ -411,6 +411,50 @@ pub async fn arduino_core_run(
         let cli = cli_of(&app, &app.state::<Boards>())?;
         let spec = cli.core_command_spec(Path::new(&cwd), action, &core);
         app.state::<Processes>().start(&tab_id, spec)
+    })
+    .await
+}
+
+/// Installed libraries, with a board also those of its core (`lib list --all --fqbn`).
+#[tauri::command]
+pub async fn arduino_libraries(
+    app: AppHandle,
+    fqbn: Option<String>,
+) -> Result<Vec<Library>, Error> {
+    blocking(move || cli_of(&app, &app.state::<Boards>())?.libraries(fqbn.as_deref())).await
+}
+
+/// Libraries of the index matching a query (`lib search`), with their installed copies.
+#[tauri::command]
+pub async fn arduino_library_search(app: AppHandle, query: String) -> Result<Vec<Library>, Error> {
+    blocking(move || cli_of(&app, &app.state::<Boards>())?.library_search(&query)).await
+}
+
+/// Installs (a version, else the latest), upgrades or removes a library as a task of the tab;
+/// returns the process id.
+#[tauri::command]
+pub async fn arduino_library_run(
+    app: AppHandle,
+    tab_id: String,
+    action: CoreAction,
+    name: String,
+    version: Option<String>,
+    cwd: String,
+) -> Result<String, Error> {
+    blocking(move || {
+        let cli = cli_of(&app, &app.state::<Boards>())?;
+        let spec = cli.library_command_spec(Path::new(&cwd), action, &name, version.as_deref());
+        app.state::<Processes>().start(&tab_id, spec)
+    })
+    .await
+}
+
+/// Copies an example sketch into a folder (the workspace) as a new sketch; returns its folder.
+#[tauri::command]
+pub async fn arduino_example_copy(source: String, dest_root: String) -> Result<String, Error> {
+    blocking(move || {
+        sketch::copy_example(Path::new(&source), Path::new(&dest_root))
+            .map(|p| p.to_string_lossy().into_owned())
     })
     .await
 }

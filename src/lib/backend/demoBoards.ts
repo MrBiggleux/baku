@@ -22,6 +22,7 @@ import type {
 } from '../boards/backend';
 import type { OutputEntry } from '../types';
 import { DEMO_FILES } from './demoData';
+import { demoLibraries } from './demoLibraries';
 import { demoLine, demoProcess, demoSimulatedRun } from './demoProcess';
 
 const RED = 1;
@@ -376,6 +377,18 @@ export const demoBoards: BoardsBackend = {
   async sketches(root): Promise<Sketch[]> {
     if (!DEMO_FILES[root]) throw { code: 'not-found', subject: root };
     if (root !== WEATHER_ROOT) return [];
+    // Examples copied by the Library manager (demoLibraries.ts): `<name>/<name>.ino`.
+    const copied = DEMO_FILES[root]
+      .map((f) => /^([^/]+)\/\1\.ino$/.exec(f.path)?.[1])
+      .filter((name): name is string => !!name)
+      .sort()
+      .map((name) => ({
+        dir: name,
+        name,
+        main: `${name}/${name}.ino`,
+        hasProjectFile: false,
+        defaults: structuredClone(defaults.get(`${root}/${name}`) ?? {}),
+      }));
     return [
       {
         dir: '',
@@ -384,6 +397,7 @@ export const demoBoards: BoardsBackend = {
         hasProjectFile: true,
         defaults: structuredClone(defaults.get(root) ?? {}),
       },
+      ...copied,
     ];
   },
   async setDefaults(sketchDir, next) {
@@ -446,6 +460,8 @@ export const demoBoards: BoardsBackend = {
     });
     return id;
   },
+  // Library manager (E-M3): demoLibraries.ts.
+  ...demoLibraries,
   async watch() {},
   async unwatch() {},
   async compile(tabId, sketchDir, options: ArduinoCompileOptions) {
