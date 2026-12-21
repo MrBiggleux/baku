@@ -19,7 +19,8 @@
 }
 .debug-toolbar .select.debug-configuration,
 .debug-toolbar .select.debug-startup,
-.debug-toolbar .select.debug-profile {
+.debug-toolbar .select.debug-profile,
+.debug-toolbar .select.debug-args {
   width: auto;
   min-width: 0;
   max-width: 220px;
@@ -780,4 +781,82 @@
 .launch-import {
   align-self: flex-start;
   margin-top: auto;
+}
+
+/* ── Argument sets of the startup project (ArgumentSetsDialog.tsx) ───────── */
+
+.args-intro {
+  margin: 0 0 12px;
+}
+.args-editor {
+  grid-template-columns: minmax(250px, 36%) 1fr;
+  min-height: 300px;
+}
+.args-editor .launch-list-head .field-label {
+  white-space: nowrap;
+}
+.launch-item.args-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px 8px;
+}
+.args-item-line {
+  overflow: hidden;
+  font-size: 0.85em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.args-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: auto 0 0;
+  padding-top: 8px;
+  font-size: 0.9em;
+}
+.args-line {
+  resize: vertical;
+  font-family: var(--font-code);
+}
+.args-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.args-preview-empty {
+  margin: 0;
+}
+.args-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.args-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 8px 2px 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-hover);
+  color: var(--text);
+  font-family: var(--font-code);
+  overflow-wrap: anywhere;
+}
+.args-chip-index {
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--editor-selection);
+  color: var(--text-faint);
+  font-size: 0.8em;
+  text-align: center;
+}
+.debug-toolbar .select.debug-args {
+  max-width: 150px;
 }

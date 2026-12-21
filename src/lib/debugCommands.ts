@@ -9,6 +9,7 @@ import {
   CircleOff,
   CirclePlay,
   CornerDownRight,
+  ListVideo,
   MousePointerClick,
   ShieldAlert,
   UserCheck,
@@ -19,6 +20,7 @@ import {
   RotateCcw,
   Settings2,
   Square,
+  SquareTerminal,
 } from 'lucide-react';
 import { createElement } from 'react';
 import type { Translate } from '../i18n';
@@ -116,6 +118,22 @@ function registerDebugCommandList(): () => void {
       shortcut: 'runWithoutDebugging',
       enabled: canLaunch,
       run: () => void useRun.getState().run(activeId()),
+    },
+    {
+      id: 'debug.runArgumentSets',
+      label: (t) => t('debug.args.runAll'),
+      group,
+      icon: icon(ListVideo),
+      enabled: canLaunch,
+      run: () => void useRun.getState().runSets(activeId()),
+    },
+    {
+      id: 'debug.editArgumentSets',
+      label: (t) => t('debug.args.edit'),
+      group,
+      icon: icon(SquareTerminal),
+      enabled: canLaunch,
+      run: () => useRun.getState().editSets(activeId()),
     },
     {
       id: 'debug.stopRuns',

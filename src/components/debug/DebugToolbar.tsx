@@ -48,6 +48,7 @@ import { useLaunchConfigs, useLaunchFile } from '../../store/launchConfigs';
 import { useProjectLoad, useUnloaded } from '../../store/projectLoad';
 import { useActiveTab } from '../../store/workspace';
 import { Select } from '../Select';
+import { ArgumentsSelect } from './ArgumentsSelect';
 import { profileOptions } from './profileOptions';
 import {
   BuildButton,
@@ -292,6 +293,14 @@ export function DebugToolbar() {
             value={profile.name}
             options={profileOptions(profiles, t)}
             onChange={(name) => debug.setChoice(workspace.path, { profile: name })}
+          />
+        )}
+        {chosen === 'startup' && startup && !startupBlocker(startup, windows) && (
+          <ArgumentsSelect
+            tabId={tab.id}
+            workspace={workspace}
+            startup={startup}
+            profile={profile}
           />
         )}
         {chosen === 'startup' && (

@@ -4,7 +4,8 @@
 // processes: one Output channel each (store/output.ts), a process tree that never outlives
 // Baku (`process::lifetime`), stopped together from the title bar. A launch profile that opens
 // the browser opens it once the server answers; a browser configuration opens its page in the
-// system's browser.
+// system's browser. The startup project gets its chosen argument set (store/argumentSets.ts);
+// "Run every argument set" builds it once, then runs it with each set, one after the other.
 import { create } from 'zustand';
 import { t } from '../i18n';
 import { backend } from '../lib/backend';
@@ -25,8 +26,10 @@ import {
 } from '../lib/debug/launch';
 import { iisExpressSpec, iisUrlOf, webSiteUrlOf } from '../lib/debug/iisExpress';
 import { RUN_CHANNEL, runSpec } from '../lib/debug/run';
-import { joinPath } from '../lib/tasks';
-import type { ProcessSpec, Workspace } from '../lib/types';
+import { runName } from '../lib/debug/argumentSets';
+import { joinPath, parseArgs } from '../lib/tasks';
+import type { ExitInfo, ProcessSpec, Workspace } from '../lib/types';
+import { projectArguments, startupArguments, useArgumentSets } from './argumentSets';
 import { useBuild } from './build';
 import { buildAndWait, dotnetConfig, useDebug } from './debug';
 import { useDotnet } from './dotnet';
@@ -61,11 +64,21 @@ interface RunState {
    * its environment (IIS Express included).
    */
   run(tabId: string, options?: RunOptions): Promise<void>;
-  /** Stops every program the tab runs (and a build started for them). */
+  /**
+   * Builds the startup project once, then runs it with each of its argument sets, one after the
+   * other (each waits for the previous one to end; stopping ends the series).
+   */
+  runSets(tabId: string): Promise<void>;
+  /** Opens the editor of the startup project's argument sets. */
+  editSets(tabId: string): void;
+  /** Stops every program the tab runs (and a build started for them, and a series of sets). */
   stop(tabId: string): void;
 }
 
 const tabOf = (tabId: string) => useWorkspace.getState().tabs.find((tab) => tab.id === tabId);
+
+/** A series of argument sets running, by tab: stopping the tab forgets it. */
+const series = new Map<string, object>();
 
 export const useRun = create<RunState>()((set, get) => {
   const entries = (tabId: string) => get().tabs[tabId] ?? NO_RUNS;
@@ -80,9 +93,14 @@ export const useRun = create<RunState>()((set, get) => {
     set((s) => ({ tabs: { ...s.tabs, [tabId]: entries(tabId).filter((e) => e.key !== key) } }));
   const alive = (tabId: string, key: string) => entries(tabId).some((e) => e.key === key);
 
-  /** Starts a program in its channel; resolves once started. */
+  /**
+   * Starts a program in its channel; resolves once started, with `exited`, settled when it ends
+   * (`null`: it did not start, or its channel was reused).
+   */
   async function start(tabId: string, name: string, spec: ProcessSpec) {
     const key = `${RUN_CHANNEL}:${name}`;
+    let ended: (exit: ExitInfo | null) => void = () => {};
+    const exited = new Promise<ExitInfo | null>((resolve) => (ended = resolve));
     put(tabId, { key, name, status: 'running', program: spec.program, args: spec.args });
     const error = await useOutput.getState().run({
       tabId,
@@ -91,13 +109,17 @@ export const useRun = create<RunState>()((set, get) => {
       label: t('debug.run.channel', { name }),
       cwd: spec.cwd,
       start: () => backend.startProcess(tabId, spec),
-      onExit: () => drop(tabId, key),
+      onExit: (exit) => {
+        drop(tabId, key);
+        ended(exit);
+      },
     });
     if (error) {
       drop(tabId, key);
+      ended(null);
       notify.error(t('debug.run.failed'), error);
     }
-    return key;
+    return { key, exited };
   }
 
   /** A page opened in the system's browser once its server answers, while `key` still runs. */
@@ -110,7 +132,10 @@ export const useRun = create<RunState>()((set, get) => {
       .catch(() => {});
   }
 
-  /** A .NET project built (unless `built`), then started with a launch profile. */
+  /**
+   * A .NET project (built), started with a launch profile; `extra.args` replace the profile's.
+   * Resolves once started, with what settles when it ends (`null`: nothing started).
+   */
   async function runDotnet(
     tabId: string,
     workspace: Workspace,
@@ -118,8 +143,8 @@ export const useRun = create<RunState>()((set, get) => {
     name: string,
     profile: string | null | undefined,
     framework: string | null,
-    extra: { args?: string[]; env?: Record<string, string> } = {},
-  ) {
+    extra: { args?: readonly string[]; env?: Record<string, string> } = {},
+  ): Promise<Promise<ExitInfo | null> | null> {
     const dotnet = useDotnet.getState().tabs[tabId]?.status?.dotnetPath ?? 'dotnet';
     const { config, cwd, browser } = await dotnetConfig(
       tabId,
@@ -131,15 +156,16 @@ export const useRun = create<RunState>()((set, get) => {
     const spec = runSpec(
       {
         ...config,
-        ...(extra.args?.length ? { args: extra.args } : {}),
+        ...(extra.args ? { args: [...extra.args] } : {}),
         env: { ...config.env, ...extra.env },
         cwd,
       },
       dotnet,
     );
-    if (!spec) return;
-    const key = await start(tabId, name, spec);
+    if (!spec) return null;
+    const { key, exited } = await start(tabId, name, spec);
     if (browser) openWhenServing(tabId, key, browser);
+    return exited;
   }
 
   /** A legacy ASP.NET project served by IIS Express at its `IISUrl`, the browser opened on it. */
@@ -173,11 +199,14 @@ export const useRun = create<RunState>()((set, get) => {
       ? joinPath(workspace.root, project.replace(/\/+$/, ''))
       : joinPath(workspace.root, project).replace(/[\\/][^\\/]*$/, '');
     const spec = iisExpressSpec(executable, folder, url);
-    const key = await start(tabId, name, env ? { ...spec, env: { ...spec.env, ...env } } : spec);
+    const { key } = await start(
+      tabId,
+      name,
+      env ? { ...spec, env: { ...spec.env, ...env } } : spec,
+    );
     openWhenServing(tabId, key, url);
   }
 
-  /** Builds projects one after the other; false when one failed or was cancelled. */
   /**
    * Builds projects one after the other; false when one was cancelled, or failed and the user
    * did not want the last build run anyway (as Visual Studio asks).
@@ -246,14 +275,15 @@ export const useRun = create<RunState>()((set, get) => {
         if (!built) return;
         try {
           const env = await options.traceEnv?.(project.name);
+          const { args, set: chosen } = startupArguments(workspace.path, project.path);
           await runDotnet(
             tabId,
             workspace,
             project.path,
-            project.name,
+            runName(project.name, chosen),
             choice?.profile,
             framework,
-            env ? { env } : {},
+            { ...(env ? { env } : {}), ...(args ? { args } : {}) },
           );
         } catch (error) {
           notify.error(t('debug.run.failed'), error);
@@ -294,7 +324,7 @@ export const useRun = create<RunState>()((set, get) => {
               member.profile,
               null,
               {
-                args: member.args,
+                ...(member.args?.length ? { args: member.args } : {}),
                 env: member.env,
               },
             );
@@ -320,7 +350,108 @@ export const useRun = create<RunState>()((set, get) => {
       }
     },
 
+    async runSets(tabId) {
+      const workspace = tabOf(tabId)?.workspace;
+      if (!workspace) return;
+      const choice = useDebug.getState().choices[workspace.path];
+      if ((choice?.launch ?? 'startup') !== 'startup') {
+        notify.info(t('debug.args.startupOnly'));
+        return;
+      }
+      const evaluations = useDotnet.getState().tabs[tabId]?.projects;
+      const project = startupOf(
+        startupProjects(workspace, evaluations, unloadedOf(workspace.root)),
+        choice?.project,
+      );
+      if (!project) {
+        notify.info(t('debug.noProject'));
+        return;
+      }
+      const blocker = startupBlocker(project, onWindows());
+      if (blocker) {
+        notify.info(t('debug.blocked', { name: project.name }), t(`debug.blockers.${blocker}`));
+        return;
+      }
+      const { sets } = projectArguments(workspace.path, project.path);
+      if (!sets.length) {
+        get().editSets(tabId);
+        return;
+      }
+      const token = {};
+      series.set(tabId, token);
+      const framework = frameworkOf(evaluations?.[project.path], choice?.framework);
+      const building = `${RUN_CHANNEL}:build`;
+      put(tabId, { key: building, name: project.name, status: 'building' });
+      const built = await build(tabId, building, [{ path: project.path, framework }]);
+      if (!alive(tabId, building)) return;
+      drop(tabId, building);
+      if (!built || series.get(tabId) !== token) return;
+      const results: string[] = [];
+      for (const set of sets) {
+        if (series.get(tabId) !== token) break;
+        let exit: ExitInfo | null = null;
+        try {
+          const exited = await runDotnet(
+            tabId,
+            workspace,
+            project.path,
+            runName(project.name, set),
+            choice?.profile,
+            framework,
+            { args: parseArgs(set.args) },
+          );
+          exit = exited ? await exited : null;
+        } catch (error) {
+          notify.error(t('debug.run.failed'), error);
+        }
+        results.push(
+          `${set.name} · ${
+            !exit
+              ? t('debug.args.series.notStarted')
+              : exit.killed
+                ? t('debug.args.series.stopped')
+                : t('debug.args.series.exit', { code: exit.code ?? '?' })
+          }`,
+        );
+      }
+      const done = series.get(tabId) === token;
+      if (done) series.delete(tabId);
+      (done ? notify.success : notify.info)(
+        t(done ? 'debug.args.series.done' : 'debug.args.series.interrupted', {
+          count: results.length,
+        }),
+        results.join('\n'),
+      );
+    },
+
+    editSets(tabId) {
+      const workspace = tabOf(tabId)?.workspace;
+      if (!workspace) return;
+      const choice = useDebug.getState().choices[workspace.path];
+      const project = startupOf(
+        startupProjects(
+          workspace,
+          useDotnet.getState().tabs[tabId]?.projects,
+          unloadedOf(workspace.root),
+        ),
+        choice?.project,
+      );
+      if (!project) {
+        notify.info(t('debug.noProject'));
+        return;
+      }
+      useArgumentSets.getState().edit({
+        tabId,
+        workspace: workspace.path,
+        root: workspace.root,
+        project: project.path,
+        name: project.name,
+        profile: choice?.profile ?? null,
+      });
+    },
+
     stop(tabId) {
+      series.delete(tabId);
       for (const entry of entries(tabId)) {
         if (entry.status === 'building') {
           drop(tabId, entry.key);

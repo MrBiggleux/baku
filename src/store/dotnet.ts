@@ -3,6 +3,7 @@
 // batches, so that the explorer fills in progressively; the workspace host of a tab is stopped
 // when the tab closes.
 import { create } from 'zustand';
+import { rememberedConfiguration } from './solutionConfiguration';
 import { backend } from '../lib/backend';
 import { isEvaluable } from '../lib/explorerTree';
 import type { DotnetStatus, EvaluatedProject, SolutionNode, Workspace } from '../lib/types';
@@ -44,7 +45,7 @@ export const evaluationConfiguration = (
 ): string | undefined =>
   state?.configuration && workspace.solution.configurations.includes(state.configuration)
     ? state.configuration
-    : workspace.solution.configurations[0];
+    : rememberedConfiguration(workspace);
 
 /**
  * Projects per request: a small first batch so that the first dependencies appear quickly,

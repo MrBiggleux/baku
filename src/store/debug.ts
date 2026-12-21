@@ -36,6 +36,8 @@
 // `launchTestPage` (issue #48), Karma's served folders mapped to the workspace.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { runName } from '../lib/debug/argumentSets';
+import { startupArguments } from './argumentSets';
 import { t } from '../i18n';
 import { askConfirm } from '../lib/confirm';
 import { decompiledLocation } from '../lib/decompiled';
@@ -1076,14 +1078,20 @@ export const useDebug = create<DebugState>()(
           }
         }
         try {
-          const { config, cwd, browser } = await dotnetConfig(
+          const found = await dotnetConfig(
             tabId,
             workspace,
             project.path,
             choice.profile,
             framework,
           );
-          patch(tabId, id, () => ({ name: config.name }));
+          const { cwd, browser } = found;
+          // The chosen argument set replaces the profile's arguments (store/argumentSets.ts).
+          const { args, set: chosen } = startupArguments(workspace.path, project.path);
+          const config = args ? { ...found.config, args } : found.config;
+          patch(tabId, id, () => ({
+            name: chosen ? runName(config.name, chosen) : config.name,
+          }));
           if (browser) openWhenServing(tabId, id, browser);
           await launch(tabId, id, config, project.name, cwd, DEBUG_CHANNEL);
         } catch (error) {
