@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const search: Messages['search'] = {
+/** Search panel: find in files (issue #19). */
+export const search = {
   placeholder: 'Search',
   query: 'Text to find in files',
   caseSensitive: 'Match case',

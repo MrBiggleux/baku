@@ -1,10 +1,12 @@
+import type { Messages } from '../../index';
+
 /** Engine errors, by code (`baku_core::ErrorCode`, crates/baku-core/src/error.rs). */
 import { aiErrors } from './aiErrors';
 import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
 import { coverageErrors } from './coverageErrors';
 
-export const errors = {
+export const errors: Messages['errors'] = {
   // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
   ...connectorErrors,
   // Coded errors of the kit's analyses (issue #52), camelCase codes.

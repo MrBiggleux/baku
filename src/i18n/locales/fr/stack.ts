@@ -1,5 +1,6 @@
-/** Stack trace analysis: a pasted trace made clickable, explained by the AI. */
-export const stack = {
+import type { Messages } from '../../index';
+
+export const stack: Messages['stack'] = {
   group: 'Débogage',
   command: 'Analyser une pile d’appels…',
   title: 'Analyser une pile d’appels',

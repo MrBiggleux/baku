@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const retarget: Messages['retarget'] = {
+/** Change of a solution's target framework (issue #36): window, commands, notifications. */
+export const retarget = {
   title: 'Change target framework',
   menu: 'Change target framework…',
   commands: {

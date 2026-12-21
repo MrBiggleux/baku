@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const dock: Messages['dock'] = {
+/** Dock panels: titles, menus, drop guides, handles. */
+export const dock = {
   panels: {
     explorer: 'Explorer',
     search: 'Search',

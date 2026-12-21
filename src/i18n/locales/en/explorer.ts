@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const explorer: Messages['explorer'] = {
+/** Explorer panel: Solution and Files views. */
+export const explorer = {
   projectLoad: {
     unload: 'Unload project',
     reload: 'Reload project',

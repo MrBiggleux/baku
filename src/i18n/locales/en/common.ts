@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const common: Messages['common'] = {
+/** Texts shared by the whole UI. */
+export const common = {
   tagline: 'Free, fast, local-first IDE for .NET and the web',
   version: 'Version {version}',
   loading: 'Loading…',

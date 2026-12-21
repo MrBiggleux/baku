@@ -1,7 +1,7 @@
 import type { ShortcutId } from '../../../lib/shortcuts';
+import type { Messages } from '../../index';
 
-/** Built-in help (F1): the dialog itself; the topics are in src/help/. */
-export const help = {
+export const help: Messages['help'] = {
   title: 'Aide',
   /** Command and title bar button. */
   open: 'Ouvrir l’aide',

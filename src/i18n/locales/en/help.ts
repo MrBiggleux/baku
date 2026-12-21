@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const help: Messages['help'] = {
+/** Built-in help (F1): the dialog itself; the topics are in src/help/. */
+export const help = {
   title: 'Help',
   open: 'Open help',
   releaseNotes: 'Release notes',

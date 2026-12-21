@@ -7,22 +7,23 @@ import type { Messages } from './index';
 /**
  * Languages of the UI (the same as the whole Bestiaire suite). Each one is loaded on first use
  * (`loadLanguage`, before the first render): about 290 KB of texts each, only those of the
- * language in use parsed. French is the reference: its type defines the keys.
+ * language in use parsed. English is the reference: its type defines the keys, and it is the
+ * first (the language of an unknown code).
  */
 export const LANGUAGES = [
-  {
-    code: 'fr',
-    name: 'Français',
-    locale: 'fr-FR',
-    flag: FR,
-    load: () => import('./locales/fr').then((m) => m.fr),
-  },
   {
     code: 'en',
     name: 'English',
     locale: 'en-GB',
     flag: GB,
     load: () => import('./locales/en').then((m) => m.en),
+  },
+  {
+    code: 'fr',
+    name: 'Français',
+    locale: 'fr-FR',
+    flag: FR,
+    load: () => import('./locales/fr').then((m) => m.fr),
   },
   {
     code: 'sr',

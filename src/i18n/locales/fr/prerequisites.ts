@@ -1,5 +1,6 @@
-/** Settings › Prerequisites: the tools Baku and the projects need. */
-export const prerequisites = {
+import type { Messages } from '../../index';
+
+export const prerequisites: Messages['prerequisites'] = {
   intro:
     'Les outils dont Baku et vos projets ont besoin sur cette machine. Ceux qu’utilise l’espace de travail ouvert viennent en premier.',
   check: 'Vérifier à nouveau',

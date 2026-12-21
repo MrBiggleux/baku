@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const diagrams: Messages['diagrams'] = {
+/** Diagrams (issue #54): project dependencies, classes, usages. */
+export const diagrams = {
   group: 'Diagrams',
   title: {
     projects: 'Project dependencies',

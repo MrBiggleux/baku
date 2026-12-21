@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const tasks: Messages['tasks'] = {
+/** Tasks panel (issue #22): npm / pnpm / yarn scripts and custom tasks. */
+export const tasks = {
   refresh: 'Refresh the tasks',
   loading: 'Looking for tasks…',
   empty: 'No task in this workspace.',

@@ -1,15 +1,16 @@
 // From Gitsune ae9906a `src/i18n/index.ts` and Inkoi d5ddf2a `src/i18n/index.ts`; differences:
 // English comments, built on the suite engine (`engine.ts`, from Inkoi) with the language kept
-// in the settings store (as Gitsune); French loaded on demand like the other languages.
+// in the settings store (as Gitsune); English, the reference, loaded on demand like the other
+// languages.
 import { useSettings } from '../store/settings';
 import { createI18n, type Paths, type Widen } from './engine';
 import { LANGUAGES, type Language } from './languages';
-import type { fr } from './locales/fr';
+import type { en } from './locales/en';
 
 /**
  * Translations of Baku (French, English, Serbian Latin).
  *
- * - `locales/fr/` is the reference: its type defines the keys (`Messages`). Every other language
+ * - `locales/en/` is the reference: its type defines the keys (`Messages`). Every other language
  *   must provide them all, otherwise TypeScript refuses to compile. Like the others, its texts
  *   are loaded on demand (`loadLanguage`, before the first render): only its type is imported
  *   here.
@@ -23,8 +24,8 @@ import type { fr } from './locales/fr';
  * Adding a language: create `locales/xx/` (same files, typed `Messages[...]`), then add it to
  * `LANGUAGES` (languages.ts).
  */
-export type Messages = Widen<typeof fr>;
-export type MessageKey = Paths<typeof fr>;
+export type Messages = Widen<typeof en>;
+export type MessageKey = Paths<typeof en>;
 export type { Params } from './engine';
 export { LANGUAGES, systemLanguage, type Language } from './languages';
 
@@ -37,7 +38,7 @@ export const {
   languageInfo,
   loadLanguage,
   extendLanguage,
-} = createI18n<typeof fr, Language>({
+} = createI18n<typeof en, Language>({
   languages: LANGUAGES,
   getLanguage: () => useSettings.getState().language,
   // React tip: a narrow selector (one field): the component only re-renders when the language

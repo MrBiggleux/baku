@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const debug: Messages['debug'] = {
+/** Debugging (issue #42): toolbar, panels, breakpoints, console, attach. */
+export const debug = {
   group: 'Debug',
   toolbar: 'Debugging',
   startup: 'Startup project',

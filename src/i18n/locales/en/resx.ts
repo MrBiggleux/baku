@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const resx: Messages['resx'] = {
+/** .NET resource editors (issue #62): `.resx`, `.settings`, effective configuration. */
+export const resx = {
   neutral: 'Neutral (default)',
   loading: 'Reading the resource files…',
   openFailed: 'Cannot read this file',

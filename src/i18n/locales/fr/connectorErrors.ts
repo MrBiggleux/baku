@@ -1,9 +1,6 @@
-/**
- * Coded errors of the connectors of the Bestiaire kit (`bestiaire_connectors::ErrorCode`,
- * camelCase), spread into `errors` (issue #49). `network`, `timeout` and `cancelled` are
- * Baku's own texts. Every code is checked by i18n.test.ts (`CONNECTOR_ERROR_CODES`).
- */
-export const connectorErrors = {
+import type { connectorErrors as reference } from '../en/connectorErrors';
+
+export const connectorErrors: typeof reference = {
   unknownConnector: 'Intégration inconnue : {subject}.',
   disabled: 'Intégration désactivée : {subject}.',
   unknownAction:

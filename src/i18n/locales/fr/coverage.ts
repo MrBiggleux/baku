@@ -1,5 +1,6 @@
-/** Couverture de code (issue #77, ADR 0014) : panneau Couverture, éditeur, exécutions. */
-export const coverage = {
+import type { Messages } from '../../index';
+
+export const coverage: Messages['coverage'] = {
   noWorkspace: 'Ouvrez une solution ou un dossier pour mesurer la couverture de ses tests.',
   running: 'Exécution des tests avec la couverture…',
   empty: 'Pas encore de couverture.',

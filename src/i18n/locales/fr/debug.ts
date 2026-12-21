@@ -1,5 +1,6 @@
-/** Débogage (issue #42) : barre d’outils, panneaux, points d’arrêt, console, attacher. */
-export const debug = {
+import type { Messages } from '../../index';
+
+export const debug: Messages['debug'] = {
   group: 'Débogage',
   toolbar: 'Débogage',
   startup: 'Projet de démarrage',

@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** Comparison of two documents in the editor area (lib/compare/documents.ts). */
-export const compare: Messages['compare'] = {
+export const compare = {
   group: 'Compare',
   title: '{left} ↔ {right}',
   tabTip: 'Comparison of {left} (left) and {right} (right)',

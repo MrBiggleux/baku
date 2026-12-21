@@ -1,5 +1,6 @@
-/** Diagrammes (issue #54) : dépendances des projets, classes, utilisations. */
-export const diagrams = {
+import type { Messages } from '../../index';
+
+export const diagrams: Messages['diagrams'] = {
   group: 'Diagrammes',
   title: {
     projects: 'Dépendances des projets',

@@ -1,9 +1,7 @@
-import type { netfxDiagnostic } from './netfxDiagnostic';
+import { netfxDiagnostic } from './netfxDiagnostic';
+import type { Messages } from '../../index';
 
-/**
- * .NET Framework projects: compile check (issue #37) or MSBuild of Visual Studio (issue #69).
- */
-export const netfx = {
+export const netfx: Messages['netfx'] = {
   badge: 'Vérification de compilation',
   badgeTip:
     '{count} projet(s) .NET Framework compilé(s) avec le SDK .NET seul. Les sorties vont dans le cache de Baku, pas dans bin/ ; l’exécution, les tests et le débogage demandent une génération avec le MSBuild de Visual Studio (Windows).',
@@ -24,11 +22,7 @@ export const netfx = {
     failed: 'La restauration des paquets .NET Framework a échoué',
     nothing: 'Aucun projet .NET Framework à restaurer dans cet espace de travail.',
   },
-  /**
-   * Diagnostic of Settings › Prerequisites: texts loaded with its page
-   * (i18n/settingsTexts.ts), off the start-up path.
-   */
-  diagnostic: {} as typeof netfxDiagnostic,
+  diagnostic: netfxDiagnostic,
   setting: 'MSBuild pour .NET Framework',
   settingDesc:
     'Comment sont générées les solutions qui ont des projets .NET Framework (anciens ou net4x). Automatique : le MSBuild de Visual Studio sous Windows quand Visual Studio ou ses Build Tools sont installés, sinon la vérification de compilation (SDK .NET seul, sans toucher au dépôt).',

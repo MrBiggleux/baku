@@ -1,8 +1,6 @@
-/**
- * Assistance à la saisie dans l'éditeur : clés de configuration, versions des paquets, chaînes
- * de connexion, cron, formats, clés de traduction, valeurs expliquées au survol.
- */
-export const assist = {
+import type { Messages } from '../../index';
+
+export const assist: Messages['assist'] = {
   config: {
     source: 'Configuration',
     missing:

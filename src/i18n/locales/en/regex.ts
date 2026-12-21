@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const regex: Messages['regex'] = {
+/** Regular expressions in the code: explanation, errors, completion, tester. */
+export const regex = {
   explain: {
     literal: 'the text “{text}”',
     literalChar: 'the character “{text}”',

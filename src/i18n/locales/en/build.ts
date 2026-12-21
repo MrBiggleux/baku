@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const build: Messages['build'] = {
+/** .NET build (issue #23): commands, Error List, status bar. */
+export const build = {
   group: 'Build',
   upToDate: {
     label: 'Skip the build of an up-to-date project',

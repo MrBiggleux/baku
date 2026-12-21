@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const editor: Messages['editor'] = {
+/** Editor: tabs of the open files, saving, status bar (issue #17). */
+export const editor = {
   tabs: 'Open files',
   preview: 'Preview: replaced by the next file opened (double-click to keep it)',
   modified: 'Modified',

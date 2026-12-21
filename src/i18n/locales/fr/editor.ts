@@ -1,5 +1,6 @@
-/** Editor: tabs of the open files, saving, status bar (issue #17). */
-export const editor = {
+import type { Messages } from '../../index';
+
+export const editor: Messages['editor'] = {
   tabs: 'Fichiers ouverts',
   preview: 'Aperçu : remplacé par le prochain fichier ouvert (double-clic pour le garder)',
   modified: 'Modifié',

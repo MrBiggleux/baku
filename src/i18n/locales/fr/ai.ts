@@ -1,6 +1,6 @@
-// AI chat panel (issue #58): panel, composer, tools, proposed edits, Settings › AI (from
-// Gitsune's `assist` texts: providers, keys, Copilot CLI, local servers).
-export const ai = {
+import type { Messages } from '../../index';
+
+export const ai: Messages['ai'] = {
   group: 'IA',
   providers: {
     anthropic: 'Claude',

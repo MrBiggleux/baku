@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const references: Messages['references'] = {
+/** References added and removed from the explorer (issue #65): menus, windows, notifications. */
+export const references = {
   commands: {
     project: 'Project: add project reference…',
     assembly: 'Project: add assembly reference…',

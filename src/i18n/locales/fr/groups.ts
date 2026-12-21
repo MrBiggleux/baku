@@ -1,5 +1,6 @@
-// Editor groups, pinned tabs, language mode, minimap and restored editors (issue #71).
-export const groups = {
+import type { Messages } from '../../index';
+
+export const groups: Messages['groups'] = {
   commandGroup: 'Groupes d’éditeurs',
   label: 'Groupe d’éditeurs {index} sur {count}',
   splitRight: 'Diviser à droite',

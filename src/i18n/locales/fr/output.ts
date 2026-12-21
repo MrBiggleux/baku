@@ -1,5 +1,6 @@
-/** Output panel (issue #21): channels of the tasks and builds, filters, export. */
-export const output = {
+import type { Messages } from '../../index';
+
+export const output: Messages['output'] = {
   channel: 'Canal de sortie',
   empty: 'Aucune sortie dans cet onglet.',
   emptyHint: 'Lancez une tâche ou une génération : sa sortie s’affiche ici, en couleurs.',

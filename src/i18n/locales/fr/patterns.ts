@@ -1,5 +1,6 @@
-/** Patrons de conception (issue #55) : la fenêtre « Nouveau à partir d’un patron ». */
-export const patterns = {
+import type { Messages } from '../../index';
+
+export const patterns: Messages['patterns'] = {
   command: 'Nouveau à partir d’un patron de conception…',
   menu: 'Nouveau à partir d’un patron…',
   title: 'Nouveau à partir d’un patron',

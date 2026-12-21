@@ -1,10 +1,6 @@
-/**
- * Coded errors of the AI layer of the Bestiaire kit (`bestiaire_ai::ErrorCode`, camelCase) that
- * the connectors do not have, spread into `errors` (issue #58; texts from Gitsune d1e8270). The
- * other codes (`invalidInput`, `io`, `internal`, `invalidUrl`, `blocked`, `timeout`, `network`)
- * are the common ones. Every code is checked against `AI_ERROR_CODES` (lib/ai/chat.test.ts).
- */
-export const aiErrors = {
+import type { aiErrors as reference } from '../en/aiErrors';
+
+export const aiErrors: typeof reference = {
   aiDisabled: 'L’IA est désactivée sur ce poste (variable {subject}).',
   aiKeyMissing: 'Aucune clé d’API pour {subject} : ajoutez-la dans Réglages › IA.',
   aiKeyRejected: 'Clé d’API refusée par {subject} : vérifiez-la dans Réglages › IA.',

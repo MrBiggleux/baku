@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** T4 text templates (lib/t4.ts, editor/t4.ts, store/t4.ts). */
-export const t4: Messages['t4'] = {
+export const t4 = {
   group: 'T4',
   transform: 'T4: transform this template',
   transformAll: 'T4: transform all templates',

@@ -1,5 +1,6 @@
-/** Integrated terminal: sub-tabs, shell choice, default shell setting. */
-export const terminal = {
+import type { Messages } from '../../index';
+
+export const terminal: Messages['terminal'] = {
   tabs: 'Terminaux',
   new: 'Nouveau terminal',
   newWith: 'Nouveau terminal : {shell}',

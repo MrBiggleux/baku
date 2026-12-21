@@ -1,5 +1,6 @@
-/** Explorateur de tests (issue #45) : projets de test .NET et JavaScript, exécutions, résultats. */
-export const tests = {
+import type { Messages } from '../../index';
+
+export const tests: Messages['tests'] = {
   noWorkspace: 'Ouvrez une solution ou un dossier pour voir ses tests.',
   loading: 'Recherche des tests…',
   empty: 'Aucun test dans cet espace de travail.',

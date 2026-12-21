@@ -1,5 +1,6 @@
-/** Périphériques USB (ADR 0019, E-M2) : liste, descripteurs, ports série, branchement à chaud. */
-export const devices = {
+import type { Messages } from '../../index';
+
+export const devices: Messages['devices'] = {
   title: 'Périphériques USB',
   list: 'Périphériques USB branchés',
   refresh: 'Actualiser',

@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** Settings › Prerequisites: the tools Baku and the projects need. */
-export const prerequisites: Messages['prerequisites'] = {
+export const prerequisites = {
   intro:
     'The tools Baku and your projects need on this machine. Those the open workspace uses come first.',
   check: 'Check again',

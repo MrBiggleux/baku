@@ -1,5 +1,6 @@
-/** Gestionnaire Entity Framework (ADR 0018) : panneau EF, modèle en document, diagramme, migrations, génération à partir d’une base. */
-export const ef = {
+import type { Messages } from '../../index';
+
+export const ef: Messages['ef'] = {
   group: 'Entity Framework',
   noWorkspace: 'Ouvrez une solution pour gérer ses contextes Entity Framework.',
   discovering: 'Recherche des contextes Entity Framework…',

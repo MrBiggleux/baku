@@ -1,5 +1,6 @@
-/** C# scratches (LINQPad-like) and the SQL console: the Scratch panel. */
-export const scratch = {
+import type { Messages } from '../../index';
+
+export const scratch: Messages['scratch'] = {
   title: 'Scratch',
   group: 'Scratch',
   commands: {

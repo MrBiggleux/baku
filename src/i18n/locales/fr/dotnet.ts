@@ -1,5 +1,6 @@
-/** .NET projects and solutions: properties window (issue #33), solution editing (issue #34). */
-export const dotnet = {
+import type { Messages } from '../../index';
+
+export const dotnet: Messages['dotnet'] = {
   /** Project Dependencies and Build Order of a solution (as Visual Studio's dialog). */
   dependencies: {
     title: 'Dépendances des projets',

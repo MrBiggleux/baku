@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** Profiler (ADR 0012): live counters, CPU flame graph, GC heap snapshots, AI analysis. */
-export const profiler: Messages['profiler'] = {
+export const profiler = {
   group: 'Profiling',
   command: 'Profiling: open the profiler',
   commandRun: 'Profiling: run and profile the startup project',

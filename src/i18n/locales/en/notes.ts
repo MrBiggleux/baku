@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** Notes: untitled texts kept by Baku, a Notepad++-like scratchpad (store/notes.ts). */
-export const notes: Messages['notes'] = {
+export const notes = {
   title: 'Note {number}',
   untitled: 'Note',
   group: 'Notes',

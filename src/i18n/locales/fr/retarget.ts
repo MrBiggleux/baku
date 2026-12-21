@@ -1,5 +1,6 @@
-/** Changement du framework cible d'une solution (issue #36) : fenêtre, commandes, notifications. */
-export const retarget = {
+import type { Messages } from '../../index';
+
+export const retarget: Messages['retarget'] = {
   title: 'Changer le framework cible',
   menu: 'Changer le framework cible…',
   commands: {

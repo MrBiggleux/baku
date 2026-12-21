@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const logs: Messages['logs'] = {
+/** Structured view of logs (issue #57): output, debug console and log files. */
+export const logs = {
   structured: 'Structured view',
   structuredTip: 'Read the output as logs: columns, properties, exceptions, filters',
   textView: 'Back to the plain text of the output',

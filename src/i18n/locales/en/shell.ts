@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const shell: Messages['shell'] = {
+/** Shell: title bar, status bar, start page. */
+export const shell = {
   title: {
     openFolder: 'Open folder',
     openSolution: 'Open solution or project',

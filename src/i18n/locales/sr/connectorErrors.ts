@@ -1,4 +1,4 @@
-import type { connectorErrors as reference } from '../fr/connectorErrors';
+import type { connectorErrors as reference } from '../en/connectorErrors';
 
 export const connectorErrors: typeof reference = {
   unknownConnector: 'Nepoznata integracija: {subject}.',

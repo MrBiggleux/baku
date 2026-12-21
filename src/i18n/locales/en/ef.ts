@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const ef: Messages['ef'] = {
+/** Entity Framework manager (ADR 0018): EF panel, model as a document, diagram, migrations, generation from a database. */
+export const ef = {
   group: 'Entity Framework',
   noWorkspace: 'Open a solution to manage its Entity Framework contexts.',
   discovering: 'Looking for Entity Framework contexts…',

@@ -1,10 +1,9 @@
-import type { Messages } from '../../index';
 import { aiErrors } from './aiErrors';
 import { analysisErrors } from './analysisErrors';
 import { connectorErrors } from './connectorErrors';
 import { coverageErrors } from './coverageErrors';
 
-export const errors: Messages['errors'] = {
+export const errors = {
   // Coded errors of the Bestiaire kit's connectors (issue #49), camelCase codes.
   ...connectorErrors,
   // Coded errors of the kit's analyses (issue #52), camelCase codes.

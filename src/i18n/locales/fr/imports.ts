@@ -1,5 +1,6 @@
-/** Imports from another IDE: settings, keyboard shortcuts, VS Code launch configurations and tasks. */
-export const imports = {
+import type { Messages } from '../../index';
+
+export const imports: Messages['imports'] = {
   workspace: {
     import: 'Importer',
     button: 'Importer depuis VS Code',

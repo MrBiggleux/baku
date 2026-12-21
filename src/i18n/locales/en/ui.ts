@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const ui: Messages['ui'] = {
+/** Texts of the shared UI kit (components/: Modal, Select, Menu, Toasts, palette…). */
+export const ui = {
   close: 'Close',
   cancel: 'Cancel',
   confirm: 'Confirm',

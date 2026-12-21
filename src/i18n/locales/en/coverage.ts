@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const coverage: Messages['coverage'] = {
+/** Code coverage (issue #77, ADR 0014): Coverage panel, editor, runs. */
+export const coverage = {
   noWorkspace: 'Open a solution or a folder to measure the coverage of its tests.',
   running: 'Running the tests with coverage…',
   empty: 'No coverage yet.',

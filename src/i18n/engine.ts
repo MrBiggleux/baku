@@ -6,7 +6,7 @@
 import { useCallback, useSyncExternalStore, type ComponentType } from 'react';
 
 /**
- * Typed translations: the type of the reference language (French) defines the keys.
+ * Typed translations: the type of the reference language (English for Baku) defines the keys.
  *
  * - A value is a text with `{name}` variables, or an object `{ one, few?, other }` for plurals,
  *   chosen from `count` with the rules of the language (`few`: Serbian, "2 fajla").
@@ -47,7 +47,7 @@ export interface LanguageInfo<M = unknown> {
   load?: () => Promise<M>;
 }
 
-/** `Ref`: the type of the reference texts (French), which defines the keys. */
+/** `Ref`: the type of the reference texts (English), which defines the keys. */
 export interface I18nOptions<Ref, Code extends string> {
   /** The first one is used for an unknown code. */
   languages: readonly (LanguageInfo<Widen<Ref>> & { code: Code })[];

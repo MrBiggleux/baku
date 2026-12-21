@@ -1,6 +1,6 @@
-import type { Messages } from '../../index';
-
-export const decompiled: Messages['decompiled'] = {
+// Documents of compiled assemblies (issue #78, ADR 0015): decompiled C#, metadata, sources
+// embedded in a PDB or downloaded by SourceLink.
+export const decompiled = {
   badge: {
     decompiled: 'decompiled',
     metadata: 'metadata',
