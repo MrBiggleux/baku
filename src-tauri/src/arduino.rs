@@ -449,6 +449,21 @@ pub async fn arduino_library_run(
     .await
 }
 
+/// The `arduino-cli debug` command of a sketch for a board (GDB over OpenOCD), typed by the UI in
+/// an integrated terminal: the fallback of a board probe-rs cannot debug (E-M4b).
+#[tauri::command]
+pub async fn arduino_debug_command(
+    app: AppHandle,
+    sketch_dir: String,
+    fqbn: String,
+) -> Result<baku_core::process::ProcessSpec, Error> {
+    blocking(move || {
+        let cli = cli_of(&app, &app.state::<Boards>())?;
+        Ok(cli.debug_command_spec(Path::new(&sketch_dir), &fqbn))
+    })
+    .await
+}
+
 /// Copies an example sketch into a folder (the workspace) as a new sketch; returns its folder.
 #[tauri::command]
 pub async fn arduino_example_copy(source: String, dest_root: String) -> Result<String, Error> {

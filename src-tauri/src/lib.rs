@@ -363,6 +363,7 @@ pub fn run() {
             arduino::arduino_library_search,
             arduino::arduino_library_run,
             arduino::arduino_example_copy,
+            arduino::arduino_debug_command,
             arduino::arduino_watch,
             arduino::arduino_unwatch,
             arduino::arduino_compile,

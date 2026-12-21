@@ -1,7 +1,7 @@
 // Engine calls of the boards of the Arduino ecosystem (ADR 0019, E-M1): `backend.boards`,
 // implemented by src-tauri/src/arduino.rs (`tauri.ts`) and the simulated boards of the demo
 // (`demoBoards.ts`). Types only: the engines import this module.
-import type { InstallProgress } from '../types';
+import type { InstallProgress, ProcessSpec } from '../types';
 
 /** The `default_*` keys of a `sketch.yaml` (`baku_core::arduino::sketch::SketchDefaults`). */
 export interface SketchDefaults {
@@ -118,6 +118,8 @@ export interface ArduinoCompileOptions {
   warnings?: string;
   clean?: boolean;
   exportBinaries?: boolean;
+  /** `--optimize-for-debug`: the build a debug session runs (E-M4). */
+  optimizeForDebug?: boolean;
 }
 
 export interface ArduinoUploadOptions extends ArduinoCompileOptions {
@@ -196,6 +198,11 @@ export interface BoardsBackend {
     version: string | null,
     cwd: string,
   ): Promise<string>;
+  /**
+   * The `arduino-cli debug` command of a sketch for a board (GDB over the core's OpenOCD), run by
+   * the UI in an integrated terminal: the fallback for a board probe-rs cannot debug.
+   */
+  debugCommand(sketchDir: string, fqbn: string): Promise<ProcessSpec>;
   /** Copies an example sketch into `destRoot` as a new sketch; returns its absolute folder. */
   exampleCopy(source: string, destRoot: string): Promise<string>;
   /** Follows the ports for a tab (`ports` events); the watch ends with the last tab. */

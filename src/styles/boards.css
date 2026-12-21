@@ -30,6 +30,9 @@
 .boards-toolbar .boards-upload:not(:disabled) {
   color: var(--ok);
 }
+.boards-toolbar .boards-debug:not(:disabled) {
+  color: var(--accent);
+}
 .boards-toolbar .boards-stop:not(:disabled) {
   color: var(--error);
 }

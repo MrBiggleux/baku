@@ -107,8 +107,29 @@ function colors(): string {
   return `${row(30)}\r\n${row(90)}`;
 }
 
+/**
+ * `arduino-cli debug` typed by the boards' fallback (E-M4b): what GDB over the core's OpenOCD
+ * prints when it reaches the board.
+ */
+function arduinoDebug(line: string): string {
+  const board = /'(\w+:\w+:\w+)'|"(\w+:\w+:\w+)"/.exec(line);
+  const fqbn = board?.[1] ?? board?.[2] ?? '';
+  return [
+    `${color(33, 'Simulated:')} arduino-cli debug -b ${fqbn}`,
+    'Open On-Chip Debugger 0.12.0+dev-01514-g21fa2de70 (2023-11-27-09:49)',
+    'Info : CMSIS-DAP: SWD supported, FW Version = 2.1.0',
+    'Info : [r7fa4m1ab.cpu] Cortex-M4 r0p1 processor detected',
+    'Info : starting gdb server for r7fa4m1ab.cpu on 50000',
+    'GNU gdb (Arm GNU Toolchain 12.2.Rel1) 12.2.90.20221214-git',
+    'Reading symbols from WeatherStation.ino.elf...',
+    `0x000041c2 in ${color(33, 'loop')} () at WeatherStation.ino:34`,
+    `(gdb) ${color(90, '(simulated: GDB does not run in the demo)')}`,
+  ].join('\r\n');
+}
+
 /** Runs a command line; `null`: the shell ends. */
 function run(t: FakeShell, line: string): string | null {
+  if (/arduino-cli\S*'?\s.*'?debug'?\s/.test(line)) return arduinoDebug(line);
   const [command = '', ...args] = line.trim().split(/\s+/);
   switch (command.toLowerCase()) {
     case '':

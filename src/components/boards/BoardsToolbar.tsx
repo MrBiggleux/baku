@@ -1,14 +1,26 @@
 // Title bar of a workspace with sketches (ADR 0019, E-M1): the sketch (when there are several),
 // the board (the boards of the installed cores, grouped by core; the sketch's own board first
 // when no core has it), the port (the boards detected on each, from the engine's watch),
-// Verify and Upload with their stop, and arduino-cli's download the first time. Choices go to
-// the sketch's `sketch.yaml` (store/boards.ts).
-import { Cable, CircleCheck, Download, Loader2, RefreshCw, Square, Upload, X } from 'lucide-react';
+// Verify and Upload with their stop, Debug through a probe (E-M4: not for AVR boards), and
+// arduino-cli's download the first time. Choices go to the sketch's `sketch.yaml`
+// (store/boards.ts).
+import {
+  Bug,
+  Cable,
+  CircleCheck,
+  Download,
+  Loader2,
+  RefreshCw,
+  Square,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useEffect } from 'react';
 import { useT } from '../../i18n';
 import type { Board, BoardPort } from '../../lib/boards/backend';
 import {
   activeSketch,
+  debuggable,
   fqbnOf,
   openSerialMonitor,
   platformOf,
@@ -17,6 +29,7 @@ import {
   useBoardsChoice,
   useTabBoards,
 } from '../../store/boards';
+import { useDebug } from '../../store/debug';
 import { useActiveTab } from '../../store/workspace';
 import { Select, type SelectItem } from '../Select';
 import '../../styles/boards.css';
@@ -54,6 +67,7 @@ export function BoardsToolbar() {
   const workspace = tab.workspace;
   const state = useTabBoards(tab.id);
   const choice = useBoardsChoice(workspace?.path);
+  const debugging = useDebug((s) => !!s.tabs[tab.id]?.sessions.length);
   const root = workspace?.root;
   useEffect(() => {
     if (root) void useBoards.getState().load(tab.id);
@@ -166,6 +180,20 @@ export function BoardsToolbar() {
             onClick={() => void store.upload(tab.id)}
           >
             <Upload size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn boards-debug"
+            aria-label={t('boards.debug')}
+            data-tip={
+              fqbn && !debuggable(fqbn)
+                ? t('boards.notDebuggable', { board: fqbn })
+                : t('boards.debugTip')
+            }
+            disabled={!cli || !fqbn || !debuggable(fqbn) || debugging}
+            onClick={() => void useDebug.getState().startLaunch(tab.id, 'sketch')}
+          >
+            <Bug size={15} />
           </button>
         </>
       )}

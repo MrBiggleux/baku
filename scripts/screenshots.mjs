@@ -1259,6 +1259,55 @@ scenarios['arduino-completion'] = async () => {
   await page.close();
 };
 
+// Debugging a sketch (E-M4): the WeatherStation on an UNO R4 Minima, Debug in the title bar
+// compiles it for debugging, (simulated) probe-rs writes it to the board, and a breakpoint of
+// `loop()` stops core 0: the current line, `reading` expanded in Variables, the call stack down
+// to the core's `main()`, the sketch's RTT text in the Output.
+scenarios['arduino-debug'] = async () => {
+  const page = await session('dark');
+  await page.getByText('WeatherStation').first().click();
+  await page.waitForTimeout(400);
+  await page.getByText('WeatherStation.ino').first().click();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  await page.waitForTimeout(800);
+  await page.locator('.boards-board').click();
+  await page.getByRole('option', { name: /Arduino UNO R4 Minima/ }).click();
+  await page.waitForTimeout(600);
+  // Down to the end of `loop()`.
+  await page.locator('.monaco-editor .view-line', { hasText: 'void setup()' }).click();
+  await page.keyboard.press('Control+G');
+  await page.keyboard.type('44');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  const margin = await page.locator('.monaco-editor .glyph-margin').first().boundingBox();
+  const line = await page
+    .locator('.monaco-editor .view-line', { hasText: 'Serial.print("temperature:")' })
+    .first()
+    .boundingBox();
+  await page.mouse.click(margin.x + margin.width / 2, line.y + line.height / 2);
+  await page.waitForTimeout(300);
+  await tallBottom(page, 520);
+  await page.getByRole('button', { name: 'Déboguer' }).click();
+  await page.locator('.monaco-editor .debug-current-line').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  // Two more readings: their RTT lines in the Output, the values that follow.
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('F5');
+    await page.waitForTimeout(1400);
+    await page.locator('.monaco-editor .debug-current-line').waitFor({ timeout: 10000 });
+  }
+  await page.waitForTimeout(400);
+  await page
+    .locator('.value-row', { hasText: /^reading/ })
+    .first()
+    .click();
+  await page.waitForTimeout(500);
+  await page.mouse.move(870, 160);
+  await page.waitForTimeout(300);
+  await shot(page, 'arduino-debug-dark');
+  await page.close();
+};
+
 // Boards manager (ADR 0019): the cores of the package indexes, installed ones first, with
 // their boards; install, update and remove.
 scenarios['boards-manager'] = async () => {

@@ -1038,7 +1038,7 @@ export const sr: HelpContent = {
     debug: {
       title: 'Debagovanje .NET-a, Node.js-a i pregledača',
       summary:
-        'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg (.NET) i vscode-js-debug (Node.js, Chrome, Edge); složene sesije.',
+        'Tačke prekida, korak po korak, stek poziva, promenljive, praćenja i konzola debagovanja, uz netcoredbg (.NET), vscode-js-debug (Node.js, Chrome, Edge) i probe-rs (Arduino ploče); složene sesije.',
       keywords:
         'debagovanje debager debug netcoredbg tačka prekida breakpoint uslov broj prolaza beleženje logpoint korak stek poziva nit promenljive praćenje watch konzola izračunaj izuzetak poveži proces profil launchsettings iis express veb asp.net blazor worker korisnik sesija početni f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge pregledač angular react vite source map mapa izvornog koda js-debug složena launch.json konfiguracija priključi inspect pokreni bez debagovanja ctrl+f5 framework višestruko ciljanje podešavanja izuzetaka samo moj kod do kursora sledeća naredba net framework argumenti komandna linija skupovi argumenata commandlineargs',
       blocks: [
@@ -1086,6 +1086,10 @@ export const sr: HelpContent = {
           ],
         },
         { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
+        {
+          type: 'p',
+          text: 'Skečevi Arduino ploča (UNO R4, Pico, ESP32-C3…) debaguju se na ploči preko sonde uz **probe-rs**: videti temu **Arduino ploče**.',
+        },
         {
           type: 'tip',
           text: 'Fajl `.baku/launch.json` je namenjen komitovanju: ceo tim dobija iste konfiguracije. Izuzeci: videti **Podešavanja izuzetaka** niže.',

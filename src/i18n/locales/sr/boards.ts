@@ -17,6 +17,8 @@ export const boards: Messages['boards'] = {
   verifyTip: 'Proveri: kompajliraj skeč za izabranu ploču',
   upload: 'Otpremi',
   uploadTip: 'Otpremi: kompajliraj, pa pošalji skeč na {port}',
+  debug: 'Debaguj',
+  debugTip: 'Debaguj: kompajliraj, upiši skeč na ploču preko sonde, pa ga debaguj',
   stop: 'Zaustavi',
   verifyRunning: 'Provera u toku: kliknite da zaustavite',
   uploadRunning: 'Otpremanje u toku: kliknite da zaustavite',
@@ -33,6 +35,9 @@ export const boards: Messages['boards'] = {
   noSketch: 'Nema skeča u ovom radnom prostoru.',
   noBoard: 'Prvo izaberite ploču.',
   busy: 'Provera ili otpremanje je već u toku u ovoj kartici.',
+  notDebuggable: 'Ploča {board} ne može da se debaguje',
+  notDebuggableDetail:
+    'AVR ploče (Uno, Mega, Nano) nemaju debager. Ploče sa Cortex-M, RISC-V ili ESP32 čipom debaguju se preko sonde (Raspberry Pi Debug Probe, J-Link, ST-Link, CMSIS-DAP, USB-JTAG ESP32).',
   channel: {
     verify: 'Provera: {sketch}',
     upload: 'Otpremanje: {sketch}',
@@ -41,6 +46,9 @@ export const boards: Messages['boards'] = {
     remove: 'Uklanjanje jezgra {core}',
   },
   compiling: 'Kompajliranje skeča {sketch} za {board}…',
+  compilingForDebug: 'Kompajliranje skeča {sketch} za debagovanje na {board}…',
+  debugTerminalFailed: 'Nije moguće pokrenuti arduino-cli debug',
+  debugInTerminal: 'Debaguj pomoću GDB-a u terminalu',
   uploading: 'Otpremanje skeča {sketch} na {port}…',
   verified: 'Skeč je proveren',
   verifyFailed: 'Provera nije uspela',
@@ -128,6 +136,8 @@ export const boards: Messages['boards'] = {
     manager: 'Ploče: upravljaj jezgrima',
     libraries: 'Ploče: upravljaj bibliotekama',
     newSketch: 'Ploče: novi skeč',
+    debug: 'Ploče: debaguj skeč na ploči',
+    debugTerminal: 'Ploče: debaguj skeč pomoću GDB-a u terminalu (arduino-cli debug)',
   },
   settings: {
     title: 'Arduino ploče',

@@ -12,6 +12,7 @@
 //! - `configurations`: the launch configurations of a workspace (`.baku/launch.json`), compound
 //!   ones included (issue #43);
 //! - `js`: vscode-js-debug, the adapter of Node.js and of the browsers (issue #43);
+//! - `probe`: probe-rs, the adapter of sketches on Cortex-M / RISC-V boards (E-M4, ADR 0019);
 //! - `processes`: processes of the machine, for "attach to a process".
 //!
 //! The adapter for .NET is netcoredbg (MIT, Samsung), downloaded on first use
@@ -20,7 +21,9 @@
 //! debugged by vscode-js-debug's standalone DAP server (MIT, Microsoft), downloaded the same
 //! way and run on the system Node.js (ADR 0007): a TCP server where each session is a
 //! connection, the first one spawning child sessions (`startDebugging`) for the processes and
-//! pages it debugs.
+//! pages it debugs. Sketches are debugged through a probe by probe-rs's DAP server (MIT OR
+//! Apache-2.0, downloaded the same way), on stdio as netcoredbg: the session writes the ELF to
+//! the board first (docs/spikes/probe-rs.md).
 //!
 //! Program output (the adapter's `output` events of category `stdout` / `stderr`) is decoded by
 //! the log engine like a task's (`process::OutputDecoder`) and sent as `ProcessEvent`s whose id
@@ -33,6 +36,7 @@ pub mod configurations;
 pub mod js;
 pub mod launch;
 mod manager;
+pub mod probe;
 pub mod processes;
 mod session;
 
@@ -78,12 +82,17 @@ pub enum AdapterKind {
     Chrome,
     /// Microsoft Edge (js-debug `pwa-msedge`).
     Msedge,
+    /// A sketch on a board, through a probe (probe-rs `probe-rs-debug`, E-M4).
+    Arduino,
 }
 
 impl AdapterKind {
     /// Debugged by vscode-js-debug.
     pub fn is_js(self) -> bool {
-        !matches!(self, AdapterKind::Dotnet)
+        matches!(
+            self,
+            AdapterKind::Node | AdapterKind::Chrome | AdapterKind::Msedge
+        )
     }
 
     /// A browser launched or attached by js-debug.
@@ -271,6 +280,29 @@ pub struct DebugConfig {
     /// with it in a compound session) before opening the browser.
     #[serde(default)]
     pub wait_for_server: bool,
+    /// Arduino: the sketch folder and its board; with no `program`, the engine reads the ELF
+    /// and the chip from `arduino-cli debug --info` (the sketch compiled for that board first).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sketch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fqbn: Option<String>,
+    /// Arduino: the probe-rs name of the chip (`RP2040`, `R7FA4M1AB`); found from the board
+    /// when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chip: Option<String>,
+    /// Arduino: the probe, `VID:PID` or `VID:PID:serial` (the only one connected when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probe: Option<String>,
+    /// Arduino: the probe's speed in kHz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<u32>,
+    /// Arduino: hold the reset line while the probe connects (a sketch that sleeps or turns
+    /// the debug pins off).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub connect_under_reset: bool,
+    /// Arduino: the board's SVD file (peripheral registers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub svd_file: Option<String>,
 }
 
 /// Event sent to the UI (`baku://debug`).
@@ -447,6 +479,15 @@ mod tests {
         assert!(config.wait_for_server);
         assert_eq!(config.web_root.as_deref(), Some("/w/web"));
         assert!(!AdapterKind::Dotnet.is_js());
+        assert!(!AdapterKind::Arduino.is_js() && !AdapterKind::Arduino.is_browser());
+        let sketch: DebugConfig = serde_json::from_value(json!({
+            "name": "Blink", "type": "arduino", "sketch": "/w/Blink",
+            "fqbn": "arduino:renesas_uno:minima", "connectUnderReset": true,
+        }))
+        .unwrap();
+        assert_eq!(sketch.kind, AdapterKind::Arduino);
+        assert_eq!(sketch.fqbn.as_deref(), Some("arduino:renesas_uno:minima"));
+        assert!(sketch.connect_under_reset);
     }
 
     #[test]

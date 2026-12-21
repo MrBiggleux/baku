@@ -15,8 +15,9 @@ use serde_json::{json, Value};
 
 use super::client::{DapClient, DapError, DapEvent, ReverseHandler};
 use super::{
-    js, AdapterKind, DebugConfig, DebugEvent, DebugRequest, DebugSink, ExceptionFilterOption,
-    FunctionBreakpoint, OutputSink, Runtime, SourceBreakpoint, SourceBreakpoints,
+    js, probe, AdapterKind, DebugConfig, DebugEvent, DebugRequest, DebugSink,
+    ExceptionFilterOption, FunctionBreakpoint, OutputSink, Runtime, SourceBreakpoint,
+    SourceBreakpoints,
 };
 use crate::process::{self, ExitInfo, OutputDecoder, OutputEntry, ProcessEvent};
 use crate::symbols::SymbolMap;
@@ -40,6 +41,9 @@ const SERVER_TIMEOUT: Duration = Duration::from_secs(20);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Longest wait before program output is sent to the UI (as the processes' output).
 const FLUSH_EVERY: Duration = Duration::from_millis(50);
+/// probe-rs writes the ELF to the board before it is ready (`initialized`, the answer of
+/// `launch`): a large sketch through a slow probe.
+const FLASH_TIMEOUT: Duration = Duration::from_secs(180);
 /// Lines of the adapter's stderr kept for error reports.
 const STDERR_LINES: usize = 40;
 /// Wait for an adapter that failed the start to exit, for its exit code in the error.
@@ -296,15 +300,25 @@ struct Plan {
     children: bool,
     /// Generated symbols whose paths are translated (.NET, ADR 0015).
     symbols: SymbolMap,
+    /// Wait for `initialized` and for the answer of `launch` / `attach` (longer while probe-rs
+    /// flashes the board).
+    initialized_timeout: Duration,
+    launch_timeout: Duration,
 }
 
 impl Plan {
     fn of(config: &DebugConfig, runtime: &Runtime) -> Self {
         let attach = config.request == DebugRequest::Attach;
+        let flashes = config.kind == AdapterKind::Arduino && !attach;
         let (adapter_id, arguments) = if config.kind.is_js() {
             (
                 js::adapter_type(config.kind).to_owned(),
                 js::launch_arguments(config, runtime),
+            )
+        } else if config.kind == AdapterKind::Arduino {
+            (
+                probe::ADAPTER_ID.to_owned(),
+                probe::launch_arguments(config),
             )
         } else {
             (
@@ -322,10 +336,20 @@ impl Plan {
             exception_filters: config.exception_filters.clone(),
             exception_options: config.exception_filter_options.clone(),
             children: config.kind.is_js(),
-            symbols: if config.kind.is_js() {
-                SymbolMap::default()
-            } else {
+            symbols: if config.kind == AdapterKind::Dotnet {
                 SymbolMap::new(runtime.symbols.clone())
+            } else {
+                SymbolMap::default()
+            },
+            initialized_timeout: if flashes {
+                FLASH_TIMEOUT
+            } else {
+                INITIALIZED_TIMEOUT
+            },
+            launch_timeout: if flashes {
+                FLASH_TIMEOUT
+            } else {
+                LAUNCH_TIMEOUT
             },
         }
     }
@@ -672,7 +696,7 @@ impl DebugSession {
         // `initialized`: the adapter accepts the configuration. Events before it are replayed
         // by the pump, in order.
         let mut early = Vec::new();
-        let deadline = Instant::now() + INITIALIZED_TIMEOUT;
+        let deadline = Instant::now() + plan.initialized_timeout;
         loop {
             match events.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
                 Ok(event) if event.event == "initialized" => break,
@@ -768,7 +792,7 @@ impl DebugSession {
                 return Err(failed(&step("configurationDone", &e)));
             }
         }
-        if let Err(e) = client.wait(launch, LAUNCH_TIMEOUT, None) {
+        if let Err(e) = client.wait(launch, plan.launch_timeout, None) {
             session.stopping.store(true, Ordering::SeqCst);
             session.shutdown();
             return Err(failed(&step(&plan.command, &e)));
@@ -856,6 +880,8 @@ impl DebugSession {
             exception_options: options,
             children: true,
             symbols: SymbolMap::default(),
+            initialized_timeout: INITIALIZED_TIMEOUT,
+            launch_timeout: LAUNCH_TIMEOUT,
         };
         let id = super::next_session_id();
         let report = |error: &dyn std::fmt::Display| {
@@ -1211,9 +1237,15 @@ impl DebugSession {
             };
             let body = &event.body;
             let text = |name: &str| body.get(name).and_then(Value::as_str).map(str::to_owned);
-            if event.event == "output" {
-                let category = text("category").unwrap_or_else(|| "console".into());
-                let output = text("output").unwrap_or_default();
+            // probe-rs: what a sketch writes to its RTT channels is its output (E-M4).
+            let rtt = event.event == probe::RTT_DATA;
+            if event.event == "output" || rtt {
+                let category = if rtt {
+                    "stdout".to_owned()
+                } else {
+                    text("category").unwrap_or_else(|| "console".into())
+                };
+                let output = text(if rtt { "data" } else { "output" }).unwrap_or_default();
                 match category.as_str() {
                     "stdout" | "stderr" => {
                         if let Some(decoder) = decoder.as_mut() {
@@ -1361,6 +1393,30 @@ impl DebugSession {
                 "terminated" => {
                     terminated = true;
                     break;
+                }
+                // probe-rs sends no RTT data until the channel's window is open.
+                probe::RTT_CHANNEL_CONFIG => {
+                    if let Some(channel) = body.get("channelNumber").and_then(Value::as_u64) {
+                        let _ = self.client.send(
+                            probe::RTT_WINDOW_OPENED,
+                            json!({ "channelNumber": channel, "windowIsOpen": true }),
+                        );
+                    }
+                }
+                probe::SHOW_MESSAGE => {
+                    if let Some(message) = text("message").filter(|m| !m.trim().is_empty()) {
+                        let severity = text("severity").unwrap_or_default();
+                        self.emit(DebugEvent::Output {
+                            session_id: id.clone(),
+                            tab_id: tab_id.clone(),
+                            category: if severity == "information" {
+                                "console".into()
+                            } else {
+                                "important".into()
+                            },
+                            output: format!("{}\n", message.trim_end()),
+                        });
+                    }
                 }
                 _ => {}
             }
@@ -1891,6 +1947,57 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn probe_rs_rtt_channels_and_messages() {
+        let config = DebugConfig {
+            name: "Blink".into(),
+            kind: AdapterKind::Arduino,
+            program: "/cache/Blink.ino.elf".into(),
+            chip: Some("RP2040".into()),
+            ..Default::default()
+        };
+        let (opened_tx, opened) = mpsc::channel::<Value>();
+        let (session, harness) = start_with(config, capabilities(), move |adapter| {
+            adapter.event(
+                "probe-rs-rtt-channel-config",
+                json!({ "channelNumber": 0, "channelName": "Terminal", "dataFormat": "String" }),
+            );
+            let request = adapter.read().unwrap();
+            adapter.respond(&request, json!({}));
+            opened_tx.send(request).unwrap();
+            adapter.event(
+                "probe-rs-rtt-data",
+                json!({ "channelNumber": 0, "data": "count=1\ncount=2\n" }),
+            );
+            adapter.event(
+                "probe-rs-show-message",
+                json!({ "severity": "warning", "message": "Halted after reset" }),
+            );
+            adapter.event("terminated", json!({}));
+            if let Some(request) = adapter.read() {
+                adapter.respond(&request, json!({}));
+            }
+        });
+        session.unwrap();
+        let request = opened.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(request["command"], "rttWindowOpened");
+        assert_eq!(
+            request["arguments"],
+            json!({ "channelNumber": 0, "windowIsOpen": true })
+        );
+        assert!(harness.wait(|events| events.iter().any(|e| matches!(e, DebugEvent::Ended { .. }))));
+        let events = harness.events.lock().unwrap();
+        assert!(events.iter().any(|e| matches!(e,
+            DebugEvent::Output { category, output, .. }
+                if category == "important" && output == "Halted after reset\n")));
+        let output = harness.output.lock().unwrap();
+        let ProcessEvent::Output { entries, .. } = &output[0] else {
+            panic!("RTT text first");
+        };
+        let lines: Vec<&str> = entries.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!(lines, ["count=1", "count=2"]);
     }
 
     #[test]

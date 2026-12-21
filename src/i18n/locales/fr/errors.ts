@@ -64,6 +64,10 @@ export const errors: Messages['errors'] = {
     'Aucune carte n’est choisie pour le sketch {subject} : choisissez-en une dans la barre de titre pour l’aide à la saisie.',
   'arduino-core-missing':
     'Le cœur {subject} n’est pas installé : installez-le (Gestionnaire de cartes) pour l’aide à la saisie.',
+  'board-not-debuggable':
+    'La carte {subject} ne peut pas être déboguée : son cœur n’a pas de débogueur (cartes AVR : Uno, Mega, Nano). Déboguez une carte à puce Cortex-M, RISC-V ou ESP32 avec une sonde.',
+  'chip-unknown':
+    'probe-rs ne connaît pas la puce de {subject} : indiquez « chip » dans la configuration de lancement (probe-rs chip list).',
   'serial-busy':
     'Le port {subject} est déjà ouvert (Arduino IDE, un terminal ou un autre moniteur).',
   'serial-failed': 'Le port série {subject} a échoué.',
@@ -164,6 +168,8 @@ export const errors: Messages['errors'] = {
     'arduino-cli-failed': 'Une commande Arduino CLI a échoué.',
     'arduino-board-missing': 'Aucune carte n’est choisie pour ce sketch.',
     'arduino-core-missing': 'Le cœur de la carte n’est pas installé.',
+    'board-not-debuggable': 'Cette carte ne peut pas être déboguée.',
+    'chip-unknown': 'probe-rs ne connaît pas la puce de cette carte.',
     'serial-busy': 'Le port série est déjà ouvert dans un autre programme.',
     'serial-failed': 'Le port série a échoué.',
     'diagnostics-failed': 'Le profilage a échoué.',

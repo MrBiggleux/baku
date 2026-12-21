@@ -3,7 +3,7 @@
 // a browser on a dev server) and the compound ones that start several together. A list on the
 // left, the selected entry's fields on the right; the file is written when saved, after the
 // checks of lib/debug/configurations.ts (names, required fields, members that exist).
-import { Globe, Hexagon, Import, Layers, Plus, Server, Trash2, Workflow } from 'lucide-react';
+import { Cpu, Globe, Hexagon, Import, Layers, Plus, Server, Trash2, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT, type Translate } from '../../i18n';
 import { backend } from '../../lib/backend';
@@ -35,6 +35,7 @@ import type {
   LaunchProfile,
   PackageTasks,
 } from '../../lib/types';
+import { useBoards } from '../../store/boards';
 import { useDebug } from '../../store/debug';
 import { useDotnet } from '../../store/dotnet';
 import { useLaunchConfigs, type LaunchEditRequest } from '../../store/launchConfigs';
@@ -54,6 +55,7 @@ const TYPE_ICONS: Record<DebugType, ReactNode> = {
   node: <Hexagon size={14} aria-hidden />,
   chrome: <Globe size={14} aria-hidden />,
   msedge: <Globe size={14} aria-hidden />,
+  arduino: <Cpu size={14} aria-hidden />,
 };
 
 type Selection = { kind: 'configuration' | 'compound'; index: number } | null;
@@ -105,6 +107,8 @@ function ConfigurationForm({
   projects,
   packages,
   browsers,
+  sketches,
+  boards,
 }: {
   configuration: LaunchConfiguration;
   onChange: (next: LaunchConfiguration) => void;
@@ -112,6 +116,9 @@ function ConfigurationForm({
   projects: StartupProject[];
   packages: readonly PackageTasks[];
   browsers: readonly BrowserInfo[];
+  /** Sketch folders and boards of the installed cores (E-M4). */
+  sketches: readonly string[];
+  boards: readonly string[];
 }) {
   const t = useT();
   const c = configuration;
@@ -150,7 +157,7 @@ function ConfigurationForm({
             onChange={(type) => onChange(retyped(c, type, type === 'dotnet' ? 'launch' : request))}
           />
         </div>
-        {isJs(c.type) && (
+        {(isJs(c.type) || c.type === 'arduino') && (
           <div className="field">
             <span className="field-label">{t('debug.launch.request')}</span>
             <Select<'launch' | 'attach'>
@@ -286,7 +293,85 @@ function ConfigurationForm({
         </div>
       )}
 
-      {c.type !== 'dotnet' && (
+      {c.type === 'arduino' && (
+        <>
+          <span className="field-help">
+            {t(request === 'launch' ? 'debug.launch.arduinoLaunch' : 'debug.launch.arduinoAttach')}
+          </span>
+          <div className="launch-row">
+            <div className="field">
+              <span className="field-label">{t('debug.launch.sketch')}</span>
+              <Combobox
+                aria-label={t('debug.launch.sketch')}
+                className="code"
+                value={c.sketch ?? ''}
+                suggestions={sketches}
+                onChange={(sketch) => set({ sketch: sketch || undefined })}
+              />
+            </div>
+            <div className="field">
+              <span className="field-label">{t('debug.launch.fqbn')}</span>
+              <Combobox
+                aria-label={t('debug.launch.fqbn')}
+                className="code"
+                value={c.fqbn ?? ''}
+                suggestions={boards}
+                onChange={(fqbn) => set({ fqbn: fqbn || undefined })}
+              />
+            </div>
+          </div>
+          <span className="field-help">{t('debug.launch.sketchHelp')}</span>
+          <div className="launch-row">
+            <Field label={t('debug.launch.chip')} help={t('debug.launch.chipHelp')}>
+              <input
+                className="input code"
+                value={c.chip ?? ''}
+                placeholder="RP2040"
+                onChange={(e) => set({ chip: e.target.value || undefined })}
+              />
+            </Field>
+            <Field label={t('debug.launch.probe')} help={t('debug.launch.probeHelp')}>
+              <input
+                className="input code"
+                value={c.probe ?? ''}
+                placeholder="2e8a:000c"
+                onChange={(e) => set({ probe: e.target.value || undefined })}
+              />
+            </Field>
+            <Field label={t('debug.launch.speed')}>
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={c.speed ?? ''}
+                onChange={(e) =>
+                  set({ speed: e.target.value ? Number(e.target.value) : undefined })
+                }
+              />
+            </Field>
+          </div>
+          <label className="debug-check">
+            <input
+              type="checkbox"
+              checked={!!c.connectUnderReset}
+              onChange={(e) => set({ connectUnderReset: e.target.checked || undefined })}
+            />
+            {t('debug.launch.connectUnderReset')}
+          </label>
+          {request === 'launch' && (
+            <label className="debug-check">
+              <input
+                type="checkbox"
+                checked={!!c.stopAtEntry}
+                onChange={(e) => set({ stopAtEntry: e.target.checked || undefined })}
+              />
+              {t('debug.launch.haltAfterReset')}
+            </label>
+          )}
+        </>
+      )}
+
+      {c.type !== 'dotnet' && c.type !== 'arduino' && (
         <div className="field">
           <span className="field-label">{t('debug.launch.cwd')}</span>
           <Combobox
@@ -422,6 +507,12 @@ function Editor({ request, initial }: { request: LaunchEditRequest; initial: Lau
   });
   const [saving, setSaving] = useState(false);
   const [packages, setPackages] = useState<readonly PackageTasks[]>([]);
+  const sketchBoards = useBoards((s) => s.tabs[request.tabId]);
+  const sketchDirs = useMemo(
+    () => (sketchBoards?.sketches ?? []).map((s) => s.dir).filter(Boolean),
+    [sketchBoards],
+  );
+  const boardIds = useMemo(() => (sketchBoards?.boards ?? []).map((b) => b.fqbn), [sketchBoards]);
   const [browsers, setBrowsers] = useState<readonly BrowserInfo[]>([]);
   const workspace = useWorkspace((s) => s.tabs.find((tab) => tab.id === request.tabId)?.workspace);
   const evaluations = useDotnet((s) => s.tabs[request.tabId]?.projects);
@@ -477,6 +568,8 @@ function Editor({ request, initial }: { request: LaunchEditRequest; initial: Lau
     const configuration = newConfiguration(type, names, {
       project: projects[0]?.path,
       cwd: web,
+      sketch: sketchDirs[0],
+      sketchName: sketchBoards?.sketches[0]?.name,
     });
     setFile((f) => ({ ...f, configurations: [...f.configurations, configuration] }));
     setSelection({ kind: 'configuration', index: file.configurations.length });
@@ -658,6 +751,8 @@ function Editor({ request, initial }: { request: LaunchEditRequest; initial: Lau
               projects={projects}
               packages={packages}
               browsers={browsers}
+              sketches={sketchDirs}
+              boards={boardIds}
               onChange={(next) =>
                 setFile((f) => {
                   const renamed =

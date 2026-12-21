@@ -1454,8 +1454,11 @@ export interface SourceBreakpointSpec {
   logMessage?: string;
 }
 
-/** Debug adapter of a session: netcoredbg (.NET) or js-debug (Node.js, Chrome, Edge). */
-export type DebugType = 'dotnet' | 'node' | 'chrome' | 'msedge';
+/**
+ * Debug adapter of a session: netcoredbg (.NET), js-debug (Node.js, Chrome, Edge) or probe-rs (a
+ * sketch on a board, through a probe: E-M4).
+ */
+export type DebugType = 'dotnet' | 'node' | 'chrome' | 'msedge' | 'arduino';
 
 /** What to debug (`baku_core::dap::DebugConfig`); paths absolute. */
 export interface DebugConfig {
@@ -1499,6 +1502,22 @@ export interface DebugConfig {
   workspaceFolder?: string;
   /** Browser launch: waits until the `url`'s server answers (a dev server of the same compound). */
   waitForServer?: boolean;
+  /**
+   * Arduino: the sketch folder and its board; with no `program`, the engine reads the ELF and
+   * the chip from `arduino-cli debug --info` (the sketch compiled for that board just before).
+   */
+  sketch?: string;
+  fqbn?: string;
+  /** Arduino: the probe-rs name of the chip (`RP2040`); found from the board when absent. */
+  chip?: string;
+  /** Arduino: the probe, `VID:PID` or `VID:PID:serial` (the only one connected when absent). */
+  probe?: string;
+  /** Arduino: the probe's speed in kHz. */
+  speed?: number;
+  /** Arduino: hold the reset line while the probe connects. */
+  connectUnderReset?: boolean;
+  /** Arduino: the board's SVD file (peripheral registers). */
+  svdFile?: string;
 }
 
 /** A configuration of `.baku/launch.json` (`baku_core::dap::configurations`); paths relative to the root. */
@@ -1525,6 +1544,14 @@ export interface LaunchConfiguration {
   port?: number;
   address?: string;
   stopAtEntry?: boolean;
+  /** Arduino: the sketch folder (the title bar's sketch when absent) and its board (the title bar's when absent). */
+  sketch?: string;
+  fqbn?: string;
+  /** Arduino: the chip (probe-rs name), the probe (`VID:PID[:serial]`), its speed in kHz. */
+  chip?: string;
+  probe?: string;
+  speed?: number;
+  connectUnderReset?: boolean;
 }
 
 /** Configurations started together (the API, its front-end's dev server, the browser). */

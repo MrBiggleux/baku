@@ -24,6 +24,7 @@ import type {
 import { demoContent, demoFs, isFile, setContent } from './demoFs';
 import { demoFilesChanged } from './demoWatch';
 import { demoJsDebug } from './demoJsDebug';
+import { demoProbe } from './demoProbe';
 import { demoLine, emitDemoProcessEvent } from './demoProcess';
 
 const SHOP = '/demo/contoso-shop';
@@ -472,6 +473,8 @@ export const demoDebug = {
     return MODULES.find(([, id]) => id === moduleId)?.[2] ?? null;
   },
   async start(tabId: string, id: string, config: DebugConfig): Promise<string> {
+    // A sketch on a board: simulated probe-rs (demoProbe.ts).
+    if (config.type === 'arduino') return demoProbe.start(tabId, id, config, emit);
     // Node.js and the browsers: simulated js-debug (demoJsDebug.ts).
     if (config.type && config.type !== 'dotnet') return demoJsDebug.start(tabId, id, config, emit);
     await sleep(120);
@@ -556,22 +559,26 @@ export const demoDebug = {
 
   async stop(id: string) {
     if (demoJsDebug.has(id)) return demoJsDebug.stop(id, emit);
+    if (demoProbe.has(id)) return demoProbe.stop(id, emit);
     const found = sessions.get(id);
     if (found) end(found, null);
   },
 
   async stopTab(tabId: string) {
     demoJsDebug.stopTab(tabId, emit);
+    demoProbe.stopTab(tabId, emit);
     for (const found of [...sessions.values()]) if (found.tabId === tabId) end(found, null);
   },
 
   async setBreakpoints(id: string, path: string, breakpoints: SourceBreakpointSpec[]) {
     if (demoJsDebug.has(id)) return demoJsDebug.setBreakpoints(id, path, breakpoints);
+    if (demoProbe.has(id)) return demoProbe.setBreakpoints(id, path, breakpoints);
     return { breakpoints: await setBreakpoints(session(id), path, breakpoints) };
   },
 
   async request(id: string, command: string, args: Record<string, unknown>): Promise<unknown> {
     if (demoJsDebug.has(id)) return demoJsDebug.request(id, command, args, emit);
+    if (demoProbe.has(id)) return demoProbe.request(id, command, args, emit);
     const current = session(id);
     await sleep(15);
     const values = () =>

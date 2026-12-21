@@ -5,9 +5,9 @@ import type { HelpTopicContent } from './types';
 export const fr: HelpTopicContent = {
   title: 'Cartes Arduino',
   summary:
-    'Ouvrir un sketch, choisir la carte et le port dans la barre de titre, vérifier et téléverser, avec l’aide à la saisie, les bibliothèques et leurs exemples ; Arduino CLI installé au premier usage.',
+    'Ouvrir un sketch, choisir la carte et le port dans la barre de titre, vérifier, téléverser et déboguer par une sonde, avec l’aide à la saisie, les bibliothèques et leurs exemples ; Arduino CLI installé au premier usage.',
   keywords:
-    'arduino sketch ino carte board port série usb vérifier compiler téléverser upload arduino-cli cœur core esp32 uno pico sketch.yaml complétion intellisense clangd arduino-language-server définition formater bibliothèque library include exemple example',
+    'arduino sketch ino carte board port série usb vérifier compiler téléverser upload arduino-cli cœur core esp32 uno pico sketch.yaml complétion intellisense clangd arduino-language-server définition formater bibliothèque library include exemple example déboguer débogage debug sonde probe probe-rs point d’arrêt breakpoint rtt gdb openocd cmsis-dap j-link st-link swd jtag registres',
   blocks: [
     {
       type: 'p',
@@ -34,6 +34,18 @@ export const fr: HelpTopicContent = {
         '**Vérifier** compile le sketch pour la carte choisie : la sortie du compilateur va dans le panneau Sortie, ses erreurs et avertissements dans la **Liste d’erreurs** (un clic ouvre la ligne), la mémoire utilisée (programme, variables) à la fin.',
         '**Téléverser** compile puis envoie le sketch sur le port choisi. Une carte à USB natif (UNO R4, Leonardo, Pico) change parfois de port après son redémarrage : Baku suit le nouveau port.',
         'Le bouton **Arrêter** interrompt la compilation ou le téléversement en cours.',
+      ],
+    },
+    { type: 'h', text: 'Déboguer sur la carte' },
+    {
+      type: 'list',
+      items: [
+        '**Déboguer** (barre de titre, ou {key:debugStart} dans un sketch sans projet) compile le sketch pour le débogage (`--optimize-for-debug`), l’écrit sur la carte par une **sonde de débogage** (CMSIS-DAP, J-Link, ST-Link, USB-JTAG des ESP32) et s’arrête à vos points d’arrêt : pas à pas, pile des appels, variables, espions et registres, comme pour un programme.',
+        'Il repose sur **probe-rs** (MIT ou Apache-2.0), téléchargé à la première utilisation (7 à 23 Mo, empreinte vérifiée). La puce vient de la carte (UNO R4, Nano 33 BLE, Portenta, GIGA, Raspberry Pi Pico, ESP32-C3 et S3…), sinon des informations de débogage du cœur.',
+        'La sortie **RTT** du sketch (SEGGER RTT, sans port série) va dans la Sortie de la session, à côté des messages de probe-rs.',
+        'Les cartes **AVR** (UNO R3, Nano, Mega) ne se déboguent pas : leurs puces n’ont pas de port de débogage que probe-rs atteigne.',
+        'Une configuration de lancement de type **Arduino (sonde)** (*Configurations de lancement…*) choisit le sketch, la carte, la puce, la sonde (`VID:PID`), la vitesse, une **connexion sous reset** pour un sketch qui dort, ou un **attachement** qui laisse le sketch tourner sur la carte.',
+        'Pour une carte dont probe-rs ne connaît pas la puce, **Déboguer avec GDB dans un terminal** (bouton de l’échec, ou palette : *Cartes : déboguer le sketch avec GDB dans un terminal*) lance `arduino-cli debug` : GDB sur l’OpenOCD du cœur, dans un terminal intégré.',
       ],
     },
     { type: 'h', text: 'Aide à la saisie' },
@@ -74,9 +86,9 @@ export const fr: HelpTopicContent = {
 export const en: HelpTopicContent = {
   title: 'Arduino boards',
   summary:
-    'Open a sketch, choose the board and the port in the title bar, verify and upload, with code assistance, libraries and their examples; Arduino CLI installed on first use.',
+    'Open a sketch, choose the board and the port in the title bar, verify, upload and debug through a probe, with code assistance, libraries and their examples; Arduino CLI installed on first use.',
   keywords:
-    'arduino sketch ino board port serial usb verify compile upload arduino-cli core esp32 uno pico sketch.yaml completion intellisense clangd arduino-language-server definition format library libraries include example',
+    'arduino sketch ino board port serial usb verify compile upload arduino-cli core esp32 uno pico sketch.yaml completion intellisense clangd arduino-language-server definition format library libraries include example debug debugger debugging probe probe-rs breakpoint rtt gdb openocd cmsis-dap j-link st-link swd jtag registers',
   blocks: [
     {
       type: 'p',
@@ -103,6 +115,18 @@ export const en: HelpTopicContent = {
         '**Verify** compiles the sketch for the chosen board: the compiler’s output goes to the Output panel, its errors and warnings to the **Error List** (a click opens the line), the memory use (program, variables) at the end.',
         '**Upload** compiles, then sends the sketch to the chosen port. A native USB board (UNO R4, Leonardo, Pico) sometimes changes port after its reset: Baku follows the new port.',
         'The **Stop** button interrupts the running compile or upload.',
+      ],
+    },
+    { type: 'h', text: 'Debug on the board' },
+    {
+      type: 'list',
+      items: [
+        '**Debug** (title bar, or {key:debugStart} in a sketch without project) compiles the sketch for debugging (`--optimize-for-debug`), writes it to the board through a **debug probe** (CMSIS-DAP, J-Link, ST-Link, ESP32 USB-JTAG) and stops at your breakpoints: steps, call stack, variables, watches and registers, as for a program.',
+        'It comes from **probe-rs** (MIT or Apache-2.0), downloaded on first use (7 to 23 MB, digest checked). The chip comes from the board (UNO R4, Nano 33 BLE, Portenta, GIGA, Raspberry Pi Pico, ESP32-C3 and S3…), else from the core’s debug information.',
+        'The sketch’s **RTT** output (SEGGER RTT, without serial port) goes to the session’s Output, beside the messages of probe-rs.',
+        '**AVR** boards (UNO R3, Nano, Mega) cannot be debugged: their chips have no debug port that probe-rs reaches.',
+        'A launch configuration of type **Arduino (probe)** (*Launch configurations…*) chooses the sketch, the board, the chip, the probe (`VID:PID`), the speed, a **connect under reset** for a sketch that sleeps, or an **attach** that leaves the running sketch on the board.',
+        'For a board whose chip probe-rs does not know, **Debug with GDB in a terminal** (button of the failure, or palette: *Boards: debug the sketch with GDB in a terminal*) runs `arduino-cli debug`: GDB over the core’s OpenOCD, in an integrated terminal.',
       ],
     },
     { type: 'h', text: 'Code assistance' },
@@ -143,9 +167,9 @@ export const en: HelpTopicContent = {
 export const sr: HelpTopicContent = {
   title: 'Arduino ploče',
   summary:
-    'Otvorite skeč, izaberite ploču i port u naslovnoj traci, proverite i otpremite, uz pomoć pri pisanju koda, biblioteke i njihove primere; Arduino CLI se instalira pri prvoj upotrebi.',
+    'Otvorite skeč, izaberite ploču i port u naslovnoj traci, proverite, otpremite i debagujte preko sonde, uz pomoć pri pisanju koda, biblioteke i njihove primere; Arduino CLI se instalira pri prvoj upotrebi.',
   keywords:
-    'arduino skeč ino ploča board port serijski usb proveri kompajliraj otpremi upload arduino-cli jezgro core esp32 uno pico sketch.yaml biblioteka library include primer example',
+    'arduino skeč ino ploča board port serijski usb proveri kompajliraj otpremi upload arduino-cli jezgro core esp32 uno pico sketch.yaml biblioteka library include primer example debagovanje debug sonda probe probe-rs tačka prekida breakpoint rtt gdb openocd cmsis-dap j-link st-link swd jtag registri',
   blocks: [
     {
       type: 'p',
@@ -172,6 +196,18 @@ export const sr: HelpTopicContent = {
         '**Proveri** kompajlira skeč za izabranu ploču: izlaz kompajlera ide u panel Izlaz, njegove greške i upozorenja u **Listu grešaka** (klik otvara liniju), iskorišćena memorija (program, promenljive) na kraju.',
         '**Otpremi** kompajlira, pa šalje skeč na izabrani port. Ploča sa nativnim USB-om (UNO R4, Leonardo, Pico) ponekad promeni port posle resetovanja: Baku prati novi port.',
         'Dugme **Zaustavi** prekida kompajliranje ili otpremanje u toku.',
+      ],
+    },
+    { type: 'h', text: 'Debagovanje na ploči' },
+    {
+      type: 'list',
+      items: [
+        '**Debaguj** (naslovna traka, ili {key:debugStart} u skeču bez projekta) kompajlira skeč za debagovanje (`--optimize-for-debug`), upisuje ga na ploču preko **sonde za debagovanje** (CMSIS-DAP, J-Link, ST-Link, USB-JTAG kod ESP32) i zaustavlja se na vašim tačkama prekida: korak po korak, stek poziva, promenljive, nadzor i registri, kao za program.',
+        'Zasniva se na alatu **probe-rs** (MIT ili Apache-2.0), preuzetom pri prvoj upotrebi (7 do 23 MB, otisak proveren). Čip se određuje prema ploči (UNO R4, Nano 33 BLE, Portenta, GIGA, Raspberry Pi Pico, ESP32-C3 i S3…), inače prema informacijama za debagovanje jezgra.',
+        '**RTT** izlaz skeča (SEGGER RTT, bez serijskog porta) ide u Izlaz sesije, pored poruka alata probe-rs.',
+        '**AVR** ploče (UNO R3, Nano, Mega) ne mogu da se debaguju: njihovi čipovi nemaju port za debagovanje do kog probe-rs dopire.',
+        'Konfiguracija pokretanja tipa **Arduino (sonda)** (*Konfiguracije pokretanja…*) bira skeč, ploču, čip, sondu (`VID:PID`), brzinu, **povezivanje pod resetom** za skeč koji spava, ili **pridruživanje** koje ostavlja skeč da radi na ploči.',
+        'Za ploču čiji čip probe-rs ne poznaje, **Debaguj pomoću GDB-a u terminalu** (dugme neuspeha, ili paleta: *Ploče: debaguj skeč pomoću GDB-a u terminalu*) pokreće `arduino-cli debug`: GDB preko OpenOCD-a jezgra, u integrisanom terminalu.',
       ],
     },
     { type: 'h', text: 'Pomoć pri pisanju koda' },

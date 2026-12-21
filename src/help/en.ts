@@ -1039,7 +1039,7 @@ export const en: HelpContent = {
     debug: {
       title: 'Debug .NET, Node.js and the browser',
       summary:
-        'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg (.NET) and vscode-js-debug (Node.js, Chrome, Edge); compound sessions.',
+        'Breakpoints, stepping, call stack, variables, watches and debug console, with netcoredbg (.NET), vscode-js-debug (Node.js, Chrome, Edge) and probe-rs (Arduino boards); compound sessions.',
       keywords:
         'debug debugging debugger netcoredbg breakpoint condition hit count logpoint step over into out call stack thread variables watch console evaluate exception attach process profile launchsettings iis express web asp.net blazor worker user session startup f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge browser angular react vite source map js-debug compound launch.json configuration attach inspect run without debugging ctrl+f5 framework multi-targeting exception settings just my code run to cursor set next statement net framework arguments command line argument sets commandlineargs',
       blocks: [
@@ -1087,6 +1087,10 @@ export const en: HelpContent = {
           ],
         },
         { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
+        {
+          type: 'p',
+          text: 'Sketches of Arduino boards (UNO R4, Pico, ESP32-C3…) are debugged on the board through a probe with **probe-rs**: see the **Arduino boards** topic.',
+        },
         {
           type: 'tip',
           text: 'The file `.baku/launch.json` is meant to be committed: everyone on the team gets the same configurations. Exceptions: see **Exception settings** below.',

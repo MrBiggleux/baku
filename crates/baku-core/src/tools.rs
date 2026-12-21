@@ -169,6 +169,8 @@ pub enum ArchiveKind {
     TarGz,
     /// Arduino's clangd builds (`downloads.arduino.cc/tools`).
     TarBz2,
+    /// probe-rs releases for Linux and macOS (`lzma-rs`, pure Rust).
+    TarXz,
 }
 
 impl ArchiveKind {
@@ -178,6 +180,7 @@ impl ArchiveKind {
             ArchiveKind::Nupkg => "nupkg",
             ArchiveKind::TarGz => "tar.gz",
             ArchiveKind::TarBz2 => "tar.bz2",
+            ArchiveKind::TarXz => "tar.xz",
         }
     }
 }
@@ -725,17 +728,48 @@ pub(crate) fn unpack(
                 }
             }
         }
-        ArchiveKind::TarGz | ArchiveKind::TarBz2 => {
-            let file = BufReader::new(File::open(archive)?);
-            let stream: Box<dyn Read> = if kind == ArchiveKind::TarGz {
-                Box::new(flate2::read::GzDecoder::new(file))
-            } else {
-                Box::new(bzip2::read::BzDecoder::new(file))
+        ArchiveKind::TarGz | ArchiveKind::TarBz2 | ArchiveKind::TarXz => {
+            let mut file = BufReader::new(File::open(archive)?);
+            // `lzma-rs` writes what it decodes: a thread decodes into a pipe the tar reader
+            // reads, so the archive is never held whole in memory.
+            let mut decoder = None;
+            let stream: Box<dyn Read> = match kind {
+                ArchiveKind::TarGz => Box::new(flate2::read::GzDecoder::new(file)),
+                ArchiveKind::TarBz2 => Box::new(bzip2::read::BzDecoder::new(file)),
+                _ => {
+                    let (reader, mut writer) = io::pipe()?;
+                    decoder = Some(std::thread::spawn(move || {
+                        lzma_rs::xz_decompress(&mut file, &mut writer).map_err(|e| e.to_string())
+                    }));
+                    Box::new(reader)
+                }
             };
+            unpack_tar(stream, root, dest, cancel)?;
+            if let Some(decoder) = decoder {
+                decoder
+                    .join()
+                    .map_err(|_| invalid(&"xz decoder panicked"))?
+                    .map_err(|e| invalid(&e))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Files and folders of a tar stream under `root`, written to `dest`.
+fn unpack_tar(
+    stream: Box<dyn Read>,
+    root: &str,
+    dest: &Path,
+    cancel: &AtomicBool,
+) -> Result<(), Error> {
+    let invalid = |e: &dyn std::fmt::Display| Error::new(ErrorCode::InvalidData).detail(e);
+    {
+        {
             let mut tar = tar::Archive::new(stream);
             for entry in tar.entries().map_err(|e| invalid(&e))? {
                 if cancel.load(Ordering::Relaxed) {
-                    return Err(cancelled());
+                    return Err(Error::new(ErrorCode::Cancelled));
                 }
                 let mut entry = entry.map_err(|e| invalid(&e))?;
                 let kind = entry.header().entry_type();
@@ -965,6 +999,37 @@ mod tests {
         let store = ToolStore::new(temp.path());
         let entry = install(&store, &spec, &tar_data).unwrap();
         assert_eq!(fs::read(entry).unwrap(), b"clangd");
+    }
+
+    #[test]
+    fn unpacks_tar_xz() {
+        let mut tar = tar::Builder::new(Vec::new());
+        let mut header = tar::Header::new_gnu();
+        header.set_size(8);
+        header.set_mode(0o755);
+        header.set_cksum();
+        tar.append_data(
+            &mut header,
+            "probe-rs-tools-x86_64-unknown-linux-gnu/bin/Demo.dll",
+            &b"probe-rs"[..],
+        )
+        .unwrap();
+        let plain = tar.into_inner().unwrap();
+        let mut data = Vec::new();
+        lzma_rs::xz_compress(&mut &plain[..], &mut data).unwrap();
+        let root = "probe-rs-tools-x86_64-unknown-linux-gnu";
+        let temp = tempfile::tempdir().unwrap();
+        let store = ToolStore::new(temp.path());
+        let entry = install(&store, &spec(&data, ArchiveKind::TarXz, root), &data).unwrap();
+        assert_eq!(fs::read(entry).unwrap(), b"probe-rs");
+
+        // A damaged archive is an error, not a partial tool.
+        let mut broken = data.clone();
+        let middle = broken.len() / 2;
+        broken.truncate(middle);
+        let other = tempfile::tempdir().unwrap();
+        let broken_spec = spec(&broken, ArchiveKind::TarXz, root);
+        assert!(install(&ToolStore::new(other.path()), &broken_spec, &broken).is_err());
     }
 
     fn npm_tarball(files: &[(&str, &[u8])]) -> Vec<u8> {

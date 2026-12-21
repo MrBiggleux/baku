@@ -1058,7 +1058,7 @@ export const fr: HelpContent = {
     debug: {
       title: 'Déboguer .NET, Node.js et le navigateur',
       summary:
-        'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg (.NET) et vscode-js-debug (Node.js, Chrome, Edge) ; sessions composées.',
+        'Points d’arrêt, pas à pas, pile des appels, variables, espions et console de débogage, avec netcoredbg (.NET), vscode-js-debug (Node.js, Chrome, Edge) et probe-rs (cartes Arduino) ; sessions composées.',
       keywords:
         'déboguer débogage debug débogueur netcoredbg point d’arrêt breakpoint condition passage journalisation logpoint pas à pas pile appels thread variables espion watch console évaluer exception attacher processus profil launchsettings iis express web asp.net blazor worker utilisateur session démarrage f5 f9 f10 f11 node nodejs npm javascript typescript chrome edge navigateur angular react vite source map carte sources js-debug composée launch.json configuration attacher inspect exécuter sans débogage ctrl+f5 framework multi-ciblage paramètres des exceptions uniquement mon code jusqu’au curseur instruction suivante net framework arguments ligne de commande jeu d’arguments commandlineargs',
       blocks: [
@@ -1106,6 +1106,10 @@ export const fr: HelpContent = {
           ],
         },
         { type: 'code', title: '.baku/launch.json', code: LAUNCH_EXAMPLE },
+        {
+          type: 'p',
+          text: 'Les sketches des cartes Arduino (UNO R4, Pico, ESP32-C3…) se déboguent sur la carte par une sonde avec **probe-rs** : voir la rubrique **Cartes Arduino**.',
+        },
         {
           type: 'tip',
           text: 'Le fichier `.baku/launch.json` est fait pour être validé : toute l’équipe a les mêmes configurations. Exceptions : voir **Paramètres des exceptions** plus bas.',

@@ -4,7 +4,8 @@
 // - A configuration is a .NET project (built first, launched with its launch profile, as the
 //   startup project is), a Node.js program (a script, an npm script, or an attach to an
 //   inspector port), or a browser (Chrome, Edge) opened on a dev server's URL, with source maps
-//   resolved by js-debug against `webRoot`.
+//   resolved by js-debug against `webRoot`, or a sketch on a board (E-M4): compiled for its
+//   board, then written to it and debugged through a probe by probe-rs.
 // - A compound configuration starts several of them together (an ASP.NET API, `ng serve`,
 //   the browser): stopped together, and the browser waits for its dev server to answer.
 // - Which files' breakpoints a session gets, and its exception filters, depend on its adapter.
@@ -20,16 +21,17 @@ import type {
 } from '../types';
 import { resolveIn } from './launch';
 
-export const DEBUG_TYPES: readonly DebugType[] = ['dotnet', 'node', 'chrome', 'msedge'];
+export const DEBUG_TYPES: readonly DebugType[] = ['dotnet', 'node', 'chrome', 'msedge', 'arduino'];
 
 export const EMPTY_LAUNCH_FILE: LaunchFile = { version: 1, configurations: [], compounds: [] };
 
 /** Debugged by vscode-js-debug. */
-export const isJs = (type: DebugType | undefined) => !!type && type !== 'dotnet';
+export const isJs = (type: DebugType | undefined) =>
+  type === 'node' || type === 'chrome' || type === 'msedge';
 export const isBrowser = (type: DebugType | undefined) => type === 'chrome' || type === 'msedge';
 
-/** What F5 starts: the startup project, or an entry of `launch.json`. */
-export type LaunchKey = 'startup' | `config:${string}` | `compound:${string}`;
+/** What F5 starts: the startup project, the title bar's sketch, or an entry of `launch.json`. */
+export type LaunchKey = 'startup' | 'sketch' | `config:${string}` | `compound:${string}`;
 
 export const configKey = (name: string): LaunchKey => `config:${name}`;
 export const compoundKey = (name: string): LaunchKey => `compound:${name}`;
@@ -59,6 +61,7 @@ export function compoundOf(file: LaunchFile, key: LaunchKey): CompoundConfigurat
 /** Files whose breakpoints a session receives: its adapter's languages. */
 export function handles(type: DebugType, path: string): boolean {
   if (isJs(type)) return /\.([mc]?[jt]sx?|vue|svelte|html?)$/i.test(path);
+  if (type === 'arduino') return /\.(ino|pde|c|cc|cpp|cxx|h|hh|hpp|hxx|s)$/i.test(path);
   return /\.(cs|csx|fs|fsx|vb|cshtml|razor)$/i.test(path);
 }
 
@@ -120,6 +123,41 @@ export function jsConfig(
     ...base,
     program: configuration.program ? resolveIn(root, configuration.program) : '',
     args: [...(configuration.args ?? [])],
+  };
+}
+
+/** A sketch of the workspace and its board, as the title bar resolves them (E-M4). */
+export interface SketchTarget {
+  /** The sketch folder (absolute). */
+  dir: string;
+  fqbn: string;
+}
+
+/**
+ * What the engine starts for a sketch (E-M4): probe-rs, with the ELF and the chip read by the
+ * engine from `arduino-cli debug --info` unless the configuration names them. Breakpoints are
+ * added by the caller.
+ */
+export function arduinoConfig(
+  configuration: LaunchConfiguration,
+  root: string,
+  sketch: SketchTarget,
+): Omit<DebugConfig, 'breakpoints' | 'functionBreakpoints' | 'exceptionFilters'> {
+  return {
+    name: configuration.name,
+    type: 'arduino',
+    request: configuration.request ?? 'launch',
+    program: configuration.program ? resolveIn(root, configuration.program) : '',
+    cwd: sketch.dir,
+    env: { ...configuration.env },
+    sketch: sketch.dir,
+    fqbn: sketch.fqbn,
+    stopAtEntry: !!configuration.stopAtEntry,
+    justMyCode: false,
+    ...(configuration.chip?.trim() ? { chip: configuration.chip.trim() } : {}),
+    ...(configuration.probe?.trim() ? { probe: configuration.probe.trim() } : {}),
+    ...(configuration.speed ? { speed: configuration.speed } : {}),
+    ...(configuration.connectUnderReset ? { connectUnderReset: true } : {}),
   };
 }
 
@@ -185,7 +223,7 @@ export function uniqueName(base: string, names: Iterable<string>): string {
 export function newConfiguration(
   type: DebugType,
   names: Iterable<string>,
-  defaults: { project?: string; cwd?: string } = {},
+  defaults: { project?: string; cwd?: string; sketch?: string; sketchName?: string } = {},
 ): LaunchConfiguration {
   const base: Record<DebugType, Omit<LaunchConfiguration, 'name'> & { name: string }> = {
     dotnet: { name: '.NET', type, ...(defaults.project ? { project: defaults.project } : {}) },
@@ -206,6 +244,11 @@ export function newConfiguration(
       type,
       url: 'http://localhost:4200',
       ...(defaults.cwd ? { webRoot: defaults.cwd } : {}),
+    },
+    arduino: {
+      name: defaults.sketchName ?? defaults.sketch ?? 'Sketch',
+      type,
+      ...(defaults.sketch ? { sketch: defaults.sketch } : {}),
     },
   };
   const configuration = base[type];
@@ -233,6 +276,16 @@ export function retyped(
       request: undefined,
       project: configuration.project,
       profile: configuration.profile,
+    };
+  if (type === 'arduino')
+    return {
+      ...keep,
+      ...(configuration.sketch ? { sketch: configuration.sketch } : {}),
+      ...(configuration.fqbn ? { fqbn: configuration.fqbn } : {}),
+      ...(configuration.chip ? { chip: configuration.chip } : {}),
+      ...(configuration.probe ? { probe: configuration.probe } : {}),
+      ...(configuration.speed ? { speed: configuration.speed } : {}),
+      ...(configuration.connectUnderReset ? { connectUnderReset: true } : {}),
     };
   if (request === 'attach')
     return {
@@ -278,7 +331,7 @@ export function cleaned(file: LaunchFile): LaunchFile {
       if (typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length)
         continue;
       if (key === 'request' && value === 'launch') continue;
-      if (key === 'stopAtEntry' && value === false) continue;
+      if ((key === 'stopAtEntry' || key === 'connectUnderReset') && value === false) continue;
       out[key] = value;
     }
     return out as unknown as LaunchConfiguration;

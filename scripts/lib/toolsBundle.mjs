@@ -7,7 +7,13 @@ import { crc32 } from 'node:zlib';
 /** 1980-01-01 00:00, the earliest DOS date (time in the low half). */
 const DOS_DATE = 0x00210000;
 
-const EXTENSIONS = { zip: 'zip', nupkg: 'nupkg', 'tar-gz': 'tar.gz', 'tar-bz2': 'tar.bz2' };
+const EXTENSIONS = {
+  zip: 'zip',
+  nupkg: 'nupkg',
+  'tar-gz': 'tar.gz',
+  'tar-bz2': 'tar.bz2',
+  'tar-xz': 'tar.xz',
+};
 
 /**
  * Key of the archive of a platform in the manifest: the platform's own, else `any` (npm
