@@ -26,10 +26,11 @@ import {
   Scale,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useOccasion } from '../../hooks/useSeason';
 import { useT } from '../../i18n';
 import { LANGUAGES, type Language } from '../../i18n/languages';
 import { backend } from '../../lib/backend';
-import { isHighContrast, THEMES, type ThemeInfo } from '../../lib/themes';
+import { isHighContrast, seasonalPalette, THEMES, type ThemeInfo } from '../../lib/themes';
 import { themeName } from '../../lib/themeName';
 import type { AppInfo } from '../../lib/types';
 import {
@@ -57,6 +58,7 @@ import { ShellIntegrationSetting } from './ShellIntegrationSetting';
 import { ImportSettingsSetting } from './ImportSettingsSetting';
 import { KeymapSettings } from './KeymapSettings';
 import { LogSettings } from './LogSettings';
+import { SeasonsSettings } from './SeasonsSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
@@ -467,6 +469,7 @@ function Appearance() {
           )}
         </div>
       </Setting>
+      <SeasonsSettings />
       <h3>{t('settings.display')}</h3>
       <Setting title={t('settings.density')} desc={t('settings.densityDesc')}>
         <Segmented<Density>
@@ -546,6 +549,7 @@ function ThemeCard({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const occasion = useOccasion();
   return (
     <button
       type="button"
@@ -553,7 +557,13 @@ function ThemeCard({
       onClick={onSelect}
       aria-pressed={selected}
     >
-      <div className="theme-preview" data-palette={theme.id} data-kind={theme.kind} aria-hidden>
+      {/* A "Seasons" theme shows the variant of the occasion of the day. */}
+      <div
+        className="theme-preview"
+        data-palette={seasonalPalette(theme.id, occasion)}
+        data-kind={theme.kind}
+        aria-hidden
+      >
         <div className="tp-side">
           <span />
           <span />

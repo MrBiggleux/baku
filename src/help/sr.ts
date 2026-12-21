@@ -1380,9 +1380,9 @@ export const sr: HelpContent = {
     appearance: {
       title: 'Izgled i jezik',
       summary:
-        'Svetle i tamne teme, boja naglaska, gustina, veličina teksta, animacije i jezik interfejsa.',
+        'Svetle i tamne teme, boja naglaska, gustina, veličina teksta, animacije, godišnja doba i praznici, i jezik interfejsa.',
       keywords:
-        'tema teme tamna svetla sistemski darcula one dark nord solarized github visual studio intellij visok kontrast naglasak boja gustina font veličina tekst zum fokus animacije pokret jezik francuski engleski srpski podešavanja',
+        'tema teme tamna svetla sistemski darcula one dark nord solarized github visual studio intellij visok kontrast naglasak boja gustina font veličina tekst zum fokus animacije pokret godišnja doba praznici božić nova godina uskrs zima proleće leto jesen sneg latice svici lišće vatromet logo kapa šešir pravoslavni hemisfera jezik francuski engleski srpski podešavanja',
       blocks: [
         {
           type: 'p',
@@ -1393,9 +1393,23 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             '**Režim**: Sistemski (prati svetlo ili tamno podešavanje sistema), Tamni ili Svetli. Za svaki režim se bira jedna tema.',
-            '**Tamne teme**: Baku tamna, Darcula, One Dark, Nord, Solarized tamna, GitHub tamna, Visual Studio tamna, Visok kontrast, tamna.',
-            '**Svetle teme**: Baku svetla, IntelliJ svetla, GitHub svetla, Solarized svetla, Visual Studio svetla, Visok kontrast, svetla.',
+            '**Tamne teme**: Baku tamna, Darcula, One Dark, Nord, Solarized tamna, GitHub tamna, Visual Studio tamna, Godišnja doba, tamna, Visok kontrast, tamna.',
+            '**Svetle teme**: Baku svetla, IntelliJ svetla, GitHub svetla, Solarized svetla, Visual Studio svetla, Godišnja doba, svetla, Visok kontrast, svetla.',
             '**Sistemski visoki kontrast**: kada macOS ili Windows zatraži veći kontrast, tema visokog kontrasta zamenjuje izabranu.',
+          ],
+        },
+        { type: 'h', text: 'Godišnja doba i praznici' },
+        {
+          type: 'p',
+          text: 'Kao „dudl”, Baku prati kalendar: **Božić** (od 1. do 29. decembra), **Nova godina** (od 30. decembra do 2. januara), **Uskrs** (od Cveti do Uskrsnog ponedeljka), a između praznika godišnje doba: **zima**, **proleće**, **leto**, **jesen** (od dana ravnodnevice ili solsticija).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Godišnja doba, tamna** i **Godišnja doba, svetla**: teme čije se boje menjaju s prilikom (jela i božikovina za Božić, ponoćno plava i zlatna za Novu godinu, trešnjin cvet u proleće…). Prati ih nenametljivo **animirano nebo**: sneg koji se sleže na dnu prozora, konfete i vatromet, latice, svici ili opalo lišće, koje miš razmiče; s vremena na vreme neko prođe.',
+            '**Sezonski logo**: bez obzira na temu, logo na naslovnoj traci i na početnoj stranici nosi dodatak prilike (kapu Deda Mraza, šešir za proslavu, zečje uši, vunenu kapu, venac od cveća, slameni šešir, beretku).',
+            '**Prilika**: prema datumu, ili ona koju izaberete, tokom cele godine. Južna **hemisfera**: obrnuta godišnja doba. Pravoslavni **kalendar praznika**: Uskrs po julijanskom kalendaru, Božić 7. januara.',
+            'Na Božić, Novu godinu i Uskrs i prvog dana svakog godišnjeg doba, teme „Godišnja doba” vam jednom upute čestitku. Nebo se nikada ne pokreće bez animacija; podešavanje **Animirano nebo** ga zaustavlja i zadržava boje. Tu se krije i poneko iznenađenje: na vama je da ga pronađete.',
           ],
         },
         { type: 'h', text: 'Boje i udobnost' },

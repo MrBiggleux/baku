@@ -10,6 +10,7 @@ import { useSettingsImport } from '../store/settingsImport';
 import { useWorkspace, useWorkspaceName, type RecentWorkspace } from '../store/workspace';
 import { openWorkspaceWithDialog } from './shell/openWorkspace';
 import { NotesList } from './notes/LazyNotesList';
+import { SeasonalLogo } from './seasons/SeasonalLogo';
 
 const KIND_ICONS: Record<WorkspaceKind, typeof Folder> = {
   folder: Folder,
@@ -32,7 +33,7 @@ export function StartPage() {
   return (
     <div className="start">
       <div className="start-hero">
-        <img src="/baku.svg" alt="" width={72} height={72} />
+        <SeasonalLogo className="start-logo" size={72} alt="" />
         <div>
           <h1>Baku</h1>
           <p className="muted">{t('common.tagline')}</p>

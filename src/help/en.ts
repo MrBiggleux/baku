@@ -1381,9 +1381,9 @@ export const en: HelpContent = {
     appearance: {
       title: 'Appearance and language',
       summary:
-        'Light and dark themes, accent colour, density, text size, animations and interface language.',
+        'Light and dark themes, accent colour, density, text size, animations, seasons and holidays, and interface language.',
       keywords:
-        'theme themes dark light system darcula one dark nord solarized github visual studio intellij high contrast accent colour color density font size text zoom focus animations motion language french english serbian settings',
+        'theme themes dark light system darcula one dark nord solarized github visual studio intellij high contrast accent colour color density font size text zoom focus animations motion seasons season holidays christmas new year easter winter spring summer autumn snow petals fireflies leaves fireworks logo hat orthodox hemisphere language french english serbian settings',
       blocks: [
         {
           type: 'p',
@@ -1394,9 +1394,23 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             '**Mode**: System (follows the light or dark setting of your system), Dark or Light. A theme is chosen for each mode.',
-            '**Dark themes**: Baku dark, Darcula, One Dark, Nord, Solarized dark, GitHub dark, Visual Studio dark, High contrast dark.',
-            '**Light themes**: Baku light, IntelliJ light, GitHub light, Solarized light, Visual Studio light, High contrast light.',
+            '**Dark themes**: Baku dark, Darcula, One Dark, Nord, Solarized dark, GitHub dark, Visual Studio dark, Seasons dark, High contrast dark.',
+            '**Light themes**: Baku light, IntelliJ light, GitHub light, Solarized light, Visual Studio light, Seasons light, High contrast light.',
             '**System high contrast**: when macOS or Windows asks for more contrast, the high contrast theme replaces the chosen one.',
+          ],
+        },
+        { type: 'h', text: 'Seasons and holidays' },
+        {
+          type: 'p',
+          text: 'Like a "doodle", Baku follows the calendar: **Christmas** (1 to 29 December), **New Year** (30 December to 2 January), **Easter** (Palm Sunday to Easter Monday), and between the holidays the season: **winter**, **spring**, **summer**, **autumn** (from the day of the equinox or solstice).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Seasons dark** and **Seasons light**: themes whose colours change with the occasion (fir and holly at Christmas, midnight blue and gold at New Year, cherry blossom in spring…). A discreet **animated sky** comes with them: snow settling at the bottom of the window, confetti and fireworks, petals, fireflies or falling leaves, pushed aside by the mouse; now and then, someone passes by.',
+            '**Seasonal logo**: whatever the theme, the logo of the title bar and of the start page wears the accessory of the occasion (Santa hat, party hat, bunny ears, woolly hat, flower crown, straw hat, beret).',
+            '**Occasion**: from the date, or the one you choose all year long. **Hemisphere** South: inverted seasons. Orthodox **holiday calendar**: Easter of the Julian calendar, Christmas on 7 January.',
+            'On Christmas, New Year and Easter days and on the first day of each season, the "Seasons" themes send you their wishes, once. The sky never moves without animations; the **Animated sky** setting stops it and keeps the colours. A few surprises are hidden there: up to you to find them.',
           ],
         },
         { type: 'h', text: 'Colours and comfort' },

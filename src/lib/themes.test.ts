@@ -1,16 +1,33 @@
 // From Gitsune ae9906a `src/lib/themes.test.ts`; differences: English, every palette must define
 // every variable (syntax and editor colours included), contrasts of the editor in the high
-// contrast palettes, contrasts of the Baku palettes.
+// contrast palettes, contrasts of the Baku and "Seasons" palettes.
 import { describe, expect, it } from 'vitest';
+import { OCCASIONS } from '@bestiaire/seasons';
 import css from '../styles/themes.css?raw';
-import { DEFAULT_THEMES, HIGH_CONTRAST_THEMES, isHighContrast, THEMES, themeFor } from './themes';
+import {
+  DEFAULT_THEMES,
+  HIGH_CONTRAST_THEMES,
+  isHighContrast,
+  isSeasonal,
+  SEASONAL_THEMES,
+  SEASONAL_VARIANTS,
+  seasonalPalette,
+  THEMES,
+  themeFor,
+} from './themes';
 
-/** `#rrggbb` variables of a palette of themes.css. */
-function palette(id: string): Record<string, string> {
-  const block = new RegExp(`\\[data-palette='${id}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+/** `#rrggbb` variables of a palette block of themes.css. */
+function block(id: string): Record<string, string> {
+  const body = new RegExp(`\\[data-palette='${id}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
   return Object.fromEntries(
-    [...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
+    [...body.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]),
   );
+}
+
+/** Variables of a palette; a "Seasons" variant completes the base of its family. */
+function palette(id: string): Record<string, string> {
+  const base = SEASONAL_VARIANTS.includes(id) ? id.split('-').slice(0, 2).join('-') : null;
+  return base ? { ...block(base), ...block(id) } : block(id);
 }
 
 /** WCAG contrast ratio between two colours. */
@@ -88,9 +105,27 @@ describe('themes', () => {
     }
   });
 
-  it('no palette in themes.css outside the list', () => {
+  it('no palette in themes.css outside the list (and the variants of the "Seasons" themes)', () => {
     const ids = [...css.matchAll(/\[data-palette='([\w-]+)'\]/g)].map((m) => m[1]);
-    for (const id of ids) expect(THEMES.map((t) => t.id)).toContain(id);
+    for (const id of ids) expect([...THEMES.map((t) => t.id), ...SEASONAL_VARIANTS]).toContain(id);
+    // Every variant has its block.
+    for (const id of SEASONAL_VARIANTS) expect(css).toContain(`[data-palette='${id}'] {`);
+  });
+
+  it('"Seasons" themes: the variant of the occasion, other themes unchanged', () => {
+    expect(seasonalPalette(SEASONAL_THEMES.dark, 'christmas')).toBe('seasonal-dark-christmas');
+    expect(seasonalPalette(SEASONAL_THEMES.light, 'autumn')).toBe('seasonal-light-autumn');
+    expect(seasonalPalette('baku-dark', 'easter')).toBe('baku-dark');
+    expect(SEASONAL_VARIANTS).toHaveLength(2 * OCCASIONS.length);
+    expect(isSeasonal('seasonal-light-spring')).toBe(true);
+    expect(isSeasonal('baku-light')).toBe(false);
+    expect(isHighContrast('seasonal-dark-winter')).toBe(false);
+    // The sky of the kit draws with these colours.
+    for (const id of SEASONAL_VARIANTS) {
+      const body = new RegExp(`\\[data-palette='${id}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+      for (const name of ['particle-1', 'particle-2', 'particle-3', 'ridge', 'passer', 'glow'])
+        expect(body, `${id}: --season-${name}`).toContain(`--season-${name}:`);
+    }
   });
 
   it('forced colours (Windows): system colours, without letting the browser impose them', () => {
@@ -171,7 +206,7 @@ describe('themes', () => {
   // Hidden symbols (issue #63): whitespace dots and arrows discreet but visible, the guide of the
   // cursor's block above the others, invisible characters framed at 3:1 at least (WCAG 1.4.11)
   // on the editor and on the current line.
-  it.each(THEMES.map((theme) => theme.id))(
+  it.each([...THEMES.map((theme) => theme.id), ...SEASONAL_VARIANTS])(
     '%s: whitespace, guides and invisible characters',
     (id) => {
       const v = palette(id);
@@ -191,22 +226,25 @@ describe('themes', () => {
     },
   );
 
-  it.each(Object.values(DEFAULT_THEMES))('%s: accent and editor contrasts (WCAG AA)', (id) => {
-    const v = palette(id);
-    // Text on the accent (buttons), the accent as text or focus ring on the surfaces.
-    const onAccent = v['on-accent'] ?? '#ffffff';
-    expect(contrast(v['accent'], onAccent), 'on-accent').toBeGreaterThanOrEqual(4.5);
-    for (const bg of ['bg', 'bg-elev', 'bg-elev-2', 'editor-bg'])
-      expect(contrast(v['accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(4.5);
-    for (const bg of ['bg', 'bg-elev', 'bg-elev-2']) {
-      expect(contrast(v['text'], v[bg]), `text / ${bg}`).toBeGreaterThanOrEqual(7);
-      expect(contrast(v['text-muted'], v[bg]), `text-muted / ${bg}`).toBeGreaterThanOrEqual(4.5);
-    }
-    // Every syntax colour readable on the editor, and on the current line.
-    for (const bg of ['editor-bg', 'editor-line-highlight'])
-      for (const [name, color] of Object.entries(v))
-        if (name.startsWith('syn-'))
-          expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(3);
-  });
+  it.each([...Object.values(DEFAULT_THEMES), ...SEASONAL_VARIANTS])(
+    '%s: accent and editor contrasts (WCAG AA)',
+    (id) => {
+      const v = palette(id);
+      // Text on the accent (buttons), the accent as text or focus ring on the surfaces.
+      const onAccent = v['on-accent'] ?? '#ffffff';
+      expect(contrast(v['accent'], onAccent), 'on-accent').toBeGreaterThanOrEqual(4.5);
+      for (const bg of ['bg', 'bg-elev', 'bg-elev-2', 'editor-bg'])
+        expect(contrast(v['accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(4.5);
+      for (const bg of ['bg', 'bg-elev', 'bg-elev-2']) {
+        expect(contrast(v['text'], v[bg]), `text / ${bg}`).toBeGreaterThanOrEqual(7);
+        expect(contrast(v['text-muted'], v[bg]), `text-muted / ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+      // Every syntax colour readable on the editor, and on the current line.
+      for (const bg of ['editor-bg', 'editor-line-highlight'])
+        for (const [name, color] of Object.entries(v))
+          if (name.startsWith('syn-'))
+            expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(3);
+    },
+  );
 });

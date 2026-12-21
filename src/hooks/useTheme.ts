@@ -1,10 +1,19 @@
 // From Gitsune ae9906a `src/hooks/useTheme.ts`; differences: English comments, stronger focus
 // (`data-focus`) and text size (window zoom through the backend contract) from Makeneko
-// 08ae795, density also exposed as `data-density`.
+// 08ae795, density also exposed as `data-density`, "Seasons" themes and their sky (`useSkyState`,
+// from Datanuki 6a39788 `useSnowState`, without the lite display Baku does not have).
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { backend } from '../lib/backend';
-import { HIGH_CONTRAST_THEMES, isHighContrast, themeFor, type ThemeKind } from '../lib/themes';
+import {
+  HIGH_CONTRAST_THEMES,
+  isHighContrast,
+  seasonalPalette,
+  themeFor,
+  type ThemeKind,
+} from '../lib/themes';
+import { skyState, type SkyState } from '../lib/seasons';
 import { CODE_FONTS, ROW_HEIGHTS, useSettings } from '../store/settings';
+import { useOccasion } from './useSeason';
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,8 +57,9 @@ export function useThemeKind(): ThemeKind {
 }
 
 /**
- * Displayed theme for the family `kind`: the chosen one, or the high contrast one when the
- * system asks for it (and the setting follows it).
+ * Displayed palette for the family `kind`: the chosen theme (for a "Seasons" theme, the variant
+ * of the occasion of the day), or the high contrast one when the system asks for it (and the
+ * setting follows it).
  */
 export function useThemePalette(kind: ThemeKind): string {
   const chosen = useSettings((s) => (kind === 'dark' ? s.darkTheme : s.lightTheme));
@@ -58,7 +68,10 @@ export function useThemePalette(kind: ThemeKind): string {
   // condition: the order of the hooks must stay the same on every render).
   const contrast = useMedia(contrastQuery);
   const forced = useMedia(forcedQuery);
-  return follow && (contrast || forced) ? HIGH_CONTRAST_THEMES[kind] : themeFor(kind, chosen);
+  const occasion = useOccasion();
+  return follow && (contrast || forced)
+    ? HIGH_CONTRAST_THEMES[kind]
+    : seasonalPalette(themeFor(kind, chosen), occasion);
 }
 
 /** The system asks for high contrast. */
@@ -72,6 +85,15 @@ export function useAnimations() {
   const enabled = useSettings((s) => s.animations);
   const reduced = useMedia(motionQuery);
   return enabled && !reduced;
+}
+
+/** Sky of the "Seasons" themes: shown, or why not (lib/seasons.ts `skyState`). */
+export function useSkyState(): SkyState {
+  const setting = useSettings((s) => s.seasonalSky);
+  const animations = useSettings((s) => s.animations);
+  const reducedMotion = useMedia(motionQuery);
+  const palette = useThemePalette(useThemeKind());
+  return skyState({ setting, palette, animations, reducedMotion });
 }
 
 /**

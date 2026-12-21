@@ -5,6 +5,7 @@ import { ConfirmHost } from './components/ConfirmHost';
 import { DragGhost } from './components/DragGhost';
 import { ContextMenu } from './components/Menu';
 import { Toasts } from './components/Toasts';
+import { SeasonalLayer } from './components/seasons/SeasonalLayer';
 import { TooltipLayer } from './components/TooltipLayer';
 import { Dock } from './components/dock/Dock';
 import { WorkspaceCenter } from './components/editor/WorkspaceCenter';
@@ -144,6 +145,8 @@ export function App() {
         <StatusBar />
       </div>
       <DragGhost />
+      {/* Sky of the "Seasons" themes and wishes of the day (@bestiaire/seasons). */}
+      <SeasonalLayer />
       {/* Hosts of the UI kit: invisible until something shows a toast, a menu, a confirmation,
           a tooltip or the command palette. */}
       <Toasts />

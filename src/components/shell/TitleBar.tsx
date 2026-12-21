@@ -5,6 +5,7 @@ import { withShortcut } from '../../lib/shortcuts';
 import { useHelp } from '../../store/help';
 import { useDevTools } from '../../store/devTools';
 import { PanelsMenu } from '../dock/PanelsMenu';
+import { SeasonalLogo } from '../seasons/SeasonalLogo';
 import { PluginViewsMenu } from '../../plugins/ui/PluginViewsMenu';
 import { BoardsToolbar } from '../boards/BoardsToolbar';
 import { DebugToolbar } from '../debug/DebugToolbar';
@@ -17,7 +18,7 @@ export function TitleBar() {
   const t = useT();
   return (
     <header className="titlebar">
-      <img className="titlebar-logo" src="/baku.svg" alt="Baku" width={20} height={20} />
+      <SeasonalLogo className="titlebar-logo" size={20} alt="Baku" />
       <WorkspaceTabs />
       {/* Sketch, board and port, Verify and Upload of a workspace with sketches (ADR 0019). */}
       <BoardsToolbar />

@@ -1400,9 +1400,9 @@ export const fr: HelpContent = {
     appearance: {
       title: 'Apparence et langue',
       summary:
-        'Thèmes clairs et sombres, couleur d’accent, densité, taille du texte, animations et langue de l’interface.',
+        'Thèmes clairs et sombres, couleur d’accent, densité, taille du texte, animations, saisons et fêtes, et langue de l’interface.',
       keywords:
-        'thème thèmes sombre clair système darcula one dark nord solarized github visual studio intellij contraste élevé accent couleur densité police taille texte zoom focus animations mouvement langue français anglais serbe réglages',
+        'thème thèmes sombre clair système darcula one dark nord solarized github visual studio intellij contraste élevé accent couleur densité police taille texte zoom focus animations mouvement saisons saison fêtes noël nouvel an pâques hiver printemps été automne neige pétales lucioles feuilles feux d’artifice logo bonnet chapeau orthodoxe hémisphère langue français anglais serbe réglages',
       blocks: [
         {
           type: 'p',
@@ -1413,9 +1413,23 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             '**Mode** : Système (suit le réglage clair ou sombre de votre système), Sombre ou Clair. Un thème est choisi pour chaque mode.',
-            '**Thèmes sombres** : Baku sombre, Darcula, One Dark, Nord, Solarized sombre, GitHub sombre, Visual Studio sombre, Contraste élevé sombre.',
-            '**Thèmes clairs** : Baku clair, IntelliJ clair, GitHub clair, Solarized clair, Visual Studio clair, Contraste élevé clair.',
+            '**Thèmes sombres** : Baku sombre, Darcula, One Dark, Nord, Solarized sombre, GitHub sombre, Visual Studio sombre, Saisons sombre, Contraste élevé sombre.',
+            '**Thèmes clairs** : Baku clair, IntelliJ clair, GitHub clair, Solarized clair, Visual Studio clair, Saisons clair, Contraste élevé clair.',
             '**Contraste élevé du système** : quand macOS ou Windows demande plus de contraste, le thème à contraste élevé remplace celui choisi.',
+          ],
+        },
+        { type: 'h', text: 'Saisons et fêtes' },
+        {
+          type: 'p',
+          text: 'Comme un « doodle », Baku suit le calendrier : **Noël** (du 1er au 29 décembre), **Nouvel An** (du 30 décembre au 2 janvier), **Pâques** (du dimanche des Rameaux au lundi de Pâques), et entre les fêtes la saison : **hiver**, **printemps**, **été**, **automne** (à partir du jour de l’équinoxe ou du solstice).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Saisons sombre** et **Saisons clair** : des thèmes dont les couleurs changent avec l’occasion (sapin et houx à Noël, bleu nuit et or au Nouvel An, cerisier au printemps…). Un **ciel animé** discret les accompagne : neige qui se tasse en bas de la fenêtre, confettis et feux d’artifice, pétales, lucioles ou feuilles mortes, que la souris écarte ; de temps en temps, quelqu’un passe.',
+            '**Logo de saison** : quel que soit le thème, le logo de la barre de titre et de la page d’accueil porte l’accessoire de l’occasion (bonnet du Père Noël, chapeau de fête, oreilles de lapin, bonnet de laine, couronne de fleurs, chapeau de paille, béret).',
+            '**Occasion** : selon la date, ou celle de votre choix toute l’année. **Hémisphère** Sud : saisons inversées. **Calendrier des fêtes** orthodoxe : Pâques du calendrier julien, Noël le 7 janvier.',
+            'Le jour de Noël, du Nouvel An, de Pâques et le premier jour de chaque saison, les thèmes « Saisons » vous adressent leurs vœux, une fois. Le ciel ne s’anime jamais sans animations ; le réglage **Ciel animé** l’arrête en gardant les couleurs. Quelques surprises s’y cachent : à vous de les trouver.',
           ],
         },
         { type: 'h', text: 'Couleurs et confort' },

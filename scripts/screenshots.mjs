@@ -3798,6 +3798,70 @@ scenarios['workspace-rename'] = async () => {
   }
 };
 
+// "Seasons" themes (@bestiaire/seasons): Christmas on the start page (snow, Santa hat), spring
+// in the editor (light palette, petals, flower crown), the Konami burst of New Year, and the
+// "Seasons and holidays" settings. The occasion is forced, except Christmas (the date's
+// occasion in December): run it between 1 and 29 December for the same picture.
+async function seasonsSession(colorScheme, shown) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme,
+    locale: 'fr-FR',
+  });
+  await page.addInitScript(
+    ([kind, shown]) => {
+      if (sessionStorage.getItem('baku.shots.seeded')) return;
+      sessionStorage.setItem('baku.shots.seeded', '1');
+      const theme =
+        kind === 'dark' ? { darkTheme: 'seasonal-dark' } : { lightTheme: 'seasonal-light' };
+      const state = { theme: kind, ...theme, seasonShown: shown };
+      localStorage.setItem('baku.settings', JSON.stringify({ state, version: 1 }));
+      // No greeting toast over the picture (same key as `dayKey` of the kit).
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      localStorage.setItem('baku.seasons.greeted', day);
+    },
+    [colorScheme, shown],
+  );
+  await page.goto(url);
+  // The sky fills up for a few seconds.
+  await page.waitForTimeout(3000);
+  return page;
+}
+scenarios.seasons = async () => {
+  let page = await seasonsSession('dark', 'auto');
+  await shot(page, 'seasons-christmas-dark');
+  await page.keyboard.press('Control+,');
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'Apparence' }).click();
+  await page.getByRole('heading', { name: 'Saisons et fêtes' }).scrollIntoViewIfNeeded();
+  await page.locator('.settings-content').evaluate((el) => (el.scrollTop += 260));
+  await page.waitForTimeout(500);
+  await shot(page, 'seasons-settings-dark');
+  await page.close();
+
+  page = await seasonsSession('light', 'spring');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.waitForTimeout(300);
+  const item = (name) => page.getByRole('treeitem', { name, exact: true });
+  for (const name of ['src', 'Contoso.Shop.Api', 'Controllers']) await item(name).click();
+  await item('CheckoutController.cs').dblclick();
+  await page.locator('.monaco-editor .view-lines').first().waitFor();
+  // Grammars and code lenses load on demand.
+  await page.waitForTimeout(5000);
+  await shot(page, 'seasons-spring-light');
+  await page.close();
+
+  page = await seasonsSession('dark', 'newYear');
+  for (const key of ['Up', 'Up', 'Down', 'Down', 'Left', 'Right', 'Left', 'Right'])
+    await page.keyboard.press(`Arrow${key}`);
+  await page.keyboard.press('b');
+  await page.keyboard.press('a');
+  await page.waitForTimeout(2200);
+  await shot(page, 'seasons-newyear-dark');
+  await page.close();
+};
+
 const wanted = process.argv.slice(2);
 try {
   for (const [name, run] of Object.entries(scenarios))

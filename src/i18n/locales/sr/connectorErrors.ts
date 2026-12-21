@@ -17,6 +17,7 @@ export const connectorErrors: typeof reference = {
   pageNotFound: 'Stranica nije pronađena ili nije vidljiva ovom nalogu: {subject}.',
   accountRequired: 'Ova operacija zahteva nalog ({subject}).',
   unexpectedResponse: 'Neočekivan odgovor servera {subject}.',
+  tooLarge: '{subject} je preveliko, ograničenje u bajtovima',
   keyringUnavailable:
     'Sistemski privezak ključeva nije dostupan: token nije mogao da se pročita ni sačuva.',
   pullRequestNotFound: 'Pull request nije pronađen: {subject}.',

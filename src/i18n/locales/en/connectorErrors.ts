@@ -20,6 +20,7 @@ export const connectorErrors = {
   pageNotFound: 'Page not found or not visible to this account: {subject}.',
   accountRequired: 'This operation needs an account ({subject}).',
   unexpectedResponse: 'Unexpected answer from {subject}.',
+  tooLarge: '{subject} is too large, limit in bytes',
   keyringUnavailable: 'The system keychain is unavailable: the token could not be read or saved.',
   pullRequestNotFound: 'Pull request not found: {subject}.',
   missingScope: 'The token lacks the scope needed: {subject}.',

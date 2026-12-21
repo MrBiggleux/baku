@@ -2,6 +2,7 @@
 // appearance and general fields (no Git, AI or spelling settings), `textScale` and `strongFocus`
 // from Makeneko 08ae795, row heights for IDE trees, editor display and indentation (issue #63),
 // persisted under `baku.settings`.
+import { isOccasion, type FeastCalendar, type Hemisphere, type Occasion } from '@bestiaire/seasons';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { systemLanguage, type Language } from '../i18n/languages';
@@ -35,6 +36,11 @@ import type { NetfxBuild } from '../lib/types';
 export type ThemeMode = 'system' | 'dark' | 'light';
 
 /** Values of the setting "MSBuild for .NET Framework", in the order of its list. */
+/** Occasion shown by the "Seasons" themes and the logo: from the date, or a chosen one. */
+export type SeasonShown = 'auto' | Occasion;
+export const HEMISPHERES: readonly Hemisphere[] = ['north', 'south'];
+export const FEAST_CALENDARS: readonly FeastCalendar[] = ['western', 'orthodox'];
+
 export const NETFX_BUILDS: readonly NetfxBuild[] = [
   'auto',
   'visual-studio',
@@ -118,6 +124,19 @@ export interface SettingsState {
   strongFocus: boolean;
   /** UI animations (also off when the system reduces motion). */
   animations: boolean;
+  /**
+   * Seasons and holidays (@bestiaire/seasons): occasion of the "Seasons" themes and of the logo,
+   * `auto` from the date (Christmas, New Year, Easter, otherwise the season).
+   */
+  seasonShown: SeasonShown;
+  /** Hemisphere of the seasons (the south inverts them; the holidays keep their dates). */
+  seasonHemisphere: Hemisphere;
+  /** Calendar of the holidays: Western, or Orthodox (Easter, Christmas on 7 January). */
+  seasonCalendar: FeastCalendar;
+  /** Animated sky of the "Seasons" themes (snow, petals…), never without animations. */
+  seasonalSky: boolean;
+  /** Accessory of the occasion on the logo (Santa hat…), whatever the theme. */
+  seasonalLogo: boolean;
   /**
    * Workspaces in main tabs (ADR 0009): opening a solution opens a new tab. Off: it replaces
    * the workspace of the current tab, as a single window.
@@ -221,6 +240,11 @@ export const useSettings = create<SettingsState>()(
       textScale: 1,
       strongFocus: false,
       animations: true,
+      seasonShown: 'auto',
+      seasonHemisphere: 'north',
+      seasonCalendar: 'western',
+      seasonalSky: true,
+      seasonalLogo: true,
       workspaceTabs: true,
       solutionSort: 'name',
       fileNesting: true,
@@ -290,6 +314,16 @@ export const useSettings = create<SettingsState>()(
             ? state.arduinoWarnings
             : 'default',
           arduinoAdditionalUrls: validUrls(state.arduinoAdditionalUrls),
+          seasonShown:
+            state.seasonShown === 'auto' || isOccasion(state.seasonShown)
+              ? state.seasonShown
+              : 'auto',
+          seasonHemisphere: HEMISPHERES.includes(state.seasonHemisphere)
+            ? state.seasonHemisphere
+            : 'north',
+          seasonCalendar: FEAST_CALENDARS.includes(state.seasonCalendar)
+            ? state.seasonCalendar
+            : 'western',
         };
       },
     },
