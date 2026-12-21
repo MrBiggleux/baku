@@ -20,6 +20,7 @@ import { registerTestCommands } from './lib/tests/commands';
 import { useBreakpoints } from './store/breakpoints';
 import { useDebug } from './store/debug';
 import { useLaunchConfigs } from './store/launchConfigs';
+import { useArgumentSets } from './store/argumentSets';
 import { useHelp } from './store/help';
 import { useNewFile } from './store/newFile';
 import { useProjectDialogs } from './store/projectDialogs';
@@ -64,6 +65,7 @@ const BreakpointDialog = lazy(() => import('./components/debug/BreakpointDialog'
 const AttachDialog = lazy(() => import('./components/debug/AttachDialog'));
 const ExceptionSettingsDialog = lazy(() => import('./components/debug/ExceptionSettingsDialog'));
 const LaunchConfigDialog = lazy(() => import('./components/debug/LaunchConfigDialog'));
+const ArgumentSetsDialog = lazy(() => import('./components/debug/ArgumentSetsDialog'));
 // Import of another IDE's settings: loaded when it is first opened.
 const ImportSettingsDialog = lazy(() => import('./components/settings/ImportSettingsDialog'));
 // Local history of a file: loaded when it is first opened.
@@ -92,6 +94,7 @@ export function App() {
   const attaching = useDebug((s) => s.attachTab !== null);
   const editingExceptions = useBreakpoints((s) => s.exceptionsOf !== null);
   const editingLaunch = useLaunchConfigs((s) => s.editing !== null);
+  const editingArguments = useArgumentSets((s) => s.editing !== null);
   const importingSettings = useSettingsImport((s) => s.open);
   const showingHistory = useLocalHistory((s) => s.target !== null);
   const showingStack = useStackTrace((s) => s.open);
@@ -198,6 +201,11 @@ export function App() {
       {editingLaunch && (
         <Suspense fallback={null}>
           <LaunchConfigDialog />
+        </Suspense>
+      )}
+      {editingArguments && (
+        <Suspense fallback={null}>
+          <ArgumentSetsDialog />
         </Suspense>
       )}
       {showingHistory && (

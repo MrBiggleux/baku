@@ -3207,6 +3207,70 @@ scenarios['run-build-buttons'] = async () => {
   await page.close();
 };
 
+// Argument sets of the startup project: the editor with three sets (the arguments as the
+// program receives them), then "Run every argument set" (a channel per set, the summary).
+scenarios['argument-sets'] = async () => {
+  let page = await session('dark');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.locator('.debug-args').waitFor({ timeout: 10000 });
+  const editSets = async () => {
+    await page.locator('.debug-args').click();
+    await page.getByRole('option', { name: 'Modifier les jeux d’arguments…' }).click();
+    await page.getByRole('dialog').waitFor();
+  };
+  await editSets();
+  const dialog = page.getByRole('dialog');
+  const sets = [
+    ['Import', 'import --file "C:\\data\\commandes mars.csv" --dry-run'],
+    ['Aide', '--help'],
+    ['Migration', 'migrate --to 2026.12 --verbose'],
+  ];
+  for (const [name, args] of sets) {
+    await dialog.getByRole('button', { name: 'Ajouter un jeu' }).first().click();
+    await dialog.getByRole('textbox', { name: 'Nom' }).fill(name);
+    await dialog.getByRole('textbox', { name: 'Ligne de commande' }).fill(args);
+  }
+  await dialog.getByRole('option', { name: /Import/ }).click();
+  await page.waitForTimeout(500);
+  await shot(page, 'argument-sets-dark');
+  await dialog.getByRole('button', { name: 'Enregistrer et utiliser ce jeu' }).click();
+  await page.waitForTimeout(300);
+  await page.locator('.debug-args').click();
+  await page.getByRole('listbox').waitFor();
+  await page.waitForTimeout(300);
+  await shot(page, 'argument-sets-select-dark');
+  await page.keyboard.press('Escape');
+  await page.close();
+
+  // The series: built once, a channel per set, the summary of their exit codes.
+  page = await session('light');
+  await page.getByText('Contoso.Shop').first().click();
+  await page.locator('.debug-args').waitFor({ timeout: 10000 });
+  await tallBottom(page, 520);
+  await page.getByRole('button', { name: 'Autres façons de démarrer' }).click();
+  await page.getByRole('menuitem', { name: 'Exécuter tous les jeux d’arguments' }).click();
+  await page.getByRole('dialog').waitFor();
+  const light = page.getByRole('dialog');
+  for (const [name, args] of sets) {
+    await light.getByRole('button', { name: 'Ajouter un jeu' }).first().click();
+    await light.getByRole('textbox', { name: 'Nom' }).fill(name);
+    await light.getByRole('textbox', { name: 'Ligne de commande' }).fill(args);
+  }
+  await light.getByRole('button', { name: 'Enregistrer et tout exécuter' }).click();
+  await page
+    .getByRole('button', { name: 'Lancer quand même' })
+    .click({ timeout: 20000 })
+    .catch(() => {});
+  await page
+    .getByText(/jeux d’arguments exécutés|Série arrêtée/)
+    .first()
+    .waitFor({ timeout: 90000 });
+  for (const other of page.context().pages()) if (other !== page) await other.close();
+  await page.waitForTimeout(500);
+  await shot(page, 'argument-sets-series-light');
+  await page.close();
+};
+
 // Issue #73: Exception Settings, with a type of System.IO and one of the user's checked, and
 // JavaScript's uncaught exceptions with a condition.
 scenarios['exception-settings'] = async () => {

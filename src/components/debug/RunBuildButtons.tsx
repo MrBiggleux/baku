@@ -9,6 +9,7 @@ import {
   ChevronDown,
   CirclePlay,
   Hammer,
+  ListVideo,
   Loader2,
   Play,
   RotateCw,
@@ -180,6 +181,13 @@ export function StartButton({ tabId, disabled }: { tabId: string; disabled: bool
       label: t('debug.startMenu.runProfiler'),
       icon: <Activity size={14} />,
       onClick: () => void profiler().then((p) => p.profileRun(tabId)),
+    },
+    '-',
+    {
+      // The startup project once per argument set, one after the other (store/run.ts).
+      label: t('debug.args.runAll'),
+      icon: <ListVideo size={14} />,
+      onClick: () => void useRun.getState().runSets(tabId),
     },
   ];
   return (

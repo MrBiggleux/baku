@@ -646,6 +646,44 @@ function dotnetRun(spec: ProcessSpec): Simulation {
   };
 }
 
+/**
+ * `dotnet <program>.dll` given arguments (an argument set): a console program that prints what
+ * it received and ends; `migrate` fails (exit code 1), to show it in the series' summary.
+ */
+function dotnetConsole(spec: ProcessSpec): Simulation {
+  const [dll, ...args] = spec.args;
+  const name = dll
+    .replace(/\\/g, '/')
+    .split('/')
+    .pop()!
+    .replace(/\.dll$/i, '');
+  const fails = args[0] === 'migrate';
+  return {
+    steps: [
+      {
+        lines: [
+          plain(`${name} ${args.join(' ')}`, { level: 'INFO' }),
+          ...args.map((arg, i) => plain(`  args[${i}] = ${arg}`)),
+        ],
+        wait: 500,
+      },
+      {
+        lines: args.includes('--help')
+          ? [plain(`Usage: ${name} [import --file <path> [--dry-run]] [migrate --to <version>]`)]
+          : fails
+            ? [
+                line([{ text: 'fail', fg: RED }, `: no migration to ${args[2] ?? '?'}`], {
+                  level: 'ERROR',
+                }),
+              ]
+            : [plain('Done.', { level: 'INFO' })],
+        wait: 400,
+      },
+    ],
+    exit: fails ? 1 : 0,
+  };
+}
+
 /** Simulation of a command: npm scripts, known custom tasks, anything else echoed. */
 function simulationOf(spec: ProcessSpec): () => Simulation {
   for (const find of otherSimulations) {
@@ -666,7 +704,7 @@ function simulationOf(spec: ProcessSpec): () => Simulation {
   if (spec.program === 'dotnet' && first === 'ef') return efUpdate;
   // A program run without debugging (issue #73): an ASP.NET Core host that keeps running.
   if (/(^|[\\/])dotnet(\.exe)?$/.test(spec.program) && first?.endsWith('.dll'))
-    return () => dotnetRun(spec);
+    return () => (spec.args.length > 1 ? dotnetConsole(spec) : dotnetRun(spec));
   return () => generic(spec);
 }
 
