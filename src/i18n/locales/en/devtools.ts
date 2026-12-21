@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const devtools: Messages['devtools'] = {
+/** Developer toolbox (window, tools, commands, editor). */
+export const devtools = {
   title: 'Developer tools',
   command: 'Developer tools…',
   toolCommand: 'Tools: {name}',

@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
 import { ai } from './ai';
-import { assist } from './assist';
+import type { assist as editorAssist } from './assist';
 import { aspire } from './aspire';
 import { boards } from './boards';
 import { build } from './build';
@@ -55,9 +54,12 @@ import { ui } from './ui';
 import { updates } from './updates';
 import { wf3 } from './wf3';
 
-export const en: Messages = {
+/** Reference of the translations: its type defines the keys (see i18n/index.ts). */
+export const en = {
   ai,
-  assist,
+  // Typing aids of the editor: texts loaded with the editor (i18n/editorTexts.ts), off the
+  // start-up path; the type is the full one.
+  assist: {} as typeof editorAssist,
   aspire,
   boards,
   build,

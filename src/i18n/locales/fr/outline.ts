@@ -1,5 +1,6 @@
-// Outline panel (issue #70): symbols of the active document.
-export const outline = {
+import type { Messages } from '../../index';
+
+export const outline: Messages['outline'] = {
   tree: 'Symboles de {name}',
   filter: 'Filtrer les symboles',
   filterPlaceholder: 'Filtrer…',

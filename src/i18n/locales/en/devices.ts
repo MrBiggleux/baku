@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const devices: Messages['devices'] = {
+/** USB devices (ADR 0019, E-M2): list, descriptors, serial ports, hot plugging. */
+export const devices = {
   title: 'USB Devices',
   list: 'USB devices plugged in',
   refresh: 'Refresh',

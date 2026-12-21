@@ -1,5 +1,6 @@
-/** Comparaison de deux documents dans la zone d'édition (lib/compare/documents.ts). */
-export const compare = {
+import type { Messages } from '../../index';
+
+export const compare: Messages['compare'] = {
   group: 'Comparaison',
   title: '{left} ↔ {right}',
   tabTip: 'Comparaison de {left} (à gauche) et de {right} (à droite)',

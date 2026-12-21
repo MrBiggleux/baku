@@ -1,5 +1,6 @@
-/** Notes : textes sans titre gardés par Baku, un bloc-notes à la Notepad++ (store/notes.ts). */
-export const notes = {
+import type { Messages } from '../../index';
+
+export const notes: Messages['notes'] = {
   title: 'Note {number}',
   untitled: 'Note',
   group: 'Notes',

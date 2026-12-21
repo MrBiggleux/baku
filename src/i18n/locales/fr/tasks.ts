@@ -1,5 +1,6 @@
-/** Tasks panel (issue #22): npm / pnpm / yarn scripts and custom tasks. */
-export const tasks = {
+import type { Messages } from '../../index';
+
+export const tasks: Messages['tasks'] = {
   refresh: 'Actualiser les tâches',
   loading: 'Recherche des tâches…',
   empty: 'Aucune tâche dans cet espace de travail.',

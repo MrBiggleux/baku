@@ -1,5 +1,6 @@
-/** Moniteur et traceur série (ADR 0019, E-M2) : ports, réglages, envoi, courbes, journaux. */
-export const serial = {
+import type { Messages } from '../../index';
+
+export const serial: Messages['serial'] = {
   group: 'Série',
   tabs: 'Moniteurs série',
   logsChannel: 'Série : {port}',

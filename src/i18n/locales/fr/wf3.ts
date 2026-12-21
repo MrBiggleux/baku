@@ -1,5 +1,6 @@
-/** Assistant de migration Windows Workflow Foundation 3 (ADR 0020) : panneau et vue d’un workflow. */
-export const wf3 = {
+import type { Messages } from '../../index';
+
+export const wf3: Messages['wf3'] = {
   noWorkspace: 'Ouvrez une solution pour lister ses workflows WF3.',
   noProjects: 'Aucun projet Windows Workflow Foundation 3 dans cette solution.',
   noProjectsHint:

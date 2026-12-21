@@ -1,5 +1,6 @@
-/** Search panel: find in files (issue #19). */
-export const search = {
+import type { Messages } from '../../index';
+
+export const search: Messages['search'] = {
   placeholder: 'Rechercher',
   query: 'Texte à rechercher dans les fichiers',
   caseSensitive: 'Respecter la casse',

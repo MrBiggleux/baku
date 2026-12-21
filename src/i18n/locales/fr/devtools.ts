@@ -1,5 +1,6 @@
-/** Boîte à outils du développeur (fenêtre, outils, commandes, éditeur). */
-export const devtools = {
+import type { Messages } from '../../index';
+
+export const devtools: Messages['devtools'] = {
   title: 'Outils de développement',
   command: 'Outils de développement…',
   toolCommand: 'Outils : {name}',

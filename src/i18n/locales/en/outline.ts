@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const outline: Messages['outline'] = {
+// Outline panel (issue #70): symbols of the active document.
+export const outline = {
   tree: 'Symbols of {name}',
   filter: 'Filter the symbols',
   filterPlaceholder: 'Filter…',

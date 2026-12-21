@@ -1,5 +1,6 @@
-/** Cartes de l’écosystème Arduino (ADR 0019) : barre d’outils, vérification, téléversement, arduino-cli. */
-export const boards = {
+import type { Messages } from '../../index';
+
+export const boards: Messages['boards'] = {
   group: 'Cartes',
   toolbar: 'Cartes',
   sketch: 'Sketch',

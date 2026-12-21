@@ -1,5 +1,6 @@
-/** Updates of Baku (Bestiaire website): title bar badge, update window, Settings › About. */
-export const updates = {
+import type { Messages } from '../../index';
+
+export const updates: Messages['updates'] = {
   title: 'Mises à jour',
   badge: 'Version {version}',
   available: 'Baku {version} est disponible',

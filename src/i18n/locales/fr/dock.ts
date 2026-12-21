@@ -1,5 +1,6 @@
-/** Dock panels: titles, menus, drop guides, handles. */
-export const dock = {
+import type { Messages } from '../../index';
+
+export const dock: Messages['dock'] = {
   panels: {
     explorer: 'Explorateur',
     search: 'Recherche',

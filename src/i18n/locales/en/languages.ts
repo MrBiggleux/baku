@@ -1,6 +1,6 @@
-import type { Messages } from '../../index';
-
-export const languages: Messages['languages'] = {
+// Languages and files (issue #72): HTML, CSS and JSON servers, formatters, exclusions, AI
+// exclusions, renaming a C# type with its file.
+export const languages = {
   servers: {
     title: 'Language servers',
     schemas: 'Download JSON schemas',

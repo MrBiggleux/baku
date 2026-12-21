@@ -1,6 +1,8 @@
-import type { Messages } from '../../index';
-
-export const assist: Messages['assist'] = {
+/**
+ * Typing aids of the editor: configuration keys, package versions, connection strings, cron,
+ * formats, translation keys, values explained on hover.
+ */
+export const assist = {
   config: {
     source: 'Configuration',
     missing:

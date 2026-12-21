@@ -1,5 +1,6 @@
-/** Expressions régulières dans le code : explication, erreurs, complétion, testeur. */
-export const regex = {
+import type { Messages } from '../../index';
+
+export const regex: Messages['regex'] = {
   explain: {
     literal: 'le texte « {text} »',
     literalChar: 'le caractère « {text} »',

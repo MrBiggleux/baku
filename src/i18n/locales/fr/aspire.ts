@@ -1,5 +1,6 @@
-/** .NET Aspire panel: the AppHost, its resources, its dashboard. */
-export const aspire = {
+import type { Messages } from '../../index';
+
+export const aspire: Messages['aspire'] = {
   title: '.NET Aspire',
   group: 'Aspire',
   commands: { show: 'Aspire : afficher le panneau' },

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useSettings } from '../store/settings';
 import { describeError, LANGUAGES, t, translate, type Translate } from './index';
 import { BLOCKED_CATEGORIES } from '@bestiaire/connectors';
-import { fr } from './locales/fr';
+import { en } from './locales/en';
 // The editor's texts, which the editor loads itself.
 import './editorTexts';
 import './settingsTexts';
@@ -45,18 +45,18 @@ const ALL = await Promise.all(
 );
 
 describe('i18n', () => {
-  it('every language provides every key of the French reference', () => {
-    const reference = keys(fr).sort();
+  it('every language provides every key of the English reference', () => {
+    const reference = keys(en).sort();
     for (const language of ALL)
       expect(keys(language.messages).sort(), language.code).toEqual(reference);
   });
 
   it('every language keeps the same {name} variables', () => {
     const vars = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
-    for (const key of keys(fr))
+    for (const key of keys(en))
       for (const language of ALL)
         expect(vars(text(leaf(language.messages, key))), `${language.code}: ${key}`).toBe(
-          vars(text(leaf(fr, key))),
+          vars(text(leaf(en, key))),
         );
   });
 
@@ -129,7 +129,7 @@ describe('i18n', () => {
   });
 
   it('an unknown key does not compile', () => {
-    // @ts-expect-error key missing from the French reference: refused by TypeScript.
+    // @ts-expect-error key missing from the English reference: refused by TypeScript.
     expect(t('settings.unknown')).toBe('settings.unknown');
   });
 });

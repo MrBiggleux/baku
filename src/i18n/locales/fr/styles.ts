@@ -1,5 +1,6 @@
-/** Sass and Less sheets compiled from compilerconfig.json (Web Compiler), lib/styles.ts. */
-export const styles = {
+import type { Messages } from '../../index';
+
+export const styles: Messages['styles'] = {
   group: 'Styles',
   compileAll: 'Styles : compiler toutes les feuilles Sass et Less',
   add: 'Ajouter à la compilation des styles',

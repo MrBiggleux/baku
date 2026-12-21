@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const settings: Messages['settings'] = {
+/** Settings window: appearance and accessibility (from Gitsune and Makeneko). */
+export const settings = {
   title: 'Settings',
   sections: {
     general: 'General',

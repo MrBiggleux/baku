@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const boards: Messages['boards'] = {
+/** Boards of the Arduino ecosystem (ADR 0019): toolbar, verify, upload, arduino-cli. */
+export const boards = {
   group: 'Boards',
   toolbar: 'Boards',
   sketch: 'Sketch',

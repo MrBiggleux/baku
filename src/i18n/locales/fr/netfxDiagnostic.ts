@@ -1,5 +1,6 @@
-/** Diagnostic of Settings › Prerequisites, .NET Framework of the workspace (loaded with its page). */
-export const netfxDiagnostic = {
+import type { Messages } from '../../index';
+
+export const netfxDiagnostic: Messages['netfx']['diagnostic'] = {
   title: '.NET Framework de cet espace de travail',
   intro:
     'Ce que les projets .NET Framework de la solution demandent, et ce que cette machine en a. Les paquets manquants empêchent l’analyse à la saisie comme la génération.',

@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** .NET Aspire panel: the AppHost, its resources, its dashboard. */
-export const aspire: Messages['aspire'] = {
+export const aspire = {
   title: '.NET Aspire',
   group: 'Aspire',
   commands: { show: 'Aspire: show the panel' },

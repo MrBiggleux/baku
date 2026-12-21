@@ -1,4 +1,4 @@
-import type { analysisErrors as reference } from '../fr/analysisErrors';
+import type { analysisErrors as reference } from '../en/analysisErrors';
 
 export const analysisErrors: typeof reference = {
   invalidSarif: 'Nečitljiv SARIF fajl: {subject}.',

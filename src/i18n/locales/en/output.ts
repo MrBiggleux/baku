@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const output: Messages['output'] = {
+/** Output panel (issue #21): channels of the tasks and builds, filters, export. */
+export const output = {
   channel: 'Output channel',
   empty: 'No output in this tab.',
   emptyHint: 'Run a task or a build: its output is shown here, in colour.',

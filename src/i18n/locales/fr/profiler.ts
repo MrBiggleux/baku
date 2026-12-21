@@ -1,5 +1,6 @@
-/** Profiler (ADR 0012): live counters, CPU flame graph, GC heap snapshots, AI analysis. */
-export const profiler = {
+import type { Messages } from '../../index';
+
+export const profiler: Messages['profiler'] = {
   group: 'Profilage',
   command: 'Profilage : ouvrir le profileur',
   commandRun: 'Profilage : lancer et profiler le projet de démarrage',

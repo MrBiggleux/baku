@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** Live component preview (React, Angular, AngularJS, Blazor). */
-export const preview: Messages['preview'] = {
+export const preview = {
   title: 'Preview',
   group: 'Preview',
   command: 'Preview: show the component preview',

@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const updates: Messages['updates'] = {
+/** Updates of Baku (Bestiaire website): title bar badge, update window, Settings › About. */
+export const updates = {
   title: 'Updates',
   badge: 'Version {version}',
   available: 'Baku {version} is available',

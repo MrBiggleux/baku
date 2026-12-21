@@ -9,8 +9,11 @@ suite; Gitsune is the reference for common conventions. Specification:
 ## Languages
 
 - **Everything in the repository is in English** (code, comments, commits, issues, PRs, README,
-  docs), except translated resources: UI texts in French (typed reference), English and
-  Serbian (Latin) under `src/i18n/locales/`, help under `src/help/`.
+  docs), except translated resources: UI texts in English (typed reference: `locales/en` defines
+  the keys, French and Serbian must provide them all), French and Serbian (Latin) under
+  `src/i18n/locales/`, help under `src/help/`, release notes translated in
+  `src/help/changelog/` (English is CHANGELOG.md, written by release-please; on the release PR,
+  `npm run changelog:translations -- --write` adds the skeletons to translate).
 - The author learns React: a few "React tip: …" comments are welcome.
 
 ## Code organisation

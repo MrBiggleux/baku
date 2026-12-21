@@ -1,5 +1,6 @@
-/** Live component preview (React, Angular, AngularJS, Blazor). */
-export const preview = {
+import type { Messages } from '../../index';
+
+export const preview: Messages['preview'] = {
   title: 'Aperçu',
   group: 'Aperçu',
   command: 'Aperçu : afficher l’aperçu du composant',

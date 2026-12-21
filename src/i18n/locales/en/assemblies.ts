@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** Assembly explorer (ADR 0015): assemblies, their types and members, decompiled to C# or IL. */
-export const assemblies: Messages['assemblies'] = {
+export const assemblies = {
   group: 'Decompilation',
   command: 'Decompilation: open the assembly explorer',
   openCommand: 'Decompilation: open an assembly…',

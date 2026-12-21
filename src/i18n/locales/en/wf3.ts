@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const wf3: Messages['wf3'] = {
+/** Assistant de migration Windows Workflow Foundation 3 (ADR 0020) : panneau et vue d’un workflow. */
+export const wf3 = {
   noWorkspace: 'Open a solution to list its WF3 workflows.',
   noProjects: 'No Windows Workflow Foundation 3 project in this solution.',
   noProjectsHint:

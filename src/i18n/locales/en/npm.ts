@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** npm packages (npm, pnpm, Yarn, Bun) in the window of the NuGet package manager. */
-export const npm: Messages['npm'] = {
+export const npm = {
   group: 'npm',
   command: 'npm: manage packages…',
   menu: 'Manage npm packages…',

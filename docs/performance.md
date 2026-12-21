@@ -857,7 +857,9 @@ and C/C++, T4…); the audit measured what they cost and fixed the regressions.
    the user picks another (`i18n/languages.ts`, `engine.ts`). Since December 2026 French is
    loaded the same way (≈ 240 KB, start-up 1.71 → 1.47 MB): only its type is the reference, the
    engine falls back on the last texts loaded, and `extendLanguage` adds the French texts of the
-   editor and of the .NET Framework diagnostic when those lazy parts load.
+   editor and of the .NET Framework diagnostic when those lazy parts load. The reference became
+   English later the same month (`locales/en` defines the keys): the split moved with it, so
+   English, the fallback language, is the one whose editor and diagnostic texts load lazily.
 3. **Monaco pulled into start-up** by the T4 store importing an editor module: the store now
    reports the errors through `lib/t4Errors.ts`, which the editor reads.
 4. **A budget**: `scripts/check-bundle.mjs` fails the build when start-up loads more than

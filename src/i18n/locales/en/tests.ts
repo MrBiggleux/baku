@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const tests: Messages['tests'] = {
+/** Test Explorer (issue #45): .NET and JavaScript test projects, runs, results. */
+export const tests = {
   noWorkspace: 'Open a solution or a folder to see its tests.',
   loading: 'Looking for tests…',
   empty: 'No test in this workspace.',

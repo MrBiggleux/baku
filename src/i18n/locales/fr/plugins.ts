@@ -1,5 +1,6 @@
-/** Plugins (ADR 0010, issue #53): Settings › Plugins, Findings panel, views, host dialogs. */
-export const plugins = {
+import type { Messages } from '../../index';
+
+export const plugins: Messages['plugins'] = {
   /** A text of a plugin, after its name (messages, commands of the palette). */
   prefixed: '{name} : {text}',
   group: 'Plugins',

@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const patterns: Messages['patterns'] = {
+/** Design patterns (issue #55): the “New from a pattern” window. */
+export const patterns = {
   command: 'New from design pattern…',
   menu: 'New from pattern…',
   title: 'New from pattern',

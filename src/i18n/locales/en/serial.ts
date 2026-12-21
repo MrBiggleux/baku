@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const serial: Messages['serial'] = {
+/** Serial monitor and plotter (ADR 0019, E-M2): ports, settings, sending, curves, logs. */
+export const serial = {
   group: 'Serial',
   tabs: 'Serial monitors',
   logsChannel: 'Serial: {port}',

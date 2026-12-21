@@ -1,4 +1,4 @@
-import type { aiErrors as reference } from '../fr/aiErrors';
+import type { aiErrors as reference } from '../en/aiErrors';
 
 export const aiErrors: typeof reference = {
   aiDisabled: 'AI je isključen na ovom računaru (promenljiva {subject}).',

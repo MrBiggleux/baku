@@ -1,6 +1,6 @@
-import type { Messages } from '../../index';
-
-export const ai: Messages['ai'] = {
+// AI chat panel (issue #58): panel, composer, tools, proposed edits, Settings › AI (from
+// Gitsune's `assist` texts: providers, keys, Copilot CLI, local servers).
+export const ai = {
   group: 'AI',
   providers: {
     anthropic: 'Claude',

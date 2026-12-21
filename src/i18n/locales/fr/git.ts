@@ -1,5 +1,6 @@
-// Git integration (issue #75): explorer decorations, gutter, blame, status bar, Gitsune.
-export const git = {
+import type { Messages } from '../../index';
+
+export const git: Messages['git'] = {
   states: {
     modified: 'Modifié',
     added: 'Ajouté',

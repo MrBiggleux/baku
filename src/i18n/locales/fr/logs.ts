@@ -1,5 +1,6 @@
-/** Vue structurée des logs (issue #57) : sortie, console de débogage et fichiers de log. */
-export const logs = {
+import type { Messages } from '../../index';
+
+export const logs: Messages['logs'] = {
   structured: 'Vue structurée',
   structuredTip: 'Lire la sortie comme des logs : colonnes, propriétés, exceptions, filtres',
   textView: 'Revenir au texte brut de la sortie',

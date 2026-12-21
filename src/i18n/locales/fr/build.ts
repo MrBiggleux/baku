@@ -1,5 +1,6 @@
-/** .NET build (issue #23): commands, Error List, status bar. */
-export const build = {
+import type { Messages } from '../../index';
+
+export const build: Messages['build'] = {
   group: 'Génération',
   upToDate: {
     label: 'Ne pas régénérer un projet à jour',

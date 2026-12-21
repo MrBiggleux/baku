@@ -1,6 +1,5 @@
-import type { Messages } from '../../index';
-
-export const nuget: Messages['nuget'] = {
+/** NuGet package manager (issue #35): window, explorer, commands, notifications. */
+export const nuget = {
   title: 'NuGet packages: {name}',
   views: {
     label: 'View',

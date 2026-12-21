@@ -1,7 +1,5 @@
-import type { Messages } from '../../index';
-
 /** Stack trace analysis: a pasted trace made clickable, explained by the AI. */
-export const stack: Messages['stack'] = {
+export const stack = {
   group: 'Debugging',
   command: 'Analyse a stack trace…',
   title: 'Analyse a stack trace',

@@ -1,5 +1,6 @@
-/** Éditeurs de ressources .NET (issue #62) : `.resx`, `.settings`, configuration effective. */
-export const resx = {
+import type { Messages } from '../../index';
+
+export const resx: Messages['resx'] = {
   neutral: 'Neutre (par défaut)',
   loading: 'Lecture des fichiers de ressources…',
   openFailed: 'Impossible de lire ce fichier',
