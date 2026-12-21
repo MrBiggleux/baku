@@ -40,6 +40,7 @@ import { preview } from './preview';
 import { retarget } from './retarget';
 import { scratch } from './scratch';
 import { search } from './search';
+import { seasons } from './seasons';
 import { serial } from './serial';
 import { stack } from './stack';
 import { styles } from './styles';
@@ -97,6 +98,7 @@ export const fr: Messages = {
   retarget,
   scratch,
   search,
+  seasons,
   serial,
   stack,
   styles,

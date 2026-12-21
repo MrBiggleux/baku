@@ -1000,6 +1000,657 @@
   --ansi-bright-white: #a5a5a5;
 }
 
+/* ── Seasons ─────────────────────────────────────────────────────────────────
+ * Theme "Seasons" (lib/themes.ts, `seasonalPalette`): the palette applied is the variant of
+ * the occasion of the day (`seasonal-<kind>-<occasion>`, @bestiaire/seasons: Christmas, New
+ * Year, Easter, or the season), so the editor and the terminal reload their colours when it
+ * changes. The base (Baku's syntax, editor and terminal colours) is completed by each variant:
+ * surfaces, text, accent, editor chrome, and the colours of the sky drawn by the kit's
+ * <SeasonalSky> (`--season-particle-1` to `-3`, `--season-ridge`, `--season-passer`,
+ * `--season-glow`). Contrasts checked by lib/themes.test.ts as for the Baku themes.
+ */
+[data-palette^='seasonal-dark-'],
+[data-palette='seasonal-dark'] {
+  --bg: #12111a;
+  --bg-elev: #191723;
+  --bg-elev-2: #201e2c;
+  --bg-hover: #282537;
+  --border: #2a2738;
+  --border-strong: #3a3650;
+  --text: #e6e3f0;
+  --text-muted: #a29cb8;
+  --text-faint: #79738f;
+  --highlight: #f5d76e;
+  --highlight-text: #1a1a1a;
+  --accent: #9b7bea;
+  --on-accent: #14111f;
+  --error: #f0707e;
+  --on-error: #14111f;
+  --warn: #f0b450;
+  --info: #6aa8ff;
+  --ok: #4cc38a;
+  --syn-keyword: #b69cff;
+  --syn-control: #e58bd8;
+  --syn-string: #8fd6a6;
+  --syn-number: #f2a670;
+  --syn-comment: #8a84a3;
+  --syn-type: #5fd0c8;
+  --syn-interface: #8fe3d6;
+  --syn-struct: #6cc9b0;
+  --syn-enum: #e8c46a;
+  --syn-function: #86b4ff;
+  --syn-method: #86b4ff;
+  --syn-variable: #eedcb8;
+  --syn-parameter: #f0b8a0;
+  --syn-property: #9bd7ff;
+  --syn-readonly: #d8c9ff;
+  --syn-namespace: #c9c3dc;
+  --syn-operator: #b9b3cc;
+  --syn-punctuation: #a29cb8;
+  --syn-tag: #ff8fa3;
+  --syn-attribute: #f0c674;
+  --syn-constant: #f2a670;
+  --syn-regexp: #ef8f8f;
+  --syn-escape: #ffb86c;
+  --syn-deprecated: #a29cb8;
+  --syn-key: #c7b3ff;
+  --syn-path: #7fc7e8;
+  --editor-bg: #12111a;
+  --editor-line-highlight: #1c1a28;
+  --editor-selection: #3a3160;
+  --editor-gutter: #12111a;
+  --editor-line-number: #5e5878;
+  --editor-cursor: #b69cff;
+  --editor-whitespace: #3a3650;
+  --editor-indent-guide: #262336;
+  --editor-bracket-match: #3d3560;
+  --editor-indent-guide-active: #5e5878;
+  --editor-invisible: #f0b450;
+  --ansi-black: #2a2738;
+  --ansi-red: #f0707e;
+  --ansi-green: #4cc38a;
+  --ansi-yellow: #f0b450;
+  --ansi-blue: #6aa8ff;
+  --ansi-magenta: #b69cff;
+  --ansi-cyan: #5fd0c8;
+  --ansi-white: #c9c3dc;
+  --ansi-bright-black: #79738f;
+  --ansi-bright-red: #ff8fa3;
+  --ansi-bright-green: #8fd6a6;
+  --ansi-bright-yellow: #f5d76e;
+  --ansi-bright-blue: #86b4ff;
+  --ansi-bright-magenta: #e58bd8;
+  --ansi-bright-cyan: #8fe3d6;
+  --ansi-bright-white: #f4f2fa;
+}
+
+[data-palette^='seasonal-light-'],
+[data-palette='seasonal-light'] {
+  --bg: #f7f6fb;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f0eef7;
+  --bg-hover: #e8e5f3;
+  --border: #e2def0;
+  --border-strong: #cbc5de;
+  --text: #1d1a2b;
+  --text-muted: #5c5672;
+  --text-faint: #7d7792;
+  --highlight: #fde68a;
+  --highlight-text: #1a1a1a;
+  --accent: #6a4bcf;
+  --error: #d42f3f;
+  --warn: #b26a00;
+  --info: #2f6fde;
+  --ok: #1f8a4c;
+  --syn-keyword: #6a3fd1;
+  --syn-control: #a8327a;
+  --syn-string: #1b7a4c;
+  --syn-number: #b4520a;
+  --syn-comment: #6f6985;
+  --syn-type: #0f7480;
+  --syn-interface: #127a6a;
+  --syn-struct: #0d7462;
+  --syn-enum: #8a6200;
+  --syn-function: #2457c5;
+  --syn-method: #2457c5;
+  --syn-variable: #74430f;
+  --syn-parameter: #9b3d6e;
+  --syn-property: #1f5f99;
+  --syn-readonly: #4b3c9e;
+  --syn-namespace: #4f4866;
+  --syn-operator: #4f4866;
+  --syn-punctuation: #5c5672;
+  --syn-tag: #b42350;
+  --syn-attribute: #8a5a00;
+  --syn-constant: #b4520a;
+  --syn-regexp: #b8332f;
+  --syn-escape: #a35a00;
+  --syn-deprecated: #6f6985;
+  --syn-key: #8a3fb0;
+  --syn-path: #2b6f99;
+  --editor-bg: #ffffff;
+  --editor-line-highlight: #f3f1fa;
+  --editor-selection: #ddd5f7;
+  --editor-gutter: #ffffff;
+  --editor-line-number: #8b85a3;
+  --editor-cursor: #6a4bcf;
+  --editor-whitespace: #cdc6e0;
+  --editor-indent-guide: #e8e4f2;
+  --editor-bracket-match: #dcd3f7;
+  --editor-indent-guide-active: #8b85a3;
+  --editor-invisible: #b26a00;
+  --ansi-black: #1d1a2b;
+  --ansi-red: #d42f3f;
+  --ansi-green: #1f8a4c;
+  --ansi-yellow: #8a6200;
+  --ansi-blue: #2457c5;
+  --ansi-magenta: #6a3fd1;
+  --ansi-cyan: #0f7480;
+  --ansi-white: #8b85a3;
+  --ansi-bright-black: #5c5672;
+  --ansi-bright-red: #b42350;
+  --ansi-bright-green: #1b7a4c;
+  --ansi-bright-yellow: #b4520a;
+  --ansi-bright-blue: #2f6fde;
+  --ansi-bright-magenta: #a8327a;
+  --ansi-bright-cyan: #127a6a;
+  --ansi-bright-white: #cbc5de;
+}
+
+/* Christmas night: pine green, holly red accent, gold highlight; snow and the sleigh. */
+[data-palette='seasonal-dark-christmas'] {
+  --bg: #0e1813;
+  --bg-elev: #13221b;
+  --bg-elev-2: #192c22;
+  --bg-hover: #20392d;
+  --border: #213b2e;
+  --border-strong: #325845;
+  --text: #e6efeb;
+  --text-muted: #a5bbb0;
+  --text-faint: #799687;
+  --highlight: #f2c14e;
+  --highlight-text: #1a1a1a;
+  --accent: #ef6676;
+  --on-accent: #0e1b14;
+  --editor-bg: #0e1813;
+  --editor-gutter: #0e1813;
+  --editor-line-highlight: #13221b;
+  --editor-selection: #4d2e2f;
+  --editor-line-number: #607b6e;
+  --editor-cursor: #ef6676;
+  --editor-whitespace: #355445;
+  --editor-indent-guide: #1c3328;
+  --editor-indent-guide-active: #5c7a6b;
+  --editor-bracket-match: #442b2b;
+  --ansi-black: #213b2e;
+  --season-particle-1: #ffffff;
+  --season-particle-2: #eaf2ff;
+  --season-particle-3: #ffffff;
+  --season-ridge: rgba(240, 246, 255, 0.85);
+  --season-passer: rgba(238, 243, 238, 0.55);
+  --season-glow: #f2c14e;
+}
+
+/* New Year: midnight blue, champagne gold accent; confetti and fireworks. */
+[data-palette='seasonal-dark-newYear'] {
+  --bg: #0d0f19;
+  --bg-elev: #121423;
+  --bg-elev-2: #171a2d;
+  --bg-hover: #1e223b;
+  --border: #1f233d;
+  --border-strong: #2f355b;
+  --text: #e6e7ef;
+  --text-muted: #a5a8bb;
+  --text-faint: #797d96;
+  --highlight: #f5d76e;
+  --highlight-text: #1a1a1a;
+  --accent: #efc547;
+  --on-accent: #0e101b;
+  --editor-bg: #0d0f19;
+  --editor-gutter: #0d0f19;
+  --editor-line-highlight: #121423;
+  --editor-selection: #4c4226;
+  --editor-line-number: #60647b;
+  --editor-cursor: #efc547;
+  --editor-whitespace: #333856;
+  --editor-indent-guide: #1b1e34;
+  --editor-indent-guide-active: #5c607a;
+  --editor-bracket-match: #433b24;
+  --ansi-black: #1f233d;
+  --season-particle-1: #f5d76e;
+  --season-particle-2: #e8e6f0;
+  --season-particle-3: #ff8fb3;
+  --season-ridge: rgba(232, 230, 240, 0.8);
+  --season-passer: rgba(232, 230, 240, 0.55);
+  --season-glow: #f5d76e;
+}
+
+/* Easter: dusky orchid, yolk yellow accent, mint highlight; pastel petals and a bunny. */
+[data-palette='seasonal-dark-easter'] {
+  --bg: #171017;
+  --bg-elev: #201620;
+  --bg-elev-2: #291c29;
+  --bg-hover: #352535;
+  --border: #362636;
+  --border-strong: #513851;
+  --text: #efe6ef;
+  --text-muted: #bba5bb;
+  --text-faint: #967996;
+  --highlight: #b8e6cf;
+  --highlight-text: #1a1a1a;
+  --accent: #f3d36b;
+  --on-accent: #1b0e1b;
+  --editor-bg: #171017;
+  --editor-gutter: #171017;
+  --editor-line-highlight: #201620;
+  --editor-selection: #55472f;
+  --editor-line-number: #7b607b;
+  --editor-cursor: #f3d36b;
+  --editor-whitespace: #4f3b4f;
+  --editor-indent-guide: #2f202f;
+  --editor-indent-guide-active: #7a5c7a;
+  --editor-bracket-match: #4c3f2b;
+  --ansi-black: #362636;
+  --season-particle-1: #f7b8cf;
+  --season-particle-2: #f6e08a;
+  --season-particle-3: #b8e6cf;
+  --season-ridge: rgba(247, 184, 207, 0.8);
+  --season-passer: rgba(240, 232, 245, 0.6);
+  --season-glow: #f6e08a;
+}
+
+/* Winter: icy night blue, ice accent; light snow. */
+[data-palette='seasonal-dark-winter'] {
+  --bg: #0d1319;
+  --bg-elev: #131a23;
+  --bg-elev-2: #18222d;
+  --bg-hover: #1f2c3a;
+  --border: #202d3c;
+  --border-strong: #30435a;
+  --text: #e6eaef;
+  --text-muted: #a5afbb;
+  --text-faint: #798696;
+  --highlight: #cfe8ff;
+  --highlight-text: #0e1a26;
+  --accent: #7cc3f0;
+  --on-accent: #0e141b;
+  --editor-bg: #0d1319;
+  --editor-gutter: #0d1319;
+  --editor-line-highlight: #131a23;
+  --editor-selection: #2c4455;
+  --editor-line-number: #606d7b;
+  --editor-cursor: #7cc3f0;
+  --editor-whitespace: #344455;
+  --editor-indent-guide: #1c2733;
+  --editor-indent-guide-active: #5c6a7a;
+  --editor-bracket-match: #283d4d;
+  --ansi-black: #202d3c;
+  --season-particle-1: #ffffff;
+  --season-particle-2: #dceeff;
+  --season-particle-3: #f4f9ff;
+  --season-ridge: rgba(232, 242, 255, 0.85);
+  --season-passer: rgba(220, 234, 248, 0.55);
+  --season-glow: #cfe8ff;
+}
+
+/* Spring: deep teal-green, cherry blossom accent; petals and a butterfly. */
+[data-palette='seasonal-dark-spring'] {
+  --bg: #0f1716;
+  --bg-elev: #15211f;
+  --bg-elev-2: #1b2a28;
+  --bg-hover: #233634;
+  --border: #243835;
+  --border-strong: #365450;
+  --text: #e6efee;
+  --text-muted: #a5bbb8;
+  --text-faint: #799692;
+  --highlight: #f6e08a;
+  --highlight-text: #1a1a1a;
+  --accent: #f48fb1;
+  --on-accent: #0e1b19;
+  --editor-bg: #0f1716;
+  --editor-gutter: #0f1716;
+  --editor-line-highlight: #15211f;
+  --editor-selection: #4f3941;
+  --editor-line-number: #607b77;
+  --editor-cursor: #f48fb1;
+  --editor-whitespace: #39514e;
+  --editor-indent-guide: #1f302e;
+  --editor-indent-guide-active: #5c7a76;
+  --editor-bracket-match: #46343b;
+  --ansi-black: #243835;
+  --season-particle-1: #f8c3d6;
+  --season-particle-2: #fbe1ea;
+  --season-particle-3: #f4a1c0;
+  --season-ridge: rgba(248, 195, 214, 0.8);
+  --season-passer: rgba(232, 244, 240, 0.6);
+  --season-glow: #f6c453;
+}
+
+/* Summer night: lagoon teal, coral accent; fireflies and a shooting star. */
+[data-palette='seasonal-dark-summer'] {
+  --bg: #0d1719;
+  --bg-elev: #132123;
+  --bg-elev-2: #182a2d;
+  --bg-hover: #1f363a;
+  --border: #20383c;
+  --border-strong: #30545a;
+  --text: #e6eeef;
+  --text-muted: #a5b8bb;
+  --text-faint: #799296;
+  --highlight: #ffe28a;
+  --highlight-text: #1a1a1a;
+  --accent: #ffa36b;
+  --on-accent: #0e191b;
+  --editor-bg: #0d1719;
+  --editor-gutter: #0d1719;
+  --editor-line-highlight: #132123;
+  --editor-selection: #513e30;
+  --editor-line-number: #60777b;
+  --editor-cursor: #ffa36b;
+  --editor-whitespace: #345155;
+  --editor-indent-guide: #1c3033;
+  --editor-indent-guide-active: #5c767a;
+  --editor-bracket-match: #47392d;
+  --ansi-black: #20383c;
+  --season-particle-1: #fff3b0;
+  --season-particle-2: #ffe680;
+  --season-particle-3: #d9ff9e;
+  --season-ridge: rgba(255, 243, 176, 0.8);
+  --season-passer: rgba(230, 245, 245, 0.55);
+  --season-glow: #ffd75e;
+}
+
+/* Autumn: warm umber, pumpkin accent; falling leaves and migrating birds. */
+[data-palette='seasonal-dark-autumn'] {
+  --bg: #18120f;
+  --bg-elev: #211914;
+  --bg-elev-2: #2b211a;
+  --bg-hover: #372a22;
+  --border: #392c23;
+  --border-strong: #554234;
+  --text: #efeae6;
+  --text-muted: #bbaea5;
+  --text-faint: #968479;
+  --highlight: #f2c14e;
+  --highlight-text: #1a1a1a;
+  --accent: #f39050;
+  --on-accent: #1b130e;
+  --editor-bg: #18120f;
+  --editor-gutter: #18120f;
+  --editor-line-highlight: #211914;
+  --editor-selection: #553521;
+  --editor-line-number: #7b6b60;
+  --editor-cursor: #f39050;
+  --editor-whitespace: #524238;
+  --editor-indent-guide: #31261e;
+  --editor-indent-guide-active: #7a685c;
+  --editor-bracket-match: #4d301f;
+  --ansi-black: #392c23;
+  --season-particle-1: #e0662d;
+  --season-particle-2: #e8a33a;
+  --season-particle-3: #c9542f;
+  --season-ridge: rgba(224, 102, 45, 0.8);
+  --season-passer: rgba(236, 222, 208, 0.55);
+  --season-glow: #f2c14e;
+}
+
+/* Christmas morning: snowy blue-white, holly red accent. */
+[data-palette='seasonal-light-christmas'] {
+  --bg: #f7f9fa;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #eff3f5;
+  --bg-hover: #e6ecef;
+  --border: #d7e2e7;
+  --border-strong: #b9cbd4;
+  --text: #141f24;
+  --text-muted: #515f67;
+  --text-faint: #7a8890;
+  --highlight: #fde68a;
+  --highlight-text: #1a1a1a;
+  --accent: #b5283a;
+  --on-accent: #ffffff;
+  --editor-bg: #f7f9fa;
+  --editor-gutter: #f7f9fa;
+  --editor-line-highlight: #f3f5f7;
+  --editor-selection: #eacfd4;
+  --editor-line-number: #89979f;
+  --editor-cursor: #b5283a;
+  --editor-whitespace: #bac4c9;
+  --editor-indent-guide: #dfe8ec;
+  --editor-indent-guide-active: #92a2aa;
+  --editor-bracket-match: #ebd3d7;
+  --season-particle-1: #7a9eb8;
+  --season-particle-2: #94b3c9;
+  --season-particle-3: #6c93ae;
+  --season-ridge: rgba(206, 222, 233, 0.95);
+  --season-passer: rgba(23, 37, 42, 0.35);
+  --season-glow: #c99a1e;
+}
+
+/* New Year: champagne cream, deep gold accent. */
+[data-palette='seasonal-light-newYear'] {
+  --bg: #fbfaf6;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f7f4ed;
+  --bg-hover: #f3eee2;
+  --border: #ece4d2;
+  --border-strong: #ddd0b0;
+  --text: #241f14;
+  --text-muted: #676051;
+  --text-faint: #90897a;
+  --highlight: #fde68a;
+  --highlight-text: #1a1a1a;
+  --accent: #8a5f00;
+  --on-accent: #ffffff;
+  --editor-bg: #fbfaf6;
+  --editor-gutter: #fbfaf6;
+  --editor-line-highlight: #f8f6f2;
+  --editor-selection: #e4dbc5;
+  --editor-line-number: #9f9889;
+  --editor-cursor: #8a5f00;
+  --editor-whitespace: #cec7b6;
+  --editor-indent-guide: #f0eadb;
+  --editor-indent-guide-active: #aaa392;
+  --editor-bracket-match: #e7deca;
+  --season-particle-1: #c99a1e;
+  --season-particle-2: #8e8aa3;
+  --season-particle-3: #d14f86;
+  --season-ridge: rgba(201, 154, 30, 0.5);
+  --season-passer: rgba(40, 30, 20, 0.35);
+  --season-glow: #c99a1e;
+}
+
+/* Easter: pastel lilac, violet accent. */
+[data-palette='seasonal-light-easter'] {
+  --bg: #faf7fb;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f5eef6;
+  --bg-hover: #efe4f1;
+  --border: #e6d6e9;
+  --border-strong: #d2b6d8;
+  --text: #221424;
+  --text-muted: #635167;
+  --text-faint: #8c7a90;
+  --highlight: #fbe7a1;
+  --highlight-text: #1a1a1a;
+  --accent: #8a45a8;
+  --on-accent: #ffffff;
+  --editor-bg: #faf7fb;
+  --editor-gutter: #faf7fb;
+  --editor-line-highlight: #f6f3f7;
+  --editor-selection: #e4d3ea;
+  --editor-line-number: #9b899f;
+  --editor-cursor: #8a45a8;
+  --editor-whitespace: #c8b9cb;
+  --editor-indent-guide: #ebdeed;
+  --editor-indent-guide-active: #a692aa;
+  --editor-bracket-match: #e6d7ec;
+  --season-particle-1: #e88aae;
+  --season-particle-2: #e2c14a;
+  --season-particle-3: #6fbf98;
+  --season-ridge: rgba(232, 138, 174, 0.5);
+  --season-passer: rgba(60, 40, 70, 0.35);
+  --season-glow: #e2b52a;
+}
+
+/* Winter: frosty white-blue, deep ice accent. */
+[data-palette='seasonal-light-winter'] {
+  --bg: #f6f9fb;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #eef2f7;
+  --bg-hover: #e4ebf2;
+  --border: #d4dfea;
+  --border-strong: #b4c7da;
+  --text: #141c24;
+  --text-muted: #515c67;
+  --text-faint: #7a8590;
+  --highlight: #fde68a;
+  --highlight-text: #1a1a1a;
+  --accent: #1f63a6;
+  --on-accent: #ffffff;
+  --editor-bg: #f6f9fb;
+  --editor-gutter: #f6f9fb;
+  --editor-line-highlight: #f2f5f7;
+  --editor-selection: #cbdbea;
+  --editor-line-number: #89949f;
+  --editor-cursor: #1f63a6;
+  --editor-whitespace: #b7c2cc;
+  --editor-indent-guide: #dde6ee;
+  --editor-indent-guide-active: #929eaa;
+  --editor-bracket-match: #cfdeec;
+  --season-particle-1: #86a9c6;
+  --season-particle-2: #a6c2d9;
+  --season-particle-3: #7499b8;
+  --season-ridge: rgba(210, 226, 240, 0.95);
+  --season-passer: rgba(20, 35, 50, 0.35);
+  --season-glow: #5f9fd6;
+}
+
+/* Spring: blossom white-pink, cherry accent. */
+[data-palette='seasonal-light-spring'] {
+  --bg: #fbf6f8;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f7edf1;
+  --bg-hover: #f3e2e8;
+  --border: #ecd2db;
+  --border-strong: #ddb0bf;
+  --text: #241419;
+  --text-muted: #675158;
+  --text-faint: #907a81;
+  --highlight: #fde68a;
+  --highlight-text: #1a1a1a;
+  --accent: #b8336a;
+  --on-accent: #ffffff;
+  --editor-bg: #fbf6f8;
+  --editor-gutter: #fbf6f8;
+  --editor-line-highlight: #f8f2f4;
+  --editor-selection: #eecfdc;
+  --editor-line-number: #9f8990;
+  --editor-cursor: #b8336a;
+  --editor-whitespace: #ceb6be;
+  --editor-indent-guide: #f0dbe2;
+  --editor-indent-guide-active: #aa929a;
+  --editor-bracket-match: #efd3de;
+  --season-particle-1: #ec8fb2;
+  --season-particle-2: #f2b3cb;
+  --season-particle-3: #e07aa2;
+  --season-ridge: rgba(236, 143, 178, 0.5);
+  --season-passer: rgba(50, 40, 45, 0.35);
+  --season-glow: #e8b020;
+}
+
+/* Summer: warm sand, sun-baked orange accent. */
+[data-palette='seasonal-light-summer'] {
+  --bg: #fcfaf5;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f9f5ec;
+  --bg-hover: #f5f0e0;
+  --border: #efe7cf;
+  --border-strong: #e3d5ab;
+  --text: #242014;
+  --text-muted: #676151;
+  --text-faint: #908a7a;
+  --highlight: #b9ecf2;
+  --highlight-text: #10282c;
+  --accent: #b04a12;
+  --on-accent: #ffffff;
+  --editor-bg: #fcfaf5;
+  --editor-gutter: #fcfaf5;
+  --editor-line-highlight: #f8f7f1;
+  --editor-selection: #edd7c8;
+  --editor-line-number: #9f9989;
+  --editor-cursor: #b04a12;
+  --editor-whitespace: #d1c9b3;
+  --editor-indent-guide: #f2ecd9;
+  --editor-indent-guide-active: #aaa492;
+  --editor-bracket-match: #eedacc;
+  --season-particle-1: #e0a800;
+  --season-particle-2: #f0c020;
+  --season-particle-3: #9fbf00;
+  --season-ridge: rgba(224, 168, 0, 0.5);
+  --season-passer: rgba(40, 50, 60, 0.4);
+  --season-glow: #f0b400;
+}
+
+/* Autumn: parchment, rust accent. */
+[data-palette='seasonal-light-autumn'] {
+  --bg: #fbf9f6;
+  --bg-elev: #ffffff;
+  --bg-elev-2: #f7f2ee;
+  --bg-hover: #f2ebe3;
+  --border: #ebdfd4;
+  --border-strong: #dbc7b3;
+  --text: #241c14;
+  --text-muted: #675c51;
+  --text-faint: #90857a;
+  --highlight: #fde68a;
+  --highlight-text: #1a1a1a;
+  --accent: #a8460f;
+  --on-accent: #ffffff;
+  --editor-bg: #fbf9f6;
+  --editor-gutter: #fbf9f6;
+  --editor-line-highlight: #f7f5f2;
+  --editor-selection: #ead5c8;
+  --editor-line-number: #9f9489;
+  --editor-cursor: #a8460f;
+  --editor-whitespace: #cdc2b7;
+  --editor-indent-guide: #efe6dc;
+  --editor-indent-guide-active: #aa9e92;
+  --editor-bracket-match: #ecd9cc;
+  --season-particle-1: #d0581f;
+  --season-particle-2: #d99520;
+  --season-particle-3: #a33d22;
+  --season-ridge: rgba(208, 88, 31, 0.5);
+  --season-passer: rgba(60, 40, 30, 0.45);
+  --season-glow: #d99520;
+}
+
+/*
+ * Accessories of the logo (@bestiaire/seasons <SeasonalAccessory>, components/seasons): object
+ * colours, the same in every theme (a Santa hat stays red).
+ */
+:root {
+  --season-red: #d23a4b;
+  --season-fur: #f8f8fb;
+  --season-gold: #e8b931;
+  --season-party: #7b5cd6;
+  --season-pink: #f4a7c0;
+  --season-wool: #3f7cc4;
+  --season-wool-band: #e9eef6;
+  --season-petal: #f7b8cf;
+  --season-petal-heart: #f5c84c;
+  --season-leaf: #5fae5a;
+  --season-straw: #e9c77b;
+  --season-straw-shade: #c9a253;
+  --season-ribbon: #d9534f;
+  --season-beret: #8c2f39;
+  --season-beret-band: #5a1f27;
+  --season-leaf-warm: #d4572a;
+  --season-leaf-gold: #e5a228;
+  --season-shadow: rgba(0, 0, 0, 0.25);
+}
+
 /*
  * Colours derived from the accent, computed again on every element carrying a palette
  * (otherwise a preview would inherit those of the current theme).

@@ -10,6 +10,8 @@ import './styles/dock.css';
 import './styles/shell.css';
 import './styles/settings.css';
 import './styles/updates.css';
+// Seasons and holidays (@bestiaire/seasons): sky and accessory of the logo.
+import '../vendor/bestiaire/packages/seasons/src/seasons.css';
 import { startFsWatch } from './store/fsWatch';
 import { startJumpList } from './store/jumpList';
 import { startIngest } from './store/logIngest';
