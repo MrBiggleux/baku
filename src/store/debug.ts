@@ -34,11 +34,16 @@
 // test run's own channel rather than a "Debug" one (`ng test` too, for Vitest under Angular's
 // unit-test builder); a Karma run of Angular's builders gets its page opened in Chrome through
 // `launchTestPage` (issue #48), Karma's served folders mapped to the workspace.
+//
+// Sketches (E-M4, ADR 0019): the title bar's Debug, F5 in a workspace of sketches without a
+// .NET startup project, or an `arduino` configuration compile the sketch for its board
+// (`--optimize-for-debug`, store/boards.ts), then probe-rs writes it to the board through the
+// probe and debugs it; the engine finds the ELF and the chip (`arduino-cli debug --info`).
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { runName } from '../lib/debug/argumentSets';
 import { startupArguments } from './argumentSets';
-import { t } from '../i18n';
+import { isEngineError, t } from '../i18n';
 import { askConfirm } from '../lib/confirm';
 import { decompiledLocation } from '../lib/decompiled';
 import { decompileAccepted } from '../lib/decompileNotice';
@@ -52,6 +57,7 @@ import {
   type BreakpointRuntime,
 } from '../lib/debug/breakpoints';
 import {
+  arduinoConfig,
   compoundOf,
   handles,
   isJs,
@@ -82,6 +88,8 @@ import { openLocation } from '../lib/navigation';
 import { joinPath } from '../lib/tasks';
 import { registerJsTestDebugger } from '../lib/tests/debug';
 import type {
+  CompoundConfiguration,
+  LaunchConfiguration,
   DapEvaluation,
   DapScope,
   DapStackFrame,
@@ -96,6 +104,7 @@ import type {
   TestDebugPage,
   Workspace,
 } from '../lib/types';
+import { useBoards, type DebugTarget } from './boards';
 import { breakpointsOf, useBreakpoints } from './breakpoints';
 import { configurationOf, upToDate, useBuild } from './build';
 import { evaluationFor, useDotnet } from './dotnet';
@@ -1027,6 +1036,11 @@ export const useDebug = create<DebugState>()(
         const choice = (workspace && get().choices[workspace.path]) || NO_CHOICE;
         const project = startupOf(projects, choice.project);
         if (!workspace || !project) {
+          // A workspace of sketches: the title bar's sketch on its board (E-M4).
+          if (workspace && useBoards.getState().tabs[tabId]?.sketches.length) {
+            await startSketch(tabId);
+            return;
+          }
           notify.info(t('debug.noProject'));
           return;
         }
@@ -1110,7 +1124,35 @@ export const useDebug = create<DebugState>()(
           notify.info(t('debug.launch.missing'));
           return;
         }
-        const compound = compoundOf(file, key);
+        await startMembers(tabId, key, members, compoundOf(file, key));
+      }
+
+      /** The title bar's sketch on its board (E-M4): F5 without a .NET startup project. */
+      async function startSketch(tabId: string) {
+        const target = await useBoards.getState().sketchTarget(tabId);
+        if (!target || sessionsOf(tabId).length) return;
+        await startMembers(
+          tabId,
+          'sketch',
+          [{ name: target.name, type: 'arduino' }],
+          null,
+          new Map([[target.name, target]]),
+        );
+      }
+
+      /**
+       * Starts configurations as the roots of a tab: the .NET projects built and the sketches
+       * compiled first (`sketches`: those already resolved, by configuration name).
+       */
+      async function startMembers(
+        tabId: string,
+        key: LaunchKey,
+        members: readonly LaunchConfiguration[],
+        compound: CompoundConfiguration | null,
+        sketches = new Map<string, DebugTarget>(),
+      ) {
+        const workspace = tabOf(tabId)?.workspace;
+        if (!workspace) return;
         const roots = members.map((member) =>
           newSession({
             id: newId(tabId),
@@ -1121,11 +1163,33 @@ export const useDebug = create<DebugState>()(
             group: compound?.name ?? null,
             stopAll: compound ? compound.stopAll !== false : false,
             launch: key,
-            status: member.type === 'dotnet' ? 'building' : 'starting',
+            status:
+              member.type === 'dotnet' ||
+              (member.type === 'arduino' && (member.request ?? 'launch') === 'launch')
+                ? 'building'
+                : 'starting',
           }),
         );
         update(tabId, () => ({ sessions: roots, focus: roots[0].id }));
         const alive = () => roots.some((r) => sessionIn(tabId, r.id));
+        const giveUp = () => {
+          for (const root of roots) remove(tabId, root.id);
+        };
+        // Sketches: their board, then a build for debugging (an attach debugs what runs).
+        for (const member of members) {
+          if (member.type !== 'arduino') continue;
+          const target =
+            sketches.get(member.name) ??
+            (await useBoards.getState().sketchTarget(tabId, member.sketch, member.fqbn));
+          if (!alive()) return;
+          if (!target) return giveUp();
+          if ((member.request ?? 'launch') === 'launch' && !member.program) {
+            const compiled = await useBoards.getState().compileForDebug(tabId, target);
+            if (!alive()) return;
+            if (!compiled) return giveUp();
+          }
+          sketches.set(member.name, target);
+        }
         const projects = [
           ...new Set(members.flatMap((m) => (m.type === 'dotnet' && m.project ? [m.project] : []))),
         ];
@@ -1169,6 +1233,19 @@ export const useDebug = create<DebugState>()(
                   stopAtEntry: !!member.stopAtEntry,
                 };
                 await launch(tabId, root.id, own, member.name, cwd, channel);
+              } else if (member.type === 'arduino') {
+                const config: DebugConfig = {
+                  ...arduinoConfig(member, workspace.root, sketches.get(member.name)!),
+                  ...breakpointsConfig(workspace, 'arduino', tabId),
+                };
+                await launch(
+                  tabId,
+                  root.id,
+                  config,
+                  member.name,
+                  config.cwd ?? workspace.root,
+                  channel,
+                );
               } else {
                 const config: DebugConfig = {
                   ...jsConfig(member, workspace.root, waitsForServer(member, members)),
@@ -1186,7 +1263,15 @@ export const useDebug = create<DebugState>()(
               }
             } catch (error) {
               remove(tabId, root.id);
-              notify.error(t('debug.startFailed'), error);
+              // A board probe-rs does not know: `arduino-cli debug` in a terminal (E-M4b).
+              const sketch = member.type === 'arduino' && sketches.get(member.name);
+              if (sketch && isEngineError(error) && error.code === 'chip-unknown') {
+                notify.event('error', t('debug.startFailed'), {
+                  error,
+                  toast: true,
+                  action: { label: t('boards.debugInTerminal'), command: 'boards.debugTerminal' },
+                });
+              } else notify.error(t('debug.startFailed'), error);
             }
           })();
         });
@@ -1270,6 +1355,7 @@ export const useDebug = create<DebugState>()(
           listen();
           if (sessionsOf(tabId).length) return;
           if (key === 'startup') await startStartup(tabId);
+          else if (key === 'sketch') await startSketch(tabId);
           else await startEntry(tabId, key);
         },
 

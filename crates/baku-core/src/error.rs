@@ -94,6 +94,12 @@ pub enum ErrorCode {
     /// The core of a sketch's board is not installed (E-M3); `subject` is the platform
     /// (`arduino:avr`).
     ArduinoCoreMissing,
+    /// The core of a board has no debug recipe (AVR boards, E-M4); `subject` is the board
+    /// (`arduino:avr:uno`).
+    BoardNotDebuggable,
+    /// probe-rs knows none of the chip names found for a board (E-M4); `subject` is the board,
+    /// `detail` the names tried. A `chip` in the launch configuration settles it.
+    ChipUnknown,
     /// A serial port is held by another program (Arduino IDE, a terminal) or already open in
     /// Baku (E-M2); `subject` is the port.
     SerialBusy,

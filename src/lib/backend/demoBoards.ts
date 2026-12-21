@@ -460,6 +460,14 @@ export const demoBoards: BoardsBackend = {
     });
     return id;
   },
+  // `arduino-cli debug` in a terminal (E-M4b): the command the engine would give.
+  async debugCommand(sketchDir, fqbn) {
+    return {
+      program: '/home/dev/.local/share/baku/tools/arduino-cli/1.5.1/arduino-cli',
+      args: ['--no-color', 'debug', '-b', fqbn, sketchDir],
+      cwd: sketchDir,
+    };
+  },
   // Library manager (E-M3): demoLibraries.ts.
   ...demoLibraries,
   async watch() {},
@@ -471,7 +479,13 @@ export const demoBoards: BoardsBackend = {
       tabId,
       sketchDir,
       'compile',
-      ['compile', '--fqbn', fqbn, sketchDir],
+      [
+        'compile',
+        '--fqbn',
+        fqbn,
+        ...(options.optimizeForDebug ? ['--optimize-for-debug'] : []),
+        sketchDir,
+      ],
       compileSteps(sketchDir, fqbn),
       { success: true, sections: sections(fqbn), errors: 0, warnings: 1 },
     );

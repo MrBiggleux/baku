@@ -6,7 +6,7 @@
 // "Just My Code", unless they are shown. A click (or Enter) selects a frame: its line opens in
 // the editor, its session gets the focus, the Variables and Watch panels follow it. The thread
 // list belongs to the focused session.
-import { Globe, Hexagon, Layers, Server, Square } from 'lucide-react';
+import { Cpu, Globe, Hexagon, Layers, Server, Square } from 'lucide-react';
 import { memo, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { shortcutText } from '../../lib/shortcuts';
@@ -44,6 +44,7 @@ const TYPE_ICONS: Record<DebugType, ReactNode> = {
   node: <Hexagon size={13} aria-hidden />,
   chrome: <Globe size={13} aria-hidden />,
   msedge: <Globe size={13} aria-hidden />,
+  arduino: <Cpu size={13} aria-hidden />,
 };
 
 const indent = (depth: number) => ({ paddingLeft: 8 + depth * 14 });

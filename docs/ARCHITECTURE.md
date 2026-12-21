@@ -1538,7 +1538,12 @@ session drives the program. For .NET the adapter is **netcoredbg** (MIT, Samsung
 `src-tauri/tools.json` and downloaded on first use like the language servers (ADR 0003); never
 vsdbg, licensed only for Microsoft's products. Node.js, Chrome and Edge are debugged by
 **vscode-js-debug** (MIT, Microsoft) through the same client, sessions and panels (see
-"JavaScript debugging and compound sessions" below).
+"JavaScript debugging and compound sessions" below). Sketches on Arduino boards are debugged
+by **probe-rs** (MIT OR Apache-2.0, E-M4): `probe-rs dap-server` on stdio (`dap/probe.rs`), the
+chip and the ELF from `arduino-cli debug --info` (`arduino/debug.rs`), flashing in the launch
+(`FLASH_TIMEOUT`), RTT channels opened with `rttWindowOpened` and their text sent as the
+program's output; `arduino-cli debug` (GDB over OpenOCD) in a terminal is the fallback
+(docs/spikes/probe-rs.md).
 
 - **Client** (`crates/baku-core/src/dap/client.rs`): DAP frames its messages like LSP
   (`Content-Length`, `dotnet::rpc::{read_frame, write_frame}`) but has its own shapes (`seq`,

@@ -256,7 +256,13 @@ export const debug: Messages['debug'] = {
     ended: 'Débogage de {name} terminé.',
     exited: '{name} s’est terminé avec le code {code}.',
   },
-  types: { dotnet: '.NET', node: 'Node.js', chrome: 'Chrome', msedge: 'Edge' },
+  types: {
+    dotnet: '.NET',
+    node: 'Node.js',
+    chrome: 'Chrome',
+    msedge: 'Edge',
+    arduino: 'Arduino (sonde)',
+  },
   sessions: {
     count: { one: '{count} session', other: '{count} sessions' },
     stop: 'Arrêter {name}',
@@ -283,7 +289,7 @@ export const debug: Messages['debug'] = {
     remove: 'Supprimer',
     empty: 'Aucune configuration de lancement.',
     emptyHint:
-      'Ajoutez un projet .NET, un programme Node.js ou un navigateur, puis une configuration composée pour les démarrer ensemble.',
+      'Ajoutez un projet .NET, un programme Node.js, un navigateur ou un sketch sur une carte, puis une configuration composée pour les démarrer ensemble.',
     name: 'Nom',
     type: 'Type',
     request: 'Requête',
@@ -320,6 +326,21 @@ export const debug: Messages['debug'] = {
     browserMissing:
       '{name} est introuvable sur cette machine : installez-le ou indiquez son exécutable.',
     stopAtEntry: 'S’arrêter à la première ligne',
+    arduinoLaunch:
+      'Lancer : compiler le sketch pour le débogage, l’écrire sur la carte par la sonde, puis le déboguer.',
+    arduinoAttach:
+      'Attacher : déboguer ce que la carte exécute, sans y écrire (la dernière compilation du sketch donne les symboles).',
+    sketch: 'Sketch',
+    fqbn: 'Carte',
+    sketchHelp: 'Le dossier du sketch et sa carte (FQBN) ; ceux de la barre de titre si vide.',
+    chip: 'Puce',
+    chipHelp: 'Son nom pour probe-rs ; trouvé d’après la carte si vide.',
+    probe: 'Sonde',
+    probeHelp: 'VID:PID ou VID:PID:numéro de série ; la seule branchée si vide.',
+    speed: 'Vitesse (kHz)',
+    connectUnderReset:
+      'Se connecter sous reset (un sketch qui dort ou utilise les broches de débogage)',
+    haltAfterReset: 'S’arrêter au reset, avant setup()',
     members: 'Configurations démarrées ensemble',
     membersHelp:
       'Dans l’ordre de la liste. Un navigateur attend que son serveur de développement réponde.',

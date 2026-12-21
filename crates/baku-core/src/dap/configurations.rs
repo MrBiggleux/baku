@@ -92,6 +92,23 @@ pub struct LaunchConfiguration {
     pub address: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub stop_at_entry: bool,
+    /// Arduino: the sketch folder, relative to the root (the title bar's sketch when absent),
+    /// and its board (the title bar's when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sketch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fqbn: Option<String>,
+    /// Arduino: the probe-rs name of the chip (found from the board when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chip: Option<String>,
+    /// Arduino: the probe, `VID:PID` or `VID:PID:serial`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probe: Option<String>,
+    /// Arduino: the probe's speed in kHz.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<u32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub connect_under_reset: bool,
 }
 
 /// Several configurations started together (an API, its front-end's dev server, the browser).
@@ -197,6 +214,15 @@ mod tests {
                     port: Some(9229),
                     ..Default::default()
                 },
+                LaunchConfiguration {
+                    name: "Pico".into(),
+                    kind: AdapterKind::Arduino,
+                    sketch: Some("Blink".into()),
+                    fqbn: Some("arduino:mbed_rp2040:pico".into()),
+                    probe: Some("2e8a:000c".into()),
+                    connect_under_reset: true,
+                    ..Default::default()
+                },
             ],
             compounds: vec![Compound {
                 name: "Full stack".into(),
@@ -214,6 +240,11 @@ mod tests {
             json!({ "name": "API", "type": "dotnet", "project": "src/Api/Api.csproj", "profile": "https" })
         );
         assert_eq!(saved["configurations"][2]["request"], "attach");
+        assert_eq!(
+            saved["configurations"][3],
+            json!({ "name": "Pico", "type": "arduino", "sketch": "Blink",
+                "fqbn": "arduino:mbed_rp2040:pico", "probe": "2e8a:000c", "connectUnderReset": true })
+        );
         assert!(saved["compounds"][0].get("stopAll").is_none());
     }
 

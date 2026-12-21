@@ -17,6 +17,8 @@ export const boards: Messages['boards'] = {
   verifyTip: 'Vérifier : compiler le sketch pour la carte choisie',
   upload: 'Téléverser',
   uploadTip: 'Téléverser : compiler puis envoyer le sketch sur {port}',
+  debug: 'Déboguer',
+  debugTip: 'Déboguer : compiler, écrire le sketch sur la carte par une sonde, puis le déboguer',
   stop: 'Arrêter',
   verifyRunning: 'Vérification en cours : cliquer pour arrêter',
   uploadRunning: 'Téléversement en cours : cliquer pour arrêter',
@@ -33,6 +35,9 @@ export const boards: Messages['boards'] = {
   noSketch: 'Aucun sketch dans cet espace de travail.',
   noBoard: 'Choisissez d’abord une carte.',
   busy: 'Une vérification ou un téléversement est déjà en cours dans cet onglet.',
+  notDebuggable: 'La carte {board} ne peut pas être déboguée',
+  notDebuggableDetail:
+    'Les cartes AVR (Uno, Mega, Nano) n’ont pas de débogueur. Les cartes à puce Cortex-M, RISC-V ou ESP32 se déboguent par une sonde (Raspberry Pi Debug Probe, J-Link, ST-Link, CMSIS-DAP, USB-JTAG de l’ESP32).',
   channel: {
     verify: 'Vérification : {sketch}',
     upload: 'Téléversement : {sketch}',
@@ -41,6 +46,9 @@ export const boards: Messages['boards'] = {
     remove: 'Suppression du cœur {core}',
   },
   compiling: 'Compilation de {sketch} pour {board}…',
+  compilingForDebug: 'Compilation de {sketch} pour le débogage sur {board}…',
+  debugTerminalFailed: 'Impossible de lancer arduino-cli debug',
+  debugInTerminal: 'Déboguer avec GDB dans un terminal',
   uploading: 'Téléversement de {sketch} sur {port}…',
   verified: 'Sketch vérifié',
   verifyFailed: 'Échec de la vérification',
@@ -129,6 +137,8 @@ export const boards: Messages['boards'] = {
     manager: 'Cartes : gérer les cœurs',
     libraries: 'Cartes : gérer les bibliothèques',
     newSketch: 'Cartes : nouveau sketch',
+    debug: 'Cartes : déboguer le sketch sur la carte',
+    debugTerminal: 'Cartes : déboguer le sketch avec GDB dans un terminal (arduino-cli debug)',
   },
   settings: {
     title: 'Cartes Arduino',

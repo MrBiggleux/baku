@@ -309,6 +309,9 @@ impl Cli {
         if options.export_binaries {
             args.push("--export-binaries".into());
         }
+        if options.optimize_for_debug {
+            args.push("--optimize-for-debug".into());
+        }
         args.push(sketch_dir.to_string_lossy().into_owned());
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
         let mut command = self.text_command(&refs);
@@ -495,6 +498,9 @@ pub struct CompileOptions {
     pub clean: bool,
     #[serde(default)]
     pub export_binaries: bool,
+    /// `--optimize-for-debug` (`-Og`): the build a debug session runs (E-M4).
+    #[serde(default)]
+    pub optimize_for_debug: bool,
 }
 
 /// What to upload and where.
@@ -1079,6 +1085,18 @@ mod tests {
                 "default",
                 "/src/Blink"
             ]
+        );
+        let debug = cli.compile_command(
+            Path::new("/src/Blink"),
+            &CompileOptions {
+                fqbn: Some("arduino:renesas_uno:minima".into()),
+                optimize_for_debug: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            args(&debug)[args(&debug).len() - 2..],
+            ["--optimize-for-debug", "/src/Blink"]
         );
         let upload = cli.upload_command(
             Path::new("/src/Blink"),

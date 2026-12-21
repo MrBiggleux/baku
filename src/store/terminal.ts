@@ -250,6 +250,44 @@ export function terminalIn(tabId: string, cwd: string) {
   return useTerminals.getState().create(tabId, undefined, cwd);
 }
 
+/**
+ * A new terminal of a tab in `cwd`, panel shown, in which `line(shell)` is typed once its shell
+ * runs (`arduino-cli debug`, E-M4b). A WSL shell cannot run the machine's programs by their
+ * Windows path: the default shell that is not WSL types it. Returns the terminal's key.
+ */
+export async function runInTerminal(
+  tabId: string,
+  cwd: string,
+  line: (shell: Shell | undefined) => string,
+): Promise<string | null> {
+  const terminals = useTerminals.getState();
+  const shells = await terminals.loadShells();
+  const workspace = workspaceOf(tabId)?.path;
+  let shell = pickShell(shells, undefined, workspace ? terminals.workspaceShells[workspace] : '');
+  if (shell?.kind === 'wsl') shell = shells.find((s) => s.kind !== 'wsl') ?? shell;
+  useLayout.getState().show('terminal');
+  const key = await terminals.create(tabId, shell?.id, cwd);
+  if (!key) return null;
+  const text = `${line(shell)}\r`;
+  const find = () => useTerminals.getState().tabs[tabId]?.list.find((e) => e.key === key);
+  // React tip: outside a component, a store is read with `getState()` and followed with
+  // `subscribe()`; the shell starts once the view has measured the terminal.
+  const send = (engineId: string) => void backend.writeTerminal(engineId, text);
+  const started = find()?.engineId;
+  if (started) send(started);
+  else {
+    const stop = useTerminals.subscribe(() => {
+      const entry = find();
+      if (!entry || entry.exited) stop();
+      else if (entry.engineId) {
+        stop();
+        send(entry.engineId);
+      }
+    });
+  }
+  return key;
+}
+
 // A closed main tab kills its terminals (the engine knows them by tab, even those still starting).
 useWorkspace.subscribe((state, previous) => {
   if (state.tabs === previous.tabs) return;

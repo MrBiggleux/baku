@@ -462,6 +462,45 @@
           "entry": "clangd.exe"
         }
       }
+    },
+    {
+      "name": "probe-rs",
+      "displayName": "probe-rs",
+      "version": "0.32.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "github.com/probe-rs/probe-rs (release assets)",
+      "entry": "probe-rs",
+      "platforms": {
+        "linux-x64": {
+          "url": "https://github.com/probe-rs/probe-rs/releases/download/v0.32.0/probe-rs-tools-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "c2ccc46049e52a5d403ef212078cd637ecda55b662708327960558f83e851ff5",
+          "size": 22506272,
+          "archive": "tar-xz",
+          "root": "probe-rs-tools-x86_64-unknown-linux-gnu"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/probe-rs/probe-rs/releases/download/v0.32.0/probe-rs-tools-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "7c818cfd77808e806bf8f4d108c9137910b4fb28e0fe5c464d39782dbbc8af31",
+          "size": 21444944,
+          "archive": "tar-xz",
+          "root": "probe-rs-tools-aarch64-unknown-linux-gnu"
+        },
+        "osx-arm64": {
+          "url": "https://github.com/probe-rs/probe-rs/releases/download/v0.32.0/probe-rs-tools-aarch64-apple-darwin.tar.xz",
+          "sha256": "c39631679b83d0c94dc442d05cc4ca974a87c02907a6ddbfce46746ed503152c",
+          "size": 6987164,
+          "archive": "tar-xz",
+          "root": "probe-rs-tools-aarch64-apple-darwin"
+        },
+        "win-x64": {
+          "url": "https://github.com/probe-rs/probe-rs/releases/download/v0.32.0/probe-rs-tools-x86_64-pc-windows-msvc.zip",
+          "sha256": "56fc0564cc23d604b27dc2d57606194159c49f951999f3e47bd2cbffcba64103",
+          "size": 11502414,
+          "archive": "zip",
+          "root": "",
+          "entry": "probe-rs.exe"
+        }
+      }
     }
   ]
 }

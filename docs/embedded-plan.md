@@ -316,26 +316,34 @@ no open debug server for their ICE; Baku says so.
 
 #### How to build it
 
-- **probe-rs's DAP server** (`probe-rs dap-server --port <n>`), downloaded on first use, as a
-  `Transport::Server` adapter like js-debug: the chip from the board's FQBN (a mapping table per
-  core, with the `debug_custom.json` / `GetDebugConfig` of arduino-cli as the source of the
-  OpenOCD target name, translated to a probe-rs chip), the ELF from the sketch's build folder,
-  `flashingConfig` so a debug session also uploads. Supports CMSIS-DAP, ST-Link, J-Link, FTDI
-  and the ESP32 built-in USB-JTAG.
-- Launch configuration `arduino` in `.baku/launch.json` (chip, probe, ELF, RTT channels);
-  "Debug" in the title bar starts a compile then the session.
-- Fallback: `arduino-cli debug` (GDB over OpenOCD, console or MI interpreter) opened in an
-  integrated terminal for boards whose core ships a debug recipe but that probe-rs does not
-  support; no DAP bridge over GDB/MI is written (a large, fragile piece).
-- Later: SVD peripheral registers (the `svd_file` of `GetDebugConfig`), RTT output in the
-  Serial Monitor, semihosting.
+- **probe-rs's DAP server**, downloaded on first use. The E-M4 spike
+  ([spikes/probe-rs.md](spikes/probe-rs.md)) chose `probe-rs dap-server` **on stdio** (no
+  port to pick), so it is a `Transport::Stdio` adapter (`AdapterKind::Arduino`, adapter id
+  `probe-rs-debug`). The chip comes from a table of the official boards, else from
+  `arduino-cli debug --info` (the SVD file's name, then the OpenOCD target scripts), each
+  candidate checked with `probe-rs chip info`; a `chip` in the configuration wins. The ELF is the
+  executable of `debug --info`, after a compile with `--optimize-for-debug` for the same board;
+  `flashingConfig` makes a launch upload too, an attach leaves the board as it is. Supports
+  CMSIS-DAP, ST-Link, J-Link, FTDI and the ESP32 built-in USB-JTAG (built: issue #113).
+- Launch configuration `arduino` in `.baku/launch.json` (sketch, board, chip, probe, speed,
+  connect under reset); "Debug" in the title bar compiles then starts the session; AVR boards
+  are refused with a message.
+- RTT: every channel probe-rs announces is opened (`rttWindowOpened`), its text goes to the
+  session's Output as the program's; `probe-rs-show-message` goes to the debug console.
+- Fallback: `arduino-cli debug` (GDB over OpenOCD) typed in an integrated terminal, offered on
+  the `chip-unknown` failure and in the palette; no DAP bridge over GDB/MI is written (a large,
+  fragile piece) (built: issue #114).
+- Hardware: built and tested against probe-rs 0.32.0 without a board; sessions on real boards
+  and probes stay to check (issue #86).
+- Later: SVD peripheral registers (the `svd_file` of `debug --info` is already passed to
+  probe-rs), RTT output in the Serial Monitor, semihosting.
 
 #### Third-party components
 
-| Component                          | Version (date)      | Licence           | Mode                     | Status                                                                                                  |
-| ---------------------------------- | ------------------- | ----------------- | ------------------------ | ------------------------------------------------------------------------------------------------------- |
-| probe-rs (`probe-rs-tools` binary) | 0.32.0 (2026-07-22) | MIT / Apache-2.0  | Downloaded on first use  | ✅ Release archives per platform; the archive format (`tar.xz` on Unix) may need a reader in `tools.rs` |
-| OpenOCD, GDB of the cores          | The cores' versions | GPL-2.0 / GPL-3.0 | The user's (arduino-cli) | ✅ only run in a terminal by the fallback                                                               |
+| Component                          | Version (date)      | Licence           | Mode                     | Status                                                                                             |
+| ---------------------------------- | ------------------- | ----------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| probe-rs (`probe-rs-tools` binary) | 0.32.0 (2026-07-22) | MIT / Apache-2.0  | Downloaded on first use  | ✅ Release archives per platform: `tar.xz` on Linux and macOS, read by lzma-rs (MIT) in `tools.rs` |
+| OpenOCD, GDB of the cores          | The cores' versions | GPL-2.0 / GPL-3.0 | The user's (arduino-cli) | ✅ only run in a terminal by the fallback                                                          |
 
 #### Size and dependencies
 

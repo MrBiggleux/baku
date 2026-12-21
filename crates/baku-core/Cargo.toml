@@ -46,6 +46,7 @@ zip = { version = "6", default-features = false, features = ["deflate-flate2"] }
 flate2 = "1"
 tar = "0.4"
 bzip2 = "0.6"
+lzma-rs = "0.3"
 # Plugins (ADR 0010): versions and ranges of the manifests, globs of the activation events.
 semver = "1"
 globset = "0.4"

@@ -264,7 +264,13 @@ export const debug: Messages['debug'] = {
     ended: 'Debagovanje programa {name} je završeno.',
     exited: '{name} je završio sa kodom {code}.',
   },
-  types: { dotnet: '.NET', node: 'Node.js', chrome: 'Chrome', msedge: 'Edge' },
+  types: {
+    dotnet: '.NET',
+    node: 'Node.js',
+    chrome: 'Chrome',
+    msedge: 'Edge',
+    arduino: 'Arduino (sonda)',
+  },
   sessions: {
     count: { one: '{count} sesija', few: '{count} sesije', other: '{count} sesija' },
     stop: 'Zaustavi {name}',
@@ -291,7 +297,7 @@ export const debug: Messages['debug'] = {
     remove: 'Ukloni',
     empty: 'Nema konfiguracija pokretanja.',
     emptyHint:
-      'Dodajte .NET projekat, Node.js program ili pregledač, pa složenu konfiguraciju da biste ih pokrenuli zajedno.',
+      'Dodajte .NET projekat, Node.js program, pregledač ili skeč na ploči, pa složenu konfiguraciju da biste ih pokrenuli zajedno.',
     name: 'Naziv',
     type: 'Vrsta',
     request: 'Zahtev',
@@ -328,6 +334,20 @@ export const debug: Messages['debug'] = {
     browserMissing:
       '{name} nije pronađen na ovom računaru: instalirajte ga ili navedite njegov izvršni fajl.',
     stopAtEntry: 'Zaustavi se na prvom redu',
+    arduinoLaunch:
+      'Pokreni: kompajliraj skeč za debagovanje, upiši ga na ploču preko sonde, pa ga debaguj.',
+    arduinoAttach:
+      'Prikači: debaguj ono što ploča izvršava, bez upisivanja (poslednji build skeča daje simbole).',
+    sketch: 'Skeč',
+    fqbn: 'Ploča',
+    sketchHelp: 'Fascikla skeča i njegova ploča (FQBN); one sa naslovne trake kada je prazno.',
+    chip: 'Čip',
+    chipHelp: 'Njegovo ime u probe-rs; pronalazi se prema ploči kada je prazno.',
+    probe: 'Sonda',
+    probeHelp: 'VID:PID ili VID:PID:serijski broj; jedina povezana kada je prazno.',
+    speed: 'Brzina (kHz)',
+    connectUnderReset: 'Poveži se pod resetom (skeč koji spava ili koristi pinove za debagovanje)',
+    haltAfterReset: 'Zaustavi se na resetu, pre setup()',
     members: 'Konfiguracije koje se pokreću zajedno',
     membersHelp: 'Redosledom iz liste. Pregledač čeka da njegov razvojni server odgovori.',
     stopAll: 'Zaustavljanje jedne zaustavlja ostale',

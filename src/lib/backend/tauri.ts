@@ -78,6 +78,7 @@ import type {
   AssemblySearchHit,
   PackageTasks,
   ProcessEvent,
+  ProcessSpec,
   ProcessInfo,
   SearchOptions,
   SearchStats,
@@ -661,6 +662,8 @@ function tauriBoards(): BoardsBackend {
     libraryRun: (tabId, action, name, version, cwd) =>
       invoke<string>('arduino_library_run', { tabId, action, name, version, cwd }),
     exampleCopy: (source, destRoot) => invoke<string>('arduino_example_copy', { source, destRoot }),
+    debugCommand: (sketchDir, fqbn) =>
+      invoke<ProcessSpec>('arduino_debug_command', { sketchDir, fqbn }),
     watch: (tabId) => invoke<void>('arduino_watch', { tabId }),
     unwatch: (tabId) => invoke<void>('arduino_unwatch', { tabId }),
     compile: (tabId, sketchDir, options, firstLine) =>

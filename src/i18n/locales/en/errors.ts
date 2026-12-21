@@ -60,6 +60,10 @@ export const errors = {
     'No board is chosen for the sketch {subject}: choose one in the title bar for code assistance.',
   'arduino-core-missing':
     'The core {subject} is not installed: install it (Boards manager) for code assistance.',
+  'board-not-debuggable':
+    'The board {subject} cannot be debugged: its core has no debugger (AVR boards: Uno, Mega, Nano). Debug a board with a Cortex-M, RISC-V or ESP32 chip and a probe.',
+  'chip-unknown':
+    'probe-rs does not know the chip of {subject}: set “chip” in the launch configuration (probe-rs chip list).',
   'serial-busy': 'The port {subject} is already open (Arduino IDE, a terminal or another monitor).',
   'serial-failed': 'The serial port {subject} failed.',
   // Rust and C/C++ (ADR 0021).
@@ -151,6 +155,8 @@ export const errors = {
     'arduino-cli-failed': 'An Arduino CLI command failed.',
     'arduino-board-missing': 'No board is chosen for this sketch.',
     'arduino-core-missing': 'The board’s core is not installed.',
+    'board-not-debuggable': 'This board cannot be debugged.',
+    'chip-unknown': 'probe-rs does not know this board’s chip.',
     'serial-busy': 'The serial port is already open in another program.',
     'serial-failed': 'The serial port failed.',
     'diagnostics-failed': 'Profiling failed.',

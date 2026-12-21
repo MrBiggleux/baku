@@ -49,6 +49,7 @@ import { attachFolder } from './attachActions';
 import { useAiSettings } from '../store/aiSettings';
 import { activeSketch, openSerialMonitor, useBoards } from '../store/boards';
 import { buildActive, isBuildable, useBuild } from '../store/build';
+import { useDebug } from '../store/debug';
 import { useLayout } from '../store/layout';
 import { useLsp } from '../store/lsp';
 import { canStep, stepHistory } from '../store/navigationHistory';
@@ -368,6 +369,22 @@ export function registerShellCommands(): () => void {
       icon: icon(Upload),
       enabled: hasSketch,
       run: () => void useBoards.getState().upload(useWorkspace.getState().activeId),
+    },
+    {
+      id: 'boards.debug',
+      label: (t) => t('boards.commands.debug'),
+      group: (t) => t('boards.group'),
+      icon: icon(Bug),
+      enabled: hasSketch,
+      run: () => void useDebug.getState().startLaunch(useWorkspace.getState().activeId, 'sketch'),
+    },
+    {
+      id: 'boards.debugTerminal',
+      label: (t) => t('boards.commands.debugTerminal'),
+      group: (t) => t('boards.group'),
+      icon: icon(SquareTerminal),
+      enabled: hasSketch,
+      run: () => void useBoards.getState().debugInTerminal(useWorkspace.getState().activeId),
     },
     {
       id: 'boards.refreshPorts',

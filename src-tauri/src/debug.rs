@@ -13,14 +13,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use baku_core::arduino::debug as arduino_debug;
 use baku_core::browsers::{self, BrowserInfo};
 use baku_core::dap::configurations::{self, LaunchFile};
 use baku_core::dap::js::{self, JS_DEBUG};
 use baku_core::dap::launch::{self, LaunchProfile};
 use baku_core::dap::processes::{self, ProcessInfo};
 use baku_core::dap::{
-    self, AdapterCommand, DebugConfig, DebugEvent, DebugRequest, DebugSessions, Runtime,
-    SourceBreakpoint, Transport, NETCOREDBG,
+    self, probe, AdapterCommand, AdapterKind, DebugConfig, DebugEvent, DebugRequest, DebugSessions,
+    Runtime, SourceBreakpoint, Transport, NETCOREDBG,
 };
 use baku_core::tools::InstallProgress;
 use baku_core::{Error, ErrorCode};
@@ -147,15 +148,71 @@ fn path_with(folder: Option<&Path>) -> Option<(String, String)> {
     Some(("PATH".into(), joined.to_string_lossy().into_owned()))
 }
 
+/// A sketch's session (E-M4): probe-rs, and with no `program` the ELF of the sketch's last
+/// build and its board's chip from `arduino-cli debug --info` (the UI compiled it for that
+/// board just before). A chip of the configuration is used as it is; otherwise the first
+/// candidate probe-rs knows.
+fn sketch_session(
+    app: &AppHandle,
+    tab_id: &str,
+    session_id: &str,
+    config: &mut DebugConfig,
+    cancel: &AtomicBool,
+) -> Result<AdapterCommand, Error> {
+    let probe_rs = tool(app, tab_id, session_id, probe::PROBE_RS, cancel)?;
+    let fqbn = config.fqbn.clone().unwrap_or_default();
+    let mut candidates = Vec::new();
+    if config.program.is_empty() {
+        let sketch = config.sketch.clone().unwrap_or_default();
+        if sketch.is_empty() || fqbn.is_empty() {
+            return Err(Error::new(ErrorCode::ArduinoBoardMissing).subject(&config.name));
+        }
+        let cli = crate::arduino::cli_of(app, &app.state::<crate::arduino::Boards>())?;
+        let info = cli.debug_info(Path::new(&sketch), &fqbn)?;
+        config.program = info.executable;
+        if config.svd_file.is_none() {
+            config.svd_file = info.svd_file;
+        }
+        if config.cwd.is_empty() {
+            config.cwd = sketch;
+        }
+        candidates = info.chips;
+    }
+    let given = config.chip.as_deref().is_some_and(|c| !c.trim().is_empty());
+    if !given {
+        if candidates.is_empty() {
+            candidates.extend(arduino_debug::board_chip(&fqbn).map(str::to_owned));
+        }
+        config.chip = Some(
+            arduino_debug::known_chip(&probe_rs, &candidates).ok_or_else(|| {
+                Error::new(ErrorCode::ChipUnknown)
+                    .subject(if fqbn.is_empty() { &config.name } else { &fqbn })
+                    .detail(candidates.join(", "))
+            })?,
+        );
+    }
+    Ok(AdapterCommand {
+        name: probe::PROBE_RS.into(),
+        program: probe_rs,
+        args: probe::server_args(),
+        ..Default::default()
+    })
+}
+
 /// The adapter and the programs of a session: netcoredbg and `dotnet` for .NET; js-debug,
-/// Node.js (checked before any download) and the browser for the others.
+/// Node.js (checked before any download) and the browser for Node.js and browsers; probe-rs
+/// for a sketch, whose configuration gets its ELF and chip.
 fn prepare(
     app: &AppHandle,
     tab_id: &str,
     session_id: &str,
-    config: &DebugConfig,
+    config: &mut DebugConfig,
     cancel: &AtomicBool,
 ) -> Result<(AdapterCommand, Runtime), Error> {
+    if config.kind == AdapterKind::Arduino {
+        let command = sketch_session(app, tab_id, session_id, config, cancel)?;
+        return Ok((command, Runtime::default()));
+    }
     if !config.kind.is_js() {
         let dotnet = app
             .state::<DotnetHosts>()
@@ -225,7 +282,7 @@ pub async fn debug_start(
     app: AppHandle,
     tab_id: String,
     session_id: String,
-    config: DebugConfig,
+    mut config: DebugConfig,
 ) -> Result<String, Error> {
     blocking(move || {
         // netcoredbg only debugs the CoreCLR: a .NET Framework process is refused with why
@@ -240,7 +297,7 @@ pub async fn debug_start(
         }
         let debuggers = app.state::<Debuggers>();
         let cancel = debuggers.start_flag(&tab_id);
-        let (command, runtime) = prepare(&app, &tab_id, &session_id, &config, &cancel)?;
+        let (command, runtime) = prepare(&app, &tab_id, &session_id, &mut config, &cancel)?;
         if cancel.load(Ordering::SeqCst) {
             return Err(Error::new(ErrorCode::Cancelled).subject(&config.name));
         }

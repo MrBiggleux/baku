@@ -17,9 +17,12 @@
 //!   the ports arduino-cli detects so that unknown devices still show;
 //! - [`runs`]: a Verify or Upload as a supervised run whose JSON result becomes Output
 //!   entries (compiler output, diagnostics for the Error List, memory use) and a structured
-//!   result for the UI.
+//!   result for the UI;
+//! - [`debug`]: what a debug session of a sketch needs (E-M4): its ELF and the probe-rs name
+//!   of its board's chip, from `arduino-cli debug --info`.
 
 pub mod cli;
+pub mod debug;
 pub mod ports;
 pub mod runs;
 pub mod sketch;

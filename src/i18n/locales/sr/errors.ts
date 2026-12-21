@@ -59,6 +59,10 @@ export const errors: Messages['errors'] = {
     'Nijedna ploča nije izabrana za skeč {subject}: izaberite je u naslovnoj traci za pomoć pri pisanju koda.',
   'arduino-core-missing':
     'Jezgro {subject} nije instalirano: instalirajte ga (Upravljač pločama) za pomoć pri pisanju koda.',
+  'board-not-debuggable':
+    'Ploča {subject} ne može da se debaguje: njeno jezgro nema debager (AVR ploče: Uno, Mega, Nano). Debagujte ploču sa Cortex-M, RISC-V ili ESP32 čipom i sondom.',
+  'chip-unknown':
+    'probe-rs ne poznaje čip ploče {subject}: navedite „chip“ u konfiguraciji pokretanja (probe-rs chip list).',
   'serial-busy': 'Port {subject} je već otvoren (Arduino IDE, terminal ili drugi monitor).',
   'serial-failed': 'Serijski port {subject} nije uspeo.',
   // Rust and C/C++ (ADR 0021).
@@ -150,6 +154,8 @@ export const errors: Messages['errors'] = {
     'arduino-cli-failed': 'Arduino CLI komanda nije uspela.',
     'arduino-board-missing': 'Nijedna ploča nije izabrana za ovaj skeč.',
     'arduino-core-missing': 'Jezgro ploče nije instalirano.',
+    'board-not-debuggable': 'Ova ploča ne može da se debaguje.',
+    'chip-unknown': 'probe-rs ne poznaje čip ove ploče.',
     'serial-busy': 'Serijski port je već otvoren u drugom programu.',
     'serial-failed': 'Serijski port nije uspeo.',
     'diagnostics-failed': 'Profilisanje nije uspelo.',

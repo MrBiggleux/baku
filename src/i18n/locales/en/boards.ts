@@ -16,6 +16,8 @@ export const boards = {
   verifyTip: 'Verify: compile the sketch for the chosen board',
   upload: 'Upload',
   uploadTip: 'Upload: compile, then send the sketch to {port}',
+  debug: 'Debug',
+  debugTip: 'Debug: compile, write the sketch to the board through a probe, then debug it',
   stop: 'Stop',
   verifyRunning: 'Verifying: click to stop',
   uploadRunning: 'Uploading: click to stop',
@@ -32,6 +34,9 @@ export const boards = {
   noSketch: 'No sketch in this workspace.',
   noBoard: 'Choose a board first.',
   busy: 'A Verify or an Upload is already running in this tab.',
+  notDebuggable: 'The board {board} cannot be debugged',
+  notDebuggableDetail:
+    'AVR boards (Uno, Mega, Nano) have no debugger. Boards with a Cortex-M, RISC-V or ESP32 chip can be debugged through a probe (Raspberry Pi Debug Probe, J-Link, ST-Link, CMSIS-DAP, ESP32 USB-JTAG).',
   channel: {
     verify: 'Verify: {sketch}',
     upload: 'Upload: {sketch}',
@@ -40,6 +45,9 @@ export const boards = {
     remove: 'Removing the core {core}',
   },
   compiling: 'Compiling {sketch} for {board}…',
+  compilingForDebug: 'Compiling {sketch} for debugging on {board}…',
+  debugTerminalFailed: 'Could not start arduino-cli debug',
+  debugInTerminal: 'Debug with GDB in a terminal',
   uploading: 'Uploading {sketch} to {port}…',
   verified: 'Sketch verified',
   verifyFailed: 'Verify failed',
@@ -127,6 +135,8 @@ export const boards = {
     manager: 'Boards: manage the cores',
     libraries: 'Boards: manage the libraries',
     newSketch: 'Boards: new sketch',
+    debug: 'Boards: debug the sketch on the board',
+    debugTerminal: 'Boards: debug the sketch with GDB in a terminal (arduino-cli debug)',
   },
   settings: {
     title: 'Arduino boards',

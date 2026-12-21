@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LaunchFile } from '../types';
 import { mergeRuntimes } from './breakpoints';
 import {
+  arduinoConfig,
   argsText,
   cleaned,
   compoundKey,
@@ -82,6 +83,60 @@ describe('launch configurations', () => {
     expect(waitsForServer(members[2], members)).toBe(true);
     expect(waitsForServer(members[2], [members[2]])).toBe(false);
     expect(waitsForServer(members[1], members)).toBe(false);
+  });
+
+  it('debugs a sketch through probe-rs', () => {
+    const sketch = { dir: '/w/Blink', fqbn: 'arduino:mbed_rp2040:pico' };
+    expect(
+      arduinoConfig(
+        { name: 'Pico', type: 'arduino', probe: ' 2e8a:000c ', connectUnderReset: false },
+        '/w',
+        sketch,
+      ),
+    ).toEqual({
+      name: 'Pico',
+      type: 'arduino',
+      request: 'launch',
+      program: '',
+      cwd: '/w/Blink',
+      env: {},
+      sketch: '/w/Blink',
+      fqbn: 'arduino:mbed_rp2040:pico',
+      stopAtEntry: false,
+      justMyCode: false,
+      probe: '2e8a:000c',
+    });
+    const attach = arduinoConfig(
+      {
+        name: 'R4',
+        type: 'arduino',
+        request: 'attach',
+        program: 'build/Blink.ino.elf',
+        chip: 'R7FA4M1AB',
+        speed: 4000,
+        connectUnderReset: true,
+      },
+      '/w',
+      sketch,
+    );
+    expect(attach).toMatchObject({
+      request: 'attach',
+      program: '/w/build/Blink.ino.elf',
+      chip: 'R7FA4M1AB',
+      speed: 4000,
+      connectUnderReset: true,
+    });
+    expect(handles('arduino', 'Blink/Blink.ino')).toBe(true);
+    expect(handles('arduino', 'Blink/src/motor.cpp')).toBe(true);
+    expect(handles('arduino', 'Program.cs')).toBe(false);
+    expect(newConfiguration('arduino', ['Blink'], { sketch: 'Blink' })).toEqual({
+      name: 'Blink 2',
+      type: 'arduino',
+      sketch: 'Blink',
+    });
+    expect(
+      retyped({ name: 'x', type: 'node', npmScript: 'start', fqbn: 'a:b:c' }, 'arduino', 'launch'),
+    ).toEqual({ name: 'x', type: 'arduino', fqbn: 'a:b:c' });
   });
 
   it('gives each adapter its files and exception filters', () => {

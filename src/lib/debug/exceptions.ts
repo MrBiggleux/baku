@@ -185,6 +185,8 @@ export interface ExceptionConfig {
 
 /** Filters of a session's adapter for the settings (see the top of this file). */
 export function exceptionConfigFor(settings: ExceptionSettings, type: DebugType): ExceptionConfig {
+  // probe-rs: no exceptions on a microcontroller (a HardFault stops the session by itself).
+  if (type === 'arduino') return { filters: [], options: [] };
   if (type !== 'dotnet') {
     const filters = [
       ...(settings.jsCaught ? ['all'] : []),

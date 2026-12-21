@@ -21,6 +21,7 @@ import type {
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
 import { sketchOfServerKey, sketchServerKey } from '../lib/locations';
 import { releasePort } from '../lib/serial/release';
+import { commandLine } from '../lib/shellCommand';
 import { joinPath } from '../lib/tasks';
 import type { ExitInfo, InstallProgress } from '../lib/types';
 import { reportBuild } from './build';
@@ -29,6 +30,7 @@ import { useLayout } from './layout';
 import { useLsp } from './lsp';
 import { useOutput } from './output';
 import { useSettings } from './settings';
+import { runInTerminal } from './terminal';
 import { notify } from './toasts';
 import { useWorkspace } from './workspace';
 
@@ -102,6 +104,19 @@ interface BoardsState {
   updateIndex(tabId: string): Promise<void>;
   verify(tabId: string): Promise<void>;
   upload(tabId: string): Promise<void>;
+  /**
+   * What a debug session of a sketch needs (E-M4): the sketch (a folder relative to the root,
+   * the title bar's when absent) and its board (the title bar's when absent); `null`, said,
+   * when one is missing or the board cannot be debugged (AVR).
+   */
+  sketchTarget(tabId: string, sketchDir?: string, fqbn?: string): Promise<DebugTarget | null>;
+  /** Compiles a sketch for a debug session (`--optimize-for-debug`); false when it failed. */
+  compileForDebug(tabId: string, target: DebugTarget): Promise<boolean>;
+  /**
+   * The fallback of a board probe-rs cannot debug (E-M4b): the sketch compiled for debugging,
+   * then `arduino-cli debug` (GDB over the core's OpenOCD) typed in a new integrated terminal.
+   */
+  debugInTerminal(tabId: string, sketchDir?: string, fqbn?: string): Promise<void>;
   stop(tabId: string): void;
   /** A tab was closed: its runs are stopped, its share of the watch released. */
   forget(tabId: string): void;
@@ -123,6 +138,20 @@ export function restartSketchServers(tabId: string, dir?: string) {
 
 /** Core of a board (`arduino:avr:uno` → `arduino:avr`). */
 export const platformOf = (fqbn: string) => fqbn.split(':').slice(0, 2).join(':');
+
+/** A sketch and its board for a debug session (E-M4). */
+export interface DebugTarget {
+  /** The sketch folder (absolute). */
+  dir: string;
+  name: string;
+  fqbn: string;
+}
+
+/**
+ * Whether a board can be debugged through a probe: not the AVR boards (Uno, Mega, Nano, Nano
+ * Every), whose cores have no debugger. Other cores without one are told by the engine.
+ */
+export const debuggable = (fqbn: string) => !/^[^:]+:(avr|megaavr):/i.test(fqbn);
 
 /** The active sketch of a tab: the chosen one while it exists, else the first. */
 export function activeSketch(state: TabBoards, choice: BoardsChoice): Sketch | null {
@@ -627,6 +656,79 @@ export const useBoards = create<BoardsState>()(
               }
             },
           );
+        },
+        async sketchTarget(tabId, sketchDir, fqbn) {
+          const workspace = workspaceOf(tabId);
+          if (!workspace) return null;
+          if (!get().tabs[tabId]?.listed) await get().load(tabId);
+          const state = get().tabs[tabId] ?? EMPTY;
+          const choice = choiceOf(tabId);
+          const sketch =
+            sketchDir !== undefined
+              ? (state.sketches.find(
+                  (s) => s.dir === sketchDir.replace(/\\/g, '/').replace(/\/$/, ''),
+                ) ?? null)
+              : activeSketch(state, choice);
+          if (!sketch) {
+            notify.info(t('boards.noSketch'));
+            return null;
+          }
+          const board = fqbn?.trim() || fqbnOf(sketch, choice);
+          if (!board) {
+            notify.info(t('boards.noBoard'));
+            return null;
+          }
+          if (!debuggable(board)) {
+            notify.info(t('boards.notDebuggable', { board }), t('boards.notDebuggableDetail'));
+            return null;
+          }
+          return { dir: joinPath(workspace.root, sketch.dir), name: sketch.name, fqbn: board };
+        },
+        async compileForDebug(tabId, target) {
+          const sketch = (get().tabs[tabId] ?? EMPTY).sketches.find((s) => s.name === target.name);
+          if (!sketch) return false;
+          if (get().tabs[tabId]?.running) {
+            notify.info(t('boards.busy'));
+            return false;
+          }
+          reportBuild(tabId, { diagnostics: [], result: null });
+          let compiled: ArduinoRunResult | null = null;
+          let ended = false;
+          await run(
+            tabId,
+            'compile',
+            () =>
+              backend.boards.compile(
+                tabId,
+                target.dir,
+                {
+                  fqbn: target.fqbn,
+                  warnings: useSettings.getState().arduinoWarnings,
+                  optimizeForDebug: true,
+                },
+                t('boards.compilingForDebug', { sketch: sketch.name, board: target.fqbn }),
+              ),
+            sketch,
+            (exit, result) => {
+              ended = !!exit && !exit.killed;
+              compiled = result;
+              verified(tabId, sketch)(exit, result);
+            },
+          );
+          await waitRun(tabId);
+          return ended && !!(compiled as ArduinoRunResult | null)?.success;
+        },
+        async debugInTerminal(tabId, sketchDir, fqbn) {
+          const target = await get().sketchTarget(tabId, sketchDir, fqbn);
+          if (!target || !(await get().compileForDebug(tabId, target))) return;
+          try {
+            const spec = await backend.boards.debugCommand(target.dir, target.fqbn);
+            await runInTerminal(tabId, spec.cwd, (shell) =>
+              commandLine(shell?.kind ?? 'other', spec.program, spec.args),
+            );
+          } catch (error) {
+            notify.error(t('boards.debugTerminalFailed'), error);
+          }
         },
         stop(tabId) {
           if (get().tabs[tabId]?.running) useOutput.getState().stop(tabId, BOARDS_CHANNEL);
