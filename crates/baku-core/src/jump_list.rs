@@ -1,7 +1,8 @@
-//! Windows Jump List of Baku (right-click on its taskbar button, or its Start menu entry): the
-//! recent workspaces, each one a link that starts `baku.exe "<path>"`. The shell side (COM,
-//! `ICustomDestinationList`) lives in `src-tauri/src/jump_list.rs`; this module holds what can
-//! be tested on every platform: the command line argument of an entry and the choice of the
+//! Recent workspaces outside Baku's window: the Windows Jump List (right-click on the taskbar
+//! button or the Start menu entry; each entry a link that starts `baku.exe "<path>"`) and the
+//! macOS Dock menu (AppKit's recent documents). The system side (COM `ICustomDestinationList`,
+//! `NSDocumentController`) lives in `src-tauri/src/jump_list.rs`; this module holds what can be
+//! tested on every platform: the command line argument of a Windows entry and the choice of the
 //! entries shown.
 
 use serde::Deserialize;
@@ -137,5 +138,24 @@ mod tests {
         let config = include_str!("../../../src-tauri/tauri.conf.json");
         let config: serde_json::Value = serde_json::from_str(config).unwrap();
         assert_eq!(config["identifier"], APP_USER_MODEL_ID);
+    }
+
+    #[test]
+    fn folders_are_documents_on_macos_without_becoming_their_default_opener() {
+        // AppKit keeps only recent documents of a declared type: folders must be declared, but
+        // with the `Alternate` rank, so that Finder stays what opens them.
+        let config = include_str!("../../../src-tauri/tauri.conf.json");
+        let config: serde_json::Value = serde_json::from_str(config).unwrap();
+        let associations = config["bundle"]["fileAssociations"].as_array().unwrap();
+        let folder = associations
+            .iter()
+            .find(|a| {
+                a["contentTypes"]
+                    .as_array()
+                    .is_some_and(|t| t.iter().any(|t| t == "public.folder"))
+            })
+            .expect("a public.folder association");
+        assert_eq!(folder["rank"], "Alternate");
+        assert_eq!(folder["ext"].as_array().map(Vec::len), Some(0));
     }
 }

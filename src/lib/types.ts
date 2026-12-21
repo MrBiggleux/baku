@@ -87,7 +87,7 @@ export interface LaunchPath {
   isDir: boolean;
 }
 
-/** A workspace of the Windows Jump List (`baku_core::jump_list::JumpListEntry`). */
+/** A recent workspace of the Jump List or the Dock menu (`baku_core::jump_list::JumpListEntry`). */
 export interface JumpListEntry {
   path: string;
   name: string;
