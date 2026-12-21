@@ -3,6 +3,7 @@
 // "build" channel of the Output panel (store/output.ts); the diagnostics come from the same
 // lines, decoded by the kit's `dotnet-build` profile.
 import { create } from 'zustand';
+import { rememberedConfiguration, useSolutionConfiguration } from './solutionConfiguration';
 import { isEngineError, t } from '../i18n';
 import { backend } from '../lib/backend';
 import { toDiagnostic, type Diagnostic } from '../lib/diagnostics';
@@ -44,11 +45,16 @@ const EMPTY: TabBuild = { configuration: null, running: null, diagnostics: [], r
 /** Output channel of the builds (one per tab). */
 export const BUILD_CHANNEL = 'build';
 
-/** Configuration used by a tab: the chosen one, else the first of the solution, else Debug. */
+/**
+ * Configuration used by a tab: the chosen one, else the one last chosen for its workspace
+ * (remembered across sessions), else the first of the solution, else Debug.
+ */
 export function configurationOf(build: TabBuild | undefined, workspace: Workspace | null) {
   const list = workspace?.solution.configurations ?? [];
   const chosen = build?.configuration;
-  return chosen && (list.includes(chosen) || !list.length) ? chosen : (list[0] ?? 'Debug|Any CPU');
+  return chosen && (list.includes(chosen) || !list.length)
+    ? chosen
+    : (rememberedConfiguration(workspace) ?? 'Debug|Any CPU');
 }
 
 /** A workspace that `dotnet build` can build (a solution or a project). */
@@ -208,6 +214,8 @@ export const useBuild = create<BuildState>()((set, get) => {
     tabs: {},
     setConfiguration: (tabId, configuration) => {
       update(tabId, () => ({ configuration }));
+      const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
+      if (workspace) useSolutionConfiguration.getState().remember(workspace.path, configuration);
       // The projects' outputs (`bin/<configuration>`) follow: evaluated again with it.
       useDotnet.getState().setConfiguration(tabId, configuration);
     },
