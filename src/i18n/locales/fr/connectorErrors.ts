@@ -18,6 +18,7 @@ export const connectorErrors: typeof reference = {
   pageNotFound: 'Page introuvable ou invisible pour ce compte : {subject}.',
   accountRequired: 'Cette opération demande un compte ({subject}).',
   unexpectedResponse: 'Réponse inattendue du serveur {subject}.',
+  tooLarge: '{subject} est trop volumineux, limite en octets',
   keyringUnavailable:
     'Le trousseau du système est indisponible : le jeton n’a pas pu être lu ni enregistré.',
   pullRequestNotFound: 'Pull request introuvable : {subject}.',
