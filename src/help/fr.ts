@@ -60,7 +60,7 @@ export const fr: HelpContent = {
       summary:
         'Ouvrir un dossier, une solution ou un projet, et se repérer dans la page d’accueil.',
       keywords:
-        'ouvrir dossier solution sln slnx csproj projet accueil récents démarrage démonstration démo barre d’état liste de raccourcis barre des tâches jump list',
+        'ouvrir dossier solution sln slnx csproj projet accueil récents démarrage démonstration démo barre d’état liste de raccourcis barre des tâches jump list dock macos',
       blocks: [
         {
           type: 'p',
@@ -83,6 +83,7 @@ export const fr: HelpContent = {
             'Elle s’affiche dans un onglet vide : au premier démarrage, ou après {key:newWorkspaceTab}.',
             '**Récents** : les derniers espaces de travail ouverts, avec leur chemin et la date d’ouverture. Un clic les rouvre ; la croix les retire de la liste (sans rien supprimer sur le disque).',
             'Sous Windows, les mêmes espaces de travail figurent dans la **liste de raccourcis** (clic droit sur le bouton de Baku dans la barre des tâches ou sur son entrée du menu Démarrer), sous **Espaces de travail récents** : un clic l’ouvre dans Baku, dans un nouvel onglet s’il est déjà lancé. **Supprimer de cette liste** le retire aussi de la page d’accueil.',
+            'Sous macOS, ils figurent dans le menu de Baku dans le **Dock** (clic droit sur son icône, ou clic long) : un clic l’ouvre dans Baku. Leur nombre suit celui des éléments récents réglé dans macOS (Réglages Système › Bureau et Dock), 10 par défaut.',
             'La version installée est indiquée sous le nom de Baku ; ses nouveautés sont dans les [notes de version](#releases).',
           ],
         },

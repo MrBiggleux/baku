@@ -1,8 +1,15 @@
-//! Windows Jump List (`ICustomDestinationList`): a "Recent workspaces" category on Baku's
-//! taskbar button and Start menu entry. Each entry is a shell link to `baku.exe "<path>"`; a
-//! click while Baku runs goes to the running window through the single instance plugin
-//! (`lib.rs`), like `baku Shop.sln` from a terminal. Choice of the entries and argument quoting:
-//! `baku_core::jump_list` (tested). No-op on other systems.
+//! Recent workspaces outside Baku's window.
+//!
+//! - **Windows** Jump List (`ICustomDestinationList`): a "Recent workspaces" category on Baku's
+//!   taskbar button and Start menu entry. Each entry is a shell link to `baku.exe "<path>"`; a
+//!   click while Baku runs goes to the running window through the single instance plugin
+//!   (`lib.rs`), like `baku Shop.sln` from a terminal.
+//! - **macOS** Dock menu: the recent documents of `NSDocumentController`, which the Dock lists
+//!   in Baku's menu. A click hands the path to Baku as `RunEvent::Opened` (`lib.rs`). Folders are
+//!   accepted because `tauri.conf.json` declares `public.folder` (rank `Alternate`: never the
+//!   default opener of folders).
+//!
+//! Choice of the entries and argument quoting: `baku_core::jump_list` (tested). No-op on Linux.
 
 use baku_core::jump_list::JumpListEntry;
 use baku_core::{Error, ErrorCode};
@@ -23,26 +30,82 @@ pub fn set_app_user_model_id() {
     }
 }
 
-/// Replaces the "recent workspaces" category of the Jump List (`category`: its title, in the UI
-/// language). Returns the paths the user removed from the list since the last update, for the
-/// UI to forget them too (Windows refuses a list that shows them again).
+/// Replaces the recent workspaces of the Jump List (Windows; `category`: its title, in the UI
+/// language) or of the Dock menu (macOS, which shows no title). Returns the paths the user
+/// removed from the list since the last update, for the UI to forget them too (Windows refuses
+/// a list that shows them again; the Dock menu has no such removal).
 #[tauri::command]
 pub async fn jump_list_set(
+    app: tauri::AppHandle,
     category: String,
     entries: Vec<JumpListEntry>,
 ) -> Result<Vec<String>, Error> {
-    tauri::async_runtime::spawn_blocking(move || update(&category, &entries))
+    tauri::async_runtime::spawn_blocking(move || update(&app, &category, &entries))
         .await
         .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?
 }
 
-#[cfg(not(windows))]
-fn update(_category: &str, _entries: &[JumpListEntry]) -> Result<Vec<String>, Error> {
+#[cfg(not(any(windows, target_os = "macos")))]
+fn update(
+    _app: &tauri::AppHandle,
+    _category: &str,
+    _entries: &[JumpListEntry],
+) -> Result<Vec<String>, Error> {
     Ok(Vec::new())
 }
 
+/// macOS: the recent documents are AppKit's, changed on the main thread; this blocking thread
+/// waits for it, so that two updates never overlap.
+#[cfg(target_os = "macos")]
+fn update(
+    app: &tauri::AppHandle,
+    _category: &str,
+    entries: &[JumpListEntry],
+) -> Result<Vec<String>, Error> {
+    let entries = entries.to_vec();
+    let (done, wait) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        dock::rebuild(&entries);
+        let _ = done.send(());
+    })
+    .map_err(|e| Error::new(ErrorCode::Internal).detail(e))?;
+    // An error only means the closure was dropped (Baku quitting): nothing to wait for.
+    let _ = wait.recv();
+    Ok(Vec::new())
+}
+
+#[cfg(target_os = "macos")]
+mod dock {
+    use baku_core::jump_list::{entries_to_show, JumpListEntry};
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::NSDocumentController;
+    use objc2_foundation::{NSString, NSURL};
+
+    /// Replaces the recent documents with `entries` (most recent first), at most the number of
+    /// recent items set in the system settings (10 by default).
+    pub fn rebuild(entries: &[JumpListEntry]) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let controller = NSDocumentController::sharedDocumentController(mtm);
+        let shown = entries_to_show(entries, &[], controller.maximumRecentDocumentCount());
+        // SAFETY: `clearRecentDocuments:` takes any sender, nil included.
+        unsafe { controller.clearRecentDocuments(None) };
+        // The last one noted comes first: the oldest first.
+        for entry in shown.iter().rev() {
+            let path = NSString::from_str(&entry.path);
+            let url = NSURL::fileURLWithPath_isDirectory(&path, entry.is_folder);
+            controller.noteNewRecentDocumentURL(&url);
+        }
+    }
+}
+
 #[cfg(windows)]
-fn update(category: &str, entries: &[JumpListEntry]) -> Result<Vec<String>, Error> {
+fn update(
+    _app: &tauri::AppHandle,
+    category: &str,
+    entries: &[JumpListEntry],
+) -> Result<Vec<String>, Error> {
     // One list at a time: two updates must not interleave their BeginList / CommitList.
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());

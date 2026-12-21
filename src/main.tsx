@@ -36,6 +36,6 @@ void loadLanguage(useSettings.getState().language).finally(() => {
       <App />
     </StrictMode>,
   );
-  // Windows: the recent workspaces in the Jump List of the taskbar button (title translated).
+  // Windows and macOS: the recent workspaces in the Jump List or the Dock menu.
   void startJumpList();
 });

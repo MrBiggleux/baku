@@ -267,9 +267,10 @@ export interface Backend {
   /** New paths to open (a second launch, macOS "open with"): call `takeLaunchPaths`. */
   onOpenRequest(listener: () => void): () => void;
   /**
-   * Windows Jump List (`src-tauri/src/jump_list.rs`): replaces its `category` (title in the UI
-   * language) with `entries`, most recent first; no-op on other systems. Returns the paths the
-   * user removed from the list since the last update.
+   * Windows Jump List or macOS Dock menu (`src-tauri/src/jump_list.rs`): replaces the recent
+   * workspaces with `entries`, most recent first, under `category` (title in the UI language,
+   * Windows only); no-op on Linux. Returns the paths the user removed from the list since the
+   * last update (always none on macOS).
    */
   setJumpList(category: string, entries: JumpListEntry[]): Promise<string[]>;
 

@@ -2405,16 +2405,22 @@ Help topic `migrate`. Nothing is written in the other IDE's files; Baku keeps it
   event: a folder, solution or project opens as a workspace, another file opens its folder then
   the file (or the open workspace that holds it). `tauri.conf.json` associates `.sln` / `.slnx`
   (`bundle.fileAssociations`).
-- **Windows Jump List**: `store/jumpList.ts` sends the recent workspaces (`useWorkspace.recent`)
-  and the translated category title to `jump_list_set` (`src-tauri/src/jump_list.rs`,
-  `ICustomDestinationList` on the blocking pool, no-op elsewhere), debounced and skipped when
+- **Windows Jump List and macOS Dock menu**: `store/jumpList.ts` sends the recent workspaces
+  (`useWorkspace.recent`) and the translated category title to `jump_list_set`
+  (`src-tauri/src/jump_list.rs`, `ICustomDestinationList` on the blocking pool on Windows,
+  `NSDocumentController` on the main thread on macOS, no-op on Linux), debounced and skipped when
   unchanged. Each entry is a shell link to `baku.exe "<path>"` (quoting and the choice of entries
   in `baku_core::jump_list`, tested), so a click goes through the launch path above. The command
   returns the entries the user removed from the list, which the UI forgets (Windows refuses a
   list that adds them back). `run()` first gives the process the AppUserModelID
   `io.github.mrbiggleux.baku` (the `identifier`, written by the NSIS and MSI installers on the
   shortcuts; a test keeps them equal), so the window, the pinned button and the list are one
-  taskbar entry.
+  taskbar entry. On macOS the recent documents are cleared and noted again, the oldest first, at
+  most the system's "recent items" count; the Dock lists them in Baku's menu and a click arrives
+  as `RunEvent::Opened`. AppKit keeps only documents of a declared type, so `tauri.conf.json`
+  declares `public.folder` (no extension, rank `Alternate`: Baku appears in Finder's "Open With",
+  never as the default opener of folders; a test checks it). The Dock menu has no per-item
+  removal: the command returns none there.
 
 ## Local history
 

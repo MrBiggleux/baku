@@ -1,8 +1,9 @@
-// Windows Jump List (right-click on Baku's taskbar button or Start menu entry): the recent
-// workspaces of the start page, kept in step with `useWorkspace.recent` and the UI language.
-// The engine builds the list (src-tauri/src/jump_list.rs); an entry starts Baku with its path,
-// which the running window opens (single instance). An entry the user removes from the Jump
-// List leaves Baku's recents too: Windows refuses a list that shows it again.
+// Recent workspaces outside the window: the Windows Jump List (right-click on Baku's taskbar
+// button or Start menu entry) and the macOS Dock menu. Kept in step with `useWorkspace.recent`
+// and the UI language (title of the Windows category). The engine builds the list
+// (src-tauri/src/jump_list.rs); an entry hands its path to Baku, which the running window opens.
+// An entry the user removes from the Jump List leaves Baku's recents too: Windows refuses a list
+// that shows it again.
 import { loadLanguage, t } from '../i18n';
 import { backend, inDemo } from '../lib/backend';
 import type { JumpListEntry } from '../lib/types';
@@ -41,9 +42,12 @@ function schedule() {
   timer = setTimeout(() => void updateJumpList(), 500);
 }
 
-/** Starts following the recents (Windows only; the browser demo has no taskbar). */
+/** Systems with such a list (the browser demo has no taskbar nor Dock, Linux no common one). */
+const PLATFORMS: readonly string[] = ['windows', 'macos'];
+
+/** Starts following the recents. */
 export async function startJumpList(): Promise<void> {
-  if (inDemo || (await backend.appInfo()).platform !== 'windows') return;
+  if (inDemo || !PLATFORMS.includes((await backend.appInfo()).platform)) return;
   schedule();
   // React tip: `subscribe` outside React follows a store without any component or useEffect;
   // comparing with `previous` keeps only the changes that matter here.
