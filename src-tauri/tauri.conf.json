@@ -42,6 +42,13 @@
         "name": "Solution",
         "description": "Visual Studio solution",
         "role": "Editor"
+      },
+      {
+        "ext": [],
+        "contentTypes": ["public.folder"],
+        "name": "Folder",
+        "role": "Editor",
+        "rank": "Alternate"
       }
     ],
     "windows": {
