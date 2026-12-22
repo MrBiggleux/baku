@@ -178,8 +178,18 @@ mod tests {
     #[test]
     fn reads_this_process() {
         let me = std::process::id();
-        // A pid in range that no process has.
-        let found = details(&[me, 4_000_000]);
+        // The pid of a process that has just ended: `ps` of macOS refuses the whole list for a pid
+        // out of its range (99 999), which a made-up one would be.
+        let gone = {
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+                .arg("--list")
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            child.wait().unwrap();
+            child.id()
+        };
+        let found = details(&[me, gone]);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].pid, me);
         assert!(found[0].memory.unwrap_or(0) > 0);

@@ -307,6 +307,10 @@ pub(crate) mod testing {
     pub fn repository() -> (tempfile::TempDir, Repository) {
         let dir = tempfile::tempdir().unwrap();
         let repo = Repository::init(dir.path()).unwrap();
+        // The line endings of the tests, whatever Git's settings on the machine (`autocrlf` is
+        // usual on Windows).
+        let mut config = repo.config().unwrap();
+        config.set_bool("core.autocrlf", false).unwrap();
         write(dir.path(), "src/a.txt", "one\ntwo\nthree\n");
         write(dir.path(), "README.md", "# Demo\n");
         commit_all(&repo, "Initial commit");
