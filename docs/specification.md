@@ -30,8 +30,8 @@ every morning instead of Rider.*
   dock panels, signed auto-updates, AI integration pattern (Gitsune is the model).
 - **Free and license-clean**: every bundled component must allow free
   redistribution and use outside Microsoft/JetBrains products (see §9). Baku itself is
-  GPL-3.0-or-later; the code it writes in the user's projects is theirs
-  ([ADR 0022](adr/0022-licence-gpl.md)).
+  under the MIT licence; the code it writes in the user's projects is theirs
+  ([ADR 0024](adr/0024-licence-mit.md)).
 
 ## 2. Architecture overview
 

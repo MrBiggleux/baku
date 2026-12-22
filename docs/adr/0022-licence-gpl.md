@@ -1,6 +1,6 @@
 # 0022. GPL-3.0-or-later, with an exception for what Baku writes
 
-- Status: **accepted** (2026-12-22, requested by the author)
+- Status: **superseded** by [ADR 0024](0024-licence-mit.md) (accepted 2026-12-22, never published in a version)
 - Specification: §9; replaces the MIT licence of the first versions
 - Related: plugins ([ADR 0010](0010-plugins.md)), WF3 conversion ([ADR 0020](0020-wf3-migration.md)),
   [licenses.md](../licenses.md)

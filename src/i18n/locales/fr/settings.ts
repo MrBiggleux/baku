@@ -27,7 +27,7 @@ export const settings: Messages['settings'] = {
   shellIntegrationFailed: 'Impossible de modifier le menu contextuel du système.',
   display: 'Affichage',
   aboutLicence:
-    'Logiciel libre sous licence GNU GPL v3 ou ultérieure, membre de la suite Bestiaire. Le code que Baku écrit dans vos projets est à vous.',
+    'Logiciel libre sous licence MIT, membre de la suite Bestiaire. Le code que Baku écrit dans vos projets est à vous.',
   aboutIcons: 'Icônes de fichiers : Material Icon Theme (licence MIT).',
   licenses: {
     open: 'Licences et composants…',

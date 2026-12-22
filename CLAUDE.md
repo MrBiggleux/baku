@@ -51,10 +51,10 @@ suite; Gitsune is the reference for common conventions. Specification:
 - **Secrets**: tokens only in the OS keychain (`keyring`), never in a file, never sent to the UI.
 - **Licences**: every bundled or downloaded component is listed in
   [docs/licenses.md](docs/licenses.md) before use; nothing restricted to Microsoft or
-  JetBrains products (vsdbg, C# Dev Kit excluded). Baku is GPL-3.0-or-later (ADR 0022): what is
-  linked or bundled must be compatible with it (no EPL, no GPL-2.0-only). The code Baku writes in
-  the user's projects is covered by `EXCEPTIONS.md`: a new kind of generated code must fit it.
-  `packages/plugin-api` and `examples/` stay MIT.
+  JetBrains products (vsdbg, C# Dev Kit excluded). Baku is MIT (ADR 0024): nothing under
+  GPL, AGPL or EPL is linked, bundled or copied, only started as a separate process. The code
+  Baku writes in the user's projects is covered by `EXCEPTIONS.md` (no notice, no attribution): a
+  new kind of generated code must fit it.
 - **Help**: a new visible feature updates its F1 help topic in the three languages.
 - **Screenshots**: every finished visible feature gets a screenshot (`docs/screenshots/`, demo mode).
 
