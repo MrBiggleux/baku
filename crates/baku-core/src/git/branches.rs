@@ -43,7 +43,7 @@ fn list(repo: &Repository) -> Result<Vec<BranchInfo>, Error> {
     let mut out = Vec::new();
     for item in repo.branches(None).map_err(git_error)? {
         let Ok((branch, kind)) = item else { continue };
-        let Ok(Some(name)) = branch.name() else {
+        let Ok(name) = branch.name() else {
             continue;
         };
         if kind == BranchType::Remote && name.ends_with("/HEAD") {
@@ -57,7 +57,7 @@ fn list(repo: &Repository) -> Result<Vec<BranchInfo>, Error> {
             upstream: branch
                 .upstream()
                 .ok()
-                .and_then(|u| u.name().ok().flatten().map(str::to_owned)),
+                .and_then(|u| u.name().ok().map(str::to_owned)),
             time: commit.as_ref().map_or(0, |c| c.time().seconds()),
             summary: commit
                 .as_ref()

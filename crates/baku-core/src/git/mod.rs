@@ -235,7 +235,7 @@ pub fn info(root: &Path) -> Result<Option<GitInfo>, Error> {
     if let (Some(head), Some(name)) = (&head, &out.branch) {
         if let Ok(branch) = r.find_branch(name, git2::BranchType::Local) {
             if let Ok(upstream) = branch.upstream() {
-                out.upstream = upstream.name().ok().flatten().map(str::to_owned);
+                out.upstream = upstream.name().ok().map(str::to_owned);
                 if let (Some(local), Some(remote)) = (head.target(), upstream.get().target()) {
                     if let Ok((ahead, behind)) = r.graph_ahead_behind(local, remote) {
                         out.ahead = ahead;

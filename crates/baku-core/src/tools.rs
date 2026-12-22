@@ -481,8 +481,9 @@ impl ToolStore {
                 Some(zip) => {
                     // Anywhere in the zip: the file name is what matters.
                     let Some(index) = (0..zip.len()).find(|&i| {
-                        zip.name_for_index(i)
-                            .is_some_and(|n| n.rsplit('/').next() == Some(name.as_str()))
+                        zip.name_for_index(i).is_some_and(|n| {
+                            n.is_ok_and(|n| n.rsplit('/').next() == Some(name.as_str()))
+                        })
                     }) else {
                         continue;
                     };
@@ -560,8 +561,9 @@ impl Dependencies<'_> {
             Dependencies::Zip(zip) => {
                 let index = (0..zip.len())
                     .find(|&i| {
-                        zip.name_for_index(i)
-                            .is_some_and(|n| n.rsplit('/').next() == Some(name.as_str()))
+                        zip.name_for_index(i).is_some_and(|n| {
+                            n.is_ok_and(|n| n.rsplit('/').next() == Some(name.as_str()))
+                        })
                     })
                     .ok_or_else(missing)?;
                 let entry = zip
@@ -704,7 +706,7 @@ pub(crate) fn unpack(
                     return Err(cancelled());
                 }
                 let mut entry = zip.by_index(i).map_err(|e| invalid(&e))?;
-                let name = entry.name().to_owned();
+                let name = entry.name().map_err(|e| invalid(&e))?.into_owned();
                 if kind == ArchiveKind::Nupkg && is_package_metadata(&name) {
                     continue;
                 }

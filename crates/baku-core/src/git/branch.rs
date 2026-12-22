@@ -93,7 +93,9 @@ fn changes(repo: &Repo) -> Result<BranchChanges, Error> {
         .recurse_untracked_dirs(true)
         .show_untracked_content(true);
     if !repo.prefix.is_empty() {
-        options.pathspec(format!("{}/", repo.prefix));
+        options
+            .pathspec(format!("{}/", repo.prefix))
+            .map_err(git_error)?;
     }
     let diff = r
         .diff_tree_to_workdir_with_index(tree.as_ref(), Some(&mut options))
