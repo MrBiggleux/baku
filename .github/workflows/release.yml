@@ -1,29 +1,190 @@
-# Releases (as Inkoi ADR 0011, local publication of the suite):
+# Releases:
 # 1. release-please reads the commits of `main` (Conventional Commits, titles of the squashed
 #    PRs) and keeps a PR "chore(main): release x.y.z" up to date (CHANGELOG, versions of
 #    package.json and Cargo);
 # 2. merging that PR creates the tag and the GitHub release;
-# 3. installers (Windows, Linux, macOS Apple Silicon only) are built and signed on the
-#    author's machine with `npm run publication -- --release`, which uploads them and notifies
-#    the Bestiaire website. Nothing is compiled on Actions.
+# 3. the installers (Windows, Linux, macOS Apple Silicon only) are compiled here, one machine per
+#    system, then signed for the updates and attached to the release, all together or none;
+# 4. the Bestiaire website is told and publishes them.
+#
+# Actions › Release › Run workflow: without a tag, a trial (installers kept as artifacts, nothing
+# published); with the tag of an existing release, its installers are rebuilt and replaced.
+#
+# Variables and secrets: environment `release`, limited to `main` (docs/SIGNATURE.md). The key of
+# the updates is only given to the last job, which compiles nothing: neither the npm packages nor
+# the build scripts of the crates run next to it.
 # The CHANGELOG.md is also read by the application: release notes of the F1 help.
 name: Release
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release to rebuild (v0.2.0); empty: trial, nothing is published'
+        type: string
+        default: ''
 
 permissions: {}
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
       issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # `always()`: release-please is skipped by a manual run.
+  build:
+    name: Installers (${{ matrix.name }})
+    needs: release-please
+    if: >-
+      always() && (needs.release-please.outputs.created == 'true' ||
+      github.event_name == 'workflow_dispatch')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest, bundles: 'nsis,msi', target: '' }
+          - { name: Linux, os: ubuntu-22.04, bundles: 'deb,rpm,appimage', target: '' }
+          - {
+              name: macOS,
+              os: macos-latest,
+              bundles: 'app,dmg',
+              target: '--target aarch64-apple-darwin',
+            }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    environment: release
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.release-please.outputs.tag || inputs.tag }}
+      TARGET: ${{ matrix.target }}
+      BUNDLES: ${{ matrix.bundles }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag || inputs.tag }}
+          submodules: true
+          persist-credentials: false
+      # The oldest Ubuntu available: the installers run on the distributions that follow it.
+      - name: System libraries of Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev libudev-dev patchelf xdg-utils
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin' || '' }}
+      - run: npm ci
+
+      # No secret in this step, which runs the code of the dependencies. The public key is not one;
+      # without it a release fails (src-tauri/build.rs), a trial goes on.
+      - name: Compile
+        env:
+          BAKU_UPDATE_PUBKEY: ${{ vars.BAKU_UPDATE_PUBKEY }}
+          BAKU_WITHOUT_UPDATES: ${{ github.event_name == 'workflow_dispatch' && inputs.tag == '' && '1' || '' }}
+        run: npx tauri build --ci --no-bundle $TARGET
+
+      - name: Installers
+        env:
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_API_ISSUER: ${{ runner.os == 'macOS' && secrets.APPLE_API_ISSUER || '' }}
+          APPLE_API_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY || '' }}
+          APPLE_API_PRIVATE_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_PRIVATE_KEY || '' }}
+        run: bash scripts/release-bundle.sh
+
+      - name: Files of the release
+        run: node scripts/release-assets.mjs collect release-assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.name }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Sign and publish
+    needs: [release-please, build]
+    if: >-
+      always() && needs.build.result == 'success' &&
+      (needs.release-please.outputs.created == 'true' || inputs.tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      actions: read # artifacts of the previous job
+      contents: write # files of the release
+      id-token: write # provenance attestation
+      attestations: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag || inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      # `--ignore-scripts`: only the signer of the Tauri CLI is needed.
+      - run: npm ci --ignore-scripts
+      - name: Installers of the three systems
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --pattern 'installers-*' --dir downloads
+          mkdir release-assets
+          find downloads -type f -exec mv -n {} release-assets/ \;
+      - name: Update signatures
+        env:
+          BAKU_UPDATE_PUBKEY: ${{ vars.BAKU_UPDATE_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/release-assets.mjs sign release-assets
+      # Origin of the installers, checked with `gh attestation verify <file> -R MrBiggleux/baku`.
+      # GitHub does not offer it to the private repositories of a personal account.
+      - name: Provenance attestation
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release-assets/*
+      - name: Files of the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" release-assets/* --clobber -R "$GITHUB_REPOSITORY"
+      - name: Bestiaire website
+        env:
+          GH_TOKEN: ${{ secrets.BESTIAIRE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::BESTIAIRE_TOKEN is not set: run the Publication workflow of the website by hand."
+            exit 0
+          fi
+          # The release is complete: a refusal here must not mark it as failed.
+          gh api repos/MrBiggleux/bestiaire/dispatches -f event_type=release-publiee ||
+            echo "::warning::The website refused (BESTIAIRE_TOKEN: Contents read and write on bestiaire): run its Publication workflow by hand."

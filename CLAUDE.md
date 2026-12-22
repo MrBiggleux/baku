@@ -83,7 +83,10 @@ WebKitGTK development packages.
 - **Public repository**, maintained by its author alone (CONTRIBUTING.md): nothing private in a
   file, a commit message, an issue or an Actions log (secret, internal host name, personal path,
   name of a real solution); fixtures and screenshots use fictitious names (Contoso, Acme).
-- No CI on commits or PRs, only the release
-  workflow (`release.yml`: release-please on `main`). Verify everything locally (the checks
-  above) before a push, group commits in one push, never push an empty commit.
+- **CI** (`ci.yml`): every PR that is not a draft runs the checks above on Linux, the core's tests
+  on Windows and macOS, and the .NET tests; nothing on `main`. Still verify locally before a push,
+  group commits in one push, never push an empty commit.
+- **Releases** (`release.yml`): release-please on `main`; merging its PR compiles, signs and
+  publishes the installers (`docs/SIGNATURE.md`). Secrets live in the `release` environment, never
+  in a step that runs the code of the dependencies. Actions are pinned by SHA.
 - Installers: Windows, Linux and macOS Apple Silicon only; never macOS Intel nor universal.

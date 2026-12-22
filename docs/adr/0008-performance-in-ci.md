@@ -27,3 +27,9 @@ long task while typing.
 The CI runs of commits and PRs are removed (counted Actions minutes): the benchmarks run on the
 author's machine (`node scripts/bench.mjs`, `node scripts/bench-compare.mjs`) before a release,
 and only the release workflow stays on Actions.
+
+## Amendment (2026-12-22)
+
+The repository goes public, where standard runners are free: pull requests are checked again
+(`ci.yml`) and the installers are built by `release.yml`. The benchmarks stay on the author's
+machine: shared runners are too irregular for a 20 % threshold.

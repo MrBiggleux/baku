@@ -52,7 +52,7 @@ never failing: the CI runs headless Chromium on Linux, the targets are checked b
 Windows (WebView2) before each release.
 
 **Runs**: locally (`npm run build && node scripts/bench.mjs`, then `node
-scripts/bench-compare.mjs` against `docs/bench-baseline.json`); there is no CI run (only the release workflow is kept).
+scripts/bench-compare.mjs` against `docs/bench-baseline.json`); they do not run in CI (ADR 0008).
 After a change of machine, update the baseline (`node scripts/bench-compare.mjs
 bench-results.json --update`, then commit `docs/bench-baseline.json`).
 

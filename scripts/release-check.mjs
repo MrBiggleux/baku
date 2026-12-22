@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Checks, before `npm run publication`, that this machine can build and sign a release: tools,
-// state of the repository, update key pair, and on macOS the certificate and the notarisation
-// credentials (docs/SIGNATURE.md). Shows no value: only names of variables and what is wrong.
+// Checks, before `npm run publication` (a release built here rather than by release.yml), that this
+// machine can build and sign it: tools, state of the repository, update key pair, and on macOS the
+// certificate and the notarisation credentials (docs/SIGNATURE.md). Shows no value: only names of
+// variables and what is wrong.
 //
 //   npm run release:check                  (asks Apple whether the credentials are accepted)
 //   npm run release:check -- --offline     (without asking Apple)
