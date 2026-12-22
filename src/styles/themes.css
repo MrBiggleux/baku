@@ -6,7 +6,8 @@
  * file icons, native controls). Set on <html> by hooks/useTheme.ts, and on the previews of the
  * settings, hence attribute selectors rather than `:root`. The list of the themes (name,
  * family) is in lib/themes.ts; lib/themes.test.ts checks that every palette defines every
- * variable below and the contrasts of the high contrast and Baku palettes.
+ * variable below, the contrasts of the high contrast and Baku palettes, and the text on the
+ * accent and on an error in all of them.
  *
  * Variables of a palette:
  *   --bg, --bg-elev, --bg-elev-2, --bg-hover  background, panels, fields and cards, hover
@@ -14,7 +15,8 @@
  *   --text, --text-muted, --text-faint        main, secondary and discreet text
  *   --highlight, --highlight-text             search result
  *   --accent                                  default accent (a setting replaces it)
- *   --on-accent, --on-error                   text on the accent, on an error
+ *   --on-accent, --on-error                   text on the accent, on an error (optional: the
+ *     value of the family otherwise)
  *   --error, --warn, --info, --ok             states
  *   --syn-*                                   syntax colours (TextMate scopes, editor and diffs):
  *     keyword, control (flow keywords), string, number, comment, type, interface, struct,
@@ -72,8 +74,9 @@
   --ft-pink: #ef82b4;
   --ft-purple: #b18cf0;
   --ft-grey: #8a92a6;
-  --on-accent: #fff;
-  --on-error: #fff;
+  /* The accents and errors of the dark palettes are light: dark text on them. */
+  --on-accent: #14111f;
+  --on-error: #14111f;
   color-scheme: dark;
 }
 
@@ -130,11 +133,11 @@
   --text-faint: #79738f;
   --highlight: #f5d76e;
   --highlight-text: #1a1a1a;
-  /* Accent: lavender, between the two of the icon (public/baku.svg); dark text on it. */
+  /* Accent: lavender, between the two of the icon (public/baku.svg). No --on-accent nor
+   * --on-error here: this block is also `:root`, after the families, and would impose them on
+   * every palette without its own (light ones included). */
   --accent: #9b7bea;
-  --on-accent: #14111f;
   --error: #f0707e;
-  --on-error: #14111f;
   --warn: #f0b450;
   --info: #6aa8ff;
   --ok: #4cc38a;
@@ -721,7 +724,8 @@
   --text-faint: #8c909c;
   --highlight: #f2e6a7;
   --highlight-text: #1e1f22;
-  --accent: #3574f0;
+  /* IntelliJ's #3574f0, slightly darker: white text on it at 4.5:1 (4.28:1 otherwise). */
+  --accent: #336fe6;
   --error: #d82d3e;
   --warn: #9e6603;
   --info: #2569ef;
@@ -868,6 +872,8 @@
   --highlight: #f0d77a;
   --highlight-text: #073642;
   --accent: #268bd2;
+  /* Solarized's blue is too light for white text (3.68:1). */
+  --on-accent: #14111f;
   --error: #d22623;
   --warn: #ac5400;
   --info: #1f71ab;

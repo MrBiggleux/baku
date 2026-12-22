@@ -1,6 +1,7 @@
 // From Gitsune ae9906a `src/lib/themes.test.ts`; differences: English, every palette must define
 // every variable (syntax and editor colours included), contrasts of the editor in the high
-// contrast palettes, contrasts of the Baku and "Seasons" palettes.
+// contrast palettes, contrasts of the Baku and "Seasons" palettes, values resolved by the cascade
+// of themes.css (`computed`).
 import { describe, expect, it } from 'vitest';
 import { OCCASIONS } from '@bestiaire/seasons';
 import css from '../styles/themes.css?raw';
@@ -24,10 +25,62 @@ function block(id: string): Record<string, string> {
   );
 }
 
-/** Variables of a palette; a "Seasons" variant completes the base of its family. */
+/** Variables a palette defines itself; a "Seasons" variant completes the base of its family. */
 function palette(id: string): Record<string, string> {
   const base = SEASONAL_VARIANTS.includes(id) ? id.split('-').slice(0, 2).join('-') : null;
   return base ? { ...block(base), ...block(id) } : block(id);
+}
+
+/** Rules of themes.css in source order: selectors and declarations. */
+const RULES = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+  (m) => ({
+    selectors: m[1].split(',').map((selector) => selector.trim()),
+    variables: [...m[2].matchAll(/--([\w-]+):\s*([^;]+);/g)].map((v) => [v[1], v[2].trim()]),
+  }),
+);
+
+/**
+ * Specificity of a selector of themes.css on `<html>` with these attributes, 0 when it does not
+ * match. `:root` and an attribute selector weigh the same: between two of them, the last rule
+ * wins. Anything else than those two is refused, rather than resolved wrongly.
+ */
+function specificity(selector: string, attributes: Record<string, string>): number {
+  if (/\s/.test(selector)) return 0; // Descendant (`… :disabled`): not `<html>`.
+  const parts = selector.match(/:root|\[[^\]]*\]/g) ?? [];
+  if (parts.join('') !== selector) throw new Error(`Unsupported selector: ${selector}`);
+  const matches = parts.every((part) => {
+    if (part === ':root') return true;
+    const [, name, operator, value] = /^\[([\w-]+)(?:(\^?=)'([^']*)')?\]$/.exec(part) ?? [];
+    if (!name) throw new Error(`Unsupported selector: ${selector}`);
+    const actual = attributes[name];
+    if (actual === undefined || !operator) return actual !== undefined;
+    return operator === '=' ? actual === value : actual.startsWith(value);
+  });
+  return matches ? parts.length : 0;
+}
+
+/**
+ * Colours the browser computes on `<html>` for a theme (hooks/useTheme.ts sets `data-kind` and
+ * `data-palette`): its own variables, and those it takes from its family or from `:root`.
+ */
+function computed(id: string): Record<string, string> {
+  const kind = THEMES.find((theme) => theme.id === id)?.kind ?? id.split('-')[1];
+  const attributes = { 'data-kind': kind, 'data-palette': id };
+  const winners: Record<string, { value: string; weight: number }> = {};
+  for (const { selectors, variables } of RULES) {
+    const weight = Math.max(...selectors.map((selector) => specificity(selector, attributes)));
+    if (!weight) continue;
+    for (const [name, value] of variables)
+      if (weight >= (winners[name]?.weight ?? 0)) winners[name] = { value, weight };
+  }
+  return Object.fromEntries(
+    Object.entries(winners)
+      .filter(([, { value }]) => /^#([0-9a-f]{3}){1,2}$/i.test(value))
+      .map(([name, { value }]) => [
+        name,
+        value.length === 4 ? value.replace(/[0-9a-f]/gi, '$&$&') : value,
+      ]),
+  );
 }
 
 /** WCAG contrast ratio between two colours. */
@@ -147,7 +200,7 @@ describe('themes', () => {
   it.each(['baku-dark', 'baku-light', 'one-dark', 'darcula', 'vs-dark', 'vs-light'])(
     '%s: semantic colours distinct from plain text',
     (id) => {
-      const v = palette(id);
+      const v = computed(id);
       for (const name of ['variable', 'parameter', 'property', 'readonly'])
         expect(v[`syn-${name}`], `${id}: --syn-${name}`).not.toBe(v['text']);
       if (id.startsWith('baku-')) {
@@ -169,7 +222,7 @@ describe('themes', () => {
   });
 
   it.each(Object.values(HIGH_CONTRAST_THEMES))('%s: WCAG contrasts', (id) => {
-    const v = palette(id);
+    const v = computed(id);
     const surfaces = [
       'bg',
       'bg-elev',
@@ -209,7 +262,7 @@ describe('themes', () => {
   it.each([...THEMES.map((theme) => theme.id), ...SEASONAL_VARIANTS])(
     '%s: whitespace, guides and invisible characters',
     (id) => {
-      const v = palette(id);
+      const v = computed(id);
       const bg = v['editor-bg'];
       expect(contrast(v['editor-whitespace'], bg), 'whitespace').toBeGreaterThanOrEqual(1.5);
       expect(contrast(v['editor-whitespace'], bg), 'whitespace / text').toBeLessThan(
@@ -226,13 +279,21 @@ describe('themes', () => {
     },
   );
 
+  // `.btn.primary` and `.btn.danger`, badges…
+  it.each([...THEMES.map((theme) => theme.id), ...SEASONAL_VARIANTS])(
+    '%s: text on the accent and on an error (WCAG AA)',
+    (id) => {
+      const v = computed(id);
+      expect(contrast(v['accent'], v['on-accent']), 'on-accent').toBeGreaterThanOrEqual(4.5);
+      expect(contrast(v['error'], v['on-error']), 'on-error').toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it.each([...Object.values(DEFAULT_THEMES), ...SEASONAL_VARIANTS])(
     '%s: accent and editor contrasts (WCAG AA)',
     (id) => {
-      const v = palette(id);
-      // Text on the accent (buttons), the accent as text or focus ring on the surfaces.
-      const onAccent = v['on-accent'] ?? '#ffffff';
-      expect(contrast(v['accent'], onAccent), 'on-accent').toBeGreaterThanOrEqual(4.5);
+      const v = computed(id);
+      // The accent as text or focus ring on the surfaces.
       for (const bg of ['bg', 'bg-elev', 'bg-elev-2', 'editor-bg'])
         expect(contrast(v['accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(4.5);
       for (const bg of ['bg', 'bg-elev', 'bg-elev-2']) {
