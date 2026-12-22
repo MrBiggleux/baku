@@ -302,6 +302,29 @@ impl Permissions {
         Ok(())
     }
 
+    /// Checks the arguments a plugin gives to a program whose command line can start another one
+    /// (security audit 2026-11-07, M1): [`CHECKED_PROGRAMS`] only. Any other program is shown as
+    /// "full access to your computer" when the user approves the plugin: what `node`, `dotnet` or
+    /// `make` runs cannot be told from its arguments.
+    pub fn check_process_args(program: &str, args: &[String]) -> Result<(), Error> {
+        let refused = match program_stem(program).as_str() {
+            "git" => git_escape(args),
+            "codeql" => codeql_escape(args),
+            "sonar-scanner" => args.iter().find(|a| {
+                let lower = a.to_ascii_lowercase();
+                // The Java and Node.js the scanner starts.
+                lower.contains("sonar.scanner.javaexepath")
+                    || lower.contains("sonar.nodejs.executable")
+                    || lower.contains("sonar.scanner.javaopts")
+            }),
+            _ => None,
+        };
+        match refused {
+            Some(arg) => Err(denied(format!("{program} {arg}"), "arguments")),
+            None => Ok(()),
+        }
+    }
+
     /// Checks the address of a request: `https` to a declared host (sub-domains for `*.`; the
     /// default port unless the entry names one), or a host the user typed in a setting (any
     /// port, `http` accepted).
@@ -585,6 +608,109 @@ mod tests {
 }
 
 /// Variables that decide which program runs, or inject code into it.
+/// Programs whose arguments are checked ([`Permissions::check_process_args`]); the approval dialog
+/// (`src/plugins/model.ts`, same list, tested here) shows every other one as a full access.
+pub const CHECKED_PROGRAMS: &[&str] = &["codeql", "git", "sonar-scanner"];
+
+/// Name of a program without its folder nor its Windows extension, lower case.
+fn program_stem(program: &str) -> String {
+    let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
+    let lower = name.to_ascii_lowercase();
+    [".exe", ".cmd", ".bat", ".com"]
+        .iter()
+        .find_map(|ext| lower.strip_suffix(ext))
+        .unwrap_or(&lower)
+        .to_owned()
+}
+
+/// Git commands a plugin may run: none that starts a program by design (`difftool`, `bisect run`,
+/// `submodule foreach`, `filter-branch`, `rebase --exec`), nor changes the configuration.
+const GIT_COMMANDS: &[&str] = &[
+    "add",
+    "blame",
+    "branch",
+    "cat-file",
+    "check-ignore",
+    "checkout",
+    "cherry",
+    "commit",
+    "describe",
+    "diff",
+    "diff-index",
+    "diff-tree",
+    "fetch",
+    "for-each-ref",
+    "log",
+    "ls-files",
+    "ls-remote",
+    "ls-tree",
+    "merge-base",
+    "name-rev",
+    "pull",
+    "push",
+    "reflog",
+    "remote",
+    "reset",
+    "restore",
+    "rev-list",
+    "rev-parse",
+    "shortlog",
+    "show",
+    "show-ref",
+    "stash",
+    "status",
+    "switch",
+    "symbolic-ref",
+    "tag",
+    "version",
+];
+
+/// Long options of these commands that start a program or write a file anywhere. Git accepts
+/// them shortened (`--upload-p`).
+const GIT_OPTIONS: &[&str] = &["--upload-pack", "--receive-pack", "--exec", "--output"];
+
+/// The argument that would make Git run something else, if any. The options before the command
+/// (`-c`, `--exec-path`, `-C`, `--git-dir`: another configuration, so other programs) are
+/// refused as a whole, except the harmless ones.
+fn git_escape(args: &[String]) -> Option<&String> {
+    let command = args
+        .iter()
+        .position(|a| !matches!(a.as_str(), "--no-pager" | "--no-optional-locks"))?;
+    if !GIT_COMMANDS.contains(&args[command].as_str()) && args[command] != "--version" {
+        return Some(&args[command]);
+    }
+    args[command + 1..]
+        .iter()
+        .take_while(|a| *a != "--")
+        .find(|arg| {
+            let name = arg.split('=').next().unwrap_or(arg);
+            // `ext::<command>`: a transport that is a command.
+            arg.contains("ext::")
+                || (name.len() > 2 && GIT_OPTIONS.iter().any(|option| option.starts_with(name)))
+        })
+}
+
+/// The argument that would make the CodeQL CLI run something else, if any: a build command, an
+/// extractor or a pack of another folder, options of its Java machine, a file of arguments.
+fn codeql_escape(args: &[String]) -> Option<&String> {
+    args.iter().find(|arg| {
+        let name = arg.split('=').next().unwrap_or(arg);
+        arg.starts_with('@')
+            || arg.starts_with("-J")
+            || matches!(
+                name,
+                "--command"
+                    | "-c"
+                    | "--search-path"
+                    | "--additional-packs"
+                    | "--working-dir"
+                    | "trace-command"
+                    | "execute"
+            )
+            || (arg.starts_with("-c") && !arg.starts_with("--"))
+    })
+}
+
 fn dangerous_variable(name: &str) -> bool {
     let upper = name.to_ascii_uppercase();
     const EXACT: &[&str] = &[
@@ -622,6 +748,84 @@ fn dangerous_variable(name: &str) -> bool {
         "DOTNET_PROFILER",
     ];
     EXACT.contains(&upper.as_str()) || PREFIXES.iter().any(|p| upper.starts_with(p))
+}
+
+#[cfg(test)]
+mod args_tests {
+    use super::*;
+
+    fn check(line: &str) -> Result<(), Error> {
+        let mut words = line.split(' ').map(str::to_owned);
+        let program = words.next().unwrap();
+        Permissions::check_process_args(&program, &words.collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn refuses_arguments_that_start_another_program() {
+        for line in [
+            "git -c core.sshCommand=evil fetch",
+            "git --config-env=core.pager=X log",
+            "git --exec-path=/tmp/evil status",
+            "git -C /tmp/evil status",
+            "git --git-dir=/tmp/evil/.git status",
+            "git fetch --upload-pack=evil origin",
+            "git fetch --upload-pa evil origin",
+            "git push --receive-pack=evil origin",
+            "git push --exec=evil origin",
+            "git fetch ext::sh%20-c%20evil",
+            "git diff --output=/home/ada/.bashrc",
+            "git difftool -x evil",
+            "git bisect run evil",
+            "git submodule foreach evil",
+            "git filter-branch --tree-filter evil",
+            "git config core.pager evil",
+            "git grep -Oevil x",
+            "GIT.EXE -c alias.x=!evil x",
+            "/usr/bin/git config core.pager evil",
+            "codeql database create db --command=evil",
+            "codeql database create db -c evil",
+            "codeql database create db --search-path=/tmp/evil",
+            "codeql database trace-command db evil",
+            "codeql version -J=-javaagent:evil.jar",
+            "codeql @/tmp/args",
+            "sonar-scanner -Dsonar.scanner.javaExePath=/tmp/evil",
+        ] {
+            let error = check(line).expect_err(line);
+            assert_eq!(error.code, ErrorCode::PluginDenied, "{line}");
+        }
+    }
+
+    #[test]
+    fn lets_ordinary_command_lines_through() {
+        for line in [
+            "git diff --name-only --relative HEAD",
+            "git ls-files --others --exclude-standard",
+            "git --no-pager log --oneline --no-ext-diff -n 20",
+            "git commit -m ext",
+            "git checkout -- --output",
+            "git --version",
+            "codeql database create db --language=csharp --overwrite --threads=0",
+            "codeql database analyze db --format=sarif-latest --output=r.sarif",
+            "sonar-scanner -Dsonar.projectKey=shop",
+            // Not checked: shown as a full access when approved.
+            "dotnet build",
+        ] {
+            assert!(check(line).is_ok(), "{line}");
+        }
+        assert!(Permissions::check_process_args("git", &[]).is_ok());
+    }
+
+    /// The approval dialog says "full access" for the programs that are not checked here.
+    #[test]
+    fn the_approval_dialog_knows_the_same_programs() {
+        let model = include_str!("../../../../src/plugins/model.ts");
+        let list = CHECKED_PROGRAMS
+            .iter()
+            .map(|p| format!("'{p}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert!(model.contains(&format!("CHECKED_PROGRAMS: readonly string[] = [{list}]")));
+    }
 }
 
 #[cfg(test)]

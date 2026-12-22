@@ -385,6 +385,8 @@ async function handle(entry: Entry, method: string, params: unknown, signal: Abo
     }
     case 'window.copyText':
       await navigator.clipboard?.writeText(String(p.text ?? ''));
+      // Never silently: what is pasted next would not be what the user copied.
+      notify.flash(t('plugins.copied', { name }));
       return null;
     // Gitsune (API 1.3, issue #75): the hand-off of lib/git/handoff.ts, copy as the fallback.
     case 'git.gitsune':

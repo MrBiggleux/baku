@@ -35,7 +35,9 @@ Baku has **its own plugin API**, part of v1. VS Code compatibility is not planne
   run processes (with the programs named), network (with the hosts named), read or write the
   workspace, a secret in the OS keychain under the plugin's own namespace (never another
   plugin's, never Baku's), diagnostics and findings, editor decorations. Nothing is granted
-  implicitly; a plugin update that asks for more is approved again.
+  implicitly; a plugin update that asks for more is approved again. `processes` is **not a
+  sandbox**: a program runs with the user's rights. The core checks the arguments of a few known
+  programs; the others, and native sides, are approved as a full access to the computer.
 - **Lifecycle**: plugins are installed per user, enabled per user or per workspace, **disabled
   by default**, activated lazily on their activation events, never on the start-up path
   (ADR 0008), and a crashed or hung worker is stopped without affecting the app.

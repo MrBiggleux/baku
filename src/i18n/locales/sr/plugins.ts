@@ -39,6 +39,7 @@ export const plugins: Messages['plugins'] = {
   clearSecret: 'Obriši',
   failed: 'Dodatak {name} je zaustavljen',
   commandFailed: 'Komanda dodatka {name} nije uspela',
+  copied: '{name} je zamenio sadržaj klipborda',
   openUrl: '{name} želi da otvori adresu',
   open: 'Otvori',
   permissions: {
@@ -46,6 +47,8 @@ export const plugins: Messages['plugins'] = {
     none: 'Bez dozvola: dodatak ne pristupa ni datotekama, ni mreži, ni programima.',
     new: 'novo',
     processes: 'Pokreće program „{value}”',
+    processesFull:
+      'Pokreće program „{value}” sa bilo kojim argumentima: pun pristup vašem računaru, kao program koji sami pokrenete',
     network: 'Povezuje se sa {value}',
     networkSetting: 'Povezuje se sa serverom iz svog podešavanja „{value}”',
     workspace: {

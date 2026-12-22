@@ -374,8 +374,11 @@ a personal access token is.
   names the plugin it routes for (a worker cannot act as another plugin). What only the UI
   draws (findings, decorations) is checked by the host.
 - `processes` is a strong permission: a program started by a plugin runs with the user's
-  rights, and `dotnet` or `node` with any argument can run any code. Approve it only for
-  plugins you trust; prefer built-in or reviewed plugins.
+  rights. The arguments of `git`, `codeql` and `sonar-scanner` are checked (`plugin-denied` for
+  those that start another program: `git -c`, `codeql --command`…); any other program
+  (`dotnet`, `node`, `make`…) can run any code, and the approval says "full access to your
+  computer". Approve it only for plugins you trust; prefer built-in or reviewed plugins.
+- Nothing starts for a workspace in restricted mode ([ADR 0023](adr/0023-workspace-trust.md)).
 - Native sides and processes are stopped with their process tree when the plugin is disabled
   or uninstalled and when Baku exits; a worker that hangs is stopped by the heartbeat.
 - There is no catalogue or signature check yet (v1: folders and files only); a signed catalogue

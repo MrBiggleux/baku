@@ -88,8 +88,15 @@ function PreviewView({ tabId }: { tabId: string }) {
 
   // The props reach the page as they are typed (valid JSON only), and when it is ready.
   const send = () => {
-    if (parsed.value)
-      frame.current?.contentWindow?.postMessage({ type: MESSAGES.props, props: parsed.value }, '*');
+    if (!parsed.value) return;
+    // For the page of the preview only: the frame may have navigated elsewhere. The simulated
+    // one (demo) has the origin of Baku itself.
+    const target =
+      previewSimulated || !preview?.url ? location.origin : new URL(preview.url).origin;
+    frame.current?.contentWindow?.postMessage(
+      { type: MESSAGES.props, props: parsed.value },
+      target,
+    );
   };
   useEffect(() => {
     if (live) send();
