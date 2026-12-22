@@ -32,7 +32,7 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
-    "license": "GPL-3.0-or-later",
+    "license": "MIT",
     "resources": {
       "resources/dotnet/": "dotnet/",
       "resources/plugins/": "plugins/",

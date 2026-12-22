@@ -27,7 +27,7 @@ export const settings: Messages['settings'] = {
   shellIntegrationFailed: 'Kontekstni meni sistema nije mogao da se izmeni.',
   display: 'Prikaz',
   aboutLicence:
-    'Slobodan softver pod licencom GNU GPL v3 ili novijom, deo paketa Bestiaire. Kod koji Baku upisuje u vaše projekte pripada vama.',
+    'Slobodan softver pod MIT licencom, deo paketa Bestiaire. Kod koji Baku upisuje u vaše projekte pripada vama.',
   aboutIcons: 'Ikone fajlova: Material Icon Theme (MIT licenca).',
   licenses: {
     open: 'Licence i komponente…',

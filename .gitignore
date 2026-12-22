@@ -21,6 +21,14 @@ Thumbs.db
 # Local logs
 *.log
 
+# Authenticode certificate of the publishing machine (docs/SIGNATURE.md), and keys by mistake
+src-tauri/tauri.windows.conf.json
+*.key
+*.key.pub
+*.p8
+*.p12
+*.pfx
+
 # Versions prepared for the Bestiaire website (npm run publication)
 publication/
 

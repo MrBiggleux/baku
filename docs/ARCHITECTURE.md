@@ -682,8 +682,8 @@ and project files at once (`crates/baku-core/src/workspace/`); the **.NET worksp
   `src-tauri/resources/dotnet/` (not tracked), bundled by Tauri as the `dotnet/` resource. Tauri
   runs it before every build (`beforeBuildCommand`, `--require`: an installer without a .NET SDK
   fails instead of shipping without the host) and every dev session (`beforeDevCommand`,
-  `--if-missing`: rebuilt when its sources are newer), so `tauri build`, `npm run app:build` and
-  `npm run publication` all bundle it.
+  `--if-missing`: rebuilt when its sources are newer), so `tauri build`, `npm run app:build`,
+  `npm run publication` and the release workflow all bundle it.
 - **Lifetime** (ADR 0009): one host per main tab, started on the first evaluation of the tab
   (never at start-up: the UI asks 600 ms after a workspace opens), restarted if it died or if
   the tab shows another workspace, stopped when the tab closes (`dotnet_stop`) and when Baku

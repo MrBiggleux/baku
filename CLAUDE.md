@@ -51,10 +51,10 @@ suite; Gitsune is the reference for common conventions. Specification:
 - **Secrets**: tokens only in the OS keychain (`keyring`), never in a file, never sent to the UI.
 - **Licences**: every bundled or downloaded component is listed in
   [docs/licenses.md](docs/licenses.md) before use; nothing restricted to Microsoft or
-  JetBrains products (vsdbg, C# Dev Kit excluded). Baku is GPL-3.0-or-later (ADR 0022): what is
-  linked or bundled must be compatible with it (no EPL, no GPL-2.0-only). The code Baku writes in
-  the user's projects is covered by `EXCEPTIONS.md`: a new kind of generated code must fit it.
-  `packages/plugin-api` and `examples/` stay MIT.
+  JetBrains products (vsdbg, C# Dev Kit excluded). Baku is MIT (ADR 0024): nothing under
+  GPL, AGPL or EPL is linked, bundled or copied, only started as a separate process. The code
+  Baku writes in the user's projects is covered by `EXCEPTIONS.md` (no notice, no attribution): a
+  new kind of generated code must fit it.
 - **Help**: a new visible feature updates its F1 help topic in the three languages.
 - **Screenshots**: every finished visible feature gets a screenshot (`docs/screenshots/`, demo mode).
 
@@ -83,7 +83,10 @@ WebKitGTK development packages.
 - **Public repository**, maintained by its author alone (CONTRIBUTING.md): nothing private in a
   file, a commit message, an issue or an Actions log (secret, internal host name, personal path,
   name of a real solution); fixtures and screenshots use fictitious names (Contoso, Acme).
-- No CI on commits or PRs, only the release
-  workflow (`release.yml`: release-please on `main`). Verify everything locally (the checks
-  above) before a push, group commits in one push, never push an empty commit.
+- **CI** (`ci.yml`): every PR that is not a draft runs the checks above on Linux, the core's tests
+  on Windows and macOS, and the .NET tests; nothing on `main`. Still verify locally before a push,
+  group commits in one push, never push an empty commit.
+- **Releases** (`release.yml`): release-please on `main`; merging its PR compiles, signs and
+  publishes the installers (`docs/SIGNATURE.md`). Secrets live in the `release` environment, never
+  in a step that runs the code of the dependencies. Actions are pinned by SHA.
 - Installers: Windows, Linux and macOS Apple Silicon only; never macOS Intel nor universal.

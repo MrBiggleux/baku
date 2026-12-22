@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "publisher": "Baku",
   "description": "%description%",
-  "license": "GPL-3.0-or-later",
+  "license": "MIT",
   "engines": { "baku": ">=0.1.0", "api": "^1.1.0" },
   "main": "main.js",
   "activationEvents": [

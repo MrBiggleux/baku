@@ -28,15 +28,9 @@ The code shared by the suite is the public submodule `vendor/bestiaire`: in an e
 
 ## Licence
 
-[GNU GPL v3.0 or later](LICENSE) (`GPL-3.0-or-later`), © 2026 MrBiggleux. Baku may be used, studied,
-modified and redistributed; a modified version that is distributed must be distributed under the
-same licence, with its source code.
-
-**Your applications keep their own licence**, proprietary ones included: developing with Baku has
-no effect on it, and the code Baku writes in your projects (templates, snippets, conversions) is
-yours, without conditions ([EXCEPTIONS.md](EXCEPTIONS.md)). Plugins choose their licence too;
-`packages/plugin-api` and `examples/` are under the MIT licence. The code published before this
-change remains available under the MIT licence.
+[MIT](LICENSE), © 2026 MrBiggleux. The code Baku writes in your projects (templates, snippets,
+conversions) is **yours, without conditions**, not even the copyright notice
+([EXCEPTIONS.md](EXCEPTIONS.md)). The kit shared by the suite (`vendor/bestiaire`) is under MPL-2.0.
 
 Third-party components: [docs/licenses.md](docs/licenses.md). Security: [SECURITY.md](SECURITY.md).
 Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Free, fast, local-first IDE for .NET and web development",
-  "license": "GPL-3.0-or-later",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -22,6 +22,7 @@
     "screenshots": "node scripts/screenshots.mjs",
     "icons": "node scripts/file-icons.mjs && prettier --write src/lib/fileIconMap.generated.ts",
     "publication": "node scripts/publication.mjs",
+    "release:check": "node scripts/release-check.mjs",
     "changelog:translations": "node scripts/changelog-translations.mjs",
     "predev": "node scripts/check-kit.mjs",
     "prebuild": "node scripts/check-kit.mjs",
