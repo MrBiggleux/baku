@@ -26,11 +26,12 @@ import {
   Scale,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCssVars } from '../../hooks/useCssVars';
 import { useOccasion } from '../../hooks/useSeason';
 import { useT } from '../../i18n';
 import { LANGUAGES, type Language } from '../../i18n/languages';
 import { backend } from '../../lib/backend';
-import { isHighContrast, seasonalPalette, THEMES, type ThemeInfo } from '../../lib/themes';
+import { ACCENTS, isHighContrast, seasonalPalette, THEMES, type ThemeInfo } from '../../lib/themes';
 import { themeName } from '../../lib/themeName';
 import type { AppInfo } from '../../lib/types';
 import {
@@ -322,20 +323,8 @@ function DefaultShellSelect() {
 
 /* ── Appearance ──────────────────────────────────────────────────────────── */
 
-/** Accents offered: branch colours of the theme (variables), as in Gitsune. */
-const ACCENTS = [
-  '--lane-3',
-  '--lane-0',
-  '--lane-1',
-  '--lane-2',
-  '--lane-6',
-  '--lane-5',
-  '--lane-4',
-];
-
-/** Current value of a CSS variable of the theme (to save a colour, not a variable name). */
-const readVar = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** Variables read by the accent setting (to save a colour, not a variable name). */
+const ACCENT_VARS = ['--accent', ...ACCENTS];
 
 function Appearance() {
   const t = useT();
@@ -344,6 +333,7 @@ function Appearance() {
   const palette = useThemePalette(kind);
   const systemContrast = useSystemContrast();
   const systemForced = useSystemForcedColors();
+  const [themeAccent, ...accents] = useCssVars(ACCENT_VARS);
   const dark = THEMES.filter((theme) => theme.kind === 'dark');
   const light = THEMES.filter((theme) => theme.kind === 'light');
 
@@ -432,8 +422,8 @@ function Appearance() {
           >
             {!s.accent && <Check size={12} />}
           </button>
-          {ACCENTS.map((v) => {
-            const value = readVar(v);
+          {ACCENTS.map((v, i) => {
+            const value = accents[i];
             const selected = !!s.accent && s.accent === value;
             return (
               <button
@@ -453,7 +443,7 @@ function Appearance() {
             <input
               type="color"
               aria-label={t('settings.accentCustom')}
-              value={s.accent || readVar('--accent')}
+              value={s.accent || themeAccent}
               onChange={(e) => s.set({ accent: e.target.value })}
             />
             <Plus size={12} />

@@ -4,8 +4,10 @@
 import { describe, expect, it } from 'vitest';
 import { OCCASIONS } from '@bestiaire/seasons';
 import css from '../styles/themes.css?raw';
-import { contrastRatio, textOn } from './contrast';
+import { accentColors, contrastRatio } from './contrast';
+import { hoverColour } from './contrast.fixture';
 import {
+  ACCENTS,
   DEFAULT_THEMES,
   HIGH_CONTRAST_THEMES,
   isHighContrast,
@@ -15,6 +17,7 @@ import {
   seasonalPalette,
   THEMES,
   themeFor,
+  type ThemeKind,
 } from './themes';
 
 /** `#rrggbb` variables of a palette block of themes.css. */
@@ -39,9 +42,21 @@ function palette(id: string): Record<string, string> {
 function textColour(id: string, name: 'on-accent' | 'on-error'): string {
   const theme = THEMES.find((t) => t.id === id);
   const kind = theme?.kind ?? (id.startsWith('seasonal-light') ? 'light' : 'dark');
-  const family = new RegExp(`\\[data-kind='${kind}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
-  const own = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(family)?.[1];
+  const own = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(family(kind))?.[1];
   return palette(id)[name] ?? own!;
+}
+
+/** Block of a family (`data-kind`) of themes.css: the first one, which defines its variables. */
+function family(kind: ThemeKind): string {
+  return new RegExp(`\\[data-kind='${kind}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+}
+
+/** `--accent-hover-tint` of a theme: the palette's own, else the one of its family. */
+function hoverTint(id: string): string {
+  const kind = id.includes('light') ? 'light' : 'dark';
+  const own = new RegExp(`\\[data-palette='${id}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  const tint = /--accent-hover-tint:\s*([^;]+);/;
+  return (tint.exec(own) ?? tint.exec(family(kind)))![1];
 }
 
 /** Variables every palette defines (the family ones, `--lane-*`, `--ft-*`… are inherited). */
@@ -209,7 +224,13 @@ describe('themes', () => {
     '%s: text on the accent and on an error (WCAG AA)',
     (id) => {
       const v = palette(id);
-      expect(contrastRatio(v['accent'], textColour(id, 'on-accent'))).toBeGreaterThanOrEqual(4.5);
+      const onAccent = textColour(id, 'on-accent');
+      expect(contrastRatio(v['accent'], onAccent)).toBeGreaterThanOrEqual(4.5);
+      // Hovered: the tint goes away from the text (`solarized-light` has a dark one).
+      expect(
+        contrastRatio(hoverColour(v['accent'], hoverTint(id)), onAccent),
+        'hover',
+      ).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(v['error'], textColour(id, 'on-error'))).toBeGreaterThanOrEqual(4.5);
     },
   );
@@ -220,11 +241,20 @@ describe('themes', () => {
     expect(root['on-error']).toBeUndefined();
   });
 
-  it('chooses the text of a custom accent', () => {
-    expect(textOn('#6a4bcf')).toBe('#ffffff');
-    expect(textOn('#f5d76e')).toBe('#14111f');
-    expect(textOn('var(--x)')).toBeNull();
-  });
+  it.each(['dark', 'light'] as const)(
+    '%s family: readable text on every accent offered',
+    (kind) => {
+      for (const name of ACCENTS) {
+        const accent = new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(family(kind))![1];
+        const { text, hoverTint } = accentColors(accent)!;
+        expect(contrastRatio(accent, text), accent).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrastRatio(hoverColour(accent, hoverTint), text),
+          `${accent} hovered`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 
   // Hidden symbols (issue #63): whitespace dots and arrows discreet but visible, the guide of the
   // cursor's block above the others, invisible characters framed at 3:1 at least (WCAG 1.4.11)
