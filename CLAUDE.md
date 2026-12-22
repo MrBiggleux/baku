@@ -33,8 +33,8 @@ suite; Gitsune is the reference for common conventions. Specification:
   git submodule `vendor/bestiaire` (ADR 0004; `git submodule update --init` after a clone). Fix
   them there, never in a copy or in the submodule, then bump it (`build(kit): …`). Rust: `path`
   dependencies, the kit excluded from the Cargo workspace; TypeScript: alias `@bestiaire/*`.
-  CI reads the private submodule with the `BESTIAIRE_TOKEN` secret (fine-grained token, contents
-  read-only on `bestiaire`): see "Bestiaire kit" in `docs/ARCHITECTURE.md`.
+  The kit is public: clones and CI read it without a token ("Bestiaire kit" in
+  `docs/ARCHITECTURE.md`).
 - Tasks and builds: processes in `baku_core::process` (output decoded by `bestiaire-logparse`,
   kill tree), output channels per main tab (`store/output.ts`); a new kind of run goes through
   `useOutput.getState().run`.
@@ -51,7 +51,10 @@ suite; Gitsune is the reference for common conventions. Specification:
 - **Secrets**: tokens only in the OS keychain (`keyring`), never in a file, never sent to the UI.
 - **Licences**: every bundled or downloaded component is listed in
   [docs/licenses.md](docs/licenses.md) before use; nothing restricted to Microsoft or
-  JetBrains products (vsdbg, C# Dev Kit excluded).
+  JetBrains products (vsdbg, C# Dev Kit excluded). Baku is GPL-3.0-or-later (ADR 0022): what is
+  linked or bundled must be compatible with it (no EPL, no GPL-2.0-only). The code Baku writes in
+  the user's projects is covered by `EXCEPTIONS.md`: a new kind of generated code must fit it.
+  `packages/plugin-api` and `examples/` stay MIT.
 - **Help**: a new visible feature updates its F1 help topic in the three languages.
 - **Screenshots**: every finished visible feature gets a screenshot (`docs/screenshots/`, demo mode).
 
@@ -77,7 +80,10 @@ WebKitGTK development packages.
 ## GitHub and CI
 
 - Issues and epics on GitHub (no Project board). PR titles and commits in Conventional Commits.
-- **Private repository, counted Actions minutes**: no CI on commits or PRs, only the release
+- **Public repository**, maintained by its author alone (CONTRIBUTING.md): nothing private in a
+  file, a commit message, an issue or an Actions log (secret, internal host name, personal path,
+  name of a real solution); fixtures and screenshots use fictitious names (Contoso, Acme).
+- No CI on commits or PRs, only the release
   workflow (`release.yml`: release-please on `main`). Verify everything locally (the checks
   above) before a push, group commits in one push, never push an empty commit.
 - Installers: Windows, Linux and macOS Apple Silicon only; never macOS Intel nor universal.

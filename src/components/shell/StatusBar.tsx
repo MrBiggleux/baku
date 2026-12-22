@@ -4,6 +4,7 @@ import { useT } from '../../i18n';
 import { EditorStatus } from '../editor/EditorStatus';
 import { useActiveTab, useWorkspaceName } from '../../store/workspace';
 import { DotnetStatus } from './DotnetStatus';
+import { TrustStatus } from './TrustStatus';
 import { BuildStatus } from '../build/BuildStatus';
 import '../../styles/output.css';
 import { LanguageServerStatus } from './LanguageServerStatus';
@@ -52,6 +53,8 @@ export function StatusBar() {
       )}
       {/* Branch and ahead / behind; a click opens Gitsune (issue #75). */}
       {workspace && <GitStatusItem tabId={tab.id} />}
+      {/* Restricted mode: the folder's code does not run (ADR 0023). */}
+      {workspace && <TrustStatus tabId={tab.id} />}
       <span className="grow" />
       {/* Status items of the plugins (issue #53). */}
       <PluginStatusItems />

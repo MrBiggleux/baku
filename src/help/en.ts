@@ -22,6 +22,7 @@ import { en as notes } from './notes';
 import { en as stack } from './stack';
 import { en as devtools } from './devtools';
 import { en as npm } from './npm';
+import { en as trust } from './trust';
 import { en as styles } from './styles';
 import { en as native } from './native';
 import { en as t4 } from './t4';
@@ -598,7 +599,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'TypeScript and JavaScript' },
         {
           type: 'p',
-          text: 'The first `.ts`, `.tsx`, `.js` or `.jsx` file of a tab (Angular `.component.ts` files included) starts **typescript-language-server** (Apache 2.0 licence) on the **Node.js** of the machine. It uses the TypeScript of the workspace (`node_modules/typescript`) when there is one, as VS Code does, else the one Baku downloads (about 5 MB from the npm registry, checked the same way).',
+          text: 'The first `.ts`, `.tsx`, `.js` or `.jsx` file of a tab (Angular `.component.ts` files included) starts **typescript-language-server** (Apache 2.0 licence) on the **Node.js** of the machine. In a [trusted folder](#trust), it uses the TypeScript of the workspace (`node_modules/typescript`) when there is one, else the one Baku downloads (about 5 MB from the npm registry, checked the same way).',
         },
         {
           type: 'list',
@@ -614,7 +615,7 @@ export const en: HelpContent = {
         { type: 'h', text: 'Angular' },
         {
           type: 'p',
-          text: 'In an **Angular project** (a folder with an `angular.json`, or an Nx `project.json` that builds with Angular, in the workspace or in an [attached folder](#explorer) such as a `UI` front-end), the first template or component starts **@angular/language-server** (MIT licence) on the same Node.js, next to the TypeScript server. It uses the workspace’s `@angular/language-service` and TypeScript when it has them, else the pair Baku downloads (about 5 MB from the npm registry, checked the same way, with TypeScript if it is not there yet).',
+          text: 'In an **Angular project** (a folder with an `angular.json`, or an Nx `project.json` that builds with Angular, in the workspace or in an [attached folder](#explorer) such as a `UI` front-end), the first template or component starts **@angular/language-server** (MIT licence) on the same Node.js, next to the TypeScript server. In a [trusted folder](#trust), it uses the workspace’s `@angular/language-service` and TypeScript when it has them, else the pair Baku downloads (about 5 MB from the npm registry, checked the same way, with TypeScript if it is not there yet).',
         },
         {
           type: 'list',
@@ -719,7 +720,7 @@ export const en: HelpContent = {
           type: 'list',
           items: [
             'A link to a file of the workspace (`docs/architecture.md`) opens it in the editor; `#anchor` scrolls the preview; a web address opens in the browser.',
-            'Images: web images and the image files of the workspace (PNG, JPEG, GIF, WebP, SVG…, 8 MB at most) are shown.',
+            'Images: web images and the image files of the workspace (PNG, JPEG, GIF, WebP, SVG…, 8 MB at most) are shown. In [restricted mode](#trust), web images wait for a click: loading them tells their server that you read the document.',
             'Jira keys, GitHub references and Confluence links of the enabled plugins are links too ([Jira, Confluence, GitHub](#integrations)).',
           ],
         },
@@ -1269,6 +1270,7 @@ export const en: HelpContent = {
     stack,
     devtools,
     npm,
+    trust,
     styles,
     legacy,
     preview,

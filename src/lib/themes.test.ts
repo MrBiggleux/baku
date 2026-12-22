@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { OCCASIONS } from '@bestiaire/seasons';
 import css from '../styles/themes.css?raw';
+import { contrastRatio, textOn } from './contrast';
 import {
   DEFAULT_THEMES,
   HIGH_CONTRAST_THEMES,
@@ -30,17 +31,17 @@ function palette(id: string): Record<string, string> {
   return base ? { ...block(base), ...block(id) } : block(id);
 }
 
-/** WCAG contrast ratio between two colours. */
-function contrast(a: string, b: string) {
-  const luminance = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+/**
+ * Text on the accent and on an error, as the browser computes it: the palette's own, else the one
+ * of its family. The block of `:root` comes after the families with the same weight: it must not
+ * set them, or every light palette would get the dark theme's text.
+ */
+function textColour(id: string, name: 'on-accent' | 'on-error'): string {
+  const theme = THEMES.find((t) => t.id === id);
+  const kind = theme?.kind ?? (id.startsWith('seasonal-light') ? 'light' : 'dark');
+  const family = new RegExp(`\\[data-kind='${kind}'\\] \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  const own = new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(family)?.[1];
+  return palette(id)[name] ?? own!;
 }
 
 /** Variables every palette defines (the family ones, `--lane-*`, `--ft-*`… are inherited). */
@@ -180,27 +181,49 @@ describe('themes', () => {
     ];
     for (const bg of surfaces) {
       for (const text of ['text', 'text-muted', 'text-faint'])
-        expect(contrast(v[text], v[bg]), `${text} / ${bg}`).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(v[text], v[bg]), `${text} / ${bg}`).toBeGreaterThanOrEqual(7);
       for (const [name, color] of Object.entries(v)) {
         if (/^(syn-|error$|warn$|info$|ok$|accent$|editor-line-number$)/.test(name))
-          expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
         if (/^(lane-|border)/.test(name))
-          expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(3);
       }
     }
     // Selected code stays readable.
     for (const [name, color] of Object.entries(v))
       if (name.startsWith('syn-'))
         expect(
-          contrast(color, v['editor-selection']),
+          contrastRatio(color, v['editor-selection']),
           `${name} / selection`,
         ).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(7);
     // Hidden symbols (issue #63): whitespace and guides at 3:1 (non-text contrast).
     for (const name of ['editor-whitespace', 'editor-indent-guide-active'])
-      expect(contrast(v[name], v['editor-bg']), name).toBeGreaterThanOrEqual(3);
-    expect(contrast(v['accent'], v['on-accent'])).toBeGreaterThanOrEqual(7);
-    expect(contrast(v['error'], v['on-error'])).toBeGreaterThanOrEqual(7);
+      expect(contrastRatio(v[name], v['editor-bg']), name).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(v['accent'], v['on-accent'])).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(v['error'], v['on-error'])).toBeGreaterThanOrEqual(7);
+  });
+
+  // The main and dangerous buttons, in every theme.
+  it.each([...THEMES.map((theme) => theme.id), ...SEASONAL_VARIANTS])(
+    '%s: text on the accent and on an error (WCAG AA)',
+    (id) => {
+      const v = palette(id);
+      expect(contrastRatio(v['accent'], textColour(id, 'on-accent'))).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(v['error'], textColour(id, 'on-error'))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it('leaves the text on the accent to the families, not to `:root`', () => {
+    const root = block('baku-dark');
+    expect(root['on-accent']).toBeUndefined();
+    expect(root['on-error']).toBeUndefined();
+  });
+
+  it('chooses the text of a custom accent', () => {
+    expect(textOn('#6a4bcf')).toBe('#ffffff');
+    expect(textOn('#f5d76e')).toBe('#14111f');
+    expect(textOn('var(--x)')).toBeNull();
   });
 
   // Hidden symbols (issue #63): whitespace dots and arrows discreet but visible, the guide of the
@@ -211,16 +234,16 @@ describe('themes', () => {
     (id) => {
       const v = palette(id);
       const bg = v['editor-bg'];
-      expect(contrast(v['editor-whitespace'], bg), 'whitespace').toBeGreaterThanOrEqual(1.5);
-      expect(contrast(v['editor-whitespace'], bg), 'whitespace / text').toBeLessThan(
-        contrast(v['text'], bg),
+      expect(contrastRatio(v['editor-whitespace'], bg), 'whitespace').toBeGreaterThanOrEqual(1.5);
+      expect(contrastRatio(v['editor-whitespace'], bg), 'whitespace / text').toBeLessThan(
+        contrastRatio(v['text'], bg),
       );
-      expect(contrast(v['editor-indent-guide-active'], bg), 'active guide').toBeGreaterThan(
-        contrast(v['editor-indent-guide'], bg),
+      expect(contrastRatio(v['editor-indent-guide-active'], bg), 'active guide').toBeGreaterThan(
+        contrastRatio(v['editor-indent-guide'], bg),
       );
       for (const surface of ['editor-bg', 'editor-line-highlight'])
         expect(
-          contrast(v['editor-invisible'], v[surface]),
+          contrastRatio(v['editor-invisible'], v[surface]),
           `invisible / ${surface}`,
         ).toBeGreaterThanOrEqual(3);
     },
@@ -230,21 +253,21 @@ describe('themes', () => {
     '%s: accent and editor contrasts (WCAG AA)',
     (id) => {
       const v = palette(id);
-      // Text on the accent (buttons), the accent as text or focus ring on the surfaces.
-      const onAccent = v['on-accent'] ?? '#ffffff';
-      expect(contrast(v['accent'], onAccent), 'on-accent').toBeGreaterThanOrEqual(4.5);
+      // The accent as text or focus ring on the surfaces.
       for (const bg of ['bg', 'bg-elev', 'bg-elev-2', 'editor-bg'])
-        expect(contrast(v['accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(v['accent'], v[bg]), `accent / ${bg}`).toBeGreaterThanOrEqual(4.5);
       for (const bg of ['bg', 'bg-elev', 'bg-elev-2']) {
-        expect(contrast(v['text'], v[bg]), `text / ${bg}`).toBeGreaterThanOrEqual(7);
-        expect(contrast(v['text-muted'], v[bg]), `text-muted / ${bg}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(v['text'], v[bg]), `text / ${bg}`).toBeGreaterThanOrEqual(7);
+        expect(contrastRatio(v['text-muted'], v[bg]), `text-muted / ${bg}`).toBeGreaterThanOrEqual(
+          4.5,
+        );
       }
       // Every syntax colour readable on the editor, and on the current line.
       for (const bg of ['editor-bg', 'editor-line-highlight'])
         for (const [name, color] of Object.entries(v))
           if (name.startsWith('syn-'))
-            expect(contrast(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(3);
+            expect(contrastRatio(color, v[bg]), `${name} / ${bg}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(v['editor-cursor'], v['editor-bg'])).toBeGreaterThanOrEqual(3);
     },
   );
 });

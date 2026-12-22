@@ -49,6 +49,10 @@ impl NativeSide {
             .native
             .as_ref()
             .ok_or_else(|| Error::new(ErrorCode::NotFound).subject(format!("{id}: native")))?;
+        // In its own folder without a workspace, else in the workspace, for its tools to read.
+        if cwd != plugin.dir {
+            crate::trust::require(cwd)?;
+        }
         let program = if native.command.contains('/') {
             plugin.dir.join(&native.command)
         } else {

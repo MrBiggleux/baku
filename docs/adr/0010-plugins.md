@@ -35,7 +35,9 @@ Baku has **its own plugin API**, part of v1. VS Code compatibility is not planne
   run processes (with the programs named), network (with the hosts named), read or write the
   workspace, a secret in the OS keychain under the plugin's own namespace (never another
   plugin's, never Baku's), diagnostics and findings, editor decorations. Nothing is granted
-  implicitly; a plugin update that asks for more is approved again.
+  implicitly; a plugin update that asks for more is approved again. `processes` is **not a
+  sandbox**: a program runs with the user's rights. The core checks the arguments of a few known
+  programs; the others, and native sides, are approved as a full access to the computer.
 - **Lifecycle**: plugins are installed per user, enabled per user or per workspace, **disabled
   by default**, activated lazily on their activation events, never on the start-up path
   (ADR 0008), and a crashed or hung worker is stopped without affecting the app.
@@ -46,7 +48,8 @@ Baku has **its own plugin API**, part of v1. VS Code compatibility is not planne
   **services**, a permission like the others, rather than re-implementing the HTTP clients.
 - **Distribution**: from a local folder or file in v1; a catalogue on the Bestiaire website
   (signed, like the app updates) later.
-- **Licences**: a plugin states its licence in its manifest; a built-in plugin follows
+- **Licences**: a plugin states its licence in its manifest, and chooses it freely
+  ([ADR 0022](0022-licence-gpl.md)); a built-in plugin follows
   `docs/licenses.md` like the app, and drives only tools installed and licensed by the user.
 
 ## Consequences

@@ -140,6 +140,8 @@ impl Runs {
         if !sketch_dir.is_dir() {
             return Err(Error::new(ErrorCode::NotFound).subject(sketch_dir.to_string_lossy()));
         }
+        // `sketch.yaml` and the build properties of the sketch choose what runs.
+        crate::trust::require(sketch_dir)?;
         let mut decoder = OutputDecoder::new(Some(PROFILE))?;
         crate::process::new_process_group(&mut command);
         let started = Instant::now();

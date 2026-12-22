@@ -37,7 +37,9 @@ const PURIFY = {
 /** State of a block element of the preview: its key and its first line. */
 const blocks = new WeakMap<Element, { key: string; line: number }>();
 
-const sanitize = (html: string): DocumentFragment => DOMPurify.sanitize(html, PURIFY);
+// `null`: DOMPurify could not parse the block; nothing of it is shown.
+const sanitize = (html: string): DocumentFragment =>
+  DOMPurify.sanitize(html, PURIFY) ?? document.createDocumentFragment();
 
 /**
  * Images are not loaded by the sanitised HTML itself: their address moves to `data-md-src`

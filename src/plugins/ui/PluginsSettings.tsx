@@ -50,7 +50,15 @@ export function PermissionList({ info }: { info: PluginInfo }) {
       {lines.map((line) => {
         const key = JSON.stringify(line);
         return (
-          <li key={key} className={added.has(key) ? 'added' : undefined}>
+          <li
+            key={key}
+            className={[
+              added.has(key) && 'added',
+              (line.kind === 'processesFull' || line.kind === 'native') && 'full',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
             {permissionText(line, t)}
             {added.has(key) && ` · ${t('plugins.permissions.new')}`}
           </li>

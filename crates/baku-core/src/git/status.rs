@@ -121,7 +121,9 @@ fn collect_all(repo: &Repo) -> Result<Vec<(String, Status)>, Error> {
         let mut opts = options();
         if !repo.prefix.is_empty() {
             // A sub-folder of the repository: libgit2 only walks it.
-            opts.disable_pathspec_match(true).pathspec(&repo.prefix);
+            opts.disable_pathspec_match(true)
+                .pathspec(&repo.prefix)
+                .map_err(git_error)?;
         }
         entries_of(&r.statuses(Some(&mut opts)).map_err(git_error)?, &mut out);
         return Ok(out);
@@ -166,7 +168,7 @@ fn collect_all(repo: &Repo) -> Result<Vec<(String, Status)>, Error> {
                     // Literal paths: libgit2 only goes down these folders.
                     opts.disable_pathspec_match(true);
                     for name in &names {
-                        opts.pathspec(name);
+                        opts.pathspec(name).map_err(git_error)?;
                     }
                     let mut out = Vec::new();
                     entries_of(
@@ -206,7 +208,7 @@ fn status_of(repo: &Repo, paths: Option<&[String]>) -> Result<GitStatus, Error> 
             let mut opts = options();
             opts.disable_pathspec_match(true);
             for path in paths {
-                opts.pathspec(repo.repo_path(path));
+                opts.pathspec(repo.repo_path(path)).map_err(git_error)?;
             }
             let mut out = Vec::new();
             entries_of(

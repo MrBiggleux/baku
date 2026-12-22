@@ -41,6 +41,7 @@ export const plugins: Messages['plugins'] = {
   clearSecret: 'Effacer',
   failed: 'Le plugin {name} a été arrêté',
   commandFailed: 'La commande de {name} a échoué',
+  copied: '{name} a remplacé le contenu du presse-papiers',
   openUrl: '{name} veut ouvrir une adresse',
   open: 'Ouvrir',
   permissions: {
@@ -48,6 +49,8 @@ export const plugins: Messages['plugins'] = {
     none: 'Aucune permission : le plugin n’accède ni aux fichiers, ni au réseau, ni aux programmes.',
     new: 'nouveau',
     processes: 'Lancer le programme « {value} »',
+    processesFull:
+      'Lancer le programme « {value} » avec n’importe quels arguments : accès complet à votre ordinateur, comme un programme que vous lancez',
     network: 'Se connecter à {value}',
     networkSetting: 'Se connecter au serveur de son réglage « {value} »',
     workspace: {

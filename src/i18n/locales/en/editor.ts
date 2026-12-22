@@ -69,6 +69,7 @@ export const editor = {
     tooLarge: 'No preview: the file is too large.',
     diagramError: 'Cannot draw this Mermaid diagram',
     imageUnavailable: 'Image not shown: {path}',
+    imageRemote: 'Show the web images ({host})',
     formatTable: 'Markdown: format the table',
     noTable: 'The cursor is not in a table.',
     imagePasted: 'Image saved: {path}',

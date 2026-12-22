@@ -389,6 +389,9 @@
   color: var(--warn);
   font-weight: 600;
 }
+.plugin-permissions li.full {
+  color: var(--warn);
+}
 .plugins-toolbar {
   display: flex;
   flex-wrap: wrap;

@@ -180,6 +180,10 @@ impl Processes {
         if !cwd.is_dir() {
             return Err(Error::new(ErrorCode::NotFound).subject(&spec.cwd));
         }
+        // The home folder stands for "no workspace": what runs there is Baku's or the user's.
+        if !spec.cwd.is_empty() {
+            crate::trust::require(cwd)?;
+        }
         let mut command = Command::new(resolve_program(&spec.program));
         command
             .args(&spec.args)

@@ -41,7 +41,7 @@ infrastructure tools build public resources i18n locales hooks store utils helpe
 middleware database db data templates environments e2e mocks`.split(/\s+/);
 
 /** Icon of a key in a map of the manifest, also for its light theme variant. */
-// Baku's own icons (scripts/file-icons/*.svg, MIT): project files and project rows get a
+// Baku's own icons (scripts/file-icons/*.svg): project files and project rows get a
 // project tile, distinct from source files (`.cs` keeps the C# mark of Material Icon Theme).
 const CUSTOM = {
   csproj: 'project-csharp',

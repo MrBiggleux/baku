@@ -151,9 +151,16 @@ export function hostAllowed(
   });
 }
 
+/**
+ * Programs whose arguments the core checks (`permissions.rs`, same list): their approval says no
+ * more than their name. Any other one can run anything: "full access".
+ */
+export const CHECKED_PROGRAMS: readonly string[] = ['codeql', 'git', 'sonar-scanner'];
+
 /** What a permission grants, as lines for the approval dialog (keys of the `plugins` zone). */
 export type PermissionLine =
   | { kind: 'processes'; value: string }
+  | { kind: 'processesFull'; value: string }
   | { kind: 'network'; value: string }
   | { kind: 'networkSetting'; value: string }
   | { kind: 'workspace'; value: 'read' | 'write' }
@@ -170,7 +177,7 @@ export function permissionLines(manifest: PluginManifest): PermissionLine[] {
     lines.push(
       value.startsWith('setting:')
         ? { kind: 'processes', value: `⚙ ${value.slice(8)}` }
-        : { kind: 'processes', value },
+        : { kind: CHECKED_PROGRAMS.includes(value) ? 'processes' : 'processesFull', value },
     );
   for (const value of p.network ?? [])
     lines.push(

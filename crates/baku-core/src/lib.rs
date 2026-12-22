@@ -79,6 +79,8 @@ pub mod tasks;
 // Unit tests of the workspace: discovery, run commands, reports (issue #45).
 pub mod testing;
 pub mod tools;
+// Workspace trust: which folders may run their code (ADR 0023).
+pub mod trust;
 pub mod watch;
 // Windows Workflow Foundation 3 migration assistant: the workflow model (ADR 0020).
 pub mod wf3;

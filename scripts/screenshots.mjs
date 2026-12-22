@@ -55,6 +55,34 @@ async function shot(page, name) {
 }
 
 const scenarios = {
+  // Workspace trust (ADR 0023): the question on opening a folder, then restricted mode.
+  async trust() {
+    for (const [scheme, locale] of [
+      ['dark', 'en-GB'],
+      ['light', 'fr-FR'],
+    ]) {
+      const page = await session(scheme, locale);
+      await page.evaluate(() =>
+        localStorage.setItem(
+          'baku.demo.trust',
+          JSON.stringify({ '/demo/contoso-shop': 'unknown' }),
+        ),
+      );
+      await page.reload();
+      await page.waitForTimeout(800);
+      await page.getByText('Contoso.Shop').first().click();
+      await page.locator('.trust-dialog').waitFor();
+      await page.waitForTimeout(400);
+      await shot(page, `trust-${scheme}`);
+      if (scheme === 'dark') {
+        await page.locator('.trust-dialog .btn').first().click();
+        await page.locator('.trust-dialog').waitFor({ state: 'detached' });
+        await page.waitForTimeout(300);
+        await shot(page, 'trust-restricted-dark');
+      }
+      await page.close();
+    }
+  },
   // IDE shell: main tabs (one per workspace), dock panels, status bar (dark and light).
   async shell() {
     let page = await session('dark');

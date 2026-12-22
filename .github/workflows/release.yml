@@ -5,7 +5,7 @@
 # 2. merging that PR creates the tag and the GitHub release;
 # 3. installers (Windows, Linux, macOS Apple Silicon only) are built and signed on the
 #    author's machine with `npm run publication -- --release`, which uploads them and notifies
-#    the Bestiaire website. Nothing is compiled on Actions (counted minutes).
+#    the Bestiaire website. Nothing is compiled on Actions.
 # The CHANGELOG.md is also read by the application: release notes of the F1 help.
 name: Release
 

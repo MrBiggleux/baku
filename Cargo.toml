@@ -8,7 +8,7 @@ resolver = "2"
 [workspace.package]
 version = "0.1.0" # x-release-please-version
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-or-later"
 repository = "https://github.com/MrBiggleux/baku"
 # 1.95: `Atomic*::try_update` (the `fetch_update` it replaces is deprecated on stable).
 rust-version = "1.95"

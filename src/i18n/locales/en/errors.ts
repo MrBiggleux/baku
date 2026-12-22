@@ -28,6 +28,8 @@ export const errors = {
     'The downloaded file ({subject}) does not match the published one: it was not installed.',
   'update-signature': 'The update’s signature is missing or invalid ({subject}).',
   'outside-workspace': 'Path outside the workspace: {subject}.',
+  'workspace-untrusted':
+    'Restricted mode: Baku does not run the code of {subject} until you trust this folder.',
   'too-large': 'File too large for the editor: {subject}.',
   'already-exists': '“{subject}” already exists.',
   'invalid-name': 'Name refused by the system: “{subject}”.',

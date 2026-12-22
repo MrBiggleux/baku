@@ -149,6 +149,8 @@ pub fn run() {
         .setup(move |app| {
             log::info!("Baku {} started", app.package_info().version);
             log::info!("{shell_env}");
+            // Before any process: which folders may run their code (ADR 0023).
+            baku_core::trust::install(commands::trust_store(app.handle()));
             // Tasks and builds: running processes, by id (process.rs).
             app.manage(process::state(app.handle()));
             // Structured logs: documents of the Output channels and log files (logs.rs).
@@ -172,6 +174,11 @@ pub fn run() {
                 app.state::<commands::LaunchPaths>()
                     .push(baku_core::launch_args::paths_to_open(&args, &cwd));
             }
+            // A double-clicked solution starts Baku in its folder: left at once, so that nothing
+            // is looked up there (Windows' command interpreter tries the current folder first).
+            if let Ok(home) = app.path().home_dir() {
+                let _ = std::env::set_current_dir(home);
+            }
             show_main(app.handle());
             Ok(())
         })
@@ -179,6 +186,9 @@ pub fn run() {
             commands::app_info,
             commands::workspace_open,
             commands::workspace_save_attached,
+            commands::trust_status,
+            commands::trust_set,
+            commands::trust_list,
             commands::files_list,
             commands::import_sources,
             commands::launch_paths_take,

@@ -167,8 +167,35 @@ async function workspaceImage(root: string, path: string, mime: string): Promise
   return src;
 }
 
+/** Texts of a web image not loaded yet: what the button does, from the host of the image. */
+export type RemoteLabel = (host: string) => string;
+
+/** A web image waiting for a click: loading it tells its server that the document is read. */
+function remoteButton(img: HTMLImageElement, url: string, label: RemoteLabel) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'md-image-placeholder md-image-remote';
+  button.dataset.mdRemote = url;
+  button.dataset.mdAlt = img.getAttribute('alt') ?? '';
+  const text = label(new URL(url).host);
+  button.textContent = button.dataset.mdAlt ? `${button.dataset.mdAlt} · ${text}` : text;
+  img.replaceWith(button);
+}
+
+/** Loads the web images of a document that wait for a click. */
+export function loadRemoteImages(preview: Element) {
+  for (const button of preview.querySelectorAll<HTMLElement>('[data-md-remote]')) {
+    const img = document.createElement('img');
+    img.alt = button.dataset.mdAlt ?? '';
+    img.loading = 'lazy';
+    img.src = button.dataset.mdRemote!;
+    button.replaceWith(img);
+  }
+}
+
 /**
- * Shows the images: web images (`https:`) and embedded data as is, image files of the workspace
+ * Shows the images: web images (`https:`) once allowed (`remote` null: at once; otherwise a
+ * button in their place), embedded data as is, image files of the workspace
  * read in base64 (8 MB at most, issue #74; `img` never runs the scripts of an SVG); anything else
  * gets a placeholder.
  */
@@ -177,6 +204,7 @@ export async function showImages(
   root: string,
   docPath: string,
   label: ImageLabel,
+  remote: RemoteLabel | null,
   pass: Pass,
 ) {
   for (const img of preview.querySelectorAll<HTMLImageElement>('img[data-md-src]')) {
@@ -186,7 +214,10 @@ export async function showImages(
     img.loading = 'lazy';
     const source = imageSource(docPath, raw);
     const mime = source.kind === 'file' ? imageMime(source.path) : null;
-    if (source.kind === 'url') img.src = source.url;
+    if (source.kind === 'url' && remote && /^https:/i.test(source.url)) {
+      if (URL.canParse(source.url)) remoteButton(img, source.url, remote);
+      else placeholder(img, raw, label);
+    } else if (source.kind === 'url') img.src = source.url;
     else if (source.kind === 'file' && mime) {
       try {
         const src = await workspaceImage(root, source.path, mime);

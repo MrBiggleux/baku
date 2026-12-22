@@ -16,8 +16,10 @@ Baku updates itself from the Bestiaire website (`src-tauri/src/updater.rs`): it 
 its system and checks its size and SHA-256 digest as published there. The digest only protects
 against a damaged file: if the website were compromised, the digest would be too. The
 **signature** (minisign, the one of `tauri signer`) protects against that case: only the holder
-of the private key can sign, and the public key is compiled into Baku. As soon as it is, an
-update without a valid signature is refused.
+of the private key can sign, and the public key is compiled into Baku. An update
+without a digest or a valid signature is refused, and so is an older installer served under a newer
+name (the signature covers the name of the file). A build **without** the public key downloads
+nothing: it announces the new version and opens the website.
 
 ## 1. Create the key pair (once)
 
@@ -40,26 +42,24 @@ npm run publication -- --release
 
 - `BAKU_UPDATE_PUBKEY` (named by the `clePublique` setting of the `publication` section of
   `package.json`) is read at compile time (`option_env!`): the public key is compiled into
-  this build, which will then refuse unsigned updates.
+  this build. A release build without it **fails** (`src-tauri/build.rs`): the installed Baku could
+  never update itself. Someone building Baku for themselves sets `BAKU_WITHOUT_UPDATES=1`.
 - With `TAURI_SIGNING_PRIVATE_KEY`, the script signs every installer (`tauri signer sign`):
   `Baku_x.y.z_x64-setup.exe.sig` next to `Baku_x.y.z_x64-setup.exe` in
   `publication/<version>/`, uploaded to the GitHub release with `--release`.
 - The script refuses to publish when `BAKU_UPDATE_PUBKEY` is set without the private key (the
   build would require signatures that this version would not publish), and warns when the
-  private key is set without the public key (signed installers, but updates checked by their
-  digest only).
+  private key is set without the public key.
 
 ## 3. Signatures on the website
 
 Baku looks for the signature in the website manifest, under the installer's name followed by
 `.sig`. The website lists them since bestiaire#8 (`scripts/lib/fichiers.mjs` attaches each
 `.sig` to its installer with the nature `signature`; `scripts/lib/releases.mjs` fetches them
-from the GitHub releases), **once that change is merged and the website published**.
+from the GitHub releases).
 
-Until then, publish **without** `BAKU_UPDATE_PUBKEY`: Baku then checks the SHA-256 digest only,
-and the update window shows "Digest checked" instead of "Signed". Afterwards, compile the key
-in: every release must then carry its `.sig` files (`npm run publication` signs the installers
-when the private key is set), or the update is refused.
+The first version published must already be built with the key: one built without it would never
+install the next ones.
 
 # macOS signing and notarisation
 

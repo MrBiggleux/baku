@@ -225,6 +225,9 @@ pub fn discover(root: &Path) -> Result<Vec<CargoWorkspace>, Error> {
     if manifests.is_empty() {
         return Ok(Vec::new());
     }
+    // Even `cargo metadata` runs the toolchain the repository names (`rust-toolchain.toml`,
+    // `build.rustc` of `.cargo/config.toml`).
+    crate::trust::require(root)?;
     let cargo = crate::native::cargo()?;
     let mut found: Vec<CargoWorkspace> = Vec::new();
     for manifest in manifests {

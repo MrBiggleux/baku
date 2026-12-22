@@ -38,6 +38,7 @@ export const plugins = {
   clearSecret: 'Clear',
   failed: 'The plugin {name} was stopped',
   commandFailed: 'The command of {name} failed',
+  copied: '{name} replaced the content of the clipboard',
   openUrl: '{name} wants to open an address',
   open: 'Open',
   permissions: {
@@ -45,6 +46,8 @@ export const plugins = {
     none: 'No permission: the plugin reaches neither the files, nor the network, nor programs.',
     new: 'new',
     processes: 'Run the program “{value}”',
+    processesFull:
+      'Run the program “{value}” with any argument: full access to your computer, like a program you start',
     network: 'Connect to {value}',
     networkSetting: 'Connect to the server of its “{value}” setting',
     workspace: {

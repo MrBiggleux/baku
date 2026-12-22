@@ -1,5 +1,5 @@
 {
-  "$comment": "T4 text templates, written for Baku (MIT, as Baku): directives, control blocks with C# inside, the rest as text.",
+  "$comment": "T4 text templates, written for Baku (under the licence of Baku): directives, control blocks with C# inside, the rest as text.",
   "name": "T4",
   "scopeName": "source.t4",
   "patterns": [

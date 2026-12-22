@@ -82,6 +82,8 @@ impl DotnetHosts {
     /// Host of the tab, started in `cwd` if needed (restarted if it died or if the tab now
     /// shows another workspace).
     fn host(&self, tab_id: &str, cwd: &Path, host_dll: &Path) -> Result<Arc<HostProcess>, Error> {
+        // Checked at each call, not only when the host starts: the trust may be withdrawn.
+        baku_core::trust::require(cwd)?;
         let slot = self.slot(tab_id);
         let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(host) = slot.as_ref() {

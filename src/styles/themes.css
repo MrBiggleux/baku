@@ -72,8 +72,10 @@
   --ft-pink: #ef82b4;
   --ft-purple: #b18cf0;
   --ft-grey: #8a92a6;
-  --on-accent: #fff;
-  --on-error: #fff;
+  /* Text on the accent and on an error: here, by family, never in `:root` below (it would win
+     over the light family for every palette without its own). */
+  --on-accent: #14111f;
+  --on-error: #14111f;
   color-scheme: dark;
 }
 
@@ -110,8 +112,8 @@
   --ft-pink: #c8407e;
   --ft-purple: #7d4fd0;
   --ft-grey: #6b7285;
-  --on-accent: #fff;
-  --on-error: #fff;
+  --on-accent: #ffffff;
+  --on-error: #ffffff;
   color-scheme: light;
 }
 
@@ -130,11 +132,9 @@
   --text-faint: #79738f;
   --highlight: #f5d76e;
   --highlight-text: #1a1a1a;
-  /* Accent: lavender, between the two of the icon (public/baku.svg); dark text on it. */
+  /* Accent: lavender, between the two of the icon (public/baku.svg). */
   --accent: #9b7bea;
-  --on-accent: #14111f;
   --error: #f0707e;
-  --on-error: #14111f;
   --warn: #f0b450;
   --info: #6aa8ff;
   --ok: #4cc38a;
@@ -721,7 +721,8 @@
   --text-faint: #8c909c;
   --highlight: #f2e6a7;
   --highlight-text: #1e1f22;
-  --accent: #3574f0;
+  /* A shade darker than #3574f0: white text on it reaches 4.5:1. */
+  --accent: #3170ec;
   --error: #d82d3e;
   --warn: #9e6603;
   --info: #2569ef;
@@ -868,6 +869,7 @@
   --highlight: #f0d77a;
   --highlight-text: #073642;
   --accent: #268bd2;
+  --on-accent: #14111f;
   --error: #d22623;
   --warn: #ac5400;
   --info: #1f71ab;

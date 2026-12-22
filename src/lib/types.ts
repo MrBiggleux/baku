@@ -30,6 +30,18 @@ export interface Solution {
   configurations: string[];
 }
 
+/** What the user decided for a folder (ADR 0023, `baku_core::trust`). */
+export type TrustDecision = 'trusted' | 'restricted';
+
+/** Trust of a folder, the nearest decision above it included; `unknown`: never decided. */
+export type TrustStatus = TrustDecision | 'unknown';
+
+/** A folder of the user's decisions (Settings › General). */
+export interface TrustedFolder {
+  path: string;
+  decision: TrustDecision;
+}
+
 /**
  * A folder attached to a workspace (issue #38, `baku_core::workspace::AttachedFolder`): saved by
  * Baku per workspace in its application data, never in the solution. Its files are addressed

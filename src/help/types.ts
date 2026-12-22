@@ -13,6 +13,8 @@
 export const HELP_TOPICS = [
   'start',
   'tabs',
+  // Workspace trust and restricted mode (ADR 0023, trust.ts).
+  'trust',
   'explorer',
   'projects',
   // .resx and .settings editors, effective configuration of appsettings (issue #62, resources.ts).
@@ -113,6 +115,7 @@ export type HelpGroup = (typeof HELP_GROUPS)[number];
 export const TOPIC_GROUP: Record<HelpTopicId, HelpGroup> = {
   start: 'use',
   tabs: 'use',
+  trust: 'use',
   explorer: 'use',
   projects: 'use',
   resources: 'use',
