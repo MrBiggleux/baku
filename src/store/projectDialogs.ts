@@ -8,18 +8,30 @@ export interface PropertiesTarget {
   project: string;
 }
 
-/** A window of the solution: new project, existing project or item, new or renamed folder. */
+/** The properties window of a file of a project (paths relative to the workspace root). */
+export interface FileTarget extends PropertiesTarget {
+  file: string;
+}
+
+/** A window of the solution: new project, existing projects, files or folder, solution folder. */
 export type SolutionDialog =
   | { kind: 'newProject'; tabId: string; folder: string }
-  | { kind: 'addExisting'; tabId: string; folder: string; items: 'project' | 'file' }
+  | { kind: 'addExisting'; tabId: string; folder: string; items: 'project' | 'file' | 'folder' }
   | { kind: 'newFolder'; tabId: string; folder: string }
   | { kind: 'renameFolder'; tabId: string; folder: string };
 
 /** No window open. */
-const NONE = { properties: null, solution: null, configurations: null, dependencies: null };
+const NONE = {
+  properties: null,
+  file: null,
+  solution: null,
+  configurations: null,
+  dependencies: null,
+};
 
 export const useProjectDialogs = create<{
   properties: PropertiesTarget | null;
+  file: FileTarget | null;
   solution: SolutionDialog | null;
   /** The configuration manager of a tab's solution. */
   configurations: { tabId: string } | null;
@@ -28,17 +40,16 @@ export const useProjectDialogs = create<{
   /** Opened once: the chunk is loaded and stays mounted (closing animation). */
   loaded: boolean;
   openProperties(target: PropertiesTarget): void;
+  openFileProperties(target: FileTarget): void;
   openSolution(dialog: SolutionDialog): void;
   openConfigurations(tabId: string): void;
   openDependencies(tabId: string, project?: string): void;
   close(): void;
 }>()((set) => ({
-  properties: null,
-  solution: null,
-  configurations: null,
-  dependencies: null,
+  ...NONE,
   loaded: false,
   openProperties: (properties) => set({ ...NONE, properties, loaded: true }),
+  openFileProperties: (file) => set({ ...NONE, file, loaded: true }),
   openSolution: (solution) => set({ ...NONE, solution, loaded: true }),
   openConfigurations: (tabId) => set({ ...NONE, configurations: { tabId }, loaded: true }),
   openDependencies: (tabId, project) =>

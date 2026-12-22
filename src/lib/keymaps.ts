@@ -69,6 +69,7 @@ export const SHORTCUT_SCOPES: Record<ShortcutId, ShortcutScope> = {
   cutFile: 'explorer',
   copyFile: 'explorer',
   pasteFile: 'explorer',
+  itemProperties: 'explorer',
   triggerSuggest: 'editor',
   parameterHints: 'editor',
   goToDefinition: 'editor',

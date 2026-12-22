@@ -7,7 +7,8 @@ namespace Baku.WorkspaceHost;
 /// <summary>
 /// Methods of the workspace host (docs/ARCHITECTURE.md, ".NET workspace host"):
 /// <c>initialize</c>, <c>solution/load</c>, <c>project/evaluate</c>, <c>project/evaluateMany</c>,
-/// <c>project/properties</c> and <c>project/setProperties</c> (issue #33), <c>solution/edit</c> and
+/// <c>project/properties</c> and <c>project/setProperties</c> (issue #33), <c>project/fileProperties</c>,
+/// <c>project/setFileProperties</c> and <c>project/includeFiles</c>, <c>solution/edit</c> and
 /// <c>solution/migrate</c> (issue #34), <c>project/frameworks</c> and <c>project/retarget</c> (issue #36), <c>resx/generate</c> and <c>settings/generate</c> (issue #62), <c>pdb/sources</c> (issue #78), the <c>nuget/*</c> methods (issue #35, <see cref="NuGetPlugin"/>);
 /// <c>shutdown</c>, <c>exit</c> and <c>$/cancelRequest</c> are handled by <see cref="JsonRpcServer"/>.
 /// </summary>
@@ -51,6 +52,13 @@ internal static class HostMethods
             await ProjectProperties.ReadAsync(Parse<PropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
         ["project/setProperties"] = async (parameters, cancellationToken) =>
             await ProjectProperties.WriteAsync(Parse<SetPropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        // Build action, copy and custom tool of a file; files added to a classic project (FileProperties.cs).
+        ["project/fileProperties"] = async (parameters, cancellationToken) =>
+            await FileProperties.ReadAsync(Parse<FilePropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        ["project/setFileProperties"] = async (parameters, cancellationToken) =>
+            await FileProperties.WriteAsync(Parse<SetFilePropertiesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
+        ["project/includeFiles"] = async (parameters, cancellationToken) =>
+            await FileProperties.IncludeAsync(Parse<IncludeFilesParams>(parameters), Directory.GetCurrentDirectory(), cancellationToken).ConfigureAwait(false),
         ["solution/edit"] = async (parameters, cancellationToken) =>
             await SolutionEditor.EditAsync(Parse<SolutionEditParams>(parameters), cancellationToken).ConfigureAwait(false),
         ["regex/check"] = (parameters, _) =>

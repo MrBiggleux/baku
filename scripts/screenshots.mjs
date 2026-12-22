@@ -977,6 +977,52 @@ scenarios['solution-newproject'] = async () => {
   await page.close();
 };
 
+// "Add existing": a folder with a project and scripts, mirrored in the solution.
+scenarios['solution-folder'] = async () => {
+  const page = await session('dark');
+  await openAddMenu(page);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('treeitem', { name: 'Contoso.Shop', exact: true })
+    .click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Ajouter', exact: true }).hover();
+  await page.getByRole('menuitem', { name: 'Dossier existant…' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await page.waitForTimeout(400);
+  await page.keyboard.type('tools');
+  await dialog.getByRole('switch').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('switch').click();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(500);
+  await shot(page, 'solution-folder-dark');
+  await page.close();
+};
+
+// Properties of a file: an HTML template embedded in its assembly, with the code that reads it.
+scenarios['file-properties'] = async () => {
+  for (const scheme of ['dark', 'light']) {
+    const page = await session(scheme);
+    await page.getByText('Contoso.Shop').first().click();
+    await page.waitForTimeout(400);
+    const item = (name) => page.getByRole('treeitem', { name, exact: true });
+    await item('src').click();
+    await item('Contoso.Shop.Infrastructure').click();
+    await item('Emails').click();
+    await item('order-confirmed.html').click();
+    await page.keyboard.press('Alt+Enter');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Action de génération' }).click();
+    await page.getByRole('option', { name: 'EmbeddedResource' }).click();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(500);
+    await shot(page, `file-properties-${scheme}`);
+    await page.close();
+  }
+};
+
 // NuGet package manager (issue #35): Browse with a search and the details of a package for the
 // whole solution; Updates with a vulnerable and a deprecated package; the explorer's badges.
 async function openNuget(scheme) {

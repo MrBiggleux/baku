@@ -37,6 +37,10 @@ import type {
   GeneratedFiles,
   NestingInfo,
   DownloadProgress,
+  FileProperties,
+  FilePropertiesResult,
+  FolderScan,
+  ImportedEntry,
   ProjectEditResult,
   ProjectFacts,
   ProjectProperties,
@@ -251,6 +255,9 @@ export const tauriBackend: Backend = {
   renameFile: (root, from, to) => invoke<void>('files_rename', { root, from, to }),
   transferFiles: (root, sources, dir, copy) =>
     invoke<string[]>('files_transfer', { root, sources, dir, copy }),
+  importFiles: (root, sources, dir) =>
+    invoke<ImportedEntry[]>('files_import', { root, sources, dir }),
+  scanFolder: (root, folder) => invoke<FolderScan>('files_scan_folder', { root, folder }),
   trashFiles: (root, paths) => invoke<void>('files_trash', { root, paths }),
   deleteFiles: (root, paths) => invoke<void>('files_delete', { root, paths }),
   // Revealed by the engine (path checked inside the root), not by the opener's JS API.
@@ -274,6 +281,19 @@ export const tauriBackend: Backend = {
       projectPath,
       edit,
     }),
+  fileProperties: (tabId, solutionPath, projectPath, file) =>
+    invoke<FileProperties>('dotnet_file_properties', { tabId, solutionPath, projectPath, file }),
+  setFileProperties: (tabId, solutionPath, projectPath, file, edit) =>
+    invoke<FilePropertiesResult>('dotnet_set_file_properties', {
+      tabId,
+      solutionPath,
+      projectPath,
+      file,
+      edit,
+    }),
+  includeFiles: async (tabId, solutionPath, projectPath, files) => {
+    await invoke('dotnet_include_files', { tabId, solutionPath, projectPath, files });
+  },
   editSolution: async (tabId, solutionPath, operations) => {
     await invoke('dotnet_solution_edit', { tabId, solutionPath, operations });
   },
@@ -319,7 +339,12 @@ export const tauriBackend: Backend = {
       defaultPath: root,
       filters:
         kind === 'project'
-          ? [{ name: 'Project', extensions: ['csproj', 'fsproj', 'vbproj', 'esproj', 'proj'] }]
+          ? [
+              {
+                name: 'Project',
+                extensions: ['csproj', 'fsproj', 'vbproj', 'esproj', 'sqlproj', 'proj'],
+              },
+            ]
           : kind === 'assembly'
             ? [{ name: 'Assembly', extensions: ['dll', 'exe', 'winmd'] }]
             : undefined,

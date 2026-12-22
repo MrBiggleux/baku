@@ -1,7 +1,7 @@
 // Solution editing (issue #34): solution folder paths as the workspace host names them
 // (`/src/Shared/`), where an item may be dragged, names of new folders and projects. Pure
 // functions, tested; the operations are written by the host (lib/solutionActions.ts).
-import type { SolutionNode, Workspace } from './types';
+import type { FolderScan, SolutionNode, SolutionOperation, Workspace } from './types';
 import { isEvaluable } from './explorerTree';
 
 /** The workspace is a `.sln` or a `.slnx` (a project or a folder opened alone has no solution). */
@@ -155,6 +155,76 @@ export const languageOption = (languages: readonly string[], chosen: string) =>
   chosen && chosen !== languages[0] ? chosen : undefined;
 
 /**
+ * Solution folder that takes the files added at the root, where neither solution format has a
+ * place for them: the one the solution has under the name Visual Studio gives it (English or
+ * French), else a new `Solution Items`.
+ */
+export function itemsFolder(nodes: SolutionNode[]): string {
+  const existing = nodes.find(
+    (n) => n.type === 'folder' && /^(solution items|éléments de solution)$/i.test(n.name),
+  );
+  return folderPath([existing?.type === 'folder' ? existing.name : 'Solution Items']);
+}
+
+/** What the window "Add an existing folder" adds: paths relative to the scanned folder. */
+export interface FolderChoice {
+  projects: readonly string[];
+  files: readonly string[];
+}
+
+/**
+ * Operations that add a folder of the disk to the solution folder `into` ('' = the root): its
+ * sub-folders become solution folders, each project goes in the one that holds its directory
+ * (`tools/Seeder/Seeder.csproj` in `/tools/`), each loose file in the one of its directory. A
+ * folder that directly holds a project is that project's: no solution folder is made for it.
+ */
+export function folderOperations(
+  nodes: SolutionNode[],
+  scan: FolderScan,
+  into: string,
+  choice: FolderChoice,
+): SolutionOperation[] {
+  const parents = folderNames(into);
+  const own =
+    // The workspace's own folder is the solution's root; a folder added to the solution folder
+    // of its name fills it.
+    scan.base === '' ||
+    parents.at(-1) === scan.name ||
+    scan.projects.some((project) => !project.includes('/'))
+      ? []
+      : [scan.name];
+  const directories = (path: string) => path.split('/').slice(0, -1);
+  const absolute = (path: string) => (scan.base ? `${scan.base}/${path}` : path);
+  return [
+    ...choice.projects.map((project): SolutionOperation => {
+      const to = folderPath([...parents, ...own, ...directories(project).slice(0, -1)]);
+      return { op: 'addProject', project: absolute(project), ...(to ? { to } : {}) };
+    }),
+    ...choice.files.map((file): SolutionOperation => {
+      const folder = folderPath([...parents, ...own, ...directories(file)]);
+      return { op: 'addFile', folder: folder || itemsFolder(nodes), file: absolute(file) };
+    }),
+  ];
+}
+
+/** The C#, F# or VB project whose directory holds a file (the deepest one), if any. */
+export function projectOfFile(nodes: SolutionNode[], file: string): string | undefined {
+  let best: string | undefined;
+  let depth = -1;
+  for (const p of allProjects(nodes)) {
+    if (!isEvaluable(p.kind)) continue;
+    const dir = p.path.split('/').slice(0, -1).join('/');
+    const inside = dir === '' || file.startsWith(`${dir}/`);
+    const d = dir ? dir.split('/').length : 0;
+    if (inside && d > depth) {
+      best = p.path;
+      depth = d;
+    }
+  }
+  return best;
+}
+
+/**
  * Project the "properties" command is about: the project selected in the explorer (`p:` row
  * key), else the one holding the active file (deepest folder), else the first C#, F# or VB one.
  */
@@ -166,19 +236,5 @@ export function currentProject(
   const projects = allProjects(nodes).filter((p) => isEvaluable(p.kind));
   const chosen = selected?.startsWith('p:') ? selected.slice(2) : undefined;
   if (chosen && projects.some((p) => p.path === chosen)) return chosen;
-  if (activeFile) {
-    let best: string | undefined;
-    let depth = -1;
-    for (const p of projects) {
-      const dir = p.path.split('/').slice(0, -1).join('/');
-      const inside = dir === '' || activeFile.startsWith(`${dir}/`);
-      const d = dir ? dir.split('/').length : 0;
-      if (inside && d > depth) {
-        best = p.path;
-        depth = d;
-      }
-    }
-    if (best) return best;
-  }
-  return projects[0]?.path;
+  return (activeFile && projectOfFile(nodes, activeFile)) || projects[0]?.path;
 }

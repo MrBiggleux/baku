@@ -48,6 +48,11 @@ import type {
   DownloadProgress,
   NewProjectSpec,
   ProjectEdit,
+  FileProperties,
+  FilePropertiesEdit,
+  FilePropertiesResult,
+  FolderScan,
+  ImportedEntry,
   ProjectEditResult,
   ProjectFacts,
   ProjectProperties,
@@ -354,6 +359,13 @@ export interface Backend {
    * drop: a conflict gets a free name (`Order (2).cs`). Returns the new paths, in order.
    */
   transferFiles(root: string, sources: string[], dir: string, copy: boolean): Promise<string[]>;
+  /**
+   * Copies files and folders of the disk (absolute paths) into the folder `dir` ('' = root), a
+   * conflict getting a free name; an entry already in this folder stays as it is.
+   */
+  importFiles(root: string, sources: string[], dir: string): Promise<ImportedEntry[]>;
+  /** Projects and loose files of a folder (relative to `root`, or absolute). */
+  scanFolder(root: string, folder: string): Promise<FolderScan>;
   /** Moves entries to the system trash; `trash-failed` when the system has none for them. */
   trashFiles(root: string, paths: string[]): Promise<void>;
   /** Deletes entries permanently (only after `trash-failed`, with the user's consent). */
@@ -397,6 +409,31 @@ export interface Backend {
     edit: ProjectEdit,
   ): Promise<ProjectEditResult>;
   /**
+   * Build action, copy to the output, custom tool and resource name of a file of a project
+   * (paths relative to the workspace root), evaluated by the host.
+   */
+  fileProperties(
+    tabId: string,
+    solutionPath: string,
+    projectPath: string,
+    file: string,
+  ): Promise<FileProperties>;
+  /** Writes them in the project file with the fewest elements; answers them read again. */
+  setFileProperties(
+    tabId: string,
+    solutionPath: string,
+    projectPath: string,
+    file: string,
+    edit: FilePropertiesEdit,
+  ): Promise<FilePropertiesResult>;
+  /** Lists new files in a classic project; no effect on an SDK-style one (its globs do). */
+  includeFiles(
+    tabId: string,
+    solutionPath: string,
+    projectPath: string,
+    files: string[],
+  ): Promise<void>;
+  /**
    * Changes the solution (`.sln` or `.slnx`, issue #34) by the host, ids and configurations
    * kept; never deletes a file. Reopen the workspace afterwards.
    */
@@ -435,7 +472,8 @@ export interface Backend {
   migrateSolution(tabId: string, solutionPath: string): Promise<string>;
   /**
    * Asks for files with the system dialog, from `root` (`project`: project files only,
-   * `assembly`: `.dll` / `.exe`); absolute paths, `null` when cancelled (always in demo mode).
+   * `assembly`: `.dll` / `.exe`); absolute paths, `null` when cancelled. The demo has no dialog:
+   * `any` answers fictitious files outside the workspace, the others `null`.
    */
   pickFiles(root: string, kind: 'project' | 'assembly' | 'any'): Promise<string[] | null>;
   /**

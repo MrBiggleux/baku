@@ -692,3 +692,89 @@ button.origin-badge:hover {
 .project-dependencies-name {
   font-weight: 500;
 }
+
+/* Properties of a file: rows of the project window, without the origin column. */
+.file-properties .props-row {
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+}
+/* Height animated when the build action becomes (or stops being) an embedded resource. */
+.file-resource {
+  overflow: hidden;
+}
+/* The focus ring of the field, inside the clipped section. */
+.file-resource .input:focus-visible {
+  outline-offset: -2px;
+}
+.file-resource-code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg-elev);
+  font-size: 12px;
+}
+.file-resource-code code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-source {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+.file-source dt {
+  color: var(--text-muted);
+}
+.file-source dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.file-source .origin-badge {
+  max-width: 100%;
+}
+
+/* "Add existing": lists of chosen files, folder scanned. */
+.add-existing p {
+  margin: 0;
+}
+/* Height kept from the start: a window that grew once the folder is read would move away from the
+   list of suggestions open under the field. */
+.add-existing-folder {
+  min-height: 330px;
+}
+.add-existing .candidates {
+  max-height: 220px;
+  overflow: auto;
+}
+.add-existing .icon-btn {
+  margin-left: auto;
+}
+.add-existing-name,
+.add-existing-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.add-existing-choice input {
+  accent-color: var(--accent);
+}
+.add-existing-found {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.add-existing-files {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.add-existing-files .switch {
+  margin-left: auto;
+}

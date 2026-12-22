@@ -59,6 +59,7 @@ export const help: Messages['help'] = {
     cutFile: 'Explorateur : couper',
     copyFile: 'Explorateur : copier',
     pasteFile: 'Explorateur : coller',
+    itemProperties: 'Explorateur : propriétés du fichier ou du projet',
     triggerSuggest: 'Suggestions de complétion',
     parameterHints: 'Paramètres de la méthode',
     goToDefinition: 'Aller à la définition',

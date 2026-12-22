@@ -57,6 +57,9 @@ export const explorer = {
     open: 'Open',
     newFile: 'New file…',
     newFolder: 'New folder',
+    addExisting: 'Add existing',
+    existingFiles: 'Files…',
+    existingFolder: 'Folder…',
     cut: 'Cut',
     copy: 'Copy',
     paste: 'Paste',
@@ -137,6 +140,11 @@ export const explorer = {
   },
   pathCopied: 'Path copied',
   nameCopied: 'Name copied',
+  addedOne: '“{name}” added',
+  addedMany: {
+    one: '{count} item added',
+    other: '{count} items added',
+  },
   failed: {
     create: 'Cannot create “{name}”',
     rename: 'Cannot rename “{name}”',
@@ -144,6 +152,8 @@ export const explorer = {
     paste: 'Cannot paste',
     move: 'Cannot move “{name}”',
     reveal: 'Cannot reveal “{name}”',
+    addExisting: 'Cannot add the files',
+    includeInProject: 'Files copied, but not listed in {name}',
   },
   dependencies: {
     dependencies: 'Dependencies',

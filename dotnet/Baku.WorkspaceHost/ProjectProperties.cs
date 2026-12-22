@@ -124,7 +124,7 @@ internal static partial class ProjectProperties
 /// <summary>The only class of the properties touching MSBuild types (see <see cref="MsBuildLocation"/>).</summary>
 internal static class MsBuildProperties
 {
-    private const ProjectLoadSettings LoadSettings =
+    internal const ProjectLoadSettings LoadSettings =
         ProjectLoadSettings.IgnoreMissingImports
         | ProjectLoadSettings.IgnoreInvalidImports
         | ProjectLoadSettings.IgnoreEmptyImports
@@ -231,9 +231,24 @@ internal static class MsBuildProperties
         }
     }
 
-    internal static Project Load(ProjectCollection collection, EvaluationContext context, string full, string? solutionPath, string? configuration)
+    /// <summary>The properties a build of the solution gives its projects (some depend on them).</summary>
+    internal static Dictionary<string, string> SolutionProperties(string? solutionPath)
     {
         var global = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (solutionPath is null)
+            return global;
+        var solution = Path.GetFullPath(solutionPath);
+        global["SolutionPath"] = solution;
+        global["SolutionDir"] = Path.GetDirectoryName(solution) + Path.DirectorySeparatorChar;
+        global["SolutionFileName"] = Path.GetFileName(solution);
+        global["SolutionName"] = Path.GetFileNameWithoutExtension(solution);
+        global["SolutionExt"] = Path.GetExtension(solution);
+        return global;
+    }
+
+    internal static Project Load(ProjectCollection collection, EvaluationContext context, string full, string? solutionPath, string? configuration)
+    {
+        var global = SolutionProperties(solutionPath);
         if (configuration is not null)
         {
             // `Debug|x64`: the configuration and the platform.
@@ -241,15 +256,6 @@ internal static class MsBuildProperties
             global["Configuration"] = bar < 0 ? configuration : configuration[..bar];
             if (bar >= 0)
                 global["Platform"] = configuration[(bar + 1)..];
-        }
-        if (solutionPath is not null)
-        {
-            var solution = Path.GetFullPath(solutionPath);
-            global["SolutionPath"] = solution;
-            global["SolutionDir"] = Path.GetDirectoryName(solution) + Path.DirectorySeparatorChar;
-            global["SolutionFileName"] = Path.GetFileName(solution);
-            global["SolutionName"] = Path.GetFileNameWithoutExtension(solution);
-            global["SolutionExt"] = Path.GetExtension(solution);
         }
         return Project.FromFile(full, new ProjectOptions
         {

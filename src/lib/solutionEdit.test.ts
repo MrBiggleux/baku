@@ -7,12 +7,15 @@ import {
   currentProject,
   defaultProjectDir,
   folderNameError,
+  folderOperations,
+  itemsFolder,
   languageOption,
   parentFolder,
   projectNameError,
+  projectOfFile,
   subfolderNames,
 } from './solutionEdit';
-import type { SolutionNode } from './types';
+import type { FolderScan, SolutionNode } from './types';
 
 const NODES: SolutionNode[] = [
   { type: 'folder', name: 'Solution Items', children: [{ type: 'file', path: 'README.md' }] },
@@ -86,5 +89,64 @@ describe('solution editing', () => {
     expect(currentProject(NODES, null, null)).toBe('src/Api/Api.csproj');
     // A JavaScript project has no MSBuild properties.
     expect(currentProject(NODES, 'p:web/web.esproj', 'web/src/main.ts')).toBe('src/Api/Api.csproj');
+  });
+
+  it('mirrors an existing folder as solution folders', () => {
+    const scan: FolderScan = {
+      name: 'tools',
+      base: 'tools',
+      projects: ['Seeder/Seeder.csproj', 'db/Migrator/Migrator.csproj'],
+      files: ['README.md', 'scripts/reset.ps1'],
+      truncated: false,
+    };
+    expect(folderOperations(NODES, scan, '', scan)).toEqual([
+      { op: 'addProject', project: 'tools/Seeder/Seeder.csproj', to: '/tools/' },
+      { op: 'addProject', project: 'tools/db/Migrator/Migrator.csproj', to: '/tools/db/' },
+      { op: 'addFile', folder: '/tools/', file: 'tools/README.md' },
+      { op: 'addFile', folder: '/tools/scripts/', file: 'tools/scripts/reset.ps1' },
+    ]);
+    // Under another folder, the chosen projects only; the folder of its own name is filled.
+    const some = { projects: ['Seeder/Seeder.csproj'], files: [] };
+    expect(folderOperations(NODES, scan, '/src/', some)).toEqual([
+      { op: 'addProject', project: 'tools/Seeder/Seeder.csproj', to: '/src/tools/' },
+    ]);
+    expect(folderOperations(NODES, { ...scan, name: 'src' }, '/src/', some)).toEqual([
+      { op: 'addProject', project: 'tools/Seeder/Seeder.csproj', to: '/src/' },
+    ]);
+  });
+
+  it('adds the folder of a project, or the root, without a folder of its own', () => {
+    const project: FolderScan = {
+      name: 'Seeder',
+      base: '/elsewhere/Seeder',
+      projects: ['Seeder.csproj'],
+      files: [],
+      truncated: false,
+    };
+    expect(folderOperations(NODES, project, '', project)).toEqual([
+      { op: 'addProject', project: '/elsewhere/Seeder/Seeder.csproj' },
+    ]);
+    const root: FolderScan = {
+      name: 'shop',
+      base: '',
+      projects: ['tools/Seeder/Seeder.csproj'],
+      files: ['LICENSE'],
+      truncated: false,
+    };
+    expect(folderOperations(NODES, root, '', root)).toEqual([
+      { op: 'addProject', project: 'tools/Seeder/Seeder.csproj', to: '/tools/' },
+      { op: 'addFile', folder: '/Solution Items/', file: 'LICENSE' },
+    ]);
+    expect(itemsFolder([])).toBe('/Solution Items/');
+    expect(itemsFolder([{ type: 'folder', name: 'Éléments de solution', children: [] }])).toBe(
+      '/Éléments de solution/',
+    );
+  });
+
+  it('finds the project that holds a file', () => {
+    expect(projectOfFile(NODES, 'src/Api/Data/a.json')).toBe('src/Api/Api.csproj');
+    expect(projectOfFile(NODES, 'src/ApiX/a.json')).toBeUndefined();
+    // Not an MSBuild project of C#, F# or Visual Basic.
+    expect(projectOfFile(NODES, 'web/index.html')).toBeUndefined();
   });
 });

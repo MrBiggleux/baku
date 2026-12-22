@@ -146,6 +146,25 @@ fn evaluates_projects_with_the_real_host() {
         .unwrap()
         .contains("<RootNamespace>Shop</RootNamespace>"));
 
+    // Properties of a file: embedded, then read again; an SDK-style project lists no file.
+    let logo = root.join("src/Shop.Domain/logo.svg");
+    std::fs::write(&logo, "<svg />").unwrap();
+    let file = host.file_properties(&domain, None, &logo).unwrap();
+    assert_eq!(file["buildAction"], "None");
+    let edit = serde_json::json!({
+        "buildAction": "EmbeddedResource",
+        "metadata": { "CopyToOutputDirectory": "PreserveNewest" },
+    });
+    let set = host
+        .set_file_properties(&domain, None, &logo, &edit)
+        .unwrap();
+    assert_eq!(set["properties"]["manifestName"], "Shop.logo.svg");
+    let file = host.file_properties(&domain, None, &logo).unwrap();
+    assert_eq!(file["buildAction"], "EmbeddedResource");
+    assert_eq!(file["copyToOutputDirectory"], "PreserveNewest");
+    let included = host.include_files(&domain, None, &[logo]).unwrap();
+    assert_eq!(included["written"].as_array().unwrap().len(), 0);
+
     // Solution editing (issue #34): a folder added, written back as .slnx.
     let edited = host
         .edit_solution(

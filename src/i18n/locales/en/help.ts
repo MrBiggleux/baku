@@ -55,6 +55,7 @@ export const help = {
     cutFile: 'Explorer: cut',
     copyFile: 'Explorer: copy',
     pasteFile: 'Explorer: paste',
+    itemProperties: 'Explorer: properties of the file or project',
     triggerSuggest: 'Completion suggestions',
     parameterHints: 'Method parameters',
     goToDefinition: 'Go to definition',

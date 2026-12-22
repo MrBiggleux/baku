@@ -250,6 +250,8 @@ pub fn run() {
             commands::files_create_dir,
             commands::files_rename,
             commands::files_transfer,
+            commands::files_import,
+            commands::files_scan_folder,
             commands::files_trash,
             commands::files_delete,
             commands::files_reveal,
@@ -261,6 +263,9 @@ pub fn run() {
             // Properties window (issue #33) and solution editing (issue #34).
             dotnet_host::dotnet_project_properties,
             dotnet_host::dotnet_set_project_properties,
+            dotnet_host::dotnet_file_properties,
+            dotnet_host::dotnet_set_file_properties,
+            dotnet_host::dotnet_include_files,
             dotnet_host::dotnet_solution_load,
             dotnet_host::dotnet_solution_edit,
             dotnet_host::dotnet_solution_configurations,

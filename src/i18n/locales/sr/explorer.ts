@@ -62,6 +62,9 @@ export const explorer: Messages['explorer'] = {
     open: 'Otvori',
     newFile: 'Novi fajl…',
     newFolder: 'Nova fascikla',
+    addExisting: 'Dodaj postojeće',
+    existingFiles: 'Fajlovi…',
+    existingFolder: 'Fascikla…',
     cut: 'Iseci',
     copy: 'Kopiraj',
     paste: 'Nalepi',
@@ -141,6 +144,12 @@ export const explorer: Messages['explorer'] = {
   },
   pathCopied: 'Putanja kopirana',
   nameCopied: 'Ime kopirano',
+  addedOne: 'Dodato: „{name}“',
+  addedMany: {
+    one: 'Dodata {count} stavka',
+    few: 'Dodate {count} stavke',
+    other: 'Dodato {count} stavki',
+  },
   failed: {
     create: 'Nije moguće napraviti „{name}”',
     rename: 'Nije moguće preimenovati „{name}”',
@@ -148,6 +157,8 @@ export const explorer: Messages['explorer'] = {
     paste: 'Nije moguće nalepiti',
     move: 'Nije moguće premestiti „{name}”',
     reveal: 'Nije moguće prikazati „{name}”',
+    addExisting: 'Nije moguće dodati fajlove',
+    includeInProject: 'Fajlovi su kopirani, ali nisu upisani u {name}',
   },
   dependencies: {
     dependencies: 'Zavisnosti',
