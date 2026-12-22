@@ -33,12 +33,37 @@ to be installed by hand).
 
 ## 2. Publish a signed version
 
+Set the variables in the shell that publishes, never in a file of the repository. The private key
+file is itself encrypted: only its password has to be typed or read from the keychain.
+
+macOS, Linux:
+
 ```sh
-export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/baku-updates.key)"
-export TAURI_SIGNING_PRIVATE_KEY_PASSWORD='…'
 export BAKU_UPDATE_PUBKEY="$(cat ~/.tauri/baku-updates.key.pub)"
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/baku-updates.key)"
+printf 'Password of the update key: '; read -rs TAURI_SIGNING_PRIVATE_KEY_PASSWORD; echo
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+```
+
+Windows (PowerShell):
+
+```powershell
+$env:BAKU_UPDATE_PUBKEY = Get-Content "$HOME\.tauri\baku-updates.key.pub" -Raw
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content "$HOME\.tauri\baku-updates.key" -Raw
+$password = Read-Host 'Password of the update key' -AsSecureString
+$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [Net.NetworkCredential]::new('', $password).Password
+```
+
+Then, on each system (the **same** key pair everywhere):
+
+```sh
+npm run release:check
 npm run publication -- --release
 ```
+
+`release:check` (`scripts/release-check.mjs`) signs a sample and checks it with the public key,
+looks for the tools and, on macOS, asks Apple whether the certificate and the credentials below are
+accepted. It shows no value.
 
 - `BAKU_UPDATE_PUBKEY` (named by the `clePublique` setting of the `publication` section of
   `package.json`) is read at compile time (`option_env!`): the public key is compiled into
@@ -98,7 +123,17 @@ Security › App-Specific Passwords) and the **Team ID** (developer.apple.com �
 ## 3. Build signed and notarised
 
 Tauri signs and notarises during `tauri build` when these variables are set in the shell that
-runs `npm run publication`:
+runs `npm run publication`, for instance:
+
+```sh
+export APPLE_SIGNING_IDENTITY='Developer ID Application: Name (TEAMID)'
+export APPLE_API_ISSUER='…'
+export APPLE_API_KEY='…'
+export APPLE_API_KEY_PATH="$HOME/.tauri/AuthKey_….p8"
+```
+
+`security find-identity -v -p codesigning` shows the exact name of the certificate. The .NET hosts
+bundled as resources hold managed assemblies only: nothing else to sign for the notarisation.
 
 | Variable                                      | Value                                            |
 | --------------------------------------------- | ------------------------------------------------ |
@@ -129,7 +164,7 @@ its origin. With a code signing certificate (OV or EV) imported in the user's ce
 store of the publishing machine, Tauri signs the NSIS installer and the executables with
 `signtool` when `bundle.windows.certificateThumbprint` (the certificate's thumbprint),
 `digestAlgorithm` (`sha256`) and `timestampUrl` are set, for instance in a
-`src-tauri/tauri.windows.conf.json` written on the publishing machine and not committed (Tauri
+`src-tauri/tauri.windows.conf.json` written on the publishing machine and ignored by git (Tauri
 merges it on Windows). Without a certificate the installer stays unsigned. A certificate on a hardware token (recent EV) or Azure Trusted Signing needs a
 `signCommand` instead.
 
