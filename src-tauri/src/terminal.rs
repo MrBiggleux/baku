@@ -115,6 +115,10 @@ impl Terminals {
         rows: u16,
         sink: impl Fn(TerminalEvent) + Send + Sync + 'static,
     ) -> Result<String, Error> {
+        // Prompts and shell hooks read the folder (Git's `core.fsmonitor`, direnv, mise…).
+        if Path::new(cwd).is_dir() {
+            baku_core::trust::require(Path::new(cwd))?;
+        }
         let pair = native_pty_system()
             .openpty(size(cols, rows))
             .map_err(internal)?;

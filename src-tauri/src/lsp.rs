@@ -203,6 +203,8 @@ fn ensure_tool(
 /// (downloaded on first use, progress in the status bar).
 fn roslyn_starter(app: AppHandle) -> Starter {
     Arc::new(move |request, sink| {
+        // Restricted mode: the projects are loaded by design-time builds, which run their targets.
+        baku_core::trust::require(&request.root)?;
         let state = app.state::<LanguageServers>();
         let spec = state.spec(roslyn::TOOL)?;
         let dotnet = app
@@ -317,7 +319,11 @@ fn typescript_starter(app: AppHandle) -> Starter {
         let spec = state.spec(typescript::SERVER_TOOL)?;
         let node = state.node(spec.node_runtime.as_deref().unwrap_or("0"))?;
         let cli = ensure_tool(&app, &spec, request, sink)?;
-        let tsserver = match typescript::workspace_tsserver(&request.root) {
+        // The workspace's own TypeScript is code of the repository: Baku's in restricted mode.
+        let own = baku_core::trust::is_trusted(&request.root)
+            .then(|| typescript::workspace_tsserver(&request.root))
+            .flatten();
+        let tsserver = match own {
             Some(tsserver) => tsserver,
             None => ensure_tool(
                 &app,
@@ -339,6 +345,9 @@ fn typescript_starter(app: AppHandle) -> Starter {
 /// not find alone (`cargo metadata`, no build script run).
 fn rust_starter() -> Starter {
     Arc::new(move |request, _sink| {
+        // Restricted mode: rust-analyzer runs build scripts, macros and the toolchain the
+        // repository names (`rust-toolchain.toml`, `.cargo/config.toml`).
+        baku_core::trust::require(&request.root)?;
         let program = baku_core::native::rust_analyzer()?;
         let manifests: Vec<PathBuf> = baku_core::cargo::discover(&request.root)
             .unwrap_or_default()
@@ -354,6 +363,8 @@ fn rust_starter() -> Starter {
 /// build folders (or of its CMake projects' build folders).
 fn clangd_starter() -> Starter {
     Arc::new(move |request, _sink| {
+        // Restricted mode: `compile_commands.json` gives clangd its command lines.
+        baku_core::trust::require(&request.root)?;
         let program = baku_core::native::clangd()?;
         let commands = baku_core::native::compile_commands_dir(&request.root).or_else(|| {
             baku_core::cmake::discover(&request.root)
@@ -375,6 +386,8 @@ fn clangd_starter() -> Starter {
 /// The request's root is the sketch folder.
 fn arduino_starter(app: AppHandle) -> Starter {
     Arc::new(move |request, sink| {
+        // Restricted mode: arduino-cli compiles the sketch.
+        baku_core::trust::require(&request.root)?;
         let state = app.state::<LanguageServers>();
         let cli = crate::arduino::cli_of(&app, &app.state::<crate::arduino::Boards>())?;
         let sketch = &request.root;
@@ -418,7 +431,10 @@ fn angular_starter(app: AppHandle) -> Starter {
         let spec = state.spec(angular::SERVER_TOOL)?;
         let node = state.node(spec.node_runtime.as_deref().unwrap_or("0"))?;
         let server = ensure_tool(&app, &spec, request, sink)?;
-        let probes = match angular::Probes::workspace(&angular::project_dirs(&request.root)) {
+        let own = baku_core::trust::is_trusted(&request.root)
+            .then(|| angular::Probes::workspace(&angular::project_dirs(&request.root)))
+            .flatten();
+        let probes = match own {
             Some(probes) => probes,
             None => {
                 let service = state.spec(angular::SERVICE_TOOL)?;

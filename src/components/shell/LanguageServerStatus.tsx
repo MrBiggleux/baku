@@ -3,7 +3,7 @@
 // is not available (a click starts it again).
 import { CircleAlert, Download, Loader2, Sparkles, X } from 'lucide-react';
 import { memo } from 'react';
-import { describeError, useT } from '../../i18n';
+import { describeError, isEngineError, useT } from '../../i18n';
 import { backend } from '../../lib/backend';
 import { LANGUAGES } from '../../editor/languages';
 import { attachedFolderOf, sketchOfServerKey } from '../../lib/locations';
@@ -99,6 +99,8 @@ const ServerItem = memo(function ServerItem({
     }
     case 'failed':
     case 'restarting': {
+      // Restricted mode: said once by its own item (TrustStatus), not once per language.
+      if (isEngineError(status.error) && status.error.code === 'workspace-untrusted') return null;
       const failed = status.state === 'failed';
       const reason = status.error ? `\n${describeError(status.error, t)}` : '';
       return (

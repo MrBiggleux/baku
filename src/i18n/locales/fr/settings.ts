@@ -26,7 +26,8 @@ export const settings: Messages['settings'] = {
     'Pas disponible sur ce système : utilisez « Ouvrir avec » du Finder.',
   shellIntegrationFailed: 'Impossible de modifier le menu contextuel du système.',
   display: 'Affichage',
-  aboutLicence: 'Logiciel libre sous licence MIT, membre de la suite Bestiaire.',
+  aboutLicence:
+    'Logiciel libre sous licence GNU GPL v3 ou ultérieure, membre de la suite Bestiaire. Le code que Baku écrit dans vos projets est à vous.',
   aboutIcons: 'Icônes de fichiers : Material Icon Theme (licence MIT).',
   licenses: {
     open: 'Licences et composants…',

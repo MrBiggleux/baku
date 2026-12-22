@@ -32,9 +32,12 @@
     "active": true,
     "targets": "all",
     "category": "DeveloperTool",
+    "license": "GPL-3.0-or-later",
     "resources": {
       "resources/dotnet/": "dotnet/",
-      "resources/plugins/": "plugins/"
+      "resources/plugins/": "plugins/",
+      "../LICENSE": "LICENSE",
+      "../EXCEPTIONS.md": "EXCEPTIONS.md"
     },
     "fileAssociations": [
       {

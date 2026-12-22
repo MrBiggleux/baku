@@ -1580,6 +1580,7 @@ pub fn restore_spec(
 /// Runs the downloads of a [`LanguageService`] and waits for them (no window on Windows);
 /// the error carries the end of MSBuild's output.
 pub fn run_restore(spec: &ProcessSpec) -> Result<(), Error> {
+    crate::trust::require(Path::new(&spec.cwd))?;
     let mut command = std::process::Command::new(&spec.program);
     command
         .args(&spec.args)

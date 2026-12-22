@@ -6,8 +6,7 @@
  * file icons, native controls). Set on <html> by hooks/useTheme.ts, and on the previews of the
  * settings, hence attribute selectors rather than `:root`. The list of the themes (name,
  * family) is in lib/themes.ts; lib/themes.test.ts checks that every palette defines every
- * variable below, the contrasts of the high contrast and Baku palettes, and the text on the
- * accent and on an error in all of them.
+ * variable below and the contrasts of the high contrast and Baku palettes.
  *
  * Variables of a palette:
  *   --bg, --bg-elev, --bg-elev-2, --bg-hover  background, panels, fields and cards, hover
@@ -15,8 +14,9 @@
  *   --text, --text-muted, --text-faint        main, secondary and discreet text
  *   --highlight, --highlight-text             search result
  *   --accent                                  default accent (a setting replaces it)
- *   --on-accent, --on-error                   text on the accent, on an error (optional: the
- *     value of the family otherwise)
+ *   --on-accent, --on-error                   text on the accent, on an error
+ *   --accent-hover-tint                       mixed into the accent on hover (--accent-hover): away
+ *     from --on-accent (white under a dark text, black under a white one), to keep its contrast
  *   --error, --warn, --info, --ok             states
  *   --syn-*                                   syntax colours (TextMate scopes, editor and diffs):
  *     keyword, control (flow keywords), string, number, comment, type, interface, struct,
@@ -74,8 +74,10 @@
   --ft-pink: #ef82b4;
   --ft-purple: #b18cf0;
   --ft-grey: #8a92a6;
-  /* The accents and errors of the dark palettes are light: dark text on them. */
+  /* Text on the accent and on an error: here, by family, never in `:root` below (it would win
+     over the light family for every palette without its own). */
   --on-accent: #14111f;
+  --accent-hover-tint: white 20%;
   --on-error: #14111f;
   color-scheme: dark;
 }
@@ -113,8 +115,9 @@
   --ft-pink: #c8407e;
   --ft-purple: #7d4fd0;
   --ft-grey: #6b7285;
-  --on-accent: #fff;
-  --on-error: #fff;
+  --on-accent: #ffffff;
+  --accent-hover-tint: black 15%;
+  --on-error: #ffffff;
   color-scheme: light;
 }
 
@@ -133,9 +136,7 @@
   --text-faint: #79738f;
   --highlight: #f5d76e;
   --highlight-text: #1a1a1a;
-  /* Accent: lavender, between the two of the icon (public/baku.svg). No --on-accent nor
-   * --on-error here: this block is also `:root`, after the families, and would impose them on
-   * every palette without its own (light ones included). */
+  /* Accent: lavender, between the two of the icon (public/baku.svg). */
   --accent: #9b7bea;
   --error: #f0707e;
   --warn: #f0b450;
@@ -724,8 +725,8 @@
   --text-faint: #8c909c;
   --highlight: #f2e6a7;
   --highlight-text: #1e1f22;
-  /* IntelliJ's #3574f0, slightly darker: white text on it at 4.5:1 (4.28:1 otherwise). */
-  --accent: #336fe6;
+  /* A shade darker than #3574f0: white text on it reaches 4.5:1. */
+  --accent: #3170ec;
   --error: #d82d3e;
   --warn: #9e6603;
   --info: #2569ef;
@@ -872,8 +873,8 @@
   --highlight: #f0d77a;
   --highlight-text: #073642;
   --accent: #268bd2;
-  /* Solarized's blue is too light for white text (3.68:1). */
   --on-accent: #14111f;
+  --accent-hover-tint: white 20%;
   --error: #d22623;
   --warn: #ac5400;
   --info: #1f71ab;
@@ -1663,7 +1664,10 @@
  */
 [data-palette] {
   --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  /* The accent as a text or an icon, stronger on the background of the family… */
   --accent-strong: color-mix(in srgb, var(--accent) 80%, white);
+  /* …and as the background of a hovered button, under --on-accent. */
+  --accent-hover: color-mix(in srgb, var(--accent), var(--accent-hover-tint));
   /* Diffs: added / removed lines, derived from --ok and --error. */
   --diff-add: color-mix(in srgb, var(--ok) 15%, transparent);
   --diff-add-strong: color-mix(in srgb, var(--ok) 32%, transparent);

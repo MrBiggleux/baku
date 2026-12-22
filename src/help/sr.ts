@@ -22,6 +22,7 @@ import { sr as notes } from './notes';
 import { sr as stack } from './stack';
 import { sr as devtools } from './devtools';
 import { sr as npm } from './npm';
+import { sr as trust } from './trust';
 import { sr as styles } from './styles';
 import { sr as native } from './native';
 import { sr as t4 } from './t4';
@@ -597,7 +598,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'TypeScript i JavaScript' },
         {
           type: 'p',
-          text: 'Prvi `.ts`, `.tsx`, `.js` ili `.jsx` fajl u kartici (uključujući Angular `.component.ts` fajlove) pokreće **typescript-language-server** (Apache 2.0 licenca) na **Node.js**-u računara. Koristi TypeScript radnog prostora (`node_modules/typescript`) kad postoji, kao VS Code, a inače onaj koji Baku preuzme (oko 5 MB iz npm registra, provereno na isti način).',
+          text: 'Prvi `.ts`, `.tsx`, `.js` ili `.jsx` fajl u kartici (uključujući Angular `.component.ts` fajlove) pokreće **typescript-language-server** (Apache 2.0 licenca) na **Node.js**-u računara. U [folderu od poverenja](#trust) koristi TypeScript radnog prostora (`node_modules/typescript`) kad postoji, a inače onaj koji Baku preuzme (oko 5 MB iz npm registra, provereno na isti način).',
         },
         {
           type: 'list',
@@ -613,7 +614,7 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Angular' },
         {
           type: 'p',
-          text: 'U **Angular projektu** (fascikla sa `angular.json`, ili Nx `project.json` koji se kompajlira Angularom, u radnom prostoru ili u [priključenoj fascikli](#explorer) kao što je front-end `UI`), prvi šablon ili komponenta pokreće **@angular/language-server** (MIT licenca) na istom Node.js-u, pored TypeScript servera. Koristi `@angular/language-service` i TypeScript radnog prostora kad ih ima, a inače par koji Baku preuzme (oko 5 MB iz npm registra, provereno na isti način, uz TypeScript ako ga još nema).',
+          text: 'U **Angular projektu** (fascikla sa `angular.json`, ili Nx `project.json` koji se kompajlira Angularom, u radnom prostoru ili u [priključenoj fascikli](#explorer) kao što je front-end `UI`), prvi šablon ili komponenta pokreće **@angular/language-server** (MIT licenca) na istom Node.js-u, pored TypeScript servera. U [folderu od poverenja](#trust) koristi `@angular/language-service` i TypeScript radnog prostora kad ih ima, a inače par koji Baku preuzme (oko 5 MB iz npm registra, provereno na isti način, uz TypeScript ako ga još nema).',
         },
         {
           type: 'list',
@@ -718,7 +719,7 @@ export const sr: HelpContent = {
           type: 'list',
           items: [
             'Link ka fajlu radnog prostora (`docs/architecture.md`) otvara ga u editoru; `#sidro` pomera pregled; web adresa se otvara u pregledaču.',
-            'Slike: web slike i fajlovi slika radnog prostora (PNG, JPEG, GIF, WebP, SVG…, najviše 8 MB) se prikazuju.',
+            'Slike: web slike i fajlovi slika radnog prostora (PNG, JPEG, GIF, WebP, SVG…, najviše 8 MB) se prikazuju. U [ograničenom režimu](#trust) web slike čekaju klik: učitavanje govori njihovom serveru da čitate dokument.',
             'Jira ključevi, GitHub reference i Confluence linkovi uključenih dodataka su takođe linkovi ([Jira, Confluence, GitHub](#integrations)).',
           ],
         },
@@ -1268,6 +1269,7 @@ export const sr: HelpContent = {
     stack,
     devtools,
     npm,
+    trust,
     styles,
     legacy,
     preview,

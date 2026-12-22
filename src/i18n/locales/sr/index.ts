@@ -52,6 +52,7 @@ import { shell } from './shell';
 import { tasks } from './tasks';
 import { terminal } from './terminal';
 import { tests } from './tests';
+import { trust } from './trust';
 import { ui } from './ui';
 import { updates } from './updates';
 import { wf3 } from './wf3';
@@ -110,6 +111,7 @@ export const sr: Messages = {
   tasks,
   terminal,
   tests,
+  trust,
   ui,
   updates,
   wf3,

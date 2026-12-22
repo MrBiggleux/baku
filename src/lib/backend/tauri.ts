@@ -107,6 +107,8 @@ import type {
   UpdateInfo,
   VisualStudioT4,
   NetfxDiagnosis,
+  TrustedFolder,
+  TrustStatus,
   Workspace,
 } from '../types';
 import type { NugetMethods } from '../nuget/types';
@@ -157,6 +159,9 @@ export const tauriBackend: Backend = {
   openWorkspace: (path) => invoke<Workspace>('workspace_open', { path }),
   saveAttachedFolders: (path, attached) =>
     invoke<void>('workspace_save_attached', { path, attached }),
+  trustStatus: (root, opened) => invoke<TrustStatus>('trust_status', { root, opened }),
+  setTrust: (path, decision) => invoke<void>('trust_set', { path, decision }),
+  listTrust: () => invoke<TrustedFolder[]>('trust_list'),
   pickWorkspace: async (kind) => {
     const picked = await open(
       kind === 'folder'

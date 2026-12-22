@@ -1,9 +1,10 @@
 //! Updates of Baku from the Bestiaire website: the downloads manifest
 //! (`telechargements/manifeste.json`) lists the published versions, their notes and their
 //! files (size, SHA-256). Baku looks for a newer version there, downloads the installer of its
-//! system, checks its digest and, when a public key is compiled in (`BAKU_UPDATE_PUBKEY`), its
-//! minisign signature (`<installer>.sig`, made by `tauri signer sign` in `npm run
-//! publication`). Installing only launches the file checked this way, kept here: the UI never
+//! system, checks its digest and its minisign signature (`<installer>.sig`, made by `tauri signer
+//! sign` in `npm run publication`) with the public key compiled in (`BAKU_UPDATE_PUBKEY`). A
+//! build without that key downloads nothing: it announces the version and shows the website.
+//! Installing only launches the file checked this way, kept here: the UI never
 //! passes a path.
 //!
 //! From Gitsune ae9906a `src-tauri/src/updater.rs`; differences: English comments, app id
@@ -29,7 +30,7 @@ const APP: &str = "baku";
 const MAX_SIZE: u64 = 1024 * 1024 * 1024;
 
 /// Minisign public key of the updates (output of `tauri signer generate`), compiled in by the
-/// publication; without it, only the SHA-256 digest of the manifest is checked.
+/// publication; without it, no installer is downloaded (security audit 2026-11-07, M4).
 const PUBLIC_KEY: Option<&str> = option_env!("BAKU_UPDATE_PUBKEY");
 
 /// Newer version available, as the UI shows it.
@@ -44,7 +45,7 @@ pub struct UpdateInfo {
     pub prerelease: bool,
     /// Installer for this system; `None`: nothing to download here (website page).
     pub file: Option<UpdateFile>,
-    /// The installer will be checked by signature (key compiled in and `.sig` published).
+    /// The installer will be checked by signature: always, as soon as there is a file.
     pub signed: bool,
     /// In-place installation (Windows, AppImage); otherwise the file is opened.
     pub installs: bool,
@@ -118,7 +119,26 @@ struct ManifestFile {
 struct Candidate {
     version: String,
     file: ManifestFile,
+    signature: ManifestFile,
+}
+
+/// What can be downloaded and checked: a file with its digest and its signature, whose name
+/// carries the version announced (the signature covers the name, see `verify_signature`).
+/// Otherwise the website page is shown instead.
+fn installable(
+    file: ManifestFile,
     signature: Option<ManifestFile>,
+    version: &str,
+) -> Option<Candidate> {
+    let signature = signature.filter(|s| safe_path(&s.chemin))?;
+    // Packages write a prerelease their own way (`0.6.0~beta.1`).
+    let plain = |text: &str| text.replace(['~', '_'], "-").to_ascii_lowercase();
+    let named = plain(&file.nom).contains(&plain(version));
+    (named && file.sha256.is_some() && safe_path(&file.chemin)).then(|| Candidate {
+        version: version.to_owned(),
+        file,
+        signature,
+    })
 }
 
 fn candidate() -> &'static Mutex<Option<Candidate>> {
@@ -327,7 +347,9 @@ pub async fn check(prerelease: bool) -> Result<Option<UpdateInfo>, Error> {
         return Ok(None);
     };
     let (os, arch) = platform();
-    let picked = pick_file(&version.fichiers, os, arch).filter(|(f, _)| safe_path(&f.chemin));
+    let picked = PUBLIC_KEY
+        .and_then(|_| pick_file(&version.fichiers, os, arch))
+        .and_then(|(file, signature)| installable(file, signature, &parsed.to_string()));
     let installs = os == "windows" || appimage().is_some();
     let info = UpdateInfo {
         current: current.to_string(),
@@ -335,20 +357,16 @@ pub async fn check(prerelease: bool) -> Result<Option<UpdateInfo>, Error> {
         date: version.date.clone(),
         notes: version.notes.clone().unwrap_or_default(),
         prerelease: !parsed.pre.is_empty(),
-        file: picked.as_ref().map(|(f, _)| UpdateFile {
-            name: f.nom.clone(),
-            size: f.taille.unwrap_or(0),
+        file: picked.as_ref().map(|c| UpdateFile {
+            name: c.file.nom.clone(),
+            size: c.file.taille.unwrap_or(0),
         }),
-        signed: PUBLIC_KEY.is_some() && picked.as_ref().is_some_and(|(_, s)| s.is_some()),
+        signed: picked.is_some(),
         installs: installs && picked.is_some(),
         page_url: format!("{SITE}/#/"),
     };
     if let Ok(mut last) = candidate().lock() {
-        *last = picked.map(|(file, signature)| Candidate {
-            version: info.version.clone(),
-            file,
-            signature: signature.filter(|s| safe_path(&s.chemin)),
-        });
+        *last = picked;
     }
     Ok(Some(info))
 }
@@ -359,8 +377,14 @@ fn download_dir(version: &str) -> PathBuf {
 }
 
 /// Checks the minisign signature (`.sig` of `tauri signer sign`: signature file encoded in
-/// base64) with the compiled public key.
-fn verify_signature(data: &[u8], signature_b64: &str, public_key_b64: &str) -> Result<(), Error> {
+/// base64) with the compiled public key. The name of the file is part of what is signed (trusted
+/// comment `file:<name>`): an older installer, though signed, cannot be served as a newer one.
+fn verify_signature(
+    data: &[u8],
+    signature_b64: &str,
+    public_key_b64: &str,
+    name: &str,
+) -> Result<(), Error> {
     let decode = |text: &str| {
         base64::engine::general_purpose::STANDARD
             .decode(text.trim())
@@ -374,7 +398,15 @@ fn verify_signature(data: &[u8], signature_b64: &str, public_key_b64: &str) -> R
         .and_then(|s| minisign_verify::Signature::decode(&s).ok())
         .ok_or_else(|| Error::new(ErrorCode::UpdateSignature).detail("unreadable signature"))?;
     key.verify(data, &signature, false)
-        .map_err(|e| Error::new(ErrorCode::UpdateSignature).detail(e))
+        .map_err(|e| Error::new(ErrorCode::UpdateSignature).detail(e))?;
+    let signed_name = signature
+        .trusted_comment()
+        .split('\t')
+        .find_map(|part| part.strip_prefix("file:"));
+    if signed_name != Some(name) {
+        return Err(Error::new(ErrorCode::UpdateSignature).detail("signature of another file"));
+    }
+    Ok(())
 }
 
 /// Downloads the installer of `version` (the one of the last check), checks its size, digest
@@ -390,26 +422,20 @@ pub async fn download(version: &str, progress: impl Fn(u64, u64)) -> Result<(), 
     if expected_size > MAX_SIZE {
         return Err(failed("size"));
     }
-    // Signature required as soon as a key is compiled in: an unsigned file is refused.
-    let signature = match (PUBLIC_KEY, &found.signature) {
-        (Some(_), Some(sig)) => Some(
-            check_status(
-                client()
-                    .get(file_url(&sig.chemin))
-                    .timeout(Duration::from_secs(30))
-                    .send()
-                    .await
-                    .map_err(net_error)?,
-            )?
-            .text()
+    let Some(public_key) = PUBLIC_KEY else {
+        return Err(Error::new(ErrorCode::UpdateSignature).detail("no key in this build"));
+    };
+    let signature = check_status(
+        client()
+            .get(file_url(&found.signature.chemin))
+            .timeout(Duration::from_secs(30))
+            .send()
             .await
             .map_err(net_error)?,
-        ),
-        (Some(_), None) => {
-            return Err(Error::new(ErrorCode::UpdateSignature).detail("signature missing"))
-        }
-        (None, _) => None,
-    };
+    )?
+    .text()
+    .await
+    .map_err(net_error)?;
 
     let dir = download_dir(version);
     std::fs::create_dir_all(&dir)?;
@@ -445,18 +471,17 @@ pub async fn download(version: &str, progress: impl Fn(u64, u64)) -> Result<(), 
         .file
         .sha256
         .as_deref()
-        .is_none_or(|h| h.eq_ignore_ascii_case(&digest));
+        .is_some_and(|h| h.eq_ignore_ascii_case(&digest));
     if !size_ok || !hash_ok {
         let _ = std::fs::remove_file(&partial);
         return Err(Error::new(ErrorCode::UpdateChecksum).subject(found.file.nom.clone()));
     }
-    if let (Some(key), Some(sig)) = (PUBLIC_KEY, signature) {
-        let data = std::fs::read(&partial)?;
-        if let Err(e) = verify_signature(&data, &sig, key) {
-            let _ = std::fs::remove_file(&partial);
-            return Err(e);
-        }
+    let data = std::fs::read(&partial)?;
+    if let Err(e) = verify_signature(&data, &signature, public_key, &found.file.nom) {
+        let _ = std::fs::remove_file(&partial);
+        return Err(e);
     }
+    drop(data);
     std::fs::rename(&partial, &target)?;
     *ready().lock().map_err(internal)? = Some((version.to_string(), target));
     Ok(())
@@ -649,6 +674,25 @@ mod tests {
     }
 
     #[test]
+    fn only_signed_files_with_a_digest_are_offered() {
+        let nom = "Baku_0.5.0_x64-setup.exe";
+        let exe = ManifestFile {
+            sha256: Some("00".into()),
+            ..file(nom, "windows", None, "installateur")
+        };
+        let sig = file(&format!("{nom}.sig"), "windows", None, "signature");
+        assert!(installable(exe.clone(), Some(sig.clone()), "0.5.0").is_some());
+        assert!(installable(exe.clone(), None, "0.5.0").is_none());
+        // An older installer announced as a newer version.
+        assert!(installable(exe.clone(), Some(sig.clone()), "0.6.0").is_none());
+        let no_digest = ManifestFile {
+            sha256: None,
+            ..exe
+        };
+        assert!(installable(no_digest, Some(sig), "0.5.0").is_none());
+    }
+
+    #[test]
     fn safe_paths_and_names() {
         assert!(safe_path("baku/0.5.0/Baku setup.exe"));
         assert!(!safe_path("baku/../loginu/x.exe"));
@@ -669,10 +713,13 @@ mod tests {
     fn minisign_signature() {
         const KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAyNDI2RDk2M0NFOUIyNzQKUldSMHN1azhsbTFDQXRSbHJsbkplSHUvUmJWV0JPSGc3ejB1WllXRU5JbFBhSkRrWm5KSXdJVlQK";
         const SIG: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSMHN1azhsbTFDQW1wVnJIWWVzc2h3VzY3cnFLdXdqd0kxemRLZmt5NXg4eFp4Y1FKVytweTdxd0RoSTE3YUFXU2ZQWXQ3bXRHWE1Sd21pTTk0S3VaQ2JGYW1vQ1NYaVFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzkzMTI2NTYxCWZpbGU6ZGF0YS50eHQKZms2bjU3NDBjYVBpTHM5VnEyS2NDdWZrenZzMWsydGtoeVZ0QlpUd2Y5NTJKS3k4QzM0em1ERkhMUEpjMlFBNkplSnhPeUtVekJrRlUvK1RGMmdZQkE9PQo=";
-        assert!(verify_signature(b"gitsune", SIG, KEY).is_ok());
-        let altered = verify_signature(b"gitsunf", SIG, KEY).unwrap_err();
+        assert!(verify_signature(b"gitsune", SIG, KEY, "data.txt").is_ok());
+        let altered = verify_signature(b"gitsunf", SIG, KEY, "data.txt").unwrap_err();
         assert_eq!(altered.code, ErrorCode::UpdateSignature);
-        let unreadable = verify_signature(b"x", "not base64 !", "not a key").unwrap_err();
+        // The same signature under the name of another version.
+        let renamed = verify_signature(b"gitsune", SIG, KEY, "data-2.txt").unwrap_err();
+        assert_eq!(renamed.code, ErrorCode::UpdateSignature);
+        let unreadable = verify_signature(b"x", "not base64 !", "not a key", "x").unwrap_err();
         assert_eq!(unreadable.code, ErrorCode::UpdateSignature);
     }
 

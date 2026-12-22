@@ -733,6 +733,8 @@ pub async fn plugins_process_start(
             .permissions
             .check_program(&spec.program, &active.settings)?;
         let root = Plugins::root(&call)?;
+        // Even from its cache: its arguments name the workspace (`codeql database create`).
+        baku_core::trust::require(&root)?;
         let cwd = match spec.cwd.as_deref() {
             Some(cwd) if cwd.starts_with("${cache}") => {
                 let cache = plugins
@@ -752,6 +754,10 @@ pub async fn plugins_process_start(
         baku_core::plugins::Permissions::check_process_env(
             spec.env.keys().chain(spec.secret_env.keys()),
         )?;
+        // Nor argument; Baku's own plugins pass the build command the user typed (CodeQL).
+        if active.source != baku_core::plugins::PluginSource::Builtin {
+            baku_core::plugins::Permissions::check_process_args(&spec.program, &spec.args)?;
+        }
         let mut env = spec.env;
         for (variable, name) in &spec.secret_env {
             let key = active.permissions.check_secret(&call.id, name)?;

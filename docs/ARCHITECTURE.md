@@ -205,6 +205,20 @@ next to an API) joins the workspace of a tab.
   folder; its documents are sent relative to it and its answers come back with the `@<id>/`
   prefix (`fromServerKeyPath`).
 
+## Workspace trust (ADR 0023)
+
+- **Core**: `baku_core::trust` keeps the decisions (`trust.json`, configuration folder) and
+  `trust::require(folder)` refuses (`workspace-untrusted`) at every function that starts a program
+  for a workspace. `tests/trust_guard.rs` lists the files that start programs without asking, each
+  with its reason. Not installed (tests, benchmarks): everything is allowed.
+- **Language servers** (`src-tauri/src/lsp.rs`): Roslyn, rust-analyzer, clangd and the Arduino server
+  are refused; TypeScript and Angular run with Baku's own packages; HTML, CSS and JSON are unchanged.
+- **UI**: `store/trust.ts` asks the engine about the root and the attached folders of each opened
+  workspace; `TrustHost` shows the question, `TrustStatus` the restricted mode, `TrustSettings` the
+  list. After a decision, the servers restart, the .NET host starts or stops and the tasks are read
+  again. A refusal shown as a toast offers to review the trust.
+- **Demo**: every workspace is trusted, except those of `localStorage['baku.demo.trust']`.
+
 ## Workspace names
 
 - **Name in Baku**: `store/workspace.ts` keeps `aliases` (workspace path → name, persisted with the
@@ -920,13 +934,8 @@ commit. Fix it there, never in the submodule of Baku, then bump the submodule he
 - **After a clone**: `git submodule update --init` (or `git clone --recurse-submodules`).
 - **Bump**: `git -C vendor/bestiaire fetch && git -C vendor/bestiaire checkout <commit or kit-vX.Y.Z>`,
   then commit `vendor/bestiaire` (`build(kit): …`).
-- **CI**: the repositories are private. Every job that builds the kit checks out Baku with the
-  workflow's `GITHUB_TOKEN`, then the submodule (`git submodule update --init`, step "Bestiaire
-  kit") with the **`BESTIAIRE_TOKEN`** secret: a fine-grained personal access token limited to the
-  `bestiaire` repository, permission _Contents: read-only_, saved in Baku's _Settings › Secrets
-  and variables › Actions_. That token cannot read Baku, so it is never given to
-  `actions/checkout`. `.gitmodules` and `vendor/**` are in the path filters of the UI and Rust
-  jobs, so that a bump runs the checks.
+- **CI**: the `bestiaire` repository is public, so a workflow that needs the kit checks it out with
+  `submodules: true`, without a token. The only workflow today, `release.yml`, does not build.
 
 Used today: `bestiaire-logparse` (`LineDecoder::push` / `flush`, `with_ansi`, `build_profiles`:
 `dotnet-build`, `tsc`, `npm`) in `baku-core::process`, and `<LogLines>` / `findLocations` of

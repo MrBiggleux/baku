@@ -20,6 +20,9 @@ pub enum ErrorCode {
     InvalidPattern,
     /// A path that leaves the workspace root (`..`, absolute path, link pointing outside).
     OutsideWorkspace,
+    /// The folder is not trusted: its code does not run (restricted mode, ADR 0023); `subject` is
+    /// the folder.
+    WorkspaceUntrusted,
     /// File too large to be opened in the editor.
     TooLarge,
     /// A file or folder of that name already exists; `subject` is its path.

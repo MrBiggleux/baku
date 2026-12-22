@@ -28,6 +28,8 @@ export const errors: Messages['errors'] = {
   'update-checksum': 'Preuzeti fajl ({subject}) ne odgovara objavljenom: nije instaliran.',
   'update-signature': 'Potpis ažuriranja nedostaje ili nije ispravan ({subject}).',
   'outside-workspace': 'Putanja van radnog prostora: {subject}.',
+  'workspace-untrusted':
+    'Ograničeni režim: Baku ne pokreće kod iz {subject} dok ne označite da verujete ovom folderu.',
   'too-large': 'Fajl je prevelik za editor: {subject}.',
   'already-exists': '„{subject}” već postoji.',
   'invalid-name': 'Sistem odbija ime: „{subject}”.',

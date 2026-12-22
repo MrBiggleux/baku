@@ -48,6 +48,55 @@ pub fn attached_store(app: &tauri::AppHandle) -> AttachedStore {
     AttachedStore::new(dir.join("workspaces.json"))
 }
 
+/// Decisions of the user about the folders whose code may run (ADR 0023): `trust.json` in the
+/// configuration folder of Baku, never in a workspace. Baku's caches are its own folders.
+pub fn trust_store(app: &tauri::AppHandle) -> baku_core::trust::TrustStore {
+    let paths = app.path();
+    let dir = paths
+        .app_config_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("baku"));
+    let own = [paths.app_cache_dir(), paths.app_data_dir()];
+    baku_core::trust::TrustStore::new(dir.join("trust.json"), own.into_iter().flatten())
+}
+
+fn trust() -> Result<&'static baku_core::trust::TrustStore, baku_core::Error> {
+    baku_core::trust::store()
+        .ok_or_else(|| baku_core::Error::new(baku_core::ErrorCode::Internal).subject("trust"))
+}
+
+/// Trust of a root of a workspace being shown (`opened`: the folder or solution chosen, whose
+/// download mark is looked at).
+#[tauri::command]
+pub async fn trust_status(
+    root: String,
+    opened: String,
+) -> Result<baku_core::trust::TrustStatus, baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(trust()?.open(std::path::Path::new(&root), std::path::Path::new(&opened)))
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Records the user's decision for a folder (`None`: forgotten, asked again).
+#[tauri::command]
+pub async fn trust_set(
+    path: String,
+    decision: Option<baku_core::trust::TrustDecision>,
+) -> Result<(), baku_core::Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        trust()?.set(std::path::Path::new(&path), decision)
+    })
+    .await
+    .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
+}
+
+/// Every folder decided about (Settings › Trusted folders).
+#[tauri::command]
+pub fn trust_list() -> Result<Vec<baku_core::trust::TrustedFolder>, baku_core::Error> {
+    Ok(trust()?.list())
+}
+
 /// Saves the folders attached to a workspace (`path`: what was opened), replacing the list.
 #[tauri::command]
 pub async fn workspace_save_attached(

@@ -22,6 +22,7 @@ import {
   Plus,
   RotateCcw,
   Settings,
+  ShieldCheck,
   Square,
   SquareTerminal,
   Upload,
@@ -63,6 +64,7 @@ import { attempt, notify } from '../store/toasts';
 import { newTerminal } from '../store/terminal';
 import { useEditors } from '../store/editors';
 import { useNpmPackages } from '../store/npmPackages';
+import { useTrust } from '../store/trust';
 import { useWorkspace } from '../store/workspace';
 import type { BuildAction } from './types';
 import { backend } from './backend';
@@ -115,6 +117,14 @@ export function registerShellCommands(): () => void {
       group: workspace,
       icon: icon(FileCode2),
       run: () => openWorkspaceWithDialog('solution'),
+    },
+    {
+      id: 'workspace.trust',
+      label: (t) => t('trust.command'),
+      group: workspace,
+      icon: icon(ShieldCheck),
+      enabled: () => !!activeWorkspace(),
+      run: () => useTrust.getState().review(),
     },
     {
       id: 'workspace.openAsFolder',

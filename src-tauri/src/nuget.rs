@@ -95,6 +95,7 @@ pub async fn nuget_restore(
             .cloned()
             .ok_or_else(|| Error::new(ErrorCode::DotnetSdkMissing))?;
         let (root, solution, is_solution) = workspace_of(&solution_path);
+        baku_core::trust::require(&root)?;
         let targets: Vec<PathBuf> = match kind {
             // The whole solution once (one graph), else the project opened alone.
             RestoreKind::Dotnet if is_solution || projects.is_empty() => vec![solution.clone()],

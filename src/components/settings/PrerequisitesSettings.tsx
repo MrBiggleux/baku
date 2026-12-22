@@ -140,8 +140,10 @@ export default function PrerequisitesSettings() {
       notify.info(t('prerequisites.copied'), step.command);
       return;
     }
-    const { activeId, tabs } = useWorkspace.getState();
-    const cwd = tabs.find((tab) => tab.id === activeId)?.workspace?.root ?? '';
+    const { activeId } = useWorkspace.getState();
+    // In the home folder, never in the workspace: its `.npmrc` or `nuget.config` has no say in
+    // what is installed on the machine.
+    const cwd = '';
     useSettingsDialog.getState().hide();
     useLayout.getState().show('output');
     void useOutput.getState().run({

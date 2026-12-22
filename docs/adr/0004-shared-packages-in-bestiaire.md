@@ -2,6 +2,7 @@
 
 - Status: **accepted** (2026-11-02)
 - Specification: §10b, open decision 4; continues Inkoi ADR 0001 (option c)
+- Update (2026-12-22): `bestiaire` is public, `BESTIAIRE_TOKEN` is no longer needed
 
 ## Context
 

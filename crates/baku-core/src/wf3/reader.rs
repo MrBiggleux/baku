@@ -177,6 +177,7 @@ fn run(
     timeout: Duration,
     args: impl FnOnce(&Path) -> Vec<String>,
 ) -> Result<String, Error> {
+    crate::trust::require(project.parent().unwrap_or(temp))?;
     if !reader_dll.is_file() {
         return Err(
             Error::new(ErrorCode::Wf3ReaderMissing).subject(reader_dll.display().to_string())

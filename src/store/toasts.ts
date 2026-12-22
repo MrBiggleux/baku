@@ -140,7 +140,16 @@ export const notify = {
   error: (title: string, error?: unknown, context?: NotifyContext) => {
     const detail = error === undefined ? undefined : errorText(error);
     record('error', title, detail, error, context);
-    return useToasts.getState().push({ kind: 'error', title, detail }, 8000);
+    // Refused in restricted mode (ADR 0023): the way out is offered with the refusal. (Imported
+    // on demand: the trust store shows notifications itself.)
+    const action =
+      isEngineError(error) && error.code === 'workspace-untrusted'
+        ? {
+            label: t('trust.review'),
+            run: () => void import('./trust').then(({ useTrust }) => useTrust.getState().review()),
+          }
+        : undefined;
+    return useToasts.getState().push({ kind: 'error', title, detail, action }, 8000);
   },
   /**
    * Key event of the IDE (a build or a test run ends, a debug session ends, an AI request fails,

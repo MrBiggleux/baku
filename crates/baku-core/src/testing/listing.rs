@@ -87,6 +87,7 @@ pub fn extra_tests(known: &[TestCase], listed: &[String]) -> Vec<TestCase> {
 /// Runs a command to its end and returns its output (stdout then stderr); killed after
 /// `timeout`.
 pub fn capture(spec: &ProcessSpec, timeout: Duration) -> Result<String, Error> {
+    crate::trust::require(Path::new(&spec.cwd))?;
     let mut command = Command::new(resolve_program(&spec.program));
     command
         .args(&spec.args)
