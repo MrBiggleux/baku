@@ -3,7 +3,7 @@
 // 08ae795, density also exposed as `data-density`, "Seasons" themes and their sky (`useSkyState`,
 // from Datanuki 6a39788 `useSnowState`, without the lite display Baku does not have).
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { textOn } from '../lib/contrast';
+import { accentColors } from '../lib/contrast';
 import { backend } from '../lib/backend';
 import {
   HIGH_CONTRAST_THEMES,
@@ -133,9 +133,15 @@ export function useTheme(): ThemeKind {
     root.dataset.density = density;
     if (accent) root.style.setProperty('--accent', accent);
     else root.style.removeProperty('--accent');
-    const onAccent = accent && textOn(accent);
-    if (onAccent) root.style.setProperty('--on-accent', onAccent);
-    else root.style.removeProperty('--on-accent');
+    // The text on a custom accent and its hover follow it; otherwise the values of the theme.
+    const colors = accentColors(accent);
+    if (colors) {
+      root.style.setProperty('--on-accent', colors.text);
+      root.style.setProperty('--accent-hover-tint', colors.hoverTint);
+    } else {
+      root.style.removeProperty('--on-accent');
+      root.style.removeProperty('--accent-hover-tint');
+    }
     root.style.setProperty('--font-code', CODE_FONTS[codeFont] ?? CODE_FONTS.system);
     root.style.setProperty('--code-size', `${codeSize}px`);
     root.style.setProperty('--row-height', `${ROW_HEIGHTS[density] ?? ROW_HEIGHTS.normal}px`);

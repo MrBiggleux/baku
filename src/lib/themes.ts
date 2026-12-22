@@ -60,6 +60,17 @@ export const SEASONAL_THEMES: Record<ThemeKind, string> = {
   light: 'seasonal-light',
 };
 
+/** Accents offered in the settings: branch colours of the theme (variables), as in Gitsune. */
+export const ACCENTS = [
+  '--lane-3',
+  '--lane-0',
+  '--lane-1',
+  '--lane-2',
+  '--lane-6',
+  '--lane-5',
+  '--lane-4',
+];
+
 /** Is it a "Seasons" theme (the one chosen, or the variant of an occasion)? */
 export const isSeasonal = (id: string) => id.startsWith('seasonal-');
 

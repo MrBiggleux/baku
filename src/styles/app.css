@@ -176,8 +176,8 @@ textarea {
   font-weight: 550;
 }
 .btn.primary:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 .btn.danger {
   background: var(--error);
