@@ -22,6 +22,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   S('general', 'settings.language', 'settings.languageDesc'),
   S('general', 'settings.workspaceTabs', 'settings.workspaceTabsDesc'),
   S('general', 'settings.shellIntegration', 'settings.shellIntegrationDesc'),
+  S('general', 'trust.settings.title', 'trust.settings.desc'),
   S('general', 'explorer.nesting.label', 'explorer.nesting.desc'),
   S('general', 'terminal.defaultShell', 'terminal.settingDesc'),
   S('general', 'netfx.setting', 'netfx.settingDesc'),

@@ -91,6 +91,7 @@ const ICONS: Record<HelpTopicId, LucideIcon> = {
   start: Rocket,
   migrate: Import,
   tabs: AppWindow,
+  trust: ShieldCheck,
   explorer: FolderTree,
   projects: Package,
   resources: Languages,

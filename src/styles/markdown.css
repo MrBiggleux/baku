@@ -365,6 +365,14 @@
   background: var(--bg-elev);
   font-size: 12.5px;
 }
+.md-body .md-image-remote {
+  font-family: inherit;
+  cursor: pointer;
+}
+.md-body .md-image-remote:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
 .md-body .md-image-placeholder code {
   overflow-wrap: anywhere;
 }

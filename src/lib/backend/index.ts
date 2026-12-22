@@ -128,6 +128,9 @@ import type {
   UpdateInfo,
   VisualStudioT4,
   NetfxDiagnosis,
+  TrustDecision,
+  TrustedFolder,
+  TrustStatus,
   Workspace,
 } from '../types';
 import type { NugetMethod, NugetMethods, NugetRestoreKind } from '../nuget/types';
@@ -162,6 +165,16 @@ export interface Backend {
    * application data (`workspaces.json`), never in the solution.
    */
   saveAttachedFolders(path: string, attached: AttachedFolder[]): Promise<void>;
+  /**
+   * Whether the code of a root of a workspace may run (ADR 0023); `opened` is the folder or the
+   * solution chosen: one that comes from the internet is asked about even in a trusted folder.
+   * The engine refuses by itself (`workspace-untrusted`) what the UI would forget to ask.
+   */
+  trustStatus(root: string, opened: string): Promise<TrustStatus>;
+  /** Records a decision for a folder and what it contains (`null`: forgotten, asked again). */
+  setTrust(path: string, decision: TrustDecision | null): Promise<void>;
+  /** Every folder decided about. */
+  listTrust(): Promise<TrustedFolder[]>;
   /**
    * Asks the user for a folder (`folder`) or a solution / project file (`solution`) with the
    * system dialog; `null` when cancelled (always in demo mode).

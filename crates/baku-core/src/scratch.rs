@@ -108,6 +108,7 @@ impl Kernel {
         spec: &KernelSpec,
         on_event: impl Fn(Value) + Send + 'static,
     ) -> Result<Self, Error> {
+        crate::trust::require(Path::new(&spec.working_dir))?;
         let args = command_line(
             host_dll,
             spec,

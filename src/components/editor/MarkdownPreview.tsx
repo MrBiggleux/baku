@@ -18,6 +18,7 @@ import {
   drawDiagrams,
   highlightBlocks,
   linkPluginMatches,
+  loadRemoteImages,
   resetDiagrams,
   showImages,
   type Pass,
@@ -36,12 +37,17 @@ import type { MarkdownMode } from '../../store/markdownView';
 import { markdownOutline } from '../../lib/outline';
 import { useOutline } from '../../store/outline';
 import { useSettings } from '../../store/settings';
+import { trustOf, useTrust } from '../../store/trust';
+import { useWorkspace } from '../../store/workspace';
 import '../../styles/markdown.css';
 
 /** Pause after the last keystroke before the preview follows (ms). */
 const DEBOUNCE_MS = 150;
 /** After a programmatic scroll, the other side ignores its own scroll events this long (ms). */
 const SYNC_GUARD_MS = 120;
+
+/** Documents whose web images were asked for, in a workspace that is not trusted (ADR 0023). */
+const withWebImages = new Set<string>();
 
 /** Anchor to reach once a document opened by a link is rendered (`other.md#section`). */
 const pendingAnchors = new Map<string, string>();
@@ -103,6 +109,9 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
   const kind = useThemeKind();
   const palette = useThemePalette(kind);
   const accent = useSettings((s) => s.accent);
+  // The web images of a trusted workspace load at once; elsewhere, on a click.
+  const workspace = useWorkspace((s) => s.tabs.find((tab) => tab.id === tabId)?.workspace);
+  const trusted = useTrust((s) => trustOf(s.roots, workspace) === 'trusted');
 
   // Enhancements of the blocks not done yet: images, highlighted code, diagrams. React tip:
   // `useEffectEvent` gives effects a function that always sees the latest props (theme,
@@ -119,6 +128,9 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
         root,
         path,
         (p) => t('editor.markdown.imageUnavailable', { path: p }),
+        trusted || withWebImages.has(`${tabId}\n${path}`)
+          ? null
+          : (host) => t('editor.markdown.imageRemote', { host }),
         current,
       );
       await linkPluginMatches(
@@ -210,6 +222,11 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
     }
   }, [kind, palette, accent]);
 
+  // The workspace has just been trusted: its web images no longer wait.
+  useEffect(() => {
+    if (trusted && body.current) loadRemoteImages(body.current);
+  }, [trusted]);
+
   // Anchors measured lazily, dropped when the size of the content changes (images, diagrams,
   // width of the pane).
   useEffect(() => {
@@ -263,6 +280,12 @@ export default function MarkdownPreview({ editor, tabId, root, path, mode, view 
   // Links: anchors scroll the preview, workspace files open in the editor, web addresses in the
   // browser. React tip: one handler on the container (event delegation) for every link.
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    // A web image not loaded yet: the click asks for all those of the document.
+    if (body.current && (e.target as Element).closest('[data-md-remote]')) {
+      withWebImages.add(`${tabId}\n${path}`);
+      loadRemoteImages(body.current);
+      return;
+    }
     const link = (e.target as Element).closest('a');
     if (!link || e.button !== 0) return;
     e.preventDefault();

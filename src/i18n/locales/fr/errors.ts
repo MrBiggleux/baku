@@ -31,6 +31,8 @@ export const errors: Messages['errors'] = {
     'Le fichier téléchargé ({subject}) ne correspond pas à celui publié : il n’a pas été installé.',
   'update-signature': 'La signature de la mise à jour manque ou n’est pas valide ({subject}).',
   'outside-workspace': 'Chemin hors de l’espace de travail : {subject}.',
+  'workspace-untrusted':
+    'Mode restreint : Baku n’exécute pas le code de {subject} tant que ce dossier n’est pas approuvé.',
   'too-large': 'Fichier trop volumineux pour l’éditeur : {subject}.',
   'already-exists': '« {subject} » existe déjà.',
   'invalid-name': 'Nom refusé par le système : « {subject} ».',

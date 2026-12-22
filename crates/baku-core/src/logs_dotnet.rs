@@ -282,6 +282,7 @@ impl Companions {
         if request.target.trim().is_empty() {
             return Err(Error::new(ErrorCode::InvalidData).subject("target"));
         }
+        crate::trust::require(Path::new(&request.target))?;
         let name = launch_name(&request.target);
         let stream = format!("sql-{name}");
         let console = request.console.then(|| format!("console-{name}"));

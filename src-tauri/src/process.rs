@@ -122,6 +122,8 @@ pub async fn dotnet_build(
 ) -> Result<String, Error> {
     blocking(move || {
         let target = PathBuf::from(target);
+        // Some builds run in Baku's cache (compile check): the target is what must be trusted.
+        baku_core::trust::require(&target)?;
         let cwd = target.parent().map(Path::to_owned).unwrap_or_default();
         let options = options.unwrap_or_default();
         // Projects unloaded in the explorer (issue #73) are left out by a solution filter.
@@ -317,6 +319,7 @@ pub async fn netfx_restore(
     target: String,
 ) -> Result<Option<String>, Error> {
     blocking(move || {
+        baku_core::trust::require(Path::new(&target))?;
         let install = app
             .state::<DotnetHosts>()
             .install()

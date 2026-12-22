@@ -205,6 +205,20 @@ next to an API) joins the workspace of a tab.
   folder; its documents are sent relative to it and its answers come back with the `@<id>/`
   prefix (`fromServerKeyPath`).
 
+## Workspace trust (ADR 0023)
+
+- **Core**: `baku_core::trust` keeps the decisions (`trust.json`, configuration folder) and
+  `trust::require(folder)` refuses (`workspace-untrusted`) at every function that starts a program
+  for a workspace. `tests/trust_guard.rs` lists the files that start programs without asking, each
+  with its reason. Not installed (tests, benchmarks): everything is allowed.
+- **Language servers** (`src-tauri/src/lsp.rs`): Roslyn, rust-analyzer, clangd and the Arduino server
+  are refused; TypeScript and Angular run with Baku's own packages; HTML, CSS and JSON are unchanged.
+- **UI**: `store/trust.ts` asks the engine about the root and the attached folders of each opened
+  workspace; `TrustHost` shows the question, `TrustStatus` the restricted mode, `TrustSettings` the
+  list. After a decision, the servers restart, the .NET host starts or stops and the tasks are read
+  again. A refusal shown as a toast offers to review the trust.
+- **Demo**: every workspace is trusted, except those of `localStorage['baku.demo.trust']`.
+
 ## Workspace names
 
 - **Name in Baku**: `store/workspace.ts` keeps `aliases` (workspace path → name, persisted with the

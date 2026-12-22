@@ -505,6 +505,14 @@ impl DebugSession {
                 .subject(&adapter.name)
                 .detail(detail)
         };
+        // Launched in its folder; an attached process already runs.
+        if config.request == DebugRequest::Launch {
+            if Path::new(&config.cwd).is_dir() {
+                crate::trust::require(Path::new(&config.cwd))?;
+            } else if Path::new(&config.program).is_absolute() {
+                crate::trust::require(Path::new(&config.program))?;
+            }
+        }
         let server = adapter.transport == Transport::Server;
         let mut command = Command::new(&adapter.program);
         command

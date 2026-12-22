@@ -136,6 +136,7 @@ pub const QUERY_TIMEOUT: Duration = Duration::from_secs(180);
 /// Runs a command to its end and reads its prefixed output; `ef-command-failed` with the tools'
 /// errors (or the last lines) when it fails.
 pub fn query(spec: &ProcessSpec, timeout: Duration) -> Result<EfQuery, Error> {
+    crate::trust::require(Path::new(&spec.cwd))?;
     let mut command = Command::new(resolve_program(&spec.program));
     crate::dotnet::quiet(&mut command)
         .args(&spec.args)

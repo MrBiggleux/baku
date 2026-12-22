@@ -72,6 +72,7 @@ export const editor: Messages['editor'] = {
     tooLarge: 'Nema pregleda: fajl je prevelik.',
     diagramError: 'Mermaid dijagram nije moguće nacrtati',
     imageUnavailable: 'Slika nije prikazana: {path}',
+    imageRemote: 'Prikaži slike sa veba ({host})',
     formatTable: 'Markdown: formatiraj tabelu',
     noTable: 'Kursor nije u tabeli.',
     imagePasted: 'Slika je sačuvana: {path}',

@@ -59,6 +59,7 @@ import { ImportSettingsSetting } from './ImportSettingsSetting';
 import { KeymapSettings } from './KeymapSettings';
 import { LogSettings } from './LogSettings';
 import { SeasonsSettings } from './SeasonsSettings';
+import { TrustSettings } from './TrustSettings';
 import { CompileCheckSetting } from '../build/CompileCheckBadge';
 import { Select } from '../Select';
 import { Segmented, Setting, Switch } from '../ui';
@@ -208,6 +209,7 @@ function General() {
           onChange={(on) => useSettings.getState().set({ fileNesting: on })}
         />
       </Setting>
+      <TrustSettings />
       <h3>{t('dock.panels.terminal')}</h3>
       <Setting title={t('terminal.defaultShell')} desc={t('terminal.settingDesc')}>
         <DefaultShellSelect />

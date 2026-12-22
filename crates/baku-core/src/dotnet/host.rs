@@ -40,6 +40,8 @@ impl HostProcess {
     /// Starts the host and initialises it. Fails with `dotnet-host-missing` when the DLL is not
     /// there, `dotnet-sdk-missing` when MSBuild cannot be located, `dotnet-host-failed` else.
     pub fn start(dotnet: &DotnetInstall, host_dll: &Path, cwd: &Path) -> Result<Self, Error> {
+        // `global.json`, `Directory.Build.props` and the imports of the workspace take part.
+        crate::trust::require(cwd)?;
         if !host_dll.is_file() {
             return Err(
                 Error::new(ErrorCode::DotnetHostMissing).subject(host_dll.display().to_string())

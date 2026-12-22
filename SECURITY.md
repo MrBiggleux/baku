@@ -11,12 +11,12 @@ host names, tokens).
 
 Reports are read by the author only; the fix is published with a release note once available.
 
-## Known limit: open only workspaces you trust
+## Workspace trust
 
-Baku has no restricted mode yet. As in any IDE, opening a solution or a source file can run code
-of the workspace: MSBuild targets, build scripts and procedural macros of Rust crates, the
-TypeScript or Angular version installed in the workspace. Do not open a repository or an archive
-you do not trust.
+Baku asks before running anything of a folder ([ADR 0023](docs/adr/0023-workspace-trust.md)). Until
+you trust it, the folder is in restricted mode: it can be read and edited, and none of its code
+runs (MSBuild targets, build scripts, tasks, the TypeScript version installed in it). Once trusted,
+its code has your rights, as in any IDE: trust only what you know.
 
 ## Scope
 
@@ -25,6 +25,7 @@ in the system keychain. Reports about these are especially welcome:
 
 - a token or API key leaving the keychain or the engine, or sent to another host than its own;
 - workspace content sent to an AI provider beyond what the settings allow;
+- code of a folder in restricted mode that runs;
 - a plugin doing more than the permissions the user approved;
 - a file read or written outside the workspace without the user's choice;
 - log reception (HTTP, UDP, syslog, OTLP) reachable from outside the machine when it should only

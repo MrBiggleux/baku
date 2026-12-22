@@ -24,6 +24,7 @@
 | [0020](0020-wf3-migration.md)                | Windows Workflow Foundation 3 migration assistant                 | Accepted (2026-11-06)                |
 | [0021](0021-rust-and-cpp.md)                 | Rust and C/C++ projects                                           | Accepted (2026-11-07)                |
 | [0022](0022-licence-gpl.md)                  | GPL-3.0-or-later, with an exception for what Baku writes          | Accepted (2026-12-22)                |
+| [0023](0023-workspace-trust.md)              | Workspace trust and restricted mode                               | Accepted (2026-12-22)                |
 
 A proposed decision is not implemented before it is accepted.
 

@@ -109,6 +109,7 @@ pub fn parse_template_list(text: &str) -> Vec<ProjectTemplate> {
 
 /// Runs `dotnet <args>` in `cwd`; its output, or `dotnet-command-failed` with what it printed.
 fn run(dotnet: &DotnetInstall, cwd: &Path, args: &[&str]) -> Result<String, Error> {
+    crate::trust::require(cwd)?;
     let output = quiet(&mut Command::new(&dotnet.executable))
         .args(args)
         .current_dir(cwd)

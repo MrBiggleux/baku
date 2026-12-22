@@ -58,6 +58,7 @@ import { demoSerial } from './demoSerial';
 import { demoUsb } from './demoUsb';
 import { demoProjectFacts } from './demoDiagrams';
 import { DEMO_USER_TEMPLATES } from './demoTemplates';
+import { demoTrust } from './demoTrust';
 import type { Backend } from './index';
 
 const info: AppInfo = { version: __APP_VERSION__, platform: 'web' };
@@ -168,6 +169,7 @@ export const demoBackend: Backend = {
     }
     DEMO_ATTACHED[path] = structuredClone(attached);
   },
+  ...demoTrust,
   // No system dialog in the browser: the start page lists the demo workspaces instead.
   pickWorkspace: async () => null,
   listFiles: async (root, relative, exclusions, showIgnored) => {

@@ -159,6 +159,8 @@ pub fn prettier(
     let Some((script, cwd)) = find_prettier(root, file) else {
         return Ok(None);
     };
+    // Prettier, its configuration and its plugins are the repository's.
+    crate::trust::require(root)?;
     let mut command = Command::new(node);
     command
         .arg(script)
@@ -195,6 +197,7 @@ pub fn dotnet_format(
     style: bool,
     timeout: Duration,
 ) -> Result<String, Error> {
+    crate::trust::require(root)?;
     let path = crate::files::existing(root, relative)?;
     let original = std::fs::read(&path)?;
     let folder = path.parent().unwrap_or(root).to_owned();

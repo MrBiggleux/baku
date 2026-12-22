@@ -10,6 +10,7 @@ import { TooltipLayer } from './components/TooltipLayer';
 import { Dock } from './components/dock/Dock';
 import { WorkspaceCenter } from './components/editor/WorkspaceCenter';
 import { StatusBar } from './components/shell/StatusBar';
+import { TrustHost } from './components/shell/TrustHost';
 import { TitleBar } from './components/shell/TitleBar';
 import { startHelp } from './help/commands';
 import { useCommandShortcuts } from './hooks/useCommandShortcuts';
@@ -150,6 +151,7 @@ export function App() {
       {/* Hosts of the UI kit: invisible until something shows a toast, a menu, a confirmation,
           a tooltip or the command palette. */}
       <Toasts />
+      <TrustHost />
       <ConfirmHost />
       <ContextMenu />
       <CommandPalette />

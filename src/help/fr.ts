@@ -22,6 +22,7 @@ import { fr as notes } from './notes';
 import { fr as stack } from './stack';
 import { fr as devtools } from './devtools';
 import { fr as npm } from './npm';
+import { fr as trust } from './trust';
 import { fr as styles } from './styles';
 import { fr as native } from './native';
 import { fr as t4 } from './t4';
@@ -601,7 +602,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'TypeScript et JavaScript' },
         {
           type: 'p',
-          text: 'Le premier fichier `.ts`, `.tsx`, `.js` ou `.jsx` d’un onglet (y compris les `.component.ts` d’Angular) démarre **typescript-language-server** (licence Apache 2.0) sur le **Node.js** de la machine. Il utilise le TypeScript de l’espace de travail (`node_modules/typescript`) s’il y en a un, comme VS Code, sinon celui que Baku télécharge (environ 5 Mo depuis le registre npm, vérifié de la même façon).',
+          text: 'Le premier fichier `.ts`, `.tsx`, `.js` ou `.jsx` d’un onglet (y compris les `.component.ts` d’Angular) démarre **typescript-language-server** (licence Apache 2.0) sur le **Node.js** de la machine. Dans un [dossier approuvé](#trust), il utilise le TypeScript de l’espace de travail (`node_modules/typescript`) s’il y en a un, sinon celui que Baku télécharge (environ 5 Mo depuis le registre npm, vérifié de la même façon).',
         },
         {
           type: 'list',
@@ -617,7 +618,7 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Angular' },
         {
           type: 'p',
-          text: 'Dans un **projet Angular** (un dossier avec un `angular.json`, ou un `project.json` Nx qui compile avec Angular, dans l’espace de travail ou dans un [dossier attaché](#explorer) comme un front-end `UI`), le premier template ou composant démarre **@angular/language-server** (licence MIT) sur le même Node.js, à côté du serveur TypeScript. Il utilise le `@angular/language-service` et le TypeScript de l’espace de travail s’il les a, sinon la paire que Baku télécharge (environ 5 Mo depuis le registre npm, vérifiés de la même façon, avec TypeScript s’il n’est pas encore là).',
+          text: 'Dans un **projet Angular** (un dossier avec un `angular.json`, ou un `project.json` Nx qui compile avec Angular, dans l’espace de travail ou dans un [dossier attaché](#explorer) comme un front-end `UI`), le premier template ou composant démarre **@angular/language-server** (licence MIT) sur le même Node.js, à côté du serveur TypeScript. Dans un [dossier approuvé](#trust), il utilise le `@angular/language-service` et le TypeScript de l’espace de travail s’il les a, sinon la paire que Baku télécharge (environ 5 Mo depuis le registre npm, vérifiés de la même façon, avec TypeScript s’il n’est pas encore là).',
         },
         {
           type: 'list',
@@ -722,7 +723,7 @@ export const fr: HelpContent = {
           type: 'list',
           items: [
             'Un lien vers un fichier de l’espace de travail (`docs/architecture.md`) l’ouvre dans l’éditeur ; `#ancre` fait défiler l’aperçu ; une adresse web s’ouvre dans le navigateur.',
-            'Images : celles du web et les fichiers d’image de l’espace de travail (PNG, JPEG, GIF, WebP, SVG…, 8 Mo au plus) s’affichent.',
+            'Images : celles du web et les fichiers d’image de l’espace de travail (PNG, JPEG, GIF, WebP, SVG…, 8 Mo au plus) s’affichent. En [mode restreint](#trust), celles du web attendent un clic : les charger apprend à leur serveur que vous lisez le document.',
             'Les clés Jira, les références GitHub et les liens Confluence des plugins activés sont aussi des liens ([Jira, Confluence, GitHub](#integrations)).',
           ],
         },
@@ -1288,6 +1289,7 @@ export const fr: HelpContent = {
     stack,
     devtools,
     npm,
+    trust,
     styles,
     legacy,
     preview,

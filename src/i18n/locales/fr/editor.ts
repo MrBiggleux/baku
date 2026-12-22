@@ -72,6 +72,7 @@ export const editor: Messages['editor'] = {
     tooLarge: 'Pas d’aperçu : le fichier est trop volumineux.',
     diagramError: 'Diagramme Mermaid impossible à dessiner',
     imageUnavailable: 'Image non affichée : {path}',
+    imageRemote: 'Afficher les images du Web ({host})',
     formatTable: 'Markdown : mettre en forme le tableau',
     noTable: 'Le curseur n’est pas dans un tableau.',
     imagePasted: 'Image enregistrée : {path}',

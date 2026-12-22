@@ -209,6 +209,8 @@ pub fn run(
     temp: &Path,
     timeout: Duration,
 ) -> Result<ProbeResult, Error> {
+    // The probe loads the assemblies of the workspace.
+    crate::trust::require(Path::new(&request.working_dir))?;
     if !probe_dll.is_file() {
         return Err(Error::new(ErrorCode::EfProbeMissing).subject(probe_dll.display().to_string()));
     }
