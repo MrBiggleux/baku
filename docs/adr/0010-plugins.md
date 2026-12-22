@@ -46,7 +46,8 @@ Baku has **its own plugin API**, part of v1. VS Code compatibility is not planne
   **services**, a permission like the others, rather than re-implementing the HTTP clients.
 - **Distribution**: from a local folder or file in v1; a catalogue on the Bestiaire website
   (signed, like the app updates) later.
-- **Licences**: a plugin states its licence in its manifest; a built-in plugin follows
+- **Licences**: a plugin states its licence in its manifest, and chooses it freely
+  ([ADR 0022](0022-licence-gpl.md)); a built-in plugin follows
   `docs/licenses.md` like the app, and drives only tools installed and licensed by the user.
 
 ## Consequences

@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "publisher": "Baku",
   "description": "%description%",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "homepage": "https://codeql.github.com/",
   "engines": { "baku": ">=0.1.0", "api": "^1.0.0" },
   "main": "main.js",

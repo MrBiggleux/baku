@@ -24,7 +24,8 @@ export const settings = {
   shellIntegrationUnsupported: 'Not available on this system: use “Open With” in the Finder.',
   shellIntegrationFailed: 'The context menu of the system could not be changed.',
   display: 'Display',
-  aboutLicence: 'Free software under the MIT licence, member of the Bestiaire suite.',
+  aboutLicence:
+    'Free software under the GNU GPL v3 or later, member of the Bestiaire suite. The code Baku writes in your projects is yours.',
   aboutIcons: 'File icons: Material Icon Theme (MIT licence).',
   licenses: {
     open: 'Licences and components…',

@@ -51,7 +51,7 @@ permissions it asks for), then run its command from the palette. The worker's er
 | `id`               | Lower case, at least two dot-separated parts (`acme.lint`), 64 characters at most.                                           |
 | `name`             | Text or `%key%` of its locales (also `description` and every `title`).                                                       |
 | `version`          | Semantic version. An update that asks for more permissions is approved again.                                                |
-| `license`          | SPDX identifier.                                                                                                             |
+| `license`          | SPDX identifier, of your choice ([EXCEPTIONS.md](../EXCEPTIONS.md)).                                                         |
 | `engines.baku`     | Range of Baku versions (`>=0.2.0`).                                                                                          |
 | `engines.api`      | Range of the plugin API (`^1.3.0`); the API is `1.3.0` (`API_VERSION`, additions of 1.1 to 1.3 below).                       |
 | `main`             | Worker module, relative to the folder.                                                                                       |
