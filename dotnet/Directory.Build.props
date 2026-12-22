@@ -14,6 +14,6 @@
     <Copyright>MrBiggleux</Copyright>
     <RepositoryUrl>https://github.com/MrBiggleux/baku</RepositoryUrl>
     <!-- Same version as the application, kept by release-please (release-please-config.json). -->
-    <Version>0.1.0</Version> <!-- x-release-please-version -->
+    <Version>0.2.0</Version> <!-- x-release-please-version -->
   </PropertyGroup>
 </Project>
