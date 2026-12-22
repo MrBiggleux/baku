@@ -195,6 +195,8 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 fn port_error(port: &str, error: serialport::Error) -> Error {
     let code = match error.kind() {
         // `NoDevice` is also `EBUSY` (another program holds the port: Arduino IDE, a terminal).
+        // Windows gives it for both: a port that is no longer listed was unplugged.
+        serialport::ErrorKind::NoDevice if cfg!(windows) && !is_listed(port) => ErrorCode::NotFound,
         serialport::ErrorKind::NoDevice => ErrorCode::SerialBusy,
         serialport::ErrorKind::Io(std::io::ErrorKind::NotFound) => ErrorCode::NotFound,
         serialport::ErrorKind::Io(std::io::ErrorKind::PermissionDenied) => {
@@ -204,6 +206,13 @@ fn port_error(port: &str, error: serialport::Error) -> Error {
         _ => ErrorCode::SerialFailed,
     };
     Error::new(code).subject(port).detail(error.description)
+}
+
+/// Whether the system lists this port (`true` when it cannot tell).
+fn is_listed(port: &str) -> bool {
+    serialport::available_ports().map_or(true, |ports| {
+        ports.iter().any(|p| p.port_name.eq_ignore_ascii_case(port))
+    })
 }
 
 fn spawn(name: &str, f: impl FnOnce() + Send + 'static) -> Result<JoinHandle<()>, Error> {
@@ -239,7 +248,7 @@ impl Serial {
         if self.sessions().values().any(|s| s.info.port == port) {
             return Err(Error::new(ErrorCode::SerialBusy).subject(port));
         }
-        let mut control = serialport::new(port, settings.baud_rate)
+        let control = serialport::new(port, settings.baud_rate)
             .data_bits(settings.data_bits()?)
             .parity(settings.parity())
             .stop_bits(settings.stop_bits()?)
@@ -248,6 +257,18 @@ impl Serial {
             .dtr_on_open(settings.dtr)
             .open()
             .map_err(|e| port_error(port, e))?;
+        self.start(tab_id, port, settings, control, sink)
+    }
+
+    /// The session of an open port: its threads, and its place in the list.
+    fn start(
+        &self,
+        tab_id: &str,
+        port: &str,
+        settings: SerialSettings,
+        mut control: Box<dyn SerialPort>,
+        sink: impl Fn(SerialEvent) + Send + Sync + 'static,
+    ) -> Result<SessionInfo, Error> {
         // Some drivers ignore `dtr_on_open`: set both lines explicitly (errors ignored on ports
         // without modem lines, such as some USB bridges and pseudo-terminals).
         let _ = control.write_data_terminal_ready(settings.dtr);
@@ -598,11 +619,22 @@ mod tests {
         let serial = Serial::default();
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
-        let info = serial
-            .open("tab", &path, SerialSettings::default(), move |event| {
-                let _ = tx.lock().unwrap().send(event);
-            })
-            .unwrap_or_else(|e| panic!("open {path}: {e:?}"));
+        let sink = move |event| {
+            let _ = tx.lock().unwrap().send(event);
+        };
+        let settings = SerialSettings::default();
+        // macOS refuses to set the speed of a pseudo-terminal (`ENOTTY`): opened without one there,
+        // the session itself is the same.
+        let info = if cfg!(target_os = "macos") {
+            let control = serialport::new(&path, 0)
+                .timeout(READ_TIMEOUT)
+                .open()
+                .unwrap_or_else(|e| panic!("open {path}: {e:?}"));
+            serial.start("tab", &path, settings, control, sink)
+        } else {
+            serial.open("tab", &path, settings, sink)
+        }
+        .unwrap_or_else(|e| panic!("open {path}: {e:?}"));
         assert_eq!(serial.list().len(), 1);
         // A second session on the same port is refused.
         let busy = serial
@@ -627,16 +659,18 @@ mod tests {
         board.read_exact(&mut echoed).unwrap();
         assert_eq!(&echoed, b"ping\n");
 
-        let changed = serial
-            .configure(
-                &info.id,
-                SerialSettings {
-                    baud_rate: 115_200,
-                    ..Default::default()
-                },
-            )
-            .unwrap();
-        assert_eq!(changed.settings.baud_rate, 115_200);
+        let changed = serial.configure(
+            &info.id,
+            SerialSettings {
+                baud_rate: 115_200,
+                ..Default::default()
+            },
+        );
+        if cfg!(target_os = "macos") {
+            assert_eq!(changed.unwrap_err().code, ErrorCode::SerialFailed);
+        } else {
+            assert_eq!(changed.unwrap().settings.baud_rate, 115_200);
+        }
 
         serial.close(&info.id);
         assert!(serial.list().is_empty());
