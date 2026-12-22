@@ -368,6 +368,8 @@ export const demoBackend: Backend = {
     }
   },
   transferFiles: demoFs.transfer,
+  importFiles: demoFs.import,
+  scanFolder: demoFs.scan,
   trashFiles: demoFs.delete,
   deleteFiles: demoFs.delete,
   // No file manager in the browser.
@@ -384,6 +386,19 @@ export const demoBackend: Backend = {
     demoProjectProperties(solutionPath, projectPath),
   setProjectProperties: (_tabId, solutionPath, projectPath, edit) =>
     demoSetProjectProperties(solutionPath, projectPath, edit),
+  // File properties and files of a classic project (demoFileProperties.ts).
+  fileProperties: (_tabId, solutionPath, projectPath, file) =>
+    import('./demoFileProperties').then((m) =>
+      m.demoFileProperties(solutionPath, projectPath, file),
+    ),
+  setFileProperties: (_tabId, solutionPath, projectPath, file, edit) =>
+    import('./demoFileProperties').then((m) =>
+      m.demoSetFileProperties(solutionPath, projectPath, file, edit),
+    ),
+  includeFiles: (_tabId, solutionPath, projectPath, files) =>
+    import('./demoFileProperties').then((m) =>
+      m.demoIncludeFiles(solutionPath, projectPath, files),
+    ),
   editSolution: (_tabId, solutionPath, operations) => demoEditSolution(solutionPath, operations),
   solutionProjects: (_tabId, solutionPath) => demoSolutionProjects(solutionPath),
   // No .NET in the demo: the editor's own parser is the only check.
@@ -401,7 +416,9 @@ export const demoBackend: Backend = {
   newProject: (_tabId, solutionPath, spec) => demoNewProject(solutionPath, spec),
   migrateSolution: (_tabId, solutionPath) => demoMigrateSolution(solutionPath),
   // No system dialog in the browser: the dialogs offer the workspace's files instead.
-  pickFiles: async () => null,
+  // No system dialog in the browser: files that would come from elsewhere on the disk.
+  pickFiles: async (_root, kind) =>
+    kind === 'any' ? ['/demo/downloads/logo.svg', '/demo/downloads/countries.csv'] : null,
   // Simulated file watcher (demoWatch.ts).
   watchWorkspace: demoWatch.watch,
   unwatchWorkspace: demoWatch.unwatch,

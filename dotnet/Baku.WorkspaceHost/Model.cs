@@ -194,6 +194,56 @@ internal sealed record SetPropertiesParams(
 /// <summary>Result of <c>project/setProperties</c>: the files written, and the properties evaluated again.</summary>
 internal sealed record SetPropertiesResult(IReadOnlyList<string> Written, ProjectPropertiesResult Properties);
 
+// ── Properties of a file: `project/fileProperties`, `setFileProperties`, `includeFiles` ────
+
+/// <summary>Parameters of <c>project/fileProperties</c>.</summary>
+/// <param name="File">Relative to the project directory, or absolute.</param>
+internal sealed record FilePropertiesParams(string Path, string File, string? SolutionPath = null);
+
+/// <summary>Result of <c>project/fileProperties</c>.</summary>
+/// <param name="File">Relative to the project directory, <c>/</c> separators.</param>
+/// <param name="BuildAction">Type of its item (<c>Compile</c>, <c>EmbeddedResource</c>…); absent when the project does not include it.</param>
+/// <param name="Actions">Build actions the project offers.</param>
+/// <param name="CopyToOutputDirectory"><c>Never</c>, <c>Always</c>, <c>PreserveNewest</c>…; absent when not set.</param>
+/// <param name="Generator">Custom tool (<c>PublicResXFileCodeGenerator</c>).</param>
+/// <param name="LogicalName">Name set for the embedded resource, instead of the one of its path.</param>
+/// <param name="DefaultManifestName">Name of the path, as an embedded resource; absent when it cannot be told.</param>
+/// <param name="ManifestName">Name of the resource in the assembly, for an embedded resource.</param>
+/// <param name="Origin">What includes the file: the project, an import, or the SDK's globs.</param>
+internal sealed record FilePropertiesResult(
+    string Project,
+    string File,
+    bool SdkStyle,
+    string? BuildAction,
+    IReadOnlyList<string> Actions,
+    string? CopyToOutputDirectory,
+    string? Generator,
+    string? CustomToolNamespace,
+    string? LogicalName,
+    string? DefaultManifestName,
+    string? ManifestName,
+    string? DependentUpon,
+    PropertyOrigin Origin);
+
+/// <summary>Parameters of <c>project/setFileProperties</c>.</summary>
+/// <param name="BuildAction">New build action; empty: out of the project; absent: unchanged.</param>
+/// <param name="Metadata">Values to change among <see cref="FileProperties.Editable"/>; null or empty removes one.</param>
+internal sealed record SetFilePropertiesParams(
+    string Path,
+    string File,
+    string? BuildAction = null,
+    IReadOnlyDictionary<string, string?>? Metadata = null,
+    string? SolutionPath = null);
+
+/// <summary>Result of <c>project/setFileProperties</c>: the files written, and the properties read again.</summary>
+internal sealed record SetFilePropertiesResult(IReadOnlyList<string> Written, FilePropertiesResult Properties);
+
+/// <summary>Parameters of <c>project/includeFiles</c>: files relative to the project directory, or absolute.</summary>
+internal sealed record IncludeFilesParams(string Path, IReadOnlyList<string> Files, string? SolutionPath = null);
+
+/// <summary>Result of <c>project/includeFiles</c>: the project when it was written (a classic one), and the files added to it.</summary>
+internal sealed record IncludeFilesResult(IReadOnlyList<string> Written, IReadOnlyList<string> Included);
+
 // ── Solution editing (issue #34): `solution/edit`, `solution/migrate` ─────────────────────
 
 /// <summary>One change of a solution, applied in order by <c>solution/edit</c>.</summary>

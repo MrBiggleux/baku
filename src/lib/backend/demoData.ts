@@ -209,6 +209,12 @@ export const DEMO_FILES: Record<string, { path: string; ignored?: boolean }[]> =
       'lib/Northwind.Barcodes.dll',
       // Resources, appsettings and nested files (issues #61, #62, demoResources.ts).
       ...DEMO_RESOURCE_FILES['/demo/contoso-shop'],
+      // Tools not in the solution ("Add an existing folder"), a template to embed.
+      'tools/README.md',
+      'tools/Contoso.Shop.Seeder/Contoso.Shop.Seeder.csproj',
+      'tools/Contoso.Shop.Seeder/Program.cs',
+      'tools/scripts/reset-database.ps1',
+      'src/Contoso.Shop.Infrastructure/Emails/order-confirmed.html',
       // .NET Aspire AppHost (the Aspire panel).
       ...DEMO_ASPIRE_FILES,
     ].map((path) => ({ path })),

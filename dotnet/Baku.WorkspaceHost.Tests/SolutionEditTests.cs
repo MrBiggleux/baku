@@ -127,6 +127,8 @@ public class SolutionEditTests
         await Assert.ThrowsAsync<RpcException>(() => EditAsync(workspace, "Contoso.slnx", new SolutionOperation("removeProject", Project: "none/None.csproj")));
         await Assert.ThrowsAsync<RpcException>(() => EditAsync(workspace, "Contoso.slnx", new SolutionOperation("renameFolder", Folder: "/src/", Name: "Solution Items")));
         await Assert.ThrowsAsync<RpcException>(() => EditAsync(workspace, "Contoso.slnx", new SolutionOperation("frobnicate")));
+        // Neither format has a place for a file at the root.
+        await Assert.ThrowsAsync<RpcException>(() => EditAsync(workspace, "Contoso.slnx", new SolutionOperation("addFile", Folder: "/", File: "Directory.Build.props")));
         await Assert.ThrowsAsync<RpcException>(() =>
             EditAsync(workspace, "Contoso.slnx", new SolutionOperation("addFolder", Folder: "/src/Inner/"), new SolutionOperation("move", Folder: "/src/", To: "/src/Inner/")));
         Assert.Equal(before, File.ReadAllText(path));

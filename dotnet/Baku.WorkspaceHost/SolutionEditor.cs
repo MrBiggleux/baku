@@ -121,7 +121,9 @@ internal static class SolutionEditor
             }
             case "addFile":
             {
-                var folder = Folder(model, operation.Folder, create: true)!;
+                // Neither format has a place for a file at the root: a solution folder is needed.
+                var folder = Folder(model, Required(operation.Folder, "folder"), create: true)
+                    ?? throw new RpcException(RpcErrorCodes.InvalidParams, "a solution item needs a solution folder");
                 var file = Relative(directory, Required(operation.File, "file"));
                 if (folder.Files?.Any(f => Same(f, file)) != true)
                     folder.AddFile(file);

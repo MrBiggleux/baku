@@ -19,6 +19,7 @@ import { typeRenamer } from './typeRenamePort';
 import { useSettings } from '../store/settings';
 import { nestedUnder, renamedChildren } from './nesting';
 import { nestFolderOf } from '../store/nesting';
+import { projectWithFile } from './fileProperties';
 import { absolutePath } from './editorActions';
 import { freeName, isInside, joinName, nameOf, parentOf } from './fileOps';
 import { displayPath, onDisk, onDiskAll, relativePath, relocate, sameRoot } from './locations';
@@ -275,6 +276,50 @@ export async function paste(tabId: string, dir: string) {
   if (!entry || !canPaste(tabId)) return;
   const done = await transfer(tabId, entry.paths, dir, !entry.cut, t('explorer.failed.paste'));
   if (done && entry.cut) useFileClipboard.getState().set(null);
+}
+
+/**
+ * "Add existing": files or a folder chosen with the system dialog, copied into `dir` (those
+ * already in it stay as they are). A classic .NET project then lists them.
+ */
+export async function addExisting(tabId: string, dir: string, kind: 'files' | 'folder') {
+  const added = await attempt(t('explorer.failed.addExisting'), async () => {
+    const mainRoot = rootOf(tabId);
+    const picked =
+      kind === 'folder'
+        ? await backend.pickWorkspace('folder')
+        : await backend.pickFiles(absolutePath(mainRoot, dir), 'any');
+    const sources = typeof picked === 'string' ? [picked] : (picked ?? []);
+    if (!sources.length) return [];
+    const [root, into] = onDisk(mainRoot, dir);
+    return backend.importFiles(root, sources, into);
+  });
+  if (!added?.length) return;
+  const last = added[added.length - 1];
+  useExplorer
+    .getState()
+    .revealPath(tabId, [dir], `${last.isDir ? 'd' : 'f'}:${relocate(dir, last.path)}`);
+  reload(tabId, [dir]);
+  await includeInProject(
+    tabId,
+    added.flatMap((entry) => entry.files.map((file) => relocate(dir, file))),
+  );
+  notify.success(
+    added.length === 1
+      ? t('explorer.addedOne', { name: nameOf(last.path) })
+      : t('explorer.addedMany', { count: added.length }),
+  );
+}
+
+/** Lists new files in their project, for a classic one (the host leaves the others as they are). */
+async function includeInProject(tabId: string, files: string[]) {
+  const workspace = useWorkspace.getState().tabs.find((tab) => tab.id === tabId)?.workspace;
+  // All in the folder of one project: the first file tells which.
+  const project = workspace && files.length && projectWithFile(workspace.solution.nodes, files[0]);
+  if (!project) return;
+  await attempt(t('explorer.failed.includeInProject', { name: nameOf(project) }), () =>
+    backend.includeFiles(tabId, workspace.path, project, files),
+  );
 }
 
 /** Drop of a dragged entry on a folder; moving a whole folder is confirmed first. */

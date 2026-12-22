@@ -39,9 +39,11 @@ import {
   Binary,
 } from 'lucide-react';
 import type { Translate } from '../../i18n';
+import { filePropertiesTarget } from '../../lib/filePropertiesTarget';
 import { attachFolder, detachFolder } from '../../lib/attachActions';
 import type { MenuItem } from '../../lib/contextMenu';
 import {
+  addExisting,
   canPaste,
   copyPath,
   copyText,
@@ -123,6 +125,47 @@ function buildEntries(
   });
 }
 
+/** "Add existing" submenu of a folder on disk: files or a folder copied into it. */
+export function existingEntries(
+  tabId: string,
+  t: Translate,
+  dir: string,
+  before?: () => void,
+): MenuItem {
+  const add = (kind: 'files' | 'folder') => () => {
+    before?.();
+    void addExisting(tabId, dir, kind);
+  };
+  return {
+    label: t('explorer.menu.addExisting'),
+    icon: <FileInput size={ICON} />,
+    children: [
+      {
+        label: t('explorer.menu.existingFiles'),
+        icon: <FileInput size={ICON} />,
+        onClick: add('files'),
+      },
+      {
+        label: t('explorer.menu.existingFolder'),
+        icon: <FolderInput size={ICON} />,
+        onClick: add('folder'),
+      },
+    ],
+  };
+}
+
+/** Properties of the selected row (Alt+Enter): a project's, or a file's; false without any. */
+export function openRowProperties(tabId: string, row: ExplorerRow): boolean {
+  const { openProperties, openFileProperties } = useProjectDialogs.getState();
+  if (row.kind === 'project' && row.path && row.projectKind && isEvaluable(row.projectKind)) {
+    openProperties({ tabId, project: row.path });
+    return true;
+  }
+  const target = row.kind === 'file' && row.path && filePropertiesTarget(tabId, row.path);
+  if (target) openFileProperties(target);
+  return !!target;
+}
+
 /** "Add" submenu of the solution and of its folders (issue #34): projects, folders, items. */
 export function addEntries(tabId: string, t: Translate, folder: string): MenuItem {
   const open = useProjectDialogs.getState().openSolution;
@@ -140,17 +183,22 @@ export function addEntries(tabId: string, t: Translate, folder: string): MenuIte
         icon: <FileInput size={ICON} />,
         onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'project' }),
       },
+      {
+        label: t('dotnet.solution.menu.existingFolder'),
+        icon: <FolderInput size={ICON} />,
+        onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'folder' }),
+      },
+      // At the root they go in "Solution Items": the formats have no other place for them.
+      {
+        label: t('dotnet.solution.menu.existingItem'),
+        icon: <FilePlus size={ICON} />,
+        onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'file' }),
+      },
       '-',
       {
         label: t('dotnet.solution.menu.newFolder'),
         icon: <FolderPlus size={ICON} />,
         onClick: () => open({ kind: 'newFolder', tabId, folder }),
-      },
-      // Solution items live in solution folders (the .sln format has no other place for them).
-      !!folder && {
-        label: t('dotnet.solution.menu.existingItem'),
-        icon: <FolderInput size={ICON} />,
-        onClick: () => open({ kind: 'addExisting', tabId, folder, items: 'file' }),
       },
     ],
   };
@@ -218,6 +266,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         void newFolder(tabId, dir);
       },
     },
+    existingEntries(tabId, t, dir, expand),
   ];
   const pasteEntry = (dir: string): MenuItem => ({
     label: t('explorer.menu.paste'),
@@ -470,6 +519,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
           isEvaluable(row.projectKind) && {
             label: t('explorer.menu.properties'),
             icon: <Settings2 size={ICON} />,
+            shortcut: 'itemProperties',
             onClick: () => useProjectDialogs.getState().openProperties({ tabId, project: path }),
           },
         // The project file's history, blame and comparison (issue #75).
@@ -488,7 +538,8 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         '-',
         ...paths(path),
       ];
-    case 'file':
+    case 'file': {
+      const target = filePropertiesTarget(tabId, path);
       return [
         {
           label: t('explorer.menu.open'),
@@ -569,6 +620,13 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
         ...devToolsMenuItems(tabId, path, t),
         '-',
         ...paths(path),
+        // Build action, copy to the output…: a file of a .NET project.
+        !!target && {
+          label: t('explorer.menu.properties'),
+          icon: <Settings2 size={ICON} />,
+          shortcut: 'itemProperties',
+          onClick: () => useProjectDialogs.getState().openFileProperties(target),
+        },
         ...gitMenuItems(tabId, { kind: 'file', path }, t),
         // A solution item (Solution view, in a solution folder).
         ...(row.solutionFolder && editable(tabId)
@@ -582,6 +640,7 @@ export function rowMenu(tabId: string, row: ExplorerRow | null, t: Translate): M
             ]
           : []),
       ];
+    }
     default:
       return [];
   }

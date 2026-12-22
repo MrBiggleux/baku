@@ -120,6 +120,8 @@ export const SHORTCUTS = {
   cutFile: { mod: true, key: 'X' },
   copyFile: { mod: true, key: 'C' },
   pasteFile: { mod: true, key: 'V' },
+  // Properties of the selected file or project: Visual Studio's and Windows' Alt+Enter.
+  itemProperties: { alt: true, key: 'Enter' },
   // Editor (Monaco commands, issue #28): VS Code's bindings, the ones Monaco has by default.
   // Code intelligence (language servers, issue #25).
   triggerSuggest: { ctrl: true, key: 'Space' },

@@ -224,13 +224,15 @@ export const fr: HelpContent = {
         { type: 'h', text: 'Clic droit : créer, renommer, déplacer' },
         {
           type: 'p',
-          text: 'Un **clic droit** sur une ligne (ou la touche **Menu**, ou **Maj+F10**) ouvre ses actions, selon ce qu’elle est : solution, projet, dossier, fichier ou dépendance. Un clic droit sur la **zone vide** sous les lignes (ou **Maj+F10** sans ligne sélectionnée : **Échap** retire la sélection) ouvre le menu de la vue. Vue **Solution** : **Ajouter** (nouveau projet, projet existant, dossier de solution), **Attacher un dossier…**, **Ouvrir dans la vue Fichiers**, **Tout replier**, ordre de tri, **Actualiser**. Vue **Fichiers** : **Nouveau fichier…**, **Nouveau dossier**, **Coller** à la racine, **Attacher un dossier…**, **Actualiser**.',
+          text: 'Un **clic droit** sur une ligne (ou la touche **Menu**, ou **Maj+F10**) ouvre ses actions, selon ce qu’elle est : solution, projet, dossier, fichier ou dépendance. Un clic droit sur la **zone vide** sous les lignes (ou **Maj+F10** sans ligne sélectionnée : **Échap** retire la sélection) ouvre le menu de la vue. Vue **Solution** : **Ajouter** (nouveau projet, projets, fichiers ou dossier existants, dossier de solution), **Attacher un dossier…**, **Ouvrir dans la vue Fichiers**, **Tout replier**, ordre de tri, **Actualiser**. Vue **Fichiers** : **Nouveau fichier…**, **Nouveau dossier**, **Ajouter un élément existant**, **Coller** à la racine, **Attacher un dossier…**, **Actualiser**.',
         },
         {
           type: 'list',
           items: [
             '**Nouveau fichier…** : un nom et un modèle : classe, interface, record, énumération ou structure C# (espace de noms du projet et du dossier, à portée de fichier dès C# 10), vue Razor, fichier TypeScript, composant Angular autonome (son dossier avec `.ts`, `.html` et la feuille de style d’angular.json : CSS, SCSS, Sass ou Less, [Sass et Less](#styles)), JSON, Markdown ou fichier vide. Il s’ouvre dans l’éditeur.',
             '**Nouveau dossier**, puis tapez son nom.',
+            '**Ajouter un élément existant**, sur un projet ou un dossier : **Fichiers…** ou **Dossier…** choisis n’importe où sur le disque et copiés à cet endroit. Un projet classique (sans SDK), qui liste chacun de ses fichiers, les reçoit aussi ; le dépôt, les paquets et les sorties d’un dossier copié (`.git`, `node_modules`, `bin` et `obj` d’un projet) sont laissés de côté.',
+            '**Propriétés** ({key:itemProperties}), sur un fichier d’un projet .NET : son [action de génération](#projects), sa copie dans le répertoire de sortie, son nom de ressource incorporée.',
             '**Renommer** ({key:renameFile}) sur place : **Entrée** valide, **Échap** annule ; un nom refusé par un système ou déjà pris est signalé. Renommer un fichier C# ne renomme pas encore sa classe.',
             'Sur la solution, **Renommer la solution…** ({key:renameFile}) renomme le `.sln` ou le `.slnx` (son extension reste) et le rouvre dans le même onglet ; les fichiers imbriqués sous lui suivent si vous l’acceptez.',
             '**Éditer en texte**, sur la solution ou un projet, ouvre son `.sln`, `.slnx` ou `.csproj` dans l’éditeur : l’enregistrer relit la solution et réévalue le projet.',
@@ -307,7 +309,7 @@ export const fr: HelpContent = {
       summary:
         'Propriétés d’un projet (comme dans Rider), et modification de la solution : projets, dossiers de solution, éléments.',
       keywords:
-        'propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références référence dll assembly hintpath com cycle solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
+        'propriétés fichier action de génération ressource incorporée embarquée embedded embeddedresource content copier répertoire de sortie outil personnalisé logicalname getmanifestresourcestream dossier existant propriétés projet csproj msbuild directory.build.props targetframework multi-ciblage nullable langversion defineconstants configuration debug release paquet nuget version références référence dll assembly hintpath com cycle solution sln slnx dossier de solution nouveau projet dotnet new modèle ajouter retirer déplacer glisser convertir migrer',
       blocks: [
         {
           type: 'p',
@@ -345,11 +347,31 @@ export const fr: HelpContent = {
             'Baku écrit le fichier projet en gardant sa mise en forme, puis restaure les paquets (panneau Sortie) et évalue de nouveau les projets. Dans la palette ({key:commandPalette}) : « Projet : ajouter une référence de projet… », « Projet : ajouter une référence d’assembly… ».',
           ],
         },
+        { type: 'h', text: 'Propriétés d’un fichier' },
+        {
+          type: 'p',
+          text: 'Clic droit sur un fichier d’un projet, **Propriétés** ({key:itemProperties} ; aussi « Fichier : propriétés… » dans la palette pour le document actif).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Action de génération** : `Compile`, `Content`, `EmbeddedResource`, `None`…, ou **Exclu du projet** (le fichier reste sur le disque).',
+            '**Copier dans le répertoire de sortie** : jamais, si plus récent, ou toujours.',
+            '**Nom de la ressource**, pour un fichier incorporé : le nom donné par son chemin est affiché avec le code qui la lit (`GetManifestResourceStream("App.Assets.logo.svg")`), prêt à copier ; saisissez-en un autre pour le fixer (`LogicalName`).',
+            '**Outil personnalisé** et son espace de noms, par exemple `PublicResXFileCodeGenerator` pour un fichier `.resx`.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Baku écrit le moins de lignes possible dans le fichier projet, et aucune quand le SDK .NET donne déjà la valeur demandée. **Inclus par** dit ce qui amène le fichier dans le projet : sa propre ligne, un fichier importé, ou le SDK.',
+        },
         { type: 'h', text: 'Modifier la solution' },
         {
           type: 'list',
           items: [
-            'Clic droit sur la solution ou un dossier de solution, **Ajouter** : **Nouveau projet…** (modèles de `dotnet new` : bibliothèque, console, API web, tests…), **Projet existant…**, **Nouveau dossier de solution…**, **Élément existant…** (dans un dossier).',
+            'Clic droit sur la solution ou un dossier de solution, **Ajouter** : **Nouveau projet…** (modèles de `dotnet new` : bibliothèque, console, API web, tests…), **Projets existants…**, **Dossier existant…**, **Fichiers existants…**, **Nouveau dossier de solution…**.',
+            '**Projets existants…** et **Fichiers existants…** en prennent plusieurs à la fois, tapés avec des suggestions ou par **Parcourir**. Les fichiers ajoutés sur la solution elle-même vont dans **Solution Items** (ou **Éléments de solution**), créé au besoin : une solution n’a pas d’autre place pour eux.',
+            '**Dossier existant…** montre ce que contient un dossier : cochez ses projets, et ajoutez ou non ses autres fichiers. Ses sous-dossiers deviennent des dossiers de solution (`tools/Seeder/Seeder.csproj` va dans **tools**). Rien n’est déplacé ni copié sur le disque.',
             'Dans la fenêtre **Nouveau projet**, les modèles sont groupés (Web, Bureau et mobile, Tests, Bibliothèques, Cloud et autres) ; chacun a une icône pour son type de projet (console, API web, Blazor, xUnit, WPF, MAUI, Aspire…) et un badge pour son langage (C#, F#, VB), qui suit le champ **Langage**.',
             'Un dossier de solution se **renomme** ou se **retire** ; un projet se **retire de la solution**. Ses fichiers restent sur le disque, sauf si la case « mettre aussi ses fichiers à la corbeille » est cochée.',
             'Glisser un projet ou un dossier de solution sur un autre dossier (ou sur la solution) l’y déplace.',

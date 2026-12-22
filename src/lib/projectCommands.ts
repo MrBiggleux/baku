@@ -1,7 +1,10 @@
 // Commands of the .NET projects and solutions (issues #33, #34), in the palette: properties of
 // the current project, new or existing project, new solution folder, conversion to .slnx.
 import {
+  FileCog,
   FileInput,
+  FilePlus,
+  FolderInput,
   FolderPlus,
   ListOrdered,
   PackagePlus,
@@ -17,6 +20,7 @@ import { useExplorer } from '../store/explorer';
 import { useProjectDialogs } from '../store/projectDialogs';
 import { useWorkspace } from '../store/workspace';
 import { registerCommands } from './commands';
+import { filePropertiesTarget } from './filePropertiesTarget';
 import { migrateSolution } from './solutionActions';
 import { currentProject, hasSolutionFile } from './solutionEdit';
 
@@ -39,6 +43,22 @@ function propertiesTarget() {
   return project ? { tabId: tab.id, project } : undefined;
 }
 
+/** The file of the properties command: the row selected in the explorer, else the active document. */
+function fileTarget() {
+  const tab = active();
+  if (!tab?.workspace) return undefined;
+  const selected = useExplorer.getState().of(tab.id).selected;
+  const paths = [
+    selected?.startsWith('f:') ? selected.slice(2) : undefined,
+    useEditors.getState().of(tab.id).active,
+  ];
+  for (const path of paths) {
+    const target = path && filePropertiesTarget(tab.id, path);
+    if (target) return target;
+  }
+  return undefined;
+}
+
 const solutionTab = () => {
   const tab = active();
   return tab && hasSolutionFile(tab.workspace) ? tab.id : undefined;
@@ -58,6 +78,17 @@ export function registerProjectCommands(): () => void {
       run: () => {
         const target = propertiesTarget();
         if (target) dialogs().openProperties(target);
+      },
+    },
+    {
+      id: 'file.properties',
+      label: (t) => t('dotnet.file.command'),
+      group,
+      icon: icon(FileCog),
+      enabled: () => !!fileTarget(),
+      run: () => {
+        const target = fileTarget();
+        if (target) dialogs().openFileProperties(target);
       },
     },
     {
@@ -96,6 +127,34 @@ export function registerProjectCommands(): () => void {
           tabId: solutionTab()!,
           folder: '',
           items: 'project',
+        }),
+    },
+    {
+      id: 'solution.existingFolder',
+      label: (t) => t('dotnet.solution.commands.existingFolder'),
+      group,
+      icon: icon(FolderInput),
+      enabled: () => !!solutionTab(),
+      run: () =>
+        dialogs().openSolution({
+          kind: 'addExisting',
+          tabId: solutionTab()!,
+          folder: '',
+          items: 'folder',
+        }),
+    },
+    {
+      id: 'solution.existingFiles',
+      label: (t) => t('dotnet.solution.commands.existingFiles'),
+      group,
+      icon: icon(FilePlus),
+      enabled: () => !!solutionTab(),
+      run: () =>
+        dialogs().openSolution({
+          kind: 'addExisting',
+          tabId: solutionTab()!,
+          folder: '',
+          items: 'file',
         }),
     },
     {

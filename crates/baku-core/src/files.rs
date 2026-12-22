@@ -383,7 +383,7 @@ pub fn resolve_new(root: &Path, relative: &str) -> Result<PathBuf, Error> {
 }
 
 /// Relative path (`/` separators) of a resolved path inside the canonical root.
-fn relative_of(root: &Path, path: &Path) -> String {
+pub(crate) fn relative_of(root: &Path, path: &Path) -> String {
     let root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
     path.strip_prefix(&root)
         .unwrap_or(path)

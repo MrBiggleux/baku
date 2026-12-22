@@ -363,6 +363,75 @@ pub async fn dotnet_set_project_properties(
     .map_err(internal)?
 }
 
+/// Build action, copy to the output, custom tool and resource name of a file of a project (paths
+/// relative to the workspace root): the file properties window.
+#[tauri::command]
+pub async fn dotnet_file_properties(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_path: String,
+    file: String,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        host_for(&app, &tab_id, &root)?.file_properties(
+            &root.join(&project_path),
+            is_solution.then_some(solution.as_path()),
+            &root.join(&file),
+        )
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Changes them in the project file (`edit`: `buildAction`, `metadata`); answers the files
+/// written and the properties read again.
+#[tauri::command]
+pub async fn dotnet_set_file_properties(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_path: String,
+    file: String,
+    edit: serde_json::Value,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        host_for(&app, &tab_id, &root)?.set_file_properties(
+            &root.join(&project_path),
+            is_solution.then_some(solution.as_path()),
+            &root.join(&file),
+            &edit,
+        )
+    })
+    .await
+    .map_err(internal)?
+}
+
+/// Lists new files in a classic project (paths relative to the workspace root); no effect on an
+/// SDK-style one, whose globs include them.
+#[tauri::command]
+pub async fn dotnet_include_files(
+    app: tauri::AppHandle,
+    tab_id: String,
+    solution_path: String,
+    project_path: String,
+    files: Vec<String>,
+) -> Result<serde_json::Value, Error> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (root, solution, is_solution) = workspace_of(&solution_path);
+        let files: Vec<PathBuf> = files.iter().map(|f| root.join(f)).collect();
+        host_for(&app, &tab_id, &root)?.include_files(
+            &root.join(&project_path),
+            is_solution.then_some(solution.as_path()),
+            &files,
+        )
+    })
+    .await
+    .map_err(internal)?
+}
+
 /// The solution model of a tab (`solution/load`): its projects with the dependencies the
 /// solution sets (Project Dependencies, build order).
 #[tauri::command]

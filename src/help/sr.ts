@@ -222,13 +222,15 @@ export const sr: HelpContent = {
         { type: 'h', text: 'Desni klik: napravi, preimenuj, premesti' },
         {
           type: 'p',
-          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. Desni klik na **prazan prostor** ispod redova (ili **Shift+F10** kada nijedan red nije izabran: **Escape** uklanja izbor) otvara meni prikaza. Prikaz **Rešenje**: **Dodaj** (novi projekat, postojeći projekat, fascikla rešenja), **Priključi fasciklu…**, **Otvori u prikazu Fajlovi**, **Skupi sve**, redosled sortiranja, **Osveži**. Prikaz **Fajlovi**: **Novi fajl…**, **Nova fascikla**, **Nalepi** u koren, **Priključi fasciklu…**, **Osveži**.',
+          text: '**Desni klik** na red (ili taster **Menu**, ili **Shift+F10**) otvara njegove radnje, prema tome šta je: rešenje, projekat, fascikla, fajl ili zavisnost. Desni klik na **prazan prostor** ispod redova (ili **Shift+F10** kada nijedan red nije izabran: **Escape** uklanja izbor) otvara meni prikaza. Prikaz **Rešenje**: **Dodaj** (novi projekat, postojeći projekti, fajlovi ili fascikla, fascikla rešenja), **Priključi fasciklu…**, **Otvori u prikazu Fajlovi**, **Skupi sve**, redosled sortiranja, **Osveži**. Prikaz **Fajlovi**: **Novi fajl…**, **Nova fascikla**, **Dodaj postojeće**, **Nalepi** u koren, **Priključi fasciklu…**, **Osveži**.',
         },
         {
           type: 'list',
           items: [
             '**Novi fajl…**: ime i šablon: C# klasa, interfejs, record, enumeracija ili struktura (imenski prostor projekta i fascikle, na nivou fajla od C# 10), Razor prikaz, TypeScript fajl, samostalna Angular komponenta (njena fascikla sa `.ts`, `.html` i stilskim listom iz angular.json: CSS, SCSS, Sass ili Less, [Sass i Less](#styles)), JSON, Markdown ili prazan fajl. Otvara se u editoru.',
             '**Nova fascikla**, zatim otkucajte njeno ime.',
+            '**Dodaj postojeće**, na projektu ili fascikli: **Fajlovi…** ili **Fascikla…** izabrani bilo gde na disku i kopirani tu. Klasičan projekat (bez SDK-a), koji navodi svaki svoj fajl, dobija i njih; repozitorijum, paketi i izlazi kopirane fascikle (`.git`, `node_modules`, `bin` i `obj` projekta) se izostavljaju.',
+            '**Svojstva** ({key:itemProperties}), na fajlu .NET projekta: njegova [radnja pri izgradnji](#projects), kopiranje u izlaznu fasciklu, ime ugrađenog resursa.',
             '**Preimenuj** ({key:renameFile}) na licu mesta: **Enter** potvrđuje, **Escape** otkazuje; ime koje sistem odbija ili koje je zauzeto je označeno. Preimenovanje C# fajla još ne preimenuje njegovu klasu.',
             'Na rešenju, **Preimenuj rešenje…** ({key:renameFile}) preimenuje `.sln` ili `.slnx` (ekstenzija ostaje) i ponovo ga otvara u istoj kartici; fajlovi ugnežđeni ispod njega prate ga ako se složite.',
             '**Uredi kao tekst**, na rešenju ili projektu, otvara njegov `.sln`, `.slnx` ili `.csproj` u editoru: čuvanje ponovo čita rešenje i ponovo procenjuje projekat.',
@@ -304,7 +306,7 @@ export const sr: HelpContent = {
       summary:
         'Svojstva projekta (kao u Rideru) i izmena rešenja: projekti, fascikle rešenja, stavke.',
       keywords:
-        'svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference referenca dll asemblij hintpath com ciklus rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
+        'svojstva fajla radnja pri izgradnji ugrađeni resurs embeddedresource content kopiranje izlazna fascikla prilagođena alatka logicalname getmanifestresourcestream postojeća fascikla svojstva projekat csproj msbuild directory.build.props targetframework višestruko ciljanje nullable langversion defineconstants konfiguracija debug release paket nuget verzija reference referenca dll asemblij hintpath com ciklus rešenje sln slnx fascikla rešenja novi projekat dotnet new šablon dodaj ukloni premesti prevuci pretvori migriraj',
       blocks: [
         {
           type: 'p',
@@ -342,11 +344,31 @@ export const sr: HelpContent = {
             'Baku upisuje fajl projekta uz očuvano formatiranje, zatim vraća pakete (panel Izlaz) i ponovo evaluira projekte. U paleti ({key:commandPalette}): „Projekat: dodaj referencu na projekat…”, „Projekat: dodaj referencu na asemblij…”.',
           ],
         },
+        { type: 'h', text: 'Svojstva fajla' },
+        {
+          type: 'p',
+          text: 'Desni klik na fajl projekta, **Svojstva** ({key:itemProperties}; i „Fajl: svojstva…“ u paleti za aktivni dokument).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Radnja pri izgradnji**: `Compile`, `Content`, `EmbeddedResource`, `None`…, ili **Isključen iz projekta** (fajl ostaje na disku).',
+            '**Kopiranje u izlaznu fasciklu**: nikad, ako je noviji, ili uvek.',
+            '**Ime resursa**, za ugrađeni fajl: ime koje daje njegova putanja prikazano je sa kodom koji ga čita (`GetManifestResourceStream("App.Assets.logo.svg")`), spremnim za kopiranje; unesite drugo da biste ga zadali (`LogicalName`).',
+            '**Prilagođena alatka** i njen imenski prostor, na primer `PublicResXFileCodeGenerator` za `.resx` fajl.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Baku upisuje najmanje redova u fajl projekta, a nijedan kada .NET SDK već daje traženu vrednost. **Uključuje ga** kaže šta uvodi fajl u projekat: njegov sopstveni red, uvezeni fajl ili SDK.',
+        },
         { type: 'h', text: 'Izmena rešenja' },
         {
           type: 'list',
           items: [
-            'Desni klik na rešenje ili fasciklu rešenja, **Dodaj**: **Novi projekat…** (šabloni komande `dotnet new`: biblioteka, konzola, veb API, testovi…), **Postojeći projekat…**, **Nova fascikla rešenja…**, **Postojeća stavka…** (u fascikli).',
+            'Desni klik na rešenje ili fasciklu rešenja, **Dodaj**: **Novi projekat…** (šabloni komande `dotnet new`: biblioteka, konzola, veb API, testovi…), **Postojeći projekti…**, **Postojeća fascikla…**, **Postojeći fajlovi…**, **Nova fascikla rešenja…**.',
+            '**Postojeći projekti…** i **Postojeći fajlovi…** uzimaju više njih odjednom, otkucanih uz predloge ili preko **Pregledaj**. Fajlovi dodati na samo rešenje idu u **Solution Items**, koja se pravi po potrebi: rešenje nema drugo mesto za njih.',
+            '**Postojeća fascikla…** pokazuje šta fascikla sadrži: označite njene projekte i dodajte ili ne ostale fajlove. Njene podfascikle postaju fascikle rešenja (`tools/Seeder/Seeder.csproj` ide u **tools**). Ništa se ne premešta niti kopira na disku.',
             'U prozoru **Novi projekat** šabloni su grupisani (Veb, Desktop i mobilni, Testovi, Biblioteke, Oblak i ostalo); svaki ima ikonicu za svoju vrstu projekta (konzola, veb API, Blazor, xUnit, WPF, MAUI, Aspire…) i oznaku za svoj jezik (C#, F#, VB), koja prati polje **Jezik**.',
             'Fascikla rešenja se može **preimenovati** ili **ukloniti**; projekat se može **ukloniti iz rešenja**. Njegovi fajlovi ostaju na disku, osim ako je označeno polje „premesti i njegove fajlove u kantu“.',
             'Prevlačenje projekta ili fascikle rešenja na drugu fasciklu (ili na rešenje) premešta ga tamo.',

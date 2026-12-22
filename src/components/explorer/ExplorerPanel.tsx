@@ -55,7 +55,7 @@ import { openWorkspaceWithDialog } from '../shell/openWorkspace';
 import { Segmented } from '../ui';
 import { RenameInput } from './RenameInput';
 import { collapseAll, emptyMenu, refreshExplorer } from './emptyMenu';
-import { canRenameSolution, isEditable, rowMenu, targetDir } from './rowMenu';
+import { canRenameSolution, isEditable, openRowProperties, rowMenu, targetDir } from './rowMenu';
 import { PackageBadge } from '../nuget/PackageBadge';
 import { GitBadge } from '../git/GitBadge';
 import { rowGitState } from '../../lib/git/decorations';
@@ -275,6 +275,8 @@ function ExplorerTree({ tabId }: { tabId: string }) {
       s.setRenaming(tabId, current.key);
       return true;
     }
+    // Before the keys of the tree: Alt+Enter would open the file.
+    if (matches(e, 'itemProperties')) return !!current && openRowProperties(tabId, current);
     if (current && isEditable(current) && current.path) {
       if (matches(e, 'renameFile')) s.setRenaming(tabId, current.key);
       else if (matches(e, 'deleteFile'))

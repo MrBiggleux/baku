@@ -56,6 +56,7 @@ export const help: Messages['help'] = {
     cutFile: 'Pregledač: iseci',
     copyFile: 'Pregledač: kopiraj',
     pasteFile: 'Pregledač: nalepi',
+    itemProperties: 'Pregledač: svojstva fajla ili projekta',
     triggerSuggest: 'Predlozi dovršavanja',
     parameterHints: 'Parametri metode',
     goToDefinition: 'Idi na definiciju',

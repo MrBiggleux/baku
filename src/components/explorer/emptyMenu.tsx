@@ -26,7 +26,7 @@ import { useNewFile } from '../../store/newFile';
 import { usePatterns } from '../../store/patterns';
 import { useSettings } from '../../store/settings';
 import { useWorkspace } from '../../store/workspace';
-import { addEntries } from './rowMenu';
+import { addEntries, existingEntries } from './rowMenu';
 
 const ICON = 14;
 
@@ -74,6 +74,7 @@ export function emptyMenu(tabId: string, view: ExplorerView, t: Translate): Menu
         icon: <FolderPlus size={ICON} />,
         onClick: () => void newFolder(tabId, ''),
       },
+      existingEntries(tabId, t, ''),
       {
         label: t('explorer.menu.paste'),
         icon: <ClipboardPaste size={ICON} />,

@@ -1,11 +1,11 @@
 // Windows of the solution editing (issue #34): new project from a `dotnet new` template,
-// existing project or solution item, new or renamed solution folder. The host writes the
+// existing projects, solution items or folder (AddExistingForms.tsx), new or renamed solution
+// folder. The host writes the
 // solution (lib/solutionActions.ts); the workspace is then read again.
-import { FileInput, FolderPlus, PackagePlus, Pencil } from 'lucide-react';
+import { FileInput, FolderInput, FolderPlus, PackagePlus, Pencil } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import { backend } from '../../lib/backend';
-import { baseName } from '../../lib/explorerTree';
 import { FRONTEND_TEMPLATES, isFrontendTemplate } from '../../lib/frontendTemplates';
 import {
   createFrontendProject,
@@ -14,7 +14,6 @@ import {
   expandFolder,
 } from '../../lib/solutionActions';
 import {
-  allFolders,
   allProjects,
   childFolder,
   defaultProjectDir,
@@ -26,23 +25,29 @@ import {
   subfolderNames,
 } from '../../lib/solutionEdit';
 import { groupTemplates, templateCategory, templateKind } from '../../lib/templateIcons';
-import type { ProjectTemplate, Workspace } from '../../lib/types';
+import type { ProjectTemplate } from '../../lib/types';
 import { useProjectDialogs, type SolutionDialog } from '../../store/projectDialogs';
 import { errorText } from '../../store/toasts';
 import { useWorkspace } from '../../store/workspace';
 import { Modal } from '../Modal';
-import { Combobox, Select } from '../Select';
+import { Select } from '../Select';
 import { Field, Spinner } from '../ui';
+import { AddExistingFolderForm, AddExistingForm } from './AddExistingForms';
+import { FolderSelect } from './FolderSelect';
+import { FORM_ID, folderLabel, type BodyProps } from './solutionDialog';
 import { TemplateIcon } from './TemplateIcon';
-
-const FORM_ID = 'solution-dialog-form';
 
 export function SolutionDialogs() {
   const t = useT();
   const dialog = useProjectDialogs((s) => s.solution);
   const [shown, setShown] = useState<SolutionDialog | null>(dialog);
-  if (dialog && dialog !== shown) setShown(dialog);
   const [busy, setBusy] = useState(false);
+  /** Something to add (the windows "Add existing"). */
+  const [ready, setReady] = useState(true);
+  if (dialog && dialog !== shown) {
+    setShown(dialog);
+    setReady(dialog.kind !== 'addExisting');
+  }
   const close = () => useProjectDialogs.getState().close();
   const workspace = useWorkspace(
     (s) => s.tabs.find((tab) => tab.id === shown?.tabId)?.workspace ?? null,
@@ -52,15 +57,20 @@ export function SolutionDialogs() {
   const title = {
     newProject: t('dotnet.solution.newProject.title'),
     addExisting:
-      shown.kind === 'addExisting' && shown.items === 'file'
-        ? t('dotnet.solution.addExisting.itemTitle')
+      shown.kind === 'addExisting' && shown.items !== 'project'
+        ? t(`dotnet.solution.addExisting.${shown.items}Title`)
         : t('dotnet.solution.addExisting.projectTitle'),
     newFolder: t('dotnet.solution.folderDialog.newTitle'),
     renameFolder: t('dotnet.solution.folderDialog.renameTitle'),
   }[shown.kind];
   const icon = {
     newProject: <PackagePlus size={18} />,
-    addExisting: <FileInput size={18} />,
+    addExisting:
+      shown.kind === 'addExisting' && shown.items === 'folder' ? (
+        <FolderInput size={18} />
+      ) : (
+        <FileInput size={18} />
+      ),
     newFolder: <FolderPlus size={18} />,
     renameFolder: <Pencil size={18} />,
   }[shown.kind];
@@ -79,14 +89,14 @@ export function SolutionDialogs() {
       onClose={close}
       title={title}
       icon={icon}
-      width={shown.kind === 'newProject' ? 720 : 520}
+      width={{ newProject: 720, addExisting: 600, newFolder: 520, renameFolder: 520 }[shown.kind]}
       className="solution-dialog"
       footer={
         <>
           <button type="button" className="btn ghost" onClick={close}>
             {t('common.cancel')}
           </button>
-          <button type="submit" form={FORM_ID} className="btn primary" disabled={busy}>
+          <button type="submit" form={FORM_ID} className="btn primary" disabled={busy || !ready}>
             {submit}
           </button>
         </>
@@ -100,17 +110,11 @@ export function SolutionDialogs() {
           workspace={workspace}
           busy={busy}
           setBusy={setBusy}
+          setReady={setReady}
         />
       )}
     </Modal>
   );
-}
-
-interface BodyProps {
-  dialog: SolutionDialog;
-  workspace: Workspace;
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
 }
 
 function DialogBody(props: BodyProps) {
@@ -118,44 +122,14 @@ function DialogBody(props: BodyProps) {
     case 'newProject':
       return <NewProjectForm {...props} folder={props.dialog.folder} />;
     case 'addExisting':
-      return <AddExistingForm {...props} folder={props.dialog.folder} items={props.dialog.items} />;
+      return props.dialog.items === 'folder' ? (
+        <AddExistingFolderForm {...props} folder={props.dialog.folder} />
+      ) : (
+        <AddExistingForm {...props} folder={props.dialog.folder} items={props.dialog.items} />
+      );
     default:
       return <FolderForm {...props} />;
   }
-}
-
-/** Where a folder is: "Root of the solution" or `src / Shared`. */
-const folderLabel = (folder: string, root: string) => folderNames(folder).join(' / ') || root;
-
-/** Solution folder picker ('' = the root). */
-function FolderSelect({
-  workspace,
-  value,
-  onChange,
-  id,
-}: {
-  workspace: Workspace;
-  value: string;
-  onChange: (folder: string) => void;
-  id?: string;
-}) {
-  const t = useT();
-  const folders = useMemo(() => allFolders(workspace.solution.nodes), [workspace]);
-  return (
-    <Select
-      id={id}
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: '', label: t('dotnet.solution.root') },
-        ...folders.map((f) => ({
-          value: f.path,
-          label: `${'  '.repeat(f.depth)}${f.name}`,
-          hint: f.path,
-        })),
-      ]}
-    />
-  );
 }
 
 function NewProjectForm({
@@ -366,142 +340,6 @@ function NewProjectForm({
           </div>
         )}
       </div>
-    </form>
-  );
-}
-
-/** Extensions of the project files offered by "Existing project". */
-const PROJECT_FILE = /\.(cs|fs|vb|es|sql)?proj$/i;
-
-function AddExistingForm({
-  workspace,
-  folder: initialFolder,
-  items,
-  busy,
-  setBusy,
-  dialog,
-}: BodyProps & { folder: string; items: 'project' | 'file' }) {
-  const t = useT();
-  const [path, setPath] = useState('');
-  const [folder, setFolder] = useState(initialFolder);
-  const [found, setFound] = useState<string[]>([]);
-  const inSolution = useMemo(
-    () => new Set(allProjects(workspace.solution.nodes).map((p) => p.path.toLowerCase())),
-    [workspace],
-  );
-
-  // Suggestions from the engine's index of the workspace (as "Go to file").
-  useEffect(() => {
-    let cancelled = false;
-    const query = path.trim() || (items === 'project' ? 'proj' : '');
-    const timer = setTimeout(() => {
-      const search = query
-        ? backend.findFiles([workspace.root], query, 200)
-        : Promise.resolve({ matches: [], indexing: false });
-      search.then(
-        (result) => {
-          if (cancelled) return;
-          setFound(
-            result.matches
-              .map((f) => f.path)
-              .filter((p) =>
-                items === 'project'
-                  ? PROJECT_FILE.test(p) && !inSolution.has(p.toLowerCase())
-                  : true,
-              ),
-          );
-        },
-        () => {},
-      );
-    }, 120);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [path, items, workspace.root, inSolution]);
-
-  const browse = async () => {
-    const picked = await backend.pickFiles(workspace.root, items === 'project' ? 'project' : 'any');
-    if (picked?.length) setPath(picked[0]);
-  };
-
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    const file = path.trim();
-    if (!file || busy) return;
-    setBusy(true);
-    const ok = await editSolution(
-      dialog.tabId,
-      [
-        items === 'project'
-          ? { op: 'addProject', project: file, ...(folder ? { to: folder } : {}) }
-          : { op: 'addFile', folder, file },
-      ],
-      t('dotnet.solution.failed.add'),
-      items === 'project' ? `p:${file}` : undefined,
-    );
-    setBusy(false);
-    if (ok) {
-      if (folder) expandFolder(dialog.tabId, folder);
-      useProjectDialogs.getState().close();
-    }
-  };
-
-  return (
-    <form id={FORM_ID} className="add-existing" onSubmit={(e) => void submit(e)}>
-      {items === 'file' && (
-        <p className="faint">
-          {t('dotnet.solution.addExisting.into', {
-            folder: folderLabel(folder, t('dotnet.solution.root')),
-          })}
-        </p>
-      )}
-      <Field label={t('dotnet.solution.addExisting.path')}>
-        <div className="add-existing-path">
-          <Combobox
-            className="input mono"
-            data-autofocus
-            value={path}
-            spellCheck={false}
-            style={{ flex: 1 }}
-            placeholder={
-              items === 'project'
-                ? t('dotnet.solution.addExisting.projectPlaceholder')
-                : t('dotnet.solution.addExisting.itemPlaceholder')
-            }
-            suggestions={found}
-            onChange={setPath}
-          />
-          <button type="button" className="btn" onClick={() => void browse()}>
-            {t('dotnet.solution.addExisting.browse')}
-          </button>
-        </div>
-      </Field>
-      {items === 'project' && (
-        <>
-          <div className="field">
-            <span className="field-label">{t('dotnet.solution.newProject.folder')}</span>
-            <FolderSelect workspace={workspace} value={folder} onChange={setFolder} />
-          </div>
-          <div className="field">
-            <span className="field-label">{t('dotnet.solution.addExisting.candidates')}</span>
-            {found.length ? (
-              <ul className="props-list candidates">
-                {found.slice(0, 8).map((p) => (
-                  <li key={p}>
-                    <button type="button" className="link-btn" onClick={() => setPath(p)}>
-                      <span className="strong">{baseName(p)}</span>
-                      <span className="faint mono">{p}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <span className="faint">{t('dotnet.solution.addExisting.noCandidates')}</span>
-            )}
-          </div>
-        </>
-      )}
     </form>
   );
 }

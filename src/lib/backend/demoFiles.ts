@@ -1401,6 +1401,31 @@ export const DEMO_CONTENTS: Record<string, Record<string, string>> = {
     'src/Contoso.Shop.Domain/Products/SkuRules.cs': SKU_RULES_CS,
     'src/Contoso.Shop.Infrastructure/Jobs/NightlyReport.cs': NIGHTLY_REPORT_CS,
     'src/Contoso.Shop.Infrastructure/Contoso.Shop.Infrastructure.csproj': INFRASTRUCTURE_CSPROJ,
+    'src/Contoso.Shop.Infrastructure/Emails/order-confirmed.html': `<!doctype html>
+<html lang="en">
+  <body>
+    <h1>Thank you for your order</h1>
+    <p>Order <strong>{{number}}</strong> is confirmed.</p>
+  </body>
+</html>
+`,
+    'tools/README.md': `# Tools
+
+Sample data and scripts used in development.
+`,
+    'tools/Contoso.Shop.Seeder/Contoso.Shop.Seeder.csproj': csproj(
+      'Microsoft.NET.Sdk',
+      `
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+`,
+    ),
+    'tools/Contoso.Shop.Seeder/Program.cs': `Console.WriteLine("Sample orders created.");
+`,
+    'tools/scripts/reset-database.ps1': `dotnet ef database drop --force
+dotnet ef database update
+`,
     'src/Contoso.Shop.Infrastructure/ShopDbContext.cs': DB_CONTEXT_CS,
     'src/Contoso.Shop.Infrastructure/Migrations/20261012_Initial.cs': MIGRATION_CS,
     'src/shop-web/angular.json': ANGULAR_JSON,

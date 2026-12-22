@@ -14,6 +14,7 @@ import {
   parentOf,
   validateName,
 } from '../fileOps';
+import type { FolderScan, ImportedEntry } from '../types';
 import { DEMO_FILES } from './demoData';
 import { DEMO_IMPORT_CONTENTS } from './demoImport';
 import { DEMO_RESOURCE_CONTENTS } from './demoResources';
@@ -191,6 +192,41 @@ export const demoFs = {
       changed(root, copy ? [target] : [source, target]);
     }
     return out;
+  },
+  /** "Add existing": the files of `pickFiles`, outside the workspace, get a made-up content. */
+  async import(root: string, sources: string[], dir: string): Promise<ImportedEntry[]> {
+    if (dir) checkInside(dir);
+    if (!isDir(root, dir)) throw { code: 'not-found', subject: dir };
+    const out: ImportedEntry[] = [];
+    for (const source of sources) {
+      const path = joinName(dir, freeName(nameOf(source), namesIn(root, dir), false));
+      const text = /\.svg$/i.test(source)
+        ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" /></svg>\n'
+        : 'code;name\nFR;France\nRS;Serbia\n';
+      await demoFs.createFile(root, path, text);
+      out.push({ path, isDir: false, files: [path] });
+    }
+    return out;
+  },
+  /** Projects and loose files of a folder, as `baku_core::additions::scan`. */
+  async scan(root: string, folder: string): Promise<FolderScan> {
+    const base = folder
+      .replace(/\\/g, '/')
+      .replace(/\/+$/, '')
+      .replace(new RegExp(`^${root}(/|$)`), '');
+    if (base) checkInside(base);
+    if (!isDir(root, base)) throw { code: 'not-found', subject: folder };
+    const prefix = base ? `${base}/` : '';
+    const inside = filesOf(root)
+      .filter((f) => !f.ignored && f.path.startsWith(prefix))
+      .map((f) => f.path.slice(prefix.length));
+    const projects = inside.filter((p) => /\.(cs|fs|vb|es|sql)?proj$/i.test(p)).sort();
+    const dirs = projects.map((p) => (parentOf(p) ? `${parentOf(p)}/` : ''));
+    const files = inside
+      .filter((p) => !projects.includes(p) && !/\.(sln|slnx|user|suo)$/i.test(p))
+      .filter((p) => !dirs.some((d) => p.startsWith(d)))
+      .sort();
+    return { name: nameOf(base || root), base, projects, files, truncated: false };
   },
   /** The simulated system always has a trash. */
   async delete(root: string, paths: string[]) {

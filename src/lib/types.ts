@@ -480,6 +480,54 @@ export interface ProjectProperties {
   durationMs: number;
 }
 
+/**
+ * Properties of a file of a project (`dotnet_file_properties`): the type and the metadata of its
+ * MSBuild item. Absent values are not set.
+ */
+export interface FileProperties {
+  /** Absolute path of the project file. */
+  project: string;
+  /** Relative to the project directory, `/` separators. */
+  file: string;
+  sdkStyle: boolean;
+  /** `Compile`, `EmbeddedResource`…; absent: the project does not include the file. */
+  buildAction?: string;
+  /** Build actions the project offers. */
+  actions: string[];
+  /** `Never`, `Always`, `PreserveNewest`… */
+  copyToOutputDirectory?: string;
+  /** Custom tool (`PublicResXFileCodeGenerator`). */
+  generator?: string;
+  customToolNamespace?: string;
+  /** Name set for the embedded resource, instead of the one of its path. */
+  logicalName?: string;
+  /** Name its path gives an embedded resource; absent when it depends on more than the path. */
+  defaultManifestName?: string;
+  /** Name in the assembly (`GetManifestResourceStream`), for an embedded resource. */
+  manifestName?: string;
+  dependentUpon?: string;
+  /** What includes the file: the project file, an import, or the SDK (its globs). */
+  origin: PropertyOrigin;
+}
+
+/** Metadata the file properties window writes. */
+export type FileMetadata =
+  'CopyToOutputDirectory' | 'Generator' | 'CustomToolNamespace' | 'LogicalName';
+
+/** What it saves (`dotnet_set_file_properties`): the changed values only. */
+export interface FilePropertiesEdit {
+  /** `''`: out of the project; absent: unchanged. */
+  buildAction?: string;
+  /** `null` removes a value. */
+  metadata?: Partial<Record<FileMetadata, string | null>>;
+}
+
+export interface FilePropertiesResult {
+  /** Absolute paths of the files written. */
+  written: string[];
+  properties: FileProperties;
+}
+
 /** One property to write: `value` null removes it; `configuration`: that build type only. */
 export interface PropertyChange {
   name: string;
@@ -524,6 +572,27 @@ export type SolutionOperation =
   | { op: 'removeFile'; folder: string; file: string }
   /** Visual Studio's "Project Dependencies": every project `project` is built after. */
   | { op: 'setDependencies'; project: string; dependencies: string[] };
+
+/** What a folder holds for a solution (`files_scan_folder`). */
+export interface FolderScan {
+  name: string;
+  /** Relative to the workspace root (`''`: the root itself), absolute when it is elsewhere. */
+  base: string;
+  /** Project files, relative to the folder. */
+  projects: string[];
+  /** Files outside the folders of these projects, relative to the folder. */
+  files: string[];
+  /** There are more files than listed. */
+  truncated: boolean;
+}
+
+/** A file or folder copied into the workspace (`files_import`), paths relative to the root. */
+export interface ImportedEntry {
+  path: string;
+  isDir: boolean;
+  /** Every file added. */
+  files: string[];
+}
 
 /** A project of a solution as the workspace host reads it (`solution/load`). */
 export interface SolutionProjectInfo {

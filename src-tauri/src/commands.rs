@@ -232,6 +232,27 @@ pub async fn files_transfer(
         .await
 }
 
+/// Copies files and folders of the disk (absolute paths) into a folder of the workspace ("Add
+/// existing" of the explorer), with free names on conflicts.
+#[tauri::command]
+pub async fn files_import(
+    root: String,
+    sources: Vec<String>,
+    dir: String,
+) -> Result<Vec<baku_core::additions::Imported>, baku_core::Error> {
+    blocking(move || baku_core::additions::import(std::path::Path::new(&root), &sources, &dir))
+        .await
+}
+
+/// Projects and loose files of a folder to add to the solution (relative to `root`, or absolute).
+#[tauri::command]
+pub async fn files_scan_folder(
+    root: String,
+    folder: String,
+) -> Result<baku_core::additions::FolderScan, baku_core::Error> {
+    blocking(move || baku_core::additions::scan(std::path::Path::new(&root), &folder)).await
+}
+
 /// Moves entries to the system trash (`trash-failed` when there is none for them).
 #[tauri::command]
 pub async fn files_trash(root: String, paths: Vec<String>) -> Result<(), baku_core::Error> {

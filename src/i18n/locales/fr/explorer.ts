@@ -61,6 +61,9 @@ export const explorer: Messages['explorer'] = {
     open: 'Ouvrir',
     newFile: 'Nouveau fichier…',
     newFolder: 'Nouveau dossier',
+    addExisting: 'Ajouter un élément existant',
+    existingFiles: 'Fichiers…',
+    existingFolder: 'Dossier…',
     cut: 'Couper',
     copy: 'Copier',
     paste: 'Coller',
@@ -146,6 +149,11 @@ export const explorer: Messages['explorer'] = {
   },
   pathCopied: 'Chemin copié',
   nameCopied: 'Nom copié',
+  addedOne: '« {name} » ajouté',
+  addedMany: {
+    one: '{count} élément ajouté',
+    other: '{count} éléments ajoutés',
+  },
   failed: {
     create: 'Impossible de créer « {name} »',
     rename: 'Impossible de renommer « {name} »',
@@ -153,6 +161,8 @@ export const explorer: Messages['explorer'] = {
     paste: 'Impossible de coller',
     move: 'Impossible de déplacer « {name} »',
     reveal: 'Impossible d’afficher « {name} »',
+    addExisting: 'Impossible d’ajouter les fichiers',
+    includeInProject: 'Fichiers copiés, mais pas inscrits dans {name}',
   },
   /** Dependencies node of a project (MSBuild evaluation by the .NET workspace host). */
   dependencies: {

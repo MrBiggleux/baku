@@ -223,13 +223,15 @@ export const en: HelpContent = {
         { type: 'h', text: 'Right click: create, rename, move' },
         {
           type: 'p',
-          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. A right click on the **empty area** below the rows (or **Shift+F10** with no row selected: **Escape** clears the selection) opens the menu of the view. **Solution** view: **Add** (new project, existing project, solution folder), **Attach folder…**, **Open in the Files view**, **Collapse all**, sort order, **Refresh**. **Files** view: **New file…**, **New folder**, **Paste** at the root, **Attach folder…**, **Refresh**.',
+          text: 'A **right click** on a row (or the **Menu** key, or **Shift+F10**) opens its actions, depending on what it is: solution, project, folder, file or dependency. A right click on the **empty area** below the rows (or **Shift+F10** with no row selected: **Escape** clears the selection) opens the menu of the view. **Solution** view: **Add** (new project, existing projects, files or folder, solution folder), **Attach folder…**, **Open in the Files view**, **Collapse all**, sort order, **Refresh**. **Files** view: **New file…**, **New folder**, **Add existing**, **Paste** at the root, **Attach folder…**, **Refresh**.',
         },
         {
           type: 'list',
           items: [
             '**New file…**: a name and a template: C# class, interface, record, enum or struct (namespace of the project and folder, file-scoped from C# 10), Razor view, TypeScript file, standalone Angular component (its folder with `.ts`, `.html` and the style sheet of angular.json: CSS, SCSS, Sass or Less, [Sass and Less](#styles)), JSON, Markdown or empty file. It opens in the editor.',
             '**New folder**, then type its name.',
+            '**Add existing**, on a project or a folder: **Files…** or **Folder…** chosen anywhere on the disk and copied there. A classic project (without SDK), which lists each of its files, gets them too; the repository, packages and outputs of a copied folder (`.git`, `node_modules`, `bin` and `obj` of a project) are left out.',
+            '**Properties** ({key:itemProperties}), on a file of a .NET project: its [build action](#projects), its copy to the output directory, its name as an embedded resource.',
             '**Rename** ({key:renameFile}) in place: **Enter** confirms, **Escape** cancels; a name refused by a system or already taken is flagged. Renaming a C# file does not rename its class yet.',
             'On the solution, **Rename solution…** ({key:renameFile}) renames the `.sln` or `.slnx` (its extension stays) and reopens it in the same tab; the files nested under it follow if you agree.',
             '**Edit as text**, on the solution or a project, opens its `.sln`, `.slnx` or `.csproj` in the editor: saving it reads the solution again and evaluates the project again.',
@@ -305,7 +307,7 @@ export const en: HelpContent = {
       summary:
         'Properties of a project (as in Rider), and editing the solution: projects, solution folders, items.',
       keywords:
-        'properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references reference dll assembly hintpath com cycle solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
+        'file properties build action embedded resource embeddedresource content copy to output directory custom tool logicalname getmanifestresourcestream existing folder properties project csproj msbuild directory.build.props targetframework multi-targeting nullable langversion defineconstants configuration debug release package nuget version references reference dll assembly hintpath com cycle solution sln slnx solution folder new project dotnet new template add remove move drag convert migrate',
       blocks: [
         {
           type: 'p',
@@ -343,11 +345,31 @@ export const en: HelpContent = {
             'Baku writes the project file with its formatting kept, then restores the packages (Output panel) and evaluates the projects again. In the palette ({key:commandPalette}): “Project: add project reference…”, “Project: add assembly reference…”.',
           ],
         },
+        { type: 'h', text: 'Properties of a file' },
+        {
+          type: 'p',
+          text: 'Right click on a file of a project, **Properties** ({key:itemProperties}; also “File: properties…” in the palette for the active document).',
+        },
+        {
+          type: 'list',
+          items: [
+            '**Build action**: `Compile`, `Content`, `EmbeddedResource`, `None`…, or **Excluded from the project** (the file stays on disk).',
+            '**Copy to output directory**: never, if newer, or always.',
+            '**Resource name**, for an embedded file: the name given by its path is shown with the code that reads it (`GetManifestResourceStream("App.Assets.logo.svg")`), ready to copy; type another one to set it (`LogicalName`).',
+            '**Custom tool** and its namespace, for example `PublicResXFileCodeGenerator` for a `.resx` file.',
+          ],
+        },
+        {
+          type: 'p',
+          text: 'Baku writes the fewest lines in the project file, and none when the .NET SDK already gives the value asked. **Included by** says what brings the file in the project: its own line, an imported file, or the SDK.',
+        },
         { type: 'h', text: 'Editing the solution' },
         {
           type: 'list',
           items: [
-            'Right click on the solution or a solution folder, **Add**: **New project…** (templates of `dotnet new`: library, console, web API, tests…), **Existing project…**, **New solution folder…**, **Existing item…** (in a folder).',
+            'Right click on the solution or a solution folder, **Add**: **New project…** (templates of `dotnet new`: library, console, web API, tests…), **Existing projects…**, **Existing folder…**, **Existing files…**, **New solution folder…**.',
+            '**Existing projects…** and **Existing files…** take several at a time, typed with suggestions or browsed. Files added on the solution itself go in **Solution Items**, created if needed: a solution has no other place for them.',
+            '**Existing folder…** shows what a folder holds: tick its projects, and add or not its other files. Its sub-folders become solution folders (`tools/Seeder/Seeder.csproj` goes in **tools**). Nothing is moved or copied on disk.',
             'In the **New project** window, the templates are grouped (Web, Desktop and mobile, Tests, Libraries, Cloud and other); each has an icon for its kind of project (console, web API, Blazor, xUnit, WPF, MAUI, Aspire…) and a badge for its language (C#, F#, VB), which follows the **Language** field.',
             'A solution folder can be **renamed** or **removed**; a project can be **removed from the solution**. Its files stay on disk, unless the box “also move its files to the trash” is ticked.',
             'Dragging a project or a solution folder onto another folder (or onto the solution) moves it there.',

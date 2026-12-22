@@ -278,6 +278,58 @@ impl HostProcess {
         self.call("project/setProperties", params, Duration::from_secs(90))
     }
 
+    /// Build action, copy, custom tool and resource name of a file of a project
+    /// (`project/fileProperties`; shape: `Model.cs`, `src/lib/types.ts` `FileProperties`).
+    pub fn file_properties(
+        &self,
+        project: &Path,
+        solution_path: Option<&Path>,
+        file: &Path,
+    ) -> Result<Value, Error> {
+        self.call(
+            "project/fileProperties",
+            json!({ "path": project, "solutionPath": solution_path, "file": file }),
+            Duration::from_secs(60),
+        )
+    }
+
+    /// Changes them (`project/setFileProperties`): `edit` holds `buildAction` and `metadata`,
+    /// each absent when unchanged. Answers the files written and the properties read again.
+    pub fn set_file_properties(
+        &self,
+        project: &Path,
+        solution_path: Option<&Path>,
+        file: &Path,
+        edit: &Value,
+    ) -> Result<Value, Error> {
+        self.call(
+            "project/setFileProperties",
+            json!({
+                "path": project,
+                "solutionPath": solution_path,
+                "file": file,
+                "buildAction": edit.get("buildAction"),
+                "metadata": edit.get("metadata"),
+            }),
+            Duration::from_secs(90),
+        )
+    }
+
+    /// Adds files to a classic project, which lists each of them (`project/includeFiles`; an
+    /// SDK-style project is left as it is). Answers `{ written, included }`.
+    pub fn include_files(
+        &self,
+        project: &Path,
+        solution_path: Option<&Path>,
+        files: &[PathBuf],
+    ) -> Result<Value, Error> {
+        self.call(
+            "project/includeFiles",
+            json!({ "path": project, "solutionPath": solution_path, "files": files }),
+            Duration::from_secs(60),
+        )
+    }
+
     /// Applies operations to a solution (`solution/edit`, issue #34); answers its new model.
     pub fn edit_solution(
         &self,
