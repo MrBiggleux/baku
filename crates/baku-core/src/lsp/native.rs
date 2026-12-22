@@ -182,10 +182,8 @@ mod tests {
         ];
         assert_eq!(linked_projects(root, &deep).len(), 2);
         let config = rust_config(Path::new("ra"), root, &deep, false);
-        assert_eq!(
-            (config.configuration)("rust-analyzer")["linkedProjects"][0],
-            "/w/native/engine/Cargo.toml"
-        );
+        let linked = (config.configuration)("rust-analyzer")["linkedProjects"][0].clone();
+        assert_eq!(Path::new(linked.as_str().unwrap()), deep[0]);
         assert_eq!((config.language_id)("src/main.rs"), "rust");
     }
 

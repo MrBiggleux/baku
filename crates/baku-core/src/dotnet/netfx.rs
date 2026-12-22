@@ -2574,7 +2574,8 @@ mod tests {
             .iter()
             .find(|f| f.moniker == "net48")
             .unwrap();
-        assert_eq!(net48.developer_pack, Some(pack.display().to_string()));
+        // As paths: `join` keeps the separators it is given on Windows.
+        assert_eq!(net48.developer_pack.as_deref().map(Path::new), Some(&*pack));
         assert!(net48.downloaded);
         assert!(diagnosis.missing_packages.is_empty());
         assert_eq!(

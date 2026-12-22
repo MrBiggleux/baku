@@ -553,7 +553,7 @@ internal sealed class CodeWriter(string? existing)
             {
                 if (char.IsHighSurrogate(value[i]) && i < value.Length - 1 && char.IsLowSurrogate(value[i + 1]))
                     b.Append(value[++i]);
-                b.Append("\" +").Append("\r\n").Append(new string(' ', (indent + 1) * 4)).Append('"');
+                b.Append("\" +").Append("\r\n").Append(' ', (indent + 1) * 4).Append('"');
             }
         }
         return b.Append('"').ToString();
