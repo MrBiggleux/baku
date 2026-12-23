@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "baku"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "baku-core",
  "base64 0.22.1",
@@ -333,7 +333,7 @@ dependencies = [
 
 [[package]]
 name = "baku-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bestiaire-analysis",
  "bestiaire-coverage",
