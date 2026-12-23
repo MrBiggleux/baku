@@ -13,6 +13,13 @@
   as a list, the scope in bold followed by " : " (French typography).
 -->
 
+## 0.3.0
+
+### ✨ Nouveautés
+
+- **débogage :** création du certificat HTTPS de développement avant le démarrage
+- **mises à jour :** recherche des mises à jour dans les versions publiées sur GitHub
+
 ## 0.2.0
 
 ### ✨ Nouveautés
