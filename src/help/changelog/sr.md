@@ -13,6 +13,13 @@
   as a list, the scope in bold followed by ": ".
 -->
 
+## 0.3.0
+
+### ✨ Novo
+
+- **otklanjanje grešaka:** pravljenje razvojnog HTTPS sertifikata pre pokretanja
+- **ažuriranja:** traženje ažuriranja među verzijama objavljenim na GitHub-u
+
 ## 0.2.0
 
 ### ✨ Novo

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/MrBiggleux/baku/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### ✨ Features
+
+* **debug:** create the HTTPS development certificate before the start ([#123](https://github.com/MrBiggleux/baku/issues/123)) ([37037e9](https://github.com/MrBiggleux/baku/commit/37037e99398a7d3ded5483445bedc8d4c040001f))
+* **updates:** read the updates from the GitHub releases ([#125](https://github.com/MrBiggleux/baku/issues/125)) ([0838d05](https://github.com/MrBiggleux/baku/commit/0838d05adae64f0e5e6a40f4e08c4b888f1d0e56))
+
 ## [0.2.0](https://github.com/MrBiggleux/baku/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
