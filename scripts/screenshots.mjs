@@ -3394,6 +3394,34 @@ scenarios['argument-sets'] = async () => {
   await page.close();
 };
 
+// HTTPS development certificate: the question before the start of an ASP.NET Core application, on
+// a simulated Mac (its text names the system).
+scenarios['https-certificate'] = async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'dark',
+    locale: 'fr-FR',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+  });
+  // Outside the holidays (their decoration is on the logo).
+  await page.clock.install({ time: new Date('2026-10-05T10:00:00') });
+  await page.goto(url);
+  await page.getByText('Contoso.Shop').first().click();
+  await page.locator('.debug-args').waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: 'Exécuter sans débogage' }).click();
+  await page
+    .getByRole('button', { name: 'Lancer quand même' })
+    .click({ timeout: 20000 })
+    .catch(() => {});
+  await page.getByRole('button', { name: 'Créer et approuver' }).waitFor({ timeout: 20000 });
+  await page.waitForTimeout(500);
+  await shot(page, 'https-certificate-dark');
+  await page.getByRole('button', { name: 'Créer et approuver' }).click();
+  // The certificate created, the program starts and listens on its address.
+  await page.getByText('Now listening on: https://').first().waitFor({ timeout: 20000 });
+  await page.close();
+};
+
 // Issue #73: Exception Settings, with a type of System.IO and one of the user's checked, and
 // JavaScript's uncaught exceptions with a condition.
 scenarios['exception-settings'] = async () => {

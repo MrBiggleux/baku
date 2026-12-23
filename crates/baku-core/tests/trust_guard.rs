@@ -20,6 +20,10 @@ const EXEMPT: &[(&str, &str)] = &[
         "diagnostics.rs",
         "Baku's diagnostics host, in its own folder",
     ),
+    (
+        "dotnet/dev_certs.rs",
+        "`dotnet dev-certs https --check`, in the temporary folder",
+    ),
     ("dotnet/locate.rs", "`dotnet --list-sdks`"),
     ("dotnet/netfx/msbuild.rs", "vswhere"),
     ("loginu.rs", "opens Loginu"),

@@ -65,6 +65,7 @@ import type {
   InstallOutcome,
   LaunchFile,
   LaunchProfile,
+  DevCertificate,
   LogFacets,
   LogInfo,
   LogQuery,
@@ -856,6 +857,8 @@ export interface Backend {
   ): Promise<{ breakpoints: DapBreakpoint[] }>;
   /** Launch profiles of a project (absolute path of its project file). */
   launchProfiles(project: string): Promise<LaunchProfile[]>;
+  /** State of the HTTPS development certificate (`dotnet dev-certs`); changes nothing. */
+  devCertificate(): Promise<DevCertificate>;
   /** Processes of the machine (owner, session, kind), for "attach to a process". */
   listProcesses(): Promise<ProcessInfo[]>;
   /** Waits until a web server answers (`timeout` after three minutes), then resolves. */

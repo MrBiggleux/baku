@@ -482,6 +482,12 @@ pub async fn debug_launch_profiles(project: String) -> Result<Vec<LaunchProfile>
     .await
 }
 
+/// State of the HTTPS development certificate (`dotnet dev-certs`), read only.
+#[tauri::command]
+pub async fn debug_dev_certificate() -> Result<baku_core::dotnet::DevCertificate, Error> {
+    blocking(|| Ok(baku_core::dotnet::dev_certs::check())).await
+}
+
 /// Processes of the machine, for "attach to a process".
 #[tauri::command]
 pub async fn debug_processes() -> Result<Vec<ProcessInfo>, Error> {

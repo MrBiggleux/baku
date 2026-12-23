@@ -7,6 +7,7 @@
 //! The messages mirror `dotnet/Baku.WorkspaceHost/Model.cs` (camelCase): keep both aligned.
 
 mod cache;
+pub mod dev_certs;
 mod host;
 pub(crate) mod locate;
 pub mod netfx;
@@ -21,6 +22,7 @@ pub mod wf3;
 use serde::{Deserialize, Serialize};
 
 pub use cache::{EvaluationCache, EvaluationKey};
+pub use dev_certs::DevCertificate;
 pub use host::{HostProcess, HOST_DLL};
 pub use locate::{candidates, locate, parse_sdk_list, DotnetInstall, EXECUTABLE};
 pub(crate) use locate::{quiet, version_key};

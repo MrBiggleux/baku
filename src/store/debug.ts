@@ -109,6 +109,7 @@ import { breakpointsOf, useBreakpoints } from './breakpoints';
 import { configurationOf, upToDate, useBuild } from './build';
 import { evaluationFor, useDotnet } from './dotnet';
 import { useLanguages } from './languages';
+import { ensureDevCertificate } from './devCertificate';
 import { useLaunchConfigs } from './launchConfigs';
 import { useLayout } from './layout';
 import { useOutput } from './output';
@@ -551,6 +552,7 @@ export async function dotnetConfig(
   if (!program) throw failure ?? { code: 'not-found', subject: `${name} (TargetPath)` };
   const profile = profileOf(await backend.launchProfiles(projectFile), profileName);
   const base = launchConfig(projectFile, program, profile);
+  await ensureDevCertificate(tabId, folderOf(projectFile), base.env ?? {});
   return {
     config: {
       ...base,

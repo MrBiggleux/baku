@@ -1673,6 +1673,12 @@ export interface FileHashes {
   hashes: [string, string][];
 }
 
+/**
+ * State of the HTTPS development certificate of ASP.NET Core: `missing` (an application on HTTPS
+ * does not start), `untrusted` (it starts, the browser warns), `unknown` (no SDK).
+ */
+export type DevCertificate = 'trusted' | 'untrusted' | 'missing' | 'unknown';
+
 /** A launch profile of a project (`Properties/launchSettings.json`). */
 export interface LaunchProfile {
   name: string;
