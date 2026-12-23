@@ -122,6 +122,29 @@ export const debug: Messages['debug'] = {
       'Le projet de démarrage ne s’est pas généré. Lancer quand même la dernière version générée ?',
     confirm: 'Lancer quand même',
   },
+  certificate: {
+    channel: 'Certificat HTTPS',
+    skip: 'Démarrer sans',
+    create: {
+      title: 'Cette application a besoin d’un certificat HTTPS',
+      message:
+        'Elle écoute sur une adresse https:// et cette machine n’a pas de certificat de développement valide : sans lui, elle ne démarre pas. Baku peut le créer avec « dotnet dev-certs », pour localhost uniquement.',
+      confirm: 'Créer et approuver',
+      confirmOnly: 'Créer',
+    },
+    trust: {
+      title: 'Le certificat HTTPS n’est pas approuvé',
+      message:
+        'L’application démarrera, mais le navigateur avertira que la connexion n’est pas privée. Baku peut faire approuver le certificat de développement par le système, pour localhost uniquement.',
+      confirm: 'Approuver',
+    },
+    system: {
+      macos: 'macOS demandera votre mot de passe.',
+      windows: 'Windows demandera une confirmation.',
+    },
+    failed: 'Le certificat HTTPS n’a pas été créé. Lancez cette commande dans un terminal :',
+    notTrusted: 'Le certificat HTTPS n’est pas approuvé : le navigateur avertira',
+  },
   status: {
     building: 'génération…',
     downloading: 'téléchargement du débogueur…',

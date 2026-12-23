@@ -11,6 +11,7 @@
 import type {
   BuildAction,
   CustomTask,
+  DevCertificate,
   OutputEntry,
   OutputSpan,
   PackageTasks,
@@ -684,6 +685,35 @@ function dotnetConsole(spec: ProcessSpec): Simulation {
   };
 }
 
+/**
+ * State of the simulated HTTPS development certificate, created by `devCerts`: missing on a Mac
+ * only, so that the question does not stop every other demonstration of a start.
+ */
+let certificate: DevCertificate =
+  typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent) ? 'missing' : 'trusted';
+
+/** `dotnet dev-certs https --trust` (store/devCertificate.ts). */
+function devCerts(): Simulation {
+  certificate = 'trusted';
+  return {
+    steps: [
+      {
+        lines: [
+          plain('Trusting the HTTPS development certificate was requested.', { level: 'INFO' }),
+        ],
+        wait: 900,
+      },
+      {
+        lines: [
+          plain('Successfully created and trusted a new HTTPS certificate.', { level: 'INFO' }),
+        ],
+        wait: 200,
+      },
+    ],
+    exit: 0,
+  };
+}
+
 /** Simulation of a command: npm scripts, known custom tasks, anything else echoed. */
 function simulationOf(spec: ProcessSpec): () => Simulation {
   for (const find of otherSimulations) {
@@ -701,6 +731,7 @@ function simulationOf(spec: ProcessSpec): () => Simulation {
     return known[script] ?? (() => generic(spec));
   }
   if (spec.program === 'docker') return compose;
+  if (first === 'dev-certs') return devCerts;
   if (spec.program === 'dotnet' && first === 'ef') return efUpdate;
   // A program run without debugging (issue #73): an ASP.NET Core host that keeps running.
   if (/(^|[\\/])dotnet(\.exe)?$/.test(spec.program) && first?.endsWith('.dll'))
@@ -758,9 +789,14 @@ const customTasks = new Map<string, CustomTask[]>([
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const demoProcess = {
+  async devCertificate(): Promise<DevCertificate> {
+    await sleep(80);
+    return certificate;
+  },
   async start(tabId: string, spec: ProcessSpec): Promise<string> {
     await sleep(60);
-    if (!spec.cwd.startsWith('/demo/')) throw { code: 'not-found', subject: spec.cwd };
+    // No folder: the user's home (an install, the development certificate).
+    if (spec.cwd && !spec.cwd.startsWith('/demo/')) throw { code: 'not-found', subject: spec.cwd };
     return launch(tabId, spec, simulationOf(spec));
   },
   async stop(id: string) {

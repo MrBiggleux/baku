@@ -117,6 +117,30 @@ export const debug = {
     message: 'The startup project did not build. Launch the last build anyway?',
     confirm: 'Launch anyway',
   },
+  /** HTTPS development certificate of ASP.NET Core (`dotnet dev-certs https`). */
+  certificate: {
+    channel: 'HTTPS certificate',
+    skip: 'Start without it',
+    create: {
+      title: 'This application needs an HTTPS certificate',
+      message:
+        'It listens on an https:// address, and this machine has no valid development certificate: without one, it does not start. Baku can create it with “dotnet dev-certs”, for localhost only.',
+      confirm: 'Create and trust',
+      confirmOnly: 'Create',
+    },
+    trust: {
+      title: 'The HTTPS certificate is not trusted',
+      message:
+        'The application will start, but the browser will warn that its connection is not private. Baku can have the system trust the development certificate, for localhost only.',
+      confirm: 'Trust',
+    },
+    system: {
+      macos: 'macOS will ask for your password.',
+      windows: 'Windows will ask you to confirm.',
+    },
+    failed: 'The HTTPS certificate was not created. Run this command in a terminal:',
+    notTrusted: 'The HTTPS certificate is not trusted: the browser will warn',
+  },
   status: {
     building: 'building…',
     downloading: 'downloading the debugger…',

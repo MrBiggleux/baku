@@ -128,6 +128,29 @@ export const debug: Messages['debug'] = {
     message: 'Početni projekat se nije izgradio. Ipak pokrenuti poslednju izgradnju?',
     confirm: 'Ipak pokreni',
   },
+  certificate: {
+    channel: 'HTTPS sertifikat',
+    skip: 'Pokreni bez njega',
+    create: {
+      title: 'Ovoj aplikaciji je potreban HTTPS sertifikat',
+      message:
+        'Ona sluša na https:// adresi, a ovaj računar nema važeći razvojni sertifikat: bez njega se ne pokreće. Baku može da ga napravi pomoću „dotnet dev-certs“, samo za localhost.',
+      confirm: 'Napravi i označi kao pouzdan',
+      confirmOnly: 'Napravi',
+    },
+    trust: {
+      title: 'HTTPS sertifikat nije pouzdan',
+      message:
+        'Aplikacija će se pokrenuti, ali će pregledač upozoriti da veza nije privatna. Baku može da zatraži od sistema da razvojni sertifikat prihvati kao pouzdan, samo za localhost.',
+      confirm: 'Označi kao pouzdan',
+    },
+    system: {
+      macos: 'macOS će zatražiti vašu lozinku.',
+      windows: 'Windows će zatražiti potvrdu.',
+    },
+    failed: 'HTTPS sertifikat nije napravljen. Pokrenite ovu komandu u terminalu:',
+    notTrusted: 'HTTPS sertifikat nije pouzdan: pregledač će upozoriti',
+  },
   status: {
     building: 'izgradnja…',
     downloading: 'preuzimanje debagera…',

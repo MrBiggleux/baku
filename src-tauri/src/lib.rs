@@ -417,6 +417,7 @@ pub fn run() {
             debug::debug_cancel,
             debug::debug_set_breakpoints,
             debug::debug_launch_profiles,
+            debug::debug_dev_certificate,
             debug::debug_processes,
             debug::debug_wait_server,
             debug::debug_launch_read,
