@@ -6,9 +6,14 @@ Makeneko, Loginu, Datanuki): a diagonal gradient background specific to each app
 Baku), flat shapes with a light vertical gradient, dark-violet ink and one bright accessory
 (here the crescent moon: Baku eats bad dreams at night).
 
-| File                                       | Use                                         |
-| ------------------------------------------ | ------------------------------------------- |
-| [`public/baku.svg`](../../public/baku.svg) | Application icon (title bar, favicon, site) |
+| File                                       | Use                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------ |
+| [`public/baku.svg`](../../public/baku.svg) | Application icon (title bar, favicon, site)                        |
+| [`social-preview.png`](social-preview.png) | Social preview of the GitHub repository (1280 × 640, 1 MB at most) |
+| [`social-preview.svg`](social-preview.svg) | Its source (rendered with the Inter and JetBrains Mono fonts)      |
+
+The social preview is not read from the repository: after a change, upload the PNG in the
+settings of the repository (General → Social preview).
 
 Colours: background lavender `#a98bf0` → `#4f34a6` (diagonal, top left to bottom right), fur
 `#ffffff` → `#e2dcf0`, trunk `#eee9f8` → `#d3c9ea`, ink `#2a2238`, inner ears and cheeks
