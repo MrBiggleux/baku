@@ -131,7 +131,7 @@ pub async fn files_list(
     .map_err(|e| baku_core::Error::new(baku_core::ErrorCode::Internal).detail(e))?
 }
 
-/// Newer Baku version on the downloads website (`None`: up to date); prereleases if asked.
+/// Newer Baku version among its GitHub releases (`None`: up to date); prereleases if asked.
 #[tauri::command]
 pub async fn update_check(
     prerelease: bool,

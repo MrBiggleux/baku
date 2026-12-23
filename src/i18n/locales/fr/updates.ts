@@ -12,10 +12,10 @@ export const updates: Messages['updates'] = {
   signedHint: 'L’installateur est vérifié par sa signature (clé de Baku) et son empreinte SHA-256.',
   checksum: 'Empreinte vérifiée',
   checksumHint:
-    'L’installateur est vérifié par l’empreinte SHA-256 publiée sur le site (pas de signature).',
+    'L’installateur est vérifié par l’empreinte SHA-256 publiée sur GitHub (pas de signature).',
   installRestart: 'Installer et redémarrer',
   downloadOpen: 'Télécharger et ouvrir',
-  openSite: 'Voir sur le site',
+  openSite: 'Voir sur GitHub',
   later: 'Plus tard',
   skip: 'Ignorer cette version',
   downloading: 'Téléchargement… {percent} %',
@@ -23,7 +23,7 @@ export const updates: Messages['updates'] = {
   restarting: 'Installation en cours : Baku va redémarrer.',
   opened: 'L’installateur est ouvert : suivez ses étapes, puis relancez Baku.',
   noNotes: 'Pas de notes pour cette version.',
-  site: 'Page des téléchargements',
+  site: 'Voir cette version sur GitHub',
   settings: {
     current: 'Version installée : {version}',
     check: 'Rechercher maintenant',
@@ -33,7 +33,7 @@ export const updates: Messages['updates'] = {
     show: 'Voir',
     auto: 'Rechercher les mises à jour automatiquement',
     autoDesc:
-      'Au lancement, puis toutes les 6 heures : une seule lecture du site des téléchargements.',
+      'Au lancement, puis toutes les 6 heures : une seule lecture de ses versions sur GitHub, sans compte.',
     prerelease: 'Proposer les préversions',
     prereleaseDesc: 'Versions de test (0.6.0-beta.1…), avant leur publication définitive.',
     skipped: 'Version {version} ignorée',

@@ -26,6 +26,7 @@
 | [0022](0022-licence-gpl.md)                  | GPL-3.0-or-later, with an exception for what Baku writes          | Superseded by 0024                   |
 | [0023](0023-workspace-trust.md)              | Workspace trust and restricted mode                               | Accepted (2026-12-22)                |
 | [0024](0024-licence-mit.md)                  | Back to the MIT licence, with a waiver for what Baku writes       | Accepted (2026-12-22)                |
+| [0025](0025-updates-from-github.md)          | Updates from the GitHub releases                                  | Accepted (2026-12-23)                |
 
 A proposed decision is not implemented before it is accepted.
 

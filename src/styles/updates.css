@@ -92,10 +92,23 @@
   border-radius: var(--radius);
   background: var(--bg-elev);
   font-size: 12.5px;
-  white-space: pre-wrap;
 }
 .update-notes p {
   margin: 0;
+}
+.update-notes-text {
+  white-space: pre-wrap;
+}
+.update-notes h4 {
+  margin: 0;
+  font-size: 13px;
+}
+.update-notes ul {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+}
+.update-notes .release-section + .release-section {
+  margin-top: 14px;
 }
 .update-site {
   margin-top: 10px;

@@ -1,12 +1,14 @@
 // From Gitsune ae9906a `src/components/dialogs/UpdateDialog.tsx`; differences: English
-// comments, open state in the updates store, notes shown as plain text (no Markdown renderer
-// yet), size formatted with `Intl`, website opened through `backend.openUrl`.
+// comments, open state in the updates store, notes of the GitHub release shown by section like
+// those of the help, size formatted with `Intl`, page opened through `backend.openUrl`.
 import { motion } from 'motion/react';
 import { CircleArrowUp, Download, ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useLocale, useT } from '../../i18n';
 import { describeError } from '../../i18n/errors';
 import { backend } from '../../lib/backend';
+import { parseNotes } from '../../lib/releaseNotes';
 import { useUpdates } from '../../store/updates';
+import { ReleaseSections } from '../help/ReleaseSections';
 import { Modal } from '../Modal';
 import { Spinner } from '../ui';
 
@@ -40,6 +42,7 @@ export default function UpdateDialog() {
   const size = info.file
     ? new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(info.file.size / 1e6)
     : '';
+  const sections = parseNotes(info.notes);
   const action = !info.file
     ? t('updates.openSite')
     : info.installs
@@ -142,7 +145,13 @@ export default function UpdateDialog() {
       )}
 
       <div className="update-notes" tabIndex={0}>
-        {info.notes.trim() ? info.notes : <p className="muted">{t('updates.noNotes')}</p>}
+        {sections.length ? (
+          <ReleaseSections sections={sections} />
+        ) : info.notes.trim() ? (
+          <p className="update-notes-text">{info.notes}</p>
+        ) : (
+          <p className="muted">{t('updates.noNotes')}</p>
+        )}
       </div>
       <button
         type="button"

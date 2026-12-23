@@ -36,7 +36,7 @@ interface UpdatesState {
   /** The update window is open. */
   dialog: boolean;
   check: () => Promise<void>;
-  /** Downloads, checks and installs the available version (or opens the website page). */
+  /** Downloads, checks and installs the available version (or opens its page on GitHub). */
   install: () => Promise<void>;
   skip: () => void;
   set: (patch: Partial<Pick<UpdatesState, 'auto' | 'prerelease' | 'skipped' | 'dialog'>>) => void;
@@ -46,7 +46,7 @@ const asError = (e: unknown): EngineError =>
   isEngineError(e) ? e : { code: 'unknown', detail: String(e) };
 
 /**
- * Updates of Baku, from the Bestiaire website (the engine reads its manifest, downloads the
+ * Updates of Baku, from its GitHub releases (the engine reads their list, downloads the
  * installer and checks its digest and signature). Settings and skipped version kept from one
  * session to the next.
  */
@@ -134,7 +134,7 @@ export const useUpdateToShow = () =>
 let started = false;
 
 /**
- * Automatic checks (one read of a small manifest): shortly after launch, then every 6 hours
+ * Automatic checks (one read of the list of releases): shortly after launch, then every 6 hours
  * while Baku stays open. Started once per session.
  */
 export function startUpdateChecks() {
