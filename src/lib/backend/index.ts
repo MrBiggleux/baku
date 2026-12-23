@@ -191,7 +191,7 @@ export interface Backend {
     exclusions: string[],
     showIgnored: boolean,
   ): Promise<FileEntry[]>;
-  /** Newer Baku version on the Bestiaire website (`null`: up to date); prereleases if asked. */
+  /** Newer Baku version among its GitHub releases (`null`: up to date); prereleases if asked. */
   checkUpdate(prerelease: boolean): Promise<UpdateInfo | null>;
   /** Downloads and checks (digest, signature) the installer of `version` found by the last check. */
   downloadUpdate(version: string, onProgress: (progress: DownloadProgress) => void): Promise<void>;

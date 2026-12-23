@@ -9,6 +9,7 @@ import {
   cleanItem,
   compareVersions,
   parseChangelog,
+  parseNotes,
   RELEASES,
   releasesIn,
   releasesSince,
@@ -164,5 +165,26 @@ describe('release notes', () => {
     expect(at({ seen: null, enabled: false })).toBeNull();
     // No notes for this version: nothing to show.
     expect(at({ hasNotes: false })).toBeNull();
+  });
+});
+
+describe('notes of a GitHub release', () => {
+  it('reads the block of the changelog, without its references', () => {
+    const body = sample.slice(sample.indexOf('## [0.3.0]'), sample.indexOf('## [0.2.0]'));
+    expect(parseNotes(body)).toEqual([
+      { title: '✨ Features', items: ['built-in help', 'tabs: drag to reorder'] },
+      { title: '🐛 Bug fixes', items: ['panel menu kept open'] },
+    ]);
+  });
+
+  it('also reads sections without the heading of the version', () => {
+    expect(parseNotes('### ✨ Features\n\n* one')).toEqual([
+      { title: '✨ Features', items: ['one'] },
+    ]);
+  });
+
+  it('leaves free text to the caller', () => {
+    expect(parseNotes('Just a sentence.')).toEqual([]);
+    expect(parseNotes('')).toEqual([]);
   });
 });

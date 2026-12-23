@@ -1523,7 +1523,7 @@ export const en: HelpContent = {
         },
         {
           type: 'p',
-          text: '**Updates**: Baku checks at start-up, then regularly, whether a new version is published on the Bestiaire website. A badge then appears in the title bar: a click shows the version and its notes, and offers to download and install it. The installer is checked (SHA-256 fingerprint, and signature when available) before it runs.',
+          text: '**Updates**: Baku checks at start-up, then regularly, whether a new version is published on GitHub (no account needed). A badge then appears in the title bar: a click shows the version and its notes, and offers to download and install it. The installer is checked (SHA-256 fingerprint and signature) before it runs; without a valid signature, it is refused.',
         },
         { type: 'releases' },
       ],

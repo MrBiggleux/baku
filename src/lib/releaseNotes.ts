@@ -90,6 +90,13 @@ export function parseChangelog(markdown: string, scopeSeparator = ': '): Release
   return releases.filter((r) => r.sections.some((s) => s.items.length > 0));
 }
 
+/**
+ * Notes of one version as its GitHub release carries them: the block of the changelog, with its
+ * heading, or only the sections. Empty: free text, to show as it is.
+ */
+export const parseNotes = (markdown: string): ReleaseSection[] =>
+  (parseChangelog(markdown)[0] ?? parseChangelog(`## 0.0.0\n${markdown}`)[0])?.sections ?? [];
+
 /** Text of an item without its references: `([#22](…))`, `([61d4a4a](…))`, `**scope:**`. */
 export function cleanItem(text: string, scopeSeparator = ': '): string {
   return text

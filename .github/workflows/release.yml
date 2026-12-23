@@ -5,7 +5,7 @@
 # 2. merging that PR creates the tag and the GitHub release;
 # 3. the installers (Windows, Linux, macOS Apple Silicon only) are compiled here, one machine per
 #    system, then signed for the updates and attached to the release, all together or none;
-# 4. the Bestiaire website is told and publishes them.
+# 4. installed copies of Baku find the update in that release (ADR 0025).
 #
 # Actions › Release › Run workflow: without a tag, a trial (installers kept as artifacts, nothing
 # published); with the tag of an existing release, its installers are rebuilt and replaced.
@@ -177,14 +177,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" release-assets/* --clobber -R "$GITHUB_REPOSITORY"
-      - name: Bestiaire website
-        env:
-          GH_TOKEN: ${{ secrets.BESTIAIRE_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::BESTIAIRE_TOKEN is not set: run the Publication workflow of the website by hand."
-            exit 0
-          fi
-          # The release is complete: a refusal here must not mark it as failed.
-          gh api repos/MrBiggleux/bestiaire/dispatches -f event_type=release-publiee ||
-            echo "::warning::The website refused (BESTIAIRE_TOKEN: Contents read and write on bestiaire): run its Publication workflow by hand."

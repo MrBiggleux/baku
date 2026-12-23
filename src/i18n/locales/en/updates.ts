@@ -1,4 +1,4 @@
-/** Updates of Baku (Bestiaire website): title bar badge, update window, Settings › About. */
+/** Updates of Baku (GitHub releases): title bar badge, update window, Settings › About. */
 export const updates = {
   title: 'Updates',
   badge: 'Version {version}',
@@ -11,10 +11,10 @@ export const updates = {
   signedHint: 'The installer is checked by its signature (Baku’s key) and its SHA-256 digest.',
   checksum: 'Digest checked',
   checksumHint:
-    'The installer is checked by the SHA-256 digest published on the website (no signature).',
+    'The installer is checked by the SHA-256 digest published on GitHub (no signature).',
   installRestart: 'Install and restart',
   downloadOpen: 'Download and open',
-  openSite: 'See on the website',
+  openSite: 'See on GitHub',
   later: 'Later',
   skip: 'Skip this version',
   downloading: 'Downloading… {percent} %',
@@ -22,7 +22,7 @@ export const updates = {
   restarting: 'Installing: Baku will restart.',
   opened: 'The installer is open: follow its steps, then restart Baku.',
   noNotes: 'No notes for this version.',
-  site: 'Downloads page',
+  site: 'See this version on GitHub',
   settings: {
     current: 'Installed version: {version}',
     check: 'Check now',
@@ -31,7 +31,8 @@ export const updates = {
     available: 'Version {version} available',
     show: 'Show',
     auto: 'Check for updates automatically',
-    autoDesc: 'At launch, then every 6 hours: a single read of the downloads website.',
+    autoDesc:
+      'At launch, then every 6 hours: a single read of its releases on GitHub, without an account.',
     prerelease: 'Offer prereleases',
     prereleaseDesc: 'Test versions (0.6.0-beta.1…), before their final release.',
     skipped: 'Version {version} skipped',

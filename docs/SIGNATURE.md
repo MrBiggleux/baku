@@ -13,7 +13,8 @@ the author's machines ([below](#publishing-from-a-machine)).
 3. When the three systems have succeeded, a last job signs the installers for the updates, attests
    their origin and attaches them to the release. If one system fails, nothing is attached:
    **Re-run failed jobs** goes on from there.
-4. The Bestiaire website is told and publishes them; installed copies of Baku see the update there.
+4. Installed copies of Baku find the update in that GitHub release. While its installers are being
+   compiled, a release has no file and is not announced.
 
 **Trial**: Actions › Release › **Run workflow**, `tag` empty. The installers are kept as artifacts of
 the run and nothing is published: to do once before the first version. With the tag of an
@@ -25,21 +26,19 @@ Settings › Environments › **New environment**, named `release`; under "Deplo
 tags", choose "Selected branches and tags" and add `main`: a workflow started from another branch
 cannot read the secrets. Then, in this environment:
 
-| Name                                 | Kind     | Value                                                                                            |
-| ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------ |
-| `BAKU_UPDATE_PUBKEY`                 | Variable | content of `baku-updates.key.pub`                                                                |
-| `TAURI_SIGNING_PRIVATE_KEY`          | Secret   | content of `baku-updates.key`                                                                    |
-| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret   | its password                                                                                     |
-| `APPLE_CERTIFICATE`                  | Secret   | Developer ID certificate, exported as `.p12`, in base64                                          |
-| `APPLE_CERTIFICATE_PASSWORD`         | Secret   | password of the `.p12`                                                                           |
-| `APPLE_API_ISSUER`                   | Secret   | App Store Connect: Issuer ID                                                                     |
-| `APPLE_API_KEY`                      | Secret   | App Store Connect: Key ID                                                                        |
-| `APPLE_API_PRIVATE_KEY`              | Secret   | content of the `.p8` file                                                                        |
-| `BESTIAIRE_TOKEN`                    | Secret   | fine-grained token limited to the `bestiaire` repository, **Contents: Read and write** (website) |
+| Name                                 | Kind     | Value                                                   |
+| ------------------------------------ | -------- | ------------------------------------------------------- |
+| `BAKU_UPDATE_PUBKEY`                 | Variable | content of `baku-updates.key.pub`                       |
+| `TAURI_SIGNING_PRIVATE_KEY`          | Secret   | content of `baku-updates.key`                           |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Secret   | its password                                            |
+| `APPLE_CERTIFICATE`                  | Secret   | Developer ID certificate, exported as `.p12`, in base64 |
+| `APPLE_CERTIFICATE_PASSWORD`         | Secret   | password of the `.p12`                                  |
+| `APPLE_API_ISSUER`                   | Secret   | App Store Connect: Issuer ID                            |
+| `APPLE_API_KEY`                      | Secret   | App Store Connect: Key ID                               |
+| `APPLE_API_PRIVATE_KEY`              | Secret   | content of the `.p8` file                               |
 
 Without the update keys a release fails. Without the Apple secrets the macOS application is built
-but blocked at its first launch. Without `BESTIAIRE_TOKEN`, the Publication workflow of the website
-has to be run by hand.
+but blocked at its first launch.
 
 The private key of the updates is only read by the last job, which compiles nothing: the npm
 packages and the build scripts of the crates never run next to it. Pull requests, those of forks
@@ -49,15 +48,19 @@ included, never see a secret.
 
 Ported from Gitsune `ae9906a` `docs/SIGNATURE.md`.
 
-Baku updates itself from the Bestiaire website (`src-tauri/src/updater.rs`): it reads
-`https://bestiaire-apps.runasp.net/telechargements/manifeste.json`, downloads the installer of
-its system and checks its size and SHA-256 digest as published there. The digest only protects
-against a damaged file: if the website were compromised, the digest would be too. The
+Baku updates itself from its GitHub releases ([ADR 0025](adr/0025-updates-from-github.md),
+`src-tauri/src/updater.rs`): it reads the public list of the releases
+(`https://api.github.com/repos/MrBiggleux/baku/releases`, no account), downloads the installer of its
+system and checks its size and the SHA-256 digest that GitHub computed. The digest only protects
+against a damaged file: whoever could replace a file of the release would change its digest too. The
 **signature** (minisign, the one of `tauri signer`) protects against that case: only the holder
 of the private key can sign, and the public key is compiled into Baku. An update
 without a digest or a valid signature is refused, and so is an older installer served under a newer
 name (the signature covers the name of the file). A build **without** the public key downloads
-nothing: it announces the new version and opens the website.
+nothing: it announces the new version and opens its page on GitHub.
+
+Version 0.2.0 still looks for its updates on the Bestiaire website: the next version has to be
+installed over it by hand, once.
 
 ## Create the key pair (once)
 
@@ -73,8 +76,9 @@ The first version published must already carry the public key: one built without
 install the next ones. A release build without `BAKU_UPDATE_PUBKEY` **fails**
 (`src-tauri/build.rs`); someone building Baku for themselves sets `BAKU_WITHOUT_UPDATES=1`.
 
-Baku looks for the signature in the website manifest, under the installer's name followed by `.sig`
-(`scripts/lib/fichiers.mjs` and `scripts/lib/releases.mjs` of the `bestiaire` repository).
+Baku looks for the signature in the files of the release, under the installer's name followed by
+`.sig`. The names matter: the system, the architecture and the version are read from them
+(`Baku_0.2.0_x64-setup.exe`).
 
 # macOS signing and notarisation
 

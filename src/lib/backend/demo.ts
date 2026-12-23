@@ -75,14 +75,22 @@ const lspOf = (key: string) => {
   return server === 'angular' ? demoAngular : demoLsp;
 };
 
-/** Demo: size and notes of the version "published" on the downloads website. */
+/** Demo: size and notes of the version "published", as a GitHub release writes them. */
 const DEMO_UPDATE_SIZE = 38_412_288;
-const DEMO_UPDATE_NOTES = `### Features
+/** The minor version after this one. */
+const DEMO_UPDATE_VERSION = __APP_VERSION__.replace(
+  /^(\d+)\.(\d+).*$/,
+  (_, a, b) => `${a}.${+b + 1}.0`,
+);
+const DEMO_UPDATE_NOTES = `## [${DEMO_UPDATE_VERSION}](https://github.com/MrBiggleux/baku/releases) (2026-12-23)
 
-* **explorer:** solution explorer with the projects of a .sln or .slnx
-* **app:** automatic updates from the Bestiaire website
 
-### Bug fixes
+### ✨ Features
+
+* **explorer:** solution explorer with the projects of a .sln or .slnx ([#12](https://github.com/MrBiggleux/baku/issues/12))
+* **app:** automatic updates from the GitHub releases
+
+### 🐛 Bug fixes
 
 * **shell:** the window opens at its last size and position`;
 /**
@@ -202,17 +210,17 @@ export const demoBackend: Backend = {
   // the badge, the dialog and the download progress can be seen and captured.
   checkUpdate: async (prerelease) => {
     await sleep(700);
-    const version = prerelease ? '0.2.0-beta.1' : '0.2.0';
+    const version = prerelease ? `${DEMO_UPDATE_VERSION}-beta.1` : DEMO_UPDATE_VERSION;
     return {
       current: __APP_VERSION__,
       version,
-      date: '2026-11-16',
+      date: '2026-12-23',
       notes: DEMO_UPDATE_NOTES,
       prerelease,
       file: { name: `Baku_${version}_x64-setup.exe`, size: DEMO_UPDATE_SIZE },
       signed: true,
       installs: true,
-      pageUrl: 'https://bestiaire-apps.runasp.net/#/',
+      pageUrl: `https://github.com/MrBiggleux/baku/releases/tag/v${version}`,
     };
   },
   downloadUpdate: async (_version, onProgress) => {
